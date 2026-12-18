@@ -90,7 +90,7 @@ class GroupTests(InAGroup, TestCase):
         self.assertEqual(groups.summary([]), 'no events')
 
 
-class ReviewTests(GroupTests):
+class ReviewTests(InAGroup, TestCase):
     def bill(self, *events):
         bill = MultiBilling.objects.create(date_billed=timezone.localdate(), amount=100)
         bill.events.set(events)
@@ -230,7 +230,7 @@ class GroupPageTests(ViewTestCase):
         self.assertContains(self.client.post(url, {}), 'required')
         self.client.post(url, {'note': 'One bill for both'})
         self.assertEqual(set(self.group.events.values_list('state', flat=True)), {State.REVIEWED})
-        self.assertContains(self.client.get(reverse('events:group', args=[self.group.pk])), "Create the group's bill")
+        self.assertContains(self.client.get(reverse('events:group', args=[self.group.pk])), 'Create group bill')
 
     def test_an_event_in_a_group_is_not_billed_alone(self):
         self.allow('bill_event')
@@ -322,7 +322,7 @@ class SettledEventsTests(InAGroup, TestCase):
         groups.review(self.group, self.user, 'Reports are lost')
         note = event.status_changes.first().note
         self.assertIn('Reviewed with the group', note)
-        self.assertIn('Warned: No hours have been entered.', note)
+        self.assertIn('Warned: No hours entered.', note)
 
 
 class AddingToAGroupTests(ViewTestCase):

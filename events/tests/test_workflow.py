@@ -232,7 +232,7 @@ class JobTests(TestCase):
 
     def test_one_that_needs_no_bill_says_so(self):
         user = UserFactory.create()
-        for over, words in ((True, 'it can be closed'), (False, "closes by itself once it's over")):
+        for over, words in ((True, 'ready to close'), (False, 'closes by itself once over')):
             event = workflow.move(event_at(S.CONFIRMED, over=over), S.REVIEWED, user)
             event = BaseEvent.objects.get(pk=event.pk)
             self.assertEqual(event.status, 'No Bill Needed')
@@ -279,6 +279,21 @@ class StepPageTests(ViewTestCase):
             'datetime_start_0': start.date(), 'datetime_start_1': start.time(),
             'datetime_end_0': end.date(), 'datetime_end_1': end.time(),
             'serviceinstance_set-TOTAL_FORMS': 0, 'serviceinstance_set-INITIAL_FORMS': 0}, **extra)
+
+    def test_the_status_logs_notes_are_for_who_sees_internal_notes(self):
+        event = event_at(S.DECLINED, contact=self.user)
+        StatusChange.objects.create(event=event, from_state=S.REQUESTED, to_state=S.DECLINED, note='Between ourselves')
+        page = self.client.get(self.page('detail', event))
+        self.assertContains(page, 'Status log')
+        self.assertNotContains(page, 'Between ourselves')
+        self.allow('event_view_sensitive')
+        self.assertContains(self.client.get(self.page('detail', event)), 'Between ourselves')
+
+    def test_declining_asks_for_a_reason_by_that_name(self):
+        self.allow('decline_event')
+        page = self.client.get(self.page('deny', event_at(S.REQUESTED)))
+        self.assertContains(page, 'Reason (optional)')
+        self.assertNotContains(page, 'Cancelled reason')
 
     def test_each_page_needs_its_permission(self):
         for state, name, args, codename in (
@@ -391,8 +406,8 @@ class StepPageTests(ViewTestCase):
         LeadFactory.create(event=event, crew_chief=UserFactory.create())
         waiting = event.hours.create(user=UserFactory.create())
         page = self.client.get(self.page('review', event))
-        self.assertContains(page, '1 crew chief report is still missing.')
-        self.assertContains(page, 'No hours have been entered.')
+        self.assertContains(page, '1 CC report missing.')
+        self.assertContains(page, 'No hours entered.')
         self.assertNotContains(page, 'Going ahead needs a reason')
         data = {'org': OrgFactory.create().pk, 'billing_org': '', 'internal_notes': ''}
         self.assertRedirects(self.client.post(self.page('review', event), data),
@@ -672,7 +687,7 @@ class NotOursTests(ViewTestCase):
         page = self.client.get(reverse('events:list'), {'status': 'requested'})
         self.assertNotContains(page, 'Band night')
         page = self.client.get(reverse('events:detail', args=[self.event.pk]))
-        self.assertContains(page, 'LNL isn&#x27;t doing this one')
+        self.assertContains(page, 'Not LNL&#x27;s. On the calendar only.')
         self.assertEqual(page.context['steps']['main'], [])
         self.assertIn('Confirm', [step['label'] for step in page.context['steps']['more']])
 

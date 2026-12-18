@@ -156,7 +156,7 @@
     {% for oo in event.oneoffs %}
     <tr>
         <td>{{ oo.key_name }} ({{ oo.key_value }}) <strong>x{{ oo.key_quantity }}</strong></td>
-        <td class="lnl-num text-danger-emphasis">
+        <td class="lnl-num{% if oo.negative %} text-danger-emphasis{% endif %}">
             {% if oo.negative %}-{% endif %}${{ oo.abs_cost }}
         </td>
     </tr>

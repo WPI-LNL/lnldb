@@ -5,17 +5,21 @@ from decimal import Decimal
 from io import StringIO
 
 from django.contrib.auth.models import Permission
+from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Officer
 from data.tests.util import ViewTestCase
-from events import checkin, surveys, workflow
-from events.models import (BaseEvent, Discount, Event2019, EventGroup, EventKind, EventLocation, LocationRole, Pricelist,
+from events import checkin, forms, surveys, workflow
+from events.models import (BaseEvent, Category, Discount, Event2019, EventGroup, EventKind, EventLocation, LocationRole, Pricelist,
                            Program)
 from events.places import call_rain_plan
 from events.states import State
@@ -97,6 +101,12 @@ class EventFormTests(ViewTestCase):
         response = self.client.post(reverse('events:new'), self.data(**values))
         self.assertEqual(response.status_code, 302, response.context and response.context['form'].errors)
         return Event2019.objects.get(), response
+
+    def test_the_25live_link_waits_for_the_events_number_there(self):
+        event, _ = self.make(reference_code='2030-ABCDEF')
+        self.assertNotContains(self.client.get(event.get_absolute_url()), 'Open in 25Live')
+        Event2019.objects.filter(pk=event.pk).update(event_id=77)
+        self.assertContains(self.client.get(event.get_absolute_url()), '/home/event/77/details')
 
     def test_setup_deadline_is_optional(self):
         event, _ = self.make()
@@ -216,6 +226,52 @@ class EventFormTests(ViewTestCase):
         self.assertRedirects(self.client.get(ask), reverse('events:services', args=[event.pk]))
         self.assertRedirects(self.client.get(reverse('events:add-to-clients', args=[event.pk])),
                              reverse('events:detail', args=[event.pk]))
+
+
+class WholeCodeTests(ViewTestCase):
+    def test_nothing_may_follow_a_worktag_or_a_25live_code(self):
+        for form in (forms.WorkdayForm, forms.ExternalOrgUpdateForm):
+            for typed, good in (('1234-CC', True), ('1234-CC x', False), ('1234-CCX', False)):
+                self.assertEqual('worktag' not in form({'worktag': typed}).errors, good, (form, typed))
+        code = forms.InternalEventForm2019.base_fields['reference_code']
+        self.assertEqual(code.clean('2026-ABCDEF'), '2026-ABCDEF')
+        for typed in ('2026-ABCDEFG', 'x 2026-ABCDEF'):
+            with self.assertRaises(ValidationError):
+                code.clean(typed)
+
+    def test_a_calendar_entry_with_no_client_doesnt_say_requested_by_nobody(self):
+        event = Event2019Factory.create(event_name='Show', description='Bring gloves')
+        self.assertEqual(event.cal_desc(), 'Bring gloves\n')
+        event.org.add(OrgFactory.create(name='Drama'), OrgFactory.create(name='Band'))
+        self.assertIn('Requested by ', event.cal_desc())
+        self.assertIn('.\n', event.cal_desc())
+
+
+class EventPageQueryTests(ViewTestCase):
+    def test_more_hours_take_no_more_queries(self):
+        self.user.is_superuser = True
+        self.user.save()
+        event = Event2019Factory.create(event_name='Show', state=State.CONFIRMED)
+        category = Category.objects.create(name='Lighting')
+
+        def count(people):
+            for _ in range(people):
+                event.hours.create(user=UserFactory.create(), category=category, hours=2, typed_by=UserFactory.create())
+            ContentType.objects.clear_cache()
+            with CaptureQueriesContext(connection) as queries:
+                self.assertOk(self.client.get(event.get_absolute_url()))
+            return len(queries)
+        count(1)  # the first view of the page fills the caches
+        self.assertEqual(count(0), count(5))
+
+
+class ReadOnlyFormTests(ViewTestCase):
+    def test_someone_who_can_change_nothing_cant_save(self):
+        event = Event2019Factory.create(event_name='Spring Gala', state=State.CONFIRMED)
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertOk(self.client.post(reverse('events:edit', args=[event.pk]), {'event_name': 'Mine now'}), 403)
+        self.assertEqual((BaseEvent.objects.get(pk=event.pk).event_name, mail.outbox), ('Spring Gala', []))
 
 
 class PriceFieldTests(ViewTestCase):

@@ -31,6 +31,7 @@ def board(request):
 
 
 @login_required
+@permission_required('events.view_events', raise_exception=True)
 @require_POST
 def ask(request, position_id=None, event_id=None):
     """Say you are interested in a wanted row, change your note, or take it back (``withdraw``). ``event_id`` asks to be

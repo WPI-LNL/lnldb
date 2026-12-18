@@ -128,7 +128,7 @@
                                 {% if event.lnl_contact %}{% permission request.user has 'accounts.view_member' %} 
                                     <a href="{% url "accounts:detail" event.lnl_contact.id %}">
                                 {% endpermission %}{% endif %}
-                                {{ event.lnl_contact }}
+                                {{ event.lnl_contact|or_dash }}
                                 {% if event.lnl_contact %}{% permission request.user has 'accounts.view_member' %} </a>{% endpermission %}{% endif %}
                             </td>
                         {% elif field.name == 'datetime_start' and event.time_unknown %}
@@ -146,7 +146,7 @@
                                 {% endif %}
                                 {% if event.approved and not event.reviewed and event.crew_needing_reports.exists %}
                                     {% permission request.user has 'events.review_event' of event %}
-                                        <form class="lnl-form-inline" action="{% url 'events:remindall' event.id %}?next={{ request.get_full_path }}" method="post">
+                                        <form class="lnl-form-inline" action="{% url 'events:remindall' event.id %}?next={{ request.get_full_path|urlencode }}" method="post">
                                             {% csrf_token %}
                                             <span class="remindtask"><button class="btn btn-link" type="submit">Remind</button></span>
                                         </form>

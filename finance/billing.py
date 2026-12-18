@@ -43,6 +43,7 @@ event is closed, from its own page or the Billing page (*Closing*), and the
 weekly digest lists whatever has waited too long (*The weekly digest*).
 """
 import datetime
+import logging
 from collections import OrderedDict
 
 from django.contrib.contenttypes.models import ContentType
@@ -56,6 +57,8 @@ from finance.calculators import bill_payments, days_owed, latest_bill, received_
 from finance.models import (ZERO, Billing, MultiBilling, books_start_date, client_of, dollars, finance_settings,
                             local_day,
                             NoBillNeeded, fiscal_year_for, money, no_bill_needed_for)
+
+logger = logging.getLogger(__name__)
 
 READY = 'ready'
 NO_BILL_NEEDED = 'no-bill-needed'
@@ -77,13 +80,12 @@ STAGES = OrderedDict((
 
 #: What each stage is waiting for, as a sentence.
 STAGE_HELP = {
-    READY: "Reviewed for billing, and not yet sent a bill.",
-    NO_BILL_NEEDED: "You decided these are not billed. Close each event when nothing else is left to do on it.",
-    WAITING_ON_CLIENT: "The bill has been sent. The client has not yet sent the worktag to charge.",
-    CREATE_ISD: "The client sent a worktag. Create the Internal Service Delivery in Workday, then record its "
-                "number.",
-    WAITING_ON_APPROVAL: "The ISD is in Workday, waiting for the client to approve it and the money to arrive.",
-    PAID: "Paid. Close the event when nothing else is left to do on it.",
+    READY: "Reviewed. Not billed yet.",
+    NO_BILL_NEEDED: "Not billed. Close each event once it's done.",
+    WAITING_ON_CLIENT: "Bill sent. Waiting on the client's worktag.",
+    CREATE_ISD: "Worktag received. Create the ISD in Workday, then record its number.",
+    WAITING_ON_APPROVAL: "ISD in Workday. Waiting on the client's approval and the money.",
+    PAID: "Paid. Close the event once it's done.",
 }
 
 #: The memo an ISD is given in Workday: these words, then what is billed. The
@@ -201,6 +203,7 @@ class BillItem(object):
                 except Exception:
                     # A price the events app cannot work out is no price, not
                     # a crash on the Billing page.
+                    logger.exception("Event %s could not be priced", self.event.pk)
                     self._price_now = None
         return self._price_now
 

@@ -57,7 +57,7 @@
                     </select>
                 </div>
                 <div class="lnl-check ms-3">
-                    <label title="Events billed in lnldb with nothing linked to them yet -- mostly revenue still waiting in the queue.">
+                    <label title="Billed, with nothing linked yet. Usually the payment is still in the queue.">
                         <input type="checkbox" name="show" value="all" {% if show_all %}checked{% endif %}
                                onchange="this.form.submit()">
                         Include billed events with nothing linked yet
@@ -102,7 +102,7 @@
                                 {% elif row.payment_state == 'not_billable' %}
                                     <span class="text-body-secondary" title="A {{ row.event.kind }} event is never billed">not billable</span>
                                 {% elif row.payment_state == 'no_bill_needed' %}
-                                    <span class="text-body-secondary" title="You decided this event is not billed">no bill needed</span>
+                                    <span class="text-body-secondary" title="Marked no bill needed">no bill needed</span>
                                 {% else %}
                                     <span class="text-body-secondary">not billed</span>
                                 {% endif %}
@@ -172,8 +172,8 @@
                                 <span class="bi bi-inbox"></span>
                                 <strong>No events here yet.</strong>
                                 <div>
-                                    Link a cost or a deposit to an event -- "Incurred for event" in the queue
-                                    or on an entry -- and it appears on this page.
+                                    Link a cost or a deposit to an event ("Incurred for event" in the queue
+                                    or on an entry) and it appears on this page.
                                 </div>
                             </div>
                         </td></tr>

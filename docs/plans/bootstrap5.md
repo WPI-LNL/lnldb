@@ -458,7 +458,7 @@ The changes common to all three parts:
 
 **Done when:** no console errors or Migrate warnings on any page, including the three baseline finance errors, which should be gone because the second jQuery is; and every flow passes.
 
-### Phase 5: Public side (S–M)
+### Phase 5: Public side (S to M)
 
 1. `base_static.html` and `base_error.html` use the shared vendor include: Bootstrap 5.3.9, Bootstrap Icons, jQuery 3.7.1. Remove the CDN copies of Bootstrap 4.0/4.1.3, Font Awesome 5.6.3, jQuery 3.4.1, jQuery UI 1.12.1 and the datepicker.
 2. **Bootstrap 4 to 5 changes** in their 11 templates:

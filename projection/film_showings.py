@@ -5,14 +5,16 @@ import datetime
 import re
 
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.utils import timezone
 
+from data.dates import midnight
 from events.models import BaseEvent
 from events.visibility import visible_to
 
 # "LNL Presents: Die Hard in 35mm #1" or, typed or older, "LNL Presents: Die Hard (35mm) #1": a prefix that presents, the
 # title, a format ("in 35mm", or in brackets) or a year in brackets, a showing number.
-_NUMBER = re.compile(r'\s*#\s*\d+\s*$')
+_NUMBER = re.compile(r'\s*#\s*(\d+)\s*$')
 _BRACKETS = re.compile(r'\s*\(([^()]*)\)\s*$')
 _PRESENTS = re.compile(r'^(?P<who>[^:]*present[^:]*):\s*(?P<rest>.+)$', re.I)
 # "Jaws on DCP", "Interstellar on 35mm Film", "Dr. Strangelove in 35mm": only a known kind of format, so a title such as
@@ -26,6 +28,8 @@ _TBD = re.compile(r'^\s*((film|movie)\s+)?TBD(\s*#\s*\d+)?\s*$', re.I)
 _SERIES_TBD = re.compile(r'^(?P<series>.+):\s*TBD\s*$', re.I)
 #: What the bulk form names a showing whose film isn't chosen yet.
 TBD_NAME = 'Film TBD'
+# Every name the placeholder has had: weeks made before films were called films say Movie TBD.
+TBD_NAMES = (TBD_NAME, 'Movie TBD')
 
 #: How far either side of an event its film's other showings are looked for.
 SIBLING_DAYS = 14
@@ -114,12 +118,17 @@ def is_tbd(name):
 def new_run(name):
     """A new, unsaved film for one run of the title typed in ``name``, read as ``read_name`` reads an event's name. A
     title shown before starts with its last run's year, blurb, rating and runtime; the poster, format and presents line
-    are the run's own (F22). Raises ``ValidationError`` when the name has no title."""
+    are the run's own (F22). Raises ``ValidationError`` when the name has no title, or a part too long to save."""
     from projection.models import FilmShowing
     read = read_name(name)
     if not read['title']:
         raise ValidationError("Type the film's title.")
     film_showing = FilmShowing(**dict(read, format=format_for(read.get('format'))))
+    try:
+        film_showing.clean_fields(exclude=['format'])
+    except ValidationError as error:  # too long to save, such as a sentence in the brackets
+        raise ValidationError(['%s: %s' % (FilmShowing._meta.get_field(field).verbose_name.capitalize(), message)
+                               for field, said in error.message_dict.items() for message in said])
     last = FilmShowing.objects.filter(title__iexact=read['title'])
     if 'year' in read:
         last = last.filter(year=read['year'])
@@ -132,7 +141,7 @@ def new_run(name):
 
 def series_placeholder(name):
     """The series of a name-only showing still waiting for its title (``CS Social Movie: TBD`` gives *CS Social
-    Film*), or None."""
+    Movie*), or None."""
     match = _SERIES_TBD.match(name or '')
     return match.group('series').strip() if match else None
 
@@ -170,6 +179,7 @@ def fill_in(events, title):
         if series is not None:
             event.event_name = series_name(series, title)
             event.save(update_fields=['event_name'])
+            event.rentals.filter(name__in=[rights_name(n) for n in TBD_NAMES]).update(name=rights_name(title))
             if event.group_id and series_placeholder(event.group.name) == series:
                 event.group.name = event.event_name[:128]
                 event.group.save(update_fields=['name'])
@@ -186,11 +196,24 @@ def fill_in(events, title):
 
 def night_name(film_showing, n):
     """The event name of a film's ``n``-th showing: ``LNL Presents: Die Hard in 35mm #1``, with the format only for a
-    film gauge (``LNL Presents: Die Hard #1`` in digital). The title is shortened if the whole would be too long for an
-    event name."""
+    film gauge (``LNL Presents: Die Hard #1`` in digital). The words before the format are shortened if the whole
+    would be too long for an event name."""
     tail = '%s #%d' % (' in %s' % film_showing.format.longname if is_gauge(film_showing.format) else '', n)
     head = '%s: ' % film_showing.presents if film_showing.presents else ''
-    return head + film_showing.title[:max(0, EVENT_NAME_MAX - len(head) - len(tail))] + tail
+    return (head + film_showing.title)[:EVENT_NAME_MAX - len(tail)] + tail
+
+
+def rights_name(film_showing):
+    """What the rights to show a film are called on the client's bill."""
+    return ('Showing rights: %s' % film_showing)[:64]
+
+
+def next_number(film_showing):
+    """The number a film's next night takes: one past the highest in its nights' names, or past how many there are
+    when that is more, since an old event's name may have none. Taking a night off never makes a number twice."""
+    names = film_showing.nights.values_list('event__event_name', flat=True)
+    used = [int(found.group(1)) for found in map(_NUMBER.search, names) if found]
+    return max(used + [len(names)]) + 1
 
 
 def rename_nights(film_showing, before):
@@ -222,45 +245,57 @@ def base_name(name):
 
 def siblings(user, event):
     """The events near ``event`` with its name but for the showing number, that ``user`` may see and that show no
-    film yet, soonest first. ``event`` itself is among them."""
+    film yet, soonest first. ``event`` itself is among them. Every week without a film has the same name (*Film TBD*),
+    so for one of those it is only its own week's, which are in its group."""
     near = (event.datetime_start - datetime.timedelta(days=SIBLING_DAYS),
             event.datetime_start + datetime.timedelta(days=SIBLING_DAYS))
     base = base_name(event.event_name)
     found = visible_to(user, BaseEvent.objects.filter(datetime_start__range=near, event_name__startswith=base,
                                                        night__isnull=True))
+    if is_tbd(event.event_name):
+        found = found.filter(Q(pk=event.pk) | Q(group__isnull=False, group=event.group_id))
     return [e for e in found.order_by('datetime_start') if base_name(e.event_name) == base]
 
 
-def candidates(user, film_showing, name='', start=None, end=None, limit=100):
+#: The most events *Attach nights* lists at once.
+MOST_FOUND = 100
+
+
+def candidates(user, film_showing, name='', start=None, end=None):
     """Events ``user`` may see that could be showings of ``film``: any kind (a film on the quad is an Event), not
     already one of its showings, filtered by words in the name and a range of days. Events showing another film are
-    included, so the page can say which. At most ``limit``, newest first: history is filled in backwards."""
+    included, so the page can say which. At most ``MOST_FOUND``, newest first: history is filled in backwards."""
     events = BaseEvent.objects.exclude(night__film_showing=film_showing)
     for word in name.split():
         events = events.filter(event_name__icontains=word)
     if start:
-        events = events.filter(datetime_start__date__gte=start)
+        events = events.filter(datetime_start__gte=midnight(start))
     if end:
-        events = events.filter(datetime_start__date__lte=end)
+        events = events.filter(datetime_start__lt=midnight(end + datetime.timedelta(days=1)))
     if not (name.strip() or start or end):
         return BaseEvent.objects.none()
     return visible_to(user, events).select_related('location', 'kind', 'night__film_showing') \
-        .order_by('-datetime_start')[:limit]
+        .order_by('-datetime_start')[:MOST_FOUND]
 
 
 def attach(film_showing, events):
     """Make each event a showing of ``film``, moving it from another film if it showed one. Keeps a showing's MyWPI
     link when it was already this film's. An event still named for a film not chosen yet (``Film TBD #1``) is renamed
-    from the film; no other name is changed. Returns how many were attached."""
+    from the film, with its group and the showing rights on its bill while they say so too; no other name is changed.
+    Returns how many were attached."""
     from projection.models import Night
     n = 0
     for event in events:
         night = Night.objects.filter(event=event).first()
         if night is None:
-            Night.objects.create(event=event, film_showing=film_showing)
             if is_tbd(event.event_name):
-                event.event_name = night_name(film_showing, film_showing.nights.count())
+                event.event_name = night_name(film_showing, next_number(film_showing))
                 event.save(update_fields=['event_name'])
+                if event.group is not None and event.group.name in TBD_NAMES:
+                    event.group.name = film_showing.title[:128]
+                    event.group.save(update_fields=['name'])
+                event.rentals.filter(name__in=[rights_name(n) for n in TBD_NAMES]).update(name=rights_name(film_showing))
+            Night.objects.create(event=event, film_showing=film_showing)
             book_format(film_showing, [event])
         elif night.film_showing_id != film_showing.pk:
             old = night.film_showing.format

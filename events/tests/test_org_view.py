@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.test import override_settings
 from django.core import mail
 from django.urls import reverse
@@ -11,6 +13,21 @@ import logging
 
 
 logging.disable(logging.WARNING)
+
+
+class HiddenEventTests(ViewTestCase):
+    def test_a_clients_page_lists_the_events_its_reader_may_see(self):
+        org = OrgFactory.create(name='Drama')
+        for name, visibility in (('Open Show', 'members'), ('Quiet Show', 'officers')):
+            Event2019Factory.create(event_name=name, visibility=visibility).org.add(org)
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('view_org', 'list_org_events', 'view_events')))
+        url = reverse('orgs:detail', args=[org.pk])
+        page = self.client.get(url)
+        self.assertContains(page, 'Open Show')
+        self.assertNotContains(page, 'Quiet Show')
+        org.associated_users.add(self.user)
+        self.assertContains(self.client.get(url), 'Quiet Show')
 
 
 class OrgViewTest(ViewTestCase):
@@ -192,10 +209,18 @@ class OrgViewTest(ViewTestCase):
     def test_org_mkxfer_with_email_off(self):
         """ The transfer is still made, and the message doesn't claim a link was emailed. """
         response = self.start_transfer(new_user_in_charge=self.user.pk)
-        self.assertContains(response, "email is turned off")
+        self.assertContains(response, "email is off")
         self.assertNotContains(response, "just emailed")
         self.assertTrue(models.OrganizationTransfer.objects.filter(org=self.o1).exists())
         self.assertEqual(mail.outbox, [])
+
+    def test_org_mkxfer_when_the_mail_server_is_down(self):
+        """ The link is the only way to finish one, so none is left behind, and the form comes back to try again. """
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('down')):
+            response = self.start_transfer(new_user_in_charge=self.user.pk)
+        self.assertContains(response, "nothing was started")
+        self.assertContains(response, 'name="new_user_in_charge"')
+        self.assertFalse(models.OrganizationTransfer.objects.exists())
 
     def test_org_mkxfer_refused_shows_the_form_again(self):
         response = self.start_transfer(new_user_in_charge="")

@@ -179,7 +179,7 @@ class FormsetPageTests(ViewTestCase):
 
     def test_edit_crew_and_edit_schedule_have_cancel_and_say_what_they_are_for(self):
         for name, sub in (('events:chiefs', 'One row per person and department'),
-                          ('events:occurrences', 'The parts of the event')):
+                          ('events:occurrences', 'Setup, each show, strike')):
             with self.subTest(name=name):
                 page = self.client.get(reverse(name, args=[self.event.pk]))
                 self.assertContains(page, 'class="btn btn-outline-secondary lnl-form-cancel" href="%s"'

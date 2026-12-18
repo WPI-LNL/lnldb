@@ -18,7 +18,7 @@ LNLDB is the club's internal database and website: it takes event requests, trac
 
 ## Capabilities and Constraints
 - UI stays on Bootstrap 5.3.9 with Bootstrap Icons, rendered by Django templates. The whole app is on this base, in light and dark mode (`docs/plans/bootstrap5.md`).
-- The UI and UX overhaul is under way in parts (`docs/plans/ui-overhaul.md`, `ui-overhaul-2.md`, `ui-cleanup.md`). Layouts may change in it: intuitive, functional layout comes first and looks come second.
+- The UI and UX overhaul was done in parts (`docs/plans/ui-overhaul.md`, `ui-overhaul-2.md`, `ui-cleanup.md`, `events-ui.md`), and layouts can still change: an intuitive, working layout comes before looks.
 - Undecided: whether phones are a target. Ask before assuming.
 
 ## Brand Commitments
@@ -29,6 +29,6 @@ Real club data exists only in production and in a local copy of it; public scree
 
 ## Product Principles
 - Intuitive and functional first, attractive second.
-- Officers' routine tasks come first; the app is a working tool, not a showcase.
+- Officers' routine tasks come first: the app is a working tool.
 - Correctness of records (events, bills, money) outranks visual change.
 - Consistency across modules: one look and one set of patterns, built on Bootstrap 5.

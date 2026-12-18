@@ -63,7 +63,7 @@ class TransactionDetailTests(FinanceViewTestCase):
 
     def test_a_balancing_split_is_saved(self):
         response = self._split('-600.00', '-400.00')
-        self.assertContains(response, 'add up to the')
+        self.assertContains(response, 'Split saved')
         self.assertEqual(self.txn.slices.count(), 2)
         self.assertEqual(self.txn.unallocated_amount, Decimal('0.00'))
 
@@ -184,7 +184,7 @@ class TransactionDetailTests(FinanceViewTestCase):
     def test_amounts_can_be_typed_without_a_minus(self):
         """ As they read on the receipt; the bank line says the money went out. """
         response = self._split('600.00', '400.00')
-        self.assertContains(response, 'add up to the')
+        self.assertContains(response, 'Split saved')
         self.assertEqual(sorted(self.txn.slices.values_list('amount', flat=True)),
                          [Decimal('-600.00'), Decimal('-400.00')])
 
@@ -312,7 +312,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
                 'slices-%s-lnl_spend_category' % index: str(entry.lnl_spend_category_id),
             })
         response = self.client.post(self._url(), data, follow=True)
-        self.assertContains(response, 'add up to the')
+        self.assertContains(response, 'Split saved')
         self.assertEqual(sorted(self.txn.slices.values_list('amount', flat=True)),
                          [Decimal('-4000.00'), Decimal('-3324.72')])
         self.assertFalse(self._in_queue())
@@ -359,7 +359,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
         self.revoke('settle_subledger')
         response = self._resplit([(first, '4342.40', first.description), (second, '2000.00', 'Cable'),
                                   (None, '982.32', 'Tape')])
-        self.assertContains(response, 'that were settled stay settled')
+        self.assertContains(response, 'Settled entries stay settled')
         statuses = dict(self.txn.slices.values_list('description', 'status'))
         self.assertEqual(statuses['Cable'], TransactionStatus.SETTLED)
         self.assertEqual(statuses['Tape'], TransactionStatus.PENDING)
@@ -413,7 +413,7 @@ class EntryDetailTests(FinanceViewTestCase):
         self.assertTrue(trail)
         self.assertIn('Edited from the line item detail page', trail[0]['comment'])
 
-    def test_the_trail_names_what_actually_changed(self):
+    def test_the_trail_names_what_changed(self):
         """
         Reversion stores a whole snapshot per revision, so the trail is built
         by diffing consecutive versions; otherwise every entry would read
@@ -675,30 +675,30 @@ class RefundRoutingTests(FinanceViewTestCase):
                          (fund('legacy'), category('consumables')))
 
     def test_a_refund_cannot_be_moved_off_its_purchase(self):
-        self.refund.fund_source = fund('legacy')
+        self.refund.fund_source = fund('sga_mandatory')
         self.refund.save()
         self.refund.refresh_from_db()
         self.assertEqual(self.refund.fund_source, fund('legacy'))
 
     def test_changing_the_purchase_moves_its_refunds(self):
-        self.purchase.fund_source = fund('legacy')
+        self.purchase.fund_source = fund('sga_mandatory')
         self.purchase.lnl_spend_category = category('repairs')
         self.purchase.save()
         self.refund.refresh_from_db()
         self.assertEqual((self.refund.fund_source, self.refund.lnl_spend_category),
-                         (fund('legacy'), category('repairs')))
+                         (fund('sga_mandatory'), category('repairs')))
 
     def test_the_bulk_bar_skips_a_refund_and_says_why(self):
-        response = self._bulk('fund_source', fund('legacy').pk, self.refund)
+        response = self._bulk('fund_source', fund('sga_mandatory').pk, self.refund)
         self.assertContains(response, '1 refund was skipped')
         self.refund.refresh_from_db()
         self.assertEqual(self.refund.fund_source, fund('legacy'))
 
     def test_a_refund_ticked_with_its_purchase_moves_with_it(self):
-        response = self._bulk('fund_source', fund('legacy').pk, self.purchase, self.refund)
+        response = self._bulk('fund_source', fund('sga_mandatory').pk, self.purchase, self.refund)
         self.assertNotContains(response, 'skipped')
         self.refund.refresh_from_db()
-        self.assertEqual(self.refund.fund_source, fund('legacy'))
+        self.assertEqual(self.refund.fund_source, fund('sga_mandatory'))
 
     def test_the_bulk_bar_skips_a_refund_for_a_spend_category_too(self):
         self._bulk('lnl_spend_category', category('repairs').pk, self.refund)
@@ -715,7 +715,7 @@ class RefundRoutingTests(FinanceViewTestCase):
         self.client.post(reverse('finance:entry-detail', args=[self.refund.pk]), {
             'amount': '40.00', 'effective_date': self.refund.effective_date.isoformat(),
             'description': 'Tape back', 'refund_of': str(self.purchase.pk),
-            'fund_source': str(fund('legacy').pk)})
+            'fund_source': str(fund('sga_mandatory').pk)})
         self.refund.refresh_from_db()
         self.assertEqual(self.refund.description, 'Tape back')
         self.assertEqual(self.refund.fund_source, fund('legacy'))

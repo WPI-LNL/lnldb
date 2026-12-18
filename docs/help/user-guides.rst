@@ -2,11 +2,9 @@
 User Guides
 ===========
 
-Welcome to the LNLDB User Guides! Here you'll find tons of helpful resources designed to help you become more familiar
-with our website. Select a link below to get started!
+How to use the LNLDB, for clients and for members.
 
-If you've come across an issue with our website or have suggestions for future improvements, please let us know by
-:doc:`submitting a bug report or feature request <report-bugs>`.
+Found a problem, or have an idea? :doc:`Tell us <report-bugs>`.
 
 -----
 
@@ -19,7 +17,7 @@ Customer Resources
     clients/workorder-wizard
     clients/new-organization
     clients/organization-transfer
-    Upload Media Files / Documents for Your Event <events/event-attachments>
+    Add Files to Your Event <events/event-attachments>
     clients/accept-quote
     clients/pay-bill
 

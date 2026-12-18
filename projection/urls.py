@@ -27,16 +27,16 @@ urlpatterns = [
 
     re_path(r'^mk/$', views.ProjectionCreate.as_view(), name="new"),
     re_path(r'^bulk/$', views.BulkUpdateView.as_view(), name="bulk-edit"),
-    re_path(r'^update/(?P<id>[0-9a-f]+)/$', views.projection_update, name="edit"),
-    re_path(r'^rm/(?P<pk>[0-9a-f]+)/$', views.ProjectionistDelete.as_view(), name="remove"),
+    re_path(r'^update/(?P<id>[0-9]+)/$', views.projection_update, name="edit"),
+    re_path(r'^rm/(?P<pk>[0-9]+)/$', views.ProjectionistDelete.as_view(), name="remove"),
 
     re_path(r'^bulkevents/$', views.bulk_projection, name="add-films"),
     path('film-showings/fill-in/', film_showing_views.fill_in, name="fill-in"),
 
     re_path(r'^training/request/$', views.PITRequest.as_view(), name="pit-request"),
     re_path(r'^training/schedule/$', views.pit_schedule, name="pit-schedule"),
-    re_path(r'^training/(?P<id>[0-9a-f]+)/update/$', views.pit_request_update, name="edit-request"),
-    re_path(r'^training/manage/(?P<id>[0-9a-f]+)/$', views.manage_pit_request, name="manage-request"),
-    re_path(r'^training/(?P<pk>[0-9a-f]+)/cancel/$', views.CancelPITRequest.as_view(), name="cancel-request"),
-    re_path(r'^training/(?P<id>[0-9a-f]+)/done/$', views.pit_complete, name="pit-complete")
+    re_path(r'^training/(?P<id>[0-9]+)/update/$', views.pit_request_update, name="edit-request"),
+    re_path(r'^training/manage/(?P<id>[0-9]+)/$', views.manage_pit_request, name="manage-request"),
+    re_path(r'^training/(?P<pk>[0-9]+)/cancel/$', views.CancelPITRequest.as_view(), name="cancel-request"),
+    re_path(r'^training/(?P<id>[0-9]+)/done/$', views.pit_complete, name="pit-complete")
 ]

@@ -532,7 +532,7 @@ class EntryRulesAreChecksTests(EntryWorld, TestCase):
         self.assertEqual((written.record, written.rule), (entry, 'line-not-approved'))
 
     def test_a_one_off_check_is_not_cleared_by_a_later_save(self):
-        """ The entry stays on the unapproved line; the next edit simply doesn't re-ask. """
+        """ The entry stays on the unapproved line; the next edit doesn't re-ask. """
         entry = self.entry(fr_line_target=self.pending)
         acknowledge([entry], {check_token('line-not-approved', entry, self.pending.pk)})
         entry.full_clean()

@@ -3,8 +3,7 @@ The calendar
 ============
 
 `Events` > `Calendar` has LNL's events, meetings and academic days together. It is LNL's one calendar; the event lists
-are lists only. An event that was called off stays, marked
-*Cancelled*: an outline with dashes, its name struck through, where every other event is filled with the colour of its
+are lists only. An event that was called off stays, marked *Cancelled*: an outline with dashes, its name struck through, where every other event is filled with the colour of its
 status. One LNL isn't doing is there too if an officer kept it on the calendar, as a grey outline.
 
 `Show`, under the title, picks what the calendar has: `Events`, `Meetings`, `Office hours` and `Academic dates` (WPI's
@@ -25,27 +24,31 @@ committee), all ticked at first. A kind of meeting with a public name in the adm
 
 The side and `Only ones that need a chief` show on the `Events` chip itself, such as `Projection · Need a chief`. An old
 link to an event list's calendar, such as `Requested`, opens this calendar with that list's box ticked. The event lists
-that aren't a stage (`Gear still out`, `Never settled`) are on the `Events` tab. Ticking a box keeps the
-calendar where you are, with the week at the top staying put. `Week`, `Month` and `Year` open on the day you are looking
-at: today if it is in sight, or else the first week in sight, so `Month` then `Week` gives this week, and scrolling `Year`
-to April then pressing `Month` gives April. `Week` comes back at the hour you left it, and keeps it as you go from week to
-week. The address remembers the day, the view and what is ticked, so reloading or sharing the link opens the same place. Your
-ticks are also remembered in this browser, so opening `Calendar` again comes back to them; another computer or phone
-starts from the usual ticks.
-The public calendar has the same `Show`, with meetings from today on. Every kind of meeting is on it unless an
-officer unticks *On the public calendar* for that kind in the admin (`Meetings` > `Meeting types`); a meeting there
-shows its kind, time and room, and opens nothing.
+that aren't a stage (`Gear still out`, `Never settled`) are on the `Events` tab.
 
-Each chip in `Show` has a sample of how its kind looks. An event is filled with the colour of its status (the `Events` menu says which; on the
-public calendar, the key under it). An occurrence, such as a load in or a rehearsal, is a lighter shade of its event's colour and
-says the event's name after its own, and the event itself is a band across its days, at the top of each day.
-Meetings have a grey outline; office hours and academic dates are quiet words with their icon. A break of several days,
-such as Winter break, shades its days with fine lines and says its name on the first day of each week of it (a note's
-name opens it to change, as clicking a one-day note does); on a phone's
-list it is one line on its first day, with its dates (*Winter break · Dec 12 – Jan 12*). Point at an occurrence, at
-an event that has some, or at an event in a group, and everything that goes with it is outlined; the box that opens says
-what.
-Things at the same time sit side by side on `Week`.
+Ticking a box keeps the calendar where you are, with the week at the top staying put. `Week`, `Month` and `Year` open on
+the day you are looking at: today if it is in sight, or else the first week in sight. So `Month` then `Week` gives this
+week, and scrolling `Year` to April then pressing `Month` gives April. `Week` comes back at the hour you left it, and
+keeps it as you go from week to week. The address remembers the day, the view and what is ticked, so reloading or
+sharing the link opens the same place. Your ticks are also remembered in this browser, so opening `Calendar` again
+comes back to them; another computer or phone starts from the usual ticks.
+
+The public calendar has the same `Show`, with meetings from today on. Every kind of meeting is on it unless an officer
+unticks *On the public calendar* for that kind in the admin (`Meetings` > `Meeting types`); a meeting there shows its
+kind, time and room, and opens nothing.
+
+Each chip in `Show` has a sample of how its kind looks. An event is filled with the colour of its status (the `Events`
+menu says which; on the public calendar, the key under it). An occurrence, such as a load in or a rehearsal, is a
+lighter shade of its event's colour and says the event's name after its own, and the event itself is a band across its
+days, at the top of each day. Meetings have a grey outline; office hours and academic dates are quiet words with their
+icon. Things at the same time sit side by side on `Week`.
+
+A break of several days, such as Winter break, shades its days with fine lines and says its name on the first day of
+each week of it. Its name opens it to change, as clicking a one-day note does. On a phone's list it is one line on its
+first day, with its dates (*Winter break · Dec 12 – Jan 12*).
+
+Point at an occurrence, at an event that has some, or at an event in a group, and everything that goes with it is
+outlined; the box that opens says what.
 
 Notes
 -----

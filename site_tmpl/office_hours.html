@@ -13,7 +13,7 @@
 
 {% block page %}
     {% if not term %}
-        <p class="lnl-empty">No term is typed in for now or next, so there is nothing to set office hours for yet. An officer adds WPI's terms in the admin, under Terms.</p>
+        <p class="lnl-empty">No current or next term. An officer adds terms in the admin, under Terms.</p>
     {% else %}
         <p>Each term has its own office hours. These show on the calendars and the club's website on each day of {{ term.code }}'s classes, while you are on exec.{% if not on_exec %} You aren't on exec now, so they won't show.{% endif %}</p>
         <form method="post" action="" class="lnl-form-inline">

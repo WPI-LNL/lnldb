@@ -341,7 +341,7 @@ class RefundTargetChoiceField(forms.ModelChoiceField):
         kwargs.setdefault('queryset', ParsedTransaction.objects.none())
         kwargs.setdefault('required', False)
         kwargs.setdefault('label', "Refund of")
-        kwargs.setdefault('empty_label', "Not a refund — this is money coming in")
+        kwargs.setdefault('empty_label', "Not a refund: this is money coming in")
         super(RefundTargetChoiceField, self).__init__(*args, **kwargs)
 
     def label_from_instance(self, obj):
@@ -438,48 +438,6 @@ class FundSourceSelect(forms.Select):
 # Global filter bar
 # ---------------------------------------------------------------------------
 
-PARTITION_CHOICES = (
-    ('all', 'All'),
-    ('event', 'Event Production'),
-    ('projection', 'Projection'),
-)
-
-
-class FilterBarForm(forms.Form):
-    """ The persistent top bar: fiscal year + Event | Projection partition. """
-    fiscal_year = forms.ChoiceField(required=False, label="Fiscal year")
-    partition = forms.ChoiceField(choices=PARTITION_CHOICES, required=False, initial='all')
-
-    def __init__(self, *args, **kwargs):
-        """
-        Build the year list at instantiation, not at import.
-
-        The choices depend on what is in the ledger and on the fiscal year
-        start month, both of which change while the process is running.
-        """
-        super(FilterBarForm, self).__init__(*args, **kwargs)
-        choices = [('', 'All years')] + [(str(fy), label) for fy, label in fiscal_year_choices()]
-        self.fields['fiscal_year'].choices = choices
-
-    @property
-    def partition_flag(self):
-        """ ``True`` = projection only, ``False`` = event only, ``None`` = both. """
-        value = self.cleaned_data.get('partition') if self.is_valid() else None
-        if value == 'projection':
-            return True
-        if value == 'event':
-            return False
-        return None
-
-    @property
-    def selected_fiscal_year(self):
-        """ The chosen year as an int, or ``None`` for "all years". """
-        if not self.is_valid():
-            return None
-        raw = self.cleaned_data.get('fiscal_year')
-        return int(raw) if raw else None
-
-
 # ---------------------------------------------------------------------------
 # Uploading a Workday export (CSV or .xlsx)
 # ---------------------------------------------------------------------------
@@ -513,16 +471,15 @@ class WorkdayCSVUploadForm(forms.Form):
     """
     csv_file = MultipleFileField(
         label="Workday export",
-        help_text="Drag a .csv or .xlsx straight out of Workday: the journal export, the Purchase "
-                  "Order Status report, or both. Re-uploading the same file is safe — lines already "
-                  "imported are skipped.",
+        help_text='A .csv or .xlsx from Workday: the journal export, the Purchase Order Status report, or both. '
+                  'Lines already imported are skipped.',
         widget=MultipleFileInput(attrs={
             'accept': ('.csv,.tsv,.txt,.xlsx,.xlsm,text/csv,'
                        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
             'class': 'hidden-file-input'}))
     dry_run = forms.BooleanField(
         required=False, initial=False, label="Preview only",
-        help_text="Parse and report without writing anything to the database.")
+        help_text='Check the file without saving anything.')
 
     def __init__(self, *args, **kwargs):
         """ Render without a ``<form>`` tag; the template supplies one. """
@@ -547,7 +504,7 @@ class WorkdayCSVUploadForm(forms.Form):
                     "%s is neither a CSV nor an .xlsx workbook. Export it from Workday in either "
                     "format. (Old .xls files need saving as .xlsx first.)" % (f.name or "That file"))
             if f.size > 15 * 1024 * 1024:
-                raise ValidationError("%s is larger than 15 MB — is it really a Workday export?"
+                raise ValidationError("%s is larger than 15 MB. Check that it is a Workday export."
                                       % (f.name or "That file"))
         return files
 
@@ -585,7 +542,7 @@ class BaseAllocationForm(forms.ModelForm):
     # field: charging across fiscal years is legal, it just has to be meant.
     allow_cross_year_fr = forms.BooleanField(
         required=False, label="Charge a different fiscal year",
-        help_text="Only tick this if the spending really belongs to another year's request.")
+        help_text="Only if the spending belongs to another year's request.")
 
     # Required on every expense-side form. Left off revenue forms entirely,
     # because a DB constraint forbids revenue from carrying expense routing.
@@ -755,7 +712,7 @@ class BaseAllocationForm(forms.ModelForm):
         # fails in clean() with an explanation, rather than as a bare "select a
         # valid choice". The narrowing below is about what gets *offered*.
         if self.is_bound or self._cross_year_requested():
-            field.help_text = ("Every open funding request is listed — check the year on the "
+            field.help_text = ("Every open funding request is listed, so check the year on the "
                                "request you pick from.")
             return lines
 
@@ -1010,7 +967,7 @@ class BaseAllocationForm(forms.ModelForm):
             raw = self.data.get(self.add_prefix('amount'))
             try:
                 amount = Decimal(raw) if raw not in (None, '') else None
-            except Exception:
+            except (InvalidOperation, TypeError, ValueError):
                 amount = None
         if amount is None and self.instance.pk:
             amount = self.instance.amount
@@ -1250,7 +1207,7 @@ class BaseAllocationForm(forms.ModelForm):
                 note_override(self.instance, 'cross-year', said, fingerprint=line.pk,
                               reason="Ticked “Charge a different fiscal year”")
             else:
-                self.add_error('fr_line_target', "%s If that is genuinely intended, tick “Charge "
+                self.add_error('fr_line_target', "%s If that is right, tick “Charge "
                                                  "a different fiscal year”." % said)
 
     def _update_errors(self, errors):
@@ -1293,8 +1250,8 @@ class AllocationForm(BaseAllocationForm):
         Say out loud that the paperwork fields are optional.
 
         Without the help text a blank box reads as an oversight rather than
-        as a choice, and the whole point of this form is that fixing a
-        mis-filed category should not require somebody else's receipt.
+        as a choice. This form is for fixing a wrongly settled category, which
+        should not need somebody else's receipt.
         """
         super(AllocationForm, self).__init__(*args, **kwargs)
         receipt = self.fields.get('receipt_file')
@@ -1535,7 +1492,7 @@ class EncumbranceLineForm(BaseAllocationForm):
     amount = forms.DecimalField(max_digits=12, decimal_places=2, label="Amount")
 
     class Meta(BaseAllocationForm.Meta):
-        # linked_event has to be listed here, not merely declared on the base
+        # linked_event has to be listed here, not only declared on the base
         # class: a ModelForm only saves the fields in Meta.fields. A sub-rental
         # is usually booked before its invoice exists, so encumbering it is
         # exactly when somebody knows which show it is for.
@@ -1652,7 +1609,7 @@ class BaseEncumbranceLineFormSet(BaseInlineFormSet):
             return
         if self.instance.pk and self.instance.lines.filter(parent_transaction__isnull=False).exists():
             # Every open line was taken off, but some were matched already:
-            # what is left is simply done.
+            # what is left is done.
             return
         raise ValidationError("An encumbrance needs at least one line with an amount. To "
                               "cancel it altogether, delete it instead.")
@@ -1837,7 +1794,7 @@ class BaseSplitFormSet(BaseInlineFormSet):
 
         Returns early when individual forms already have errors: a slice that
         failed its own validation has no amount to add up, and complaining
-        about the total on top of that only buries the real problem.
+        about the total on top of that hides the error that matters.
         """
         super(BaseSplitFormSet, self).clean()
         if any(self.errors):
@@ -1882,7 +1839,7 @@ class BaseSplitFormSet(BaseInlineFormSet):
             # Unsigned, as the amounts are typed.
             remainder = abs(parent.net_amount) - abs(total)
             raise ValidationError(
-                "The entries add up to %s but the line is %s — %s. "
+                "The entries add up to %s but the line is %s: %s. "
                 "They must add up to the line exactly before it can be saved: put any difference "
                 "on an entry of its own, such as Adjustments."
                 % (dollars(abs(total)), dollars(abs(parent.net_amount)),
@@ -2084,7 +2041,7 @@ class BulkReconcileForm(BulkSelectionForm):
     # carried-over award) but it has to be meant rather than mis-picked.
     allow_cross_year_fr = forms.BooleanField(
         required=False, label="Other year",
-        help_text="Only tick this if the spending really belongs to another year's request.")
+        help_text="Only if the spending belongs to another year's request.")
     lnl_spend_category = forms.ModelChoiceField(
         queryset=SpendCategory.objects.none(), required=False, label="Spend category")
     project_tag = ProjectTagChoiceField()
@@ -2102,7 +2059,7 @@ class BulkReconcileForm(BulkSelectionForm):
         # and the view checks the year row by row, so nothing crosses unnoticed.
         offer_fr_lines(self, open_fr_lines())
         self.fields['fr_line_target'].help_text = (
-            "Every open funding request is listed — check the year on the request you "
+            "Every open funding request is listed, so check the year on the request you "
             "pick from.")
 
         fund = self.fields['fund_source']
@@ -2584,7 +2541,7 @@ class ProjectTagForm(forms.ModelForm):
     """ Create or rename one node of the project tag forest. """
     parent = ProjectTagChoiceField(
         queryset=ProjectTag.objects.all(), label="Parent project",
-        help_text="Leave blank to create a top-level project")
+        help_text='Leave blank for a top-level project.')
 
     class Meta:
         model = ProjectTag
@@ -2726,8 +2683,8 @@ class OpeningBalancesForm(forms.Form):
             cash_name = 'cash_%s' % account.pk
             self.fields[cash_name] = _money_field(
                 "Workday balance at the end of %s" % date_format(night_before, 'M j, Y'),
-                help_text="Leave blank if you only have a later balance. Enter that one as "
-                          "a Workday balance instead, and this is worked out from it.",
+                help_text='Leave blank if you only have a later balance: enter that as a Workday balance and this is '
+                          'worked out from it.',
                 initial=cash)
             names = []
             for fund in funds:
@@ -2780,8 +2737,7 @@ class YearCloseForm(forms.Form):
                              if row.checkpoint.as_of == year_end), None)
             self.fields[name] = _money_field(
                 "%s on %s" % (account.code, date_format(year_end, 'M j, Y')), initial=existing,
-                help_text="The balance Workday shows. Optional, but it is the only check "
-                          "that no line is missing.")
+                help_text='The balance Workday shows. Optional, but the only check that no line is missing.')
             self.workday_fields.append((account, name))
 
         for proposal in self.proposals:

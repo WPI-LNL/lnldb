@@ -131,7 +131,7 @@ def _clean_header(raw):
     was headed that way was rejected as missing a required column: a file
     that looks fine in Excel, refused for a reason nobody could see.
     """
-    cleaned = raw.replace('﻿', '').replace('\xa0', ' ').strip().lower()
+    cleaned = raw.replace('\ufeff', '').replace('\xa0', ' ').strip().lower()
     return re.sub(r'[^a-z0-9]+', ' ', cleaned).strip()
 
 
@@ -444,7 +444,7 @@ def _resolve_duplicates(candidates):
         if occurrence <= held:
             decisions[line_number] = (
                 "Already imported." if held == 1 else
-                "Already imported — the ledger holds %s identical lines and this file "
+                "Already imported. The ledger holds %s identical lines and this file "
                 "shows %s." % (held, occurrence))
             continue
 
@@ -608,7 +608,7 @@ def _find_header(rows, looks_like=_looks_like_header):
     widest = max(rows[:HEADER_SCAN_ROWS], key=lambda cells: sum(1 for c in cells if _is_filled(c)))
     found = ", ".join(_text(c) for c in widest if _is_filled(c))
     raise ImportError_(
-        "This doesn't look like a Workday journal export or Purchase Order Status report — no "
+        "This doesn't look like a Workday journal export or Purchase Order Status report: no "
         "row in the first %s names Accounting Date, Credit Minus Debit and Operational "
         "Transaction, or Purchase Order, PO Line and Obligation Amount. "
         "The most likely header row reads: %s" % (HEADER_SCAN_ROWS, found or "(nothing)"))
@@ -708,7 +708,7 @@ def _read_rows(file_obj, filename=''):
     The only place that knows or cares which format arrived. Dispatch is on the
     file's own bytes first and its name second, because browsers and operating
     systems both get content types wrong, and a spreadsheet saved as ``.csv``
-    is a genuinely common mistake.
+    is a common mistake.
     """
     raw = file_obj.read()
     if isinstance(raw, str):
@@ -781,7 +781,7 @@ def import_workday_export(file_obj, user=None, filename='', dry_run=False):
     if missing:
         pretty = ", ".join(c.replace('_', ' ').title() for c in missing)
         raise ImportError_(
-            "This doesn't look like a Workday journal export — missing required column(s): %s. "
+            "This doesn't look like a Workday journal export. Missing required column(s): %s. "
             "Found: %s" % (pretty, ", ".join(h.replace('_', ' ').title() for h in headers if h)))
 
     known = set(COLUMN_ALIASES.keys())
@@ -836,7 +836,7 @@ def import_workday_export(file_obj, user=None, filename='', dry_run=False):
             continue
         if net_amount == 0:
             result.add(RowResult(line_number, RowResult.ERROR,
-                                 "Net amount is $0.00 — nothing to settle."))
+                                 "Net amount is $0.00, so there is nothing to settle."))
             continue
 
         accounting_date = parse_date(row.get('accounting_date'))

@@ -1,8 +1,7 @@
 """
 The subledger's data model.
 
-The whole app rests on one split, and it is worth stating plainly before
-reading any further:
+The whole app rests on one split:
 
 * :class:`WorkdayTransaction` is **the bank's record**. One row per line of
   a Workday journal export. It is written by the importer and by nothing
@@ -38,7 +37,7 @@ from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, RegexValidator
-from django.db import models, transaction
+from django.db import DatabaseError, models, transaction
 from django.db.models import Count, OuterRef, Prefetch, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce, Round
 from django.urls.base import reverse
@@ -47,6 +46,7 @@ from django.utils.formats import date_format
 from django.utils.text import slugify
 from mptt.models import MPTTModel, TreeForeignKey
 
+from data.dates import midnight
 from data.storage import PrivateFieldFile, PrivateFileField, delete_files_with_rows, random_file_name
 from finance.checks import check, note_override, trip
 
@@ -129,28 +129,17 @@ def summed_money(column):
 # it starts in is a FinanceSettings field, not a constant; see below.
 # ---------------------------------------------------------------------------
 
-# Not read by anything. The live values are the FinanceSettings row, edited from
-# the admin; migration 0002 seeds that row with its own copy of these figures.
-DEFAULT_FISCAL_YEAR_START_MONTH = getattr(settings, 'LNL_FISCAL_YEAR_START_MONTH', 7)
-DEFAULT_STUDENT_ORG_WORKDAY_FUND = getattr(settings, 'LNL_STUDENT_ORG_WORKDAY_FUND', 810)
-
 # The account codes that say which side of the partition a line starts on are
 # rows in the PartitionCode table, editable from the admin: the codes and the
 # worktag they live in have both already changed once, which is exactly why
 # they are no longer constants. Migration 0002 seeds 226-AG and 315-AG from its
-# own list; DEFAULT_PARTITION_CODES below is not read by anything.
-# DEFAULT_PARTITION_WORKTAG is where to look for the code while the table is
+# own list. DEFAULT_PARTITION_WORKTAG is where to look for the code while the table is
 # empty.
 #
 # A code is a starting position, not a lock: see PartitionCode. A 315-AG line
 # filed as Event Production needs a written reason; any other crossing only
 # shows a warning. Lines carrying neither code start on Event Production.
 DEFAULT_PARTITION_WORKTAG = 'student_organization'
-DEFAULT_PARTITION_CODES = (
-    # (code, is_projection, note)
-    ('226-AG', False, 'Lens & Light Club — Event Production'),
-    ('315-AG', True, 'Projection'),
-)
 
 # Joins Journal Line Memo and Header Memo into WorkdayTransaction.memo, and
 # splits them back apart for rows imported before the two were kept separately.
@@ -222,7 +211,7 @@ def workday_fingerprint(accounting_date, net_amount, operational_transaction,
     Operational Transaction is *not* unique in a real export (a single
     supplier invoice routinely covers a dozen lines) so it cannot be the
     duplicate guard on its own. Two lines are the same line only if every
-    exported field agrees, and even then they may be two genuinely separate
+    exported field agrees, and even then they may be two separate
     charges (two identical Spotify subscriptions in one month). The importer
     resolves that ambiguity with :attr:`WorkdayTransaction.fingerprint_ordinal`;
     this function's only job is to say what "the same line" means.
@@ -280,10 +269,9 @@ class FinanceSettings(models.Model):
     """
     fiscal_year_start_month = models.PositiveSmallIntegerField(
         choices=MONTH_CHOICES, default=7, verbose_name="Fiscal year starts in",
-        help_text="WPI's runs July–June, so FY26 is Jul 2025 – Jun 2026 and is named for "
-                  "the year it ends in. Changing this re-files every transaction ever "
-                  "recorded into different fiscal years, so change it only if the "
-                  "institution genuinely moves its year.")
+        help_text="WPI's runs July–June, so FY26 is Jul 2025 – Jun 2026 and is named for the year it ends in. "
+                  "Changing this moves every transaction ever recorded into different fiscal years, so change it "
+                  "only if WPI moves its year.")
     student_org_workday_fund = models.PositiveIntegerField(
         default=810, verbose_name="Student organization fund",
         help_text="The Workday fund number that marks a client as a student organization "
@@ -369,7 +357,7 @@ def _cached(key, build, default):
     if held is None or now - held[0] >= CACHE_SECONDS:
         try:
             held = (now, build())
-        except Exception:
+        except DatabaseError:
             return default
         _CACHE[key] = held
     return held[1]
@@ -419,11 +407,6 @@ def local_day(value):
     return value
 
 
-def _local_midnight(day):
-    """ The moment a local day begins. """
-    return timezone.make_aware(datetime.datetime.combine(day, datetime.time.min))
-
-
 def started_between(first=None, last=None, field='datetime_start'):
     """
     The filter for what started from local day ``first`` to ``last`` inclusive.
@@ -436,9 +419,9 @@ def started_between(first=None, last=None, field='datetime_start'):
     """
     limits = Q()
     if first is not None:
-        limits &= Q(**{'%s__gte' % field: _local_midnight(first)})
+        limits &= Q(**{'%s__gte' % field: midnight(first)})
     if last is not None:
-        limits &= Q(**{'%s__lt' % field: _local_midnight(last + datetime.timedelta(days=1))})
+        limits &= Q(**{'%s__lt' % field: midnight(last + datetime.timedelta(days=1))})
     return limits
 
 
@@ -508,7 +491,7 @@ def fiscal_year_choices(back=None, forward=None):
 
 class TransactionStatus(models.TextChoices):
     """
-    Whether an entry is money that has moved or money merely reserved.
+    Whether an entry is money that has moved or money only encumbered.
 
     Pending covers encumbrances and slices of a split that is not finished
     yet; Settled means the entry is final. A bank line counts as reconciled
@@ -609,7 +592,7 @@ def line_charge_problem(fund, line, paying_back=False):
         return None
     word = LINE_WORDS.get(kind, 'line')
     if not draws:
-        return ("%s is a %s, and only a fund that draws on %s can be charged to one — %s does "
+        return ("%s is a %s, and only a fund that draws on %s can be charged to one, and %s does "
                 "not. Change the fund, or clear this." % (
                     line.label, word, DrawsOn(kind).label.lower(), fund or "no fund"))
     return ("%s is a %s, but %s is charged to %ss. Pick a %s, or change the fund."
@@ -619,7 +602,7 @@ def line_charge_problem(fund, line, paying_back=False):
 def event_passthrough_category():
     """
     The :class:`SpendCategory` for costs billed straight to an event, if one is
-    flagged. ``None`` simply means the Treasurer picks a category as usual.
+    flagged. ``None`` means the Treasurer picks a category as usual.
     """
     return _cached(
         'event_passthrough',
@@ -632,7 +615,7 @@ def spend_categories_by_name():
     ``{normalised name: <SpendCategory>}`` for every category still offered.
 
     LNL writes the category into the Workday memo by hand: "Velcro restock,
-    consumables, (A.27.16)" -- so the queue has to be able to turn the word
+    consumables, (A.27.16)", so the queue has to be able to turn the word
     somebody typed back into the row it names. Keyed on a normalised form so
     "Equipment - Non Capital", "equipment non capital" and "EquipmentNonCapital"
     all arrive at the same place, and on the slug as well, because that is what
@@ -808,14 +791,12 @@ class Vocabulary(models.Model):
     name = models.CharField(max_length=96, unique=True)
     slug = models.SlugField(
         max_length=48, unique=True,
-        help_text="Stable key used in links and by the importer. Safe to leave alone; "
-                  "changing it will break saved links and bookmarks.")
+        help_text='Used in links and by the importer. Changing it breaks saved links and bookmarks.')
     sort_order = models.PositiveIntegerField(
         default=0, help_text="Lower numbers appear first in dropdowns.")
     is_active = models.BooleanField(
         default=True,
-        help_text="Uncheck to retire an option. Existing records keep it; it just "
-                  "stops being offered for new ones.")
+        help_text='Untick to retire an option. Records that have it keep it; it stops being offered for new ones.')
 
     objects = VocabularyQuerySet.as_manager()
 
@@ -843,10 +824,8 @@ class SpendCategory(Vocabulary):
     description = models.TextField(blank=True)
     is_event_passthrough = models.BooleanField(
         default=False, verbose_name="Use for costs billed to an event",
-        help_text="The category an expense gets when it names the event it was "
-                  "incurred for, such as a sub-rental hired for one show and passed straight "
-                  "through. Filled in automatically so the Treasurer does not have to "
-                  "pick a category that says nothing the linked event does not.")
+        help_text='The category an expense gets when it names its event, such as a sub-rental hired for one show and '
+                  'passed through. Filled in automatically.')
 
     class Meta(Vocabulary.Meta):
         abstract = False
@@ -861,24 +840,21 @@ class FundSource(Vocabulary):
         max_length=192, blank=True, verbose_name="Workday fund codes",
         help_text="Comma-separated Fund codes from the export that mean this bucket and "
                   "only this bucket. A line whose Fund matches is filled in automatically, "
-                  "so only list a code when it genuinely identifies this fund. 810-FD is "
+                  "so only list a code that names this fund alone. 810-FD is "
                   "on all of LNL's spending and says nothing about whose money it was. "
                   "Leave blank and this fund is never chosen for you.")
     draws_on = models.CharField(
         max_length=16, choices=DrawsOn.choices, blank=True, default=DrawsOn.NOTHING,
         verbose_name="Charged to lines of",
-        help_text="Money SGA grants line by line has to burn down one of those lines, or the "
-                  "balance silently drifts. Spending from a fund set to funding requests can't "
-                  "be saved without a funding request line, and spending from one set to budgets "
-                  "without a budget line; no other fund may name either. SGA's own payments "
-                  "into and out of the fund name the request or budget they're for.")
+        help_text="Money SGA grants line by line has to come off one of those lines, or the balance drifts. Spending "
+                  "from a fund set to funding requests needs a funding request line, and from one set to budgets a "
+                  "budget line; no other fund may name either. SGA's own payments in and out name the request or "
+                  "budget they're for.")
     is_default = models.BooleanField(
         default=False, verbose_name="Fill this in when nothing else says",
         help_text="The fund an expense is filled in with when neither the memo nor the "
-                  "Fund worktag identifies one. This is a stated default, not a reading of "
-                  "the export, and the queue labels it as such -- but leaving the one "
-                  "required box on every row blank is what made settling a typing job. "
-                  "Tick it on exactly one fund.")
+                  "Fund worktag identifies one. The queue marks it as a default, so it gets "
+                  "checked. Tick it on exactly one fund.")
     behaviour = models.CharField(
         max_length=16, choices=FundBehaviour.choices, default=FundBehaviour.CARRIES,
         verbose_name="At year end",
@@ -911,21 +887,6 @@ class FundSource(Vocabulary):
     def draws_on_budget(self):
         """ Whether spending from this fund has to name a budget's line. """
         return self.draws_on == DrawsOn.BUDGET
-
-    @property
-    def draws_on_lines(self):
-        """ Whether spending from this fund has to name a request's or a budget's line. """
-        return bool(self.draws_on)
-
-    @property
-    def line_word(self):
-        """ What one of the lines this fund draws on is called: "budget line", "funding request line". """
-        return LINE_WORDS.get(self.draws_on, '')
-
-    @property
-    def carries_forward(self):
-        """ Whether what is left on June 30 is next year's opening balance. """
-        return self.behaviour == FundBehaviour.CARRIES
 
     @property
     def returns_to_sga(self):
@@ -967,14 +928,11 @@ def fund_source_for_workday_fund(value):
     The fund bucket a Workday Fund worktag names, or ``None``.
 
     Workday writes the code with its description attached ("810-FD Agency"), so
-    a configured code matches when it is the leading token or is contained in
-    the value: the code itself is what identifies it.
+    a configured code matches at the start of the value, as a partition's does
+    (:func:`org_code_matches`): 220 is not the fund in "9220 Other".
     """
-    haystack = (value or '').strip().upper()
-    if not haystack:
-        return None
     for code, source in workday_fund_map().items():
-        if haystack == code or haystack.startswith(code + ' ') or code in haystack:
+        if org_code_matches(value, code):
             return source
     return None
 
@@ -1147,13 +1105,14 @@ class PartitionCode(models.Model):
     is_projection = models.BooleanField(
         default=False, verbose_name="Projection side",
         help_text="Checked: money on this code is Projection spending unless told "
-                  "otherwise. Unchecked: Event Production unless told otherwise. This is "
-                  "the starting position, not a rule -- see the field below.")
+                  "otherwise. Unchecked: Event Production unless told otherwise. An entry "
+                  "can still be counted on the other side; the field below says when "
+                  "that needs a reason.")
     crossing_requires_reason = models.BooleanField(
         default=False, verbose_name="Counting it on the other side needs an explanation",
-        help_text="Off: moving money off this side is allowed and merely shows a warning, "
-                  "which is right for the main account -- a Projection purchase paid out of "
-                  "it and reimbursed by SGA is normal. On: it is still allowed, but the "
+        help_text="Off: moving money off this side is allowed and only shows a warning. "
+                  "That is right for the main account, where a Projection purchase paid out "
+                  "of it and reimbursed by SGA is normal. On: it is still allowed, but the "
                   "entry cannot be saved without saying why. Turn this on for the account "
                   "SGA funds for Projection directly.")
     worktag = models.CharField(
@@ -1227,7 +1186,7 @@ class ServiceColor(models.Model):
 
 # LNL's three long-standing service lines, so a fresh install draws them in
 # their familiar colours without anyone configuring anything. Any ServiceColor
-# row wins over this, and a category not named here simply takes the next
+# row wins over this, and a category not named here takes the next
 # colour off the qualitative ramp.
 DEFAULT_SERVICE_COLORS = {
     'Lighting': '#EDC948',
@@ -1320,10 +1279,10 @@ class SuggestionRule(models.Model):
     WORD = 'word'
 
     MODE_CHOICES = (
-        (EXACT, 'Is exactly — the whole value, e.g. "Rent - Equipment"'),
-        (STARTS, 'Starts with — e.g. the account number 71100'),
-        (CONTAINS, 'Contains — a guess about wording'),
-        (WORD, 'Contains the whole word — a guess about wording'),
+        (EXACT, 'Is exactly: the whole value, such as "Rent - Equipment"'),
+        (STARTS, 'Starts with (such as the account number 71100)'),
+        (CONTAINS, 'Contains: a guess about wording'),
+        (WORD, 'Contains the whole word: a guess about wording'),
     )
 
     # A code Workday assigned is a fact about the line; a word found inside
@@ -1332,9 +1291,9 @@ class SuggestionRule(models.Model):
     LOOKUP_MODES = (EXACT, STARTS)
 
     CONFIDENCE_CHOICES = (
-        ('high', 'High — pre-select it confidently'),
+        ('high', 'High: pre-select it'),
         ('medium', 'Medium'),
-        ('low', 'Low — offer it as a guess'),
+        ('low', 'Low: offer it as a guess'),
     )
 
     match_field = models.CharField(
@@ -1405,8 +1364,9 @@ class SuggestionRule(models.Model):
         if self.match_mode == self.STARTS:
             return subject.startswith(pattern)
         if self.match_mode == self.WORD:
-            # Whole-word so "gel" doesn't fire on "Angela".
-            return re.search(r'\b%s' % re.escape(pattern), subject) is not None
+            # The word or its plural, so "gel" doesn't fire on "Angela" or "gelatin". Not \b, which needs a letter or a
+            # digit at the pattern's end.
+            return re.search(r'(?<!\w)%s(?:s|es)?(?!\w)' % re.escape(pattern), subject) is not None
         return pattern in subject
 
 
@@ -1809,7 +1769,7 @@ class FundingRequest(models.Model):
         max_length=64, blank=True, verbose_name="SGA reference #",
         help_text="As SGA numbers it: the body that approved it (A for Appropriations "
                   "Committee, F for Financial Board, S for Senate, E for Exec), the fiscal "
-                  "year, and the request's number -- e.g. A.27.16. When SGA's number came "
+                  "year, and the request's number, such as A.27.16. When SGA's number came "
                   "with ? for the letter, enter it that way.")
     fiscal_year = models.PositiveIntegerField(default=current_fiscal_year, db_index=True)
     date_submitted = models.DateField(null=True, blank=True)
@@ -2565,7 +2525,7 @@ class WorkdayTransactionQuerySet(models.QuerySet):
     def hard_delete(self):
         """
         Deliberate escape hatch for backing out a bad import. Cascades to the
-        allocation slices, so it really does undo the whole thing.
+        allocation slices, so it does undo the whole thing.
         """
         return super(WorkdayTransactionQuerySet, self).delete()
 
@@ -2690,7 +2650,7 @@ class WorkdayTransaction(AccountLine, models.Model):
         max_length=128, blank=True, db_index=True, verbose_name="Operational Transaction",
         help_text="Workday's reference for the document this line belongs to. One invoice "
                   "covers many lines, and journal entries carry none at all, so this is a "
-                  "grouping label -- not an identifier.")
+                  "grouping label, not an identifier.")
     accounting_date = models.DateField(db_index=True)
     net_amount = models.DecimalField(
         max_digits=12, decimal_places=2, verbose_name="Net amount",
@@ -2702,8 +2662,8 @@ class WorkdayTransaction(AccountLine, models.Model):
 
     worktags_json = models.JSONField(
         default=dict, blank=True, verbose_name="Workday worktags",
-        help_text="Remaining Workday columns (fund, cost center, ledger account, "
-                  "spend category, program...) kept verbatim for auto-suggest and audit")
+        help_text='The other Workday columns (fund, cost center, ledger account, spend category, program...), kept '
+                  'as exported for suggestions and checks.')
 
     # -- identity -----------------------------------------------------------
     # See workday_fingerprint() for what goes into the hash, and
@@ -2714,8 +2674,8 @@ class WorkdayTransaction(AccountLine, models.Model):
         help_text="Content hash of the exported line: date, amount, payee, memo and worktags")
     fingerprint_ordinal = models.PositiveIntegerField(
         default=1, editable=False, verbose_name="Occurrence",
-        help_text="Which occurrence of an otherwise identical line this is. Two genuinely "
-                  "separate charges that Workday exports identically are occurrence 1 and 2.")
+        help_text="Which occurrence of an otherwise identical line this is. Two separate "
+                  "charges that Workday exports identically are occurrence 1 and 2.")
 
     # Import provenance
     imported_on = models.DateTimeField(auto_now_add=True)
@@ -2768,7 +2728,7 @@ class WorkdayTransaction(AccountLine, models.Model):
         The importer works out ordinals for a whole file at once, because it
         alone can tell "this file lists the charge twice" from "this file is a
         re-upload". A one-off insert (the admin, a test, a shell) has no such
-        context, so it simply takes the next free occurrence.
+        context, so it takes the next free occurrence.
 
         "Next free" is one past the highest occurrence on file, not one past
         the count of them: after a ``hard_delete()`` of anything but the last
@@ -2820,7 +2780,7 @@ class WorkdayTransaction(AccountLine, models.Model):
         What kind of Workday document this line came off.
 
         The Operational Transaction reads "Internal Service Delivery:
-        25090179-ISD" or "Expense Report: 25085678-EXP", so the part before the
+        25000001-ISD" or "Expense Report: 25085678-EXP", so the part before the
         colon names the document. Journal entry lines have no Operational
         Transaction at all and are identified by having a journal instead.
         """
@@ -2867,7 +2827,7 @@ class WorkdayTransaction(AccountLine, models.Model):
         The journal's own number, e.g. ``25099012-JE``.
 
         Workday exports the journal as a sentence: "25099012-JE - Worcester
-        Polytechnic Institute - WPI - 08/31/2025" -- and only the first field
+        Polytechnic Institute - WPI - 08/31/2025", and only the first field
         identifies anything.
         """
         journal = self.worktag('journal')
@@ -2966,7 +2926,7 @@ class WorkdayTransaction(AccountLine, models.Model):
             raise ValidationError(
                 "Cannot settle: the entries add up to %s but the line is %s (%s left to settle). "
                 "Put the difference on an entry of its own, such as Adjustments."
-                % (self.allocated_amount, self.net_amount, self.unallocated_amount))
+                % (dollars(self.allocated_amount), dollars(self.net_amount), dollars(self.unallocated_amount)))
         self.slices.update(status=TransactionStatus.SETTLED)
         # update() skips save(), so django-reversion never saw a line settled:
         # each entry's history stayed Pending, and whoever edited it next was
@@ -3098,7 +3058,7 @@ class PurchaseOrderLine(AccountLine, models.Model):
 
     @property
     def invoice_numbers(self):
-        """ The supplier invoice numbers Workday lists on the line, e.g. ``26100367-SINV``. """
+        """ The supplier invoice numbers Workday lists on the line, e.g. ``26000004-SINV``. """
         return [invoice.get('number') for invoice in self.invoices or [] if invoice.get('number')]
 
     # -- what a Workday journal line shows the suggestion engine ------------
@@ -3259,7 +3219,7 @@ class ParsedTransactionQuerySet(models.QuerySet):
 
     def revenue(self):
         """
-        Money genuinely coming in.
+        Money coming in.
 
         Refunds are excluded despite being positive: a credit back on a
         purchase is a reduction in spending, not income, and counting it as
@@ -3431,7 +3391,7 @@ class ParsedTransaction(models.Model):
     #
     # linked_event belongs to neither side. On revenue it means "this is what
     # the event earned"; on an expense it means "this cost was incurred for
-    # that event" -- a sub-rental billed straight through, where LNL hires a
+    # that event", such as a sub-rental billed straight through, where LNL hires a
     # console for one show and the cost is that show's, not the club's. The
     # sign of the amount already distinguishes the two readings.
     #
@@ -3947,7 +3907,7 @@ class ParsedTransaction(models.Model):
                 check(errors, 'funding_request', self, 'payment-wrong-fund', (
                     "Only money in a fund that draws on %ss is normally SGA's payment for "
                     "one%s. Change the fund, or clear this, unless SGA really paid it that way."
-                    % (word, " -- %s does not" % fund if fund is not None else "")),
+                    % (word, ", and %s does not" % fund if fund is not None else "")),
                     fingerprint='%s|%s' % (payment_for.pk, fund.pk if fund is not None else ''))
             elif self.parent_transaction_id is None:
                 errors['funding_request'] = (
@@ -3978,7 +3938,7 @@ class ParsedTransaction(models.Model):
             else:
                 errors['audit_explanation'] = (
                     "This is %s money being counted as %s spending. That is allowed, but say "
-                    "why here -- %s is funded by SGA for Projection, so money leaving that "
+                    "why here: %s is funded by SGA for Projection, so money leaving that "
                     "side has to be explained." % (
                         parent.partition_code_label,
                         "Projection" if self.is_projection else "Event Production",
@@ -3998,7 +3958,7 @@ class ParsedTransaction(models.Model):
                     errors['status'] = (
                         "The entries add up to %s but the line is %s. Settle only once they "
                         "add up to the line exactly: put any difference on an entry of its own."
-                        % (allocated, money(parent.net_amount)))
+                        % (dollars(allocated), dollars(parent.net_amount)))
 
         if errors:
             raise ValidationError(errors)
@@ -4324,14 +4284,14 @@ SENT_NOTE_HELP = "How the bill reached the client, such as handed over at a meet
 
 #: Workday's number for an Internal Service Delivery: digits, then "-ISD", as
 #: it appears when the ISD is created and again in the export's Operational
-#: Transaction column ("Internal Service Delivery: 25090179-ISD").
+#: Transaction column ("Internal Service Delivery: 25000001-ISD").
 ISD_NUMBER_FORMAT = re.compile(r'^\d+-ISD$')
 
 
 def normalise_isd_number(value):
     """
-    An ISD number as Workday writes it: "25090179-isd" and "25090179" both
-    become "25090179-ISD". Spaces are dropped. Empty for nothing.
+    An ISD number as Workday writes it: "25000001-isd" and "25000001" both
+    become "25000001-ISD". Spaces are dropped. Empty for nothing.
     """
     text = re.sub(r'\s+', '', value or '').upper()
     if text.isdigit():
@@ -4366,7 +4326,7 @@ class ISDRecord(models.Model):
                                          "by email rather than through the bill's form.")
     isd_number = models.CharField(
         max_length=20, null=True, blank=True, db_index=True, verbose_name="ISD number",
-        help_text="The number Workday gave the Internal Service Delivery, such as 25090179-ISD.")
+        help_text="The number Workday gave the Internal Service Delivery, such as 25000001-ISD.")
     isd_amount = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True,
                                      verbose_name="ISD amount", help_text="What the ISD charges.")
     isd_entered_on = models.DateField(null=True, blank=True, verbose_name="ISD entered on")

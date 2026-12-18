@@ -75,7 +75,7 @@ PO_COLUMNS = {
 PO_LINE_KEY = re.compile(r'^\s*(?P<po>.+?)\s*-\s*line\s+(?P<line>\d+)\s*$', re.IGNORECASE)
 
 #: One invoice in the Supplier Invoice Line cell, which lists every invoice and
-#: adjustment on the line: "Supplier Invoice: 26100367-SINV  - 6513.6".
+#: adjustment on the line: "Supplier Invoice: 26000004-SINV  - 1234.5".
 INVOICE = re.compile(r'(Supplier Invoice(?: Adjustment)?)\s*:\s*(\S+)\s+-\s+(-?[\d,]*\.?\d+)',
                      re.IGNORECASE)
 
@@ -301,7 +301,7 @@ SECTIONS = (
      "lines already encumbered whose amount Workday changed since the last upload, or that lnldb "
      "holds less for than is still to be charged. Applying one changes what is encumbered and "
      "keeps everything else about it. A line split between funds changes in proportion."),
-    (RELEASE, "Finished — release what's left",
+    (RELEASE, "Finished: release what's left",
      "lines with money still encumbered that will not be charged again: Workday has closed the "
      "purchase order, or the ledger has charged the line in full. Applying one removes what is "
      "still encumbered; what was already charged stays. Not ticked when Workday still expects "
@@ -1534,12 +1534,12 @@ def po_line_description(po_line):
 # ---------------------------------------------------------------------------
 
 #: A journal line's Operational Transaction when it is a supplier's bill or
-#: credit: ``Supplier Invoice: 26111435-SINV``, ``Supplier Invoice Adjustment: …``.
+#: credit: ``Supplier Invoice: 26000005-SINV``, ``Supplier Invoice Adjustment: …``.
 INVOICE_REFERENCE = re.compile(r'^\s*supplier invoice(?:\s+adjustment)?\s*:\s*(\S+)', re.I)
 
 
 def invoice_number(txn):
-    """ The supplier invoice ``txn`` is a line of, e.g. ``26111435-SINV``, or ``''``. """
+    """ The supplier invoice ``txn`` is a line of, e.g. ``26000005-SINV``, or ``''``. """
     found = INVOICE_REFERENCE.match(txn.operational_transaction or '')
     return found.group(1) if found else ''
 

@@ -161,7 +161,7 @@ class SeededSourceTests(CacheResetMixin, TestCase):
     def test_the_baseline_is_the_sga_budget(self):
         self.assertEqual(revenue_source('sga_baseline').name, 'SGA Budget')
 
-    def test_a_gift_is_simply_the_accounts_own_money(self):
+    def test_a_gift_is_the_accounts_own_money(self):
         self.assertIsNone(revenue_source('donations').credits_fund)
         self.assertIsNone(revenue_source('asset_liquidation').credits_fund)
 

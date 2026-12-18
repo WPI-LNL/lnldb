@@ -3,9 +3,8 @@ from django.test.client import RequestFactory
 from django.urls.base import reverse
 from django.contrib.auth.models import Group, Permission
 from django.conf import settings
-from django.core import management
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.template import Context, Template
 from django.utils import timezone
 from io import StringIO
 
@@ -13,48 +12,12 @@ from data.tests.util import ViewTestCase
 from events.tests.generators import UserFactory, OrgFactory, Event2019Factory, LeadFactory
 from events.models import Category, Service
 from helpers.challenges import is_officer
-from .templatetags import at_user_linking
-from . import ldap, models, lookups, onboarding
-import csv, os, logging, random
+from . import graph, ldap, models, lookups, onboarding
+import csv, importlib, os, logging
+from unittest import mock
 
 
 logging.disable(logging.WARNING)
-
-
-class TemplateTagsTestCase(test.TestCase):
-    def setUp(self):
-        self.user = UserFactory.create(password="123", username="tnurse18")
-        self.user2 = UserFactory.create(password="456")
-        self.org = OrgFactory.create(user_in_charge=self.user, name="LNL")
-
-    def test_userlink(self):
-        text_with_link = "This is some example text that was written by @tnurse18 some time ago"
-        text_without_link = "This is some more example text that was written by no one in particular"
-        self.assertEqual(
-            at_user_linking.userlink(text_with_link),
-            "This is some example text that was written by <a href=\"" +
-            reverse("accounts:detail", args=[self.user.pk]) + "\">@tnurse18</a> some time ago"
-        )
-        self.assertEqual(at_user_linking.userlink(text_without_link), text_without_link)
-
-    def test_mduserlink(self):
-        text_with_link = "This is some example text that was written by @tnurse18 some time ago"
-        text_without_link = "This is some more example text that was written by no one in particular"
-        self.assertEqual(
-            at_user_linking.mduserlink(text_with_link),
-            "This is some example text that was written by [@tnurse18](" +
-            reverse("accounts:detail", args=[self.user.pk]) + ") some time ago"
-        )
-        self.assertEqual(at_user_linking.mduserlink(text_without_link), text_without_link)
-
-    def test_linkify_join(self):
-        context = Context({'result': {'object': self.user}})
-        template = Template(
-            '{% load linkify_map %}'
-            '{{ result.object.orgowner|linkify_join:"orgs:detail" }}'
-        )
-        rendered = template.render(context)
-        self.assertInHTML('<a href="' + reverse("orgs:detail", args=[self.org.pk]) + '">LNL</a>', rendered)
 
 
 class AccountsTestCase(ViewTestCase):
@@ -147,7 +110,6 @@ class AccountsTestCase(ViewTestCase):
             'class_year': '',
             'student_id': '123456789',
             'away_exp': '',
-            'carrier': '',  # Opt out of SMS communications
             'save': 'Update Member and Return'
         }
 
@@ -182,6 +144,19 @@ class AccountsTestCase(ViewTestCase):
                                  reverse("accounts:detail", args=[2]))
             self.user2.refresh_from_db()
             self.assertFalse(models.Officer.objects.filter(user=self.user2).exists())
+
+    def test_a_new_member_is_saved_when_their_welcome_cannot_be_sent(self):
+        self.setup()
+        self.associate.user_set.add(self.user)  # the form offers groups only to a member
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("change_membership", "change_user", "view_user")))
+        self.user2.groups.clear()
+        data = {'username': self.user2.username, 'email': 'new@example.test', 'first_name': 'Pat', 'last_name': 'Example',
+                'groups': [self.associate.pk], 'save': 'Save changes'}
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('down')):
+            response = self.client.post(reverse("accounts:update", args=[self.user2.pk]), data, follow=True)
+        self.assertContains(response, "the welcome email couldn't be sent".replace("'", "&#x27;"))
+        self.assertNotContains(response, "Welcome email sent")
+        self.assertTrue(self.user2.groups.filter(name="Associate").exists())
 
     def test_user_detail_view(self):
         self.setup()
@@ -230,6 +205,11 @@ class AccountsTestCase(ViewTestCase):
     def test_login(self):
         # Start logged in and check that it goes to the home page automatically
         self.assertRedirects(self.client.get(reverse("accounts:login")), reverse("home"))
+        # It goes on to a page of this site, and never to another one
+        self.assertRedirects(self.client.get(reverse("accounts:login"), {'next': reverse("accounts:preferences")}),
+                             reverse("accounts:preferences"))
+        for elsewhere in ('https://example.test/', '//example.test/', 'javascript:alert(1)'):
+            self.assertRedirects(self.client.get(reverse("accounts:login"), {'next': elsewhere}), reverse("home"))
 
         # Logout and check that it goes to the login page
         self.client.logout()
@@ -468,6 +448,20 @@ class AccountsTestCase(ViewTestCase):
         # Non-superuser should not be allowed to set password for someone else
         another_user = UserFactory.create(password="789")
         self.assertOk(self.client.get(reverse("accounts:password", args=[another_user.pk])), 403)
+
+    def test_changing_your_own_password_keeps_you_signed_in(self):
+        self.assertRedirects(self.client.post(reverse("accounts:password", args=[self.user.pk]), {
+            'old_password': '12345', 'new_password1': 'Quite-long-1', 'new_password2': 'Quite-long-1'}),
+            reverse("accounts:detail", args=[self.user.pk]))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('Quite-long-1'))
+
+    def test_someone_in_two_groups_is_listed_once_as_having_no_mdc(self):
+        self.setup()
+        self.user.user_permissions.add(Permission.objects.get(codename="view_member"))
+        self.user2.groups.add(self.active, self.officer)
+        page = self.client.get(reverse("accounts:mdc"))
+        self.assertEqual(list(page.context['members_without_mdc']), [self.user2])
 
     def test_user_preferences(self):
         self.setup()
@@ -718,50 +712,35 @@ class UserTestCase(test.TestCase):
         self.assertEqual(self.user.mdc_name, "PERSONS,TEST")
 
 
-# class LdapTestCase(test.TestCase):
+class DirectoryTests(test.TestCase):
+    """ Finding people in WPI's directory, with Microsoft's answers made up. """
 
-#     def setUp(self):
-#         # some user who is guaranteed to be on the ldap server. Like our club account.
-#         self.some_user = models.User.objects.create(username="lnl")
-#         Group.objects.create(name='Active').user_set.add(self.some_user)
+    def search(self, **answer):
+        response = mock.Mock(**{'raise_for_status.side_effect': None, 'json.return_value': answer})
+        with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
+                mock.patch('accounts.graph.requests.get', return_value=response) as asked:
+            found = graph.search_or_create_users('pat "example')
+        self.assertIsNotNone(asked.call_args.kwargs.get('timeout'))
+        return found
 
-#     def test_search(self):
-#         # test that we get *some* results
-#         resp = ldap.search_users("l")
-#         self.assertGreater(len(resp), 0)
+    def test_someone_with_no_address_on_file_gets_their_own(self):
+        person, = self.search(value=[{'givenName': 'Pat', 'surname': 'Example', 'mail': None, 'mailNickname': 'pexample'}])
+        self.assertEqual((person.email, person.class_year), ('pexample@wpi.edu', None))
 
-#     def test_search_or_create(self):
-#         # test that we get *some* results, and that they are saved as users
-#         test_query = "a"
-#         resp = ldap.search_or_create_users(test_query)
-#         self.assertGreater(len(resp), 0)
-#         self.assertIsInstance(resp[0], models.User)
+    def test_a_username_is_never_run_as_a_command(self):
+        with mock.patch('subprocess.run') as run, mock.patch('os.popen') as shell:
+            run.return_value.stdout = '123456\n'
+            self.assertEqual(ldap.get_student_id('pat; echo hello'), '123456')
+        run.assert_called_once_with(['id', '-u', '--', 'pat; echo hello'], capture_output=True, text=True)
+        shell.assert_not_called()
 
-#     def test_fill(self):
-#         # if a user is on the ldap server and lacking a name, it will retrieve it
-#         u = ldap.fill_in_user(self.some_user)
-#         self.assertNotEquals(u.first_name, "")
+    def test_a_refusal_finds_nobody(self):
+        with self.assertLogs('accounts.graph', 'ERROR'):
+            self.assertEqual(self.search(error={'code': 'InvalidAuthenticationToken'}), [])
 
-#     def test_fill_no_overwrite(self):
-#         # if the user has a first and/or last name, fetching it won't overwrite it.
-#         self.some_user.first_name = "foo"  # does not match ldap name
-#         self.some_user.save()
-
-#         u = ldap.fill_in_user(self.some_user)
-#         self.assertEquals(u.first_name, "foo")
-
-#     def test_scrape_cmd(self):
-#         output = StringIO()
-#         management.call_command("scrape_ldap", stdout=output)
-#         output = output.getvalue()
-
-#         self.assertTrue(output.lower().startswith("1 user"),
-#                         msg="Ldap scraper returns '%s', expecting 1 user" % output)
-#         # assert it detects our sole user needing info
-
-#         self.some_user.refresh_from_db()
-#         self.assertNotEquals(self.some_user.first_name, "")
-#         # assert that it fill in some info and saves it.
+    def test_nothing_is_asked_until_someone_searches(self):
+        with mock.patch('msal.ConfidentialClientApplication', side_effect=OSError('unreachable')):
+            importlib.reload(graph)
 
 
 class OfficerImgTestCase(test.TestCase):
@@ -869,6 +848,16 @@ class HelpersTestCase(ViewTestCase):
         self.assertTrue(is_officer(self.user))
 
 class AdminTestCase(ViewTestCase):
+    def test_only_a_superuser_sets_a_superusers_password(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "change_user")))
+        boss, member = UserFactory.create(password='x'), UserFactory.create(password='x', is_superuser=False)
+        data = {'password1': 'Quite-long-1', 'password2': 'Quite-long-1', 'usable_password': 'true'}
+        for person, status in ((boss, 403), (member, 302)):
+            url = reverse('admin:auth_user_password_change', args=[person.pk])
+            self.assertEqual(self.client.post(url, data).status_code, status)
+        boss.refresh_from_db()
+        self.assertFalse(boss.check_password('Quite-long-1'))
+
     def test_superuser_permissions(self):
         self.user.is_staff = False
         self.user.user_permissions.add(Permission.objects.get(codename="view_user"))
@@ -929,6 +918,22 @@ class NamePageTests(ViewTestCase):
         self.assertContains(page, 'Pat &quot;Sparky&quot; Example')
         self.assertNotContains(page, 'Example, Pat')
 
+    def test_a_page_names_only_the_events_its_reader_may_see(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_member', 'view_events')))
+        member = UserFactory.create(first_name='Pat', last_name='Example', password='x', is_superuser=False)
+        member.groups.add(Group.objects.get_or_create(name='Active')[0])
+        for name, visibility in (('Open Show', 'members'), ('Quiet Show', 'officers')):
+            event = Event2019Factory.create(event_name=name, visibility=visibility)
+            event.hours.create(user=member, hours=2)
+            event.positions.create(person=member, tier='chief')
+        url = reverse('accounts:detail', args=[member.pk])
+        page = self.client.get(url)
+        self.assertContains(page, 'Open Show', count=2)
+        self.assertNotContains(page, 'Quiet Show')
+        self.assertEqual((page.context['chiefed_count'], page.context['hour_total']['hours']), (2, 4))
+        self.client.force_login(member)
+        self.assertContains(self.client.get(url), 'Quiet Show')
+
     def test_a_clients_page_has_no_empty_stats_and_dashes_for_nothing(self):
         self.user.is_superuser = True
         self.user.save()
@@ -984,24 +989,8 @@ class OnboardingTestCase(ViewTestCase):
             'line_2': 'Apt. 4B',
             'city': 'Worcester',
             'state': 'Massachusetts',
-            'phone': '1234567890',
-            'sms': 'True',
-            'carrier': ''
+            'phone': '1234567890'
         }
-
-        verification_code = random.randint(100000, 999999)
-        models.PhoneVerificationCode.objects.create(user=self.user, code=verification_code)
-        phone_verification = {
-            'code': verification_code
-        }
-        invalid_verification = {
-            'code': verification_code - 1
-        }
-
-        contact_form = onboarding.OnboardingContactInfoForm(data=contact_info, has_address=False)
-        self.assertFalse(contact_form.is_valid())
-
-        contact_info['carrier'] = 'txt.att.net'
 
         user_info = onboarding.OnboardingUserInfoForm(data=valid_user_info)
         contact_form = onboarding.OnboardingContactInfoForm(data=contact_info, has_address=False)
@@ -1012,17 +1001,6 @@ class OnboardingTestCase(ViewTestCase):
         no_year = onboarding.OnboardingUserInfoForm(data=dict(valid_user_info, class_year=''), instance=self.user)
         self.assertTrue(no_year.is_valid())
         self.assertIsNone(no_year.cleaned_data['class_year'])
-
-        verification = onboarding.SMSVerificationForm(data=phone_verification, user=self.user)
-        self.assertTrue(verification.is_valid())
-
-        # Check invalid code
-        failed_verification = onboarding.SMSVerificationForm(data=invalid_verification, user=self.user)
-        self.assertFalse(failed_verification.is_valid())
-
-        # The code's record should be deleted from the database after use
-        verification.save()
-        self.assertFalse(models.PhoneVerificationCode.objects.filter(code=verification_code).exists())
 
     def test_onboarding_flow(self):
         step1 = {
@@ -1042,9 +1020,7 @@ class OnboardingTestCase(ViewTestCase):
             '1-line_2': ['Apt 1'],
             '1-city': ['Worcester'],
             '1-state': ['MA'],
-            '1-phone': ['1234567890'],
-            '1-sms': ['False'],
-            '1-carrier': ['txt.att.net']
+            '1-phone': ['1234567890']
         }
 
         resp = self.client.post(reverse("accounts:onboarding-wizard"), step1)
@@ -1055,44 +1031,18 @@ class OnboardingTestCase(ViewTestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.nickname, 'Chief')
         self.assertEqual(self.user.phone, '1234567890')
-        self.assertEqual(self.user.carrier, '')  # User did not want to opt in so this field should be blank
+        self.assertEqual(self.user.addr, '123 Main St, Apt 1\nWorcester, MA')
+        self.assertTrue(self.user.onboarded)
+        self.assertEqual(mail.outbox, [])  # it used to text a code to the phone
 
-        # Test with existing address and SMS opt-in set to true
+        # Again, with an address on file: it is kept
         self.user.address = "123 Main St"
         self.user.save()
 
         resp = self.client.post(reverse("accounts:onboarding-wizard"), step1)
         self.assertContains(resp, "Already Complete")
 
-        step2_with_sms = {
-            'onboarding_wizard-current_step': ['1'],
-            '1-address': [''],
-            '1-line_2': [''],
-            '1-city': [''],
-            '1-state': [''],
-            '1-phone': ['1234567890'],
-            '1-sms': ['True'],
-            '1-carrier': ['txt.att.net']
-        }
-
-        resp = self.client.post(reverse("accounts:onboarding-wizard"), step2_with_sms)
-        self.assertOk(resp)
-        self.assertContains(resp, "SMS Verification")
-
-        # User should still be opted out until after completing the verification
+        step2.update({'1-address': [''], '1-line_2': [''], '1-city': [''], '1-state': [''], '1-phone': ['5555555555']})
+        self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), step2), reverse("home"))
         self.user.refresh_from_db()
-        self.assertEqual(self.user.carrier, '')
-
-        # Verify that the verification process can be completed successfully
-        verification_code = random.randint(100000, 999999)
-        code = models.PhoneVerificationCode.objects.get(user=self.user)
-        code.code = verification_code
-        code.save()
-        step3 = {
-            'onboarding_wizard-current_step': ['2'],
-            '2-code': [str(verification_code)]
-        }
-
-        self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), step3), reverse("home"))
-        self.user.refresh_from_db()
-        self.assertEqual(self.user.carrier, 'txt.att.net')
+        self.assertEqual((self.user.phone, self.user.addr), ('5555555555', '123 Main St, Apt 1\nWorcester, MA'))

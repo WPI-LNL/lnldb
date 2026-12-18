@@ -29,35 +29,19 @@ Your name in the top right corner opens a menu with your profile, your preferenc
     looks inside the text too: event descriptions and notes, meeting agendas, minutes (closed minutes if you may read
     them) and emails, and what crew chiefs wrote in their reports. A result found in its text shows the lines it was
     found in, and opens on that part of the page. Words in that text must be spelled right, but for names and titles
-    spelling doesn't have to be
-    exact: "jhon" finds John and "harington" finds Harrington, and such close matches are marked. Words of three
+    spelling doesn't have to be exact: "jhon" finds John and "harington" finds Harrington, and such close matches are marked. Words of three
     letters or fewer, and numbers such as years, must be typed exactly.
 
     On the results page, choose a kind of record to see all of it and to narrow it down: events by date, by whether
     they are over, and by service; people by group and by whether they are still students. You only ever see the
     kinds of records you are allowed to open.
 
-Quick Links
------------
-
-Depending on your level of involvement with LNL the following Quick Links may be available to you:
-
-+------------+------------------------------------------------+--------------------+
-| Item       | Description                                    | Available to       |
-+============+================================================+====================+
-| Sharepoint | Used for file storage (documents, photos, etc) | All LNL members    |
-+------------+------------------------------------------------+--------------------+
-| Slack      | Communicate with other LNL members             | All LNL members    |
-+------------+------------------------------------------------+--------------------+
-| Snipe      | LNL's equipment inventory management system    | All LNL members    |
-+------------+------------------------------------------------+--------------------+
-
 
 Where to Find Help
 ==================
 
 If you're struggling to find a particular page or would like to learn more about a particular feature, be sure to check
-out our :doc:`User Guides <user-guides>`. You can also find Help buttons located throughout the LNLDB.
+out our :doc:`User Guides <user-guides>`. The `Help` link at the foot of every page opens these guides.
 
 .. seealso::
     Something not working correctly? Let us know by :doc:`submitting a bug report <report-bugs>`.

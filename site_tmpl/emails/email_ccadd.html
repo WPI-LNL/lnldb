@@ -11,7 +11,7 @@
 <p style="margin:0 0 16px;"><a href="{{ base }}{% url 'events:crew-tracker' %}">Check in</a> when you arrive.</p>
 {% endif %}
 {% if is_new_cc %}
-<p style="margin:0 0 8px;">Congratulations on your first event as a crew chief! Some help for your first time:</p>
+<p style="margin:0 0 8px;">Congratulations on your first event as a crew chief. Where to get help:</p>
 <ul style="margin:0 0 16px; padding-left:22px;">
     <li>Tech Bible: <a href="https://lnl.wpi.edu/bible">lnl.wpi.edu/bible</a></li>
     <li>Technical Director: <a href="mailto:lnl-td@wpi.edu">lnl-td@wpi.edu</a></li>
@@ -21,7 +21,7 @@
     <li>25Live: <a href="https://scheduling.wpi.edu">scheduling.wpi.edu</a> (ask an officer if you need to book something in 25Live)</li>
 </ul>
 {% else %}
-<p style="margin:0 0 16px;">Questions about any of this? Write to the Vice President at <a href="mailto:lnl-vp@wpi.edu">lnl-vp@wpi.edu</a>.</p>
+<p style="margin:0 0 16px;">Questions? Write to the Vice President at <a href="mailto:lnl-vp@wpi.edu">lnl-vp@wpi.edu</a>.</p>
 {% endif %}
 {% include "emails/parts/event.html" %}
 {% endblock %}

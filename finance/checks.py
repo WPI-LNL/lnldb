@@ -381,7 +381,7 @@ def record_overrides(records, reason, user, rules=None):
 
     Only overrides of ``rules`` are cleared, when it is given: the checks this
     page asks. Without it, call this only for records whose every check was
-    run in this save, or an override for a check that simply wasn't asked
+    run in this save, or an override for a check that wasn't asked
     would be cleared. Returns the overrides written.
     """
     from finance.models import RuleOverride

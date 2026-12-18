@@ -58,6 +58,8 @@ from django.utils.http import urlencode
 from rapidfuzz import process
 from rapidfuzz.distance import OSA
 
+from data.dates import midnight
+
 #: Word lengths that may carry one typo, and two (the Typesense defaults).
 ONE_TYPO_FROM = 4
 TWO_TYPOS_FROM = 7
@@ -443,9 +445,9 @@ class Events(Kind):
 
     def apply_filters(self, qs, f):
         if 'from' in f:
-            qs = qs.filter(datetime_start__date__gte=f['from'])
+            qs = qs.filter(datetime_start__gte=midnight(f['from']))
         if 'to' in f:
-            qs = qs.filter(datetime_start__date__lte=f['to'])
+            qs = qs.filter(datetime_start__lt=midnight(f['to'] + datetime.timedelta(days=1)))
         if f.get('when') == 'upcoming':
             qs = qs.filter(datetime_end__gte=timezone.now())
         elif f.get('when') == 'past':

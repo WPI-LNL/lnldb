@@ -157,7 +157,7 @@ class StageTests(TestCase):
     def test_a_recorded_isd_waits_on_approval_from_the_day_it_was_created(self):
         gala = show('Gala', worktag='1234-CC')
         made = bill(gala, emailed_days_ago=5)
-        made.isd_number, made.isd_amount, made.isd_entered_on = '25090179-ISD', made.amount, days_ago(2)
+        made.isd_number, made.isd_amount, made.isd_entered_on = '25000001-ISD', made.amount, days_ago(2)
         made.save()
         self.assertEqual((item(gala).stage, item(gala).since), (billing.WAITING_ON_APPROVAL, days_ago(2)))
 
@@ -228,7 +228,7 @@ class StageTests(TestCase):
         bulk.worktag_charged, bulk.fund_charged, bulk.worktag_entered_on = '1234-CC', 810, days_ago(3)
         bulk.save()
         self.assertEqual((item(films[0]).stage, item(films[0]).since), (billing.CREATE_ISD, days_ago(3)))
-        bulk.isd_number, bulk.isd_amount, bulk.isd_entered_on = '25090179-ISD', bulk.amount, days_ago(2)
+        bulk.isd_number, bulk.isd_amount, bulk.isd_entered_on = '25000001-ISD', bulk.amount, days_ago(2)
         bulk.save()
         self.assertEqual((item(films[0]).stage, item(films[0]).since), (billing.WAITING_ON_APPROVAL, days_ago(2)))
 
@@ -394,7 +394,7 @@ class BillingPageTests(ViewTestCase):
         self.assertContains(resp, 'name="events" value="%s"' % gala.pk)
         self.assertContains(resp, '%s?events=%s&amp;events=%s' % (reverse('finance:multibill-new'),
                                                                   films[0].pk, films[1].pk))
-        self.assertContains(resp, 'Make a multi-bill of the ticked events')
+        self.assertContains(resp, 'Multi-bill ticked events')
 
     def test_a_bill_need_not_be_emailed_to_be_paid(self):
         gala = show('Gala')
@@ -497,11 +497,11 @@ class BillingPageTests(ViewTestCase):
         tab = self.url + '?stage=create-isd'
         resp = self.client.post(reverse('finance:bill-isd', args=[gala.pk, made.pk]),
                                 {'next': tab, 'worktag': '1234-CC', 'fund': '110', 'amount': '250.00',
-                                 'entered_on': TODAY.isoformat(), 'isd_number': '25090179-isd'})
+                                 'entered_on': TODAY.isoformat(), 'isd_number': '25000001-isd'})
         self.assertRedirects(resp, tab)
         made.refresh_from_db()
         self.assertEqual((made.isd_number, made.isd_amount, made.isd_entered_on, made.isd_entered_by),
-                         ('25090179-ISD', Decimal('250.00'), TODAY, self.user))
+                         ('25000001-ISD', Decimal('250.00'), TODAY, self.user))
         found = item(gala)
         self.assertEqual((found.stage, found.since), (billing.WAITING_ON_APPROVAL, TODAY))
         self.assertTrue(found.event.entered_into_workday)
@@ -642,29 +642,29 @@ class WorktagAndISDTests(ViewTestCase):
         self.assertContains(resp, 'Lens and Lights services for Gala')
 
     def test_recording_the_isd_locks_the_clients_form(self):
-        self.isd('25090179-ISD')
+        self.isd('25000001-ISD')
         self.bill.refresh_from_db()
-        self.assertEqual((self.bill.isd_number, self.bill.worktag_charged), ('25090179-ISD', '1234-CC'))
+        self.assertEqual((self.bill.isd_number, self.bill.worktag_charged), ('25000001-ISD', '1234-CC'))
         self.assertTrue(BaseEvent.objects.get(pk=self.gala.pk).entered_into_workday)
 
     def test_isd_numbers_are_workdays_and_unique(self):
-        for typed, stored in (('25090179', '25090179-ISD'), (' 25090180-isd', '25090180-ISD')):
+        for typed, stored in (('25000001', '25000001-ISD'), (' 25000002-isd', '25000002-ISD')):
             self.isd(typed)
             self.bill.refresh_from_db()
             self.assertEqual(self.bill.isd_number, stored)
         # Each of these is a check now: stopped the first time, with Save anyway.
-        resp = self.isd('ISD-25090179')
-        self.assertContains(resp, "ISD-25090179 doesn&#x27;t look like an ISD number. Workday&#x27;s are normally "
-                                  "digits, then -ISD, such as 25090179-ISD.")
+        resp = self.isd('ISD-25000001')
+        self.assertContains(resp, "ISD-25000001 doesn&#x27;t look like an ISD number. Workday&#x27;s are normally "
+                                  "digits, then -ISD, such as 25000001-ISD.")
         resp = self.isd('25090181-ISD', entered_on=(TODAY + datetime.timedelta(days=1)).isoformat())
         self.assertContains(resp, "An ISD is normally recorded once Workday has created it.")
         soccomm = OrgFactory.create(name='SocComm')
         bulk = multibill([show('Film', soccomm)], soccomm, emailed_days_ago=1)
-        resp = self.isd('25090180-ISD', url=reverse('finance:multibill-isd', args=[bulk.pk]))
-        self.assertContains(resp, '25090180-ISD is already recorded on the bill for Gala.')
+        resp = self.isd('25000002-ISD', url=reverse('finance:multibill-isd', args=[bulk.pk]))
+        self.assertContains(resp, '25000002-ISD is already recorded on the bill for Gala.')
         self.bill.refresh_from_db()
         bulk.refresh_from_db()
-        self.assertEqual((self.bill.isd_number, bulk.isd_number), ('25090180-ISD', None))
+        self.assertEqual((self.bill.isd_number, bulk.isd_number), ('25000002-ISD', None))
 
     def test_a_multibill_has_its_worktag_entered_and_its_isd_recorded(self):
         soccomm = OrgFactory.create(name='SocComm', worktag='4242-CC', workday_fund=810)
@@ -680,7 +680,7 @@ class WorktagAndISDTests(ViewTestCase):
         self.assertTrue(all(BaseEvent.objects.get(pk=film.pk).entered_into_workday for film in films))
 
     def test_remove_a_mistaken_isd(self):
-        self.isd('25090179-ISD')
+        self.isd('25000001-ISD')
         resp = self.client.post(self.isd_url, {'remove-isd': '1'})
         self.assertRedirects(resp, reverse('finance:billing') + '?stage=create-isd')
         self.bill.refresh_from_db()
@@ -697,7 +697,7 @@ class WorktagAndISDTests(ViewTestCase):
         self.bill.date_paid = None
         self.bill.save()
         BaseEvent.objects.filter(pk=self.gala.pk).update(state='closed')
-        self.isd('25090179-ISD')
+        self.isd('25000001-ISD')
         self.bill.refresh_from_db()
         self.assertIsNone(self.bill.isd_number)
 
@@ -712,6 +712,7 @@ class WorktagAndISDTests(ViewTestCase):
                                 {'kind': 'oneoff', 'description': 'Popcorn', 'quantity': '1', 'unit_price': '40.00'},
                                 follow=True)
         self.assertContains(resp, 'ISD 25090300-ISD charges $0, but the bill now comes to $40.00.')
+        self.assertContains(resp, 'now comes to $40.00.', count=2)  # the ISD's warning and the charge's own message
         bulk.refresh_from_db()
         self.assertTrue(bulk.isd_differs)
 
@@ -831,16 +832,16 @@ class NextStepBoxTests(ViewTestCase):
         here = reverse('events:detail', args=[gala.pk])
         self.assertRedirects(self.client.post(isd, {'next': here + '#billing', 'worktag': '1234-CC', 'fund': '110',
                                                     'amount': '250.00', 'entered_on': TODAY.isoformat(),
-                                                    'isd_number': '25090179'}),
+                                                    'isd_number': '25000001'}),
                              here + '#billing')
         resp = self.page(gala)
         self.assertContains(resp, 'Next step: Waiting on approval.')
-        self.assertContains(resp, 'ISD 25090179-ISD is in Workday')
+        self.assertContains(resp, 'ISD 25000001-ISD is in Workday')
 
     def test_offers_no_bill_needed_and_its_undo(self):
         gala = show('Gala', is_sga_funded=True)
         resp = self.page(gala)
-        self.assertContains(resp, 'It is marked SGA-funded and comes to $0, so it may need no bill.')
+        self.assertContains(resp, 'SGA-funded and $0, so it may need no bill.')
         self.assertContains(resp, reverse('finance:no-bill-needed', args=[gala.pk]))
         NoBillNeeded.objects.create(event=gala, reason=NoBillNeeded.SGA_FUNDED)
         resp = self.page(gala)

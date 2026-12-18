@@ -5,15 +5,8 @@ against real event names.
 Why this exists
 ---------------
 
-``seed_test_events`` builds part of its set *out of* the memos already in the
-ledger: it reads each ISD memo, extracts the event name, and creates an event
-called exactly that. Reconciling revenue against those events therefore always
-works, because the event was manufactured from the memo it is being matched to.
-That is useful for exercising the picker, and worthless for measuring whether
-:func:`finance.suggestions.suggest_linked_event` actually finds anything:
-the match rate it reports is a property of the seeder.
-
-Real event names are the only thing that answers that question. Matching is
+Whether :func:`finance.suggestions.suggest_linked_event` finds the event a memo
+names can only be measured against real names. Matching is
 deliberately ``iexact`` with nothing fuzzy about it (a filled box is the one
 nobody re-reads), so the interesting cases are all the ways a Treasurer writes
 a show's name into Workday that is not character-for-character what the
@@ -59,6 +52,7 @@ that way would be invisible to the picker this exists to feed.
 import datetime
 import json
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -126,7 +120,10 @@ class Command(BaseCommand):
             '--timeout', type=int, default=30, help='API timeout in seconds (default 30).')
 
     def handle(self, *args, **options):
-        """ Clear, import, or both, inside one transaction. """
+        """ Clear, import, or both, inside one transaction. Only on a development copy. """
+        if not settings.DEBUG:
+            raise CommandError("This fills a development copy with production's public events. DEBUG is off, so this may be "
+                               "production itself.")
         do_clear = options['clear']
         do_create = options['create'] or not do_clear
         dry_run = options['dry_run']
@@ -224,7 +221,7 @@ class Command(BaseCommand):
         One API record in the shape :meth:`_import` expects.
 
         The serializer exposes six fields and no more, so the billing org and
-        the Workday fund are simply absent here: not guessed at. An event
+        the Workday fund are absent here: not guessed at. An event
         with no org classifies as neither a student org nor a department, which
         is the honest answer for a row that never carried one.
         """
@@ -282,7 +279,7 @@ class Command(BaseCommand):
         if not base:
             raise CommandError(
                 'No events.baseevent rows in that file. A complete export needs both '
-                '"events.BaseEvent" and "events.Event2019" -- dumping either one alone '
+                '"events.BaseEvent" and "events.Event2019": dumping either one alone '
                 'gives you half of each event.')
         if not extra:
             self.stdout.write(self.style.WARNING(
@@ -330,7 +327,7 @@ class Command(BaseCommand):
         malformed = len(rows) - len(usable)
         if not usable:
             self.stdout.write(self.style.WARNING(
-                'Nothing to import. If you read from the API, check the date window -- '
+                'Nothing to import. If you read from the API, check the date window: '
                 'without one it only returns upcoming events.'))
             return
 
@@ -505,9 +502,9 @@ class Command(BaseCommand):
         How many revenue memos now name an event that exists.
 
         This is the number the whole exercise is for, and it is split three
-        ways on purpose. A memo matched only by a seeded event is not evidence
-        of anything: ``seed_test_events`` created that event *from* this memo,
-        so the match is circular. Only the first line is a real result.
+        ways on purpose. A memo matched only by an event that didn't come from
+        production may be matched by one made up for it. Only the first line is
+        a real result.
         """
         names = {}
         for txn in WorkdayTransaction.objects.filter(net_amount__gt=0):
@@ -535,7 +532,7 @@ class Command(BaseCommand):
         self.stdout.write('Revenue memos naming an event: %d' % len(names))
         self.stdout.write(self.style.SUCCESS(
             '  matched by a real imported event: %d' % real))
-        self.stdout.write('  matched only by a seeded event:   %d' % seeded)
+        self.stdout.write('  matched only by another event:    %d' % seeded)
         self.stdout.write('  not matched at all:               %d' % len(unmatched))
         for name in sorted(unmatched)[:10]:
             self.stdout.write('      %s' % name)

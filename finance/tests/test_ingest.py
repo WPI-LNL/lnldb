@@ -6,19 +6,21 @@ covered in ``test_views``. What is here is everything those flows *say*: the
 warnings after an import, the messages when something is refused, and the
 paths that only run when a file or a selection is not what was expected.
 
-That reporting is not decoration. An import that silently drops eleven rows, or
+That reporting matters. An import that silently drops eleven rows, or
 a settle that quietly does nothing, is indistinguishable from one that worked,
 and this module is the only thing that notices the difference.
 """
 import datetime
 import io
 from decimal import Decimal
+from unittest import mock
 
 import reversion
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.messages import constants as message_levels
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -47,6 +49,12 @@ class ImportReportingTests(FinanceViewTestCase):
         data = {'csv_file': upload}
         data.update(extra)
         return self.client.post(reverse('finance:upload'), data, follow=True)
+
+    def test_confirming_twice_at_once_is_not_an_error_page(self):
+        self._upload(CSV_HEADER + '\n' + CSV_ROW + '\n')
+        with mock.patch('finance.views.ingest.import_workday_export', side_effect=IntegrityError('line twice')):
+            response = self.client.post(reverse('finance:upload-confirm'), {}, follow=True)
+        self.assertContains(response, 'nothing was added twice')
 
     def _rows(self, count, start=9100, spend_category=None):
         """
@@ -182,7 +190,7 @@ class RevenueExportTests(FinanceViewTestCase):
              'Operational Journal: WPI - 08/05/2026,DB Studio Rental,DB Studio Rental,'
              '810-FD Agency,1125-CC Student Clubs,59500:Other Income,,Other Income - General,,'
              '226-AG Lens & Light Club,920 Agencies,')
-    GIFT = ('10/02/2026,0,25,25,,,,26100124-JE - WPI - 10/02/2026,CV_JRN_10_02_2026,,'
+    GIFT = ('10/02/2026,0,25,25,,,,26000007-JE - WPI - 10/02/2026,CV_JRN_10_02_2026,,'
             '810-FD Agency,1125-CC Student Clubs,56000:Contributions - Operating,,'
             'Contributions - Operating,,226-AG Lens & Light Club,920 Agencies,')
 
@@ -203,7 +211,7 @@ class RevenueExportTests(FinanceViewTestCase):
         self.assertEqual(check.net_amount, Decimal('400.00'))
         self.assertTrue(check.is_revenue)
         self.assertEqual(check.ledger_account, '59500:Other Income')
-        self.assertEqual(gift.reference, '26100124-JE')
+        self.assertEqual(gift.reference, '26000007-JE')
 
     def test_it_lands_in_the_queue_to_be_settled(self):
         response = self._import()
@@ -603,7 +611,7 @@ class SettleViewTests(FinanceViewTestCase):
             lnl_spend_category=category('consumables'))
         response = self._settle()
         self.assertContains(response, 'Cannot settle')
-        self.assertContains(response, '300.00')
+        self.assertContains(response, '($300.00) left to settle')
         self.assertEqual(self.txn.slices.get().status, TransactionStatus.PENDING)
 
     def test_settling_needs_its_own_permission(self):
@@ -787,7 +795,7 @@ class QueueRefundTests(FinanceViewTestCase):
         return self.client.post(reverse('finance:reconcile', args=[txn.pk]), prefixed)
 
     def test_a_credit_can_be_filed_as_a_refund_from_the_queue(self):
-        """ The whole point: one dropdown, no retyping, no second page. """
+        """ One dropdown, no retyping, no second page. """
         response = self.reconcile(self.credit_txn, refund_of=self.purchase.pk)
         self.assertEqual(response.status_code, 302)
         entry = self.credit_txn.slices.get()
@@ -1076,7 +1084,7 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
         # $203.55 spent plus $296.45 still committed: the award has not moved.
         self.assertEqual(self.line.spent, Decimal('500.00'))
 
-    def test_an_under_estimate_simply_grows(self):
+    def test_an_under_estimate_grows(self):
         """ Nothing is left over, so no remainder row is written. """
         txn = self.make_txn(op='OT-ENC8', amount='-260.00')
         entry = self.encumber('-200.00')

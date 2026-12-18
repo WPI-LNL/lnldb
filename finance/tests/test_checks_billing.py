@@ -72,7 +72,7 @@ class BillChecksTests(SaveAnywayMixin, FinanceViewTestCase):
         self.assertEqual((override.rule, override.fingerprint, override.reason, override.created_by),
                          ('worktag-format', 'GRANT-2026', 'Grant worktag', self.user))
         # The ISD form asks about the worktag again, and doesn't stop on it.
-        response = self.client.post(self.isd_url, self.isd_data('25090179-ISD', worktag='GRANT-2026'))
+        response = self.client.post(self.isd_url, self.isd_data('25000001-ISD', worktag='GRANT-2026'))
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.rules_on(self.bill), ['worktag-format'])
         # The page shows it.
@@ -94,7 +94,7 @@ class BillChecksTests(SaveAnywayMixin, FinanceViewTestCase):
         self.assertEqual(self.rules_on(self.bill), ['isd-format'])
 
     def test_an_isd_after_today_saved_anyway_then_removed(self):
-        data = self.isd_data('25090179-ISD', entered_on=TOMORROW.isoformat())
+        data = self.isd_data('25000001-ISD', entered_on=TOMORROW.isoformat())
         first = self.client.post(self.isd_url, data)
         self.assertContains(first, 'An ISD is normally recorded once Workday has created it.')
         self.client.post(self.isd_url, dict(data, **self.anyway(first)))
@@ -159,30 +159,30 @@ class OneISDOnTwoBillsTests(SaveAnywayMixin, FinanceViewTestCase):
 
     def isd_data(self, amount):
         return {'worktag': '1234-CC', 'fund': '110', 'amount': amount, 'entered_on': TODAY.isoformat(),
-                'isd_number': '25090179-ISD'}
+                'isd_number': '25000001-ISD'}
 
     def save_on_both(self):
         url = reverse('finance:multibill-isd', args=[self.films.pk])
         first = self.client.post(url, self.isd_data('550.00'))
-        self.assertContains(first, '25090179-ISD is already recorded on the bill for Gala.')
+        self.assertContains(first, '25000001-ISD is already recorded on the bill for Gala.')
         self.client.post(url, dict(self.isd_data('550.00'), **self.anyway(first, 'One ISD for both')))
         self.films.refresh_from_db()
 
     def test_it_can_be_recorded_on_both(self):
         self.save_on_both()
-        self.assertEqual(self.films.isd_number, '25090179-ISD')
+        self.assertEqual(self.films.isd_number, '25000001-ISD')
         self.assertEqual(self.rules_on(self.films), ['isd-twice'])
         self.assertEqual(Billing.objects.get().isd_number, MultiBilling.objects.get().isd_number)
 
     def test_the_payment_naming_it_is_matched_to_neither(self):
         self.save_on_both()
-        txn = payment('25090179-ISD', '800.00', TODAY, memo='Lens and Lights services for Gala')
+        txn = payment('25000001-ISD', '800.00', TODAY, memo='Lens and Lights services for Gala')
         suggestions = suggest_all(txn)
         self.assertIsNone(suggestions['linked_event'])
         self.assertIsNone(suggestions['linked_multibill'])
         self.assertIsNone(suggestions['isd_bill'])
         self.assertFalse(suggestions['needs_event'])
-        self.assertIn('ISD 25090179-ISD is recorded on the bill for Gala and Fall films, so nothing is '
+        self.assertIn('ISD 25000001-ISD is recorded on the bill for Gala and Fall films, so nothing is '
                       'filled in. Split the payment between them.', suggestions['warning'])
         # And the queue draws the row, and the event's own page its bill.
         self.assertOk(self.client.get(reverse('finance:queue')))

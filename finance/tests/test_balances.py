@@ -35,7 +35,7 @@ from finance.models import (BalanceCheckpoint, Billing, FiscalYearClose, FRLineI
                             FundBehaviour, FundingRequest, FundTransfer, MultiBilling,
                             NoBillNeeded, ParsedTransaction, PartitionCode, TransactionStatus,
                             WorkdayTransaction, account_own_funds, books_start_date,
-                            own_fund_for_account, reference_key, reset_finance_cache)
+                            own_fund_for_account, reference_key, reset_finance_cache, FundSource)
 from finance.suggestions import (DEFAULT, EXPORT, GUESS, MEMO, funding_request_references,
                                  near_miss_funding_request, suggest_all, suggest_fund_source)
 from finance.tests.test_views import FinanceViewTestCase
@@ -1367,6 +1367,14 @@ class CloseYearTests(LedgerFixture, FinanceViewTestCase):
         self.assertEqual(row_for(year, '226-AG', 'legacy').closing, Decimal('9900.00'))
         self.assertEqual(close.snapshot['accounts']['226-AG']['funds']['Legacy'], '9900.00')
         self.assertEqual(balances.drift(close, year), [])
+
+    def test_renaming_a_fund_is_not_a_change(self):
+        self._close()
+        FundSource.objects.filter(slug='legacy').update(name='Club money')
+        reset_finance_cache()
+        year = balances.statement(FY26)
+        self.assertIn('Club money', balances.snapshot(year)['accounts']['226-AG']['funds'])
+        self.assertEqual(balances.drift(FiscalYearClose.objects.get(fiscal_year=FY26), year), [])
 
     def test_a_line_filed_after_the_close_is_reported(self):
         self._close()

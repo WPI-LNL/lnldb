@@ -1,7 +1,7 @@
 {% extends 'base_admin.html' %}
 {% block title %}Hall of Shame | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Hall of shame{% endblock %}
-{% block page_sub %}Active members who owe crew chief reports on events that are over. A report for a whole group counts once.{% endblock %}
+{% block page_sub %}Active members owing CC reports on events that are over. A group's report counts once.{% endblock %}
 
 {% block page %}
     {% if members %}
@@ -24,6 +24,6 @@
             </table>
         </div>
     {% else %}
-        <p class="lnl-empty">No active member has led an event that needs a report.</p>
+        <p class="lnl-empty">No reports owed.</p>
     {% endif %}
 {% endblock %}

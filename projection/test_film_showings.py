@@ -5,6 +5,7 @@ import shutil
 import datetime
 import tempfile
 from datetime import timedelta
+from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
@@ -185,6 +186,50 @@ class FilmPageTests(ViewTestCase):
         self.assertTrue(FilmShowing.objects.get(pk=self.film_showing.pk).poster.name.startswith('films/'))
         self.assertContains(self.client.get(self.film_showing.get_absolute_url()), 'Poster for Die Hard')
 
+    def test_the_search_says_when_it_stopped_short(self):
+        self.grant('change_filmshowing', 'view_filmshowing')
+        for n in range(2):
+            Event2019Factory(event_name='Jaws', visibility=Visibility.PUBLIC)
+        url = reverse('projection:film-showing-attach', args=[self.film_showing.pk]) + '?name=Jaws'
+        self.assertNotContains(self.client.get(url), 'Only the newest')
+        with mock.patch('projection.film_showings.MOST_FOUND', 2):
+            self.assertContains(self.client.get(url), 'Only the newest 2 are listed')
+
+    def test_a_film_showing_whose_poster_file_is_gone_can_still_be_edited(self):
+        self.grant('change_filmshowing', 'view_filmshowing')
+        FilmShowing.objects.filter(pk=self.film_showing.pk).update(poster='films/gone.png')
+        self.assertRedirects(self.client.post(reverse('projection:film-showing-edit', args=[self.film_showing.pk]),
+                                              {'title': 'Die Hard', 'format': fmt('35mm').pk, 'presents': 'LNL Presents',
+                                               'year': 1988}),
+                             self.film_showing.get_absolute_url())
+        self.assertEqual(FilmShowing.objects.get(pk=self.film_showing.pk).year, 1988)
+
+    def test_a_search_by_day_counts_both_ends_and_ignores_a_day_that_does_not_exist(self):
+        self.grant('change_filmshowing', 'view_filmshowing')
+        url = reverse('projection:film-showing-attach', args=[self.film_showing.pk])
+        # 9 PM here is already the next day in UTC, which is what is stored
+        start = timezone.make_aware(datetime.datetime(2027, 2, 27, 21))
+        event = Event2019Factory(event_name='Jaws', visibility=Visibility.PUBLIC, datetime_start=start,
+                                 datetime_end=start + timedelta(hours=2))
+        for query, found in (('from=2027-02-27&to=2027-02-27', [event]), ('from=2027-02-28', []), ('to=2027-02-26', []),
+                             ('from=2027-02-30&name=Jaws', [event])):
+            self.assertEqual(self.client.get(url + '?' + query).context['found'], found, query)
+
+    def test_a_night_of_a_hidden_event_is_not_named_dated_or_changed(self):
+        self.grant('change_filmshowing', 'view_filmshowing')
+        start = timezone.now() + timedelta(days=400)
+        hidden = Event2019Factory(event_name='Secret screening', visibility=Visibility.OFFICERS, datetime_start=start,
+                                  datetime_end=start + timedelta(hours=2))
+        night = Night.objects.create(event=hidden, film_showing=self.film_showing)
+        self.assertEqual(self.client.get(reverse('projection:night-edit', args=[night.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse('projection:night-remove', args=[night.pk])).status_code, 404)
+        self.assertTrue(Night.objects.filter(pk=night.pk).exists())
+        listed = self.client.get(reverse('projection:film-showings')).context['film_showings'][0]
+        self.assertEqual((listed.first, listed.last, listed.count), (None, None, 1))
+        self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
+        self.assertOk(self.client.get(reverse('projection:night-edit', args=[night.pk])))
+        self.assertEqual(self.client.get(reverse('projection:film-showings')).context['film_showings'][0].first, start)
+
 
 class FilmsPageTests(TestCase):
     """The public /films/ page (Phase 2): what shows, in what order, and that it never names an event."""
@@ -300,6 +345,9 @@ class BulkFilmTests(ViewTestCase):
                          'LNL Presents: Jaws #2')  # digital isn't named
         self.assertEqual(film_showings.night_name(FilmShowing(title='Jaws'), 1), 'LNL Presents: Jaws #1')
         self.assertEqual(len(film_showings.night_name(FilmShowing(title='x' * 200, format=fmt('35mm')), 12)), film_showings.EVENT_NAME_MAX)
+        long_presents = film_showings.night_name(FilmShowing(title='Jaws', presents='x' * 128, format=fmt('35mm')), 12)
+        self.assertEqual(len(long_presents), film_showings.EVENT_NAME_MAX)
+        self.assertTrue(long_presents.endswith(' in 35mm #12'), long_presents)
 
     def setUp(self):
         super().setUp()
@@ -492,6 +540,90 @@ class BulkFilmTests(ViewTestCase):
                                                           sunday=False)], ['CS Social Movie: Jaws (35mm)'])
         self.assertFalse(FilmShowing.objects.exists())
         self.assertFalse(Night.objects.exists())
+
+    def test_a_title_too_long_to_save_is_an_error_on_the_week(self):
+        """ SQLite saves it anyway. MySQL refuses, which was an error page. """
+        from projection.forms import DateEntryFormSetBase
+        for name, said in (('x' * 200, 'Title: '), ('x' * 130 + ' presents: Jaws', 'Presents line: ')):
+            form = DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': name, 'saturday': True})
+            self.assertIn(said, str(form.errors.get('name')))
+
+    def test_a_film_showing_started_from_a_tbd_week_takes_only_that_week(self):
+        for codename in ('add_filmshowing', 'change_filmshowing', 'view_filmshowing'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename, content_type__app_label='projection'))
+        first, _ = self.week(''), self.week('', day=datetime.date(2030, 1, 12))
+        BaseEvent.objects.update(visibility=Visibility.PUBLIC)
+        page = self.client.get(reverse('projection:film-showing-new') + '?from=%d' % first[0].pk)
+        self.assertFalse(page.context['form'].initial.get('title'))
+        film_showing = FilmShowing.objects.create(title='Jaws')
+        page = self.client.get(reverse('projection:film-showing-attach', args=[film_showing.pk]) + '?suggest=%d' % first[0].pk)
+        self.assertEqual(page.context['ticked'], {event.pk for event in first})
+        alone = Event2019Factory(event_name='Film TBD #1', visibility=Visibility.PUBLIC)
+        Event2019Factory(event_name='Film TBD #2', visibility=Visibility.PUBLIC)
+        self.assertEqual([event.pk for event in film_showings.siblings(self.user, BaseEvent.objects.get(pk=alone.pk))],
+                         [alone.pk])
+
+    def test_tbd_nights_attached_together_are_numbered_soonest_first(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='change_filmshowing'))
+        now, film_showing = timezone.now(), FilmShowing.objects.create(title='Jaws')
+        later, sooner = [Event2019Factory(event_name='Film TBD #%d' % n, visibility=Visibility.PUBLIC, datetime_end=now + timedelta(days=9),
+                                          datetime_start=now + timedelta(days=days)) for n, days in ((1, 8), (2, 1))]
+        self.client.post(reverse('projection:film-showing-attach', args=[film_showing.pk]), {'event': [later.pk, sooner.pk]})
+        self.assertEqual(BaseEvent.objects.get(pk=sooner.pk).event_name, 'LNL Presents: Jaws #1')
+        self.assertEqual(BaseEvent.objects.get(pk=later.pk).event_name, 'LNL Presents: Jaws #2')
+
+    def test_tbd_with_a_presents_line_or_a_format_is_still_tbd(self):
+        for name in ('LNL Presents: TBD', 'TBD (35mm)', 'Film TBD #2', 'Movie TBD #2'):
+            self.assertEqual([e.event_name for e in self.week(name)], ['Film TBD #1', 'Film TBD #2'], name)
+        self.assertFalse(FilmShowing.objects.exists())
+
+    def test_a_number_is_never_given_twice(self):
+        film_showing = FilmShowing.objects.create(title='Jaws')
+        first = self.week('')
+        film_showings.attach(film_showing, first)
+        Night.objects.get(event=first[0]).delete()
+        later = self.week('', day=datetime.date(2030, 1, 12))
+        film_showings.attach(film_showing, later[:1])
+        self.assertEqual(BaseEvent.objects.get(pk=later[0].pk).event_name, 'LNL Presents: Jaws #3')
+
+    def test_nights_with_no_number_in_their_names_count_too(self):
+        film_showing = FilmShowing.objects.create(title='Jaws')
+        film_showings.attach(film_showing, [Event2019Factory(event_name='Jaws on DCP'), Event2019Factory(event_name='Jaws on the Quad')])
+        self.assertEqual(film_showings.next_number(film_showing), 3)
+
+    def test_the_group_and_the_rights_take_the_title_too(self):
+        from events.tests.generators import OrgFactory, ServiceFactory
+        client = {'showing': 'client', 'billing': OrgFactory(name='Film Club'), 'gets_rights': True, 'rights_cost': 100,
+                  'service': ServiceFactory()}
+        weeks = [self.week('', day=datetime.date(2030, 1, day), basics=client) for day in (5, 12)]
+        renamed = weeks[1][0]
+        renamed.group.name = 'Spring finale'
+        renamed.group.save()
+        film_showing = FilmShowing.objects.create(title='Jaws', year=1975)
+        film_showings.attach(film_showing, BaseEvent.objects.filter(pk__in=[e.pk for week in weeks for e in week])
+                             .order_by('datetime_start'))
+        first, last = (BaseEvent.objects.get(pk=week[0].pk) for week in weeks)
+        self.assertEqual((first.group.name, last.group.name), ('Jaws', 'Spring finale'))
+        self.assertEqual([r.name for r in first.rentals.all()], ['Showing rights: Jaws (1975)'])
+        cs = self.week('', day=datetime.date(2030, 1, 19), basics=dict(client, series='CS Social Movie'), sunday=False)
+        film_showings.fill_in(cs, 'Up')
+        self.assertEqual([r.name for r in cs[0].rentals.all()], ['Showing rights: Up'])
+
+    def test_a_week_made_when_films_were_movies_is_filled_in_too(self):
+        from events.tests.generators import OrgFactory, ServiceFactory
+        client = {'showing': 'client', 'billing': OrgFactory(name='Film Club'), 'gets_rights': True, 'rights_cost': 100,
+                  'service': ServiceFactory()}
+        week = self.week('', basics=client)
+        week[0].group.name = 'Movie TBD'
+        week[0].group.save()
+        for event in week:
+            event.event_name = event.event_name.replace('Film', 'Movie')
+            event.save()
+            event.rentals.update(name='Showing rights: Movie TBD')
+        film_showings.attach(FilmShowing.objects.create(title='Jaws'), week)
+        event = BaseEvent.objects.get(pk=week[0].pk)
+        self.assertEqual((event.event_name, event.group.name), ('LNL Presents: Jaws #1', 'Jaws'))
+        self.assertEqual([r.name for r in event.rentals.all()], ['Showing rights: Jaws'])
 
     def test_fill_in_gives_each_week_its_title(self):
         jaws = FilmShowing.objects.create(title='Jaws', year=1975, blurb='A shark.')

@@ -14,6 +14,28 @@ from events.models import ExtraInstance, Extra, Category, Organization, Lighting
 from .. import views
 
 
+class CreditTests(TestCase):
+    def test_a_credit_is_written_as_invoices_write_one(self):
+        event = Event2019Factory.create(event_name='Show', uses_new_discounts=True)
+        event.arbitraryfees.create(key_name='Sorry about the rain', key_value=-25, key_quantity=1)
+        html = views._event_html(event)
+        self.assertIn('-$25.00', html)
+        self.assertNotIn('$-', html)
+
+
+class LinkTests(TestCase):
+    """ The pictures a PDF may hold: the site's own files, and nothing someone typed a link to. """
+
+    def test_a_picture_from_elsewhere_is_left_out_of_the_workorder(self):
+        event = Event2019Factory.create(event_name='Show', description='![plot](http://example.invalid/plot.png)')
+        self.assertTrue(views.generate_pdfs_standalone([event.pk]).startswith(b'%PDF'))
+
+    def test_only_files_of_the_site_are_found(self):
+        self.assertTrue(views.link_callback('/static/img/pdf-lnl-logo.png', ''))
+        for address in ('http://example.invalid/a.png', '/media/../../manage.py', '/static/../manage.py', '/media/none.png'):
+            self.assertEqual(views.link_callback(address, ''), '', address)
+
+
 class PdfViewTest(TestCase):
     def setUp(self):
         self.e = EventFactory.create(event_name="First Test Event")
@@ -126,11 +148,6 @@ class PdfViewTest(TestCase):
         html_response = self.client.get(reverse('events:pdf', args=[self.e.pk]), {'raw': True})
         self.assertEqual(html_response.status_code, 200)
         self.assertContains(html_response, "WPI Lens and Lights Workorder")
-
-    def test_currency(self):
-        self.assertEqual(views.currency(1), "$1.00")
-        self.assertEqual(views.currency(25.5), "$25.50")
-        self.assertEqual(views.currency(0.758), "$0.76")
 
     def test_pdf_bill(self):
         response = self.client.get(reverse("events:bills:pdf", args=[self.e.pk]))

@@ -2,14 +2,14 @@
 Accepting a quote
 ==================
 
-When Lens and Lights sends you a price, the email has the PDF and a link to the same thing on a page.
+When Lens and Lights gives you a price, one of our officers emails you the PDF. Every version is also listed on your
+event's page, under `Billing` > `Quotes and estimates`, where you can download it again.
 
-- An **estimate** is about what it will cost. Attach the PDF to a funding request, or use `Print for a funding request`.
-- A **quote** is the price we're asking you to agree to.
+- An **estimate** is about what it will cost. Attach the PDF to a funding request.
+- A **quote** is the price we're asking you to agree to. It fixes the price, so your bill matches it even if our price
+  list changes.
 
-To accept a quote, open its link, sign in with your WPI account and click `Accept`. You need to be the person who asked for
-the event, or someone in your group's list on our site. If you aren't, pass the link on to somebody who is.
+To accept a quote, reply to the email it came in and say yes. The officer records your answer, and the event's page then
+shows the quote as accepted. Your event is confirmed once one of our officers confirms it.
 
-Accepting tells us yes. Your event is confirmed once one of our officers confirms it.
-
-If something needs to change, reply to the email instead. We'll send a new version, and the old one stops counting.
+If something needs to change, say so in your reply instead. We'll send a new version, and the old one stops counting.

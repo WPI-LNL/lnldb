@@ -76,7 +76,7 @@ More control on the Calendar page (`/db/events/calendar/`), and the same on ever
 - **Each kind is a tick box in a chip** (Phase 2): a real tick box, as the Calendar page had, says plainly whether a kind shows; the chip is the size and grey of the buttons beside it, so the Show filter and the Partition switch read as one bar. Phase 4 adds each kind's sample to its chip.
 
 ## How the pieces fit (what a new calendar uses)
-- **Python:** every model or record that goes on a calendar has `cal_kind` beside its other `cal_*` methods. Each entry in `events/cal.py`'s JSON carries `kind` and, for an event or a part, `together` (`group-<pk>` for an event in a group, else `event-<pk>`), `groupName` (signed in only), a part's `partName` and `eventName`, and an event's `parts` (how many it shows on calendars). The kinds and their words are one list, `cal.KINDS`, and each calendar's offer is `cal.CALENDARS`; `cal.offered(user, which)` gives a calendar's chips with what is on, and `cal.shown(request, which)` what its feed sends. A view passes its chips to the template and nothing else. Since Phase 6 an event and its parts also carry `projection` (`only` or `also`) and, when members don't see it, `undecided`, which the script narrows by.
+- **Python:** every model or record that goes on a calendar has `cal_kind` beside its other `cal_*` methods. Each entry in `events/cal.py`'s JSON carries `kind` and, for an event or a part, `together` (`group-<pk>` for an event in a group, else `event-<pk>`), `groupName` (signed in only), a part's `partName` and `eventName`, and an event's `parts` (how many it shows on calendars). The kinds and their words are one list, `cal.KINDS`, and each calendar's offer is `cal.CALENDARS`; `cal.offered(user, which)` gives a calendar's chips with what is on, and `cal.shown(request, which)` what its feed sends. A view passes its chips to the template and nothing else. Since Phase 6 an event and its parts also carry `projection` (a movie, the Projection side), and since Phase 8 `stage` and, on the members' calendar, `needsChief`, which the script narrows by; a meeting carries `meetingType` (Phase 10).
 - **Template:** `partials/_calendar_show.html` draws the Show filter as one `lnl-filter` inside the page's `lnl-filters` bar; `partials/_calendar.html` keeps the calendar's place in the page and its key.
 - **JavaScript:** `static/js/lnl-calendar.js` replaces the inline script: the shared options (`lnlCalendar.options`), the feed calendar (built from `data-lnl-calendar` attributes on the box), the Show chips, keeping its place in the address, the kind's icon and words in each entry, the tooltip and the marking of what goes together. `event-schedule.js` builds on `lnlCalendar.options`.
 - **CSS:** one `cal-kind-*` class per kind, and tint tokens for parts (`--lnl-cal-*-bg`), in `lnl-theme.css` only.
@@ -139,13 +139,13 @@ More control on the Calendar page (`/db/events/calendar/`), and the same on ever
 - A calendar note drawn as a shade could no longer be clicked: its name is a link to its edit page again.
 - *Not confirmed yet* ticked at first for exec; ticks remembered in the browser; a phone's list at full length; the public key's three colours; *Not LNL's* as a grey outline; plain text in the public feed; the subscribe boxes selected without an `onclick`; the public table's empty row and dashes on the shared pieces.
 
-### Phase 9: the issues found after Phase 8 (built)
-- A calendar note drawn as a shade could no longer be clicked: its name is a link to its edit page again.
-- *Not confirmed yet* ticked at first for exec; ticks remembered in the browser; a phone's list at full length; the public key's three colours; *Not LNL's* as a grey outline; plain text in the public feed; the subscribe boxes selected without an `onclick`; the public table's empty row and dashes on the shared pieces.
+### Phase 10: a Meetings menu, and meetings on the public calendar (built)
+- The Meetings chip gets a menu like the Events one: a box per meeting type with a public name, then *Other*, all ticked at first.
+- Meetings go on the public calendar, from today on and linking nowhere; each type has *On the public calendar* in the admin (meetings migration 0007), so an officer can keep one to members.
 
 ## Decisions (user, 2026-12-16, after the bills follow-up)
 - **A Meetings menu like the Events one**, every box ticked at first. Its boxes come from the meeting types rather than a fixed *Exec, GBM, Other*, so a type renamed or given a public name in the admin follows: a box per type with a public name (General and Exec), then *Other*.
-- **Meetings go on the public calendar.** The public `.ics` feed already carried every type, so nothing becomes public that wasn't; each type gets *On the public calendar* (ticked for all) so an officer can keep one to members. Nothing was hard-coded as members only before: meetings had no visibility of their own, and the public calendar page simply didn't offer them.
+- **Meetings go on the public calendar.** The public `.ics` feed already carried every type, so nothing becomes public that wasn't; each type gets *On the public calendar* (ticked for all) so an officer can keep one to members. Nothing was hard-coded as members only before: meetings had no visibility of their own, and the public calendar page didn't offer them.
 
 
 ## Follow-ups

@@ -40,12 +40,7 @@ logger = logging.getLogger(__name__)
 
 @login_required
 def download_att(request, mtg_id, att_id):
-    """
-    Download a meeting attachment
-
-    :param mtg_id: The primary key value of the meeting
-    :param att_id: The primary key value of the attachment
-    """
+    """Download a meeting's attachment."""
     mtg = get_object_or_404(Meeting, pk=mtg_id)
     if not request.user.has_perm('meetings.view_mtg', mtg):
         raise PermissionDenied
@@ -60,12 +55,7 @@ def download_att(request, mtg_id, att_id):
 @login_required
 @require_POST
 def rm_att(request, mtg_id, att_id):
-    """
-    Remove an attachment from a meeting, and delete its file
-
-    :param mtg_id: The primary key value of the meeting
-    :param att_id: The primary key value of the attachment
-    """
+    """Remove an attachment from a meeting, and delete its file."""
     mtg = get_object_or_404(Meeting, pk=mtg_id)
     if not request.user.has_perm('meetings.edit_mtg', mtg):
         raise PermissionDenied
@@ -78,12 +68,7 @@ def rm_att(request, mtg_id, att_id):
 
 @login_required
 def modify_att(request, mtg_id, att_id):
-    """
-    Update an attachment
-
-    :param mtg_id: The primary key value of the meeting
-    :param att_id: The primary key value of the attachment
-    """
+    """Edit a meeting's attachment."""
     context = {}
     mtg_perms = ('meetings.edit_mtg',)
     att_perms = []
@@ -164,8 +149,8 @@ def editattendance(request, mtg_id):
                 MtgAttachment.objects.create(file=each, name=each.name, author=request.user, meeting=m, private=True)
             m = form.save()
             # Attendees' calendars need to know when the meeting moved, in time or place.
-            if set(form.changed_data) & {'location', 'date', 'start', 'end'}:
-                send_invite(m, is_update=True)
+            if set(form.changed_data) & {'location', 'date', 'start', 'end'} and send_invites([m], is_update=True):
+                messages.warning(request, "The meeting is saved, but the updated calendar invites could not be sent.")
             url = reverse('meetings:detail', args=(m.id,)) + "#attendance"
             return HttpResponseRedirect(url)
     else:
@@ -286,7 +271,9 @@ class DeleteMeeting(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteVie
     def form_valid(self, form):
         # DeleteView confirms through a form, so the cancellation goes out here, just
         # before the meeting is deleted (#1010: delete() is no longer called).
-        send_invite(self.object, is_cancellation=True)
+        if send_invites([self.object], is_cancellation=True):
+            messages.warning(self.request, 'The meeting is deleted, but the cancellations could not be sent. Tell '
+                                           'whoever had it in their calendar.')
         return super(DeleteMeeting, self).form_valid(form)
 
 
@@ -376,10 +363,11 @@ def download_invite(request, mtg_id):
     return response
 
 
-def send_invites(meetings, is_update=False):
+def send_invites(meetings, is_update=False, is_cancellation=False):
     """
     Send each new meeting's invites, or with ``is_update`` each moved meeting's
-    update, all over one mail connection, and return the meetings whose invites
+    update, or with ``is_cancellation`` each deleted one's cancellation, all
+    over one mail connection, and return the meetings whose invites
     could not be sent. A failure is logged and the rest still go: by now the
     meetings are saved, and a mail problem must not turn into an error page.
     """
@@ -390,7 +378,7 @@ def send_invites(meetings, is_update=False):
     for meeting in meetings:
         try:
             connection.open()        # does nothing while it is open; reopens after a failure
-            send_invite(meeting, is_update=is_update, connection=connection)
+            send_invite(meeting, is_update=is_update, is_cancellation=is_cancellation, connection=connection)
         except Exception:
             logger.exception("Calendar invites for meeting %s could not be sent", meeting.pk)
             failed.append(meeting)
@@ -408,20 +396,14 @@ def _close_quietly(connection):
 
 def send_invite(meeting, is_update=False, is_cancellation=False, connection=None):
     """
-    Send the calendar invite for a meeting (separate from a meeting notice) to
-    everyone subscribed to invites for its type.
+    Send the calendar invite for a meeting (separate from a meeting notice) to everyone subscribed to invites for its
+    type, and return how many were sent.
 
-    Each subscriber gets their own message whose invite names only them (#598:
-    one invite listing every subscriber and everyone in the attendance as
-    attendees made Outlook show the whole list, so replies went to all). All
-    messages go over one connection. With nobody subscribed, nothing is sent
-    (#1001: it used to try to email nobody and fail).
-
-    :param meeting: The meeting to include in the invite
-    :param is_update: Set to True if the meeting details have just been updated
-    :param is_cancellation: Set to True if the meeting has been cancelled
-    :param connection: a mail connection to send over, so a run of meetings shares one (send_invites)
-    :returns: how many invites were sent
+    Each subscriber gets their own message whose invite names only them (#598: one invite listing every subscriber and
+    everyone in the attendance as attendees made Outlook show the whole list, so replies went to all). All messages go
+    over one connection: ``connection`` when given, so a run of meetings shares one (``send_invites``). With nobody
+    subscribed, nothing is sent (#1001: it used to try to email nobody and fail). ``is_update`` and ``is_cancellation``
+    send an update or a cancellation instead.
     """
     from django.core.mail import get_connection
 
@@ -433,8 +415,8 @@ def send_invite(meeting, is_update=False, is_cancellation=False, connection=None
         return 0
     attending = set(meeting.attendance.values_list('pk', flat=True))
 
-    body = ("You're receiving this message because you signed up to receive calendar invites for certain LNL "
-            "meetings. To opt out, visit https://lnl.wpi.edu" + reverse("accounts:preferences"))
+    body = ("You get this because you asked for invites to these LNL meetings. To stop them, change your "
+            "preferences at https://lnl.wpi.edu" + reverse("accounts:preferences"))
     if meeting.agenda:
         body = "Agenda\n" + meeting.agenda + "\n\n" + body
 

@@ -1,8 +1,8 @@
 Finance
 =======
 
-The financial subledger: a "smart bridge" between Workday (which knows how much
-money LNL has) and lnldb (which knows *why*).
+The financial subledger. It sits between Workday, which knows how much money
+LNL has, and lnldb, which knows *why*.
 
 The module never invents financial data. It ingests Workday journal exports
 verbatim, then lets the Treasurer attach internal meaning to each line by
@@ -202,7 +202,7 @@ Projects     ``projects/``   Spending by project tag                          ``
 SGA Funding  ``funding/``    Funding requests and budgets: what SGA owes,     ``manage_fundingrequest``
                              each one's lines and burndown, and *New* at
                              the top of the page for either
-Reports      ``reports/``    Seven reports to print or download
+Reports      ``reports/``    Nine reports to print or download
 ===========  ==============  ===============================================  ==========================
 
 Three more pages are reached from those: one bank line
@@ -357,8 +357,8 @@ Treasurer's questions:
 
 The stages were built through forty-one migrations, all against one
 development database, and none of them had ever run anywhere else. They were
-collapsed twice before the app was first deployed, into four, and four have been
-added since:
+collapsed twice before the app was first deployed, into four, and the rest have
+been added since:
 
 ==========================================  ======================================================
 Migration                                   What it does
@@ -389,6 +389,24 @@ Migration                                   What it does
                                             *Encumbrances from purchase orders*
 ``0009_returned_to_encumbrance``            What a credit put back on an encumbrance, so undoing
                                             the credit takes exactly that off again
+``0010_rule_overrides``                     ``RuleOverride``: a check saved past, with its reason;
+                                            see *Checks, fixed rules and overrides*
+``0011_isd_not_unique``                     An ISD number no longer has to be unique, so one ISD
+                                            on two bills can be saved past its check
+``0012_no_bill_needed_automatic``           Marks a *No bill needed* the site made by itself
+                                            (``automatic``)
+``0013_freeze_billed_prices``               Freezes the prices of every event that already has a
+                                            bill
+``0014_kept_invoices``                      The invoice each multi-bill email sent, kept with it
+``0015_wording``                            Help texts reworded; no change to the tables
+``0016_books_transfer``                     The log of books file exports and imports, and the
+                                            ``transfer_books`` permission; see *The books file*
+``0017_officers_transfer_books``            Gives the Officer group ``transfer_books`` on a
+                                            database that already has the group
+``0018_help_text_wording``                  Help texts and rule choices reworded; no change to
+                                            the tables
+``0019_help_text_wording_2``                More help texts reworded, and an invented example ISD
+                                            number; no change to the tables
 ==========================================  ======================================================
 
 Tables and seed rows are kept in separate files because production runs on
@@ -464,7 +482,7 @@ fund and FR line back more than was spent.
 
 An encumbrance is money set aside for a purchase that has not happened yet, and
 it read as *Expense* in the ledger's Type column until it got a word of its own.
-That is not a synonym: no money has left the account, there is no bank line
+The two are different things: no money has left the account, there is no bank line
 behind it, and it stops being an encumbrance when the real charge is imported.
 The one column whose entire job is telling rows apart was showing the two as
 identical. Only the label is new: an encumbrance still carries expense routing,
@@ -649,8 +667,8 @@ data goes into its ``OddWorld``.
 **Adding a rule.** A new refusal is a check unless breaking it would make the
 figures contradict each other; a fixed rule must say what to do instead. Add the
 check's code and words to ``RULES``. Then find every reader of the data it
-guards and make it cope with what an override lets in; that is the real cost
-of a check. For example, with two budgets in a year or two lines sharing a
+guards and make it cope with what an override lets in, which is most of the work
+of a new check. For example, with two budgets in a year or two lines sharing a
 Request ID, ``budgets_for_year()`` and the queue's budget suggestions fill
 nothing in and say why, and the Budget Report Form's zip names the second
 line's PDF apart. With one ISD on two bills, the queue matches its payment to
@@ -666,7 +684,7 @@ Cents, and only cents
 Every monetary figure crosses back into whole cents through
 :func:`finance.models.money` at the point it leaves the database.
 
-This is not belt-and-braces. Everything here is stored as
+It has to. Everything here is stored as
 ``DecimalField(decimal_places=2)``, so it is tempting to assume what comes back
 is already cents, but SQLite quantizes a plain column read and *not* an
 aggregate. ``Sum('amount')`` therefore returns fifteen significant digits and
@@ -694,12 +712,11 @@ Org code    Side by default     Counting it on the other side
 ``226-AG``  Event Production    Allowed, with a warning
 ==========  ==================  ==============================================
 
-They used to be locks, and that was wrong. LNL buys Projection equipment out of
-the main 226-AG account whenever SGA funds it through a funding request, because
-the reimbursement comes back into 226-AG. The money is 226-AG money and the
-expense is a Projection expense, both at once. A lock made that entry impossible
-to record, which meant the wrong one was mandatory: the worst kind of guard
-rail, since it produced bad data while looking rigorous.
+They used to be locks. But LNL buys Projection equipment out of the main 226-AG
+account whenever SGA funds it through a funding request, because the
+reimbursement comes back into 226-AG. The money is 226-AG money and the expense
+is a Projection expense, both at once. A lock made that entry impossible to
+record, so the only entry that could be saved was a wrong one.
 
 315-AG is different because SGA funds it directly for Projection every year, for
 the things that do *not* go through funding requests. Money leaving that side is
@@ -720,7 +737,7 @@ Three things decide where an entry sits, in increasing order of authority:
    Projection request or an Event Production one, and that decision is more
    specific than which account the money happened to leave from, so choosing an
    FR line moves the entry to that side. This is applied in ``save()`` as well
-   as ``clean()``, because a bulk action that silently paid a Projection award
+   as ``clean()``, because a bulk action that paid, without warning, a Projection award
    from the Event Production side would corrupt two burndowns at once.
 
 .. note::
@@ -731,7 +748,7 @@ Three things decide where an entry sits, in increasing order of authority:
    form that renders the tick box, via ``state_partition()``. Everything else
    takes the org code's answer. Without that distinction every slice from the
    split modal (which has no room for a column nobody usually changes) would
-   quietly land on the Event Production side.
+   land on the Event Production side, with no warning.
 
 .. important::
 
@@ -810,8 +827,8 @@ is a common mistake. Four things only spreadsheets do are handled there:
    Only the *delimiter* is sniffed on a CSV, never the whole dialect.
    ``csv.Sniffer`` guessed ``doublequote=False`` on the real FY26 export, which
    breaks RFC-4180's ``""`` escape: a memo reading ``Planar 22" touchscreen``
-   came back with a stray quote on the end. Two lines out of 314, with nothing
-   on screen to suggest it.
+   came back with a stray quote on the end. It hit two lines out of 314, and
+   nothing on screen suggested it.
 
 Reading ``.xlsx`` needs ``openpyxl``, which is in ``requirements.txt``. If it
 is missing the importer says so and points at CSV rather than failing obscurely.
@@ -858,7 +875,7 @@ well as the importer.
 
 Because a line may have no Operational Transaction at all,
 :attr:`~finance.models.WorkdayTransaction.reference` is what the UI shows: the Operational
-Transaction if there is one, else the journal number (``25099012-JE``).
+Transaction if there is one, else the journal number (``25000003-JE``).
 
 Naming the counterparty needs the same care. An Internal Service Delivery is
 WPI billing WPI (LNL invoicing a department, campus shipping, Chartwells
@@ -878,7 +895,7 @@ naming the count: *you are about to add 253 lines to settle*.
 :func:`finance.views.ingest.upload_confirm` re-reads the same bytes and does the
 real insert.
 
-The count is the whole point. An import is the one action on the page that is
+The page shows the count because an import is the one action on the page that is
 awkward to walk back: every line it creates is work somebody now has to do,
 and undoing it means finding and deleting them by hand. It runs once a month
 against a file exported by a system nobody here controls, and the two ways it
@@ -892,7 +909,7 @@ uploads live under ``finance/staged_imports/`` with unguessable names, and the
 token is held in the session rather than in a form field, so it cannot be
 replayed by anyone else. They are consumed on confirmation, deleted on cancel,
 and expire after six hours (``STAGING_MAX_AGE``): a confirmation left open
-overnight should not quietly import itself in the morning. ``read_staged``
+overnight should not import itself in the morning unseen. ``read_staged``
 refuses and deletes one that old when it is confirmed, and the next upload
 purges any left behind.
 
@@ -934,14 +951,14 @@ some prose, a resemblance somebody might not agree with. Those stay a chip to
 click and never fill anything in, because a pre-selected dropdown gets accepted
 without being read, and that is precisely the wrong thing to do with a guess.
 
-Linking an event moved from the second category to the first, and the move is
-worth understanding because it is the clearest example of the distinction.
+Linking an event moved from the second category to the first, which shows the
+difference.
 
 There used to be a scorer that ranked candidate events by how close they ran to
 the accounting date, whether the client worktag matched, and whether the billed
 total came out the same, then offered its best five under the box. Every one of
-those was a genuine guess, and five guesses is not a shortlist: it is a puzzle
-handed to somebody who was trying to settle a deposit.
+those was a guess, and five of them left the Treasurer to work out which was right
+while trying to settle a deposit.
 
 What replaced it reads the memo. LNL bills event work through Internal Service
 Deliveries, and those memos are written to a house format that names the event
@@ -951,9 +968,8 @@ outright::
     Lens and Lights Services for Live at the CC Window (Apr 27) D26
     LNL Services for C26 CS Social Movies
 
-That is not evidence *about* which event the money is for. It is the person who
-raised the invoice writing down which event the money is for, at the time, from
-the same lnldb the queue's form is reading. Matching it is a lookup in
+The memo is the person who raised the invoice writing down which event the money
+is for, at the time, from the same lnldb the queue's form is reading. Matching it is a lookup in
 exactly the sense a funding request number quoted in an expense memo is, so it
 fills the box in and captions it.
 
@@ -974,7 +990,7 @@ event, and leaves the journal entries and credit memos alone.
 
 **The ISD number comes first.** The Treasurer records the number Workday gives
 each ISD on its bill (see *Billing stages*), and the payment's Operational
-Transaction names the same ISD (``Internal Service Delivery: 25090179-ISD``)
+Transaction names the same ISD (``Internal Service Delivery: 25000001-ISD``)
 so :func:`finance.suggestions.suggest_bill_by_isd` looks the number up among
 the bills before the memo is read. A bill's event fills the box in, captioned
 *ISD number recorded on the bill*. A multi-bill fills in the *Linked
@@ -985,7 +1001,9 @@ whose number never was.
 
 The distinction is a field on the rule, not a convention:
 ``SuggestionRule.match_mode`` is one of *is exactly*, *starts with*, *contains*
-or *contains the whole word*, and the first two count as lookups. It used to be
+or *contains the whole word*, and the first two count as lookups. *Contains the
+whole word* matches the word or its plural, so *gel* finds *gels* but never
+*Angela* or *gelatin*. It used to be
 implied by the column (ledger accounts matched their start, everything else
 matched anywhere) which left an exact account code and a keyword spotted in
 prose indistinguishable to whatever consumed the result.
@@ -1041,8 +1059,7 @@ it.
 
 The 226-AG exports from FY18 to FY26 hold 2,057 lines, 17 ledger accounts and
 38 distinct Workday spend categories, and every expense line carries one. The
-seeded table is therefore not an approximation of the chart of accounts: it
-*is* the chart of accounts. Where LNL has no category meaning the same thing
+seeded table therefore covers the whole chart of accounts. Where LNL has no category meaning the same thing
 (Travel Expense, Licenses & Fees, Other General Expense) no exact rule is
 seeded on purpose: the ledger-account rule catches those (Travel Expense
 under Club Operations, for instance) and one admin row promotes any of them
@@ -1080,10 +1097,12 @@ Fund codes are admin data
 Which Workday Fund code means which LNL bucket was an ``if '810' in fund`` in
 ``suggestions.py``. It is WPI's numbering and LNL's bookkeeping convention, so
 it is now ``FundSource.workday_fund_codes``: a comma-separated list on each
-fund. A fund with no codes configured is never chosen for you, which is how an
+fund. A code matches at the start of the Fund value, as a partition code does,
+so ``810`` matches ``810-FD Agency`` and ``220`` is not the fund in
+``9220 Other``. A fund with no codes configured is never chosen for you, which is how an
 SGA award stays identified by its number rather than by a fund code.
 
-**810-FD is mapped to nothing at all**, and that is the important part. It is
+**810-FD is mapped to nothing at all.** It is
 the agency fund the whole 226-AG account sits in, so every LNL line from FY18
 to FY26 carries it, whoever actually paid. SGA budget money, funding-request
 money and legacy money are identical on the worktag. The
@@ -1108,9 +1127,9 @@ mistaken, and both are worth fixing before the line is filed anywhere.
 How a queue row is laid out
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The queue is worked twenty-five rows at a time, so what appears on each row is
-the whole usability question. Three rules, all of them enforced by structure
-rather than by remembering:
+The queue is worked twenty-five rows at a time, so what appears on each row
+decides how fast it goes. Three rules, each kept by the templates rather than by
+remembering:
 
 **One field component, used everywhere.** Label, control, and at most one
 caption underneath. It lives in ``finance/_queue_field.html`` and each field is
@@ -1150,15 +1169,14 @@ guesses* above for which is which.
 
 .. warning::
 
-   A fold that only script can open is a trap rather than a tidy-up: anything
-   that stops ``queue.js`` running makes those fields unreachable instead of
-   merely hidden. So the fold is a class the server renders, script toggles, and
+   If only script could open the fold, anything that stops ``queue.js`` running
+   would leave those fields unreachable, not just hidden. So the fold is a class the server renders, script toggles, and
    a ``<noscript>`` rule in ``base_finance.html`` undoes. Without JavaScript
    every field is simply on screen, as it was before the fold existed.
 
-   This is not hypothetical. The fold appeared broken the first time it shipped,
-   because every finance asset was cache-busted with ``?v={{ GIT_RELEASE }}`` --
-   the git SHA, which does not change between commits. Browsers kept serving the
+   The fold did look broken the first time it shipped, because every finance
+   asset was cache-busted with ``?v={{ GIT_RELEASE }}``, the git SHA, which does
+   not change between commits. Browsers kept serving the
    previous ``queue.js``, and a script that never arrives looks exactly like a
    button that does nothing. :func:`finance.templatetags.finance_extras.asset`
    now stamps the file's own modification time in development, and the release
@@ -1167,8 +1185,7 @@ guesses* above for which is which.
 Guard rails
 ~~~~~~~~~~~
 
-The subledger is meant to be hard to get wrong, not merely capable of being
-right. Three techniques, in order of preference:
+The subledger is meant to be hard to get wrong. It uses three techniques, in order of preference:
 
 **Remove the option.** The strongest guard is a field that is not on screen.
 A revenue form has no ``lnl_spend_category`` or funding request line picker;
@@ -1317,8 +1334,7 @@ this bar, and an empty slot keeps the amounts in their column.
 Undoing settling
 ~~~~~~~~~~~~~~~~
 
-The moment you notice a line was settled wrong is the moment right after you
-settled it. Until :func:`finance.views.ingest.unreconcile` existed, the way back
+A line settled wrong is usually noticed right after the click. Until :func:`finance.views.ingest.unreconcile` existed, the way back
 was to leave the queue, find the line in the ledger, open each slice and delete
 it through a confirmation page: five navigations to take back one click, which
 in practice meant the wrong answer stayed.
@@ -1413,9 +1429,9 @@ uncountable.
 The audit explanation and the receipt are asked for and not insisted on. They
 were mandatory, and that made the page unusable for its commonest job: fixing
 a spend category chosen wrong three weeks ago meant first producing a receipt
-for somebody else's purchase, or inventing a sentence about it. A line missing
-its paperwork is a line to chase, not a line to lock; the entry page says
-plainly when a receipt is absent, and the ledger has a Receipt column to show
+for somebody else's purchase, or inventing a sentence about it. Missing
+paperwork is chased afterwards instead: the entry page says plainly when a
+receipt is absent, and the ledger has a Receipt column to show
 it. The encumbrance form asks for one description, of the whole purchase; it
 used to ask "What is this for?" as well, which nearly always got the
 description typed twice.
@@ -1454,11 +1470,11 @@ line at a time.
 
 The ranking behind that list is deliberately **not** symmetric about the line's
 amount, because the two directions mean opposite things. An encumbrance smaller
-than the charge has failed to cover it and something else will have to; a
+than the charge has failed to cover it and something else will have to; an
 encumbrance *larger* than the charge is the ordinary shape of the whole feature,
 and scoring it by the raw difference would bury a $1,000 encumbrance under every
 $80 stray on an $80 line: the exact row the Treasurer opened the picker to find.
-So :func:`~finance.suggestions.encumbrance_match_score` sorts on what a
+So :func:`~finance.suggestions.encumbrance_match_score` sorts on what an
 encumbrance fails to cover first, ignoring a shortfall small enough that the
 draw will stretch over it anyway; then on whether the payee is named in what
 somebody typed; and only then prefers the tightest sufficient encumbrance, with
@@ -1503,7 +1519,7 @@ Both of the last two are a warning, however small the difference
 (:func:`~finance.views.ingest._over_encumbered`): the message says how much more
 the line needed than was encumbered, and either where the stretch was charged or
 what is left to settle. A stretch is money nobody encumbered, even when it is
-estimate noise, and it should be seen every time rather than absorbed quietly. The queue row's note turns amber for it.
+estimate noise, and it should be seen every time rather than absorbed unnoticed. The queue row's note turns amber for it.
 
 The encumbrance is the row that persists. It keeps its primary key, its author
 and its whole revision history across every line it pays for, and only the line
@@ -1547,7 +1563,7 @@ from.
 
 Settling the line the ordinary way instead is the failure this exists to
 prevent: it writes a *second* entry, so the funding request line is charged the
-estimate **and** the actual, and the only symptom is a balance quietly a couple
+estimate **and** the actual, and the only symptom is a balance a couple
 of hundred dollars short. Hence the *Maybe encumbered* tag on any row with a
 encumbrance of roughly the right size open against it.
 
@@ -1603,7 +1619,7 @@ every visit so it reflects the ledger as it is. Each proposal is a tick box:
   supplier, worktags, date, amount), because it is the line that will arrive
   later with the same memo. It starts on the side of its account, as its
   journal line will (``AccountLine``, shared by both).
-* *Replaces your encumbrance*; a hand-made open encumbrance line that looks
+* *Replaces your encumbrance*: a hand-made open encumbrance line that looks
   like the order: within 25% of the goods or of what is to be encumbered, for
   one PO line, the lines of one PO on one fund, or all of a PO's open lines,
   and naming the supplier (its first word that isn't one of ``COMMON_WORDS`` or
@@ -1612,14 +1628,14 @@ every visit so it reflects the ledger as it is. Each proposal is a tick box:
   number, so this is a resemblance and is only ever proposed. Applying it
   replaces the hand-made line inside its own encumbrance and keeps its routing:
   the Treasurer's encumbrance beats the memo (``kept`` captions).
-* *Needs you*; what saving it as filled in would be refused for, said before
+* *Needs you*: what saving it as filled in would be refused for, said before
   anyone clicks: an org code that is neither account, a request number lnldb
   doesn't have, a fund that draws on a request with no line, an SGA line the
   form doesn't offer for the encumbrance's date (another year's, which a closed
   year's PO dated into the next one names, or a closed request's), or no spend
   category. Unticked. Only a request number decides the fund from a memo, so a
   memo that names another fund in words is pointed out, not obeyed.
-* *Charged, then credited back*; invoiced at some point, nothing invoiced
+* *Charged, then credited back*: invoiced at some point, nothing invoiced
   now, still open: the supplier's invoices were credited back and Workday kept
   the line. The report can't tell a cancelled order from one the supplier will
   bill again (an Amazon order whose delivery was never received in Workday looks
@@ -1635,12 +1651,12 @@ the PO line's journal lines that are imported but not yet settled as if they
 were (:func:`~finance.purchase_orders.waiting_in_queue`): a credit waiting in
 the queue gives money back to the line, and a charge waiting there uses it. That
 is what keeps a supplier's tangle of credits and re-invoices from reading as a
-shortfall: the Color Force lenses on 26090379-PO, where a $226.80 credit
-sat unsettled, were the case. Proposals on one SGA line in one upload add up.
+shortfall, as it did on the first real report, where a credit sat unsettled in
+the queue. Proposals on one SGA line in one upload add up.
 
 What is still to come is the obligation less the ledger's charges, never the
-report's invoice list. That supplier kept shipping the wrong lenses, billing each
-shipment and crediting the bill; Workday lists four $226.80 bills and two
+report's invoice list. On that order the supplier kept shipping the wrong part,
+billing each shipment and crediting the bill; Workday listed four bills and two
 adjustments on the line, and only one adjustment ever reached the journal. A
 bill and its credit cancel out however often it happens, and a bill that never
 posted changes nothing. A line the ledger has charged past its order is not
@@ -1673,7 +1689,7 @@ the ledger shows the encumbrance short.
   Ticked. A line split between funds is changed in proportion
   (:func:`~finance.purchase_orders._spread`, the last line taking the rounding
   cent), with the usual over-the-SGA-line warning on any increase.
-* *Finished (release what's left*) the PO is Closed or Canceled, a Workday
+* *Finished (release what's left)*: the PO is Closed or Canceled, a Workday
   cut leaves nothing, or the ledger has charged the line in full or past it.
   Ticked unless Workday still shows money remaining on a line the ledger says
   is charged. Applying deletes the open lines, and the encumbrance with them
@@ -1683,7 +1699,7 @@ the ledger shows the encumbrance short.
   (:func:`~finance.purchase_orders._charged_already`, the *Replaces* resemblance
   against the charged amount, and only for lines logged no later than the last
   charge). That is the double count left by settling the charge the ordinary
-  way: the Brother labels on 26110076-PO, $26.54, were the case.
+  way, which the first real report found on one small order.
 
 While a charge for the line is still waiting in the queue, the ledger's figure
 isn't judged: matching it will draw on the encumbrance, and until then the line
@@ -1702,8 +1718,7 @@ account: Workday's Obligation Amount Remaining on the report's open lines
 against what is encumbered on them, how much of the difference is lines with
 nothing encumbered, which way the rest goes (a journal export older or newer
 than the report), and what is encumbered by hand off any PO. On the first real
-report against the Nov 24 books it read $16,943.19 against $16,487.10, the
-$456.09 between being the lines charged and credited back.
+report the whole difference was the lines charged and credited back.
 
 An encumbrance made from a PO shows Workday's side on its page
 (:func:`~finance.purchase_orders.workday_status`): the PO's status and, per
@@ -1747,8 +1762,8 @@ loads only the PO lines naming the invoice or the memo.
   credits gave back) and records it in
   ``ParsedTransaction.returned_to_encumbrance``. Undo, the split page and
   *Remove* take it off again
-  (:func:`~finance.purchase_orders.take_back_from_encumbrance`). So the Color
-  Force loop (wrong shipment, bill, credit, over and over) leaves the
+  (:func:`~finance.purchase_orders.take_back_from_encumbrance`). So a supplier
+  that ships the wrong thing, bills and credits over and over leaves the
   encumbrance where it started.
 
 
@@ -1816,9 +1831,9 @@ validation on an unticked row too, and show "This field is required" under a
 shown only when its group is ticked.
 
 **Lines gone since the page was drawn.** Each group posts ``label-<key>`` with
-its tick, carrying the label the page showed (``26100578-PO · line 2``). A tick
+its tick, carrying the label the page showed (``26000002-PO · line 2``). A tick
 whose group no longer exists is named by that label in the warning, instead of
-by its raw field name (``apply-l-26100578-po-2``).
+by its raw field name (``apply-l-26000002-po-2``).
 
 **Applying the same page twice** (a double click, or the page applied in two
 tabs) writes each line once. Building the review is slow (``suggest_all`` and
@@ -1915,7 +1930,9 @@ the charge. A show from another term is left blank rather than filled in.
 The term's days are WPI's own, from :mod:`events.terms`, where it is typed in;
 a memo's ``E`` is E-Term 1 and 2 together. A year nobody has typed in, and
 ``CM`` (Commencement, which is no term), go by rough months
-(``WPI_TERM_MONTHS``): it only narrows where the suggestion looks.
+(``WPI_TERM_MONTHS``): it only narrows where the suggestion looks. A code counts only
+when its term is within a year of the line's own date, because products look like
+codes too (``A24`` rights, ``E26`` lamps).
 Event names are matched with and without their term code, since lnldb has both
 ``Goat Talent C26`` and ``Pan Asian Festival``.
 
@@ -1981,8 +1998,8 @@ Fund balances and the year end
 
 Workday reports one balance per account: 226-AG holds this much and 315-AG
 holds that. What it cannot say is how much of that figure is LNL's own money
-and how much is this year's SGA budget, and at June 30 that split is the whole
-question, because the two behave in opposite ways. The *Balances* page keeps
+and how much is this year's SGA budget, and at June 30 that split decides what
+happens to the money, because the two behave in opposite ways. The *Balances* page keeps
 the split and proves it adds back up to Workday's figure.
 
 How SGA pays, and what that does to a balance
@@ -2364,7 +2381,7 @@ Where income comes from, and what LNL is owed
 Money coming in is one of four things, and each is settled differently: a
 purchase credited back (a refund), event billing (linked to the event), SGA
 paying LNL, or some other income. The third is where a balance goes wrong most
-easily, because SGA pays three kinds of money into three different funds.
+often, because SGA pays three kinds of money into three different funds.
 
 The source decides the fund
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -2402,9 +2419,8 @@ funding request*). There are two cases:
   requests normally names the request it repays. Without that, it is money in the
   fund that no request can be credited with, so it is a check: saved past only
   when SGA really didn't say (two requests in one deposit, say).
-* **Money SGA takes back**, going out. The FY26 export opens with one: "SGA FR
-  F.25.33 was doubled paid to 226-AG", -$15,000. It is settled on the expense
-  side, because money left the account, but it is not LNL spending anything.
+* **Money SGA takes back**, going out, such as a request SGA paid twice and
+  then took back. It is settled on the expense side, because money left the account, but it is not LNL spending anything.
   So it names the request instead of a line, and needs no spend category.
 
 An entry names a line or a request, never both, and a database constraint says
@@ -2442,9 +2458,9 @@ is:
 Encumbrances are left out, because nothing has been spent yet for SGA to pay
 for. *Owed by SGA when the books started* (``owed_at_books_start``) is for a
 request whose spending began before the ledger did. Without it, a reimbursement
-for that earlier spending would make SGA look overpaid. It can be negative:
-before the books started, SGA had paid F.25.33 twice, so it held -$15,000, and
-taking the money back brings it to zero.
+for that earlier spending would make SGA look overpaid. It can be negative: a
+request SGA paid twice before the books started starts below zero by the extra
+payment, and SGA taking the money back brings it to zero.
 
 Payments are taken to cover the oldest spending first, so what is still owed
 ages from the oldest charge SGA has not yet paid for
@@ -2787,7 +2803,7 @@ history (django-reversion): the latest change saved with the comment ``Entered
 Workday billing info`` (the client's worktag form) or ``Marked entered into
 Workday`` (the old action). Both comments are constants in
 :mod:`finance.billing`. The events app's ``WorkdayEntry`` writes the first, so
-rewording it there would quietly stop the date being found. An event with no
+rewording it there would stop the date being found, with no error. An event with no
 such history counts from the bill's last email instead. *Days* never goes
 below zero, and the ISD form stops on a creation date after today (a check).
 
@@ -2897,10 +2913,11 @@ weekly; see *Looking after the app*.
 **Filters.** The fiscal year is the one the bill's first event started in. A
 bill does not stop needing work when the year turns, so each tab also says how
 many more are waiting in other years, with a link to them. The partition puts
-film showings (events whose only services are Projection) on Projection's
-side and everything else on Event Production's. The old lists had two
-overlapping projection filters, *hide* and *only*, and a show with a screen
-and lighting passed both. A partition needs one clean split.
+the films (``events.models.HAS_PROJECTION``, whatever services they book) on
+Projection's side and everything else on Event Production's
+(:func:`~finance.billing.projection_event_ids`); a multi-bill is Projection's
+when every event on it is. The old lists had two overlapping projection
+filters, *hide* and *only*, and a show with a screen and lighting passed both.
 
 **The page's cost.** An event's current price (``cost_total``) costs several
 queries, so it is worked out only for the tab on screen: for *Ready to bill*,
@@ -2944,7 +2961,7 @@ themselves informative.
 
 **Client type** is never entered by hand: it is inherited from each event's
 billing organisation. Non-event revenue (SGA's payments, donations) has no
-client and is excluded rather than silently bucketed as "Unknown".
+client and is excluded rather than lumped in as "Unknown".
 
 **Expenses and spending** count what has left the account
 (``ParsedTransaction.objects.spending()``), so an open encumbrance is on neither
@@ -3041,6 +3058,12 @@ Event activity          terms or years, up to   Who the work was for, which serv
 Funding Request Report  one funding request,    Every purchase charged to the request,
 Form                    whenever it was spent   line by line, with its receipt; also the
                                                 PDF SGA asks for
+Budget Report Form      one budget              A payment request for each budget line,
+                                                with SGA money, group funds and receipts;
+                                                a PDF a line or a zip of them all
+Overrides               everything so far       Every check saved past, with its reason,
+                                                who and when; see *Checks, fixed rules
+                                                and overrides*
 ======================  ======================  ==========================================
 
 **How a figure is written.** One rule holds across the finance pages, the
@@ -3258,8 +3281,8 @@ Table                Holds
                      Transfer (whether the fund must name a funding request
                      line, which account holds it, how it behaves at year end,
                      and the Workday Fund codes and Tracking values that mean
-                     it
-``RevenueSource``    Non-event revenue types: SGA's three kinds of payment,
+                     it)
+``RevenueSource``    Non-event revenue types (SGA's three kinds of payment,
                      gifts, sales) and the fund each one goes into, if it
                      decides one
 ``PartitionCode``    The org codes, which side each one starts on, whether
@@ -3552,7 +3575,10 @@ Nothing is guessed:
 * **Every other row keeps its id** where that is free here, and takes the next
   free one where it is not; the check says how many. Rows are written without
   the forms' checks or ``save()``, so a row saved past a check loads, with its
-  override, and ``created_on`` and the like keep their values. A refund is
+  override, and ``created_on`` and the like keep their values. An override on a
+  row the import doesn't write is left out with a warning that quotes it and its
+  reason: a removed Workday line leaves one behind, and so does a bill when the
+  file's billing isn't taken. A refund is
   written after what it refunds, since MySQL checks each row's links as it goes.
   The project tree is rebuilt afterwards.
 * **Receipts** come from ``files/`` in the zip, checked against the manifest, and
@@ -3631,7 +3657,8 @@ models. Two migrations move them, ``events 0019_move_bills_to_finance`` and
 
 **Before deploying this, rehearse it on a MySQL copy of production.** It has
 been run on SQLite, forwards and backwards, with the table definitions and rows
-compared before and after. It has not been run on MySQL. On the copy:
+compared before and after, and it passed on a MariaDB copy of production on
+2026-12-03. Rehearse it again on the copy made for the deploy. On the copy:
 
 1. For ``events_billing``, ``events_multibilling``,
    ``events_multibilling_events``, ``events_billingemail`` and
@@ -3731,9 +3758,9 @@ worktag, and the import says so.
 Management commands
 ~~~~~~~~~~~~~~~~~~~
 
-Five commands in ``finance/management/commands/``. Each one's docstring has
+Three commands in ``finance/management/commands/``. Each one's docstring has
 the details. The server runs the first weekly; the others are for moving the
-books, development and repair.
+books and for development.
 
 ``billing_digest``
     Emails the Treasurer the bills that have waited too long and the events
@@ -3742,18 +3769,11 @@ books, development and repair.
 
 ``finance_books export``, ``check``, ``import``
     Writes the books file, and checks or imports one; see *The books file*.
-``seed_test_events``
-    Creates searchable test events, including one named after each billing memo
-    already imported, so the event picker can be tried on a fresh checkout.
-    ``--clear`` removes them.
+
 ``import_real_events``
     Imports real event names from the production site's public API, to measure
-    how often a billing memo names an event that exists.
-``repair_misaligned_imports``
-    Finds lines an old version of the CSV reader imported with their columns
-    shifted, and retires them. It changes nothing without ``--apply``. A
-    single line imported by mistake no longer needs it: *Remove this line* on
-    the line's page does the same, with a reason.
+    how often a billing memo names an event that exists. It refuses to run with
+    ``DEBUG`` off.
 
 Known limits and open questions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -3784,7 +3804,7 @@ locally::
 Tests
 -----
 
-``python manage.py test finance`` runs 1,572 tests across twenty-nine modules. The
+``python manage.py test finance`` runs about 2,270 tests across 43 modules (December 2026). The
 module map, and what each one is responsible for, is the docstring of
 :mod:`finance.tests`; the notes here are the things that are not obvious from
 reading it.
@@ -3811,8 +3831,8 @@ against ``clean()``, for the same reason.
 .. note::
 
    ``finance/tests/__init__.py`` installs one shim before any test runs, and it
-   is worth knowing about because without it a whole area of this app silently
-   goes unexercised.
+   is worth knowing about because without it a whole area of this app goes
+   untested without anyone noticing.
 
    ``mptt.models._check_no_testing_generators`` runs on every MPTT model
    instantiation under ``manage.py test`` and builds its error label with

@@ -7,11 +7,11 @@ client or an unaffiliated account. Permissions come from the groups in the admin
 """
 # noinspection PyProtectedMember
 from django.contrib.auth.models import AbstractUser, _user_has_perm
-from django.db.models import (Model, BooleanField, CharField, IntegerField, BigIntegerField, PositiveIntegerField, Q,
-                              TextField, DateField, DateTimeField, OneToOneField, ForeignKey, ManyToManyField,
+from django.db.models import (Model, BooleanField, CharField, IntegerField, PositiveIntegerField, Q,
+                              TextField, DateField, OneToOneField, ForeignKey, ManyToManyField,
                               PositiveSmallIntegerField, CASCADE, SET_NULL, signals)
 from multiselectfield import MultiSelectField
-from django.core.validators import MinValueValidator,MaxValueValidator
+from django.core.validators import MinValueValidator
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.conf import settings
@@ -26,8 +26,7 @@ import os
 
 import reversion
 
-# Mobile carriers' email-to-text gateways (User.carrier). Onboarding still asks for one and texts a code to check
-# the number, but since the Messages page was removed nothing else sends texts.
+# Mobile carriers' email-to-text gateways (User.carrier). Unused: nothing sends texts any more.
 carrier_choices = (
     ('', 'Opt-out'),
     ('txt.att.net', 'AT&T'),
@@ -186,13 +185,7 @@ class User(AbstractUser):
 
 
 def path_and_rename(instance, filename):
-    """
-    Determine path for storing officer headshots. Will rename with officer's username.
-
-    :param instance: A ProfilePhoto instance
-    :param filename: The original name of the uploaded file
-    :returns: New path to save file to
-    """
+    """Where an officer's headshot is stored: a file named after their username."""
     upload_to = 'officers'
     ext = filename.split('.')[-1]
     if instance.officer.get_username():
@@ -212,11 +205,7 @@ class ProfilePhoto(Model):
 
 @receiver(signals.post_delete, sender=ProfilePhoto)
 def officer_img_cleanup(sender, instance, **kwargs):
-    """
-    When an instance of ProfilePhoto is deleted, delete the respective files as well.
-
-    :param instance: A ProfilePhoto instance
-    """
+    """Delete a profile photo's files when the photo is deleted."""
     instance.img.delete(False)
 
 
@@ -277,13 +266,6 @@ class Officer(Model):
         return stand_in.user if stand_in else self.user
 
 
-class PhoneVerificationCode(Model):
-    """The last code texted to a person during onboarding to check their phone number. Codes last 30 minutes."""
-    user = OneToOneField(settings.AUTH_USER_MODEL, on_delete=CASCADE, related_name="verification_codes")
-    code = BigIntegerField()
-    timestamp = DateTimeField(auto_now_add=True)
-
-
 event_fields = [
     ('event_name', 'Event name'),
     ('event_status', 'Status'),  # told at every status change (events/notices.py)
@@ -328,11 +310,11 @@ class UserPreferences(Model):
     )
 
     ignore_user_action = BooleanField(
-        default=False, help_text="Uncheck this to ignore notifications for actions triggered by the user"
+        default=False, help_text='Untick to skip notices about changes you make yourself.'
     )
 
     meeting_invites = BooleanField(
-        default=False, help_text="Opt-in to receiving calendar invites for meetings"
+        default=False, help_text='Get calendar invites for meetings.'
     )
 
     meeting_invite_subscriptions = ManyToManyField(MeetingType, blank=True, related_name="invite_subscriptions")

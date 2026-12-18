@@ -23,7 +23,7 @@
             </div>
             {% permission request.user has 'finance.edit_subledger' %}
                 <a href="{% url 'finance:queue' %}?{{ filter_state.querystring }}" class="btn btn-primary">
-                    Clear the queue &rarr;
+                    Clear queue &rarr;
                 </a>
             {% endpermission %}
         </div>
@@ -83,7 +83,7 @@
             {% else %}
                 <div class="lnl-empty-state">
                     <span class="bi bi-inbox"></span>
-                    No activity recorded in this period yet.
+                    No activity this period.
                 </div>
             {% endif %}
         </div>
@@ -99,7 +99,7 @@
                 </div>
                 <div class="card-body">
                     {% url 'finance:ledger' as ledger_url %}
-                    {% include 'finance/partials/_doughnut.html' with rows=categories canvas_id='fin-chart-categories' legend_link_prefix=ledger_url|add:"?category=" empty_text='No categorised spending in this period yet.' %}
+                    {% include 'finance/partials/_doughnut.html' with rows=categories canvas_id='fin-chart-categories' legend_link_prefix=ledger_url|add:"?category=" empty_text='No categorised spending.' %}
                 </div>
             </div>
         </div>
@@ -131,7 +131,7 @@
                     <span class="lnl-card-note">{{ service_total|money }}</span>
                 </div>
                 <div class="card-body">
-                    {% include 'finance/partials/_doughnut.html' with rows=services canvas_id='fin-chart-services' empty_text='No services recorded on linked events yet.' %}
+                    {% include 'finance/partials/_doughnut.html' with rows=services canvas_id='fin-chart-services' empty_text='No services on linked events.' %}
                     {% if services %}
                         <p class="fin-chart-note">
                             A show&rsquo;s revenue is shared across its services by list price.
@@ -231,7 +231,7 @@
                         </div>
                         {% if retention.new_clients %}
                             <div class="text-body-secondary small"
-                                 title="Clients LNL had not worked a show for in any earlier fiscal year, by what they paid this year">
+                                 title="Clients LNL never worked for before this fiscal year, by what they paid">
                                 New: {% for client in retention.new_clients %}{{ client.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
                             </div>
                         {% endif %}
@@ -314,7 +314,7 @@
                     {% empty %}
                         <div class="lnl-empty-state">
                             <span class="bi bi-inbox"></span>
-                            Nothing tagged to a project in this period yet.
+                            Nothing tagged to a project.
                         </div>
                     {% endfor %}
                 </div>
@@ -405,7 +405,7 @@
     {% comment %}
         The question after every big show with a hired-in rig. Costs here are
         only what has been linked to the event ("Incurred for event") so an
-        event missing from this list may simply have nothing linked to it yet.
+        event missing from this list may have nothing linked to it yet.
     {% endcomment %}
     <div class="card">
         <div class="card-header">
@@ -429,7 +429,7 @@
                     <tr><td>
                         <div class="lnl-empty-state">
                             <span class="bi bi-inbox"></span>
-                            No event with linked costs lost money in this period.
+                            No event with linked costs lost money.
                         </div>
                     </td></tr>
                 {% endfor %}

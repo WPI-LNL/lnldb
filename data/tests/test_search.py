@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data import search as engine
-from events.models import Category, CCReport, ServiceInstance
+from events.models import Category, CCReport, EventGroup, ServiceInstance
 from events.tests.generators import (Event2019Factory, EventFactory, LeadFactory, LocationFactory, OrgFactory, ServiceFactory,
                                      UserFactory)
 from meetings.models import Meeting, MeetingType
@@ -301,6 +301,16 @@ class SearchPageTests(ViewTestCase):
 
 
 class QuickSearchTests(ViewTestCase):
+    def test_a_report_on_a_whole_group(self):
+        self.user.is_superuser = True
+        self.user.save()
+        group = EventGroup.objects.create(name='Zebra Musical')
+        Event2019Factory.create(event_name='Opening night', group=group)
+        CCReport.objects.create(group=group, crew_chief=self.user, report='All went well', draft=False)
+        found = self.client.get(reverse('search-quick'), {'q': 'zebra'}).json()['records']
+        self.assertEqual([(hit['label'], hit['url']) for hit in found if hit['kind'] == 'CC report'],
+                         [('Zebra Musical', group.get_absolute_url() + '#reports')])
+
     def test_pages_and_records_as_json(self):
         perms(self.user, 'view_events', 'list_mtgs')
         event = Event2019Factory.create(event_name='Spring Fling')

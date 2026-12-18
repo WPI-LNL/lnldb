@@ -263,7 +263,7 @@ def build(user, now=None):
         events = _awaiting_approval(user, now)
         add(Section('approve', 'Requests waiting for an answer', events[:SHOW], total=events.count(),
                     more_url=events_url('requested'), more_label='Requested events',
-                    empty='No request is waiting for an answer.'))
+                    empty='No requests waiting.'))
 
     if allowed('money'):
         counts = []
@@ -290,7 +290,7 @@ def build(user, now=None):
         requests = user.submitter.filter(NOT_OFF, datetime_end__gte=now)\
             .select_related('location').order_by('datetime_start')
         add(Section('requests', 'Your upcoming requests', requests[:10], total=requests.count(),
-                    more_url=reverse('my:workorders'), more_label='Request an event',
+                    more_url=reverse('my:workorders'), more_label='My workorders',
                     empty='You have no upcoming events with LNL.'))
 
     sections.sort(key=lambda s: s.order)       # stable: sections with the same order keep the order above

@@ -2,44 +2,38 @@
 Send a Meeting Notice Email
 ===========================
 
-Once a meeting has been created (see :doc:`Create or Edit a Meeting <meeting-details>`), you can send out meeting
-notifications. This is often used by the Secretary to send meeting notices to the club.
+Once a meeting exists (see :doc:`Create or Edit a Meeting <meeting-details>`), you can email a notice about it to the
+club. The Secretary usually does.
 
 .. caution::
     **Permission Required:** Modify Meeting Details
 
-    To create new meetings or send meeting notices, you must have been assigned a role that allows you to
-    modify meeting records. If you do not see the option to create a new meeting on the `Meetings` page,
-    your current roles do not grant you adequate permission.
+    No `New meeting` button on the `Meetings` page? Your role doesn't let you add meetings or send notices.
 
 
-**To send a meeting notice for a specific event:**
+**To send a meeting notice:**
 
-1. Start by logging into the `LNLDB <https://lnl.wpi.edu/db>`_, then click `Meetings` > `View Meetings`.
-2. Select the meeting you wish to send a meeting notice email for.
-3. On the page that appears, select the `Emails` tab. This will list all of the emails that have been sent
-   for this meeting.
+1. In the `LNLDB <https://lnl.wpi.edu/db>`_, click `Meetings`.
+2. Open the meeting.
+3. Open its `Emails` tab, which lists the emails already sent for it.
 
 .. image:: ../../_static/img/meetings/email-list.png
     :align: center
 
-4. Click `Send meeting email` and begin filling out the form.
+4. Click `Send meeting email` and fill in the form.
 
-   - **Subject:** This will be the subject line of your email (i.e. `"LNL General Body Meeting"`)
-   - **Message:** This will be the body of your email. Ensure that your message contains all of the necessary meeting
-     details such as when the meeting will take place and how to get there (if applicable).
-   - **Email to:** Select the email alias you wish to send the meeting notice to.
-   - **Events:** tick any events the notice should list, or none
+   - **Subject:** such as `LNL General Body Meeting`.
+   - **Message:** the email's body. Say when the meeting is and how to get there.
+   - **Email to:** the list to send it to.
+   - **Events:** Tick any events the notice should list, or none.
 
 .. image:: ../../_static/img/meetings/email-form.png
     :align: center
 
-5. Once you are satisfied with the details, click `Send`. The LNLDB will then send your email and take you back
-   to the previous page.
+5. Click `Send`. The email goes out and you're taken back.
 
 .. tip::
-    To the right of the `Message` field, the LNLDB will show you a preview of the body of your email. The LNLDB uses
-    Markdown for formatting and will display the result in realtime. To learn more about the Markdown formatting
-    options available to you, click the blue `Help?` button located above the preview box.
+    The preview beside `Message` shows the body as you type. It uses Markdown; click `Help?` above the preview for
+    what it can do.
 
 `Last Modified: December 16, 2026`

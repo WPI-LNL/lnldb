@@ -742,14 +742,14 @@ input.hidden-file-input { display: none; }
 /* A box filled in from a stated default rather than from anything the export
    said. Same shape as the caption above (it is still not clickable) but
    warm rather than grey, because this is the one autofilled answer nobody
-   actually asserted and therefore the one worth a second look. */
+   asserted, so the one worth a second look. */
 .fin-note-default {
     background: var(--lnl-warn-bg);
     color: var(--lnl-warn);
     border-color: var(--lnl-warn-border);
 }
 
-/* Offered: clearly a button, because clicking it is the whole point. */
+/* Offered: it looks like a button, because it is one: clicking it fills the box. */
 .fin-suggest { cursor: pointer; }
 .fin-suggest-success { background: var(--lnl-ok-bg); color: var(--lnl-ok); border-color: var(--lnl-ok-border); }
 .fin-suggest-info    { background: var(--lnl-accent-soft); color: var(--lnl-accent); border-color: var(--lnl-accent-border); }
@@ -862,6 +862,11 @@ input.hidden-file-input { display: none; }
 .fin-tree-node.is-ancestor { font-weight: 600; }
 .fin-tree-cost { color: var(--lnl-muted); font-variant-numeric: tabular-nums; font-size: var(--lnl-fs-caption); }
 .fin-explorer-main { flex: 1 1 auto; min-width: 0; }
+@media screen and (max-width: 767.98px) {
+    /* No room for two columns: the project under the tree it was picked from */
+    .fin-explorer { flex-direction: column; align-items: stretch; }
+    .fin-tree { flex: none; width: auto; }
+}
 
 /* ---- Doughnut + legend ---------------------------------------------------- */
 .fin-chart-wrap { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
@@ -870,7 +875,7 @@ input.hidden-file-input { display: none; }
 /* Chart tooltips live on <body>, not inside the canvas.
    Chart.js paints its own tooltip onto the canvas, which means it can never be
    wider than the chart, and these doughnuts are 150px across while their
-   labels run to fifty characters, so the text was simply cut off at the edge.
+   labels run to fifty characters, so the text was cut off at the edge.
    As an ordinary element it is sized by its content and clamped to the
    viewport by charts.js instead. */
 .fin-chart-tip {

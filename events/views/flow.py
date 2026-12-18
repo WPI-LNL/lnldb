@@ -20,7 +20,7 @@ from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
-from django.utils.html import escape
+from django.utils.crypto import constant_time_compare
 from django.views.generic import UpdateView
 from django.views.decorators.http import require_GET, require_POST
 from reversion.models import Version
@@ -40,6 +40,7 @@ from events import clients, crew, documents, pricing, reports, surveys
 from events.places import call_rain_plan, rain_place
 from events.progress import next_step, tab_flags
 from events.states import UNDECIDED, State
+from events.tell import later
 from events.visibility import can_view
 from events.models import (BaseEvent, Category, Event,
                            Event2019, EventArbitrary, EventAttachment, EventLocation, LocationRole, ExtraInstance, Hours,
@@ -61,13 +62,9 @@ def check_can_view(user, event):
 
 
 @login_required
+@require_POST
 def rmcrew(request, id, user):
-    """
-    Remove a user from the list of crew members who attended an event (pre-2019 events only)
-
-    :param id: The primary key value of the event
-    :param user: The primary key value of the user
-    """
+    """Take someone off the list of crew who came to an event (2012 events only)."""
     event = get_object_or_404(Event, pk=id)
     if not (request.user.has_perm('events.edit_event_hours') or
             request.user.has_perm('events.edit_event_hours', event)):
@@ -175,10 +172,9 @@ def assignattach(request, id):
                         prefs, created = UserPreferences.objects.get_or_create(user=lead)
                         if not prefs.ignore_user_action or lead != request.user:
                             to.append(lead.email)
-                subject = "Event Attachments"
-                email_body = "Attachments for the following event were modified by %s." % request.user.get_full_name()
-                email = EventEmailGenerator(event=event, subject=subject, to_emails=to, body=email_body)
-                email.send()
+                subject = "Event files changed"
+                email_body = "%s changed this event's files." % request.user.get_full_name()
+                later(EventEmailGenerator(event=event, subject=subject, to_emails=to, body=email_body).send)
             return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
     else:
         formset = att_formset(instance=event)
@@ -282,9 +278,9 @@ def extras(request, id):
     context['formset'] = formset
 
     if any(event.extrainstance_set.values_list('extra__disappear', flat=True)):
-        messages.add_message(request, messages.ERROR, 'One or more of the existing extras of this \
-        event has since been removed as an available extra. You cannot make any changes to the extras \
-        of this event without deleting those rows. If you believe this is in error, contact the webmaster.')
+        messages.add_message(request, messages.ERROR, "Some of this event's extras are no longer offered. Delete "
+                                                      "those rows before changing its extras. If that looks wrong, "
+                                                      "contact the webmaster.")
     return render(request, 'formset_crispy_extras.html', context)
 
 
@@ -339,7 +335,8 @@ def rentals(request, id):
         messages.add_message(request, messages.ERROR, "Can't add sub-rentals to 2012 events")
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
     if not event.uses_new_discounts:
-        messages.add_message(request, messages.ERROR, "Can't add sub-rentals to an event that doesn't have the new discounts and fees enabled")
+        messages.add_message(request, messages.ERROR, 'Sub-rentals need the new discounts and fees turned on for '
+                                                      'this event.')
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
 
     mk_rental_formset = inlineformset_factory(BaseEvent, Rental, form=RentalForm, formset=LinesInlineFormSet)
@@ -423,7 +420,7 @@ def rain_plan(request, id):
         raise PermissionDenied
     place = rain_place(event)
     if place is None or event.state not in (*UNDECIDED, State.CONFIRMED):
-        messages.add_message(request, messages.ERROR, "There is no rain plan to call for this event now.")
+        messages.add_message(request, messages.ERROR, "No rain plan to call.")
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
     on = request.POST.get('on') == '1'
     if place.active != on:
@@ -432,7 +429,7 @@ def rain_plan(request, id):
         tell_crew(event, "%s: %s" % ("Rain plan" if on else "Rain plan called off", event.event_name),
                   '"%s" is now in %s.' % (event.event_name, now_in))
         messages.add_message(request, messages.INFO, "The event is now in %s. The crew are being told. The client "
-                                                     "isn't, so please tell them." % now_in)
+                                                     "isn't, so tell them." % now_in)
     return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
 
 
@@ -507,7 +504,8 @@ def viewevent(request, id):
     context['tab_flags'] = tab_flags(event)
     context['schedule_days'], context['schedule_grid'] = schedule_by_day(event)
     # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
-    context['history'] = Version.objects.get_for_object(event)
+    context['history'] = Version.objects.get_for_object(event).select_related('revision__user')
+    context['hours'] = event.hours.select_related('user', 'category', 'service__category', 'typed_by')
     context['positions'] = list(event.positions.select_related('person').prefetch_related(
         'occurrences', 'areas__category'))
     came = {row.person.pk: row for row in crew.turnout(event)} if isinstance(event, Event2019) else {}
@@ -599,7 +597,8 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
 
     def user_passes_test(self, request, *args, **kwargs):
         obj = self.get_object()
-        return request.user.has_perm(self.perms, obj.org_to_be_billed) or request.GET.get('verification') == obj.workday_form_hash
+        return request.user.has_perm(self.perms, obj.org_to_be_billed) or constant_time_compare(
+            request.GET.get('verification', ''), obj.workday_form_hash)
 
     def get_initial(self):
         """
@@ -640,9 +639,8 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
             messages.add_message(request, messages.ERROR, 'Event has already been paid.')
             return HttpResponseRedirect(self.get_success_url())
         if self.object.entered_into_workday:
-            messages.add_message(request, messages.ERROR, 'An Internal Service Delivery has already been created in '
-                                                          'Workday for this event. The worktag to charge can no longer '
-                                                          'be edited through this website.')
+            messages.add_message(request, messages.ERROR, 'The Internal Service Delivery is already in Workday, so '
+                                                          'the worktag can no longer be changed here.')
             return HttpResponseRedirect(self.get_success_url())
         if is_update:
             messages.add_message(request, messages.INFO, 'This bill payment form has already been filled out by {}. '
@@ -666,8 +664,8 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
             org.save()
         self.email_treasurer(form)
         self.object.workday_entered_by = self.request.user
-        messages.success(self.request, "Billing info received. Please approve the Internal Service Delivery in "
-                                       "Workday when you receive it.", extra_tags='success')
+        messages.success(self.request, 'Billing info received. Approve the Internal Service Delivery in Workday when '
+                                       'it arrives.', extra_tags='success')
         return super(WorkdayEntry, self).form_valid(form)
 
     def email_treasurer(self, form):
@@ -675,30 +673,29 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
         Tell the Treasurer the workday info has arrived and the ISD can be created, or, when the client is editing
         info they already sent, exactly what changed.
 
-        Everything in the body is escaped: the event email template marks it safe, and the worktag and comments are
-        typed by the client.
+        The worktag and comments are typed by the client; the email template escapes them.
         """
         def shown(name, value):
             if name == 'workday_fund':
                 value = dict(form.fields[name].choices).get(value, value)
-            return escape(value) if value not in (None, '') else '(blank)'
+            return value if value not in (None, '') else '(blank)'
 
         if self.is_update:
             changes = ['{}: {} → {}'.format(form[name].label, shown(name, self.previous[name]),
                                             shown(name, getattr(self.object, name)))
                        for name in WorkdayForm.Meta.fields
                        if (self.previous[name] or None) != (getattr(self.object, name) or None)]
-            subject = 'Event Workday Info Updated'
+            subject = 'Workday info changed'
             body = '{} updated the workday billing info for this event. It had been entered by {}.\n\n'.format(
-                escape(self.request.user), escape(self.previous_entered_by or 'nobody on record'))
+                self.request.user, self.previous_entered_by or 'nobody on record')
             body += 'Changed:\n' + '\n'.join(changes) if changes else 'Nothing was changed.'
         else:
             subject = 'Worktag Received: {}'.format(self.object.event_name)
             body = '{} entered the workday billing info for this event. It is ready for an Internal Service ' \
-                   'Delivery.\n\n'.format(escape(self.request.user))
+                   'Delivery.\n\n'.format(self.request.user)
             body += '\n'.join('{}: {}'.format(form[name].label, shown(name, getattr(self.object, name)))
                               for name in WorkdayForm.Meta.fields)
-        EventEmailGenerator(event=self.object, subject=subject, to_emails=settings.EMAIL_TARGET_T, body=body).send()
+        later(EventEmailGenerator(event=self.object, subject=subject, to_emails=settings.EMAIL_TARGET_T, body=body).send)
 
     def get_success_url(self):
         """The event, or a page of their own for whoever was passed the link and can't open the event."""

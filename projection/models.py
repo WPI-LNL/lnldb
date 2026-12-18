@@ -12,22 +12,9 @@ from data.images import CompressedImageField
 # A licence this many days from expiring is shown as expiring.
 EXPIRY_WARNING_DAYS = 30
 
-# The old fixed PIT levels, from before PITLevel. Unused.
-PIT_CHOICES = (
-    ('P1', 'PIT1'),
-    ('P2', 'PIT2'),
-    ('P3', 'PIT3'),
-    ('P4', 'PIT4'),
-    ('P5', 'PIT5'),
-    ('PP', 'Past Practical'),
-    ('L', 'Licensed'),
-)
-
-
 class Projectionist(models.Model):
     """A member's projection record: their licence and the PIT levels they have passed."""
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    # pit_level = models.CharField(choices=PIT_CHOICES,max_length=2,null=True,blank=True)
 
     license_number = models.CharField(max_length=10, null=True, blank=True)
     license_expiry = models.DateField(null=True, blank=True)
@@ -70,11 +57,6 @@ class Projectionist(models.Model):
         """Short names of every valid PIT they hold."""
         return self.pitinstances.filter(valid=True) \
             .values_list('pit_level__name_short', flat=True)
-
-    @property
-    def is_alumni(self):
-        """True if they are in the Alumni group."""
-        return self.user.groups.filter(name="Alumni").exists()
 
     class Meta:
         permissions = (
@@ -128,10 +110,15 @@ POSTER_MAX_BYTES = 25 * 1024 * 1024
 
 
 def poster_size(upload):
-    """Refuse a poster over ``POSTER_MAX_BYTES``."""
-    if upload.size > POSTER_MAX_BYTES:
+    """Refuse a poster over ``POSTER_MAX_BYTES``. Every save of a film asks, so a poster whose file has gone from the disk
+    passes, or nothing about the film could be changed."""
+    try:
+        size = upload.size
+    except FileNotFoundError:
+        return
+    if size > POSTER_MAX_BYTES:
         raise ValidationError("The poster is %.1f MB. Use one under %d MB." % (
-            upload.size / 1024 / 1024, POSTER_MAX_BYTES // 1024 // 1024))
+            size / 1024 / 1024, POSTER_MAX_BYTES // 1024 // 1024))
 
 
 @reversion.register()

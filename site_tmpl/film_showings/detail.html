@@ -14,7 +14,7 @@
         <a class="btn btn-outline-secondary" href="{% url 'projection:film-showing-edit' film_showing.pk %}">Edit</a>
     {% endif %}
     {% if perms.projection.delete_filmshowing %}
-        <a class="btn btn-link text-danger" href="{% url 'projection:film-showing-delete' film_showing.pk %}" data-confirm="Delete this film showing? Its nights stay as events; they are only no longer linked to it." data-confirm-button="Delete film showing" data-confirm-danger data-confirm-post>Delete</a>
+        <a class="btn btn-link text-danger" href="{% url 'projection:film-showing-delete' film_showing.pk %}" data-confirm="Delete this film showing? Its nights stay as events, no longer linked to it." data-confirm-button="Delete film showing" data-confirm-danger data-confirm-post>Delete</a>
     {% endif %}
 {% endblock %}
 {% block page %}
@@ -22,7 +22,7 @@
     {% if film_showing.poster %}<img class="lnl-film-showing-poster" src="{{ film_showing.poster.url }}" alt="Poster for {{ film_showing.title }}">{% endif %}
     <div>
         {% if film_showing.blurb %}<p>{{ film_showing.blurb|linebreaksbr }}</p>{% endif %}
-        <p class="text-body-secondary">{% if film_showing.advertised %}On the public films page, with its public nights.{% else %}Not advertised: it isn't on the public films page.{% endif %}</p>
+        <p class="text-body-secondary">{% if film_showing.advertised %}Advertised: it is on the public films page while it has a public night.{% else %}Not advertised: it isn't on the public films page.{% endif %}</p>
     </div>
 </div>
 
@@ -54,7 +54,7 @@
                 <td data-label="MyWPI">{% if night.mywpi_url %}<a href="{{ night.mywpi_url }}" target="_blank" rel="noopener">Event page</a>{% else %}{{ None|or_dash }}{% endif %}
                     {% if perms.projection.change_filmshowing %}<a class="ms-2" href="{% url 'projection:night-edit' night.pk %}">{% if night.mywpi_url %}Change{% else %}Add{% endif %}</a>{% endif %}</td>
                 {% if perms.projection.change_filmshowing %}
-                <td class="lnl-row-remove" data-label="Remove"><a href="{% url 'projection:night-remove' night.pk %}" class="btn btn-link text-danger lnl-x" title="Take {{ event.event_name }} off this film showing" aria-label="Take {{ event.event_name }} off this film showing" data-confirm="Take this event off the film? The event itself is unchanged." data-confirm-danger data-confirm-post>&times;</a></td>
+                <td class="lnl-row-remove" data-label="Remove"><a href="{% url 'projection:night-remove' night.pk %}" class="btn btn-link text-danger lnl-x" title="Take {{ event.event_name }} off this film showing" aria-label="Take {{ event.event_name }} off this film showing" data-confirm="Take this event off the film showing? The event is unchanged." data-confirm-danger data-confirm-post>&times;</a></td>
                 {% endif %}
             </tr>
         {% endwith %}{% endfor %}

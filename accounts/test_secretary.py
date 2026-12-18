@@ -4,6 +4,8 @@ import datetime
 from unittest import mock
 
 from django.contrib.auth.models import Permission
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -222,6 +224,16 @@ class MakingMeetingsPageTests(ViewTestCase):
                              fetch_redirect_response=False)
         # A Thursday isn't one of the row's days, so it is left out.
         self.assertEqual(sorted(m.datetime.date() for m in self.row.made.all()), [D(2030, 1, 16), D(2030, 1, 23)])
+
+    def test_a_second_click_looks_only_once_it_has_its_turn(self):
+        """ The row is locked before the weeks already made are read, so two clicks at once can't both find none. """
+        with CaptureQueriesContext(connection) as queries:
+            self.client.post(reverse('accounts:secretary-make-meetings', args=[self.row.pk]), {'on': ['2030-01-16']})
+        asked = [query['sql'] for query in queries]
+        making = max(index for index, sql in enumerate(asked) if sql.startswith('SAVEPOINT')
+                     and any(later.startswith('INSERT INTO "meetings_meeting"') for later in asked[index:]))
+        self.assertIn('FROM "meetings_termmeeting"', asked[making + 1])
+        self.assertTrue(any('FROM "meetings_meeting"' in sql for sql in asked[making + 1:]))
 
     def save_row(self, **changes):
         row = {'meeting_type': self.gbm.pk, 'day': '3', 'start': '17:00', 'end': '18:00', 'location': self.room.pk,

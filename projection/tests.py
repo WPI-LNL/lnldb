@@ -136,7 +136,7 @@ class ProjViewTest(ViewTestCase):
         permission = Permission.objects.get(codename='edit_pits')
         self.user.user_permissions.add(permission)
 
-        # we can view the form now!
+        # with the permission, the form opens
         self.assertOk(self.client.get(reverse("projection:new")))
 
         # submitting with invalid data redisplays form
@@ -150,7 +150,7 @@ class ProjViewTest(ViewTestCase):
         resp = self.client.post(reverse("projection:new"), valid_form_data)
         self.assertRedirects(resp, reverse("projection:grid"))
 
-        # check it was actually created
+        # check it was created
         self.assertTrue(models.Projectionist.objects.filter(user=self.user).exists())
 
     def test_delete(self):
@@ -165,7 +165,7 @@ class ProjViewTest(ViewTestCase):
         permission = Permission.objects.get(codename='edit_pits')
         self.user.user_permissions.add(permission)
 
-        # we can view the form now!
+        # with the permission, the form opens
         self.assertOk(self.client.get(reverse("projection:remove", args=[self.user.pk])))
 
         # needed for the page we redirect to
@@ -176,7 +176,7 @@ class ProjViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("projection:remove", args=[self.user.pk])),
                              reverse("projection:grid"))
 
-        # check it was actually deleted
+        # check it was deleted
         self.assertFalse(models.Projectionist.objects.filter(user=self.user).exists())
 
     def test_edit(self):
@@ -222,7 +222,7 @@ class ProjViewTest(ViewTestCase):
         permission = Permission.objects.get(codename='view_pits')
         self.user.user_permissions.add(permission)
 
-        # we can view the form now!
+        # with the permission, the form opens
         self.assertOk(self.client.get(reverse("projection:edit", args=[proj.pk])))
 
         # Get a redirect on valid data
@@ -233,7 +233,7 @@ class ProjViewTest(ViewTestCase):
         resp = self.client.post(reverse("projection:edit", args=[proj.pk]), invalid_form_data)
         self.assertOk(resp)
 
-        # check it was actually changed
+        # check it was changed
         self.assertEqual(models.Projectionist.objects.get(user=self.user).license_number, '12345')
 
     def test_bulk_edit(self):
@@ -630,6 +630,24 @@ class ProjViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("projection:manage-request", args=[request.pk]), valid_data),
                              reverse("projection:pit-schedule"))
 
+    def test_a_pit_request_is_its_own_persons_and_only_the_hp_approves(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        level = models.PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=1)
+        other = models.Projectionist.objects.create(user=UserFactory.create(password="123"))
+        theirs = models.PitRequest.objects.create(projectionist=other, level=level)
+        data = {'main-level': level.pk, 'main-approved': 'on'}
+        for name in ('edit-request', 'cancel-request'):
+            self.assertOk(self.client.get(reverse('projection:' + name, args=[theirs.pk])), 403)
+            self.assertOk(self.client.post(reverse('projection:' + name, args=[theirs.pk]), data), 403)
+        self.client.post(reverse('projection:pit-request'), {'level': level.pk, 'approved': 'on'})
+        mine = models.PitRequest.objects.get(projectionist__user=self.user)
+        self.assertFalse(mine.approved)
+        self.client.post(reverse('projection:edit-request', args=[mine.pk]), data)
+        mine.refresh_from_db()
+        self.assertFalse(mine.approved)
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
+        self.assertOk(self.client.get(reverse('projection:edit-request', args=[theirs.pk])))
+
     def test_cancel_pit_request(self):
         projectionist = models.Projectionist(user=self.user)
         projectionist.save()
@@ -657,6 +675,18 @@ class ProjViewTest(ViewTestCase):
 
         self.assertRedirects(self.client.post(reverse("projection:cancel-request", args=[2])),
                              reverse("projection:pit-schedule"))
+
+    def test_completing_a_pit_they_have_rows_for_already(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
+        person = models.Projectionist.objects.create(user=self.user)
+        level = models.PITLevel.objects.create(name_short="P2", name_long="PIT2", ordering=1)
+        for rows in (1, 2):  # taken away once, then passed twice over
+            models.PitInstance.objects.create(projectionist=person, pit_level=level, valid=False,
+                                              created_on=timezone.now())
+            request = models.PitRequest.objects.create(projectionist=person, level=level)
+            self.assertRedirects(self.client.post(reverse('projection:pit-complete', args=[request.pk])),
+                                 reverse('projection:pit-schedule'))
+            self.assertEqual(list(models.PitInstance.objects.values_list('valid', flat=True)), [True] * rows)
 
     def test_mark_pit_complete(self):
         projectionist = models.Projectionist(user=self.user)

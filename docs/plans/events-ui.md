@@ -67,7 +67,7 @@ Site-wide (found 2026-12-15 by photographing a page or two from every area and c
 
 ### After the review (2026-12-16)
 14. **Review fixes.** Built 2026-12-16. The event list's header was cluttered: its filters now join the header (no grey box, small-capital labels, *From* ... *to* as one filter) on every list. The calendar's year box overlapped its arrows, and the calendar didn't look like the site: a plain title between chevrons, table-sized days, the site's small buttons at its foot. Edit crew's *Called for* resized the whole table when it opened: it is a menu like Columns now, floating over the table. The Schedule tab is hour by hour on the event's own days, with *Week* and *Month*. The rules are made easy to apply to new code: the `ui-pass` skill, and two more scans.
-15. **Merge `events-overhaul` and bring its new pages in line.** Built 2026-12-16. Merge Alex's latest `events-overhaul` into `events-ui`, then run the `ui-pass` skill over every page his commits changed, committing as it goes. Not pushed until the user says.
+15. **Merge `events-overhaul` and bring its new pages in line.** Built 2026-12-16. Merge Alex's latest `events-overhaul` into `events-ui`, then run the `ui-pass` skill over every page his commits changed, committing as it goes. Pushed when the user said to, through 737c541.
 
 ## Decisions at review (user, 2026-12-16)
 - A list's filters join its header, above its line, with no grey box; finance's bar too.

@@ -52,7 +52,7 @@
         $save.prop('disabled', !balanced);
 
         if (balanced) {
-            $hint.text('Balanced — ready to save.').removeClass('text-danger').addClass('text-success');
+            $hint.text('Balanced. Ready to save.').removeClass('text-danger').addClass('text-success');
         } else if (total === 0) {
             $hint.text('Enter at least one entry.').removeClass('text-success text-danger');
         } else {

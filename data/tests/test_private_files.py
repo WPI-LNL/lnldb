@@ -4,6 +4,7 @@ import os
 import tempfile
 from io import StringIO
 
+from django.conf import settings
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
@@ -153,6 +154,12 @@ class MoveCommandTests(TwoFolders, TestCase):
         self.assertIn('stray.pdf', out)
         self.assertNotIn(os.path.basename(self.name), out)
         self.assertTrue(os.path.exists(stray))
+
+
+class TestMediaTests(TestCase):
+    def test_tests_keep_their_files_to_themselves(self):
+        self.assertIn('lnldb-test-media-', settings.MEDIA_ROOT)
+        self.assertEqual(settings.PRIVATE_MEDIA_ROOT, '')
 
 
 class PrivateSettingTests(TwoFolders, TestCase):

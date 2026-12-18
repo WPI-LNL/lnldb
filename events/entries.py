@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from django.db.models import Q
 from django.utils import timezone
 
+from data.dates import midnight
 from events import office_hours as officehours, terms
 from events.crew import calls_of
 from events.models import BaseEvent, CalendarNote, EventOccurrence, get_host, with_bills
@@ -80,12 +81,6 @@ def with_occurrences(events):
     return [*found, *parts]
 
 
-def _midnight(day):
-    """The start of a day where LNL is. Comparing a time with it, rather than taking the date of every row, lets the
-    database use its index."""
-    return timezone.make_aware(datetime.datetime.combine(day, datetime.time()))
-
-
 def meetings(first=None, last=None, public=False):
     """Meetings from the day ``first`` to the day ``last``, either left open if None. ``public`` keeps to the types on
     the public calendar (``MeetingType.public_calendar``)."""
@@ -94,9 +89,9 @@ def meetings(first=None, last=None, public=False):
     if public:
         found = found.filter(meeting_type__public_calendar=True)
     if first:
-        found = found.filter(datetime__gte=_midnight(first))
+        found = found.filter(datetime__gte=midnight(first))
     if last:
-        found = found.filter(datetime__lt=_midnight(last + DAY))
+        found = found.filter(datetime__lt=midnight(last + DAY))
     return list(found)
 
 
@@ -113,7 +108,7 @@ def office_hours(first, last):
 
 def for_everyone(occurrences=True):
     first = timezone.localdate() - PUBLIC_BACK
-    events = public(BaseEvent.objects.filter(datetime_end__date__gte=first))
+    events = public(BaseEvent.objects.filter(datetime_end__gte=midnight(first)))
     found = with_occurrences(events) if occurrences else list(events.order_by('datetime_start'))
     return [*found, *CalendarNote.objects.filter(audience=Visibility.PUBLIC, end__gte=first), *terms.calendar_entries(first),
             *meetings(first, public=True)]
@@ -139,9 +134,9 @@ def around(user, first=None, last=None):
 
 def _for_signed_in(user, events, first, last):
     first = first or timezone.localdate() - BACK
-    events = visible_to(user, events).filter(datetime_end__gte=_midnight(first))
+    events = visible_to(user, events).filter(datetime_end__gte=midnight(first))
     if last:
-        events = events.filter(datetime_start__lt=_midnight(last + DAY))
+        events = events.filter(datetime_start__lt=midnight(last + DAY))
     return [*with_occurrences(events), *around(user, first, last)]
 
 

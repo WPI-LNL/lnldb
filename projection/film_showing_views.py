@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, F, Max, Min
+from django.db.models import Count, F, Max, Min, Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -25,9 +25,11 @@ from projection.models import FilmShowing, Night
 @permission_required('projection.view_filmshowing', raise_exception=True)
 def film_showing_list(request, errors=None):
     """Every film, the ones still to show first: by the newest showing, newest first, films with none at the top. Above
-    them, for those who may bulk add films, the weeks the bulk film form left waiting for a title (``fill_in``)."""
-    found = FilmShowing.objects.annotate(first=Min('nights__event__datetime_start'),
-                                  last=Max('nights__event__datetime_start'), count=Count('nights')) \
+    them, for those who may bulk add films, the weeks the bulk film form left waiting for a title (``fill_in``). The
+    dates are of the nights the viewer may see; the count is of all of them, as on the film showing's page."""
+    seen = Q(nights__in=visible_to(request.user, Night.objects.all(), 'event__'))
+    found = FilmShowing.objects.annotate(first=Min('nights__event__datetime_start', filter=seen),
+                                         last=Max('nights__event__datetime_start', filter=seen), count=Count('nights')) \
         .order_by(F('last').desc(nulls_first=True), 'title')
     rows = []
     if request.user.has_perm('projection.add_bulk_events'):
@@ -52,6 +54,14 @@ def film_showing_detail(request, pk):
         'hidden': len(nights) - len(seen), 'events': [s.event for s in nights if s.event_id in seen]})
 
 
+def _day(text):
+    """The day a search was given, or None for nothing or a day that doesn't exist."""
+    try:
+        return parse_date(text or '')
+    except ValueError:
+        return None
+
+
 def _starting_from(request):
     """The event a new film is started from (``?from=<id>``), if the person may see it."""
     pk = request.GET.get('from')
@@ -74,8 +84,9 @@ def film_showing_new(request):
             url = reverse('projection:film-showing-attach', args=[film_showing.pk])
             return HttpResponseRedirect(url + ('?suggest=%d' % event.pk if event else ''))
     else:
-        read = film_showings.read_name(event.event_name) if event else {}
-        form = FilmShowingForm(initial=dict(read, format=film_showings.format_for(read.get('format'))) if event else None)
+        named = event is not None and not film_showings.is_tbd(event.event_name)
+        read = film_showings.read_name(event.event_name) if named else {}
+        form = FilmShowingForm(initial=dict(read, format=film_showings.format_for(read.get('format'))) if named else None)
     return render(request, 'form_crispy.html', {
         'form': form, 'msg': "New film showing" + (" from %s" % event.event_name if event else ''),
         'back_url': reverse('events:detail', args=[event.pk]) if event else reverse('projection:film-showings')})
@@ -108,7 +119,9 @@ def film_showing_attach(request, pk):
     film_showing = get_object_or_404(FilmShowing, pk=pk)
     if request.method == 'POST':
         ids = [pk for pk in request.POST.getlist('event') if pk.isdigit()]
-        n = film_showings.attach(film_showing, visible_to(request.user, BaseEvent.objects.filter(pk__in=ids)))
+        # Soonest first, the order any named from the film showing are numbered in
+        n = film_showings.attach(film_showing, visible_to(request.user, BaseEvent.objects.filter(pk__in=ids))
+                                 .order_by('datetime_start'))
         messages.success(request, "%d night%s attached." % (n, '' if n == 1 else 's'))
         return HttpResponseRedirect(film_showing.get_absolute_url())
     suggested = []
@@ -118,13 +131,14 @@ def film_showing_attach(request, pk):
         if event is not None:
             suggested = film_showings.siblings(request.user, event)
     name = request.GET.get('name', '')
-    start, end = parse_date(request.GET.get('from') or ''), parse_date(request.GET.get('to') or '')
+    start, end = _day(request.GET.get('from')), _day(request.GET.get('to'))
     found = list(film_showings.candidates(request.user, film_showing, name, start, end))
+    cut_off = len(found) == film_showings.MOST_FOUND
     ticked = {e.pk for e in suggested}
     found = suggested + [e for e in found if e.pk not in ticked]
     return render(request, 'film_showings/attach.html', {
         'film_showing': film_showing, 'found': found, 'ticked': ticked, 'searched': bool(name.strip() or start or end or suggested),
-        'name': name})
+        'name': name, 'cut_off': cut_off})
 
 
 @login_required
@@ -149,7 +163,7 @@ def event_film_showing(request, pk):
 @permission_required('projection.change_filmshowing', raise_exception=True)
 def night_edit(request, pk):
     """A showing's MyWPI link."""
-    night = get_object_or_404(Night.objects.select_related('film_showing', 'event'), pk=pk)
+    night = get_object_or_404(visible_to(request.user, Night.objects.select_related('film_showing', 'event'), 'event__'), pk=pk)
     form = NightForm(request.POST or None, instance=night)
     if request.method == 'POST' and form.is_valid():
         form.save()
@@ -164,7 +178,7 @@ def night_edit(request, pk):
 @permission_required('projection.change_filmshowing', raise_exception=True)
 def night_remove(request, pk):
     """Take an event off a film. The event itself is untouched."""
-    night = get_object_or_404(Night.objects.select_related('film_showing'), pk=pk)
+    night = get_object_or_404(visible_to(request.user, Night.objects.select_related('film_showing'), 'event__'), pk=pk)
     film_showing = night.film_showing
     night.delete()
     messages.success(request, "Night removed. The event is unchanged.")

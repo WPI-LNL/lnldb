@@ -2,14 +2,11 @@
 Manage Member Training Records
 ==============================
 
-Here at LNL, safety is our top priority. Due to the nature of our work and the equipment we use, we require that our
-members undergo training before carrying out certain activities. This includes, but is not limited to: rigging truss,
-operating aerial work platforms / lifts, and working with three-phase electrical power. To help us ensure that our
-members are properly trained, the LNLDB maintains records of all member training and certifications.
+Some work at LNL needs training first, such as rigging truss, using lifts and working with three-phase power. The LNLDB
+keeps a record of every member's trainings.
 
 .. seealso::
-    For more information about our training policies and procedures or to learn more about upcoming training sessions,
-    contact our `Technical Director <mailto:lnl-td@wpi.edu>`_.
+    For training rules or upcoming sessions, write to our `Technical Director <mailto:lnl-td@wpi.edu>`_.
 
 -----
 
@@ -39,8 +36,8 @@ View Training Records
 ---------------------
 
 .. caution::
-    If you do not see `People` > `Training` in the navigation bar, then you do not have permission to access member
-    training records. Typically, you will need to be an active or alumni member.
+    No `People` > `Training` in the menu? You can't see training records. It usually takes being an active or alumni
+    member.
 
 Select `People` > `Training` from the navigation bar. The row of views under the tabs offers:
 
@@ -78,7 +75,7 @@ Record a Training
 #. Add any notes about the session, then click `Save`. You are taken to the new session's page.
 
 .. note::
-   If the type of training you wish to record is not listed in the dropdown, contact our
+   If the training type isn't in the list, write to our
    `Webmaster <mailto:lnl-w@wpi.edu>`_.
 
 .. note::
@@ -135,7 +132,7 @@ Revoke a training
 .. caution::
     **Permission Required:** Revoke training
 
-Sometimes it may be necessary to revoke someone's training if they fail to adhere to established safety procedures.
+Revoke someone's training when they don't follow safety procedures.
 
 #. Click `Revoke` on the training.
 #. Enter the reason. It is kept on their record along with who revoked it and when.

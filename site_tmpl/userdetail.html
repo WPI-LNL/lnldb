@@ -44,7 +44,7 @@
                 {% endif %}
                 <tr>
                     <th>Events chiefed</th>
-                    <td>{{ u.crewchiefx.count|add:ccs.count }}</td>
+                    <td>{{ chiefed_count }}</td>
                 </tr>
                 <tr>
                     <th>Events worked</th>
@@ -84,7 +84,7 @@
                 <tr>
                     <th>Slack</th>
                     <td>
-                        <a href="https://slack.com/app_redirect?channel={{ slack_id }}" target="_blank">{{ slack_username }}</a>{% if slack_active %} <span class="lnl-tag lnl-tag-ok">Active</span>{% endif %}
+                        <a href="https://slack.com/app_redirect?channel={{ slack_id }}" target="_blank" rel="noopener">{{ slack_username }}</a>{% if slack_active %} <span class="lnl-tag lnl-tag-ok">Active</span>{% endif %}
                     </td>
                 </tr>
                 {% endif %}
@@ -151,7 +151,7 @@
             </table>
         </div>
 
-        {% if ccs or u.crewchiefx.exists %}
+        {% if ccs or ccs_2012 %}
         <div class="col-md-4">
             <h2 class="lnl-section-title">Events chiefed</h2>
             <ul class="list-unstyled">
@@ -165,7 +165,7 @@
                         {% endfor %}
                     </ul></details></li>
                 {% endif %}
-                {% for event in u.crewchiefx.all %}
+                {% for event in ccs_2012 %}
                     <li><a href="{% url "events:detail" event.id %}">{{ event }}</a> ({{ event.datetime_start }})</li>
                 {% endfor %}
             </ul>
@@ -267,38 +267,5 @@
             </div>
             {% endif %}
         {% endpermission %}
-    </div>
-    <div id="statusmodal" class="modal fade">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h3 class="modal-title fs-5" id="StatusModalLabel">Status change history</h3>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <table class="table">
-                        <thead><tr>
-                            <th>Changed from</th>
-                            <th> Changed on </th>
-                        </tr></thead>
-                        {% for sc in u.statuschange.all %}
-                        <tr>
-                            <td>
-                                {% for g in  sc.groups.all %}
-                                    {{ g }}
-                                    {% if not forloop.last %}, {% endif %}
-                                {% endfor %}
-                            </td>
-
-                            <td> {{ sc.date }}
-                        </tr>
-                        {% endfor %}
-                    </table>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn btn-outline-secondary" data-bs-dismiss="modal" aria-hidden="true">Close</button>
-                </div>
-            </div>
-        </div>
     </div>
 {% endblock %}

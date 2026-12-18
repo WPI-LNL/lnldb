@@ -86,7 +86,7 @@ class Suggestion(object):
     One proposed value for one field, and why it is being proposed.
 
     ``source`` is the interesting part; see the module docstring. It decides
-    whether the form pre-fills this or merely offers it, and it decides what
+    whether the form pre-fills this or only offers it, and it decides what
     the caption under the box says, which is what keeps a filled box from
     claiming more certainty than it has.
     """
@@ -173,10 +173,6 @@ def requests_numbered(reference, include_closed=False, queryset=None):
     if not include_closed:
         queryset = queryset.filter(closed=False)
     return [request for request in queryset if reference_key(request.reference) == wanted]
-
-
-#: Kept under its old name: the queue compares memo references with it.
-normalise_reference = normalise_sga_reference
 
 
 def _collapse(text):
@@ -307,7 +303,7 @@ def suggest_description(txn):
     """
     What LNL said this line was for, in their own words, or ``''``.
 
-    The first field of the memo, which is the whole point of the house format:
+    The first field of the memo, which is what the house format puts first:
     "Velcro restock", not "Velcro restock, consumables, (A.27.16)". The routing
     that follows it is about to be recorded in its own columns, and repeating
     it in prose is how a description column stops being read.
@@ -438,7 +434,7 @@ def match_fr_line(funding_request, hint, fields=None):
     if wanted:
         # Three separate passes rather than three tests per line, so that the
         # order above is the order that actually decides: a line *named*
-        # "Consumables" must beat one merely awarded for consumables, whichever
+        # "Consumables" must beat one only awarded for consumables, whichever
         # of the two the request happens to list first.
         for line in lines:
             if normalise_term(line.name) == wanted:
@@ -517,7 +513,7 @@ def near_miss_funding_request(reference, include_closed=False):
     from finance.models import (SGA_REFERENCE, FRLineItem, FundingRequest, reference_key,
                                 reference_number)
 
-    match = SGA_REFERENCE.match(normalise_reference(reference))
+    match = SGA_REFERENCE.match(normalise_sga_reference(reference))
     number = reference_number(reference)
     if match is None or number is None:
         return None
@@ -533,7 +529,7 @@ def near_miss_funding_request(reference, include_closed=False):
         Prefetch('line_items',
                  queryset=FRLineItem.objects.select_related('lnl_spend_category')))
     for funding_request in candidates:
-        theirs = SGA_REFERENCE.match(normalise_reference(funding_request.reference))
+        theirs = SGA_REFERENCE.match(normalise_sga_reference(funding_request.reference))
         their_number = reference_number(funding_request.reference)
         if theirs is None or their_number is None:
             continue
@@ -548,7 +544,7 @@ def suggest_near_miss_line(reference, funding_request, fields):
     A chip for the line of a request whose letter disagrees with the memo's.
 
     Never a fill: the memo names a request lnldb does not have, and the request
-    offered is a different one that merely shares its number. See
+    offered is a different one that only shares its number. See
     :func:`near_miss_funding_request`.
     """
     if funding_request is None:
@@ -588,7 +584,7 @@ def suggest_fr_line(funding_request, line, fields):
     else:
         return Suggestion(
             line.pk, MEDIUM,
-            'Memo quotes %s; "%s" points to its %s line -- check it'
+            'Memo quotes %s; "%s" points to its %s line. Check it'
             % (reference, '", "'.join(_shared_line_words(fields, line)), line.name),
             line.picker_label, source=MEMO)
     return Suggestion(line.pk, HIGH, reason, line.picker_label, source=MEMO)
@@ -815,7 +811,7 @@ def _budget_spending(txn, fields, rules):
                                  line.picker_label, source=MEMO)
         else:
             fr_line = Suggestion(
-                line.pk, MEDIUM, 'Memo quotes Request ID %s (%s), but says "%s" -- check it'
+                line.pk, MEDIUM, 'Memo quotes Request ID %s (%s), but says "%s". Check it'
                 % (number, line.name, fields.line_hint), line.picker_label, source=MEMO)
     else:
         if number:
@@ -832,7 +828,7 @@ def _budget_spending(txn, fields, rules):
             if guess is not None:
                 fr_line = Suggestion(
                     guess.pk, MEDIUM, 'Tracked to the budget; the memo\'s words point to its %s '
-                    'line -- check it' % guess.label, guess.picker_label, source=MEMO)
+                    'line. Check it' % guess.label, guess.picker_label, source=MEMO)
 
     spend_category = suggest_spend_category(
         txn, rules=rules, fr_line=line if fr_line is not None and line is not None else None,
@@ -984,10 +980,10 @@ def unknown_request(fields):
     """
     from finance.models import SGA_REFERENCE
 
-    match = SGA_REFERENCE.match(normalise_reference(fields.reference))
+    match = SGA_REFERENCE.match(normalise_sga_reference(fields.reference))
     if match is None:
         return None
-    return {'reference': normalise_reference(fields.reference),
+    return {'reference': normalise_sga_reference(fields.reference),
             'name': fields.description,
             'fiscal_year': 2000 + int(match.group(2))}
 
@@ -1079,7 +1075,7 @@ def suggest_multibill(txn, linked_event=None):
         return None
     bill = candidates[0]
     return {'multibill': bill, 'source': GUESS,
-            'reason': 'A multi-bill for exactly this amount, sent %s -- check it'
+            'reason': 'A multi-bill for exactly this amount, sent %s. Check it'
                       % date_format(bill.date_billed, 'M j, Y')}
 
 
@@ -1179,7 +1175,7 @@ def suggest_spend_category(txn, rules=None, fr_line=None, fields=None, funding_r
         if awarded and rule.spend_category_id not in awarded:
             return Suggestion(
                 rule.spend_category_id, LOW,
-                '%s -- but no line of %s is awarded for it'
+                '%s, but no line of %s is awarded for it'
                 % (rule_reason(rule, txn), funding_request.reference or funding_request.name),
                 str(rule.spend_category), source=GUESS)
         return Suggestion(rule.spend_category_id, rule.confidence,
@@ -1287,14 +1283,14 @@ def suggest_fund_source(txn, funding_request=None, reference=''):
     own = own_fund_for_account(account)
     if own is not None:
         return Suggestion(own.pk, MEDIUM,
-                          "%s's own money — nothing in the export says otherwise" % account,
+                          "%s's own money: nothing in the export says otherwise" % account,
                           str(own), source=DEFAULT)
 
     fallback = default_fund_source()
     if fallback is None:
         return None
     return Suggestion(fallback.pk, MEDIUM,
-                      "LNL's stated default — nothing in the export says otherwise",
+                      "LNL's stated default: nothing in the export says otherwise",
                       str(fallback), source=DEFAULT)
 
 
@@ -1438,7 +1434,7 @@ def suggest_linked_event(txn):
     # A term code in the memo says when the show was. Without this, "Convocation
     # CM27" with the code taken off matched a show called plain "Convocation"
     # six years earlier, and filled the box in with it.
-    term = term_window(_event_text_of_transaction(txn))
+    term = term_window(_event_text_of_transaction(txn), txn.accounting_date)
     if term:
         events = events.filter(started_between(*term))
     matches = list(events.select_related('billing_org')[:10])
@@ -1462,7 +1458,7 @@ def suggest_linked_event(txn):
 #
 # When the Treasurer creates an ISD they record the number Workday gives it on
 # the bill. The payment that arrives later names the same ISD in its
-# Operational Transaction ("Internal Service Delivery: 25090179-ISD") so
+# Operational Transaction ("Internal Service Delivery: 25000001-ISD") so
 # finding the bill it pays is a lookup of the Treasurer's own record, exact in
 # a way no reading of the memo can be. It is tried first. The memo's event name
 # stays as the fallback, for bills whose ISD number was never recorded.
@@ -1561,22 +1557,24 @@ def _event_label(event):
     return '%s · %s' % (event.event_name, _event_day(event))
 
 
-def term_window(text):
+def term_window(text, day):
     """
     ``(first day, last day)`` of the WPI term a piece of text names, or ``None``.
 
-    The first term code found wins, widened by :data:`WPI_TERM_SLACK_DAYS` on
-    each side. See :data:`WPI_TERM_MONTHS` for why the code is read rather than
+    The first code for a term within a year of ``day``, the line's own date,
+    wins, widened by :data:`WPI_TERM_SLACK_DAYS` on each side. Any further off
+    is a product that looks like a code: ``A24`` is a film company and ``E26``
+    a lamp. See :data:`WPI_TERM_MONTHS` for why the code is read rather than
     thrown away.
     """
-    match = WPI_TERM_CODE.search(text or '')
-    if not match:
-        return None
-    code = match.group(0).upper()
-    letter, year = (code[:2], code[2:]) if code.startswith('CM') else (code[:1], code[1:])
-    first, last = _term_days(letter, 2000 + int(year))
-    slack = datetime.timedelta(days=WPI_TERM_SLACK_DAYS)
-    return first - slack, last + slack
+    slack, near = datetime.timedelta(days=WPI_TERM_SLACK_DAYS), datetime.timedelta(days=365)
+    for match in WPI_TERM_CODE.finditer(text or ''):
+        code = match.group(0).upper()
+        letter, year = (code[:2], code[2:]) if code.startswith('CM') else (code[:1], code[1:])
+        first, last = _term_days(letter, 2000 + int(year))
+        if first - near <= day <= last + near:
+            return first - slack, last + slack
+    return None
 
 
 def _term_days(letter, year):
@@ -1671,7 +1669,7 @@ def suggest_expense_event(txn, spend_category=None):
     memo = txn.journal_line_memo or txn.memo or ''
     # A term code in the memo says when the show was, which beats any window
     # drawn round the date the money moved. See WPI_TERM_MONTHS.
-    term = term_window(memo)
+    term = term_window(memo, txn.accounting_date)
 
     names = event_names_in_expense_memo(txn)
     if names:
@@ -1735,7 +1733,7 @@ def suggest_expense_event(txn, spend_category=None):
     score, _, event, shared = best
     return Suggestion(
         event.pk, MEDIUM,
-        'Memo shares "%s" with this event (%s) -- check it'
+        'Memo shares "%s" with this event (%s). Check it'
         % ('", "'.join(sorted(shared)), _event_day(event)),
         _event_label(event), source=GUESS)
 
@@ -2248,8 +2246,8 @@ def lookups_for_form(suggestions):
 # ---------------------------------------------------------------------------
 
 #: How far either side of the accounting date an encumbrance may sit and still
-#: be offered. Wide on the earlier side because that is the whole point of an
-#: encumbrance (gear ordered in June can clear in September) and narrow on
+#: be offered. Wide on the earlier side, since an encumbrance is made before
+#: the charge (gear ordered in June can clear in September) and narrow on
 #: the later side, where the only honest case is someone logging the purchase a
 #: few days after it already went through.
 ENCUMBRANCE_LOOKBACK_DAYS = 365
@@ -2283,7 +2281,7 @@ def encumbrance_match_score(entry, txn):
     So the signals, in the order a person weighs them:
 
     1. **What it fails to cover**, ignoring a shortfall small enough that the
-       reservation will simply stretch over it; see
+       reservation will stretch over it; see
        :func:`finance.views.ingest.draw_from_encumbrance`, which does the
        stretching, and :data:`ENCUMBRANCE_CLOSE_ENOUGH`, which bounds it.
     2. **Whether the payee is named** in what somebody typed.
@@ -2347,16 +2345,6 @@ def suggest_encumbrance_matches(txn, limit=8):
                                   'fr_line_target__funding_request'))
 
     return sorted(candidates, key=lambda entry: encumbrance_match_score(entry, txn))[:limit]
-
-
-def encumbrance_match_is_close(entry, txn):
-    """
-    Whether this candidate is near enough to flag the bank line on sight.
-
-    The picker offers everything in the window; this decides what the row says
-    before anyone opens it. See :data:`ENCUMBRANCE_CLOSE_ENOUGH`.
-    """
-    return _close_enough(entry.amount, txn)
 
 
 def _close_enough(amount, txn):

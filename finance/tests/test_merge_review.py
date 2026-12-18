@@ -424,7 +424,7 @@ class DeletingABillWithAnISDTests(FinanceViewTestCase):
         self.grant('bill_event')
         self.event = show('Spring Fest', client=OrgFactory())
 
-    def record(self, bill, number='25090179-ISD'):
+    def record(self, bill, number='25000001-ISD'):
         bill.isd_number = number
         bill.isd_amount = Decimal('100.00')
         bill.isd_entered_on = datetime.date(2025, 9, 1)
@@ -443,7 +443,7 @@ class DeletingABillWithAnISDTests(FinanceViewTestCase):
         bill = make_bill(self.event)
         self.record(bill)
         response = self.client.get(reverse('finance:bill-delete', args=[self.event.pk, bill.pk]))
-        self.assertContains(response, 'ISD 25090179-ISD for $100.00 is in Workday')
+        self.assertContains(response, 'ISD 25000001-ISD for $100.00 is in Workday')
 
     def test_deleting_it_unlocks_the_worktag_form_and_warns(self):
         self.record(make_bill(self.event))
@@ -465,7 +465,7 @@ class DeletingABillWithAnISDTests(FinanceViewTestCase):
         doomed = make_bill(self.event)
         self.record(doomed)
         kept = make_bill(self.event)
-        self.record(kept, number='25090180-ISD')
+        self.record(kept, number='25000002-ISD')
         self.client.post(reverse('finance:bill-delete', args=[self.event.pk, doomed.pk]))
         self.event.refresh_from_db()
         self.assertTrue(self.event.entered_into_workday)
@@ -473,7 +473,7 @@ class DeletingABillWithAnISDTests(FinanceViewTestCase):
     def test_a_multibill_unlocks_each_of_its_events(self):
         other = show('Spring Fest II')
         bill = multibill(self.event, other, name='Festival')
-        bill.isd_number, bill.isd_amount = '25090179-ISD', Decimal('100.00')
+        bill.isd_number, bill.isd_amount = '25000001-ISD', Decimal('100.00')
         bill.isd_entered_on = datetime.date(2025, 9, 1)
         bill.save()
         for event in (self.event, other):

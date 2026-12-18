@@ -130,7 +130,7 @@ class BillingCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
         return kwargs
 
     def form_valid(self, form):
-        messages.success(self.request, "Bill Created!", extra_tags='success')
+        messages.success(self.request, "Bill created.", extra_tags='success')
         return super(BillingCreate, self).form_valid(form)
 
     def get_success_url(self):
@@ -156,6 +156,9 @@ class BillingUpdate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
             return HttpResponseRedirect(reverse('events:detail', args=(self.kwargs['event'],)))
         return super(BillingUpdate, self).dispatch(request, *args, **kwargs)
 
+    def get_queryset(self):
+        return Billing.objects.filter(event=self.event)
+
     def get_object(self, *args, **kwargs):
         """ Validate preconditions for editing a bill """
         obj = super(BillingUpdate, self).get_object(*args, **kwargs)
@@ -176,7 +179,7 @@ class BillingUpdate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
         return response
 
     def form_valid(self, form):
-        messages.success(self.request, "Billing Updated!", extra_tags='success')
+        messages.success(self.request, "Bill saved.", extra_tags='success')
         response = super(BillingUpdate, self).form_valid(form)
         if self.object.isd_differs:
             messages.warning(self.request, isd_now_differs(self.object))
@@ -255,6 +258,9 @@ class BillingDelete(ReleaseISDMixin, BillingPageMixin, SetFormMsgMixin, HasPermM
             return _refuse_paid(request, bill, "deleted")
         return super(BillingDelete, self).post(request, *args, **kwargs)
 
+    def get_queryset(self):
+        return Billing.objects.filter(event=self.event)
+
     def get_object(self, *args, **kwargs):
         """ Validate preconditions for deleting a bill """
         obj = super(BillingDelete, self).get_object(*args, **kwargs)
@@ -328,7 +334,7 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
     def dispatch(self, request, *args, **kwargs):
         if not request.user.has_perm(self.perms):
             return super(BillingEmailCreate, self).dispatch(request, *args, **kwargs)    # refuses, saying nothing
-        self.billing = get_object_or_404(Billing, pk=self.kwargs['billing'])
+        self.billing = get_object_or_404(Billing, pk=self.kwargs['billing'], event=self.kwargs['event'])
         return super(BillingEmailCreate, self).dispatch(request, *args, **kwargs)
 
     def get_form_kwargs(self):
@@ -342,7 +348,7 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
         return kwargs
 
     def form_valid(self, form):
-        messages.success(self.request, "Billing Email Created!", extra_tags='success')
+        messages.success(self.request, "Bill emailed.", extra_tags='success')
         response = super(BillingEmailCreate, self).form_valid(form)
         # send the email
         i = form.instance
@@ -397,7 +403,7 @@ class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, L
         return kwargs
 
     def form_valid(self, form):
-        messages.success(self.request, "Billing Email Created!", extra_tags='success')
+        messages.success(self.request, "Bill emailed.", extra_tags='success')
         # The first time the client sees it, what they see is what is saved.
         if sent_on(self.multibilling) is None and self.multibilling.recalculate() and self.multibilling.isd_differs:
             messages.warning(self.request, isd_now_differs(self.multibilling))
@@ -830,7 +836,7 @@ def multibill_edit(request, pk=None):
         # Only the box this form has: the bill's ISD and dates are other pages'.
         record_overrides([saved], '', request.user, rules=('mixed-clients',))
         messages.success(request, "%s %s. It comes to %s."
-                         % ("Saved" if pk else "Created", saved.display_name, money(saved.amount)))
+                         % ("Saved" if pk else "Created", saved.display_name, dollars(saved.amount)))
         if saved.isd_differs:
             messages.warning(request, isd_now_differs(saved))
         if 'save-and-email' in request.POST:
@@ -863,7 +869,7 @@ def multibill_charge(request, pk, charge_pk=None):
         bill.recalculate()
         messages.success(request, "%s %s. %s now comes to %s."
                          % ("Saved" if charge_pk else "Added", saved.description, bill.display_name,
-                            money(bill.amount)))
+                            dollars(bill.amount)))
         if bill.isd_differs:
             messages.warning(request, isd_now_differs(bill))
         return HttpResponseRedirect(reverse('finance:multibill-detail', args=(bill.pk,)))
@@ -890,7 +896,7 @@ def multibill_charge_delete(request, pk, charge_pk):
     charge.delete()
     bill.recalculate()
     messages.success(request, "Removed %s. %s now comes to %s."
-                     % (charge.description, bill.display_name, money(bill.amount)))
+                     % (charge.description, bill.display_name, dollars(bill.amount)))
     if bill.isd_differs:
         messages.warning(request, isd_now_differs(bill))
     return HttpResponseRedirect(reverse('finance:multibill-detail', args=(bill.pk,)))
@@ -908,11 +914,11 @@ def multibill_update_total(request, pk):
     refused = _refuse_change(request, bill)
     if refused:
         return refused
-    before = money(bill.amount)
+    before = dollars(bill.amount)
     set_revision_comment("Recalculated the total", None)
     if bill.recalculate():
         messages.success(request, "%s now comes to %s; it was %s."
-                         % (bill.display_name, money(bill.amount), before))
+                         % (bill.display_name, dollars(bill.amount), before))
         if bill.isd_differs:
             messages.warning(request, isd_now_differs(bill))
     else:

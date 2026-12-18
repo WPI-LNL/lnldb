@@ -29,7 +29,6 @@ urlpatterns = [
     re_path(r'^my/$', views.MeDirectView.as_view(permanent=False, pattern_name='accounts:detail')),
     re_path(r'^my/preferences/$', views.user_preferences, name='preferences'),
     re_path(r'^my/profile/photo/$', views.officer_photos, name='photo'),
-    re_path(r'^auth/scopes/$', views.application_scope_request, name='scope-request'),
     re_path(r'^onboarding/$', onboarding.new_member_welcome, name="new-member"),
     re_path(r'^onboarding/wizard/$', onboarding.OnboardingWizard.as_view(), name="onboarding-wizard"),
 

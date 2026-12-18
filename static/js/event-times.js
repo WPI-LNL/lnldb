@@ -6,11 +6,12 @@ document.addEventListener('DOMContentLoaded', function () {
     const times = ['id_datetime_start_1', 'id_datetime_end_1'].map(function (id) {
         return document.getElementById(id);
     }).filter(Boolean);
+    const required = times.map(function (box) { return box.required; });
 
     function show() {
-        times.forEach(function (box) {
+        times.forEach(function (box, index) {
             box.hidden = unknown.checked;
-            box.required = box.required && !unknown.checked;
+            box.required = required[index] && !unknown.checked;
         });
     }
 

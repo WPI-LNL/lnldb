@@ -21,7 +21,8 @@ Where to Start
 2. :doc:`contribute`: setting up, tests, dependencies, migrations and the rules for a change.
 3. :doc:`front-end`: how pages look, the app shell, and light and dark mode.
 4. :doc:`dev-data`: data to develop with.
-5. The reference page for the app you are changing (under Reference in the sidebar).
+5. :doc:`deploy`: what the server needs, a release, and the checks after one.
+6. The reference page for the app you are changing (under Reference in the sidebar).
 
 Questions go to `GitHub Discussions <https://github.com/WPI-LNL/lnldb/discussions>`_ or lnl-w@wpi.edu.
 

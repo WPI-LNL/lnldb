@@ -2,21 +2,18 @@
 Adding pronouns to your profile
 ===============================
 
-LNLDB users can add their personal pronouns to their profiles.
+You can add your pronouns to your profile.
 
 
 Editing your profile
 --------------------
-Please see our other guide :doc:`Updating your profile <update-profile>` for
-instructions on how to access the editing form.
+See :doc:`Updating your profile <update-profile>` for how to open the form.
 
 Adding pronouns
 ---------------
-In the first part of the form, `Name and login`, you will see a field called
-`Pronouns`. Add your pronouns in this field, then click the blue `Save changes`
-button at the foot of the screen.
+In the `Name and login` part of the form, type them in `Pronouns`, then click `Save changes`.
 
-.. hint:
-   The pronouns field has a maximum of 32 characters
+.. hint::
+   The pronouns field takes at most 32 characters.
 
 `Last modified: December 10, 2021`

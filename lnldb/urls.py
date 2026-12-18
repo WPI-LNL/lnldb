@@ -17,7 +17,7 @@ from django.views.static import serve
 import hijack.urls
 import data.views
 import projection.films
-from events.views.indices import admin as db_home, index
+from events.views.indices import admin as db_home
 from events.views.indices import survey_dashboard
 
 admin.autodiscover()
@@ -31,7 +31,6 @@ handler500 = 'data.views.err500'
 urlpatterns = []
 
 if settings.SAML2_ENABLED:
-    import django_saml2_auth.views
     urlpatterns += [
         re_path(r'^saml2_auth/', include('django_saml2_auth.urls', namespace='djangosaml2')),
     ]
@@ -74,7 +73,7 @@ urlpatterns += [
 
     # Pages that belong to no one app.
     re_path(r'^db/$', db_home, name="home"),
-    re_path(r'^welcome/$', index, name="index"),
+    re_path(r'^welcome/$', RedirectView.as_view(pattern_name='home')),  # an old landing page, for bookmarks
     re_path(r'^db/search$', data.views.search, name="search"),
     re_path(r'^db/search/quick$', data.views.search_quick, name="search-quick"),
     re_path(r'^db/survey-dashboard/$', survey_dashboard, name="survey-dashboard"),

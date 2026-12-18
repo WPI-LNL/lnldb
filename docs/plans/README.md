@@ -1,39 +1,65 @@
 # Plans
 
-One file per large change: what was asked, the decisions made and why, the phases, and a Progress section. Build one phase at a time and stop for review before the next. Keep the decisions and progress current as you go. That is how the next person, or the next agent session, picks the work up.
+One file per large change: what was asked, the decisions made and why, the phases, and a Progress section. Build one phase at a time and stop for review before the next. Keep the decisions and progress current as you go, so the next person, or the next agent session, can pick the work up.
 
-A finished plan stays here as the record of why things are the way they are. Mark it done in its status line, with the commits.
+A finished plan stays here as the record of why things are the way they are. Mark it done in its status line, with the commits, and move its row to Done below.
 
-| Plan | Status |
+Everything built so far is merged into `claudes-plan` and pushed (as of 2026-12-16), apart from the bug sweep's fixes on `bug-sweep`. It reaches production in one deploy, which `deploy.md` plans.
+
+## Under way
+
+| Plan | What it is | Where it stands |
+|---|---|---|
+| [deploy.md](deploy.md) | The road map from `claudes-plan` to production: polish, a test server like production, the work before the deploy (collapsed migrations, reference data out of migrations, fixtures, clients, files, cron, the static website, the finance books), the checks on the day, and the cleanup after | Stage 1 under way: review and the first permission pass done, past terms loaded, the bug sweep run (its fixes wait for review) |
+| [finance-books-transfer.md](finance-books-transfer.md) | Export the finance books as a zip of CSV files and import them into empty books from the Django admin, with a format kept apart from the models so old files keep loading | Phases 1 to 4 built (4 is the cut-over where the laptop's billing wins). To settle with the Treasurer and Dillan: whether production's bills are the right ones. Then a rehearsal on a MariaDB copy of production; the feature is removed after the deploy |
+| [projection-by-kind.md](projection-by-kind.md) | Every movie is projection and only movies, so the purple bar, the partition, the Projection tab and the Head Projectionist's emails follow the kind, not the services | Phase 1 done and reviewed 2026-12-16; moving events that book projection to Movie runs after the deploy |
+| [dead-code-cleanup.md](dead-code-cleanup.md) | Remove Spotify, the API token flow, `acct`, the workorder wizard back end, the old event search, the Heroku files and the `pages` app; later watson | Phases 1, 2, 5 and 6 done and reviewed 2026-12-16. Phases 3 and 7 (deleting the empty `spotify` and `pages` apps) wait for production's migrations; 4 (watson and `authtoken`) runs after the deploy |
+| [django-5.2-upgrade.md](django-5.2-upgrade.md) | Django 4.2 to 5.2 LTS, every other dependency brought up to date, short dependency lists with a generated lock, then Python 3.14 | Phases 1 to 4 and 5a built and reviewed 2026-12-16. Phase 4 is checked by the first CI run and the deploy; 5b waits for the server's move to RHEL 9 |
+| [events-overhaul.md](events-overhaul.md) | Event kinds, one status, programs and groups, crew and check-in, frozen prices and documents, scheduled jobs. Security details and production counts are in a private addendum kept out of git | Phases 1 and 2 done and reviewed 2026-12-16. Phase 3 with Slack is parked; the intake form is a project of its own |
+
+## Waiting for review
+
+| Plan | What it is | Where it stands |
+|---|---|---|
+| [bug-sweep.md](bug-sweep.md) | The results of the overnight bug and security sweep before the deploy (its prompt is [bug-sweep-prompt.md](bug-sweep-prompt.md)): what was fixed and how each fix was proved, the maintainer's answers to its 20 questions, and what was left alone. Security findings are in a private file kept out of git | Run 2026-12-16 and 17, again over `claudes-plan` once that was merged in, and the answers built. On `bug-sweep` |
+| [films.md](films.md) | A film showing for each run of a film (title, year, format, poster, blurb, runtime, rating, presents line, Advertise), any event attached as one of its nights with its MyWPI link, the bulk movie form's placeholder weeks filled in later, and a public `/movies` page of the advertised films, back through past terms | Phases 1 to 4 built 2026-12-17 |
+| [emails.md](emails.md) | Every email on one refreshed base (the same black and yellow, inline styles, no outside images, real text parts), and the letters edited on the site by their officers with a preview, a test send and history | Phase 1 (the new look) built 2026-12-17; it goes out with the deploy, and Phases 2 and 3 come after it |
+| [event-analytics.md](event-analytics.md) | A new `analytics` app that shows how LNL is doing in charts: one page and four charts first (events by term, this term against last year, services, clients), then one chart at a time from a backlog. A larger earlier version on `origin/event-analytics` was never merged and is kept as a source of parts | Rewritten 2026-12-16 for `claudes-plan`; plan only |
+| [dev-data.md](dev-data.md) | Retire the fixture files: groups and permissions in migrations, the club's lists exported from production through an allow-list script and a repo skill, and one `devdata` command, kept current by tests | Plan only |
+
+## Parked
+
+| Plan | What it is |
 |---|---|
-| [projection-by-kind.md](projection-by-kind.md): every movie is projection and only movies, so the purple bar, the partition, the Projection tab and the Head Projectionist's emails follow the kind and not the services; events that book projection move to Movie after the deploy | Phase 1 done (reviewed 2026-12-16); the cleanup runs after the deploy (`deploy.md`) |
-| [deploy.md](deploy.md): the road map from `claudes-plan` to production: polish, test on a development server like production, the work needed before the deploy (collapsed migrations, reference data out of migrations, fixtures, clients, files, cron, the static website, the finance books), the checks on the day, and the cleanup after | Road map, written 2026-12-16; nothing built |
-| [bug-sweep-prompt.md](bug-sweep-prompt.md): the prompt for an overnight agent run that hunts bugs and security problems before the deploy, fixes only what is straightforward on a `bug-sweep` branch, and saves anything ambiguous as a question for the maintainers | Written 2026-12-16; for Dillan to run |
-| [films.md](films.md): a Film record for each film (title, year, format, poster, blurb, runtime, rating, presents line, Advertise), any event attached as a showing with its MyWPI link, and a public `/movies` page of the advertised films with their showings, back through past terms | Phases 1 to 3 built 2026-12-17 and refined after the maintainer tried them; Phase 4 (placeholders first, titles filled in later, a film per run, name-only batches) built 2026-12-17, waiting for review |
-| [emails.md](emails.md): every email on one refreshed base (same black and yellow identity, inline styles, no outside images, real text parts), and the letters (welcome, first-time crew chief, survey, report reminder, client notices, the bill's message) edited on the site by their officers with a preview, a test send and history | Phase 1 (the new look) built 2026-12-17, waiting for review; goes out with the deploy, Phases 2 and 3 after it |
-| [term-meetings.md](term-meetings.md): each term's GBM and Exec day, time and room set on the Secretary tab (with the terms' dates and calendar notes), warned about ahead of booking season, the weekly meetings made from them in bulk with one-week overrides, and read by the welcome email, the API and the club's website | Done (acdad79d, then phases 2 to 4, reviewed 2026-12-16); the website's `claudes-plan` branch merges with the deploy |
-| [event-series.md](event-series.md): showing the earlier times an event was done, probably as a named series of events across years, suggested from the name on New and carried by Duplicate; the old "What was written last time" link on Reports was removed meanwhile | Idea, parked to think about; nothing built |
-| [equipment-rentals.md](equipment-rentals.md): the Rental kind for LNL renting its own gear out: no services, the pull list priced item by item (per week by default, kept generic), checked out and back, and sub-rentals named apart | Done (da2bdfd7, 2b3a5aa9), on `events-overhaul` |
-| [services-editor.md](services-editor.md): one page for an event's services, their question answers and their extras, a card per category, opened from the Services tab; New makes events without services and goes straight there | Done (d488ce34), on `events-overhaul` |
-| [terms.md](terms.md): WPI's terms in the DB, on the calendars, on each event and in the event list's filter, with every day counting in one term | Done, on `events-overhaul` (reviewed 2026-12-16); finance reads them; the past terms load with `load_terms` |
-| [calendars.md](calendars.md): one calendar piece for every calendar in LNLDB, with a Show filter of chips in the header (events, event parts, meetings, office hours, academic dates, notes) that is also the key, one look per kind, an event with parts drawn as a band over its part blocks, and an event, its parts and its group marked together on hover | Done: all ten phases built on `events-ui` and reviewed 2026-12-16 |
-| [events-ui.md](events-ui.md): one way to edit, pick and read things in the events section: tidier row tables (crew, schedule), a styled date picker, one-value and several-value pickers that look different, the sidebar on every multi-part form, a Schedule tab hour by hour, and Cancelled set apart from Closed; then the same rules site-wide (view in tabs and edit in the sidebar, one confirmation dialog, one way to print a name, the grey dash for "None", lighter crowded lists) | Built 2026-12-16, all 13 phases, one commit each, on branch `events-ui`; review fixes (Phase 14) and the merge of `events-overhaul` with its pages brought in line (Phase 15, merged twice) built and pushed through 737c541 |
-| [event-analytics.md](event-analytics.md): a new `analytics` app that shows how LNL is doing in charts, starting with one page and four charts (events by term, this term against last year, services, clients) cut by the terms in the database, and grown a chart at a time from a backlog. An earlier, much larger version was built on `origin/event-analytics` and not merged; parts are taken from it | Rewritten 2026-12-16 for `claudes-plan`; plan only, nothing built here, waiting for review |
-| [finance-books-transfer.md](finance-books-transfer.md): export the finance books as a zip of CSV files and import them into empty books, from the Django admin, with a format kept apart from the models so old files keep loading, bills matched to production's own, and history carried | Phases 1 to 4 built (4 is the cut-over where the laptop's billing wins). Still to settle with the Treasurer and Dillan: whether production's bills are the right ones; then a rehearsal on a MariaDB copy of production, then the whole thing is removed after the deploy |
-| [dev-data.md](dev-data.md): retire the fixture files: groups and their permissions in migrations, the club's lists exported from production through an allow-list script and a repo skill, and one `devdata` command that loads them and builds invented records, kept current by tests | Plan only, nothing built, waiting for review |
-| [shared-pieces.md](shared-pieces.md): one page header for the whole site, finance on the shared panels, tiles, tables and tags, and tests that notice a page that drifts | Done (reviewed 2026-12-16), on `claudes-plan` |
-| [documentation.md](documentation.md): audit of missing and confusing docs, docstrings across every app, an architecture page, a CLAUDE.md per area, and every comment in the maintainer's style | Done (reviewed 2026-12-16), on `claudes-plan` |
-| [home-and-preferences.md](home-and-preferences.md): quick links edited in the admin and shown by group, Home sections chosen in the admin, new Home sections, a rebuilt Preferences page | Done (409ba2a..6ffb802), on `home-quicklinks` |
-| [trainings-cleanup.md](trainings-cleanup.md): per-person training expiry, editing trainings in the site, revoke with a reason and undo, above-stage flag on the type | Done (f252d43..phase 3), on `trainings-cleanup` |
-| [ui-cleanup.md](ui-cleanup.md): one look across the whole app, based on finance's (tokens, type, buttons, dates, empty values, shared components) | Done (8cad6e4..phase 7), on `claudes-plan` |
-| [django-5.2-upgrade.md](django-5.2-upgrade.md): Django 4.2 to 5.2 LTS, every other dependency brought up to date, short dependency lists with a generated lock, then Python 3.14 | Phases 1 to 4 built and reviewed 2026-12-16 (4 is checked by the first CI run and the deploy); 5a built and reviewed (code on 3.14, CI on 3.12 and 3.14); 5b waits on RHEL 9 |
-| [dead-code-cleanup.md](dead-code-cleanup.md): remove Spotify, the API token flow, `acct`, the workorder wizard back end, the old event search, the Heroku files, and the `pages` app with every file loaded from the public website; later watson | Phases 1, 2, 5 and 6 done (reviewed 2026-12-16); 3 and 7 (deleting the empty `spotify` and `pages` apps) and 4 (watson and `authtoken`) wait until after the deploy |
-| [ui-overhaul-2.md](ui-overhaul-2.md): search, go-to pages, shared pager, meeting form and meeting emails | Done (c1a7dc0..f8f7cca) |
-| [events-overhaul.md](events-overhaul.md): event kinds, one status, Programs and Groups, crew positions and check-in, frozen prices and documents, scheduled jobs. Security details and production counts are in a private addendum, kept out of git | Phases 1 and 2 done (reviewed 2026-12-16); the intake form and Phase 3 with Slack are parked as later projects |
-| [crew.md](crew.md): crew chiefs with a lead per department, assigned crew and stagehands in place of the overhaul's positions, and who was expected against who came | Done, all four phases (reviewed 2026-12-16); reopened events-overhaul 1.5 |
-| [events-overhaul-dependencies.md](events-overhaul-dependencies.md): what finance needs from the events models, and what a rewrite would break | Reference for events-overhaul |
-| [ui-overhaul.md](ui-overhaul.md): app shell, navigation, Home, one event list, event page | Done |
-| [bootstrap5.md](bootstrap5.md): the whole app on Bootstrap 5.3.9, plus dark mode | Done |
-| [finance-overrides.md](finance-overrides.md): checks that can be saved past with a reason, and ways through the fixed rules | Done |
+| [event-series.md](event-series.md) | Showing the earlier times an event was done, probably as a named series across years, suggested from the name on New and carried by Duplicate. Parked by the maintainer to think about |
+
+## Reference
+
+| Plan | What it is |
+|---|---|
+| [events-overhaul-dependencies.md](events-overhaul-dependencies.md) | What finance needs from the events models, and what a rewrite would break. Read it before changing the events models |
+
+## Done
+
+All of these are merged into `claudes-plan`.
+
+| Plan | What it is | Commits |
+|---|---|---|
+| [term-meetings.md](term-meetings.md) | Each term's GBM and Exec day, time and room set on the Secretary tab, the weekly meetings made from them in bulk, and read by the welcome email, the API and the club's website | acdad79d, then Phases 2 to 4; reviewed 2026-12-16. The website's `claudes-plan` branch merges with the deploy |
+| [calendars.md](calendars.md) | One calendar piece for every calendar, with a Show filter of chips that is also the key, one look per kind, and an event, its parts and its group marked together on hover | Ten phases, d3d9a614 onwards; reviewed 2026-12-16 |
+| [events-ui.md](events-ui.md) | One way to edit, pick and read things in the events section, then the same rules site-wide | Fifteen phases, pushed through 737c541; reviewed 2026-12-16 |
+| [equipment-rentals.md](equipment-rentals.md) | The Rental kind for LNL renting its own gear out, priced item by item from the pull list | da2bdfd7, 2b3a5aa9 |
+| [services-editor.md](services-editor.md) | One page for an event's services, their answers and their extras, a card per category | d488ce34 |
+| [terms.md](terms.md) | WPI's terms in the database, on the calendars, on each event and in the event list's filter | Reviewed 2026-12-16; past terms load with `load_terms` |
+| [crew.md](crew.md) | Crew chiefs with a lead per department, assigned crew and stagehands, and who was expected against who came | Four phases; reviewed 2026-12-16 |
+| [shared-pieces.md](shared-pieces.md) | One page header for the whole site, finance on the shared pieces, and tests that notice a page that drifts | Reviewed 2026-12-16 |
+| [documentation.md](documentation.md) | Docstrings across every app, an architecture page, a CLAUDE.md per area, and every comment in the maintainer's style | 5b7f9c9; reviewed 2026-12-16 |
+| [home-and-preferences.md](home-and-preferences.md) | Quick links and Home sections set in the admin by group, new Home sections, a rebuilt Preferences page | 409ba2a, 0e1f983, 6ffb802 |
+| [trainings-cleanup.md](trainings-cleanup.md) | Per-person training expiry, editing trainings in the site, revoke with a reason and undo, an above-stage flag on the type | f252d43, 72d0e73, 6f03cb87 |
+| [ui-cleanup.md](ui-cleanup.md) | One look across the whole app, based on finance's | 8cad6e4..0e4ef4e |
+| [ui-overhaul-2.md](ui-overhaul-2.md) | Search, go-to pages, the shared pager, the meeting form and meeting emails | c1a7dc0..f8f7cca |
+| [ui-overhaul.md](ui-overhaul.md) | App shell, navigation, Home, one event list, the event page | 095e499..a7ea179 |
+| [bootstrap5.md](bootstrap5.md) | The whole app on Bootstrap 5.3.9, plus dark mode | 9906ef6 |
+| [finance-overrides.md](finance-overrides.md) | Checks that can be saved past with a reason, and ways through the fixed rules | d443c68 |
 
 Plans never hold real club data (names, amounts, PO or invoice numbers). The repository is public.

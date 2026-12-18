@@ -11,9 +11,8 @@ from io import BytesIO
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required, permission_required
-from django.contrib.humanize.templatetags.humanize import intcomma
 from django.contrib.staticfiles import finders
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, SuspiciousFileOperation
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
@@ -35,23 +34,30 @@ from projection.models import PITLevel, Projectionist
 
 
 def link_callback(uri, rel):
-    """ Convert HTML URIs to absolute system paths so xhtml2pdf can access those resources """
+    """Where the file behind an address in a PDF's HTML is on this machine, for xhtml2pdf. Empty, which leaves the picture
+    out, for anything that isn't one of the site's own static or media files: people put links in what they type."""
     surl = settings.STATIC_URL
     sroot = settings.STATIC_ROOT
     murl = settings.MEDIA_URL
     mroot = settings.MEDIA_ROOT
+    found = None
 
     if murl and uri.startswith(murl):
         path = os.path.join(mroot, uri.replace(murl, ""))
     elif surl and uri.startswith(surl):
-        search_url = uri.replace(surl, "")
-        path = finders.find(search_url) or os.path.join(sroot, search_url)
+        search_url = uri.replace(surl, "", 1)
+        try:
+            found = finders.find(search_url)
+            path = found or os.path.join(sroot, search_url)
+        except SuspiciousFileOperation:  # ../ and the like
+            return ''
     else:
-        path = ""
+        return ''
 
-    if not os.path.isfile(path):
-        raise Exception('media URI must start with %s or %s' % (surl, murl))
-    return path
+    path = os.path.realpath(path)
+    # finders.find looks only in the static folders, the apps' own included; joining a path by hand can climb out of one
+    inside = any(path.startswith(os.path.realpath(folder) + os.sep) for folder in (mroot, sroot) if folder)
+    return path if (found or inside) and os.path.isfile(path) else ''
 
 
 def url_fetcher(url):
@@ -60,6 +66,8 @@ def url_fetcher(url):
     have, and the logo is left out."""
     if url.startswith("file://"):
         path = link_callback(url[7:], "")
+        if not path:
+            raise Exception('%s is not a static or media file of this site' % url)
         return {'file_obj': open(path, 'rb'), 'mime_type': mimetypes.guess_type(path)[0]}
     else:
         raise Exception('Non-local files are not implemented for safety reasons')
@@ -80,12 +88,7 @@ def generate_pdf(context, template, request):
 
 
 def get_category_data(event):
-    """
-    Parse event for service category information
-
-    :param event: The event to parse
-    :returns: A dictionary
-    """
+    """What an event's PDF draws: its services grouped by category, and whether it has a crew sheet and pull list."""
     is_event2019 = isinstance(event, Event2019)
     event_data = {
         'event': event,
@@ -205,12 +208,6 @@ def generate_event_pdf(request, id):
     resp = generate_pdf(data, 'pdf_templates/events.html', request)
     resp['Content-Disposition'] = 'inline; filename="%s.pdf"' % slugify(event.event_name)
     return resp
-
-
-def currency(dollars):
-    """A dollar amount as ``$1,234.50``."""
-    dollars = round(float(dollars), 2)
-    return "$%s%s" % (intcomma(int(dollars)), ("%0.2f" % dollars)[-3:])
 
 
 def document_word(event, estimate=False):
@@ -340,21 +337,13 @@ def view_quote(request, id):
 
 
 def generate_event_bill_pdf_standalone(event, request=None, return_stream=False):
-    """
-    Generate event bill PDF without HttpResponse
-
-    :returns: PDF file
-    """
+    """An event's bill as PDF bytes, without a response."""
     pdf_file = _event_pdf(event, request=request)
     return pdf_file if return_stream else pdf_file.getvalue()
 
 
 def generate_pdfs_standalone(ids=None):
-    """
-    The workorder PDF of one or more events as bytes, to attach to an email.
-
-    :returns: PDF file
-    """
+    """The workorder PDF of one or more events as bytes, to attach to an email."""
     if ids is None:
         ids = []
     timezone.activate(timezone.get_current_timezone())

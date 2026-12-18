@@ -1,26 +1,73 @@
 # -*- coding: utf-8 -*-
 from __future__ import unicode_literals
 from data.tests.util import ViewTestCase
+from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.management import call_command
-from django.test import override_settings
+from django.template.loader import render_to_string
+from django.test import SimpleTestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 from . import generators
 from events.models import Category, Service, ServiceInstance
 from events.tests.generators import mark, Event2019Factory
+from finance.models import Billing
 import logging
 import pathlib
 import re
 from unittest import mock
 
-from django.template.loader import render_to_string
-from django.test import SimpleTestCase
-from django.urls import reverse
-
 from . import previews
 
 
 logging.disable(logging.WARNING)
+
+
+class BodyTests(ViewTestCase):
+    def test_what_people_typed_is_text_and_not_html(self):
+        event = Event2019Factory.create(event_name='Show')
+        body = 'They said: <b>yes</b> & more\nhttps://example.test/'
+        for email in (generators.DefaultLNLEmailGenerator(body=body), generators.EventEmailGenerator(event=event, body=body),
+                      generators.BillingEmailGenerator(event=event, body=body)):
+            html = email.email.alternatives[0][0]
+            self.assertIn('They said: &lt;b&gt;yes&lt;/b&gt; &amp; more<br>', html)
+            self.assertIn('<a href="https://example.test/"', html)
+
+    def test_every_pay_link_in_a_bill_email_carries_its_key(self):
+        event = Event2019Factory.create(event_name='Show')
+        link = '%s?verification=%s' % (reverse('events:worktag-form', args=[event.pk]), event.workday_form_hash)
+        message = render_to_string('emails/email_billing_message.txt', {'billing': Billing(event=event)})
+        self.assertIn(link, message)
+        email = generators.BillingEmailGenerator(event=event, body='Thanks').email
+        self.assertIn(link, email.body)
+        self.assertIn(link, email.alternatives[0][0])
+
+    def test_a_training_request_is_kept_when_the_mail_server_is_down(self):
+        from projection.models import PITLevel, PitRequest
+        for codename in ('view_pits', 'edit_pits'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        level = PITLevel.objects.create(name_short='P1', name_long='PIT1', ordering=1)
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('down')), \
+                self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(reverse('projection:pit-request'), {'level': level.pk}), reverse('projection:grid'))
+            asked = PitRequest.objects.get()
+            self.client.post(reverse('projection:manage-request', args=[asked.pk]), {
+                'main-level': level.pk, 'main-scheduled_for_0': '2030-01-05', 'main-scheduled_for_1': '20:00',
+                'main-scheduled_for': '2030-01-05 20:00', 'main-approved': 'on'})
+        asked.refresh_from_db()
+        self.assertTrue(asked.approved)
+
+    def test_a_training_request_keeps_its_links(self):
+        from projection.models import PITLevel
+        self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        self.user.first_name = '<i>Pat</i>'
+        self.user.save()
+        level = PITLevel.objects.create(name_short='P1', name_long='PIT1', ordering=1)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('projection:pit-request'), {'level': level.pk})
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn('Projectionist: &lt;i&gt;Pat&lt;/i&gt;', html)
+        self.assertIn('<a href="https://lnl.wpi.edu%s"' % reverse('projection:pit-schedule'), html)
 
 
 class EmailTestCase(ViewTestCase):
@@ -99,7 +146,7 @@ class EmailLookTests(SimpleTestCase):
 
     def test_every_email_template_has_a_sample(self):
         root = pathlib.Path(__file__).resolve().parents[1] / 'site_tmpl'
-        found = {str(p.relative_to(root).with_suffix('')) for p in root.glob('emails/email_*.html')}
+        found = {p.relative_to(root).with_suffix('').as_posix() for p in root.glob('emails/email_*.html')}
         found |= {'finance/emails/billing_digest'}
         found -= {'emails/email_base'}
         self.assertEqual(found - {s[2] for s in previews.SAMPLES}, set())

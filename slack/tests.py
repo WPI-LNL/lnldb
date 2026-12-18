@@ -4,6 +4,8 @@ import json
 import time
 import zoneinfo
 import logging
+from unittest import mock
+
 from django.test import TestCase, override_settings
 from data.tests.util import ViewTestCase
 from django.utils import timezone
@@ -11,7 +13,7 @@ from django.shortcuts import reverse
 
 from events.tests.generators import LeadFactory, Event2019Factory, LocationFactory, CategoryFactory, ServiceFactory
 from events.models import ServiceInstance
-from . import views
+from . import api, views
 from .templatetags import slack
 
 
@@ -51,7 +53,7 @@ class SlackAPITests(ViewTestCase):
         )
 
     def test_welcome_message(self):
-        # If you wish to actually test this, replace "id" with your user id
+        # To test this for real, replace "id" with your user ID
         event_info = {
             "type": "event_callback",
             "event": {
@@ -80,6 +82,18 @@ class SlackAPITests(ViewTestCase):
         self.assertOk(signed_post(self.client, validation_info, secret='anything'), 403)
 
 
+class UnreachableTests(ViewTestCase):
+    @override_settings(SLACK_TOKEN='token')
+    def test_pages_do_without_slack(self):
+        with mock.patch('slack_sdk.WebClient.api_call', side_effect=TimeoutError('timed out')):
+            self.assertIsNone(api.lookup_user('pat@example.test'))
+            self.assertIsNone(api.check_presence('U1'))
+            for answer in (api.user_profile('U1'), api.user_add('C1', ['U1']), api.user_kick('C1', 'U1'),
+                           api.slack_post('U1', text='Hello')):
+                self.assertFalse(answer['ok'])
+            self.assertOk(self.client.get(reverse('accounts:detail', args=[self.user.pk])))
+
+
 class SlackTemplateTags(TestCase):
     def test_slack_channel_tag(self):
         test_with_channel = "You should totally go join #webdev on Slack!"
@@ -89,6 +103,8 @@ class SlackTemplateTags(TestCase):
             "You should totally go join [#webdev](https://wpilnl.slack.com/app_redirect?channel=webdev) on Slack!"
         )
         self.assertEqual(slack.slack(test_without_channel), test_without_channel)
+        link = "[#webdev](https://wpilnl.slack.com/app_redirect?channel=webdev)"
+        self.assertEqual(slack.slack("#webdev, yes #webdev"), "%s, yes %s" % (link, link))
 
 
 class SlackViews(ViewTestCase):
@@ -172,11 +188,9 @@ class SlackViews(ViewTestCase):
                 "type": "section",
                 "text": {
                     "type": "mrkdwn",
-                    "text": "This is a reminder that you have a pending crew chief report for *Test Event*.\n\n\n"
-                            "Submitting a crew chief report and recording crew hours are required parts of being a "
-                            "crew chief. These tasks are expected to be completed shortly after an event while you "
-                            "still have all the details of the event fresh in your mind. Delaying submitting your "
-                            "crew chief report directly delays the billing of this event."
+                    "text": "You still owe a CC report for *Test Event*.\n\nWrite it and enter your crew's hours "
+                            "soon after the event, while you still remember it. Billing the event waits for the "
+                            "report."
                 }
             },
             {
@@ -189,7 +203,7 @@ class SlackViews(ViewTestCase):
                         "type": "button",
                         "text": {
                             "type": "plain_text",
-                            "text": ":page_facing_up:  Submit Report",
+                            "text": ':page_facing_up:  Write report',
                             "emoji": True
                         },
                         "style": "primary",
@@ -208,7 +222,7 @@ class SlackViews(ViewTestCase):
                 "type": "section",
                 "text": {
                     "type": "mrkdwn",
-                    "text": "The following event was just edited by Test User"
+                    "text": "Test User just edited this event"
                 }
             },
             {
@@ -238,4 +252,5 @@ class SlackViews(ViewTestCase):
             }
         ]
 
+        self.event.refresh_from_db()  # as stored, in UTC
         self.assertEqual(expected, views.event_edited_notification(self.event, self.user, ['location', 'description']))

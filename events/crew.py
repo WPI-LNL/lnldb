@@ -447,14 +447,17 @@ def share_out(event, user, split):
 
 def finish(record, left_at, split, by=None):
     """Check someone out: when they left, and ``{category or None: hours}``. ``by`` is who answered for them, if it
-    wasn't themselves."""
-    record.checkin = max(record.checkin, checkin.opens_at(record.event)) if record.event else record.checkin
-    record.checkout, record.active = left_at, False
-    record.save()
-    for category, hours in split.items():
-        if hours:
-            file_hours(record.event, record.user, category, hours, position=record.position,
-                       typed_by=by if by != record.user else None)
+    wasn't themselves. Sent twice at once, as by a double tap, only the first counts."""
+    with transaction.atomic():
+        if CrewAttendanceRecord.objects.select_for_update().get(pk=record.pk).checkout is not None:
+            return
+        record.checkin = max(record.checkin, checkin.opens_at(record.event)) if record.event else record.checkin
+        record.checkout, record.active = left_at, False
+        record.save()
+        for category, hours in split.items():
+            if hours:
+                file_hours(record.event, record.user, category, hours, position=record.position,
+                           typed_by=by if by != record.user else None)
 
 
 def swipe_out(record):

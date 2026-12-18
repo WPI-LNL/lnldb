@@ -224,12 +224,12 @@ Fix a Mistake
   encumbrance, the money goes back on the encumbrance, and a warning says so; see :doc:`encumbrances`.
 - **To change one detail** (a category, a project), open the entry from the `Ledger` and edit it. `Remove` on the
   entry's page takes one entry off its line; one that came from an encumbrance goes back on it, as with Undo.
+- **Many entries at once:** tick them in the `Ledger` and use the bar at the bottom.
 
 When a payment you undo, remove or link to another event had marked a bill paid, and what is left filed no longer
 covers the bill, the bill is marked unpaid again and the message says so. A bill marked paid by hand, saying how it was
 paid, is left alone. So is one with a closed event, or when you can't bill; then the message says the bill is no
 longer covered.
-- **Many entries at once:** tick them in the `Ledger` and use the bar at the bottom.
 
 A purchase that has a refund recorded against it can't be undone or removed until the refund is undone, since the refund
 points at it.

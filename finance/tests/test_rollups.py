@@ -27,6 +27,7 @@ their own permissions.
 """
 import datetime
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth.models import Group
 from django.core.management import call_command
@@ -34,6 +35,8 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
+from events.tests.generators import Event2019Factory
+from finance.calculators import event_prices
 from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, ProjectTag,
                             WorkdayTransaction, project_tag_costs)
 from finance.tests.util import fund
@@ -114,7 +117,7 @@ class FundingRequestRollupTest(TestCase):
 
     def test_listing_query_count_does_not_grow_with_rows(self):
         """
-        The whole point of the annotations: a flat cost per page.
+        What the annotations are for: a flat cost per page.
 
         Reading the same properties the funding list template reads, over
         three requests and then over nine, must cost the same.
@@ -219,6 +222,15 @@ class ProjectTagRollupTest(TestCase):
         self.assertEqual(small, len(ctx))
         # The spend aggregate, and one read of the tree's bounds.
         self.assertEqual(small, 2)
+
+
+class UnpricedEventTests(TestCase):
+    def test_an_event_that_cant_be_priced_is_logged(self):
+        """ $0 is also its share of what a multi-bill is paid, so a fault here must be somewhere to be found. """
+        event = Event2019Factory.create(event_name='Show')
+        with mock.patch('finance.activity.event_price', side_effect=KeyError('price')), \
+                self.assertLogs('finance.calculators', 'ERROR'):
+            self.assertEqual(event_prices([event.pk]), {event.pk: Decimal('0.00')})
 
 
 class GroupFixtureTest(TestCase):

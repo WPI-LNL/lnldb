@@ -50,7 +50,7 @@
                 <div>{{ page.content|safe }}</div>
                 <div class="mt-4">
                 {% if page.action_title and page.action_href %}
-                    <a href="{{ page.action_href }}" {% if page.new_window %}target="_blank"{% endif %} class="btn {% if page.action_color %}{{ page.action_color|lower|lnl_button_class }}{% else %}btn-primary{% endif %}">{{ page.action_title }}</a>
+                    <a href="{{ page.action_href }}" {% if page.new_window %}target="_blank" rel="noopener"{% endif %} class="btn {% if page.action_color %}{{ page.action_color|lower|lnl_button_class }}{% else %}btn-primary{% endif %}">{{ page.action_title }}</a>
                 {% endif %}
                     <a href="{{ next_href }}" class="btn btn-secondary">{{ page.next_btn|default_if_none:'Next' }}</a>
                 </div>

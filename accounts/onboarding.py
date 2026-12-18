@@ -1,7 +1,5 @@
-"""The new member's welcome page and profile wizard: their details, contact information and, if they ask for texts, a
-code sent to their phone to check the number. Home sends a new member here once (``events/views/indices.py``)."""
-from random import randint
-
+"""The new member's welcome page and profile wizard: their details, then their contact information. Home sends a new
+member here once (``events/views/indices.py``)."""
 from crispy_forms.bootstrap import AppendedText
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Div, Field, HTML, Layout, Row
@@ -10,19 +8,15 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.http import HttpResponseRedirect
 from django.shortcuts import render, reverse
-from django.utils import timezone
 from django.utils.safestring import mark_safe
 from formtools.wizard.views import SessionWizardView
 
-from emails.generators import generate_sms_email
 from helpers.mixins import LoginRequiredMixin
 
 from .ldap import get_student_id
-from .models import PhoneVerificationCode, carrier_choices
 
 
 def _section(title):
@@ -90,7 +84,7 @@ class OnboardingUserInfoForm(forms.ModelForm):
 
 
 class OnboardingContactInfoForm(forms.Form):
-    """Wizard step two: address, phone, and whether to get texts (which needs a carrier)."""
+    """Wizard step two: address and phone."""
     address = forms.CharField(max_length=128, required=False, widget=forms.TextInput(attrs={
         'placeholder': 'Street Address / Office #'
     }))
@@ -101,15 +95,11 @@ class OnboardingContactInfoForm(forms.Form):
     state = forms.CharField(max_length=32, required=False, widget=forms.TextInput(attrs={'placeholder': 'State'}))
     phone = forms.CharField(required=False, widget=forms.NumberInput(attrs={'placeholder': '10-digit phone number'}),
                             validators=[MinLengthValidator(10), MaxLengthValidator(10)])
-    sms = forms.ChoiceField(choices=((True, 'Yes, I consent to receiving text messages from LNL'),
-                                     (False, 'No, I do not wish to receive text messages from LNL at this time')),
-                            initial=True, required=False, widget=forms.RadioSelect)
-    carrier = forms.ChoiceField(choices=(('', 'Please select your carrier...'),) + carrier_choices[1:], required=False)
 
     def __init__(self, has_address, *args, **kwargs):
         super(OnboardingContactInfoForm, self).__init__(*args, **kwargs)
 
-        _hide_labels(self, 'address', 'line_2', 'city', 'state', 'sms')
+        _hide_labels(self, 'address', 'line_2', 'city', 'state')
         address = 'address'
         rest = ''
         if has_address:
@@ -124,63 +114,12 @@ class OnboardingContactInfoForm(forms.Form):
             Row(Div(Field('city', wrapper_class=rest), css_class='col-sm-6'),
                 Div(Field('state', wrapper_class=rest), css_class='col-sm-6')),
             'phone',
-            HTML('<label class="form-label">Consent to receive text messages from LNL</label>'
-                 '<p>LNL may periodically send you SMS text messages containing information about your business with '
-                 'us. This method of communication will never be used for marketing purposes and you may opt out at '
-                 'any time.</p>'),
-            'sms',
-            'carrier',
             HTML('<p class="text-body-secondary small pt-2">By clicking next you agree to our '
                  '<a href="https://lnl.wpi.edu/legal/privacy/" target="_blank">Privacy Policy</a></p>'),
         )
 
     def save(self):
         pass
-
-    def clean_carrier(self):
-        sms = self.cleaned_data.get('sms')
-        carrier = self.cleaned_data.get('carrier')
-        if sms == 'True' and not carrier:
-            raise ValidationError('Please select your cellular carrier')
-        return carrier
-
-    def clean_phone(self):
-        phone = self.cleaned_data.get('phone')
-        sms = self.cleaned_data.get('sms')
-        if sms == 'True' and phone in [None, '']:
-            raise ValidationError('To receive SMS text messages from LNL you must provide your phone number')
-        return phone
-
-
-class SMSVerificationForm(forms.Form):
-    """Wizard step three, only if they asked for texts: the code texted to them, valid for 30 minutes."""
-    code = forms.CharField(label='', widget=forms.NumberInput,
-                           validators=[MinLengthValidator(6), MaxLengthValidator(6)])
-
-    def __init__(self, user, *args, **kwargs):
-        super(SMSVerificationForm, self).__init__(*args, **kwargs)
-        self.user = user
-        self.helper = _helper(
-            _section('SMS Verification'),
-            HTML('<p>A verification code was just sent to your phone. Check your messages and enter the 6-digit code '
-                 'below.</p>'),
-            'code',
-            HTML('<div class="alert alert-secondary small">Didn\'t get your code? It may take a few minutes, so be '
-                 'patient. If after a few minutes you still haven\'t received your code, make sure you\'ve entered '
-                 'your phone number correctly then try again.</div>'),
-        )
-
-    def clean_code(self):
-        code = PhoneVerificationCode.objects.get(user=self.user)
-        if int(self.cleaned_data.get('code')) != code.code:
-            raise ValidationError('Invalid code')
-        if code.timestamp < timezone.now() - timezone.timedelta(minutes=30):
-            raise ValidationError('This code has expired. Please go back and try again.')
-        return self.cleaned_data.get('code')
-
-    def save(self):
-        code = PhoneVerificationCode.objects.get(user=self.user)
-        code.delete()
 
 
 # --- The pages ----------------------------------------------------------------------------------------------------
@@ -206,8 +145,7 @@ def new_member_welcome(request):
 
 
 class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
-    """The new member wizard: their details, contact information and, if they ask for texts, a code sent to their
-    phone to check the number."""
+    """The new member wizard: their details, then their contact information."""
     template_name = 'onboarding.html'
     form_list = [OnboardingUserInfoForm, OnboardingContactInfoForm]
 
@@ -230,54 +168,7 @@ class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
             return {'has_address': True}
         elif step == '1':
             return {'has_address': False}
-        if step == '2':
-            return {'user': self.request.user}
         return {}
-
-    def process_step(self, form):
-        if self.steps.current == '1':
-            # The contact step.
-            sms_enabled = form.cleaned_data['sms']
-            self.request.user.phone = form.cleaned_data['phone']
-
-            # No phone number, no texts.
-            if form.cleaned_data['phone'] in [None, '']:
-                sms_enabled = 'False'
-            if sms_enabled == 'True':
-                self.request.user.carrier = form.cleaned_data['carrier']
-            else:
-                self.request.user.carrier = ''
-            self.request.user.save()
-
-            # Add the code step if they want texts, or take it out if they changed their mind.
-            end = len(self.form_list)
-            exists = False
-            for i in range(end):
-                if self.form_list[str(i)] == SMSVerificationForm:
-                    exists = True
-                    if sms_enabled == 'False':
-                        del self.form_list[str(i)]
-            if sms_enabled == 'True':
-                if not exists:
-                    self.form_list[str(end)] = SMSVerificationForm
-
-                # Text them a six-digit code, replacing any earlier one.
-                code = randint(100000, 999999)
-                message = {
-                    "user": self.request.user,
-                    "message": str(code) + "\nUse this code for LNL verification"
-                }
-                email = generate_sms_email(message)
-                email.send()
-                existing_code = PhoneVerificationCode.objects.filter(user=self.request.user).first()
-                if existing_code:
-                    existing_code.delete()
-                PhoneVerificationCode.objects.create(user=self.request.user, code=code)
-
-                # No texts until the code is confirmed: the carrier is cleared now and set again by the code step.
-                self.request.user.carrier = ''
-                self.request.user.save()
-        return self.get_form_step_data(form)
 
     def done(self, form_list, **kwargs):
         form_data = [form.cleaned_data for form in form_list]
@@ -295,9 +186,8 @@ class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
                 line_2 = contact_info['city'] + contact_info['state']
             address = '\n'.join([line_1, line_2]).strip('\n')
             self.request.user.addr = address
-        if contact_info['sms'] == 'True' and contact_info['phone']:
-            self.request.user.carrier = contact_info['carrier']
+        self.request.user.phone = contact_info['phone']
         self.request.user.onboarded = True
         self.request.user.save()
-        messages.success(self.request, 'Success! Your profile has been updated.')
+        messages.success(self.request, 'Profile saved.')
         return HttpResponseRedirect(reverse('home'))

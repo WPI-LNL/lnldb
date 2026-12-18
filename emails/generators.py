@@ -1,5 +1,5 @@
 """Building and sending the site's emails: one generator class per kind of email, templates in
-``site_tmpl/emails/``. Meeting notices, transfers, self-service requests and texts have functions of their own."""
+``site_tmpl/emails/``. Meeting notices, transfers and self-service requests have functions of their own."""
 import datetime
 import re
 
@@ -20,32 +20,8 @@ def render_text(template, context):
     return re.sub(r'\n[ \t]*(\n[ \t]*)+\n', '\n\n', render_to_string(template, context)).strip() + '\n'
 
 
-def generate_sms_email(data):
-    """
-    Generate a plain SMS text message for delivery via email
-
-    :param data: A dictionary - {'message': <str>, 'user': <User>}
-    :returns: A basic (non-HTML) email object
-    """
-    body = data["message"]
-    user = data["user"]
-
-    if user.carrier is None or user.carrier == "" or user.phone is None:
-        return None
-
-    to_email = ''.join(e for e in user.phone if e.isalnum()) + "@" + user.carrier
-
-    email = BasicEmailGenerator(to_emails=to_email, body=body)
-    return email
-
-
 def generate_notice_email(notice):
-    """
-    Generate a meeting notice email
-
-    :param notice: A MeetingNoticeMail object
-    :returns: An email object
-    """
+    """The email for a meeting notice (a ``MeetingAnnounce``)."""
     subject = notice.subject
     from_email = settings.DEFAULT_FROM_ADDR
     reply_to_email = settings.EMAIL_TARGET_S
@@ -63,12 +39,7 @@ def generate_notice_email(notice):
 
 
 def generate_notice_cc_email(notice):
-    """
-    Generate a meeting notice email
-
-    :param notice: A MeetingNoticeMail object
-    :returns: An email object
-    """
+    """The email with a crew chief meeting's crew list (a ``CCNoticeSend``)."""
     subject = notice.subject
     from_email = settings.DEFAULT_FROM_ADDR
     to_email = notice.email_to.email
@@ -85,13 +56,8 @@ def generate_notice_cc_email(notice):
 
 
 def generate_transfer_email(orgtransfer):
-    """
-    Generate an organization transfer email notification
-
-    :param orgtransfer: An OrganizationTransfer object
-    :returns: An email object
-    """
-    subject = "LNL Organization Control Transfer for %s" % orgtransfer.org.name
+    """The email with the link that completes a client's handover (an ``OrganizationTransfer``)."""
+    subject = "Client handover: %s" % orgtransfer.org.name
     from_email = settings.DEFAULT_FROM_ADDR
     to_emails = [orgtransfer.old_user_in_charge.email, orgtransfer.org.exec_email]
     to_emails = [e for e in to_emails if e is not None]
@@ -148,13 +114,8 @@ def generate_event_start_end_emails():
 
 
 def generate_selfservice_notice_email(context):
-    """
-    Generate an email notification when a new client submits a self-service request
-
-    :param context: Self-service form data
-    :returns: An email object
-    """
-    subject = "Self Service Form Submission"
+    """The email telling LNL that someone asked for a new client, from the form's data."""
+    subject = "Client request"
     from_email = settings.DEFAULT_FROM_ADDR
     to_email = [settings.EMAIL_TARGET_W, settings.EMAIL_TARGET_VP]
     context = dict(context, subject=subject)
@@ -415,23 +376,3 @@ class GenericEmailGenerator(DefaultLNLEmailGenerator):
             body=body,
             attachments=attachments
         )
-
-
-class BasicEmailGenerator(object):
-    """ Non-HTML email with no LNL branding or formatting. Uses no-reply address by default. """
-    def __init__(self, to_emails=settings.DEFAULT_TO_ADDR, from_email=settings.EMAIL_FROM_NOREPLY, reply_to=None,
-                 bcc=None, context=None, template_basename="emails/email_basic", body=None):
-        if isinstance(to_emails, str):
-            to_emails = [to_emails]
-        if context is None:
-            context = {}
-        if body:
-            context['body'] = body
-
-        template_txt = "%s.txt" % template_basename
-        content_txt = render_text(template_txt, context)
-        subject = ""
-        self.email = EmailMultiAlternatives(subject, content_txt, from_email, to_emails, bcc=bcc, reply_to=reply_to)
-
-    def send(self):
-        self.email.send()

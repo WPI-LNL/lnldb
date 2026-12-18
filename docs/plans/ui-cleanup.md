@@ -1,6 +1,6 @@
 # LNLDB UI cleanup: one look across the whole app, based on finance
 
-Branch: `claudes-plan` (from `django-5.2`, which already holds `finance`, `bootstrap-update`, `ui-overhaul` and `remove-workshops`). Mode: Operate (public pages: Read). Brief agreed 2026-12-09. Status: **done**, commits 8cad6e4, ce539bf, 2e31b1e, a04c649, 0a0eece, f15682a and the phase 7 commit.
+Branch: `claudes-plan` (from `django-5.2`, which already holds `finance`, `bootstrap-update`, `ui-overhaul` and `remove-workshops`). Mode: Operate (public pages: Read). Brief agreed 2026-12-09. Status: **done**, commits 8cad6e4, ce539bf, 2e31b1e, a04c649, 0a0eece, f15682a and 0e4ef4e.
 
 ## What was asked
 Clean up the UI and UX of the whole app so every part looks and works the same: fonts, spacing, colours, and the higher-level patterns. A cleanup, not an overhaul: the layout and navigation from parts 1 and 2 of the overhaul stay. The user likes finance's look, so finance is the base: everything else moves towards it, without copying it wholesale.

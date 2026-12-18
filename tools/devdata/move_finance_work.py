@@ -29,6 +29,7 @@ Run it from the lnldb folder (finance branch, migrated on both files):
     python <lnldb>/tools/devdata/move_finance_work.py runtime/lnldb.db \
         runtime/prod-copy.db --user treasurer
 """
+import atexit
 import argparse
 import json
 import os
@@ -76,10 +77,12 @@ User = get_user_model()
 moved_models = [m for m in apps.get_app_config('finance').get_models()
                 if m._meta.label_lower not in NOT_MOVED]
 export = os.path.join(tempfile.gettempdir(), 'finance-work.json')
+# It holds real ledger rows, so it goes however the script ends
+atexit.register(lambda: os.path.exists(export) and os.remove(export))
 env = dict(os.environ, DATABASE_URL='sqlite:///' + source, PYTHONUTF8='1')
 labels = [m._meta.label for m in moved_models]
 subprocess.run([sys.executable, 'manage.py', 'dumpdata', '-o', export, *labels], check=True, env=env,
-               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+               stdout=subprocess.DEVNULL)
 with open(export, encoding='utf-8') as handle:
     rows = json.load(handle)
 source_counts = Counter(row['model'] for row in rows)
@@ -177,6 +180,5 @@ for local_id, copy_id in event_map.items():
     if local_name != copy_name:
         renamed += 1
         print('Event renamed since import: "%s" is now "%s".' % (local_name, copy_name))
-os.remove(export)
 print('Moved %d rows of %d models; %d events relinked, %d renamed; %d count mismatches.'
       % (len(rows), len(source_counts), len(event_map), renamed, bad))

@@ -2,12 +2,13 @@
 Secretary's dashboard, Preferences, officer photos, and login."""
 from datetime import timedelta
 import csv
+import logging
 import math
 
 from crispy_forms.helper import FormHelper
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import get_user_model
+from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.models import Group
@@ -19,6 +20,7 @@ from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import generic
 from django_saml2_auth.views import signin as saml_login
 
@@ -28,6 +30,7 @@ from events import office_hours, reports
 from events.crew import chiefs_of
 from events.models import Category, Event2019, Hours, events_with_projection
 from events.states import State
+from events.visibility import visible_to
 from meetings import terms as meeting_terms
 from helpers import mixins, challenges
 from projection.models import PITLevel, PitInstance
@@ -35,6 +38,8 @@ from slack.api import lookup_user, user_profile, check_presence, user_add, user_
 
 from . import forms
 from .models import Officer, ProfilePhoto, Radio, UserPreferences, mdc_key
+
+logger = logging.getLogger(__name__)
 
 
 class UserAddView(mixins.SetFormMsgMixin, mixins.HasPermMixin, generic.CreateView):
@@ -81,8 +86,14 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
                     context={'new_member': self.object, 'meetings': meeting_terms.public_meetings()},
                     template_basename='emails/email_welcome'
                 )
-                email.send()
-                messages.success(self.request, "Welcome email sent")
+                try:
+                    email.send()
+                except OSError:
+                    logger.exception("The welcome email could not be sent")
+                    messages.warning(self.request, "The membership is saved, but the welcome email couldn't be sent. Send %s "
+                                                   "a welcome yourself." % self.object.email)
+                else:
+                    messages.success(self.request, "Welcome email sent.")
 
             exec_group = Group.objects.get(name="Officer")
             if exec_group not in newgroups:
@@ -106,7 +117,7 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
             # Not done: putting new active members in the active Slack channel (and taking others out) waits for the Slack
             # integration, a long-term project (docs/plans/deploy.md).
 
-        messages.success(self.request, "Account Info Saved!", extra_tags='success')
+        messages.success(self.request, "Profile saved.", extra_tags='success')
         return super(UserUpdateView, self).form_valid(form)
 
     def get_success_url(self):
@@ -134,9 +145,17 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
     def get_context_data(self, **kwargs):
         context = super(UserDetailView, self).get_context_data(**kwargs)
         context['u'] = u = self.object
-        context['hours'] = u.hours.filter(hours__isnull=False).select_related('event', 'service', 'category')
+        hours = u.hours.filter(hours__isnull=False).select_related('event', 'service', 'category')
+        chiefed = chiefs_of(u).select_related('event').order_by('-event__datetime_start')
+        chiefed_2012 = u.crewchiefx.all()
+        # The totals count everything, but only someone's own page names the events hidden from whoever is looking
         context['hour_total'] = u.hours.aggregate(hours=Sum('hours'))
-        context['ccs'] = chiefs_of(u).select_related('event').order_by('-event__datetime_start')
+        context['chiefed_count'] = chiefed.count() + chiefed_2012.count()
+        if self.request.user != u:
+            hours = visible_to(self.request.user, hours, path='event__')
+            chiefed = visible_to(self.request.user, chiefed, path='event__')
+            chiefed_2012 = visible_to(self.request.user, chiefed_2012)
+        context.update(hours=hours, ccs=chiefed, ccs_2012=chiefed_2012)
         context['meetings'] = u.meeting_set.select_related('meeting_type').order_by('-datetime')
         context['trainings'] = u.trainings.select_related(
             'person', 'revoked_by', 'training__training_type', 'training__trainer').order_by(
@@ -269,7 +288,7 @@ class MeDirectView(mixins.LoginRequiredMixin, generic.RedirectView):
 def smart_login(request):
     """
     Intelligent signin handler. Presents the `Sign in with Microsoft` option if enabled. If already logged in,
-    redirects to the requested page (can be used to check for an active session). Also checks for the `Prefer SAML`
+    redirects to the requested page if it is on this site, else Home (can be used to check for an active session). Also checks for the `Prefer SAML`
     cookie and automatically attempts to log in via Microsoft SSO if present. Falls back on Django's native login form
     otherwise.
     """
@@ -277,6 +296,9 @@ def smart_login(request):
     use_saml = request.GET.get('force_saml', None)
 
     next_url = request.GET.get('next', reverse('home'))
+    if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()},
+                                           require_https=request.is_secure()):
+        next_url = reverse('home')
     if request.user.is_authenticated:
         return HttpResponseRedirect(next_url)
     if settings.SAML2_ENABLED and use_saml == "true":
@@ -295,7 +317,7 @@ def mdc(request):
     context = {}
     users_with_mdc = _with_mdc().order_by('last_name', 'first_name', 'mdc')
     members_without_mdc = get_user_model().objects.exclude(mdc__isnull=False) \
-        .filter(groups__name__in=['Officer', 'Active', 'Away'])
+        .filter(groups__name__in=['Officer', 'Active', 'Away']).distinct()
 
     context['users'] = users_with_mdc
     context['radios'] = Radio.objects.all()
@@ -535,6 +557,8 @@ class PasswordSetView(mixins.SetFormMsgMixin, generic.FormView):
 
     def form_valid(self, form):
         form.save()
+        if self.user == self.request.user:
+            update_session_auth_hash(self.request, self.user)  # or their own new password would sign them out
         return super(PasswordSetView, self).form_valid(form)
 
     def get_success_url(self):
@@ -606,10 +630,10 @@ def officer_photos(request, pk=None):
 
     if request.method == "POST":
         form = forms.OfficerPhotoForm(request.POST, request.FILES, instance=img)
-        if request.POST['save'] == "Remove":
+        if request.POST.get('save') == "Remove":
             if img is not None:
                 img.delete()
-                messages.success(request, "Your profile photo was removed successfully!", extra_tags='success')
+                messages.success(request, "Profile photo removed.", extra_tags='success')
             return HttpResponseRedirect(reverse("accounts:detail", args=[officer.pk]))
         if form.is_valid():
             form.instance.officer = officer
@@ -618,46 +642,10 @@ def officer_photos(request, pk=None):
             if officer_info:
                 officer_info.img = photo
                 officer_info.save()
-            messages.success(request, "Your profile photo was updated successfully!", extra_tags='success')
+            messages.success(request, "Profile photo saved.", extra_tags='success')
             return HttpResponseRedirect(reverse("accounts:detail", args=[officer.pk]))
         else:
             context['form'] = form
     else:
         context['form'] = form
     return render(request, 'form_crispy.html', context)
-
-
-@login_required
-def application_scope_request(request):
-    """
-    Prompt the user to allow applications connected to the LNLDB to interact with one another. Redirects to the
-    application's callback uri.
-    """
-
-    context = {}
-    app_parameters = request.session
-    try:
-        context['app'] = app_parameters['app']
-        context['resource'] = app_parameters['resource']
-        context['icon'] = app_parameters['icon']
-        context['scopes'] = app_parameters['scopes']
-        context['callback_uri'] = app_parameters['callback_uri']
-        inverted = app_parameters['inverted']
-    except KeyError:
-        return HttpResponseRedirect(reverse("home"))
-
-    del request.session['app']
-    del request.session['resource']
-    del request.session['icon']
-    del request.session['scopes']
-    del request.session['callback_uri']
-    del request.session['inverted']
-
-    invert = False
-    prefs, created = UserPreferences.objects.get_or_create(user=request.user)
-    if inverted:
-        invert = True
-    elif inverted is None:
-        invert = prefs.theme == "dark"
-    context['inverted'] = invert
-    return render(request, 'scope_request.html', context)

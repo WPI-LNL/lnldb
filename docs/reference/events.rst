@@ -122,7 +122,7 @@ An event's life
    it hidden. Confirming can change the times and clients and lists the services, with a link to their own page. It
    warns about the client's unpaid bills and delinquent clients, and emails the VP list. It never adds the contact to the client; if the client changed, it asks afterwards.
    Declining can email the reason to the contact.
-3. **Crewed.** Positions are filled, members sign up, and crew check in and out on the day. See "Crew" below.
+3. **Crewed.** Crew rows are filled, members sign up, and crew check in and out on the day. See "Crew" below.
 4. **Reported.** Each crew chief writes a report. See "Reports" below.
 5. **Happened.** A scheduled job sets this once the end has passed (``events/jobs.py``).
 6. **Reviewed for billing** (``steps.review``): the clients and client to bill are confirmed. Anyone still
@@ -412,7 +412,7 @@ estimates, quotes and bills (``EventKind.quote_terms``, in the admin); the Renta
 renter answers for lost or damaged gear (migration 0088). Copying a pull
 list keeps prices only onto a kind priced item by item, and works out how many weeks or days again from the new dates.
 
-**Prices freeze** (``events/pricing.py``) when a quote is sent, or else when the event is billed, alone or on a multi-bill.
+**Prices freeze** (``events/pricing.py``) when a quote is made, or else when the event is billed, alone or on a multi-bill.
 Each service, extra, fee and discount keeps its price or percentage on its own row, and the rental fee's percentage goes on
 the event, so a price list can change without touching it. A gear line's price is typed, so it needs no freezing, but a
 priced line with no ``periods`` gets the number worked out from the dates, so moving them later doesn't change what was
@@ -422,7 +422,7 @@ of every frozen price, with a reason. ``manage.py price_drift`` lists the billed
 before prices were frozen.
 
 **A price that can't be worked out says so.** A fee or discount with no percentage on the event's price list, or an event
-with no price list, shows an error on the Billing tab (``pricing.problems``). Sending a quote or reviewing the event then
+with no price list, shows an error on the Billing tab (``pricing.problems``). Making a quote or reviewing the event then
 needs a reason.
 
 Quotes and estimates
@@ -569,7 +569,8 @@ admin. Code reads a kind's boxes, never its name:
      - What a new event, and the bulk film form, start with
 
 Where the site needs a particular kind it asks for the one with that ``purpose`` (new events, the bulk film form,
-events LNL isn't doing, tests). The admin's event list can filter for events that look like another kind by name, and
+events LNL isn't doing, tests). Giving a purpose to a kind in the admin takes it from the one that had it, and it can't
+be cleared, so there is always one. The admin's event list can filter for events that look like another kind by name, and
 change the kind of the ones ticked.
 
 ``CalendarNote`` holds things that belong on calendars but aren't events, such as WPI academic days: a title, a first
@@ -666,8 +667,8 @@ Pages
    * - ``/db/events/crewchief/<id>/``, ``/db/events/crew/...``, ``/my/calls/``
      - The crew, signing up, checking in and out, and where a person is expected
      - ``views/crew.py``
-   * - ``/db/events/send/...``, ``/db/events/document/<id>/``, ``/db/events/reprice/<id>/``
-     - Sending quotes and estimates, reading one, recording an answer, and repricing
+   * - ``/db/events/make/...``, ``/db/events/document/<id>/``, ``/db/events/reprice/<id>/``
+     - Making quotes and estimates, reading one, recording an answer, and repricing
      - ``views/documents.py``
    * - ``/db/events/programs/``, ``/db/events/groups/``
      - Programs and groups
@@ -807,14 +808,12 @@ stages to choose. Where there is more than one to choose, the *Meetings* chip ha
 (``cal.meeting_boxes``): a box ``meeting-<id>`` per type with a public name, then ``meeting-other``, all on at first; the
 feed marks each meeting's ``meetingType`` and the script hides those unticked. An old ``?show=`` with ``meeting`` and no
 types ticks them all. The public calendar has the meetings of types with ``public_calendar`` ticked, from today on, linking
-nowhere. Office hours
-are off at first everywhere. The calendar script asks a feed for
-a month at a time with every kind the reader may see, keeps it, and does the showing and hiding itself, so every change is
+nowhere. Office hours are off at first everywhere. The calendar script asks a feed for a month at a time with every kind the reader may see, keeps it, and does the showing and hiding itself, so every change is
 drawn at once; the months either side are asked for ahead. It
 keeps the reader's place: a change to what shows keeps the week at the top where it was, another view opens on the day in
 sight (today if it is there), *Week* keeps its hour, and ``?date=`` is that day, so a reload comes back to it. For that
-the feed sends both sides of the partition, an event and its parts marked ``projection`` (``only`` for nothing but
-projection, ``also`` beside other services, as ``models.projection_filter`` divides them), says each one's ``stage``
+the feed sends both sides of the partition, a film and its parts marked ``projection`` (the Projection side of
+``models.projection_filter``), says each one's ``stage``
 (``cal.stage_of``), and on the members' calendar marks ``needsChief`` the ones that need a crew chief. A break or any
 academic date of more than a day is drawn as a shade over its days rather than an entry, a note's name a link to it. The
 ticks are remembered in the browser for each calendar (``localStorage``); an address with ``?show=`` wins. The public
@@ -829,14 +828,13 @@ Old code still here
 
 - The django-watson registrations in ``apps.py``. Nothing searches through it; site search is ``data/search.py``.
 - The 2012 ``Event`` and its pages (``flow.assigncrew``, ``flow.rmcrew``, ``InternalEventForm``, ``my.hours_mk``). Every 2012
-  event is closed, so they only matter to one somebody reopens.
+  event is closed, so they matter only when somebody opens an old event.
 
 Known oddities
 --------------
 
 - Rentals are not in the price of an event on the old discount system, so an SGA-funded one pays only for its
   one-offs.
-- No template uses the ``@123`` link filters (``at_event_linking``).
 
 Models
 ------

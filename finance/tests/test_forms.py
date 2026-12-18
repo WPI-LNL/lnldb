@@ -46,7 +46,7 @@ class FundSourceChoiceTests(TestCase):
                           'SGA Mandatory Transfer'])
 
     def test_retiring_a_row_removes_it_from_the_form(self):
-        """ The whole point of the table: no deploy needed to change the list. """
+        """ Why it is a table: changing the list needs no deploy. """
         FundSource.objects.filter(slug='legacy').update(is_active=False)
         form = ReconcileForm(parent_transaction=bank(op='OT-RETIRE'), prefix='t')
         labels = [str(label) for value, label in form.fields['fund_source'].choices if value]
@@ -698,7 +698,7 @@ class EventLinkedExpenseTests(TestCase):
 
     def setUp(self):
         self.event = Event2019Factory.create(event_name='Pan Asian Semi Formal')
-        self.txn = bank(op='Supplier Invoice: 26050479-SINV', amount='-2105.00',
+        self.txn = bank(op='Supplier Invoice: 26000006-SINV', amount='-2105.00',
                         line_memo='Equipment rental for Pan Asian')
 
     def _form(self, **overrides):
@@ -992,7 +992,7 @@ class HouseFormatMemoTests(TestCase):
         payload = self._payload('Crew pizza, food, (A.27.16)', op='OT-HF4')
         self.assertEqual(payload['fr_line_target'].value, line.pk)
 
-    def test_a_line_named_for_the_hint_beats_one_merely_awarded_for_it(self):
+    def test_a_line_named_for_the_hint_beats_one_only_awarded_for_it(self):
         """
         Two lines could answer "consumables": the one called that, and one
         called something else that was awarded the Consumables category. The
@@ -1206,7 +1206,7 @@ class MemoRequestBeatsWorkdayTests(TestCase):
         self.assertEqual(payload['fr_line_target'].value, self.ten_foot.pk)
         self.assertEqual(payload['fr_line_target'].source, MEMO)
         self.assertEqual(payload['fr_line_target'].confidence, MEDIUM)
-        self.assertIn('check it', payload['fr_line_target'].reason)
+        self.assertIn('Check it', payload['fr_line_target'].reason)
         payload = self._payload('5 foot square truss sticks, Truss, F.26.105', 'OT-MR5')
         self.assertEqual(payload['fr_line_target'].value, self.five_foot.pk)
 
@@ -1368,7 +1368,7 @@ class InternalServiceDeliveryPayeeTests(TestCase):
 
     def _isd(self, memo='Lens and Lights services for MOTQ: The Lorax FW25'):
         return WorkdayTransaction.objects.create(
-            operational_transaction='Internal Service Delivery: 25090179-ISD',
+            operational_transaction='Internal Service Delivery: 25000001-ISD',
             accounting_date=datetime.date(2025, 9, 15), net_amount=Decimal('886.45'),
             memo=memo, worktags_json={'journal_line_memo': memo})
 
@@ -1386,8 +1386,8 @@ class InternalServiceDeliveryPayeeTests(TestCase):
         txn = WorkdayTransaction.objects.create(
             operational_transaction='Expense Report: 25085678-EXP',
             accounting_date=datetime.date(2025, 9, 15), net_amount=Decimal('-36.71'),
-            employee='Dillan Agarwalla', memo='Mic stand parts')
-        self.assertEqual(txn.payee, 'Dillan Agarwalla')
+            employee='Sam Okafor', memo='Mic stand parts')
+        self.assertEqual(txn.payee, 'Sam Okafor')
 
     def test_a_journal_entry_says_so(self):
         txn = WorkdayTransaction.objects.create(
@@ -1509,6 +1509,17 @@ class SeededChartOfAccountsTests(TestCase):
                                  "%s would fill the form in from a name or a memo" % rule)
 
 
+class WholeWordRuleTests(TestCase):
+    """ A rule that "Contains the whole word" matches the word and its plural, and no longer word that starts with it. """
+
+    def test_the_word_and_its_plural(self):
+        for pattern, memo, found in (('cab', 'Cab to the venue', True), ('cab', 'Two cabs', True), ('cab', 'XLR cable', False),
+                                     ('gel', 'Angela', False), ('lens', 'New lenses', True), ('box', 'Boxes', True),
+                                     ('1/4"', 'Stereo 1/4" cable', True), ('gaff tape', 'black gaff tape, 2 rolls', True)):
+            rule = SuggestionRule(match_field='memo', match_mode=SuggestionRule.WORD, pattern=pattern)
+            self.assertEqual(rule.matches(WorkdayTransaction(memo=memo)), found, (pattern, memo))
+
+
 class WorkdayFundCodeTests(TestCase):
     """
     Which Workday Fund code means which LNL bucket used to be an ``if '810' in
@@ -1535,6 +1546,11 @@ class WorkdayFundCodeTests(TestCase):
         self.assertIsNone(fund_source_for_workday_fund('999-FD Something'))
         self.assertIsNone(fund_source_for_workday_fund(''))
 
+    def test_a_code_inside_a_longer_number_is_another_fund(self):
+        self.assertIsNone(fund_source_for_workday_fund('9220 Other'))
+        self.assertIsNone(fund_source_for_workday_fund('2201-FD Gift'))
+        self.assertEqual(fund_source_for_workday_fund('220'), fund('legacy'))
+
     def test_a_treasurer_can_repoint_a_code_without_a_deploy(self):
         FundSource.objects.filter(slug='legacy').update(workday_fund_codes='')
         FundSource.objects.filter(slug='sga_budget').update(workday_fund_codes='220')
@@ -1549,7 +1565,7 @@ class WorkdayFundCodeTests(TestCase):
 class AutofillFromExportTests(TestCase):
     """
     Reconciling should be confirming, not typing. Everything the export already
-    states is selected when the form is built; everything we merely inferred is
+    states is selected when the form is built; everything we only inferred is
     left as a chip.
     """
 
@@ -1768,7 +1784,7 @@ class UnmappedCategoryReportTests(TestCase):
         txn = self._txn('OT-FALLBACK', 'Newly Invented Category')
         self.assertEqual(unmapped_spend_categories([txn]), [])
 
-    def test_a_genuinely_unknown_line_is_reported_with_a_count(self):
+    def test_an_unknown_line_is_reported_with_a_count(self):
         rows = [self._txn('OT-N%s' % i, 'Drone Insurance', ledger='88888:New Account')
                 for i in range(3)]
         self.assertEqual(unmapped_spend_categories(rows), [('Drone Insurance', 3)])

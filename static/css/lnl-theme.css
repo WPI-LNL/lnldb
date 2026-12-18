@@ -818,6 +818,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-film-showing-poster { width: 100%; max-width: 220px; height: auto; aspect-ratio: 11 / 17; object-fit: cover; border-radius: var(--bs-border-radius); border: 1px solid var(--bs-border-color); }
 .lnl-film-showing-thumb-cell { width: 56px; }
 .lnl-film-showing-thumb { display: block; width: 40px; height: auto; aspect-ratio: 11 / 17; object-fit: cover; border-radius: 2px; }
+@media screen and (max-width: 767.98px) { .lnl-stack-table .lnl-film-showing-thumb-cell:empty { display: none; } }  /* a label with no poster beside it */
 .lnl-film-showing-title { font-size: var(--lnl-fs-section); margin-bottom: 0.5rem; }
 /* A film with no poster on the films page: its title on a plain card the poster's shape, so it lines up with them. */
 .lnl-film-showing-titlecard { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 220px; aspect-ratio: 11 / 17; padding: 1rem; text-align: center; font-size: var(--lnl-fs-section); font-weight: 600; color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); overflow: hidden; }

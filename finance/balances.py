@@ -53,9 +53,8 @@ from django.db.models import Q
 from django.utils import timezone
 
 from finance.models import (ZERO, BalanceCheckpoint, FiscalYearClose, FundBehaviour, local_day, started_between,
-                            FundSource, FundTransfer, ParsedTransaction, PartitionCode,
-                            TransactionStatus, WorkdayTransaction, account_own_funds,
-                            books_start_date, fiscal_year_bounds, fiscal_year_for, money,
+                            FundSource, FundTransfer, ParsedTransaction, PartitionCode, TransactionStatus,
+                            WorkdayTransaction, account_own_funds, books_start_date, fiscal_year_bounds, money,
                             org_code_matches, partition_codes, worktag_value)
 from events.states import OFF
 
@@ -998,6 +997,8 @@ def snapshot(year):
             'unfiled': str(account.unfiled_closing),
             'funds': {row.name: _text(row.closing) for row in account.rows},
             'opening_funds': {row.name: _text(row.opening) for row in account.rows},
+            # Which fund each name was, so one renamed since is still found (drift)
+            'slugs': {row.name: row.fund.slug for row in account.rows if row.fund is not None},
         }
     return out
 
@@ -1019,8 +1020,11 @@ def drift(close, year):
         pairs = [('Opening cash', before.get('opening_cash'), after.get('opening_cash')),
                  ('Cash', before.get('cash'), after.get('cash')),
                  ('Unsettled', before.get('unfiled'), after.get('unfiled'))]
+        called_now = {slug: name for name, slug in after.get('slugs', {}).items()}
+        was = before.get('slugs', {})  # not in a year closed before these were kept, which goes by name
         for key, suffix in (('opening_funds', ' at the start'), ('funds', '')):
-            old_funds, new_funds = before.get(key, {}), after.get(key, {})
+            old_funds = {called_now.get(was.get(name), name): value for name, value in before.get(key, {}).items()}
+            new_funds = after.get(key, {})
             pairs += [(name + suffix, old_funds.get(name), new_funds.get(name))
                       for name in sorted(set(old_funds) | set(new_funds))]
         for what, old, new in pairs:
@@ -1073,9 +1077,3 @@ def closed_years():
     """ ``{fiscal year: FiscalYearClose}`` for every year closed so far. """
     return {close.fiscal_year: close
             for close in FiscalYearClose.objects.select_related('closed_by')}
-
-
-def fiscal_year_of_books_start():
-    """ The fiscal year the books start in, or ``None`` with nothing imported. """
-    start = books_start_date()
-    return fiscal_year_for(start) if start else None

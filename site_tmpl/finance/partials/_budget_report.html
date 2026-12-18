@@ -49,7 +49,7 @@
                         {% if item.line.category %}<span class="text-body-secondary">({{ item.line.category.name }})</span>{% endif %}
                     </span>
                     {% if can_view_receipts %}
-                        <a href="?{{ budget_query }}&amp;format=pdf&amp;line={{ item.line.pk }}" class="btn btn-outline-secondary d-print-none" target="_blank">
+                        <a href="?{{ budget_query }}&amp;format=pdf&amp;line={{ item.line.pk }}" class="btn btn-outline-secondary d-print-none" target="_blank" rel="noopener">
                             <span class="bi bi-file-earmark"></span> PDF for SGA
                         </a>
                     {% endif %}

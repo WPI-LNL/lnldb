@@ -140,7 +140,7 @@
                         </table>
                     </div>
                 {% else %}
-                    <div class="lnl-empty-state"><span class="bi bi-inbox"></span>No event is waiting to be billed on its own.</div>
+                    <div class="lnl-empty-state"><span class="bi bi-inbox"></span>Nothing waiting.</div>
                 {% endif %}
             </div>
 
@@ -170,7 +170,7 @@
                                     <td></td>
                                     <td class="text-end">
                                         <a href="{% url 'finance:multibill-new' %}?{% for item in group.items %}events={{ item.event.pk }}{% if not forloop.last %}&amp;{% endif %}{% endfor %}"
-                                           class="btn btn-primary">Make a multi-bill of these</a>
+                                           class="btn btn-primary">Multi-bill these</a>
                                     </td>
                                 </tr>
                                 {% projection_rows group.items as films %}
@@ -197,13 +197,13 @@
                         </table>
                     </div>
                 {% else %}
-                    <div class="lnl-empty-state"><span class="bi bi-inbox"></span>No event marked to be billed in bulk is waiting.</div>
+                    <div class="lnl-empty-state"><span class="bi bi-inbox"></span>Nothing waiting.</div>
                 {% endif %}
             </div>
 
             {% if ready.alone or ready.bulk %}
                 <div class="text-end d-print-none mb-4">
-                    <button type="submit" class="btn btn-primary">Make a multi-bill of the ticked events</button>
+                    <button type="submit" class="btn btn-primary">Multi-bill ticked events</button>
                 </div>
             {% endif %}
         </form>
@@ -258,7 +258,7 @@
                                 </form>
                                 {% if can_close and not item.close_refusal %}
                                     <button type="submit" form="fin-close-form" name="only" value="{{ item.key }}" class="btn btn-outline-secondary"
-                                            data-confirm="Close {% if item.is_multibill %}the events on {% endif %}{{ item.name }}? Closing locks {% if item.is_multibill %}each{% else %}the{% endif %} event for edits, and cannot be easily undone.">Close</button>
+                                            data-confirm="Close {% if item.is_multibill %}the events on {% endif %}{{ item.name }}? Closing locks {% if item.is_multibill %}each{% else %}the{% endif %} event and is hard to undo.">Close</button>
                                 {% endif %}
                             </td>
                         </tr>
@@ -269,7 +269,7 @@
         </div>
         {% if can_close %}
             <div class="text-end d-print-none mb-4">
-                <button type="submit" form="fin-close-form" class="btn btn-primary" data-confirm="Close the ticked events? Closing locks each event for edits, and cannot be easily undone.">Close the ticked events</button>
+                <button type="submit" form="fin-close-form" class="btn btn-primary" data-confirm="Close the ticked events? Closing locks each event and is hard to undo.">Close ticked events</button>
             </div>
         {% endif %}
 
@@ -296,7 +296,7 @@
                             {% if stage == 'paid' %}<th>Paid</th>{% endif %}
                         {% endif %}
                         {% if stage != 'paid' %}
-                            <th class="lnl-num" title="What is still owed, and for how many days since it was billed: the same figures as the Owed to LNL report">Owed</th>
+                            <th class="lnl-num" title="Still owed, and days since billed. Same figures as the Owed to LNL report">Owed</th>
                         {% endif %}
                         <th class="lnl-num" title="Days at this stage">Days</th>
                         <th></th>
@@ -447,13 +447,13 @@
                                         <button type="submit" class="btn btn-primary">Record ISD</button>
                                     </form>
                                     <br>
-                                    <a href="{{ item.pdf_url }}" class="btn btn-link" target="_blank"><span class="bi bi-file-earmark"></span> Bill PDF</a>
+                                    <a href="{{ item.pdf_url }}" class="btn btn-link" target="_blank" rel="noopener"><span class="bi bi-file-earmark"></span> Bill PDF</a>
                                     <a href="{{ item.isd_url }}?next={{ here|urlencode }}" class="btn btn-link">Change</a>
                                 {% elif stage == 'waiting-on-approval' %}
                                     <a href="{{ item.isd_url }}?next={{ here|urlencode }}" class="btn btn-link">{% if item.bill.isd_number %}Change ISD{% else %}Record ISD{% endif %}</a>
                                 {% elif stage == 'paid' and can_close and not item.close_refusal %}
                                     <button type="submit" form="fin-close-form" name="only" value="{{ item.key }}" class="btn btn-outline-secondary"
-                                            data-confirm="Close {% if item.is_multibill %}the events on {% endif %}{{ item.name }}? Closing locks {% if item.is_multibill %}each{% else %}the{% endif %} event for edits, and cannot be easily undone.">Close</button>
+                                            data-confirm="Close {% if item.is_multibill %}the events on {% endif %}{{ item.name }}? Closing locks {% if item.is_multibill %}each{% else %}the{% endif %} event and is hard to undo.">Close</button>
                                 {% endif %}
                                 {% if stage != 'paid' and not item.covered %}
                                     {% comment %}
@@ -471,7 +471,7 @@
         </div>
         {% if stage == 'paid' and can_close %}
             <div class="text-end d-print-none mb-3">
-                <button type="submit" form="fin-close-form" class="btn btn-primary" data-confirm="Close the ticked events? Closing locks each event for edits, and cannot be easily undone.">Close the ticked events</button>
+                <button type="submit" form="fin-close-form" class="btn btn-primary" data-confirm="Close the ticked events? Closing locks each event and is hard to undo.">Close ticked events</button>
             </div>
             <p class="text-body-secondary">
                 Closing a multi-bill's row closes each of its events. A bill with less received in Workday than it was

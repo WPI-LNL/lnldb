@@ -3,8 +3,8 @@ Film showings
 =============
 
 A **film showing** is one run of a film: *Interstellar in 35mm* this spring is one, and the next time the club shows
-Interstellar is another, with its own format, poster and presents line. The events it is shown at are its **nights**,
-the events you already know. Film showings ticked to *Advertise* (the default) are on the public films page,
+Interstellar is another, with its own format, poster and presents line. The events it is shown at are its
+**nights**. Film showings ticked to *Advertise* (the default) are on the public films page,
 `/films/ <https://lnl.wpi.edu/films/>`_, with their public nights.
 
 .. caution::
@@ -22,7 +22,7 @@ is from one of its nights: open the event and click *Make a film showing from th
 filled in from the event's name: *LNL Presents: Jaws on DCP* gives the presents line *LNL Presents*, the title *Jaws*
 and the format *Digital Projection*. Check it, add the rest, and save.
 
-You can also go to `Projection` > `Film showings` and click `New film showing`.
+You can also go to `Projection` > `Films` > `Showings` and click `New film showing`.
 
 - **Title** and **Year**: the year only matters to tell remakes apart.
 - **Format**: how it is shown: *16mm*, *35mm*, *70mm* or *Digital Projection*, the Projection services. It is added
@@ -34,7 +34,7 @@ You can also go to `Projection` > `Film showings` and click `New film showing`.
 - **Rating**, **Runtime** (in minutes) and **Blurb**: for the public page. A film shown before starts with its last
   run's year, blurb, rating and runtime when the bulk form makes it.
 - **Poster**: an image file under 25 MB, made at 11x17 portrait, at least 660×1020 pixels. A poster of another shape
-  is trimmed to 11x17 where it is shown. There's no need to compress it first: the site shrinks it on upload.
+  is trimmed to 11x17 where it is shown. The site shrinks it on upload.
 - **Advertise**: starts ticked, which puts it on the public films page with its Public nights. A members-only
   screening stays off the page anyway. Untick it for a film whose licence doesn't allow advertising.
 
@@ -47,7 +47,7 @@ Attach its nights
 -----------------
 
 After saving a film showing started from an event, you see that event and the others with the same name within two
-weeks already ticked. Click *Attach the ticked events*.
+weeks already ticked. Click *Attach ticked events*.
 
 To find others, open the film showing and click `Attach nights`, then search by name or dates. **Any event can be a
 night**, not only Films: a film on the quad with sound and an inflatable screen stays an Event for its crew and its
@@ -57,11 +57,11 @@ nothing else about it.
 You can also attach an event from its own page: click *Attach to a film showing* under its name and pick one. This is
 the quickest way for a quad film. An event named *Film TBD* by the bulk film form is renamed when it is attached.
 
-Weeks the bulk film form made before their title was known are listed at the top of `Film showings`, under *Waiting
+Weeks the bulk film form made before their title was known are listed at the top of `Showings` on the `Films` tab, under *Waiting
 for a title*, to fill in.
 
 On the film showing's page, each night has its **MyWPI** link, where people check in: click *Add* beside it to paste
-the link. The red × takes a night off the film showing; the event itself stays as it is.
+the link. The red × takes a night off the film showing; the event stays as it is.
 
 
 Filling in past films

@@ -6,12 +6,13 @@ These scan the source rather than render pages, so they catch a Bootstrap 3 clas
 a template nobody happens to open in a test.
 """
 import os
+import pathlib
 import re
 import sys
 
 from django.conf import settings
 from django.contrib.staticfiles import finders
-from django.test import RequestFactory, SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.views.defaults import server_error
 
 TEMPLATES = str(settings.TEMPLATES[0]['DIRS'][0])
@@ -202,6 +203,11 @@ class FrontEndTests(SimpleTestCase):
         self.assertLess(include.index('vendor/flatpickr-4.6.13/flatpickr.min.css'), include.index('css/lnl-theme.css'))
         self.assertLess(include.index('vendor/flatpickr-4.6.13/flatpickr.min.js'), include.index('js/lnl.js'))
         self.assertTrue(os.path.exists(os.path.join(REPO, 'static', 'vendor', 'flatpickr-4.6.13', 'LICENSE.md')))
+
+    def test_every_week_starts_on_monday(self):
+        for name, setting in (('lnl.js', 'firstDayOfWeek: 1'), ('lnl-calendar.js', 'firstDay: 1')):
+            with open(os.path.join(REPO, 'static', 'js', name), encoding='utf-8') as script:
+                self.assertIn(setting, script.read(), name)
         from helpers.widgets import NativeDateInput, NativeTimeInput
         self.assertIn('type="date"', NativeDateInput().render('day', None))
         self.assertIn('type="time"', NativeTimeInput().render('at', None))
@@ -268,6 +274,20 @@ class FrontEndTests(SimpleTestCase):
         self.assertEqual(found, [])
 
 
+
+
+class LinkRuleTests(TestCase):
+    def test_a_link_to_a_new_tab_gives_it_no_hold_on_this_one(self):
+        found = []
+        for root, dirs, files in os.walk(TEMPLATES):
+            for name in files:
+                text = pathlib.Path(root, name).read_text(encoding='utf-8')
+                found += [name for tag in re.findall(r'<a\b[^>]*target="_blank"[^>]*>', text) if 'noopener' not in tag]
+        self.assertEqual(found, [])
+
+    @override_settings(GA_ID='')
+    def test_nothing_is_asked_of_google_without_an_id(self):
+        self.assertNotContains(self.client.get('/login/'), 'google-analytics')
 
 
 class DesignRuleTests(SimpleTestCase):

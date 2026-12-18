@@ -1,6 +1,6 @@
 # Plan: unnumbered funding requests, and overrides for edge cases
 
-Asked 2026-12-01. Status: **done**: all five phases built 2026-12-01/02 and committed as d443c68 (finance suite 2193 OK; Phases 2–5 also clicked through in headless Chrome on a DB copy). Migrations 0010 and 0011; Phase 5 needs none.
+Asked 2026-12-01. Status: **done**: all five phases built 2026-12-01/02 and committed as d443c68 (finance suite 2193 OK; Phases 2 to 5 also clicked through in headless Chrome on a DB copy). Migrations 0010 and 0011; Phase 5 needs none.
 
 Phase 5 as built: `finance/corrections.py` (`LineRemoval`/`remove_workday_line`, `SideMove`/`move_side`) and `finance/views/corrections.py` (`remove_line` at `finance:txn-remove`, `move_to_other_side` at `fr-move-side` / `fr-line-move-side`), templates `remove_line.html` and `move_side.html`. Remove this line needs `import_workdaytransaction` + `edit_subledger` (+ settle for settled entries), withdraws entries as Remove entry does, is refused while a refund on another line points at it, records `line-removed` (own section on the Overrides report). Move side re-saves each entry so it re-reads its side; entries that then cross the partition on an account needing a reason get the move's reason as `audit_explanation` plus a `partition-crossed` override; `side-moved` is one-off. Fixed-rule refusals now name their way through (settle mismatch, refund too big, SGA payment on an encumbrance, side lock, Workday line delete). `test_odd_data.py` (one of every override's odd data, every page/report/CSV/PDF/admin list) and `test_corrections.py`. Help page `docs/help/finance/when-things-go-differently.rst` added to the user-guides toctree; reference doc has a *Ways through* section.
 
@@ -168,7 +168,7 @@ Only the SGA Funding pages, so the mechanism is proven on one form before it spr
 ## Phase 5: ways through, and an odd-data test
 
 - Go through every fixed rule and check two things: the refusal names its way through, and that way exists in the UI. Two dead ends were found where today the only way through is a shell on the server:
-  1. **Remove a bad import.** A Workday line can only be removed with `hard_delete()` or the `repair_misaligned_imports` command. Add "Remove this line" to an unsettled line's page. It needs a permission and a reason, and it is recorded.
+  1. **Remove a bad import.** A Workday line can only be removed with `hard_delete()` or the `repair_misaligned_imports` command (removed 2026-12-17). Add "Remove this line" to an unsettled line's page. It needs a permission and a reason, and it is recorded.
   2. **Change a request's side with money on it.** Today the treasurer has to move every entry off, change the side, then move the entries back. Add one action that moves them together, with a warning if any entry is in a closed year.
 - **An odd-data test:** build one example of every override's odd data, open every finance page and PDF, and expect no error. Then a later change that only handles the normal case is caught.
 - **A help page,** `docs/help/finance/when-things-go-differently.rst`, covering how Save anyway works, the Overrides report, and the fixed rules with their ways through.
@@ -183,7 +183,7 @@ Only the SGA Funding pages, so the mechanism is proven on one form before it spr
 | 2 | Who can override? | Anyone allowed to make that change, with every override on the report. (Alternative: a separate "Override finance checks" permission for the treasurer only.) |
 | 3 | Is a reason required? | Yes. One line is what tells next year's treasurer why `?.25.X` is there. |
 | 4 | Can the bulk bar override? | No. Rows that trip a check are done one at a time. |
-| 5 | The fixed-rule lists in Phases 2–4 | Strike any you want overridable anyway |
+| 5 | The fixed-rule lists in Phases 2 to 4 | Strike any you want overridable anyway |
 | 6 | Phase 5's two dead ends | Build both |
 
 ## Migrations
@@ -192,4 +192,4 @@ Only the SGA Funding pages, so the mechanism is proven on one form before it spr
 
 ## Decision log
 
-- 2026-12-01: the user agreed with every recommendation above (decisions 1–6 as recommended; no fixed rules struck) and said to build Phase 1.
+- 2026-12-01: the user agreed with every recommendation above (decisions 1 to 6 as recommended; no fixed rules struck) and said to build Phase 1.

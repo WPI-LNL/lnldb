@@ -20,16 +20,6 @@ class LoginRequiredMixin(object):
                                                         *args, **kwargs)
 
 
-class OfficerMixin(object):
-    """Officers only. Unused."""
-
-    @method_decorator(user_passes_test(is_officer, ))
-    def dispatch(self, request, *args, **kwargs):
-        if 'Officer' not in request.user.groups:
-            raise PermissionDenied
-        return super(OfficerMixin, self).dispatch(request, *args, **kwargs)
-
-
 class HasPermMixin(object):
     """People with the global permission (or every permission) in ``perms``. Login is required first."""
     perms = []

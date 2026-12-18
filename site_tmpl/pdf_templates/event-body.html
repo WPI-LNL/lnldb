@@ -1,5 +1,6 @@
 {% load tz %}
 {% load markdown_deux_tags %}
+{% load lnldb_tags %}
 <div class="heading">
                 <center>WPI Lens and Lights Workorder</center>
             </div>
@@ -51,7 +52,7 @@
                         {% if event.description %}
                             {{ event.description | markdown }}
                         {% else %}
-                            No event description given. Please talk with the VP and contact to find out about this event.
+                            No description. Ask the VP and the contact about this event.
                         {% endif %}
                         {% if category_data or service %}
                             <h5>Service Description</h5>
@@ -271,7 +272,7 @@
                         <hr>
                         &nbsp;
                         <hr>
-                        Submit Reports @  {{ request.get_host }}{% url 'my:workorders' %}
+                        Submit reports at {% get_base_url %}{% url 'home' %}
                     </td>
                     
                 </tr>

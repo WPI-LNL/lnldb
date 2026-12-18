@@ -23,6 +23,19 @@ These come from the operating system, not from ``pip``:
 - ``xmlsec1`` and ``xmlsec1-openssl``, for Microsoft (SAML) log in.
 
 
+Settings a server must have
+---------------------------
+
+These go in ``.env``. Left out, the site still starts, with values meant for a developer's machine:
+
+- ``SECRET_KEY``: a long random value that is this server's alone. It signs sessions, password resets and the links in
+  bill and survey emails, so changing it signs everyone out and ends the links already sent.
+- ``DEBUG=False``: otherwise an error page shows the code and the settings to whoever caused it.
+- ``ALLOWED_HOSTS``, with ``lnl.wpi.edu`` first: full links are built from the first one.
+
+``python manage.py check --deploy`` lists what else a server should set.
+
+
 Private files
 -------------
 
@@ -209,7 +222,7 @@ server's own Pango. After a release that changes packages, check by hand:
 - Log out, and log in again through Microsoft.
 - Open a 2025-style event invoice and a multi-bill invoice (both are drawn by WeasyPrint), and a Funding Request
   Report Form with a PDF receipt in it.
-- Add a user by directory lookup (LDAP).
+- Add someone who has never logged in, by picking them from WPI's directory in a people picker.
 - Send a meeting notice, and post to Slack's testing channel.
 - Upload an attachment and open it.
 - Subscribe to a calendar feed.

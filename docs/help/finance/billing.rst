@@ -45,7 +45,7 @@ Waiting on approval    The ISD is in Workday, waiting for the client to approve 
                        and the money to arrive.                                      arrives, which marks the bill
                                                                                      paid; or `Mark paid...`.
 Paid                   The bill is paid, and the event is still open.                `Close`, or tick several and
-                                                                                     `Close the ticked events`.
+                                                                                     `Close ticked events`.
 =====================  ============================================================  ===============================
 
 Events appear only once they are reviewed for billing, and leave once they are closed. An event can also be closed from its
@@ -92,13 +92,13 @@ This tab has three sections:
   the worktag the client sent, or `Mark paid...` if they have paid. A day after today, or before the bill was made,
   stops the form; tick `Save anyway` and say why if it's right. `Mark paid...` does the same for a day after today.
 - **Bill on its own.** Click `Bill` to make the event's bill, as on the event page.
-- **Bill in bulk.** Events marked to be billed in bulk, grouped by client. Click `Make a multi-bill of these` to start
+- **Bill in bulk.** Events marked to be billed in bulk, grouped by client. Click `Multi-bill these` to start
   a multi-bill with all of one client's events.
 
-To put any other set of events on one bill, tick them in either section and click `Make a multi-bill of the ticked
-events`. The new multi-bill opens with those events already ticked. If one of them is not marked to be billed in bulk,
-the list widens to every event that can be billed, so it is still there. If the events are for different clients, the
-form asks you to confirm before billing them together. See :doc:`multibills`.
+To put any other set of events on one bill, tick them in either section and click `Multi-bill ticked events`. The new
+multi-bill opens with those events already ticked. If one of them is not marked to be billed in bulk, the list widens
+to every event that can be billed, so it is still there. If the events are for different clients, the form asks you to
+confirm before billing them together. See :doc:`multibills`.
 
 
 No Bill Needed
@@ -156,7 +156,7 @@ The *Create ISD* tab shows everything to type into Workday, each with a `Copy` b
 - **Memo**: *Lens and Lights services for* and the event's name, or the multi-bill's name. The ingestion queue reads
   the event back out of this memo when the payment arrives, so keep it as it is.
 
-`Bill PDF` opens the invoice. Once the ISD is in Workday, type the number Workday gives it (such as 25090179-ISD; the
+`Bill PDF` opens the invoice. Once the ISD is in Workday, type the number Workday gives it (such as 25000001-ISD; the
 digits alone will do) in the box on its row and click `Record ISD`. That records the ISD with the worktag, fund and
 amount on the row, dated today, moves the bill to *Waiting on approval*, and stops the client changing the worktag. To
 record anything different, such as another amount or an earlier day, click `Change` for the whole form.
@@ -194,7 +194,7 @@ When the Money Arrives
 The payment comes in a Workday export, and you settle it in the finance queue (see :doc:`import-and-settle`).
 
 - **The queue finds the bill by its ISD number.** The payment names the ISD it pays, such as *Internal Service
-  Delivery: 25090179-ISD*. When that number is recorded on a bill, the queue fills in the event, with the caption *ISD
+  Delivery: 25000001-ISD*. When that number is recorded on a bill, the queue fills in the event, with the caption *ISD
   number recorded on the bill*. For a multi-bill, it fills in `or multi-bill` instead, and each of the bill's events is
   credited with its share. A bill with no ISD number recorded is still found by the event the memo names.
 - **One ISD on two bills.** If you recorded the same ISD on two bills, the queue can't tell which one a payment is for,

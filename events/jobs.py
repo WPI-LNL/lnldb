@@ -8,6 +8,7 @@ from django.db.models import F, Q
 from django.urls import reverse
 from django.utils import timezone
 
+from data.dates import midnight
 from data.jobs import daily, each, every, weekly
 from emails.generators import SurveyEmailGenerator
 from events import checkin, office_hours as officehours, reports, surveys
@@ -129,7 +130,7 @@ def no_lead():
     now = timezone.now()
     events = list(needs_chief(BaseEvent.objects.filter(
         state=State.CONFIRMED, datetime_start__gte=now,
-        datetime_start__date__lte=timezone.localdate() + datetime.timedelta(days=7))).order_by('datetime_start'))
+        datetime_start__lt=midnight(timezone.localdate() + datetime.timedelta(days=8)))).order_by('datetime_start'))
     if not events:
         return ''
     projection = events_with_projection([event.pk for event in events])
@@ -153,7 +154,7 @@ def _owed(since):
         if not (duty.event and duty.event.is_test):
             owed[duty.person, duty.event, duty.group] = Owed(duty.person, duty.event, duty.group, duty.ended, True, False)
     quiet = BaseEvent.objects.filter(
-        state__in=OVER, kind__needs_crew=True, costs_billed=False, datetime_end__date__gte=since).exclude(
+        state__in=OVER, kind__needs_crew=True, costs_billed=False, datetime_end__gte=midnight(since)).exclude(
         pk__in=Hours.objects.filter(hours__gt=0).values('event')).prefetch_related('positions__areas__category', 'positions__person')
     for event in quiet:
         for lead in event.chiefs if not event.is_test else ():
@@ -173,7 +174,7 @@ def report_reminders():
         ended = timezone.localtime(owed.ended).date()
         due = [day for day in (ended + datetime.timedelta(days=days) for days in reports.REMIND_AFTER) if day <= today]
         if not due or ended < since or ReportReminder.objects.filter(
-                event=owed.event, group=owed.group, crew_chief=owed.person, sent__date__gte=due[-1]).exists():
+                event=owed.event, group=owed.group, crew_chief=owed.person, sent__gte=midnight(due[-1])).exists():
             return False
         remind(owed.person, event=owed.event, group=owed.group, report=owed.report, hours=owed.hours)
         return True

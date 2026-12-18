@@ -19,7 +19,7 @@ class CurryClassTests(SimpleTestCase):
         self.assertEqual(form.event, 'spring show')
         self.assertTrue(form.is_valid())
 
-    def test_it_works_stored_on_a_formset(self):
+    def test_each_form_of_a_formset_gets_the_argument(self):
         # Formsets call self.form(...). From Python 3.14 a functools.partial stored like this
         # binds like a method, and the formset arrived as the form's event.
         formset_class = forms.formset_factory(EventForm, extra=2)

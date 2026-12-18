@@ -534,6 +534,7 @@
     // names are the shown box's too: "Thu, Aug 13, 2026" needs the three letters.)
     var CALENDAR = {
         monthSelectorType: 'static',
+        locale: {firstDayOfWeek: 1},  // Monday, as on the calendars
         prevArrow: '<i class="bi bi-chevron-left" aria-hidden="true"></i>',
         nextArrow: '<i class="bi bi-chevron-right" aria-hidden="true"></i>'
     };
@@ -724,7 +725,9 @@
         var box = confirmBox();
         var go = box.querySelector('.lnl-confirm-go');
         box.querySelector('.lnl-confirm-text').textContent = source.getAttribute('data-confirm');
-        go.textContent = source.getAttribute('data-confirm-button') || (words || '').replace(/\s+/g, ' ').trim() || 'Continue';
+        var said = (words || '').replace(/\s+/g, ' ').trim();
+        if (said === '×') { said = 'Remove'; }  // a row's X says nothing on a button of its own
+        go.textContent = source.getAttribute('data-confirm-button') || said || 'Continue';
         go.className = 'btn lnl-confirm-go ' + (source.hasAttribute('data-confirm-danger') ? 'btn-danger' : 'btn-primary');
         pending = {source: source, then: then};
         bootstrap.Modal.getOrCreateInstance(box).show();

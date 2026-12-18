@@ -8,7 +8,7 @@
 {% block title %}Attach nights | {{ film_showing }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{{ film_showing.get_absolute_url }}">&larr; {{ film_showing }}</a>{% endblock %}
 {% block page_title %}Attach nights to {{ film_showing }}{% endblock %}
-{% block page_sub %}Any event can be a night of a film showing, whatever its kind. Attaching one changes nothing about the event.{% endblock %}
+{% block page_sub %}Any event can be a night. Attaching changes nothing on the event, except that a Film TBD takes the film's name.{% endblock %}
 {% block page %}
 <form class="lnl-filters d-print-none" method="get" action="">
     <div class="lnl-filter">
@@ -27,7 +27,7 @@
 {% if not searched %}
     <p class="lnl-empty-state">Find events by their name or their dates.</p>
 {% elif not found %}
-    <p class="lnl-empty-state">No events found that aren't already nights of this film showing.</p>
+    <p class="lnl-empty-state">No new matches.</p>
 {% else %}
 <form method="post" action="">
     {% csrf_token %}
@@ -56,8 +56,9 @@
             </tbody>
         </table>
     </div>
+    {% if cut_off %}<p class="text-body-secondary">Only the newest {{ found|length }} are listed. Add a word or a date to find older ones.</p>{% endif %}
     <div class="lnl-form-actions">
-        <button class="btn btn-primary" type="submit">Attach the ticked events</button>
+        <button class="btn btn-primary" type="submit">Attach ticked events</button>
         <a class="btn btn-outline-secondary" href="{{ film_showing.get_absolute_url }}">Cancel</a>
     </div>
 </form>

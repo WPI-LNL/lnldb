@@ -470,16 +470,11 @@ class EventAttendee(object):
 
 def generate_ics(events, attendees, request=False, cancel=False):
     """
-    Generate an iCalendar file (ics) - AKA calendar invite
+    An iCalendar file (.ics), as bytes, for a calendar invite.
 
-    Event objects must support the following methods: cal_name(), cal_desc(), cal_guid(), cal_start(), cal_end(),
-    cal_location(), cal_link()
-
-    :param events: List of compatible event objects (i.e. BaseEvent, Meeting, etc.)
-    :param attendees: List of EventAttendee objects
-    :param request: If True, will prompt user to accept invite (replies are not sent back)
-    :param cancel: If True, the resulting file will indicate that the event has been cancelled
-    :return: byte string containing file contents
+    Each event must have cal_name(), cal_desc(), cal_guid(), cal_start(), cal_end(), cal_location() and cal_link(), as
+    ``BaseEvent`` and ``Meeting`` do. ``attendees`` are ``EventAttendee`` objects. ``request`` asks each attendee to
+    accept (replies aren't sent back), and ``cancel`` marks the events cancelled.
     """
     if not attendees:
         attendees = []

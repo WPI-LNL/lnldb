@@ -4,11 +4,13 @@ ownership and billing checks.
 Pages call these clients; the code and URLs say org.
 """
 import datetime
+import logging
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
@@ -22,8 +24,11 @@ from events import clients
 from events.forms import (ExternalOrgUpdateForm, IOrgForm, IOrgVerificationForm, OrgXFerForm)
 from events.models import (BaseEvent, ClientCategory, Organization, OrganizationTransfer, OrgBillingVerificationEvent,
                            with_bills)
+from events.visibility import visible_to
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.revision import set_revision_comment
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -106,7 +111,7 @@ def addeditorgs(request, org_id=None):
             return HttpResponseRedirect(reverse('orgs:detail', kwargs={'org_id': org.pk}))
         else:
             context['form'] = form
-            messages.add_message(request, messages.WARNING, 'Invalid Data. Please try again.')
+            messages.add_message(request, messages.WARNING, 'Check the form and try again.')
     else:
         form = IOrgForm(request.user, instance=instance)
         context['form'] = form
@@ -132,7 +137,10 @@ def orgdetail(request, org_id):
     context['history'] = Version.objects.get_for_object(org)
     if request.user.has_perm('events.show_org_billing', org):
         context['fund_mismatch'] = clients.fund_mismatch(org)
-    context['events'] = with_bills(BaseEvent.objects.filter(org=org)).prefetch_related('hours__user', 
+    events = BaseEvent.objects.filter(org=org)
+    if org.user_in_charge_id != request.user.pk and not org.associated_users.filter(pk=request.user.pk).exists():
+        events = visible_to(request.user, events)  # the client's own people see all of theirs
+    context['events'] = with_bills(events).prefetch_related('hours__user', 
                                                                            'positions__areas__category', 'positions__person',
                                                                            'location', 'org')
     return render(request, 'org_detail.html', context)
@@ -183,16 +191,24 @@ def org_mkxfer(request, id):
         if form.is_valid():
             f = form.save(commit=False)
             f.expiry = wfn
-            f.save()
-            if settings.SEND_EMAIL_ORG_TRANSFER:
-                email = generate_transfer_email(f)
-                email.send()
-                messages.add_message(request, messages.SUCCESS, 'Created transfer request. To complete \
-                the transfer, you must use the link that was just emailed to ' + ', '.join(email.to))
+            try:
+                with transaction.atomic():  # no transfer without its link
+                    f.save()
+                    if settings.SEND_EMAIL_ORG_TRANSFER:
+                        email = generate_transfer_email(f)
+                        email.send()
+            except OSError:
+                logger.exception("The link for a transfer of client %s could not be emailed", org.pk)
+                messages.error(request, "The link that completes the transfer couldn't be emailed, so nothing was "
+                                        "started. Try again in a few minutes.")
             else:
-                messages.add_message(request, messages.WARNING, 'Created transfer request, but email is turned off, \
-                so the link that completes it was not sent to anyone.')
-            return HttpResponseRedirect(reverse("orgs:detail", args=(org.id,)))
+                if settings.SEND_EMAIL_ORG_TRANSFER:
+                    messages.add_message(request, messages.SUCCESS,
+                        'Transfer request created. Finish it with the link just emailed to ' + ', '.join(email.to))
+                else:
+                    messages.add_message(request, messages.WARNING,
+                        'Transfer request created, but email is off, so nobody was sent the link that finishes it.')
+                return HttpResponseRedirect(reverse("orgs:detail", args=(org.id,)))
 
     else:
         form = OrgXFerForm(org, user)
@@ -262,7 +278,7 @@ class OrgVerificationCreate(SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, C
         return kwargs
 
     def form_valid(self, form):
-        messages.success(self.request, "Org Marked as Validated", extra_tags='success')
+        messages.success(self.request, "Client billing marked as valid.", extra_tags='success')
         return super(OrgVerificationCreate, self).form_valid(form)
 
     def get_success_url(self):

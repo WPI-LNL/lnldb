@@ -101,7 +101,7 @@ Record a Workday Balance
 
 Workday's balance is the one figure the app can't work out for itself. Record it once a month, after importing:
 
-#. Click `Record a Workday balance`.
+#. Click `Record Workday balance`.
 #. Choose the **account**, the day (**As of the end of**), and the **Workday balance** for that day, copied from
    Workday.
 #. Click `Save`.
@@ -136,7 +136,7 @@ Move Money Between Funds
 ------------------------
 
 Sometimes money changes funds without Workday seeing anything: for example, covering an overspent budget from LNL's
-own money. Click `Move money between funds`, choose the **account**, the **date**, the fund it comes **From** and goes
+own money. Click `Move money`, choose the **account**, the **date**, the fund it comes **From** and goes
 **To**, the **amount** and why, and save. No cash moves, so the account's total doesn't change. Both funds are
 normally held in that account, unless the account's own lines were charged to the other fund: a funding request paid
 out of 315-AG, say. If one isn't, the form stops with an amber box: pick a fund held in that account, or, if it's really

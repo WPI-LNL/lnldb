@@ -196,7 +196,7 @@ def _guarding_match(txn):
 def _report_import(request, result, dry_run=False):
     """ Turn an :class:`ImportResult` into the banner messages for the queue. """
     if dry_run:
-        messages.info(request, "Preview only — nothing was saved. %s" % result.summary())
+        messages.info(request, "Preview only: nothing was saved. %s" % result.summary())
     elif result.created_count:
         messages.success(request, result.summary())
     else:
@@ -439,7 +439,7 @@ def upload_confirm(request):
     if request.POST.get('cancel'):
         _clear_staged(request)
         _clear_staged_orders(request)
-        messages.info(request, "Import cancelled — nothing was added.")
+        messages.info(request, "Import cancelled. Nothing was added.")
         return HttpResponseRedirect(redirect_to)
 
     handle = read_staged(staged.get('token'))
@@ -453,12 +453,18 @@ def upload_confirm(request):
         return HttpResponseRedirect(redirect_to)
 
     try:
-        result = import_workday_export(handle, user=request.user,
-                                       filename=staged.get('filename', ''))
+        with transaction.atomic():
+            result = import_workday_export(handle, user=request.user,
+                                           filename=staged.get('filename', ''))
     except ImportError_ as exc:
         _clear_staged(request)
         _clear_staged_orders(request)
         messages.error(request, str(exc))
+        return HttpResponseRedirect(redirect_to)
+    except IntegrityError:
+        # Both clicks numbered the same lines and this one lost. The other one's lines are in.
+        messages.error(request, "This file was being imported in another window or by a second click, so "
+                                "nothing was added twice.")
         return HttpResponseRedirect(redirect_to)
 
     _clear_staged(request)
@@ -929,8 +935,8 @@ def encumbrance(request, pk=None):
         total = abs(sum((money(line.amount) for line in lines), ZERO))
         messages.success(
             request,
-            "Encumbered %s%s. %s Pending until the matching Workday line is imported — "
-            "that line will then offer it under “Already encumbered?” in the queue."
+            "Encumbered %s%s. %s Pending until the matching Workday line is imported. "
+            "That line will then offer it under “Already encumbered?” in the queue."
             % (dollars(total), " across %s lines" % len(lines) if len(lines) > 1 else "",
                "It stays"))
         if saved_past(written):
@@ -1047,7 +1053,7 @@ def _draw_message(txn, entry, reserved, drawn, exhausted, settled):
     if exhausted:
         message = "%s %s an encumbrance of %s." % (txn.reference, verb, dollars(estimate))
     else:
-        message = ("%s %s %s of a %s encumbrance — %s stays encumbered."
+        message = ("%s %s %s of a %s encumbrance, and %s stays encumbered."
                    % (txn.reference, verb, dollars(took), dollars(estimate),
                       dollars(estimate - took)))
 
@@ -1116,8 +1122,8 @@ def _slice_from_encumbrance(entry, txn, amount, user):
     One bank line's share of a reservation, as its own ledger entry.
 
     Written when the reservation is bigger than the line and so survives it.
-    The routing is copied because that is the whole point (somebody already
-    decided what this money was for) but the receipt is not: it is evidence of
+    The routing is copied, since somebody already decided what this money
+    was for, but the receipt is not: it is evidence of
     a purchase that has cleared, and what is left reserved has not. Nor is the
     description: the entry reads as the Workday line does.
 
@@ -1304,7 +1310,7 @@ def match_encumbrance(request, pk):
     This is the other half of :func:`encumbrance`, and the app once lacked it:
     the UI told the Treasurer an encumbrance "stays Pending until it is
     matched to an imported transaction", and nothing could do the matching.
-    The consequence was not merely a missing convenience: reconciling the
+    The consequence was not only a missing convenience: reconciling the
     imported line the ordinary way writes a *second* entry, so the funding
     request line was charged both the estimate and the actual, and the only
     sign of it was a balance quietly $200 short.
@@ -1367,7 +1373,7 @@ def match_encumbrance(request, pk):
     if entry is None:
         # Nearly always two people working the queue at once: the row was on
         # screen when the page rendered and matched by someone else since.
-        return fail("That encumbrance is no longer pending — it may have been matched or "
+        return fail("That encumbrance is no longer pending. It may have been matched or "
                     "deleted already. Reload the queue and try again.", status=409)
 
     remaining = txn.unallocated_amount
@@ -1437,8 +1443,8 @@ def settle(request, pk):
     redirect_to = back_to(request, reverse('finance:queue'))
     try:
         txn.settle()
-    except Exception as exc:
-        messages.error(request, str(exc))
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
         return HttpResponseRedirect(redirect_to)
     messages.success(request, "%s settled." % txn.reference)
     return HttpResponseRedirect(redirect_to)
@@ -1601,7 +1607,7 @@ def unreconcile(request, pk):
     try:
         with transaction.atomic(), reversion.create_revision():
             reversion.set_user(request.user)
-            reversion.set_comment("Settling undone — entries removed")
+            reversion.set_comment("Settling undone: entries removed")
             for entry in slices:
                 if entry.encumbrance_id is None:
                     # A supplier's credit that put money back on its bill's
@@ -1704,7 +1710,7 @@ def bulk_reconcile(request):
     if revenue:
         messages.warning(
             request,
-            "%s revenue line%s skipped — money coming in is linked to an event or a "
+            "%s revenue line%s skipped: money coming in is linked to an event or a "
             "revenue type, which is a different question from a fund. Settle %s on "
             "%s own row."
             % (len(revenue), '' if len(revenue) == 1 else 's',
@@ -1759,8 +1765,8 @@ def bulk_reconcile(request):
             entry_year = fiscal_year_for(txn.accounting_date)
             if line_year is not None and line_year != entry_year and not cross_year_allowed:
                 refused.append((txn, ValidationError({'fr_line_target': [
-                    "This is FY%s spending but %s is an FY%s %s. If that is genuinely "
-                    "intended, tick “Other year”."
+                    "This is FY%s spending but %s is an FY%s %s. If that is right, "
+                    "tick “Other year”."
                     % (str(entry_year)[-2:], line.funding_request.name, str(line_year)[-2:],
                        "budget" if line.funding_request.is_budget else "request")]})))
                 continue
@@ -1859,7 +1865,7 @@ def bulk_match_encumbrance(request):
     revenue = [t for t in lines if t.net_amount > 0]
     if revenue:
         messages.warning(
-            request, "%s revenue line%s skipped — an encumbrance is for money going out."
+            request, "%s revenue line%s skipped: an encumbrance is for money going out."
             % (len(revenue), '' if len(revenue) == 1 else 's'))
     lines = [t for t in lines if t.net_amount < 0 and t.unallocated_amount]
 
@@ -1972,7 +1978,7 @@ def bulk_match_purchase_orders(request):
 
     lines = WorkdayTransaction.objects.unreconciled().filter(pk__in=ids)
     ready = _ready_for_their_orders(lines, POLineIndex())
-    gone = len(ids) - len(ready)
+    gone = len(set(ids)) - len(ready)
     can_settle = request.user.has_perm('finance.settle_subledger')
     matched, settled, warnings, refused = 0, 0, [], []
     total = ZERO

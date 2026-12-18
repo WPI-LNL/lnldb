@@ -48,9 +48,8 @@ New members
 
 Home (``events.views.indices.admin``) sends an LNL member who hasn't been onboarded to the welcome page
 (``/onboarding/``, ``accounts.onboarding.new_member_welcome``) on their first visit only. It leads to the profile
-wizard (``/onboarding/wizard/``, ``OnboardingWizard``), which asks for their details, contact information and whether
-they want texts. If they do, it texts a six-digit code to check the number (``SMSVerificationForm``, valid for 30
-minutes); the carrier is only saved once the code is confirmed. Finishing sets ``User.onboarded``. Until then, the
+wizard (``/onboarding/wizard/``, ``OnboardingWizard``), which asks for their details and then their contact
+information. The phone number isn't checked. Finishing sets ``User.onboarded``. Until then, the
 members' pages show a "finish your profile" banner linking to the wizard.
 
 The Secretary page

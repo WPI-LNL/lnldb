@@ -57,36 +57,36 @@ def next_step(event, now=None):
     if event.state == State.DECLINED:
         return 'off', 'Declined.'
     if event.state == State.CLOSED:
-        return 'done', 'Closed. Nothing is left to do.'
+        return 'done', 'Closed.'
     if event.not_ours:
-        return 'done', "LNL isn't doing this one. It stays on the calendar."
+        return 'done', "Not LNL's. On the calendar only."
     if event.state == State.EXPECTED:
-        return 'waiting', "Expected. The client hasn't asked yet."
+        return 'waiting', 'Expected. Not requested yet.'
     if event.state == State.REQUESTED:
-        return 'attention', 'Requested. Waiting for an officer to answer.'
+        return 'attention', 'Requested. Needs an officer to answer.'
     if event.state == State.ACCEPTED:
-        return 'waiting', 'Accepted. Waiting for the client to commit.'
+        return 'waiting', 'Accepted. Waiting on the client to confirm.'
     if event.state == State.CONFIRMED and event.datetime_end > now:
         sentence = ('Confirmed. On now.' if event.datetime_start <= now
                     else 'Confirmed. Starts in %s.' % timeuntil(event.datetime_start, now))
         missing = chiefs_missing(event)
         if missing:
-            sentence += ' Missing a crew chief: %s.' % '; '.join(missing)
+            sentence += ' Needs a CC: %s.' % '; '.join(missing)
             return 'attention', sentence
         return 'waiting', sentence
     if event.state in (State.CONFIRMED, State.HAPPENED):
         missing = event.num_crew_needing_reports
-        sentence = ('Ended %s ago. Waiting for billing review.' % timesince(event.datetime_end, now)
-                    if event.datetime_end < now else 'Over. Waiting for billing review.')
+        sentence = ('Ended %s ago. Needs billing review.' % timesince(event.datetime_end, now)
+                    if event.datetime_end < now else 'Over. Needs billing review.')
         if missing:
-            sentence += ' %s still to come.' % _plural(missing, 'crew chief report')
+            sentence += ' %s missing.' % _plural(missing, 'CC report')
         return 'attention', sentence
     from finance.billing import NO_BILL_NEEDED, STAGE_HELP, WAITING_ON_APPROVAL, WAITING_ON_CLIENT, stage_of
     stage = stage_of(event)
     if stage == NO_BILL_NEEDED or not event.kind.billable:
         # Closed by a scheduled job (events.jobs.close_unbilled) once its crew have checked out.
-        return 'waiting', "Reviewed. No bill is needed, so %s" % (
-            "it can be closed." if closes_at(event) < now else "it closes by itself once it's over.")
+        return 'waiting', "Reviewed. No bill needed; %s" % (
+            "ready to close." if closes_at(event) < now else "closes by itself once over.")
     if stage:
         # Waiting on the client or on Workday is out of the club's hands; every
         # other stage is the club's next move.

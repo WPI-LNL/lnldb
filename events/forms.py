@@ -151,7 +151,7 @@ class IOrgForm(FieldAccessForm):
     def clean_worktag(self):
         """A worktag is digits, a hyphen and two capital letters (``1234-CC``), or blank."""
         pattern = re.compile('[0-9]+-[A-Z][A-Z]')
-        if pattern.match(self.cleaned_data['worktag']) is None and self.cleaned_data['worktag'] not in [None, '']:
+        if pattern.fullmatch(self.cleaned_data['worktag']) is None and self.cleaned_data['worktag'] not in [None, '']:
             raise ValidationError('What you entered is not a valid worktag. Here are some examples of what a worktag '
                                   'looks like: 1234-CC, 123-AG')
         return self.cleaned_data['worktag']
@@ -375,7 +375,7 @@ class AddToClientsForm(forms.Form):
         self.fields['clients'] = forms.ModelMultipleChoiceField(
             queryset=clients, required=False, widget=forms.CheckboxSelectMultiple,
             label="Add %s to" % person,
-            help_text="Members of a client can see its events and its billing, and act for it.")
+            help_text="Members can see the client's events and billing, and act for it.")
         self.helper = FormHelper()
         self.helper.form_tag = False
 
@@ -479,7 +479,7 @@ class ProgramForm(forms.ModelForm):
     """A program: its name, who answers for it, and what pays for it."""
     lnl_contact = AutoCompleteSelectField('Members', required=False, label="LNL contact")
     default_payer = AutoCompleteSelectField('Orgs', required=False, label="Usual payer", show_help_text=False,
-                                            help_text="Filled in on a new event straight under the program.")
+                                            help_text='Filled in on new events under the program.')
 
     class Meta:
         model = Program
@@ -592,9 +592,9 @@ class EventDenialForm(forms.ModelForm):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
         self.helper.layout = Layout(
-            Field('cancelled_reason', label="Reason (optional)", css_class="col-md-6"),
+            Field('cancelled_reason', css_class="col-md-6"),
             Field('send_email', css_class=""),
-            HTML('Please note that the reason will be included in the email to the event contact. <p />'),
+            HTML('The reason goes in the email to the event contact. <p />'),
             FormActions(
                 Submit('save', 'Decline event'),
             ),
@@ -606,6 +606,7 @@ class EventDenialForm(forms.ModelForm):
     class Meta:
         model = BaseEvent
         fields = ['cancelled_reason', 'send_email']
+        labels = {'cancelled_reason': "Reason (optional)"}
         widgets = {
             'cancelled_reason': EasyMDEEditor()
         }
@@ -812,8 +813,8 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
                                       group_label=lambda kind: kind.name, required=False, label="Sub-type")
     visibility = forms.ChoiceField(choices=Visibility.choices, required=False, label="Who can see it",
                                    initial=Visibility.OFFICERS,
-                                   help_text="Starts as officers only and opens up by kind when the event is "
-                                             "confirmed. Choose one here to keep it.")
+                                   help_text="Officers only until it's confirmed, then it opens up by kind. Pick one "
+                                             "to keep it.")
     contact = AutoCompleteSelectField('Users', required=False)
     lnl_contact = AutoCompleteSelectField('Members', required=False)
     org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Clients")
@@ -1015,8 +1016,8 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
                                       group_label=lambda kind: kind.name, required=False, label="Sub-type")
     visibility = forms.ChoiceField(choices=Visibility.choices, required=False, label="Who can see it",
                                    initial=Visibility.OFFICERS,
-                                   help_text="Starts as officers only and opens up by kind when the event is "
-                                             "confirmed. Choose one here to keep it.")
+                                   help_text="Officers only until it's confirmed, then it opens up by kind. Pick one "
+                                             "to keep it.")
     contact = AutoCompleteSelectField('Users', required=False, label="Requester", show_help_text=False,
                                       help_text="The one person LNL talks to about the event.")
     starts_as = forms.ChoiceField(
@@ -1024,14 +1025,13 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         choices=((State.REQUESTED.value, "Yes, it is requested"), (State.EXPECTED.value, "Not yet, but we expect it")))
     lnl_contact = AutoCompleteSelectField(
         'Members', label="LNL contact", required=False, show_help_text=False,
-        help_text="Responsible for the event overall. Left empty on a new event, it goes to the officer its kind names.")
+        help_text="Responsible for the whole event. Left empty on a new event, it's the officer its kind names.")
     org = CustomAutoCompleteSelectMultipleField(
         'Orgs', required=False, label="Clients", show_help_text=False,
         help_text="The organizations it is for. Type a name and pick it from the list.")
     billing_org = AutoCompleteSelectField(
         'Orgs', required=False, label="Payer", show_help_text=False,
-        help_text="Who is billed, if not the client. Left empty on a new event, it goes to the payer its program or kind "
-                  "names, if there is one.")
+        help_text="If not the client. Left empty on a new event, it's the payer its program or kind names, if any.")
     datetime_setup_complete = forms.SplitDateTimeField(
         required=False, label="Setup complete by",
         help_text="Only when the client gave a real deadline. Plan LNL's own setup as an occurrence.")
@@ -1041,7 +1041,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
     cancelled_reason = forms.CharField(label="Reason for cancellation", required=False)
     # A 25Live reservation code: the year, a hyphen and six capital letters, for example 2022-ABNXQQ.
     reference_code = forms.CharField(
-        validators=[RegexValidator(regex=r"[0-9]{4}-[A-Z]{6}", message="A 25Live code looks like 2026-ABCDEF.")],
+        validators=[RegexValidator(regex=r"^[0-9]{4}-[A-Z]{6}$", message="A 25Live code looks like 2026-ABCDEF.")],
         required=False, label="25Live reference code", help_text="On the event's 25Live page, like 2026-ABCDEF.")
     applied_fees = ModelMultipleChoiceField(
         queryset=Fee.objects.all(), label="Fees",
@@ -1190,7 +1190,7 @@ class ExternalOrgUpdateForm(forms.ModelForm):
     def clean_worktag(self):
         """Same rule as ``IOrgForm.clean_worktag``."""
         pattern = re.compile('[0-9]+-[A-Z][A-Z]')
-        if pattern.match(self.cleaned_data['worktag']) is None and self.cleaned_data['worktag'] not in [None, '']:
+        if pattern.fullmatch(self.cleaned_data['worktag']) is None and self.cleaned_data['worktag'] not in [None, '']:
             raise ValidationError('What you entered is not a valid worktag. Here are some examples of what a worktag '
                                   'looks like: 1234-CC, 123-AG')
         return self.cleaned_data['worktag']
@@ -1261,10 +1261,10 @@ class SelfServiceOrgRequestForm(forms.Form):
         )
         super(SelfServiceOrgRequestForm, self).__init__(*args, **kwargs)
 
-    client_name = forms.CharField(max_length=128, label="Client name", help_text="EX: Lens & Lights")
-    email = forms.EmailField(help_text="EX: lnl@wpi.edu (This should be your exec board alias)")
-    address = forms.CharField(widget=forms.Textarea, help_text="EX: Campus Center 339")
-    phone = forms.CharField(max_length=15, help_text="EX: (508) - 867 - 5309")
+    client_name = forms.CharField(max_length=128, label="Client name", help_text='Such as Lens & Lights.')
+    email = forms.EmailField(help_text='Your exec board alias, such as lnl@wpi.edu.')
+    address = forms.CharField(widget=forms.Textarea, help_text='Such as Campus Center 339.')
+    phone = forms.CharField(max_length=15, help_text='Such as (508) 867-5309.')
 
 
 class WorkdayForm(forms.ModelForm):
@@ -1287,7 +1287,7 @@ class WorkdayForm(forms.ModelForm):
 
     def clean_worktag(self):
         pattern = re.compile('[0-9]+-[A-Z][A-Z]')
-        if pattern.match(self.cleaned_data['worktag']) is None:
+        if pattern.fullmatch(self.cleaned_data['worktag']) is None:
             raise ValidationError('What you entered is not a valid worktag. Here are some examples of what a worktag '
                                   'looks like: 1234-CC, 123-AG')
         return self.cleaned_data['worktag']
@@ -1794,8 +1794,8 @@ class ServicesForm(forms.Form):
 class CopyForm(forms.Form):
     """When a copy of an event or a group is, what comes along, and whether to repeat it (``events/copying.py``)."""
     name = forms.CharField(max_length=128)
-    date = forms.DateField(label="Starts on", help_text="Everything moves by the same number of days. It begins at the "
-                           "same weekday next year.", widget=forms.DateInput(attrs={'type': 'date'}))
+    date = forms.DateField(label="Starts on", help_text='Everything moves by the same number of days, to the same '
+                                                        'weekday next year.', widget=forms.DateInput(attrs={'type': 'date'}))
     location = GroupedModelChoiceField(
         queryset=Location.objects.filter(show_in_wo_form=True).select_related('building'), label="Place",
         group_by_field="building", group_label=lambda group: group.name)

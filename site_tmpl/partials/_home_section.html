@@ -100,7 +100,7 @@
                             </div>
                             <div class="lnl-row-actions">
                                 {% if s.key == 'chief' %}
-                                    {% permission request.user has 'events.edit_event_hours' of event %}
+                                    {% permission request.user has 'events.assign_positions' of event %}
                                         <a class="btn btn-outline-secondary" href="{% url 'events:chiefs' event.pk %}">Assign chief</a>
                                     {% endpermission %}
                                 {% elif s.key == 'approve' %}

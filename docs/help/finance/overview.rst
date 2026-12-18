@@ -39,7 +39,7 @@ know which of that money is LNL's own and which is SGA's, what SGA still owes, o
 **The finance app explains Workday.** You import Workday's lines, and for each one you say what it was for. Everything
 else (balances, what is owed, each event's margin, reports) is worked out from that.
 
-Three things are worth knowing from the start:
+The app keeps to three rules:
 
 - **It never changes Workday.** An imported line can't be edited. If a line is wrong, it is wrong in Workday; what you
   *can* change is the entries you write for it.
@@ -68,7 +68,7 @@ SGA Budget                 226-AG    **Unspent money goes back to SGA.** Paid in
                                      not have an SGA budget yet, as of October 2026.
 SGA Funding Request        226-AG    **Paid back after spending.** LNL spends first and SGA reimburses what was actually
                                      spent. Until it does, SGA owes LNL the difference.
-SGA Mandatory Transfer     315-AG    **Carries forward.** Projection's yearly allocation of $6,000 from SGA. This is 
+SGA Mandatory Transfer     315-AG    **Carries forward.** Projection's yearly allocation of $6,000 from SGA. This is
                                      not a budget so it does not roll back.
 =========================  ========  ==================================================================================
 
@@ -106,15 +106,15 @@ Words You'll See
     What LNL asked SGA for on a line, and what SGA approved. A blank approved amount (**?**, `Pending SGA Approval`)
     means SGA hasn't decided; **$0** (`Denied`) means SGA said no.
 **Spend category**
-    LNL's own label for what money was spent on: Consumables, Maintenance and Repair, Event - Sub-Rental, and so on. 
-    These spend categories are for internal LNL use only. Note that this can, and oftentime does, differ from the 
+    LNL's own label for what money was spent on: Consumables, Maintenance and Repair, Event - Sub-Rental, and so on.
+    These spend categories are for internal LNL use only. Note that this can, and often does, differ from the
     categories in an FR, since the language used in FRs can be changed to make it more understandable.
 **Revenue source**
     What money coming in was, when it isn't billing for an event: an SGA payment, a gift, a sale.
 **Project**
     An optional label for spending that belongs to one project, across categories.
 **ISD**
-    An Internal Service Delivery: one WPI account billing another. LNL's bills to departments, or any other internal 
+    An Internal Service Delivery: one WPI account billing another. LNL's bills to departments, or any other internal
     WPI entity, are paid as ISDs.
 **Workday balance**
     What Workday said an account held at the end of a day. You enter these periodically so the app can check itself.
@@ -165,7 +165,8 @@ Reports        Print or download reports for the board, for SGA and for budget r
 or both. Every page follows it, except where the page says it is about today (what each fund holds now, and what is
 owed).
 
-**Every page** opens the same way: its title and what it is for on the left, and what you can do from it on the right.
+**Every page** opens the same way: its title and a line of facts about it (the year, a count) on the left, and what you
+can do from it on the right.
 A page you reach from another has a link above the title to take you back.
 
 **Long lists** (the queue, the ledger and the multi-bills) are split into pages. The links under the list go to the
@@ -176,7 +177,7 @@ first page, the last page or the pages around the one you are on. To jump straig
 Your Routine
 ------------
 
-**Every month** (At a minimum every month, it is recommended to do it more frequently)
+**Every month** (at a minimum; more often is better)
 
 #. Export the month's lines from Workday and import them, then work the queue until it is empty. See
    :doc:`import-and-settle`.

@@ -1,7 +1,6 @@
 from __future__ import print_function
 
 import importlib
-import base64
 
 from django import test
 from django.conf import settings

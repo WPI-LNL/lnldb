@@ -64,7 +64,7 @@ def duplicate_group(request, id):
     original = get_object_or_404(EventGroup, pk=id)
     events = copying.events_to_copy(original)
     if not events:
-        messages.error(request, "There are no events in this group to copy.")
+        messages.error(request, "No events to copy.")
         return HttpResponseRedirect(original.get_absolute_url())
     form = CopyForm(request.POST or None, about=original, user=request.user, first=copying.first_day(original))
     if request.method == 'POST' and form.is_valid():

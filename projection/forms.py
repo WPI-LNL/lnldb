@@ -5,7 +5,7 @@ import datetime
 from ajax_select.fields import (AutoCompleteSelectField, AutoCompleteSelectMultipleField)
 from crispy_forms.bootstrap import FormActions, InlineCheckboxes
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import HTML, Field, Layout, Submit, Hidden
+from crispy_forms.layout import HTML, Field, Layout, Submit
 from django import forms
 from django.contrib.auth import get_user_model
 from django.forms.models import inlineformset_factory
@@ -233,10 +233,10 @@ class BulkCreateForm(forms.Form):
 
     listing = forms.ChoiceField(
         label="These showings are", required=False, initial=LISTED, widget=forms.RadioSelect,
-        choices=((LISTED, format_html('On the films page<span class="form-text d-block mt-0">A film record for each week, '
-                                      'ready for its poster, advertised on the public films page. LNL Films.</span>')),
-                 (UNLISTED, format_html('Not on the films page<span class="form-text d-block mt-0">Events with a name '
-                                        'only, no film record, such as the CS department&rsquo;s weekly film.</span>'))))
+        choices=((LISTED, format_html('On the films page<span class="form-text d-block mt-0">A film showing for each '
+                                      'week, advertised on the public films page. LNL Films.</span>')),
+                 (UNLISTED, format_html('Not on the films page<span class="form-text d-block mt-0">Named events only, '
+                                        'such as the CS department&rsquo;s weekly film.</span>'))))
     showing = forms.ChoiceField(label="Who is showing the films?", initial=LNL, widget=forms.RadioSelect,
                                 choices=((LNL, "LNL"), (CLIENT, "Another organization")))
     contact = AutoCompleteSelectField('Users', required=True, label="Requester", plugin_options={
@@ -247,12 +247,11 @@ class BulkCreateForm(forms.Form):
                                     help_text="For another organization whose showings SGA covers in full.")
     gets_rights = forms.BooleanField(
         label="LNL gets the rights", required=False,
-        help_text="For another organization's films. They pay what the rights cost, SGA-funded or not. Leave it unticked "
-                  "when they get the rights themselves.")
+        help_text="For another organization's films: they pay for the rights, SGA-funded or not. Untick it if they "
+                  "get the rights themselves.")
     rights_cost = forms.DecimalField(
         label="Rights for each film", required=False, min_value=0, max_digits=8, decimal_places=2,
-        help_text="The estimate. It goes on the first showing of each film; change it there to what the rights company "
-                  "charged before billing.")
+        help_text="An estimate, put on each film's first showing. Change it there to the real charge before billing.")
     program = forms.CharField(label="Program", required=False, max_length=128,
                               help_text="The term's program, such as C27 Films. It is made if there isn't one yet.")
     location = GroupedModelChoiceField(
@@ -262,8 +261,8 @@ class BulkCreateForm(forms.Form):
     )
     service = forms.ModelChoiceField(
         queryset=Service.objects.filter(category__is_projection=True, enabled_event2019=True).order_by('longname'),
-        required=False, help_text="Booked on each showing for another organization, at today's price list. Leave it empty "
-                                  "to add services on each event later. LNL doesn't charge itself.")
+        required=False, help_text="Booked on each showing, at today's price list. Leave it empty to add services on "
+                                  "each event later.")
     series = forms.CharField(
         label="Name of the showings", required=False, max_length=100,
         widget=forms.TextInput(attrs={'data-shown-for': 'listing:unlisted'}),
@@ -273,8 +272,8 @@ class BulkCreateForm(forms.Form):
     date_second = forms.DateField(label="Date of last film")
     days = forms.MultipleChoiceField(
         choices=[(name, label) for name, label, offset in DAYS], initial=['friday', 'saturday', 'sunday'],
-        widget=forms.CheckboxSelectMultiple, help_text="Ticked on each week to start. A week can still be changed.")
-    time = forms.TimeField(help_text="For every showing. One at another time is changed on its event afterwards.")
+        widget=forms.CheckboxSelectMultiple, help_text="Ticked on every week to start. Change a week on the next page.")
+    time = forms.TimeField(help_text="For every showing. Change one at another time on its event.")
     auto_approve = forms.BooleanField(label="Confirm them now", initial=True, required=False)
 
 
@@ -300,7 +299,8 @@ class DateEntryFormSetBase(forms.Form):
         self.fields['date'].widget.attrs['readonly'] = True
 
     date = forms.DateField(label="Saturday")
-    name = forms.CharField(required=False, label="Film")
+    # Wide enough to read a title on a phone, where the table scrolls sideways
+    name = forms.CharField(required=False, label="Film", widget=forms.TextInput(attrs={'style': 'min-width: 12rem'}))
 
     monday = forms.BooleanField(required=False, label="Mon")
     tuesday = forms.BooleanField(required=False, label="Tue")
@@ -312,10 +312,9 @@ class DateEntryFormSetBase(forms.Form):
 
     def clean_name(self):
         name = self.cleaned_data['name'].strip()
-        if film_showings.is_tbd(name):
+        if not name or film_showings.is_tbd(film_showings.read_name(name)['title']):
             return ''
-        if name:
-            film_showings.new_run(name)  # only to check there is a title
+        film_showings.new_run(name)  # only to check there is a title, and that it fits
         return name
 
     def save_objects(self, user, basics, ip=None, program=None):
@@ -371,7 +370,7 @@ class DateEntryFormSetBase(forms.Form):
                         event.serviceinstance_set.create(service=basics['service'])
                     if basics.get('gets_rights') and not out:
                         # Passed on at cost, so with no LNL fee on it
-                        event.rentals.create(name=('Showing rights: %s' % (film_showing or title or film_showings.TBD_NAME))[:64],
+                        event.rentals.create(name=film_showings.rights_name(film_showing or title or film_showings.TBD_NAME),
                                              cost=basics['rights_cost'], rental_fee_applied=False)
                 settle(event, user, group)
                 # Confirmed here, since there is no way to confirm many events at once.
@@ -395,7 +394,6 @@ class PITRequestForm(forms.ModelForm):
             HTML('<div style="max-width: 30rem">'),
             Field('scheduled_for', css_class="form-control"),
             HTML('</div><br><br>'),
-            Hidden('approved', False),
             FormActions(
                 Submit('save', 'Submit request'),
             )
@@ -407,7 +405,7 @@ class PITRequestForm(forms.ModelForm):
 
     class Meta:
         model = PitRequest
-        fields = ('level', 'scheduled_for', 'approved')
+        fields = ('level', 'scheduled_for')
 
 
 class PITRequestAdminForm(PITRequestForm):
@@ -427,8 +425,11 @@ class PITRequestAdminForm(PITRequestForm):
         )
 
     scheduled_for = forms.SplitDateTimeField(label="Date / time", required=True)
-    approved = forms.BooleanField(label="Approve", required=False, help_text="Select this to approve the request "
-                                                                             "and schedule this PIT")
+    approved = forms.BooleanField(label="Approve", required=False,
+            help_text='Approves the request and schedules the PIT.')
+
+    class Meta(PITRequestForm.Meta):
+        fields = ('level', 'scheduled_for', 'approved')
 
 
 class FilmShowingForm(forms.ModelForm):

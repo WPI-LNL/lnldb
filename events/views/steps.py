@@ -146,8 +146,7 @@ def approval(request, id):
             if not ask_why:
                 if moved:
                     # Exec are told (events/notices.py). The client isn't.
-                    messages.info(request, "Confirmed. The client isn't told automatically, so please give them the "
-                                           "good news!")
+                    messages.info(request, "Confirmed. The client isn't told automatically, so tell them the good news.")
                     if 'org' in form.changed_data and clients.not_members_of(event, request.user):
                         return HttpResponseRedirect(reverse('events:add-to-clients', args=[event.pk]))
                 return _detail(event)
@@ -180,9 +179,8 @@ def _warn_about_client(request, event):
     if event.org.exists() and named:
         messages.warning(request, "Organization has unbilled events: %s" % ", ".join(named))
     for org in event.org.filter(delinquent=True):
-        messages.warning(request, "The client '%s' has been marked as delinquent. This means that the client has one "
-                                  "or more long-outstanding bills which they should be required to pay before you "
-                                  "confirm this event." % org)
+        messages.warning(request, '%s is marked delinquent: it has long-unpaid bills it should pay before you '
+                                  'confirm this event.' % org)
 
 
 @login_required
@@ -200,7 +198,7 @@ def denial(request, id):
             if event.contact and event.contact.email and form.cleaned_data['send_email']:
                 messages.info(request, 'Declined. The contact has been emailed.')
             elif not event.contact or not event.contact.email:
-                messages.info(request, 'Declined. No contact info on file for denial. Please give them the bad news.')
+                messages.info(request, "Declined. There's no contact on file, so tell the client yourself.")
             else:
                 messages.info(request, 'Declined. No email sent.')
         return _detail(event)
@@ -237,7 +235,7 @@ def review(request, id):
             elif free:
                 messages.info(request, "Reviewed. It comes to $0, so it needs no bill and will close by itself once it's over.")
             elif event.kind.billable:
-                messages.info(request, 'Event has been reviewed and is ready for billing!')
+                messages.info(request, 'Reviewed. It is ready for billing.')
             else:
                 messages.info(request, "Reviewed. It isn't billed, so it will close by itself once it's over.")
         return _detail(event, '#billing')

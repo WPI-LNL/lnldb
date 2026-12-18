@@ -1,5 +1,7 @@
 # Films: a record for each film, and a public /movies page
 
+Status: **Phases 1 to 4 built 2026-12-17, waiting for review.** The AHP group's permissions are given after the deploy.
+
 ## Goal
 
 The club advertises its films by hand today. The database knows every showing, but only as events named like `LNL Presents: Die Hard (35mm) #1`, with nothing a public page could use: no poster, no blurb, no clean title.
@@ -35,7 +37,7 @@ This plan adds a **Film**: the film itself (title, year, format, poster, blurb, 
 | F15 | **Advertise starts ticked** (maintainer's choice). The page shows only Public showings (F7), so a members-only screening stays off either way; the box is for a public film the club mustn't promote, such as one whose licence forbids advertising off campus. | 2026-12-17 |
 | F16 | **An upcoming film lists only its showings still to come**, and a past film all of its showings, under the term of its last; a film shown again years later moves back to Coming up without its old run. Only a coming showing gets *Check in on MyWPI*. A film with no poster gets a title card, left out on a phone where it would repeat the title. (Found while building Phase 2.) | 2026-12-17 |
 | F17 | **The bulk form's film is a free-text box** (maintainer's choice): an existing film's title uses it, a new one makes it, read as an event name is (`SocComm Films presents: Jaws (35mm)` gives its presents line and format), and two films with one title ask for the year. Events are named `<presents line>: <title> (<format>) #n` (maintainer's choice), numbered across all of the film's showings, the format left out when there is none. | 2026-12-17 |
-| F18 | **TBD for a film not chosen yet** (maintainer's request): typing TBD makes the showings as `Movie TBD #n` with no film. Attaching one to a film, from either side, renames it from the film; that is the only name ever rewritten (F10). A blank week still makes nothing, since Saturday and Sunday start ticked. | 2026-12-17 |
+| F18 | **TBD for a film not chosen yet** (maintainer's request): typing TBD makes the showings as `Movie TBD #n` with no film. Attaching one to a film, from either side, renames it from the film, numbered one past the highest of the film's nights; that is the only name ever rewritten (F10), with its group's and the showing rights' on the bill while they say *Movie TBD* too (maintainer, 2026-12-17). A blank week still makes nothing, since Saturday and Sunday start ticked. | 2026-12-17 |
 | F19 | **The bulk form is two cases** (maintainer, 2026-12-17): the CS department's weekly movie, Tuesdays at 7 pm, whose title often comes the day of, with no poster and nothing advertised; and LNL's own weekly Fri/Sat/Sun at 8 pm, whose dates are known long before the title and format, with posters made a few weeks ahead. The form should make the dates as placeholders first and have the titles filled in later (Phase 4). | 2026-12-17 |
 | F20 | **CS gets its own rights**, so CS showings make no Film and never appear on `/movies`; their events are only named, `CS Social Movie: Jaws`. No term in the name: the term is in the database now. | 2026-12-17 |
 | F21 | **`/movies` lists a week only once its film is known.** No "to be announced" dates (as built). | 2026-12-17 |
@@ -86,7 +88,7 @@ This plan adds a **Film**: the film itself (title, year, format, poster, blurb, 
 
 ## After the deploy
 
-- Give the AHP group `add_film`, `change_film` and `delete_film` in the admin (F11). Goes in `deploy.md`.
+- Give the AHP group `view_filmshowing`, `add_filmshowing`, `change_filmshowing` and `delete_filmshowing` in the admin (F11, renamed by F30). Goes in `deploy.md`.
 - Back-fill past films as far as the club wants (F9), with *Attach showings*.
 
 ## Follow-ups
@@ -123,5 +125,7 @@ This plan adds a **Film**: the film itself (title, year, format, poster, blurb, 
 - 2026-12-17: showing names say the format as *in 35mm*, not in brackets (the maintainer's "add in <format>", misread at first as brackets): `LNL Presents: Jaws in 35mm #1`, and nothing for digital. Bracketed names, typed or older, are still read.
 - 2026-12-17: the pages say *film showing* for a Film and *nights* for its showings (F29); the films help page rewritten, as its opening still said a film is kept once however often it is shown.
 - 2026-12-17: the code renamed to match the pages (F30): `projection.0014` renames the models and tables and rewords the help texts, `0015` renames the permissions. The old `/db/projection/films/` addresses are gone. Checked forward, back and forward on an empty SQLite database and a copy of the dev database; MySQL not checked.
+- 2026-12-17: bug-sweep's Films fixes carried onto the renamed code when claudes-plan was merged into docs-cleanup: nights of hidden events left out of the list's dates and refused on the night pages, a search day that doesn't exist ignored and a day counted in local time, *Attach nights* saying when it listed only the newest 100, a film showing started from a Movie TBD starting with no title and suggesting only its own week, TBD with a presents line or format still a placeholder, a title too long to save an error on its week, a night attached from Movie TBD numbered one past the highest (`next_number`) with its group and the showing rights renamed too, a poster whose file is gone not blocking a save. bug-sweep's lookup of an existing film by title and year no longer applies, since each week is a new run (F22).
 - 2026-12-17: movies renamed films (F31): `events.0091` and `0092` rename the Movie kind and its purpose, `projection.0016` rewords help texts and the bulk permission's name, and `0017` renames that permission's row. `/movies/` is gone; the public page is `/films/`. Checked on SQLite, empty and a copy; MySQL not checked.
 - 2026-12-17: Film showings is no longer its own tab but the Showings view of the Films tab, beside Upcoming and Past, with New film showing next to Bulk add films (maintainer's choice: two tabs named Films and Film showings were too alike).
+- 2026-12-17: docs-cleanup (the bug sweep and the plainer text) merged into claudes-plan: its wording kept, with films for movies. `events.0093` joins the two 0091s and changes nothing. Groups and rights lines still named Movie TBD are renamed when the film is chosen, as Film TBD ones are (`film_showings.TBD_NAMES`).

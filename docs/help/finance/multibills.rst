@@ -16,7 +16,7 @@ Create a Multi-bill
 -------------------
 
 #. On the multi-bills list click `New multi-bill`. Or, on the Billing page's *Ready to bill* tab, tick the events and
-   click `Make a multi-bill of the ticked events`, or click `Make a multi-bill of these` beside a client's events; the
+   click `Multi-bill ticked events`, or click `Multi-bill these` beside a client's events; the
    form then opens with them ticked (see :doc:`billing`).
 #. Tick the events it covers. The list shows reviewed events that are marked to be billed in bulk and have no bill yet.
    Click `Also show events not marked to be billed in bulk` to see the rest. An event already on another multi-bill is
@@ -26,7 +26,7 @@ Create a Multi-bill
    is in the email's subject. With no name, it is called something like *3 events for SocComm*.
 #. Tick **Add each event's invoice** if the client should get each event's itemized invoice as well (see
    `The Invoice`_).
-#. Click `Create`, or `Create and email the client` to go straight to the email.
+#. Click `Create`, or `Create and email` to go straight to the email.
 
 There is no total to type. The bill comes to what each event would be billed on its own, plus any charges you add.
 

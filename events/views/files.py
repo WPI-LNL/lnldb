@@ -87,7 +87,7 @@ def copy_pull_list(request, id):
     if refused:
         return refused
     if request.method == 'POST':
-        source = get_object_or_404(BaseEvent, pk=request.POST.get('source'))
+        source = get_object_or_404(BaseEvent, pk=request.POST['source'] if request.POST.get('source', '').isdigit() else None)
         if source.pk == event.pk or not can_view(request.user, source):
             raise PermissionDenied
         set_revision_comment('Copied the pull list from %s' % source.event_name, None)

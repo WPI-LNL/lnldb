@@ -67,17 +67,17 @@ Changing a service to another moves what was said about the old one into its not
 
 -----
 
-Add OneOff Charges
-------------------
+Add One-Off Charges
+-------------------
 
 .. caution::
     **Permission Required:** Adjust event charges (Officers and Crew Chiefs)
 
-    To add extras or OneOff charges to an event, you must have been assigned a role that gives you permission
+    To add extras or one-off charges to an event, you must have been assigned a role that gives you permission
     to adjust event charges. By default, only Officers and the event Crew Chiefs will have this permission.
 
 These are usually specific or custom charges that need to be added to a client's bill. To add one of these charges,
-go to the `Billing` tab, then click the `Add OneOff Charges` button.
+go to the `Billing` tab, then click `Add one-off charges`.
 
 Rain Plans and Other Places
 ---------------------------

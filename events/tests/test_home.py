@@ -47,6 +47,8 @@ class HomeTests(TestCase):
     def test_client_sees_only_their_requests(self):
         client = UserFactory.create(password='x', is_superuser=False)
         self.assertEqual(_keys(client), ['requests'])
+        # It opens their workorders, and nothing there asks for a new event
+        self.assertEqual(home.build(client)[0].more_label, 'My workorders')
 
     def test_next_events_shows_chief_and_crew_roles(self):
         user = _member()
@@ -81,14 +83,13 @@ class HomeTests(TestCase):
 
     def test_approvers_see_waiting_events_soonest_first(self):
         user = _member('approve_event')
-        later = Event2019Factory(event_name='Later', datetime_start=self.now + timedelta(days=9),
+        Event2019Factory(event_name='Later', datetime_start=self.now + timedelta(days=9),
                                  datetime_end=self.now + timedelta(days=9, hours=2))
-        sooner = Event2019Factory(event_name='Sooner', datetime_start=self.now + timedelta(days=1),
+        Event2019Factory(event_name='Sooner', datetime_start=self.now + timedelta(days=1),
                                   datetime_end=self.now + timedelta(days=1, hours=2))
         Event2019Factory(event_name='Approved', approved=True)
         section = [s for s in home.build(user) if s.key == 'approve'][0]
         self.assertEqual([e.event_name for e in section.rows], ['Sooner', 'Later'])
-        self.assertEqual((later.pk, sooner.pk), (later.pk, sooner.pk))
 
     def test_crew_without_permissions_see_no_tallies(self):
         self.assertNotIn('money', _keys(_member()))
@@ -325,12 +326,12 @@ class NeedsChiefTests(TestCase):
         second = self._position()
         tone, sentence = next_step(self.event, self.now)
         self.assertEqual(tone, 'attention')
-        self.assertIn('Missing a crew chief: no crew chief; 2 crew chiefs still wanted.', sentence)
+        self.assertIn('Needs a CC: no crew chief; 2 crew chiefs still wanted.', sentence)
         second.person = _member()
         second.save()
         for category in self.booked():
             second.areas.create(category=category)
-        self.assertIn('Missing a crew chief: a crew chief still wanted.', next_step(self.event, self.now)[1])
+        self.assertIn('Needs a CC: a crew chief still wanted.', next_step(self.event, self.now)[1])
         self.event.positions.filter(person=None).delete()
         self.assertEqual(next_step(self.event, self.now)[0], 'waiting')
 

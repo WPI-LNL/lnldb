@@ -1,5 +1,6 @@
 """The event lists (``events/lists.py``): what each holds, and that its calendar holds the same."""
 import datetime
+from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.test import TestCase
@@ -13,7 +14,7 @@ from events.models import BaseEvent, EventKind
 from events.states import State
 from events.views.list import between, paginate_helper
 
-from .generators import clear_academic_calendar, crew_row, Event2019Factory
+from .generators import clear_academic_calendar, crew_row, Event2019Factory, OrgFactory
 
 DAY = datetime.timedelta(days=1)
 
@@ -76,6 +77,39 @@ class ListTests(ViewTestCase):
     def test_the_last_day_counts(self):
         event = self.make('That night', State.CONFIRMED, timezone.make_aware(datetime.datetime(2020, 5, 1, 19)))
         self.assertEqual(list(between(type(event).objects.all(), '2020-05-01', '2020-05-01')), [event])
+
+
+class EmptyCellTests(ViewTestCase):
+    def test_no_lnl_contact_is_a_dash(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        Event2019Factory.create(event_name='Show', state='confirmed', lnl_contact=None)
+        page = self.client.get(reverse('events:list'), {'status': 'upcoming'})
+        self.assertContains(page, 'Show')
+        self.assertNotRegex(page.content.decode(), r'>\s*None\s*<')
+
+
+class SortTests(ViewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.user.is_superuser = True
+        self.user.save()
+
+    def names(self, sort):
+        page = self.client.get(reverse('events:list'), {'status': 'upcoming', 'sort': sort})
+        return [event.event_name for event in page.context['events']]
+
+    def test_by_client_lists_every_event_once(self):
+        for name, clients in (('Both', ('Drama', 'Band')), ('Choir night', ('Choir',)), ('Nobody', ())):
+            Event2019Factory.create(event_name=name, state='confirmed').org.add(
+                *(OrgFactory.create(name=client) for client in clients))
+        self.assertEqual([name for name in self.names('org') if name != 'Nobody'], ['Both', 'Choir night'])
+        self.assertEqual(sorted(self.names('-org')), ['Both', 'Choir night', 'Nobody'])
+
+    def test_only_by_a_column_that_offers_it(self):
+        Event2019Factory.create(event_name='Show', state='confirmed')
+        with mock.patch('events.models.Event2019.cost_total', new_callable=mock.PropertyMock) as price:
+            self.names('cost_total')
+        price.assert_not_called()
 
 
 class HelperTests(TestCase):

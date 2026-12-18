@@ -11,7 +11,7 @@ from data.tests.util import ViewTestCase
 from events import checkin
 from events.models import Category, CrewAttendanceRecord, EventKind, Hours, ServiceInstance
 
-from .generators import LeadFactory, Event2019Factory, ServiceFactory, UserFactory
+from .generators import LeadFactory, Event2019Factory, ServiceFactory
 
 
 class CheckinWindowTests(TestCase):

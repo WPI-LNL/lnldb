@@ -14,10 +14,12 @@ import datetime
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, ProjectTag,
-                            TransactionStatus)
+                            TransactionStatus, reset_finance_cache)
 from finance.tests.test_views import FinanceViewTestCase
 from finance.tests.util import category, fund
 
@@ -316,6 +318,20 @@ class BulkActionGuardTests(FinanceViewTestCase):
         self.assertContains(response, 'revenue entry was skipped')
         self.income.refresh_from_db()
         self.assertIsNone(self.income.lnl_spend_category)
+
+    def test_more_entries_take_no_more_queries(self):
+        def count():
+            reset_finance_cache()
+            with CaptureQueriesContext(connection) as queries:
+                self.assertEqual(self.client.get(reverse('finance:ledger'), {'fy': 2026}).status_code, 200)
+            return len(queries)
+        few = count()
+        for number in range(6):
+            line = self.make_txn(op='OT-M%d' % number, amount='-10.00')
+            ParsedTransaction.objects.create(
+                parent_transaction=line, amount=Decimal('-10.00'), effective_date=line.accounting_date,
+                description='Gaff tape', fund_source=fund('legacy'), lnl_spend_category=category('consumables'))
+        self.assertLessEqual(count(), few)
 
     def test_an_entry_charged_to_a_funding_request_keeps_its_fund(self):
         """

@@ -39,7 +39,7 @@ class OrgLookup(LookupChannel):
 
 
 class UserLimitedOrgLookup(LookupChannel):
-    """``UserLimitedOrgs``: only clients the person owns or is associated with (and the one with short name
+    """``UserLimitedOrgs``: only clients that aren't archived and the person owns or is associated with (and the one with short name
     ``nl``, LNL itself)."""
     model = Organization
 
@@ -50,9 +50,8 @@ class UserLimitedOrgLookup(LookupChannel):
     def get_query(self, q, request):
         user = request.user
         return Organization.objects.filter(
-            Q(user_in_charge=user) | Q(associated_users__in=[user.id]) | Q(associated_orgs__user_in_charge=user) | Q(
-                associated_users__in=[user.id]) | Q(shortname="nl")).filter(
-            Q(name__icontains=q) | Q(shortname__icontains=q))
+            Q(user_in_charge=user) | Q(associated_users=user) | Q(associated_orgs__user_in_charge=user)
+            | Q(shortname="nl")).filter(Q(name__icontains=q) | Q(shortname__icontains=q), archived=False).distinct()
 
     def get_result(self, obj):
         return obj.name

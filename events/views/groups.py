@@ -181,7 +181,7 @@ def review_group(request, id):
         set_revision_comment('Reviewed for billing with the group "%s"' % item, None)
         try:
             groups.review(item, request.user, form.cleaned_data['note'])
-            messages.info(request, "The group has been reviewed and is ready for billing!")
+            messages.info(request, "Reviewed. The group is ready for billing.")
         except Refused as refusal:
             messages.error(request, str(refusal))
         return back

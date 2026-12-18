@@ -1,6 +1,6 @@
 # LNLDB UI/UX overhaul, part 2: search, navigation, meetings
 
-Branch: `ui-overhaul` (part 1 committed 095e499..a7ea179 + cleanup commits). Mode: Operate. Brief shaped with /impeccable 2026-12-09. Status: all phases done (2026-12-09), commits c1a7dc0, eb60b4c, e90389b, d5b6eb9 and f8f7cca on `ui-overhaul`, not yet pushed. The user asked for all phases in one go, with a commit after each (2026-12-09). How the finished pieces work is in `docs/develop/front-end.rst` (pager, Cancel, event table, search), `docs/reference/meetings.rst` and `docs/reference/emails.rst`.
+Branch: `ui-overhaul` (part 1 committed 095e499..a7ea179 + cleanup commits). Mode: Operate. Brief shaped with /impeccable 2026-12-09. Status: all phases done (2026-12-09), commits c1a7dc0, eb60b4c, e90389b, d5b6eb9 and f8f7cca on `ui-overhaul`, since merged into `claudes-plan` and pushed. The user asked for all phases in one go, with a commit after each (2026-12-09). How the finished pieces work is in `docs/develop/front-end.rst` (pager, Cancel, event table, search), `docs/reference/meetings.rst` and `docs/reference/emails.rst`.
 
 ## Who and why
 Crew, chiefs and officers at a laptop (phones must still work) who need to find a record or a page fast, and officers who set up meetings every week. Success: type something half-remembered and land on it; reach any page without knowing where it lives; set up a term's meetings in one form, without the invite emails failing.

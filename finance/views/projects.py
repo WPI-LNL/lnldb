@@ -535,7 +535,7 @@ def funding_edit(request, pk=None):
         categories = None
 
     # The categories are on the page whichever type it opens as, so switching
-    # a new form to a budget has them to hand; a request's form simply hides
+    # a new form to a budget has them to hand; a request's form hides
     # them.
     if categories is None:
         categories = BudgetCategoryFormSet(instance=instance, prefix='budget_categories')

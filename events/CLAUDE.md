@@ -50,10 +50,9 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 
 ## Old code
 
-`Event` (2012) is read-only history: its pages only matter to one somebody reopens. The watson registrations are unused. Don't build on either. The workorder form clients used is gone, and its replacement is a project of its own (2.4 in the overhaul plan).
+`Event` (2012) is read-only history: its pages matter only when somebody opens an old event. The watson registrations are unused. Don't build on either. The workorder form clients used is gone, and its replacement is a project of its own (2.4 in the overhaul plan).
 
 ## Known oddities (see "Known oddities" in the reference page)
 
 - Rentals are not in the price of an event on the old discount system.
-- No template uses the `@123` link filters (`templatetags/at_event_linking.py`).
 - The "events starting or ending now" email is off (`SEND_START_END_EMAILS`), and its address is not an LNL one. Check `EMAIL_TARGET_START_END` before turning it on.

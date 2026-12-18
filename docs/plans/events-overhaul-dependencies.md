@@ -59,7 +59,7 @@ Finance needs these prices to split every multi-bill, and each payment for one, 
 
 ### Fields finance writes to events
 
-- **Close**: the Billing page's Close sets `closed`, `closed_by`, `closed_on` and saves each event through the polymorphic manager (`finance/billing.py`, `close_item`).
+- **Close**: the Billing page's Close moves each event to Closed through `events.workflow.move`, which writes the status log (`finance/billing.py`, `close_item`). The old `closed`, `closed_by` and `closed_on` fields are gone.
 - **ISD recorded**: sets `entered_into_workday` on the event (`finance/billing_forms.py`).
 - **Client worktag form** (`events/views/flow.py`, `WorkdayEntry`): now calls `finance.models.changes_client_type` before copying the fund and worktag onto the client.
 - **Event page**: `viewevent` calls `finance.calculators.event_financials` and `event_entries`, and `uglydetail.html` loads `finance_extras` for the next-step line. Events also imports finance in `events/home.py`, `events/progress.py` and `events/admin.py`; imports inside functions avoid a circular import.
@@ -78,10 +78,10 @@ A rewrite that keeps event primary keys and the reverse names above costs financ
 | --- | --- | --- |
 | New table or new primary keys for events | `events_billing.event_id`, `events_multibilling_events`, `ParsedTransaction.linked_event`, `NoBillNeeded.event` all point at old IDs and must be remapped in the same migration. `linked_event` is PROTECT, so deleting old event rows fails while any ledger entry points at them. | Loud: migration errors |
 | Renaming or removing `billings`, `multibillings`, `subledger_entries`, `no_bill_needed` | Every prefetch and attribute read using them fails. | Loud: errors on Billing, Balances, P&L, event page |
-| Moving `workday_fund` / `worktag` / `entered_into_workday` off the event, or renaming them | Finance reads them with `getattr(..., None)`. Events would quietly count as "not classified" clients and sit at the wrong billing stage. | **Silent**: wrong figures, no error |
+| Moving `workday_fund` / `worktag` / `entered_into_workday` off the event, or renaming them | Finance reads them with `getattr(..., None)`. Events would count as "not classified" clients and sit at the wrong billing stage. | **Silent**: wrong figures, no error |
 | Changing pricing (`cost_total`, discounts, fees, rentals, SGA rule) | Multi-bill splits and every per-event revenue figure drift from the events app's own price. `test_activity` fails if run. | Silent in production; caught only by tests |
 | Dropping `django-polymorphic` or merging `Event` into `Event2019` | Finance's re-fetch through `BaseEvent.objects`, `isinstance` checks, `Event___projection` lookups and the legacy pricing path need rewriting. Could simplify finance. | Loud |
-| Renaming `reviewed`, `closed`, `billing_org`, `billed_in_bulk`, `sensitive`, `test_event` | Billing page filters and client lookup fail. | Loud |
+| Renaming `state`, `billing_org` or `billed_in_bulk` | Billing page filters and client lookup fail. | Loud |
 | Renaming the event models | Old events' reversion history is keyed by content type; finance dates some old bills from that history and falls back to the bill date. | Quiet, minor |
 | Squashing or removing events migrations 0017 or 0019 | Finance migrations 0001, 0003 and 0004 depend on them by name. | Loud: migration graph errors |
 | Changing service category names (`Projection`, `Lighting`, `Sound`, `Misc`) | Projection vs Event Production split and the legacy pricing path match on these names. | Silent |
@@ -96,7 +96,7 @@ The bill models no longer live in `events/models.py`, so an events rewrite does 
 - [ ] Keep the reverse names `billings`, `multibillings`, `subledger_entries`, `no_bill_needed`, or rename them in finance in the same change.
 - [ ] Keep the Workday fields (`workday_fund`, `worktag`, `workday_form_comments`, `entered_into_workday`) reachable from the event under the same names, or update finance's `client_type_for`, `event_item` and the bill forms.
 - [ ] Port any pricing change to `finance/activity.py` and run `finance/tests/test_activity.py`.
-- [ ] Add new events migrations after the latest (0020 as of 2026-12-10); do not squash past 0019 without updating finance's dependencies.
+- [ ] Add new events migrations after the latest; do not squash past 0019 without updating finance's dependencies.
 - [ ] Run the finance suite (about 97 seconds with `--parallel 16`); 21 test files build events.
 - [ ] Rehearse on a copy of production data: ledger entries and bills are real money records and cannot be recreated.
 

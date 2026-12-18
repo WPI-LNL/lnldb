@@ -10,39 +10,39 @@
         <p>
             <strong>Next step: {{ item.stage_label }}.</strong>
             {% if item.is_multibill %}
-                Billed on the multi-bill <a href="{{ item.url }}">{{ item.name }}</a>{% if item.stage == 'ready' %}, which has not been sent yet{% elif item.stage == 'waiting-on-client' %}, {% if item.sent_by_hand %}marked sent{% else %}emailed{% endif %} {{ item.last_sent|date:"M j, Y" }}. Waiting for the client to send the worktag to charge{% elif item.stage == 'create-isd' %}. The client sent the worktag {{ item.worktag }}{% if item.fund %} ({{ item.fund }}){% endif %}: create the Internal Service Delivery in Workday for {{ item.amount|money }}{% elif item.stage == 'waiting-on-approval' %}. ISD {{ item.bill.isd_number }} is waiting for the client to approve it and the money to arrive{% elif item.stage == 'paid' %}, paid {{ item.bill.date_paid|date:"M j, Y" }}. Close the event when nothing else is left to do on it{% endif %}.
+                Billed on the multi-bill <a href="{{ item.url }}">{{ item.name }}</a>{% if item.stage == 'ready' %}, not sent yet{% elif item.stage == 'waiting-on-client' %}, {% if item.sent_by_hand %}marked sent{% else %}emailed{% endif %} {{ item.last_sent|date:"M j, Y" }}. Waiting on the client's worktag{% elif item.stage == 'create-isd' %}. The client sent the worktag {{ item.worktag }}{% if item.fund %} ({{ item.fund }}){% endif %}: create the Internal Service Delivery in Workday for {{ item.amount|money }}{% elif item.stage == 'waiting-on-approval' %}. ISD {{ item.bill.isd_number }} is waiting on the client's approval and the money{% elif item.stage == 'paid' %}, paid {{ item.bill.date_paid|date:"M j, Y" }}. Close the event once it's done{% endif %}.
             {% elif item.stage == 'ready' %}
                 {% if item.not_sent %}
-                    A bill was made on {{ item.bill.date_billed|date:"M j, Y" }} but has not been sent to the client.
+                    Bill made {{ item.bill.date_billed|date:"M j, Y" }}, not sent yet.
                 {% else %}
-                    Reviewed for billing{% if item.days is not None %} {{ item.days }} day{{ item.days|pluralize }} ago{% endif %}, and not billed yet.
-                    {% if event.billed_in_bulk %}It is marked to be billed in bulk, on a multi-bill.{% endif %}
-                    {% if item.suggest_no_bill %}It is marked SGA-funded and comes to $0, so it may need no bill.{% endif %}
+                    Reviewed{% if item.days is not None %} {{ item.days }} day{{ item.days|pluralize }} ago{% endif %}. Not billed yet.
+                    {% if event.billed_in_bulk %}Marked to be billed in bulk, on a multi-bill.{% endif %}
+                    {% if item.suggest_no_bill %}SGA-funded and $0, so it may need no bill.{% endif %}
                 {% endif %}
             {% elif item.stage == 'no-bill-needed' %}
                 Not being billed: {{ item.no_bill.get_reason_display }}{% if item.no_bill.note %} ({{ item.no_bill.note }}){% endif %}.
-                Close the event when nothing else is left to do on it.
+                Close the event once it's done.
             {% elif item.stage == 'waiting-on-client' %}
                 {% if item.sent_by_hand %}
                     The bill was marked sent {{ item.last_sent|date:"M j, Y" }}{% if item.bill.sent_note %} ({{ item.bill.sent_note }}){% endif %}, not by email.
                 {% else %}
                     The bill was emailed {{ item.last_sent|date:"M j, Y" }}.
                 {% endif %}
-                Waiting for the client to send the worktag to charge.
+                Waiting on the client's worktag.
             {% elif item.stage == 'create-isd' %}
                 The client sent the worktag {{ item.worktag }}{% if item.fund %} ({{ item.fund }}){% endif %}. Create
                 the Internal Service Delivery in Workday for {{ item.amount|money }}, then record its number.
             {% elif item.stage == 'waiting-on-approval' %}
                 {% if item.bill.isd_number %}ISD {{ item.bill.isd_number }} is{% else %}The ISD is{% endif %} in Workday,
-                waiting for the client to approve it and the money to arrive.
+                waiting on the client's approval and the money.
             {% elif item.stage == 'paid' %}
-                Paid {{ item.bill.date_paid|date:"M j, Y" }}{% if item.bill.paid_note %} ({{ item.bill.paid_note }}){% endif %}. Close the event when nothing else is left to do on it.
+                Paid {{ item.bill.date_paid|date:"M j, Y" }}{% if item.bill.paid_note %} ({{ item.bill.paid_note }}){% endif %}. Close the event once it's done.
             {% endif %}
         </p>
         {% if item.covered %}
             <p>The payments received for it cover the bill, the last on {{ item.last_payment|date:"M j, Y" }}. Mark it paid.</p>
         {% elif item.received %}
-            <p>{{ item.received|money }} of the {{ item.amount|money }} billed has been received so far.</p>
+            <p>{{ item.received|money }} of {{ item.amount|money }} received so far.</p>
         {% endif %}
         <div class="mt-2">
             {% if item.covered %}
@@ -80,7 +80,7 @@
                 <a href="{{ item.worktag_url }}?next={{ request.get_full_path|urlencode }}" class="btn btn-outline-secondary">Enter worktag</a>
                 <a href="{% url 'finance:bill-email' event.pk item.bill.pk %}" class="btn btn-outline-secondary">Email{% if not item.sent_by_hand %} again{% endif %}</a>
                 {% if item.sent_by_hand %}
-                    <a href="{{ item.sent_url }}?next={{ request.get_full_path|urlencode }}%23billing" class="btn btn-link">Change when it was sent</a>
+                    <a href="{{ item.sent_url }}?next={{ request.get_full_path|urlencode }}%23billing" class="btn btn-link">Change sent date</a>
                 {% endif %}
             {% elif item.stage == 'create-isd' %}
                 <a href="{{ item.isd_url }}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary">Record ISD</a>

@@ -21,6 +21,6 @@ class PermissionShimBackend(object):
     def has_module_perms(self, user_obj, app_label):
         return False
 
-    def authenticate(self, username, password):
+    def authenticate(self, request, **credentials):
         """Never logs anyone in; this backend only answers permission checks."""
         return None

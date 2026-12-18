@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from .models import Laptop, LaptopPasswordRetrieval
@@ -21,24 +22,17 @@ def laptops_list(request):
 @require_GET
 @permission_required('devices.view_laptop_history', raise_exception=True)
 def laptop_history(request, id):
-    """
-    View who has looked up the passwords for a given laptop, newest first
-
-    :param id: Primary key of laptop
-    """
+    """Who has looked up a laptop's passwords, newest first."""
     laptop = get_object_or_404(Laptop, retired=False, pk=id)
     retrievals = laptop.password_retrievals.select_related('user').order_by('-timestamp')
     return render(request, 'laptops/laptop_history.html', {'laptop': laptop, 'retrievals': retrievals})
 
 
+@never_cache
 @login_required
 @require_GET
 def laptop_user_password(request, id):
-    """
-    Retrieve the LNL user password for one of the laptops
-
-    :param id: Primary key of laptop
-    """
+    """Show a laptop's regular password, and log who looked."""
     laptop = get_object_or_404(Laptop, retired=False, pk=id)
     if not request.user.has_perm('devices.retrieve_user_password', laptop):
         raise PermissionDenied
@@ -51,14 +45,11 @@ def laptop_user_password(request, id):
     return render(request, 'laptops/password.html', context)
 
 
+@never_cache
 @login_required
 @require_GET
 def laptop_admin_password(request, id):
-    """
-    Retrieve the admin password for one of the laptops
-
-    :param id: Primary key of laptop
-    """
+    """Show a laptop's administrator password, and log who looked."""
     laptop = get_object_or_404(Laptop, retired=False, pk=id)
     if not request.user.has_perm('devices.retrieve_admin_password', laptop):
         raise PermissionDenied

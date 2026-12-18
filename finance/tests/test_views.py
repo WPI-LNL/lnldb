@@ -460,7 +460,7 @@ class LedgerTests(FinanceViewTestCase):
         for column in SORTABLE:
             for direction in ('asc', 'desc'):
                 self.assertOk(self.client.get(
-                    reverse('finance:ledger') + '?sort=%s&dir=%s' % (column, direction)))
+                    reverse('finance:ledger') + '?fy=2026&sort=%s&dir=%s' % (column, direction)))
 
     def test_bulk_assign_project(self):
         tag = ProjectTag.objects.create(name='NEL26')
@@ -535,7 +535,7 @@ class IngestionTests(FinanceViewTestCase):
 
     def test_choosing_a_file_writes_nothing_and_asks_first(self):
         """
-        The count is the whole point: last month's export parses perfectly and
+        The count is what matters: last month's export parses perfectly and
         reads correctly, and nothing but a number gives it away in time.
         """
         response = self._upload()
@@ -855,8 +855,7 @@ class SplitViewTests(FinanceViewTestCase):
 
     def test_save_button_disabled_until_balanced(self):
         response = self.client.get(reverse('finance:txn-detail', args=[self.txn.pk]))
-        self.assertContains(response, 'id="fin-split-save"')
-        self.assertContains(response, 'disabled')
+        self.assertRegex(response.content.decode(), r'<button[^>]*id="fin-split-save"[^>]*disabled')
 
 
 class EntryDetailTests(FinanceViewTestCase):
@@ -934,7 +933,7 @@ class ProjectExplorerTests(FinanceViewTestCase):
     def test_selected_node_shows_lifetime_rollup(self):
         """
         The fully-loaded cost spans every year regardless of the FY filter;
-        that is the whole point of the explorer.
+        that is what the explorer is for.
         """
         response = self.client.get(reverse('finance:projects-detail', args=[self.parent.pk]))
         self.assertContains(response, "Total cost")
@@ -1588,7 +1587,7 @@ class AutocompleteAssetsOnPagesTests(FinanceViewTestCase):
     """
     Every finance page must be able to run ``ajax_select.js`` to completion.
 
-    Merely having the script on the page proves nothing. Its last line is::
+    Having the script on the page proves nothing. Its last line is::
 
         })(window.jQuery, window.django.jQuery);
 
@@ -1657,7 +1656,7 @@ class AutocompleteAssetsOnPagesTests(FinanceViewTestCase):
         Included for consistency rather than need.
 
         The media is emitted once for the whole app precisely so no page has to
-        remember, and a page with no autocomplete on it simply finds nothing to
+        remember, and a page with no autocomplete on it finds nothing to
         wire up.
         """
         self._assert_wired('finance:dashboard')

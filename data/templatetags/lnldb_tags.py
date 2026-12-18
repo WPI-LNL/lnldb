@@ -9,10 +9,6 @@ from django.utils.safestring import mark_safe
 from django.utils.timezone import is_aware, localtime
 from django.conf import settings
 
-try:
-    basestring
-except NameError:
-    basestring = str
 register = template.Library()
 
 
@@ -94,12 +90,6 @@ def or_dash(value):
     return value
 
 
-@register.filter()
-def is_list(string):
-    """True for a list or other iterable that isn't a string."""
-    return hasattr(string, '__iter__') and not isinstance(string, basestring)
-
-
 @register.simple_tag(takes_context=True)
 def get_base_url(context):
     """The site's address, from the request, or from settings when there is none (in emails)."""
@@ -112,13 +102,6 @@ def get_base_url(context):
     scheme = 'https' if is_secure else 'http'
     return '%s://%s' % (scheme, settings.ALLOWED_HOSTS[0])
 
-
-@register.filter()
-def minutes_seconds(millis):
-    """Milliseconds as minutes and seconds, ``3:07``."""
-    minutes = int(millis / 60000)
-    seconds = (millis / 1000) - (minutes * 60)
-    return "%i:%02d" % (minutes, seconds)
 
 @register.filter
 @template.defaultfilters.stringfilter
@@ -288,7 +271,7 @@ def record_url(obj):
     """ The page of a saved record, when it has one. Events and people have pages but no get_absolute_url. """
     if obj is None or not getattr(obj, 'pk', None):
         return None
-    from django.urls import reverse
+    from django.urls import NoReverseMatch, reverse
     from django.contrib.auth import get_user_model
     from events.models import BaseEvent
     if isinstance(obj, BaseEvent):
@@ -298,7 +281,7 @@ def record_url(obj):
     if hasattr(obj, 'get_absolute_url'):
         try:
             return obj.get_absolute_url()
-        except Exception:
+        except NoReverseMatch:
             return None
     return None
 

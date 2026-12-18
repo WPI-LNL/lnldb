@@ -1,10 +1,11 @@
 import datetime
 import logging
+from unittest import mock
+
 from django.urls import reverse
 from django.utils import timezone
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
-from model_bakery import baker
 
 from data.tests.util import ViewTestCase
 from ..models import OfficeHour, Term, Category, Lighting, Hours, ServiceInstance, OrganizationTransfer
@@ -274,6 +275,13 @@ class MyViewTest(ViewTestCase):
 
         self.assertContains(self.client.post(reverse("my:org-request"), data), "Request Received")
 
+        # The email is all there is of a request, so when it can't go, what was typed comes back to send again
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('down')):
+            response = self.client.post(reverse("my:org-request"), data)
+        self.assertContains(response, "couldn't be sent".replace("'", "&#x27;"))
+        self.assertContains(response, "Campus Center 339")
+        self.assertNotContains(response, "Request Received")
+
         # Check that nothing happens on invalid data
         data['client_name'] = ''
         self.assertOk(self.client.post(reverse("my:org-request"), data))
@@ -423,7 +431,7 @@ class MyViewTest(ViewTestCase):
     def test_office_hours_with_no_term(self):
         self.user.user_permissions.add(Permission.objects.get(codename="manage_hours"))
         clear_academic_calendar(self)
-        self.assertContains(self.client.get(reverse("my:office-hours")), "No term is typed in")
+        self.assertContains(self.client.get(reverse("my:office-hours")), "No current or next term")
 
     def test_get_day(self):
         location = LocationFactory.create(setup_only=True)
@@ -431,6 +439,13 @@ class MyViewTest(ViewTestCase):
                                          hour_end=timezone.now().time())
         hour.save()
         self.assertEqual(hour.get_day, "Wednesday")
+
+
+class MyClientsTests(ViewTestCase):
+    def test_a_client_someone_owns_and_belongs_to_is_listed_once(self):
+        org = OrgFactory.create(name='Drama', user_in_charge=self.user)
+        org.associated_users.add(self.user)
+        self.assertContains(self.client.get(reverse('my:orgs')), 'Drama</a>', count=1)
 
 
 class CrowdedListTests(ViewTestCase):

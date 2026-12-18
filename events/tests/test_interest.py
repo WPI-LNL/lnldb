@@ -46,6 +46,15 @@ class InterestTests(ViewTestCase):
         self.show('Rental', 5, kind=EventKind.objects.get(name='Rental'))
         self.assertEqual(self.offered(), [('Nobody yet', ['Crew chief']), ('Gala', ['Crew chief', 'A1'])])
 
+    def test_only_members_ask(self):
+        """ A client can open their own event, but not Open positions, so they can't ask for a place on its crew. """
+        client = UserFactory.create(is_superuser=False)
+        mine = self.show('My show', 5, contact=client)
+        self.client.force_login(client)
+        self.assertEqual(self.client.get(reverse('events:detail', args=[mine.pk])).status_code, 200)
+        self.assertEqual(self.client.post(reverse('events:ask-to-chief', args=[mine.pk])).status_code, 403)
+        self.assertFalse(mine.positions.exists())
+
     def test_asking_and_taking_it_back(self):
         url = reverse('events:ask-for-position', args=[self.lead.pk])
         self.client.post(url, {'note': 'Did it last year'})

@@ -100,6 +100,14 @@ class BillingViewTests(ViewTestCase):
         self.assertTrue(Billing.objects.filter(amount=20.00).exists())
         self.assertTrue(Billing.objects.filter(amount=30.00).exists())
 
+    def test_a_bill_opens_only_under_its_own_event(self):
+        self.setup()
+        self.user.user_permissions.add(Permission.objects.get(codename="bill_event"))
+        bill = Billing.objects.create(date_billed=timezone.localdate(), event=self.e, amount=200)
+        for page in ("bill-edit", "bill-delete", "bill-email"):
+            self.assertOk(self.client.get(reverse("finance:" + page, args=[self.e.pk, bill.pk])))
+            self.assertOk(self.client.get(reverse("finance:" + page, args=[self.e2.pk, bill.pk])), 404)
+
     def test_bill_edit(self):
         self.setup()
 
@@ -126,7 +134,7 @@ class BillingViewTests(ViewTestCase):
                              reverse("events:detail", args=[self.e2.pk]))
 
         # Raise permission denied if for some reason event and bill pks do not match
-        self.assertOk(self.client.get(reverse("finance:bill-edit", args=[self.e.pk, another_bill.pk])), 403)
+        self.assertOk(self.client.get(reverse("finance:bill-edit", args=[self.e.pk, another_bill.pk])), 404)
 
         # Test valid input
         valid_data = {
@@ -166,7 +174,7 @@ class BillingViewTests(ViewTestCase):
                              reverse("events:detail", args=[self.e2.pk]))
 
         # Raise permission denied if event and bill pks do not match and event is either closed or has been paid
-        self.assertOk(self.client.get(reverse("finance:bill-delete", args=[self.e.pk, another_bill.pk])), 403)
+        self.assertOk(self.client.get(reverse("finance:bill-delete", args=[self.e.pk, another_bill.pk])), 404)
 
         bill.date_paid = timezone.now().date()
         bill.save()
@@ -355,7 +363,7 @@ class BillingViewTests(ViewTestCase):
         # on success, redirects to the page that asked
         self.assertRedirects(self.client.post(url + "?next=/db/", paid), reverse("home"))
 
-        # check it is actually paid
+        # check it is paid
         b.refresh_from_db()
         self.assertEqual((b.date_paid, b.paid_note), (timezone.localdate(), 'Cash'))
         self.assertTrue(self.e.paid)

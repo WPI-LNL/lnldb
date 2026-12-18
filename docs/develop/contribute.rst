@@ -2,18 +2,14 @@
 Contributing to the Project
 ===========================
 
-The source code for the LNL Database project is open source and can be found on GitHub. Any current or former LNL
-member is more than welcome to contribute to this project. When doing so, we ask that you familiarize yourself with
-some of the best practices outlined below and let us know if you have any questions. Feel free to email lnl-w@wpi.edu
-if you ever need more assistance and happy coding!
+The LNL Database is open source, on GitHub, and any current or former LNL member can contribute. Read the practices
+below first. Questions? Write to lnl-w@wpi.edu.
 
 
 Getting Started
 ===============
 
-If you haven't already, you'll want to fork the LNLDB project and clone or download your fork onto your device. Be sure
-to follow the directions provided in the README file to get set up. You'll also need to switch to a new branch before
-making any changes.
+Fork the LNLDB project, clone your fork and set it up as the README says. Make your changes on a new branch.
 
 .. seealso::
     `LNLDB Repository on GitHub <https://github.com/WPI-LNL/lnldb>`_
@@ -22,12 +18,9 @@ making any changes.
 Testing
 =======
 
-Before submitting new features for review, we strongly encourage writing tests for your code. All tests should pass
-and cover a majority of the lines written. Pull requests that do not contain adequate test coverage are less likely to
-be accepted.
-
-We recommend writing tests for larger models and all of your views. In most cases, this is enough to provide adequate
-coverage. Examples for how to write some of these test cases are provided below.
+Write tests for new code before asking for review. Every test should pass, and they should cover most of the lines you
+wrote; a pull request without them is less likely to be accepted. Tests for the larger models and for every view are
+usually enough. Examples follow.
 
 .. tip::
     When writing test cases, be sure to test multiple inputs; especially edge cases. Test both valid inputs and invalid inputs.
@@ -73,29 +66,24 @@ Models
             self.projectionist.save()
             self.assertFalse(self.projectionist.expired)
 
-When writing unit tests for models, you typically only need to test the properties that you have defined for the
-model (if any). In this case we are testing the ``expired`` property on a Projectionist object. We start by subclassing
-``TestCase`` and override the default ``setUp()`` function to create objects that we will use frequently in our tests. In
-this case, many of these tests will use an instance of ``Projectionist``, so we create a new Projectionist object.
+A model's tests usually cover only the properties you added to it: here, ``expired`` on ``Projectionist``. The test
+case subclasses ``TestCase``, and ``setUp()`` makes the objects the tests share, here a ``Projectionist``.
 
 Model Factories
 ^^^^^^^^^^^^^^^
-Now you might notice that we also created a dummy user here using ``UserFactory``. UserFactory is one of several model
-factory classes which allow you to create objects from certain models quickly. These model factories will
-fill in dummy data for each required field unless otherwise specified when you create the object. A list of available
-model factories is included below:
+``setUp()`` also made a user with ``UserFactory``, one of the model factories. A factory makes an object quickly and
+fills in every required field you don't give it. They are in ``events/tests/generators.py``:
 
 - UserFactory
 - BuildingFactory
 - LocationFactory
 - CategoryFactory
 - ServiceFactory
-- EventFactory
-- Event2019Factory
-- CCInstanceFactory
+- EventFactory (a 2012 event) and Event2019Factory (a current one)
+- ServiceInstanceFactory
+- LeadFactory (a crew chief on an event)
 - CCReportFactory
 - OrgFactory
-- FundFactory
 
 
 Views
@@ -125,7 +113,7 @@ cases used to check a couple of our more typical views:
             f = SimpleUploadedFile(path, b"some content")
             self.attachment = models.MtgAttachment.objects.create(name="Attachment1", file=f, author=self.user, meeting=self.meeting)
 
-        def test_viewattendace(self):
+        def test_viewattendance(self):
             # By default, should not have permission to view attendance
             self.assertOk(self.client.get(reverse("meetings:detail", args=[self.meeting.pk])), 403)
 
@@ -164,35 +152,24 @@ cases used to check a couple of our more typical views:
                 reverse("meetings:detail", args=[self.meeting.pk]) + "#minutes"
             )
 
-There's a lot to unpack here, so let's work our way through it from top to bottom. If you look at the import statements
-you'll notice that we import ``ViewTestCase``. This is a custom test case class which we have developed to provide
-shortcuts for testing views. Next, there's something called ``SimpleUploadedFile``. This is used whenever
-you need to test a form with a file upload field. You'll also notice we've imported the ``Permission`` model so that we
-can check that only users with the proper permissions can access a given view. Finally, when it comes to dealing with
-dates and times, we import ``timezone`` rather than ``datetime``. This helps us avoid running into naive datetimes.
+From the top: ``ViewTestCase`` is our test case for views, with shortcuts. ``SimpleUploadedFile`` stands in for an
+uploaded file. ``Permission`` lets a test check that only users with the right permission get in. Dates come from
+``timezone``, not ``datetime``, so none of them are naive.
 
-Next take a look at the ``setUp()`` function. We are once again overriding this function to set up some commonly used
-objects for our tests, however note that the first line makes a call to super. This doesn't necessarily need to be the
-first line, however it does need to be included in the setup if you intend to test permissions (which you should). The
-``setUp()`` function defined by ViewTestCase creates a new user (self.user) and logs them in for you.
+``setUp()`` makes the objects the tests share, and calls ``super()``: ``ViewTestCase.setUp()`` makes a user
+(``self.user``) and logs them in, which every permission test needs.
 
-The first test case is for a basic view. For this view, we are only interested in ensuring that the
-view can load successfully. That being said, this view requires certain permissions to access, so first we will want to
-check that a user with no permissions will be denied access. After that, we add the permission(s) a user would need to
-``self.user`` and try again. To check if the page loads as expected, we use the ``assertOk`` function provided by the
-``ViewTestCase`` class to check for a HTTP status code of 200 (or some other code if specified).
+The first test checks that a page loads. The page needs a permission, so the test first checks that a user without
+it is refused, then gives ``self.user`` the permission and checks for status 200 with ``assertOk`` (give it another
+code to expect that instead).
 
-The second test case is a bit more complex. We start out the same way we did with the first view, except in this case,
-you'll notice that we have actually added two permissions for the user. This is because when the user successfully
-submits the form that is presented on this page, they will be redirected to a new page (which should have its own test)
-and that page requires a different permission. The next chunk handles checking that the page actually redirects when
-valid data is posted.
+The second test gives the user two permissions, because posting the form redirects to another page that needs its
+own (and has its own test). The rest checks that posting valid data redirects there.
 
 Forms and Formsets
 ^^^^^^^^^^^^^^^^^^
-Most views will follow a similar format to the views tested above, so you'll just need to set up and test various GET
-and POST requests. When submitting form data, another thing to take note of is whether the form fields will have a
-prefix or if the form will include formsets. If so, valid form data may look something more like this:
+Most view tests follow this pattern of GET and POST requests. When posting, check whether the form's fields have a
+prefix or the page has formsets. If so, the data looks more like this:
 
 .. code-block:: python
 
@@ -272,8 +249,9 @@ Production is MySQL, so run it there as well before a migration is merged. Start
 With Claude Code
 ----------------
 
-The repository has three skills in ``.claude/skills/``: ``check-page`` and ``check-migration`` run these scripts and
-work through the results, and ``next-phase`` builds one phase of a plan in ``docs/plans/`` and stops for review. Type
+The repository has four skills in ``.claude/skills/``: ``check-page`` and ``check-migration`` run these scripts and
+work through the results, ``ui-pass`` brings new or merged pages in line with the UI rules, and ``next-phase`` builds
+one phase of a plan in ``docs/plans/`` and stops for review. Type
 ``/check-page``, for example, or ask for the job in your own words. They are plain files, so other agents can follow
 them too.
 
@@ -325,19 +303,20 @@ A few rules:
 Documentation
 =============
 
-Any time you make changes to the code or add a new feature, you should take some time to update the documentation
-accordingly. If you're adding new models or views, you can do this simply by including block comments like this:
+When you change the code or add a feature, update the docs with it. A new model or view gets a docstring, like
+this:
 
 .. code-block:: python
 
     class NewClass(models.Model):
-        """A new class I just created as an example"""
+        """A cable LNL owns, and the case it is kept in."""
         some_field = models.CharField(max_length=100)
         ...
 
-These comments will be added to the documentation automatically the next time it's compiled. You should also make sure
-that any related help guides are also updated. Everything you need to edit the documentation can be found in the
-``docs`` module.
+These comments will be added to the documentation automatically the next time it's compiled. A docstring says what
+something is for and any rule it keeps, not its name again. When you change how something works, update the app's page
+in ``docs/reference/`` and any help guide in ``docs/help/`` in the same change. A large change gets a plan in
+``docs/plans/`` first (see the README there).
 
 To compile the docs, go to the docs directory via the command line and run:
 
@@ -353,7 +332,8 @@ Submitting your Code
 ====================
 
 Once you've managed to write some code, verified that all the tests pass, and updated the documentation (if applicable),
-it's time to open a pull request. Once you've opened up your pull request, our Webmaster will begin reviewing your
+it's time to open a pull request. Branch from ``dev`` and open the pull request into ``dev``: ``master`` is production
+and only receives ``dev``. Once you've opened up your pull request, our Webmaster will begin reviewing your
 changes. If everything is in order, it will be merged and deployed with the next release.
 
 Every contribution matters and we want to thank you all for your support. If at any time you get stuck or have questions
