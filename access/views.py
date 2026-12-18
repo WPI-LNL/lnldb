@@ -1,5 +1,5 @@
 """Card access pages, under ``/db/members/access/``: who holds each level, adding and changing access, the bulk
-requests to the Student Activities Office, temp IDs, and the readers each level opens."""
+requests to the Student Activities Office, temp IDs and cards, the readers each level opens, and the lockbox."""
 import datetime
 
 from django.contrib import messages
@@ -16,10 +16,11 @@ from django.urls import reverse
 from data.views import serve_file
 from helpers.revision import set_revision_comment
 
-from . import bulk, readers, reminders, tempids
-from .forms import HandOverForm, TempCardForm, AccessForm, DeclineForm, ReportForm, TempIDForm
-from .models import (Access, AccessLevel, AccessRequest, Reader, RequestLine, TempCard, TempIDRequest, TempIDSettings,
-                     suggest_end)
+from . import bulk, lockbox, readers, reminders, tempids
+from .forms import (AccessForm, DeclineForm, HandOverForm, MoveForm, RemindForm, ReportForm, TempCardForm,
+                    TempIDForm)
+from .models import (Access, AccessLevel, AccessRequest, BoxEvent, KeyRing, Reader, RequestLine, TempCard,
+                     TempIDRequest, TempIDSettings, suggest_end)
 
 #: How far ahead "Ending soon" looks.
 SOON = datetime.timedelta(days=61)
@@ -370,3 +371,63 @@ def temp_card_change(request, pk, change):
     else:
         messages.success(request, "Card %s is back in storage." % card)
     return HttpResponseRedirect(reverse('access:temp-cards'))
+
+
+@login_required
+@permission_required('access.use_keyring', raise_exception=True)
+def keys(request):
+    """The key rings: where each is, its keys and its reminder, with Check out, Check in and Hand off; and the lockbox
+    log, narrowed to one ring with ``?ring=<id>`` or one person with ``?person=<id>``."""
+    flagged = lockbox.flagged()
+    rings = KeyRing.objects.select_related('officer', 'holder').prefetch_related('keys')
+    log = BoxEvent.objects.select_related('ring', 'by', 'to').prefetch_related('missing')
+    ring_id, person_id = request.GET.get('ring', ''), request.GET.get('person', '')
+    if ring_id.isdigit():
+        log = log.filter(ring=ring_id)
+    if person_id.isdigit():
+        log = log.filter(Q(by=person_id) | Q(to=person_id))
+    return render(request, 'access/keys.html', {
+        'rings': [(ring, ring in flagged, lockbox.may_set_reminder(request.user, ring)) for ring in rings],
+        'log': log[:100], 'narrowed': ring_id.isdigit() or person_id.isdigit()})
+
+
+@login_required
+@permission_required('access.use_keyring', raise_exception=True)
+def key_move(request, pk, kind):
+    """Check a ring out, in or hand it off, ticking the rings in the box."""
+    ring = get_object_or_404(KeyRing, pk=pk)
+    back = reverse('access:keys')
+    if not lockbox.allowed(ring, kind):
+        messages.error(request, "Key ring %s is %s." % (ring, "in the box" if ring.holder is None else "out"))
+        return HttpResponseRedirect(back)
+    form = MoveForm(ring, kind, request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        data = form.cleaned_data
+        try:
+            event = lockbox.move(ring, kind, request.user, data['in_box'], to=data.get('to'),
+                                 seal_there=data.get('seal_there'))
+        except ValueError as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, "Key ring %s %s." % (ring, event.get_kind_display().lower()))
+            if event.missing.exists() or event.seal_there is False:
+                messages.warning(request, "Exec have been told what wasn't in the box.")
+            return HttpResponseRedirect(back)
+    return render(request, 'form_crispy.html', {
+        'form': form, 'msg': "%s key ring %s" % (lockbox.VERBS[kind], ring), 'back_url': back,
+        'sub': "With %s" % ring.holder if ring.holder else "In the box"})
+
+
+@login_required
+def key_remind(request, pk):
+    """Set how long a ring may be out before whoever has it is reminded: its officer's choice (A16)."""
+    ring = get_object_or_404(KeyRing.objects.select_related('officer'), pk=pk)
+    if not lockbox.may_set_reminder(request.user, ring):
+        raise PermissionDenied
+    form = RemindForm(request.POST or None, instance=ring)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, "Reminder for %s saved." % ring)
+        return HttpResponseRedirect(reverse('access:keys'))
+    return render(request, 'form_crispy.html', {
+        'form': form, 'msg': "Reminder for key ring %s" % ring, 'back_url': reverse('access:keys')})

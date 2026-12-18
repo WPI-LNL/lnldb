@@ -2,8 +2,8 @@ Access
 ======
 
 Card access: LNL's access levels in WPI's card access system, the card readers each opens, and who holds each level,
-why and until when. It replaces the spreadsheet an officer kept by hand. The plan is ``docs/plans/access.md``; later
-phases add the bulk request form, temp IDs, physical temp cards and the lockbox's key rings.
+why and until when; the bulk request form, temp IDs and physical temp cards; and the key rings in the lockbox. It
+replaces the spreadsheets an officer kept by hand and the paper lockbox sign-out. The plan is ``docs/plans/access.md``.
 
 The pages are under People, *Access* (``/db/members/access/``).
 
@@ -120,6 +120,28 @@ Blank means never.
 The asker or the person can withdraw a request until it is put in. Each step only follows the one before it. A request
 is seen by its person, its asker and those who approve or put in.
 
+Keys and the lockbox
+--------------------
+
+A **key ring** (``KeyRing``) has a label, the officer position it belongs to, whether it is sealed and its seal's serial
+number, and its keys (``Key``: key code, issue number and what it opens). Rings and keys are entered in the admin, by
+officers. A ring with nobody holding it is in the box. The admin shows who has it but can't change that, so every move
+is logged.
+
+The **Keys** page lists each ring, where it is and its keys. Any Active member can take a ring (they ask exec first,
+often in person): *Check out*, *Check in* and *Hand off* each ask them to tick the other rings they can see in the box,
+and for a sealed ring checked in, that its seal is there (``lockbox.move``). Each move is a ``BoxEvent`` in the
+**lockbox log**, which nobody can edit, not even in the admin; click a ring or a person to narrow it. A ring that should
+have been in the box and wasn't ticked is marked *Missing* on the page until it is ticked again, and exec are told by
+email, as they are of a seal that wasn't there. The ring's officer (``Officer.acting``, so an interim officer in their
+place) is told when it is checked out or handed off, by email or Slack as they prefer, unless they did it or took it
+themselves.
+
+Each ring's officer sets **Remind after (days)** with *Change* on the page (anyone who can change rings can too). The
+``remind-key-rings`` job (``access/jobs.py``, daily) emails whoever has the ring once it has been out of the box that
+many days, and again every that many days until it is checked in. A hand-off doesn't restart the count, so a ring passed
+around still comes back. Nobody is reminded about a ring their own position owns. Blank means never.
+
 Who can do what
 ---------------
 
@@ -144,13 +166,18 @@ Who can do what
      - Add a card
    * - ``access.change_tempcard``
      - Mark a card returned, lost or found
+   * - ``access.use_keyring``
+     - The Keys page: check rings out and in and hand them off
+   * - ``access.change_keyring``
+     - Change rings and their keys in the admin, and set any ring's reminder
    * - ``access.view_reader``
      - The Readers page
    * - ``access.change_reader``
      - Upload the card access report
 
-The Officer group holds them all (migrations ``0002``, ``0005`` and ``0008``, and ``fixtures/groups.json``). Asking for
-a temp ID needs no permission, only being in the Active, Officer or Alumni group. Handing a card over needs
+The Officer group holds them all, and also adds rings and keys in the admin (migrations ``0002``, ``0005``, ``0008`` and
+``0010``, and ``fixtures/groups.json``). The Active group holds ``access.use_keyring`` (``0010``). Asking for a temp ID
+needs no permission, only being in the Active, Officer or Alumni group. Handing a card over needs
 ``access.approve_tempidrequest``. Levels and reasons are changed only
 in the admin, by superusers.
 

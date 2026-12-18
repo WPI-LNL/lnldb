@@ -13,9 +13,9 @@ from django.urls import reverse
 from data.tests.util import ViewTestCase
 from events.tests.generators import Event2019Factory, LeadFactory, UserFactory
 
-from . import bulk, readers, reminders, tempids
-from .models import (Access, AccessLevel, AccessReason, AccessRequest, Reader, RequestLine, TempCard, TempIDRequest,
-                     TempIDSettings, suggest_end)
+from . import bulk, lockbox, readers, reminders, tempids
+from .models import (Access, AccessLevel, AccessReason, AccessRequest, BoxEvent, Key, KeyRing, Reader, RequestLine,
+                     TempCard, TempIDRequest, TempIDSettings, suggest_end)
 
 TODAY = datetime.date(2030, 3, 10)
 
@@ -685,3 +685,119 @@ class TempCardTests(ViewTestCase):
         import_module('access.migrations.0008_officers_temp_card_permissions').grant_to_officers(apps, None)
         self.assertEqual(set(officer.permissions.filter(content_type__model='tempcard').values_list(
             'codename', flat=True)), {'view_tempcard', 'add_tempcard', 'change_tempcard'})
+
+
+class LockboxTests(ViewTestCase):
+    """The lockbox: checking rings out, in and handing them off, the box check, who is told, the reminder and who may
+    do what."""
+
+    def setUp(self):
+        super().setUp()
+        from accounts.models import Officer
+        self.officer = UserFactory.create(is_superuser=False, email='officer@example.com')
+        self.position = Officer.objects.create(title='Example Officer', user=self.officer)
+        self.ring = KeyRing.objects.create(label='Ring A', officer=self.position, sealed=True, seal='S-100')
+        Key.objects.create(ring=self.ring, code='K1', issue='2', opens='Example closet')
+        self.other = KeyRing.objects.create(label='Ring B')
+        self.third = KeyRing.objects.create(label='Ring C')
+        self.use = Permission.objects.get(codename='use_keyring')
+        self.user.user_permissions.add(self.use)
+
+    def move(self, kind, ring=None, **data):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(reverse('access:key-move', args=[(ring or self.ring).pk, kind]), data)
+
+    def test_checking_out_logs_the_box_and_tells_the_officer_and_exec(self):
+        self.move('out', in_box=[self.other.pk])
+        self.ring.refresh_from_db()
+        self.assertEqual((self.ring.holder, self.ring.since), (self.user, datetime.date.today()))
+        event = BoxEvent.objects.get()
+        self.assertEqual((list(event.in_box.all()), list(event.missing.all())), ([self.other], [self.third]))
+        self.assertEqual(sorted(m.to[0] for m in mail.outbox), sorted(['officer@example.com', 'gr-lnl-vp-db@wpi.edu']))
+        page = self.client.get(reverse('access:keys'))
+        self.assertEqual([(ring, missing) for ring, missing, _ in page.context['rings']],
+                         [(self.ring, False), (self.other, False), (self.third, True)])
+        self.assertContains(page, 'Missing')
+
+    def test_the_officer_is_not_told_when_they_take_it_and_a_full_box_tells_no_one(self):
+        self.officer.user_permissions.add(self.use)
+        self.client.force_login(self.officer)
+        self.move('out', in_box=[self.other.pk, self.third.pk])
+        self.assertEqual(mail.outbox, [])
+
+    def test_handing_off_and_a_missing_seal(self):
+        self.move('out', in_box=[self.other.pk, self.third.pk])
+        someone = UserFactory.create(is_superuser=False)
+        mail.outbox.clear()
+        self.move('hand-off', to=someone.pk, in_box=[self.other.pk, self.third.pk])
+        self.ring.refresh_from_db()
+        self.assertEqual(self.ring.holder, someone)
+        self.assertEqual([m.to for m in mail.outbox], [['officer@example.com']])
+        mail.outbox.clear()
+        page = self.client.get(reverse('access:key-move', args=[self.ring.pk, 'in']))
+        self.assertContains(page, 'The seal (No. S-100) is there')
+        self.move('in', in_box=[self.other.pk, self.third.pk])
+        self.ring.refresh_from_db()
+        self.assertIsNone(self.ring.holder)
+        self.assertIs(BoxEvent.objects.first().seal_there, False)
+        self.assertEqual([m.to for m in mail.outbox], [['gr-lnl-vp-db@wpi.edu']])
+        self.assertIn('seal', mail.outbox[0].body)
+
+    def test_a_ring_must_be_where_the_move_needs_it(self):
+        self.move('in')
+        self.move('hand-off', to=self.officer.pk)
+        self.assertFalse(BoxEvent.objects.exists())
+        self.move('out')
+        with self.assertRaises(ValueError):
+            lockbox.move(self.ring, BoxEvent.OUT, self.officer, [])
+        with self.assertRaises(ValueError):
+            lockbox.move(self.ring, BoxEvent.HAND_OFF, self.officer, [], to=self.user)
+
+    def test_the_log_narrows_to_a_ring_or_a_person(self):
+        self.move('out', in_box=[self.other.pk, self.third.pk])
+        self.move('out', ring=self.other, in_box=[self.third.pk])
+        page = self.client.get(reverse('access:keys'), {'ring': self.other.pk})
+        self.assertEqual([e.ring for e in page.context['log']], [self.other])
+        page = self.client.get(reverse('access:keys'), {'person': self.officer.pk})
+        self.assertEqual(list(page.context['log']), [])
+
+    def test_who_may_use_it_and_set_reminders(self):
+        remind = reverse('access:key-remind', args=[self.ring.pk])
+        self.assertOk(self.client.get(remind), 403)
+        self.client.force_login(self.officer)
+        self.client.post(remind, {'remind_days': '5'})
+        self.ring.refresh_from_db()
+        self.assertEqual(self.ring.remind_days, 5)
+        self.assertOk(self.client.get(reverse('access:keys')), 403)
+        self.assertOk(self.client.get(reverse('access:key-move', args=[self.ring.pk, 'out'])), 403)
+
+    def test_holders_are_reminded_but_never_the_rings_officer(self):
+        from unittest import mock
+        from access.jobs import remind_key_rings
+        KeyRing.objects.filter(pk=self.ring.pk).update(holder=self.user, since=datetime.date(2030, 4, 1),
+                                                       remind_days=3)
+
+        def run(day):
+            with mock.patch('access.jobs.timezone.localdate', return_value=day), \
+                    self.captureOnCommitCallbacks(execute=True):
+                return remind_key_rings()
+        self.assertEqual(run(datetime.date(2030, 4, 3)), '')
+        self.assertEqual(run(datetime.date(2030, 4, 4)), '1 reminder sent.')
+        self.assertEqual(run(datetime.date(2030, 4, 5)), '')
+        self.assertEqual(run(datetime.date(2030, 4, 7)), '1 reminder sent.')
+        self.assertEqual([m.to for m in mail.outbox], [['abc@foo.com']] * 2)
+        KeyRing.objects.filter(pk=self.ring.pk).update(holder=self.officer)
+        self.assertEqual(run(datetime.date(2030, 5, 1)), '')
+        KeyRing.objects.filter(pk=self.ring.pk).update(holder=self.user, remind_days=None)
+        self.assertEqual(run(datetime.date(2030, 5, 1)), '')
+
+    def test_active_and_officers_get_the_lockbox_permissions(self):
+        active, _ = Group.objects.get_or_create(name='Active')
+        officer, _ = Group.objects.get_or_create(name='Officer')
+        from importlib import import_module
+        from django.apps import apps
+        import_module('access.migrations.0010_key_ring_permissions').grant(apps, None)
+        self.assertEqual(list(active.permissions.values_list('codename', flat=True)), ['use_keyring'])
+        self.assertTrue({'use_keyring', 'change_keyring', 'add_key'} <= set(
+            officer.permissions.values_list('codename', flat=True)))
+

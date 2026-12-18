@@ -1,5 +1,6 @@
 """
-Card access: WPI's access levels for LNL, the card readers each opens, and who holds each level, why and until when.
+Card access: WPI's access levels for LNL, the card readers each opens, and who holds each level, why and until when;
+physical temp cards; and the key rings in the lockbox.
 
 Nothing here is seeded: levels, readers and reasons are entered in the admin (readers also by uploading the card
 access report, ``readers.py``), so no WPI detail is in the repository (``docs/plans/access.md``, A1).
@@ -324,6 +325,68 @@ class TempCardLog(models.Model):
         ordering = ('-on', '-pk')
 
 
+class KeyRing(models.Model):
+    """A ring of keys in the lockbox, belonging to an officer position. Nobody holding it means it is in the box. Any
+    Active member may take one (A11); each move is a ``BoxEvent``. Entered in the admin (A1)."""
+    label = models.CharField(max_length=40, unique=True)
+    officer = models.ForeignKey('accounts.Officer', on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='key_rings', help_text="The position it belongs to, told when it moves.")
+    sealed = models.BooleanField(default=False)
+    seal = models.CharField(max_length=40, blank=True, verbose_name="Seal serial number")
+    remind_days = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="Remind after (days)",
+        help_text="Remind whoever has it after this many days out, and again every that many days. Blank for never.")
+    holder = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                               related_name='key_rings')
+    since = models.DateField(null=True, blank=True, help_text="When it left the box.")
+    reminded_on = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ('label',)
+        verbose_name = 'key ring'
+        permissions = (('use_keyring', 'Take key rings out of the lockbox and bring them back'),)
+
+    def __str__(self):
+        return self.label
+
+
+class Key(models.Model):
+    """One key on a ring (A10)."""
+    ring = models.ForeignKey(KeyRing, on_delete=models.CASCADE, related_name='keys')
+    code = models.CharField(max_length=40, verbose_name="Key code")
+    issue = models.CharField(max_length=40, blank=True, verbose_name="Issue number")
+    opens = models.CharField(max_length=120, blank=True, verbose_name="What it opens")
+
+    class Meta:
+        ordering = ('code', 'issue')
+
+    def __str__(self):
+        return self.code
+
+
+class BoxEvent(models.Model):
+    """One ring checked out, checked in or handed off, with the rings ticked as in the box at that moment. Never edited
+    (A11)."""
+    OUT, IN, HAND_OFF = 'out', 'in', 'hand-off'
+    KINDS = ((OUT, "Checked out"), (IN, "Checked in"), (HAND_OFF, "Handed off"))
+
+    kind = models.CharField(max_length=10, choices=KINDS)
+    ring = models.ForeignKey(KeyRing, on_delete=models.PROTECT, related_name='moves')
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                           related_name='+', help_text="Who has the ring after; blank when it went back in the box.")
+    on = models.DateTimeField(auto_now_add=True)
+    in_box = models.ManyToManyField(KeyRing, blank=True, related_name='+', verbose_name="Rings in the box")
+    missing = models.ManyToManyField(KeyRing, blank=True, related_name='+',
+                                     help_text="Rings that should have been in the box and weren't ticked.")
+    seal_there = models.BooleanField(null=True, help_text="For a sealed ring checked in: whether its seal was there.")
+
+    class Meta:
+        ordering = ('-on', '-pk')
+        verbose_name = 'lockbox log entry'
+        verbose_name_plural = 'lockbox log'
+
+
 for model in (AccessReason, AccessLevel, Reader, Access, AccessRequest, RequestLine, TempIDSettings, TempIDRequest,
-              TempCard, TempCardLog):
+              TempCard, TempCardLog, KeyRing, Key, BoxEvent):
     reversion.register(model)

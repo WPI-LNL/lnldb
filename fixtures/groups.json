@@ -56,6 +56,46 @@
         "tempcard"
       ],
       [
+        "use_keyring",
+        "access",
+        "keyring"
+      ],
+      [
+        "view_keyring",
+        "access",
+        "keyring"
+      ],
+      [
+        "add_keyring",
+        "access",
+        "keyring"
+      ],
+      [
+        "change_keyring",
+        "access",
+        "keyring"
+      ],
+      [
+        "view_key",
+        "access",
+        "key"
+      ],
+      [
+        "add_key",
+        "access",
+        "key"
+      ],
+      [
+        "change_key",
+        "access",
+        "key"
+      ],
+      [
+        "delete_key",
+        "access",
+        "key"
+      ],
+      [
         "add_user",
         "accounts",
         "user"
@@ -718,6 +758,11 @@
   "fields": {
     "name": "Active",
     "permissions": [
+      [
+        "use_keyring",
+        "access",
+        "keyring"
+      ],
       [
         "view_member",
         "accounts",

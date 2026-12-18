@@ -1,9 +1,10 @@
-"""The admin for card access: levels, reasons and readers are set up here; access is mostly kept on its own pages."""
+"""The admin for card access: levels, reasons, readers, key rings and their keys are set up here; access is mostly kept
+on its own pages."""
 from django.contrib import admin
 from reversion.admin import VersionAdmin
 
-from .models import (Access, AccessLevel, AccessReason, AccessRequest, Reader, RequestLine, TempCard, TempCardLog,
-                     TempIDRequest, TempIDSettings)
+from .models import (Access, AccessLevel, AccessReason, AccessRequest, BoxEvent, Key, KeyRing, Reader, RequestLine,
+                     TempCard, TempCardLog, TempIDRequest, TempIDSettings)
 
 
 @admin.register(AccessLevel)
@@ -78,3 +79,33 @@ class TempCardAdmin(VersionAdmin):
     list_filter = ('state',)
     raw_id_fields = ('holder',)
     inlines = (TempCardLogInline,)
+
+
+class KeyInline(admin.TabularInline):
+    model = Key
+    extra = 1
+
+
+@admin.register(KeyRing)
+class KeyRingAdmin(VersionAdmin):
+    """Rings and their keys are entered here. Where a ring is changes only through the lockbox on the Keys page, so
+    each move is logged."""
+    list_display = ('label', 'officer', 'sealed', 'seal', 'holder', 'remind_days')
+    readonly_fields = ('holder', 'since', 'reminded_on')
+    inlines = (KeyInline,)
+
+
+@admin.register(BoxEvent)
+class BoxEventAdmin(admin.ModelAdmin):
+    """The lockbox log, to read only: it can't be edited (A11)."""
+    list_display = ('on', 'kind', 'ring', 'by', 'to', 'seal_there')
+    list_filter = ('kind', 'ring')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

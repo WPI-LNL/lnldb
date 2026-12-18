@@ -158,6 +158,11 @@ job that fails is marked there, the others still run, and cron mails the output 
        days until it's back
      - Every day at 10 AM
      - ``access/jobs.py``
+   * - ``remind-key-rings``
+     - Emails whoever has a key ring once it has been out its ring's set number of days, and again every that many days
+       until it's checked in; never the ring's own officer
+     - Every day at 10 AM
+     - ``access/jobs.py``
 
 By hand, ``python manage.py run_scheduled_jobs --list`` lists them and ``--only <name>`` runs one now, due or not.
 

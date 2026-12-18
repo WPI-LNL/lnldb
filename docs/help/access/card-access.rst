@@ -68,6 +68,18 @@ Officers keep track of the cards under **People**, **Access**, **Temp cards**: c
 **Lost** if it's gone (then email campus card access to have it deactivated), and **Found** if it turns up (then ask
 them to turn it back on). New cards are added at the bottom of that page.
 
+Key rings in the lockbox
+------------------------
+
+Ask exec before you take a ring. Then go to **People**, **Access**, **Keys** and click **Check out** on the ring. The
+page asks you to tick every other ring you can see in the box: tick only the ones that are really there, since exec are
+told about any that aren't. Do the same when you bring it back (**Check in**), and for a sealed ring, tick that the
+seal is still there. If you give the ring to someone else, click **Hand off** and pick them.
+
+The ring's officer is told when it goes out. If a ring has a reminder set, whoever has it is emailed after that many
+days. Officers set their own ring's reminder with **Change** in the Reminder column, and add rings and keys in the
+admin. The log at the bottom shows every move; click a ring or a name to see only theirs.
+
 Take access away early
 ----------------------
 

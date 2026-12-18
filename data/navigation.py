@@ -237,6 +237,8 @@ AREAS = [
             Link('Temp IDs', 'access:temp-ids', _sees_temp_ids, names=('access:temp-id*',)),
             # The physical temp cards LNL keeps, and who has each.
             Link('Temp cards', 'access:temp-cards', 'access.view_tempcard', names=('access:temp-card-*',)),
+            # The lockbox: any Active member takes a ring and brings it back (access/lockbox.py).
+            Link('Keys', 'access:keys', 'access.use_keyring', names=('access:key-*',)),
             # Making the SAO's bulk request file, and marking what came of it; the file holds WPI IDs.
             Link('Requests', 'access:requests', 'access.change_access', names=('access:request', 'access:request-file')),
             Link('Readers', 'access:readers', 'access.view_reader', names=('access:reader-upload',)),

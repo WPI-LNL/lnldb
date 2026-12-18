@@ -12,7 +12,8 @@ from events.crew import chiefs_of
 from events.models import BaseEvent
 from helpers.widgets import NativeDateInput
 
-from .models import Access, AccessReason, TempCard, TempIDRequest, suggest_end
+from .lockbox import VERBS, expected_in_box
+from .models import Access, AccessReason, BoxEvent, KeyRing, TempCard, TempIDRequest, suggest_end
 from .tempids import suggest
 
 
@@ -132,3 +133,37 @@ class TempCardForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.layout = Layout('label', FormActions(Submit('save', 'Add card')))
+
+
+class MoveForm(forms.Form):
+    """Checking a key ring out, in or handing it off: who to, for a hand-off; the seal, for a sealed ring checked in;
+    and the other rings in the box, which start unticked so each is looked for."""
+    to = AutoCompleteSelectField('Users', label="Hand it to")
+    seal_there = forms.BooleanField(required=False)
+    in_box = forms.ModelMultipleChoiceField(
+        KeyRing.objects.none(), required=False, widget=forms.CheckboxSelectMultiple, label="Rings in the box",
+        help_text="Tick each ring you can see in the box. Exec are told of any that aren't.")
+
+    def __init__(self, ring, kind, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['in_box'].queryset = expected_in_box(ring)
+        if kind != BoxEvent.HAND_OFF:
+            del self.fields['to']
+        if kind == BoxEvent.IN and ring.sealed:
+            self.fields['seal_there'].label = "The seal (No. %s) is there" % ring.seal
+        else:
+            del self.fields['seal_there']
+        self.helper = FormHelper()
+        self.helper.layout = Layout(*self.fields, FormActions(Submit('save', VERBS[kind])))
+
+
+class RemindForm(forms.ModelForm):
+    """How long a key ring may be out before whoever has it is reminded, set by its officer."""
+    class Meta:
+        model = KeyRing
+        fields = ('remind_days',)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.layout = Layout('remind_days', FormActions(Submit('save', 'Save')))
