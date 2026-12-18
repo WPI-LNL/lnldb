@@ -543,6 +543,14 @@ input.hidden-file-input { display: none; }
 }
 
 .fin-queue-sep { margin: 0 5px; color: var(--lnl-faint); }
+/* On a phone the head is two lines: amount and tags, then who and what it is across the whole width, so the
+   payee is never cut to one letter. Every field below takes the full width, so the boxes share one right edge. */
+@media screen and (max-width: 575.98px) {
+    .fin-queue-head { flex-wrap: wrap; gap: 6px 12px; }
+    .fin-queue-identity { order: 1; flex-basis: 100%; }
+    .fin-queue-row .fin-fields > .fin-field:not(.fin-field-check) { flex: 1 1 100%; }
+    .fin-queue-row .fin-fields-tail { margin-left: 0; }
+}
 .fin-queue-tags { display: flex; gap: 6px; flex-shrink: 0; }
 
 .fin-queue-tags .lnl-tag { margin: 0; }
@@ -808,16 +816,16 @@ input.hidden-file-input { display: none; }
     color: var(--lnl-text-soft);
 }
 
-.fin-kv { margin: 0; font-size: var(--lnl-fs-body); }
+/* A grid, so a label that wraps makes its row taller instead of pushing every later value out of line. */
+.fin-kv { display: grid; grid-template-columns: 42% 1fr; column-gap: 2%; margin: 0; font-size: var(--lnl-fs-body); }
 .fin-kv dt {
-    float: left;
-    clear: left;
-    width: 42%;
+    grid-column: 1;
     color: var(--lnl-muted);
     font-weight: 500;
     padding: 4px 0;
 }
-.fin-kv dd { margin-left: 44%; padding: 4px 0; word-break: break-word; }
+.fin-kv dd { grid-column: 2; margin: 0 0 .5rem; padding: 4px 0; word-break: break-word; }
+.fin-kv dd:last-child { margin-bottom: 0; }  /* a grid keeps the margin a block would have let collapse */
 
 /* ---- Audit trail ---------------------------------------------------------- */
 .fin-audit { list-style: none; padding: 0; margin: 0; font-size: var(--lnl-fs-body); }
@@ -870,6 +878,8 @@ input.hidden-file-input { display: none; }
 
 /* ---- Doughnut + legend ---------------------------------------------------- */
 .fin-chart-wrap { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+/* The month chart keeps its desktop height from its canvas; a phone gives it room for twelve months of bars. */
+@media screen and (max-width: 575.98px) { .fin-cashflow-box { position: relative; height: 220px; } }
 .fin-chart-canvas { flex: 0 0 150px; max-width: 150px; }
 
 /* Chart tooltips live on <body>, not inside the canvas.
@@ -1007,6 +1017,18 @@ input.hidden-file-input { display: none; }
 
 /* ---- Utility -------------------------------------------------------------- */
 .fin-subnav { margin-bottom: 16px; }
+/* Like the shell's tab rows: one line that scrolls on a narrow screen, never a stack of tabs. */
+@media screen and (max-width: 767.98px) {
+    .fin-subnav { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: none; }
+    .fin-form-row { flex-wrap: wrap; }
+    .fin-form-row .btn { white-space: nowrap; }
+    .fin-form-row > .ms-auto { display: flex; gap: .4rem; }
+    .fin-bulk-bar { padding: 10px 12px; }
+    .fin-bulk-inner { gap: 8px; }
+    .fin-bulk-bar .form-control, .fin-bulk-bar .form-select,
+    .fin-bulk-bar .fin-bulk-fr .form-control, .fin-bulk-bar .fin-bulk-fr .form-select { flex: 1 1 10rem; max-width: 100%; min-width: 0; }
+    .fin-bulk-fr { flex-wrap: wrap; flex: 1 1 100%; }
+}
 /* A panel's strip of filters, above the table they drive. */
 .fin-filter-bar { padding: 10px 14px; }
 .fin-filter-bar .lnl-check { margin-left: 12px; }
@@ -1015,6 +1037,10 @@ input.hidden-file-input { display: none; }
 .fin-form-row { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
 .fin-print-header h3 { margin: 0 0 2px; }
 .fin-side-table { max-width: 720px; }
+@media print, (min-width: 768px) {
+    .fin-reports-table .fin-report-name { width: 220px; }
+    .fin-reports-table .fin-report-actions { width: 140px; }
+}
 .fin-list-tight { margin: 0; padding-left: 18px; }
 
 /* ---- SGA Funding: requests and budgets ------------------------------------ */

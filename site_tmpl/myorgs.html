@@ -2,27 +2,38 @@
 
 {% block title %}My Client Organizations | Lens and Lights at WPI{% endblock %}
 {% block page_title %}My organizations{% endblock %}
+{% block page_sub %}Clients you own or belong to{% endblock %}
+{% block page_actions %}
+    <a class="btn btn-outline-secondary" href="{% url 'my:org-request' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Request a client</a>
+{% endblock %}
 
 {% block page %}
-<p class="lead">
-    All the organizations you are associated with. <a href="{% url 'my:org-request' %}">Create one?</a>
-</p>
-<table class="table">
-    <thead><tr> 
-        <th>Name </th>
-        <th>Status</th>
-    </tr></thead>
-    {% for org in ownedorgs %}
+{% if ownedorgs or memberorgs %}
+    <div class="lnl-table-wrap">
+        <table class="table lnl-table lnl-stack-table">
+            <thead>
             <tr>
-                <td><a href="{% url 'orgs:detail' org.pk %}">{{ org }}</a></td>
-                <td>Owner</td>
+                <th scope="col">Name</th>
+                <th scope="col">Status</th>
             </tr>
-    {% endfor %}
-    {% for org in memberorgs %}
-        <tr>
-            <td><a href="{% url 'orgs:detail' org.pk %}">{{ org }}</a></td>
-            <td>Member</td>
-        </tr>
-    {% endfor %}
-</table>
+            </thead>
+            <tbody>
+            {% for org in ownedorgs %}
+                <tr>
+                    <td data-col="title"><a href="{% url 'orgs:detail' org.pk %}">{{ org }}</a></td>
+                    <td data-label="Status">Owner</td>
+                </tr>
+            {% endfor %}
+            {% for org in memberorgs %}
+                <tr>
+                    <td data-col="title"><a href="{% url 'orgs:detail' org.pk %}">{{ org }}</a></td>
+                    <td data-label="Status">Member</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% else %}
+    <p class="lnl-empty">None yet.</p>
+{% endif %}
 {% endblock %}

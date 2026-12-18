@@ -19,7 +19,7 @@
         {% for item in events %}{% with event=item.event %}
             <section>
                 <h2>{{ event.event_name }}</h2>
-                <p class="text-body-secondary">{{ event.datetime_nice }} · {{ event.location }}</p>
+                <p class="text-body-secondary">{{ event.datetime_nice }}&nbsp;· {{ event.location }}</p>
                 <ul>{% for opening in item.openings %}<li>{{ opening.job }}</li>{% endfor %}</ul>
             </section>
         {% endwith %}{% empty %}<p class="lnl-empty">Nothing is open.</p>{% endfor %}

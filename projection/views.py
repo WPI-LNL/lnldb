@@ -150,7 +150,7 @@ class ProjectionCreate(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, Create
     #         return self.render_to_response(self.get_context_data(form=form))
 
     model = Projectionist
-    template_name = "form_crispy_projection.html"
+    template_name = "form_crispy.html"
     msg = "Add Projectionist"
     form_class = ProjectionistForm
 

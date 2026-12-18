@@ -19,7 +19,7 @@ LNLDB is the club's internal database and website: it takes event requests, trac
 ## Capabilities and Constraints
 - UI stays on Bootstrap 5.3.9 with Bootstrap Icons, rendered by Django templates. The whole app is on this base, in light and dark mode (`docs/plans/bootstrap5.md`).
 - The UI and UX overhaul was done in parts (`docs/plans/ui-overhaul.md`, `ui-overhaul-2.md`, `ui-cleanup.md`, `events-ui.md`), and layouts can still change: an intuitive, working layout comes before looks.
-- Undecided: whether phones are a target. Ask before assuming.
+- Phones are a target (decided 2026-12-17). Every members' page has to look clean at phone width, with nothing overlapping or squeezed. A page may be rearranged for a phone, but it keeps the desktop page's look and does the same things, and a phone change never alters the desktop page.
 
 ## Brand Commitments
 The club's name is Lens and Lights (LNL). No other brand rules have been made binding.

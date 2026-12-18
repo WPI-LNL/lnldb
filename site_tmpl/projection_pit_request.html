@@ -10,11 +10,9 @@
             {% if title %}
                 <p>{{ desc }}</p>
             {% endif %}
-            <div class="container col-md-12">
-                <form method="post" action="" class="form-horizontal">
-                    {% crispy form %}
-                </form>
-            </div>
+            <form method="post" action="" class="form-horizontal lnl-form-page">
+                {% crispy form %}
+            </form>
         </div>
     </div>
 {% endblock %}

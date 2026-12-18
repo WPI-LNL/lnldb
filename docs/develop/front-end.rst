@@ -387,11 +387,31 @@ For a list of events or the like, add ``lnl-stack-table``: below 768px wide each
 so nothing scrolls sideways. Every cell then says what it is:
 
 - ``data-label="Location"`` draws that name in front of the value.
-- ``data-col="event_name"`` is the row's title and has no label.
+- ``data-col="event_name"`` is the row's title and has no label. In an event list its link is bold on every screen;
+  ``data-col="title"`` is the same title line for any other list and leaves the desktop look alone.
+- ``data-col="note"`` is a line of prose under the title, with no label.
 - ``data-col="actions"`` holds the row's buttons, on a line of their own.
+- ``lnl-clamp-phone`` on a cell shows three lines of a long value (a multi-bill's events) when stacked.
 
-The event lists, the Films page and My workorders use it. A grid, like the projectionists by PIT, reads better
-scrolled.
+Stacked, amounts and buttons start at the left like every other value. The event lists, the Films page, My workorders,
+My organizations, Multi-bills and finance's Reports use it. A grid, like the projectionists by PIT, reads better
+scrolled. A table that scrolls keeps its first column (or the one after a column of tick boxes) at least 9rem wide on a
+phone, and the boxes of a formset laid out as a table 7.5rem, so nothing is squeezed to a word per line.
+
+The rest of the phone layout
+----------------------------
+
+Below 576px wide (Bootstrap's ``sm``) the shell and the shared pieces change only where a phone needs it; a desktop
+screen is untouched.
+
+- An area's actions in the tab row keep only their icons, with the name for screen readers and as a tooltip, so the tabs
+  stay readable. Give every area action an ``icon`` in ``data/navigation.py``.
+- On a touch screen a tab or view row hides its scrollbar and fades at its right edge, and ``lnl.js`` scrolls it to the
+  open tab. Finance's billing stages scroll on one line the same way.
+- A page header's actions start at the left, under the title. A card header wraps, so a long title keeps its line.
+- The open menu lines up on the brand's left edge, with search, colour mode and the account menu below a rule.
+- Finance's queue puts a line's amount and tags first and its payee and memo on a line of their own, and every box takes
+  the full width.
 
 Form pages
 ----------

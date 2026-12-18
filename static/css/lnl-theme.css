@@ -484,6 +484,7 @@ code {
     font-weight: 600;
 }
 .card-header code { font-weight: 400; }
+@media screen and (max-width: 575.98px) { .card-header { flex-wrap: wrap; row-gap: 2px; } }  /* a long title keeps its line */
 /* What follows the title is a quiet caption, whichever markup wrote it, so a heading never carries it in bold. */
 .lnl-card-note, .card-header .text-body-secondary { font-size: var(--lnl-fs-caption); font-weight: 400; color: var(--bs-secondary-color); }
 .card-header .card-title { font-size: var(--lnl-fs-panel); font-weight: 600; }
@@ -607,6 +608,11 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-shell .lnl-areabar .container-fluid { padding-left: 1.5rem; padding-right: 1.5rem; }
 @media (max-width: 575.98px) {
     .lnl-shell .lnl-areabar .container-fluid { padding-left: .75rem; padding-right: .75rem; }
+    /* On a phone an area's actions keep only their icons, so the tabs beside them stay readable. The name stays
+       for screen readers and as the button's tooltip. */
+    .lnl-area-actions .lnl-area-action-label {
+        position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
 }
 
 /* ---- Page header: where you are, what this is, and what you can do from here ------
@@ -628,6 +634,9 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-page-sub { margin-top: .15rem; color: var(--bs-secondary-color); }
 .lnl-page-sub:empty, .lnl-page-actions:empty { display: none; }
 .lnl-page-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
+/* On a phone the actions sit under the title, so they start at its left edge rather than leaving one button
+   stranded at the right of a second line. */
+@media screen and (max-width: 575.98px) { .lnl-page-actions { justify-content: flex-start; } }
 
 /* ---- Sections and row lists (Home, and any page that lists things to act on) ------
    A section is a heading, an optional count and a "see all" link, then rows. A row is
@@ -1309,6 +1318,8 @@ span.flatpickr-weekday {
 }
 .editor-toolbar button.preview.active::after { content: "Back to writing"; }
 .lnl-report-prompts { margin-bottom: 1rem; }
+/* On a phone the draft note goes under the buttons rather than starting beside them and wrapping beneath. */
+@media screen and (max-width: 575.98px) { .lnl-report-status { display: block; margin: .5rem 0 0 !important; } }
 
 /* The services page (event_services.html): how many of an extra, a short box set at the right of its column. */
 .lnl-qty { display: inline-block; width: 6rem; text-align: right; }
@@ -1698,9 +1709,18 @@ span.flatpickr-weekday {
         color: var(--bs-secondary-color);
         font-size: var(--lnl-fs-caption);
     }
-    .lnl-stack-table > tbody > tr > td[data-col="event_name"] { font-size: var(--lnl-fs-panel); padding-left: 0; padding-bottom: .2rem; }
-    .lnl-stack-table > tbody > tr > td[data-col="event_name"]::before { display: none; }
+    /* A row's title: an event list's event_name, or plain "title" in other lists, which keeps its own weight. */
+    .lnl-stack-table > tbody > tr > td:is([data-col="event_name"], [data-col="title"]) { font-size: var(--lnl-fs-panel); padding-left: 0; padding-bottom: .2rem; }
+    .lnl-stack-table > tbody > tr > td:is([data-col="event_name"], [data-col="title"])::before { display: none; }
     .lnl-stack-table > tbody > tr > td[data-col="actions"] { padding: .4rem 0 .2rem; }
+    .lnl-stack-table > tbody > tr > td[colspan]:not([data-label]) { padding-left: 0; }  /* an empty list's one line */
+    .lnl-stack-table > tbody > tr > td[data-col="note"] { padding-left: 0; }  /* a line of prose under the title */
+    /* Stacked, every value reads from the label's side, amounts and buttons included. */
+    .lnl-stack-table > tbody > tr > td.lnl-num, .lnl-stack-table > tbody > tr > td[data-col="actions"] { text-align: left !important; }
+    /* A long list (a multi-bill's events) shows three lines; the record's own page has the rest. */
+    .lnl-stack-table > tbody > tr > td.lnl-clamp-phone {
+        display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    }
     .lnl-stack-table > tbody > tr > td.d-none { display: none; }
     /* Here a row is a block and its cells are positioned, so the row draws its own Projection bar. */
     .lnl-stack-table tr.lnl-row-projection > *::after { content: none; }
@@ -1713,6 +1733,23 @@ span.flatpickr-weekday {
         border-left: 3px solid var(--lnl-projection);
     }
     .lnl-table-wrap:has(> .lnl-stack-table) { overflow-x: visible; }
+}
+/* A table that scrolls sideways on a phone keeps its first column (what the row is) readable instead of
+   squeezing it to a word per line, and a one-cell empty line starts at the left where it can be seen. */
+@media screen and (max-width: 575.98px) {
+    /* The first column, or the one after a column of tick boxes. */
+    :is(.table-responsive, .lnl-table-wrap) > table:not(.lnl-stack-table) > :is(thead, tbody) > tr >
+        :is(:first-child:not(:empty, :has(> input[type=checkbox])),
+            :first-child:is(:empty, :has(> input[type=checkbox])) + *):not([colspan]) {
+        min-width: 9rem;
+    }
+    :is(.table-responsive, .lnl-table-wrap) > table:not(.lnl-stack-table) > tbody > tr > td[colspan] { text-align: left; }
+    /* The same for a form laid out as a table (a formset's rows): a box keeps room for what is typed in it. */
+    :is(.table-responsive, .lnl-table-wrap) > table:not(.lnl-stack-table) :is(input.form-control, select.form-select) { min-width: 7.5rem; }
+    /* A long value must not shrink the label column, so labels line up from one card to the next. */
+    .lnl-facts-table { table-layout: fixed; }
+    .lnl-facts-table > tbody > tr > th { width: 8.5rem; }
+    .lnl-facts-table > tbody > tr > td { overflow-wrap: anywhere; }
 }
 
 /* Open positions: one line per wanted job, its note box folded under "I'm interested", where the one blue button is. */

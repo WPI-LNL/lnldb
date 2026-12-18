@@ -83,8 +83,8 @@
                 {% if shell.actions %}
                     <div class="lnl-area-actions">
                         {% for act in shell.actions %}
-                            <a class="btn {% if forloop.first %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ act.url }}">
-                                {% if act.icon %}<i class="bi bi-{{ act.icon }}" aria-hidden="true"></i> {% endif %}{{ act.label }}
+                            <a class="btn {% if forloop.first %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ act.url }}"{% if act.icon %} title="{{ act.label }}"{% endif %}>
+                                {% if act.icon %}<i class="bi bi-{{ act.icon }}" aria-hidden="true"></i> <span class="lnl-area-action-label">{{ act.label }}</span>{% else %}{{ act.label }}{% endif %}
                             </a>
                         {% endfor %}
                     </div>

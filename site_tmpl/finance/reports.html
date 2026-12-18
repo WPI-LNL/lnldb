@@ -8,14 +8,14 @@
 {% block page %}
     <div class="card">
         <div class="lnl-table-wrap">
-            <table class="table table-hover lnl-table">
+            <table class="table table-hover lnl-table lnl-stack-table fin-reports-table">
                 <tbody>
                     {% for item in reports %}
                         <tr>
-                            <td style="width:220px;">
+                            <td data-col="title" class="fin-report-name">
                                 <a href="{% url 'finance:report' item.slug %}?{{ filter_state.querystring }}"><strong>{{ item.title }}</strong></a>
                             </td>
-                            <td>
+                            <td data-col="note">
                                 {{ item.summary }}
                                 <div class="text-body-secondary">
                                     {% if item.takes == 'range' %}Fiscal year or any dates
@@ -26,7 +26,7 @@
                                     {% else %}As of today{% endif %}
                                 </div>
                             </td>
-                            <td class="text-nowrap" style="width:140px;">
+                            <td data-col="actions" class="text-nowrap fin-report-actions">
                                 <a href="{% url 'finance:report' item.slug %}?{{ filter_state.querystring }}" class="btn btn-outline-secondary">View</a>
                                 {% if item.takes != 'request' %}
                                     <a href="{% url 'finance:report' item.slug %}?{{ filter_state.querystring }}&amp;format=csv" class="btn btn-outline-secondary">
@@ -37,12 +37,12 @@
                         </tr>
                     {% endfor %}
                     <tr>
-                        <td><a href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}"><strong>Ledger</strong></a></td>
-                        <td>
+                        <td data-col="title" class="fin-report-name"><a href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}"><strong>Ledger</strong></a></td>
+                        <td data-col="note">
                             Every entry, with its event, fund, category and Workday line.
                             <div class="text-body-secondary">Fiscal year and side, or the ledger's own filters</div>
                         </td>
-                        <td class="text-nowrap">
+                        <td data-col="actions" class="text-nowrap fin-report-actions">
                             <a href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}" class="btn btn-outline-secondary">View</a>
                             <a href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}&amp;format=csv" class="btn btn-outline-secondary">
                                 <span class="bi bi-download"></span> CSV

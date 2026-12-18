@@ -464,11 +464,11 @@ class CheckInTests(Categories, ViewTestCase):
 
     def test_what_is_offered(self):
         BaseEvent.objects.filter(pk=self.event.pk).update(visibility='members')
-        self.assertContains(self.client.get(self.checkin), 'no events available')
+        self.assertContains(self.client.get(self.checkin), 'No events available')
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
         self.assertOk(self.client.get(self.checkin))
         BaseEvent.objects.filter(pk=self.event.pk).update(visibility='involved')
-        self.assertContains(self.client.get(self.checkin), 'no events available')
+        self.assertContains(self.client.get(self.checkin), 'No events available')
         crew_row(event=self.event, roles=['A1'], person=self.user)
         self.assertEqual(self.check_in().status_code, 302)
         self.assertEqual(CrewAttendanceRecord.objects.get().position.role, 'A1')
@@ -499,7 +499,7 @@ class CheckInTests(Categories, ViewTestCase):
         rows = {(row.category, row.hours, row.typed_by) for row in Hours.objects.all()}
         self.assertEqual(rows, {(self.lighting, Decimal('1.5'), None), (None, Decimal('0.5'), None)})
         self.assertFalse(CrewAttendanceRecord.objects.get().active)
-        self.assertContains(self.client.get(self.checkout), 'Whoops')
+        self.assertContains(self.client.get(self.checkout), 'checked in yet')
 
     def test_coming_back_adds_to_the_same_row(self):
         crew.file_hours(self.event, self.user, None, 1)
@@ -532,7 +532,7 @@ class SwipeTests(Categories, ViewTestCase):
 
     def test_only_officers_and_the_events_leads(self):
         self.assertContains(self.client.get(self.url), "open for that event")
-        self.assertContains(self.client.get(reverse('events:crew-bulk')), 'Hmm')
+        self.assertContains(self.client.get(reverse('events:crew-bulk')), 'No events open for check-in')
         LeadFactory.create(event=self.event, crew_chief=self.user)
         self.assertOk(self.client.get(self.url))
         self.assertContains(self.client.get(reverse('events:crew-bulk')), 'Spring Gala')

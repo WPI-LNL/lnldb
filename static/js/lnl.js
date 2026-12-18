@@ -799,6 +799,18 @@
         });
     }
 
+    /* ---- A row of tabs that scrolls sideways ----------------------------------
+       On a narrow screen the shell's tab and view rows scroll (lnl-theme.css), and
+       the open one may start out of sight. Scroll the row, not the page, to it. */
+    function showOpenTab(row) {
+        var open = row.querySelector('.active');
+        if (!open || row.scrollWidth <= row.clientWidth) { return; }
+        var r = row.getBoundingClientRect(), o = open.getBoundingClientRect();
+        if (o.left < r.left || o.right > r.right) {
+            row.scrollLeft += o.left - r.left - (r.width - o.width) / 2;
+        }
+    }
+
     /* ---- On load ---------------------------------------------------------- */
     /* ---- A document just made ------------------------------------------
        Making a quote or an estimate comes back to the event with ?download=
@@ -828,6 +840,7 @@
         document.querySelectorAll('[data-fill-dates]').forEach(fillDates);
         document.querySelectorAll('[data-shown-for]').forEach(shownFor);
         document.querySelectorAll('.lnl-form-nav').forEach(markSections);
+        document.querySelectorAll('.lnl-tabs-wrap, .lnl-views-wrap, .fin-subnav').forEach(showOpenTab);
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             bootstrap.Tooltip.getOrCreateInstance(el);
         });

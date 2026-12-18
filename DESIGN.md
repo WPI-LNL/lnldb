@@ -252,6 +252,7 @@ A change to one document of a family is a change to all of them. Put it in the b
 - **Do** use the shared piece, and extend it for everyone if it falls short. Finance once kept its own panel, tile, table and tag, and they drifted from the site's.
 - **Do** mark Projection in any new list of events or money, with the bar.
 - **Do** look at the page in light and dark mode, and at phone width, before calling it done.
+- **Do** lay a page out for a phone inside a phone-width media query, so the desktop page stays exactly as it was. On a phone the page is rearranged, not restyled: same pieces, same colours, same order of importance. `docs/develop/front-end.rst`, "Tables on a phone" and "The rest of the phone layout", has the shared phone rules.
 - **Do** update this file in the same change when a rule here changes.
 
 ### Don't:

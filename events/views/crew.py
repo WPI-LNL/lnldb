@@ -29,9 +29,10 @@ KEEP_TIMES = timedelta(minutes=30)
 EPOCH = '1970-01-01T00:00:00+00:00'
 
 
-def _notice(request, title, body=''):
-    """A page saying why a check-in step can't go on, with a way back to the check-in menu."""
-    return render(request, 'crew_notice.html', {'msg': title, 'body': body,
+def _notice(request, title, why, body=''):
+    """A page saying why a check-in step can't go on, with a way back to the check-in menu. ``title`` names the step,
+    as its own page would; ``why`` is the short line under it."""
+    return render(request, 'crew_notice.html', {'msg': title, 'why': why, 'body': body,
                                                 'back_url': reverse('events:crew-tracker'),
                                                 'back_label': 'Back to check in or out'})
 
@@ -142,17 +143,17 @@ def crew_tracker(request):
 def checkin(request):
     """ Check in to an event that is on now """
     if crew.current_check_in(request.user):
-        return _notice(request, "You are already checked into an event")
+        return _notice(request, "Check in", "You're already checked into an event")
     events = crew.events_for(request.user)
     if not events:
-        return _notice(request, "There are currently no events available for checkin")
+        return _notice(request, "Check in", "No events available to check in to")
     form = CrewCheckinForm(request.POST or None, events=events, title="Check in")
     if request.method == 'POST' and form.is_valid():
         event = next(event for event in events if str(event.pk) == form.cleaned_data['event'])
         try:
             crew.check_in(request.user, event)
         except Refused as refusal:
-            return _notice(request, str(refusal))
+            return _notice(request, "Check in", str(refusal))
         messages.success(request, "Welcome, %s. You're checked in." % (
             request.user.nickname or request.user.first_name), extra_tags="success")
         return HttpResponseRedirect(reverse("events:crew-tracker"))
@@ -209,7 +210,7 @@ def checkout(request):
     """ Check out of the event you are checked in to """
     record = crew.current_check_in(request.user)
     if record is None:
-        return _notice(request, "Whoops! It appears you haven't checked in yet.")
+        return _notice(request, "Check out", "You haven't checked in yet")
     return _check_out(request, record)
 
 
@@ -228,14 +229,14 @@ def share_hours(request, id):
     event = get_object_or_404(BaseEvent, pk=id)
     now = crew.split_of(request.user, event)
     if not now:
-        return _notice(request, "You have no hours on this event")
+        return _notice(request, "Your hours", "You have no hours on this event")
     form = CheckoutHoursForm(request.POST or None, categories=crew.categories_to_share(request.user, event),
                              total_hrs=sum(now.values()), split=now)
     if request.method == 'POST' and form.is_valid():
         try:
             crew.share_out(event, request.user, form.split())
         except Refused as refusal:  # a crew chief changed them while this page was open
-            return _notice(request, str(refusal))
+            return _notice(request, "Your hours", str(refusal))
         messages.success(request, "Thanks, that's changed.")
         return HttpResponseRedirect(reverse('my:events') + '#worked')
     return _step(request, form, "Your hours", reverse('my:events') + '#worked', "My events", sub=event)
@@ -263,7 +264,7 @@ def bulk_checkin(request):
     if request.GET.get('id'):
         event = events.filter(pk=request.GET['id']).first() if request.GET['id'].isdigit() else None
         if event is None:
-            return _notice(request, "Check-in isn't open for that event", "Either it isn't on now, or it isn't yours.")
+            return _notice(request, "Bulk check-in", "Check-in isn't open for that event", "Either it isn't on now, or it isn't yours.")
         result, name = None, ""
         if request.method == 'POST' and BulkCheckinForm(request.POST, result=None, user_name=None,
                                                         event=event.event_name).is_valid():
@@ -271,7 +272,7 @@ def bulk_checkin(request):
         form = BulkCheckinForm(result=result, user_name=name, event=event.event_name)
         return _step(request, form, "Bulk check-in", reverse("events:crew-bulk"), "Pick another event", sub=event)
     if not events.exists():
-        return _notice(request, "Hmm. We couldn't find any eligible events.",
+        return _notice(request, "Bulk check-in", "No events open for check-in",
                        "If you are not a crew chief, please use the standard checkin / checkout tools.")
     form = CrewCheckinForm(request.POST or None, events=events, title="Bulk check-in")
     if request.method == 'POST' and form.is_valid():

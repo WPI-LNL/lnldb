@@ -11,7 +11,7 @@ Creating a New Organization
 To ask for yours to be added:
 
 - Log in with Microsoft SSO (using your WPI Microsoft account)
-- Go to `Home` > `My organizations` and click `Create one?` at the top
+- Go to `Home` > `My organizations` and click `Request a client` at the top
 
 Fill in:
 

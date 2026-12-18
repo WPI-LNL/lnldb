@@ -29,7 +29,6 @@ class ProjectionistUpdateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
         self.helper.form_method = 'post'
         self.helper.form_action = ''
         self.helper.form_tag = False
@@ -52,7 +51,6 @@ class ProjectionistForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
         self.helper.form_method = 'post'
         self.helper.form_action = ''
         self.helper.layout = Layout(
@@ -389,15 +387,12 @@ class PITRequestForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
         self.helper.form_method = 'post'
         self.helper.form_action = ''
         self.helper.form_tag = False
         self.helper.layout = Layout(
             Field('level'),
-            HTML('<div style="max-width: 30rem">'),
             Field('scheduled_for', css_class="form-control"),
-            HTML('</div><br><br>'),
             FormActions(
                 Submit('save', 'Submit request'),
             )
@@ -419,9 +414,7 @@ class PITRequestAdminForm(PITRequestForm):
         super(PITRequestAdminForm, self).__init__(*args, **kwargs)
         self.helper.layout = Layout(
             Field('level'),
-            HTML('<div style="max-width: 30rem">'),
             Field('scheduled_for', css_class="form-control"),
-            HTML('</div><br><br>'),
             Field('approved'),
             FormActions(
                 Submit('save', 'Save changes'),
