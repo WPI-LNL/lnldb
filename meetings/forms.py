@@ -13,10 +13,10 @@ from multiupload.fields import MultiFileField
 from easymde.widgets import EasyMDEEditor
 
 from data.forms import FieldAccessForm, FieldAccessLevel
+from helpers.widgets import NativeDateTimeInput
 from events.models import Event2019, Location
-from events.states import State
-from meetings.models import (CCNoticeSend, Meeting, MeetingAnnounce, MeetingType, MtgAttachment, TermMeeting,
-                             notice_events)
+from meetings import notices
+from meetings.models import CCNoticeSend, Meeting, MeetingAnnounce, MeetingType, MtgAttachment, TermMeeting
 
 
 #: The most meetings one "repeat" may make, so a wrong "until" date cannot fill a year.
@@ -214,83 +214,66 @@ class MtgAttachmentEditForm(forms.ModelForm):
         fields = ('name', 'file', 'private')
 
 
-class AnnounceSendForm(forms.ModelForm):
-    """A meeting notice. Offers events from 4 days before the meeting to 9 days after, never sensitive
-    or test events."""
+class _SentNowOrLater(forms.ModelForm):
+    """What both notices share: the events offered, and *Send now* or *Schedule* for a time (E15 in
+    ``docs/plans/emails.md``). A new one's time is 32 hours before the meeting."""
+    days_after = None
+    send_at = forms.DateTimeField(
+        required=False, label="Send at", widget=NativeDateTimeInput(),
+        help_text="For Schedule. General and Exec meetings need their notice at least 24 hours before.")
 
     def __init__(self, meeting, *args, **kwargs):
-        super(AnnounceSendForm, self).__init__(*args, **kwargs)
-        now = meeting.datetime
-        twodaysago = now + datetime.timedelta(days=-4)
-        aweekfromnow = now + datetime.timedelta(days=9)
+        super().__init__(*args, **kwargs)
         self.meeting = meeting
-        self.fields["events"].queryset = notice_events(Event2019.objects.filter(
-            datetime_start__gte=twodaysago, state__in=(State.CONFIRMED, State.HAPPENED, State.REVIEWED), costs_billed=False,
-            datetime_start__lte=aweekfromnow
-        ))
+        self.fields['events'].queryset = notices.offered(meeting, self.days_after)
+        self.fields['send_at'].initial = self.instance.send_at or notices.default_send_at(meeting)
         self.helper = FormHelper()
-        self.helper.layout = Layout(
-            'subject',
-            'message',
-            'email_to',
-            'events',
-            FormActions(
-                Submit('save', 'Send'),
-            )
-        )
+        self.helper.layout = Layout(*self.Meta.fields, 'send_at', FormActions(
+            Submit('save', 'Send now'),
+            Submit('schedule', 'Schedule', css_class='btn-outline-secondary')))
+
+    @property
+    def scheduling(self):
+        return 'schedule' in self.data
+
+    def clean_send_at(self):
+        when = self.cleaned_data['send_at']
+        if self.scheduling:
+            if not when:
+                raise forms.ValidationError("Give the time to send it.")
+            if when <= timezone.now():
+                raise forms.ValidationError("That time has passed. Send it now instead.")
+        return when
 
     def save(self, commit=True):
-        self.instance = super(AnnounceSendForm, self).save(commit=False)
+        self.instance = super().save(commit=False)
         self.instance.meeting = self.meeting
+        self.instance.send_at = self.cleaned_data['send_at'] if self.scheduling else None
         if commit:
             self.instance.save()
             self.save_m2m()
         return self.instance
 
+
+class AnnounceSendForm(_SentNowOrLater):
+    """A meeting notice. Offers events from 4 days before the meeting to 9 days after, never sensitive
+    or test events."""
+    days_after = notices.NOTICE_DAYS
+    events = forms.ModelMultipleChoiceField(queryset=Event2019.objects.none(), required=False,
+                                            widget=forms.CheckboxSelectMultiple)
+
     class Meta:
         model = MeetingAnnounce
-        fields = ('events', 'subject', 'message', 'email_to')
+        fields = ('subject', 'message', 'email_to', 'events')
         widgets = {
             'message': EasyMDEEditor(),
         }
 
-    events = forms.ModelMultipleChoiceField(queryset=Event2019.objects.all(), required=False,
-                                            widget=forms.CheckboxSelectMultiple)
 
-
-class AnnounceCCSendForm(forms.ModelForm):
+class AnnounceCCSendForm(_SentNowOrLater):
     """A crew list notice. Offers events from 4 days before the meeting to 17 days after, never
     sensitive or test events."""
-
-    def __init__(self, meeting, *args, **kwargs):
-        now = meeting.datetime
-        twodaysago = now + datetime.timedelta(days=-4)
-        aweekfromnow = now + datetime.timedelta(days=17)
-        self.meeting = meeting
-
-        self.helper = FormHelper()
-        self.helper.layout = Layout(
-            'events',
-            'addtl_message',
-            'email_to',
-            FormActions(
-                Submit('save', 'Send'),
-            ),
-        )
-        super(AnnounceCCSendForm, self).__init__(*args, **kwargs)
-
-        self.fields["events"].queryset = notice_events(Event2019.objects.filter(
-            datetime_start__gte=twodaysago, state__in=(State.CONFIRMED, State.HAPPENED, State.REVIEWED), costs_billed=False,
-            datetime_start__lte=aweekfromnow
-        ))
-
-    def save(self, commit=True):
-        self.instance = super(AnnounceCCSendForm, self).save(commit=False)
-        self.instance.meeting = self.meeting
-        if commit:
-            self.instance.save()
-            self.save_m2m()
-        return self.instance
+    days_after = notices.CREW_LIST_DAYS
 
     class Meta:
         model = CCNoticeSend

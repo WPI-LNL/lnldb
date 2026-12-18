@@ -24,6 +24,19 @@ How it works
   (``events.cal.generate_ics``, shared with events).
 - **Events in notices** always pass through ``meetings.models.notice_events``, which keeps only Public events and drops tests.
   It is used by the notice pickers, by saved notices when they are drawn again, and by the meeting page.
+- **Notices sent now or at a set time** (``meetings/notices.py``): both notice forms have *Send now* and *Schedule*, with
+  the time set to 32 hours before the meeting. A scheduled notice keeps its time in ``send_at`` and shows on the meeting
+  page as *Scheduled*, with *Edit* and *Cancel*, until the ``send-meeting-notices`` job sends it (within 15 minutes of
+  its time). The job first takes it off the list (``send_at`` emptied), so a run cut short can't send it twice, and puts
+  it back if sending fails. When it goes, its events are brought up to date: picked events no longer Confirmed or after
+  are dropped, and events in its window confirmed since it was last saved are added. A scheduled notice's last save is
+  ``MeetingAnnounce.added`` or ``CCNoticeSend.sent_at``; once sent, ``sent_at`` is when it went, and a meeting notice's
+  sends are in ``AnnounceSend``.
+- **24 hours' notice:** the bylaws ask for a meeting notice at least 24 hours before General and Exec meetings, the
+  types with ``MeetingType.notice_required`` (*Needs 24 hours' notice* in the admin). A notice for one that goes out
+  later is saved and sent with a warning, never refused. 48 hours before such a meeting with no meeting notice written
+  or scheduled, the ``nudge-meeting-notices`` job emails the Secretary's list (``EMAIL_TARGET_S``) once
+  (``Meeting.notice_nudged``).
 - **Active members**: the meeting page says "N of M active members came", and the list has an Active members column.
   "Active" means someone is in the Active group *today*, because group history is not kept.
 - **Attendance picker** (``accounts.lookups.AttendeeLookup``, registered as ``Attendees``) matches first and last

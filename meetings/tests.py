@@ -4,6 +4,7 @@ from django.test import TestCase
 from data.tests.util import ViewTestCase
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.contrib.auth.models import Permission
+from django.core import mail
 from django.utils import timezone
 from . import models
 from meetings.models import get_default_email, mtg_attachment_file_name
@@ -634,3 +635,128 @@ class MeetingEmailTest(ViewTestCase):
         self.assertIn('Spring Fling', email.body)
         self.assertNotIn('&nbsp;', email.body)
         self.assertNotIn(r'\t', email.body)
+
+
+class ScheduledNoticeTest(ViewTestCase):
+    """Notices sent at a set time, the warning for General and Exec, and the nudge to the Secretary (Phase 4 of
+    docs/plans/emails.md)."""
+
+    def setUp(self):
+        super().setUp()
+        from events.tests.generators import Event2019Factory
+        self.gbm = models.MeetingType.objects.create(name='GBM', notice_required=True)
+        self.meeting = models.Meeting.objects.create(datetime=timezone.now() + timezone.timedelta(days=3),
+                                                     meeting_type=self.gbm)
+        self.recipient = models.TargetEmailList.objects.create(name="News", email="news@example.com")
+        self.kept = Event2019Factory.create(event_name="Spring Show", approved=True,
+                                            datetime_start=self.meeting.datetime + timezone.timedelta(days=1),
+                                            datetime_end=self.meeting.datetime + timezone.timedelta(days=1, hours=2))
+        for codename in ('send_mtg_notice', 'view_mtg_attendance'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+
+    def post(self, button='schedule', when=None, notice=None, **extra):
+        url = reverse('meetings:email-edit', args=[self.meeting.pk, notice.pk]) if notice else \
+            reverse('meetings:email', args=[self.meeting.pk])
+        when = when or self.meeting.datetime - timezone.timedelta(hours=32)
+        data = dict({'subject': 'GBM', 'message': 'Come along.', 'email_to': self.recipient.pk,
+                     'events': [self.kept.pk], 'send_at': timezone.localtime(when).strftime('%Y-%m-%dT%H:%M'),
+                     button: 'x'}, **extra)
+        return self.client.post(url, data, follow=True)
+
+    def run_jobs(self):
+        from meetings import jobs
+        return jobs.send_meeting_notices(), jobs.nudge_meeting_notices()
+
+    def test_the_form_starts_32_hours_before(self):
+        from meetings.forms import AnnounceSendForm
+        self.assertEqual(AnnounceSendForm(self.meeting).fields['send_at'].initial,
+                         self.meeting.datetime - timezone.timedelta(hours=32))
+
+    def test_a_scheduled_notice_waits_then_goes_once(self):
+        self.post()
+        notice = models.MeetingAnnounce.objects.get()
+        self.assertIsNotNone(notice.send_at)
+        self.assertEqual(mail.outbox, [])
+        self.assertContains(self.client.get(reverse('meetings:detail', args=[self.meeting.pk])), 'Scheduled')
+
+        models.MeetingAnnounce.objects.update(send_at=timezone.now() - timezone.timedelta(minutes=1))
+        self.assertEqual(self.run_jobs()[0], '1 notice sent.')
+        self.assertEqual(self.run_jobs()[0], '')
+        self.assertEqual([m.subject for m in mail.outbox], ['GBM'])
+        self.assertTrue(models.AnnounceSend.objects.get(announce=notice).sent_success)
+        self.assertIsNone(models.MeetingAnnounce.objects.get().send_at)
+
+    def test_its_events_are_brought_up_to_date_when_it_goes(self):
+        from events.models import StatusChange
+        from events.states import State
+        from events.tests.generators import Event2019Factory
+        self.post()
+        models.MeetingAnnounce.objects.update(added=timezone.now() - timezone.timedelta(hours=1),
+                                              send_at=timezone.now() - timezone.timedelta(minutes=1))
+        later = Event2019Factory.create(event_name="Late Addition", approved=True,
+                                        datetime_start=self.meeting.datetime + timezone.timedelta(days=2),
+                                        datetime_end=self.meeting.datetime + timezone.timedelta(days=2, hours=1))
+        StatusChange.objects.create(event=later, to_state=State.CONFIRMED)
+        type(self.kept).objects.filter(pk=self.kept.pk).update(state=State.CANCELLED)
+        self.run_jobs()
+        self.assertEqual(list(models.MeetingAnnounce.objects.get().events.all()), [later])
+
+    def test_a_crew_list_can_wait_too(self):
+        self.client.post(reverse('meetings:cc-email', args=[self.meeting.pk]), {
+            'events': [], 'addtl_message': 'Crew list.', 'email_to': self.recipient.pk, 'schedule': 'x',
+            'send_at': timezone.localtime(timezone.now() + timezone.timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M')})
+        self.assertEqual(mail.outbox, [])
+        models.CCNoticeSend.objects.update(send_at=timezone.now())
+        self.run_jobs()
+        cc = models.CCNoticeSend.objects.get()
+        self.assertTrue(cc.sent_success)
+        self.assertIsNone(cc.send_at)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_edit_and_cancel_only_while_it_waits(self):
+        self.post()
+        notice = models.MeetingAnnounce.objects.get()
+        self.post(notice=notice, subject='GBM, new room')
+        self.assertEqual(models.MeetingAnnounce.objects.get().subject, 'GBM, new room')
+        self.client.post(reverse('meetings:email-cancel', args=[self.meeting.pk, 'mtg', notice.pk]))
+        self.assertFalse(models.MeetingAnnounce.objects.exists())
+
+        self.post(button='save')
+        sent = models.MeetingAnnounce.objects.get()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertOk(self.client.get(reverse('meetings:email-edit', args=[self.meeting.pk, sent.pk])), 404)
+        self.assertOk(self.client.post(reverse('meetings:email-cancel', args=[self.meeting.pk, 'mtg', sent.pk])), 404)
+
+    def test_a_past_time_is_refused(self):
+        response = self.post(when=timezone.now() - timezone.timedelta(hours=1))
+        self.assertContains(response, 'That time has passed')
+        self.assertFalse(models.MeetingAnnounce.objects.exists())
+
+    def test_late_is_a_warning_for_general_and_exec_only(self):
+        late = self.meeting.datetime - timezone.timedelta(hours=20)
+        self.assertContains(self.post(when=late), 'less than 24 hours')
+        self.assertTrue(models.MeetingAnnounce.objects.exists())
+        self.gbm.notice_required = False
+        self.gbm.save()
+        self.assertNotContains(self.post(when=late), 'less than 24 hours')
+
+    def test_the_secretary_is_nudged_once(self):
+        from django.conf import settings
+        self.meeting.datetime = timezone.now() + timezone.timedelta(hours=40)
+        self.meeting.save()
+        social = models.Meeting.objects.create(datetime=self.meeting.datetime,
+                                               meeting_type=models.MeetingType.objects.create(name='Social'))
+        self.assertEqual(self.run_jobs()[1], 'Nudged about 1 meeting.')
+        self.assertEqual(self.run_jobs()[1], '')
+        self.assertEqual([(m.to, m.subject) for m in mail.outbox],
+                         [([settings.EMAIL_TARGET_S], 'No notice yet for %s' % self.meeting.name)])
+        self.assertFalse(models.Meeting.objects.get(pk=social.pk).notice_nudged)
+
+    def test_no_nudge_with_a_notice_or_too_early(self):
+        self.post()
+        self.meeting.datetime = timezone.now() + timezone.timedelta(hours=40)
+        self.meeting.save()
+        far = models.Meeting.objects.create(datetime=timezone.now() + timezone.timedelta(hours=60), meeting_type=self.gbm)
+        self.run_jobs()
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(models.Meeting.objects.get(pk=far.pk).notice_nudged)

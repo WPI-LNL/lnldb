@@ -1,0 +1,7 @@
+{# Edit and Cancel for a meeting notice or crew list still waiting to be sent (meeting_view.html). #}
+<div class="d-flex gap-2 mt-2">
+    <a class="btn btn-outline-secondary" href="{% url edit m.id announce.id %}">Edit</a>
+    <form method="post" action="{% url "meetings:email-cancel" m.id kind announce.id %}">{% csrf_token %}
+        <button class="btn btn-link text-danger" type="submit" data-confirm="Cancel this notice? It won't be sent." data-confirm-danger>Cancel</button>
+    </form>
+</div>

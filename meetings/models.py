@@ -65,6 +65,9 @@ class Meeting(models.Model):
     term_meeting = models.ForeignKey(
         'TermMeeting', on_delete=models.SET_NULL, null=True, blank=True, related_name='made', editable=False,
         help_text="The term's weekly meeting this was made from, if it was made in bulk (meetings/terms.py).")
+    notice_nudged = models.BooleanField(
+        default=False, editable=False,
+        help_text="The Secretary was told this meeting had no notice 48 hours before it (meetings/jobs.py).")
 
     @property
     def name(self):
@@ -166,12 +169,16 @@ delete_files_with_rows(MtgAttachment, 'file')
 
 
 class MeetingAnnounce(models.Model):
-    """A meeting notice as sent: the subject, message, mailing list and the events it lists."""
+    """A meeting notice: the subject, message, mailing list and the events it lists. One waiting to be sent has
+    ``send_at``, and ``added`` is when it was last saved; ``AnnounceSend`` records each time it went out."""
     meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE)
     events = models.ManyToManyField(BaseEvent, related_name="meetingannouncements", blank=True)
     subject = models.CharField(max_length=128)
     message = models.TextField()
     email_to = models.ForeignKey('TargetEmailList', on_delete=models.PROTECT)
+    send_at = models.DateTimeField(
+        null=True, blank=True, editable=False,
+        help_text="When it is to go out, while it waits. Empty once it is sent (meetings/notices.py).")
 
     added = models.DateTimeField(auto_now_add=True)
     uuid = models.UUIDField(editable=False, default=uuid.uuid4, blank=True)
@@ -217,6 +224,11 @@ class MeetingType(models.Model):
         default=True, verbose_name="On the public calendar",
         help_text="Its meetings show on the public calendar and in the public calendar feed, with their time and room. "
                   "Untick to keep them to members.")
+    notice_required = models.BooleanField(
+        default=False, verbose_name="Needs 24 hours' notice",
+        help_text="The bylaws ask for a meeting notice at least 24 hours before each of its meetings. The Secretary is "
+                  "reminded 48 hours before one with no notice, and warned when a notice would go out later than 24 hours "
+                  "before.")
 
     class Meta:
         ordering = ['public_order', 'name']
@@ -273,10 +285,14 @@ def _clock(moment):
 
 
 class CCNoticeSend(models.Model):
-    """A crew list notice as sent: the events coming up and their crew chiefs, with an extra message."""
+    """A crew list notice: the events coming up and their crew chiefs, with an extra message. ``sent_at`` is when it
+    was sent, or while it waits for ``send_at``, when it was last saved."""
     meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE, related_name="meetingccnotices")
     events = models.ManyToManyField(BaseEvent, related_name="meetingccnoticeevents", blank=True)
     sent_at = models.DateTimeField(auto_now_add=True)
+    send_at = models.DateTimeField(
+        null=True, blank=True, editable=False,
+        help_text="When it is to go out, while it waits. Empty once it is sent (meetings/notices.py).")
     sent_success = models.BooleanField(default=False)
     uuid = models.UUIDField(editable=False, default=uuid.uuid4, blank=True)
 

@@ -25,7 +25,7 @@ from email.encoders import encode_base64
 
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from data.views import serve_file
-from emails.generators import generate_notice_cc_email, generate_notice_email, DefaultLNLEmailGenerator
+from emails.generators import DefaultLNLEmailGenerator
 from events.models import BaseEvent
 from events.visibility import visible_to
 from events.cal import generate_ics, EventAttendee
@@ -33,7 +33,8 @@ from accounts.models import UserPreferences
 
 from .forms import (AnnounceCCSendForm, AnnounceSendForm, MeetingAdditionForm,
                     MtgAttachmentEditForm, meeting_defaults)
-from .models import AnnounceSend, Meeting, MtgAttachment
+from . import notices
+from .models import CCNoticeSend, Meeting, MeetingAnnounce, MtgAttachment
 
 logger = logging.getLogger(__name__)
 
@@ -277,77 +278,63 @@ class DeleteMeeting(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteVie
         return super(DeleteMeeting, self).form_valid(form)
 
 
-@login_required
-def mknotice(request, mtg_id):
-    """ Send a meeting notice """
-    context = {}
+def _may_send_notices(request, meeting):
     perms = ('meetings.send_mtg_notice',)
-    meeting = get_object_or_404(Meeting, pk=mtg_id)
-    if not (request.user.has_perms(perms) or
-            request.user.has_perms(perms, meeting)):
-        raise PermissionDenied
-    if request.method == 'POST':
-        form = AnnounceSendForm(meeting, request.POST)
-        if form.is_valid():
-            notice = form.save()
-            email = generate_notice_email(notice)
-
-            # Attach a calendar file, so the notice can be added to a calendar in one click.
-            invite_filename = 'meeting.ics'
-            invite = MIMEBase('text', "calendar", method="PUBLISH", name=invite_filename)
-            invite.set_payload(generate_ics([meeting], None))
-            encode_base64(invite)
-            invite.add_header('Content-Description', 'Add to Calendar')
-            invite.add_header('Content-Class', "urn:content-classes:calendarmessage")
-            invite.add_header('Filename', invite_filename)
-            invite.add_header('Path', invite_filename)
-            email.attach(invite)
-
-            res = email.send()
-            if res == 1:
-                success = True
-            else:
-                success = False
-            AnnounceSend.objects.create(announce=notice, sent_success=success)
-            url = reverse('meetings:detail', args=(meeting.id,)) + "#emails"
-            return HttpResponseRedirect(url)
-    else:
-        form = AnnounceSendForm(meeting)
-    context['form'] = form
-    context['msg'] = "New meeting notice"
-    return render(request, 'form_crispy.html', context)
-
-
-@login_required
-def mkccnotice(request, mtg_id):
-    """ Send a CC meeting notice """
-    context = {}
-    perms = ('meetings.send_mtg_notice',)
-    meeting = get_object_or_404(Meeting, pk=mtg_id)
-    if not (request.user.has_perms(perms) or
-            request.user.has_perms(perms, meeting)):
+    if not (request.user.has_perms(perms) or request.user.has_perms(perms, meeting)):
         raise PermissionDenied
 
-    if request.method == 'POST':
-        form = AnnounceCCSendForm(meeting, request.POST)
-        if form.is_valid():
-            notice = form.save()
-            email = generate_notice_cc_email(notice)
-            res = email.send()
-            if res == 1:
-                notice.sent_success = True
-            else:
-                notice.sent_success = False
 
+def _notice_page(request, mtg_id, notice_id, model, form_class, send, title):
+    """Write a notice and send it now or schedule it; or, with ``notice_id``, change or send one still waiting."""
+    meeting = get_object_or_404(Meeting, pk=mtg_id)
+    _may_send_notices(request, meeting)
+    notice = get_object_or_404(model, pk=notice_id, meeting=meeting, send_at__isnull=False) if notice_id else None
+    if request.method == 'POST':
+        form = form_class(meeting, request.POST, instance=notice)
+        if form.is_valid():
+            notice = form.save(commit=False)
+            # When it was last saved, so the job can add events confirmed after it (notices.bring_up_to_date).
+            setattr(notice, 'added' if model is MeetingAnnounce else 'sent_at', timezone.now())
             notice.save()
-
-            url = reverse('meetings:detail', args=(meeting.id,)) + "#emails"
-            return HttpResponseRedirect(url)
+            form.save_m2m()
+            when = notice.send_at or timezone.now()
+            if notice.send_at:
+                messages.success(request, "Scheduled for %s." % date_format(timezone.localtime(when), 'l j F, P'))
+            else:
+                send(notice)
+            if notices.is_late(meeting, when):
+                messages.warning(request, "This goes out less than 24 hours before the meeting. The bylaws ask for "
+                                          "a meeting notice at least 24 hours before.")
+            return HttpResponseRedirect(reverse('meetings:detail', args=(meeting.id,)) + "#emails")
     else:
-        form = AnnounceCCSendForm(meeting)
-    context['form'] = form
-    context['msg'] = "CC meeting notice"
-    return render(request, 'form_crispy.html', context)
+        form = form_class(meeting, instance=notice)
+    return render(request, 'form_crispy.html', {'form': form, 'msg': title if not notice else 'Scheduled ' + title.lower()})
+
+
+@login_required
+def mknotice(request, mtg_id, notice_id=None):
+    """Write a meeting notice, or change one that is scheduled."""
+    return _notice_page(request, mtg_id, notice_id, MeetingAnnounce, AnnounceSendForm, notices.send_notice,
+                        "Meeting notice")
+
+
+@login_required
+def mkccnotice(request, mtg_id, notice_id=None):
+    """Write a crew list, or change one that is scheduled."""
+    return _notice_page(request, mtg_id, notice_id, CCNoticeSend, AnnounceCCSendForm, notices.send_crew_list,
+                        "Crew list")
+
+
+@login_required
+@require_POST
+def cancel_notice(request, mtg_id, kind, notice_id):
+    """Cancel a scheduled meeting notice or crew list before it goes."""
+    meeting = get_object_or_404(Meeting, pk=mtg_id)
+    _may_send_notices(request, meeting)
+    model = MeetingAnnounce if kind == 'mtg' else CCNoticeSend
+    get_object_or_404(model, pk=notice_id, meeting=meeting, send_at__isnull=False).delete()
+    messages.success(request, "Cancelled. It won't be sent.")
+    return HttpResponseRedirect(reverse('meetings:detail', args=(meeting.id,)) + "#emails")
 
 
 @login_required

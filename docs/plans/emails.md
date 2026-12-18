@@ -1,6 +1,6 @@
 # Emails: one new look, and the letters edited by their officers
 
-Status: **Phase 1 (the new look) built and reviewed 2026-12-17.** The meeting notice's *Add to calendar* link stays as it is, behind sign-in, beside the attached invite (maintainer's review). It goes out with the deploy; Phases 2 and 3 come after it (E11). Written 2026-12-16 on `claudes-plan`.
+Status: **Phase 1 (the new look) built and reviewed 2026-12-17. Phase 4 (meeting notices sent at a set time, and a nudge) built 2026-12-17, waiting for review.** The meeting notice's *Add to calendar* link stays as it is, behind sign-in, beside the attached invite (maintainer's review). It goes out with the deploy; Phases 2 and 3 come after it (E11). Written 2026-12-16 on `claudes-plan`.
 
 ## Goal
 
@@ -12,6 +12,7 @@ So this plan:
 
 1. Gives every email one refreshed look on a new base, keeping LNL's identity.
 2. Makes the **letters** editable on the site, each by the officer it belongs to, with a preview and a test send.
+3. Lets a meeting notice be written ahead and sent at a set time, and reminds the Secretary when a meeting has none, because the bylaws ask for notice 24 hours before a meeting and notices often go out later than that.
 
 ## What is there now
 
@@ -42,12 +43,17 @@ Every HTML email extends `email_base.html`. `emails.generators.DefaultLNLEmailGe
 | E5 | **Which emails are editable: the letters** (maintainer's choice). These are the longer, mostly fixed messages a person reads: the welcome email, the first-time crew chief resources in the crew chief email, the post-event survey, the report reminder, the client's "We can't do your event" and "Event cancelled" notices, and the bill's default subject and message (single and multi-bill). Short automatic notices (event edited, attachments changed, Workday info, PIT requests, status notices to crew and exec, meeting invites) keep their words in code and only take the new look. | 2026-12-16 |
 | E6 | **A letter is a row**, `emails.Letter`: a fixed key (which letter), a subject, a body in Markdown, and who changed it last and when, registered with django-reversion so every edit is kept and can be put back. The list of keys, the placeholders each one offers, and who may edit it are in code, because code decides when a letter is sent and what it knows. The words are data. A data migration seeds each row with today's wording, tidied up. If a row is missing, a copy of that wording kept in code is sent, so a letter never fails to go out. | 2026-12-16 |
 | E7 | **Placeholders, not template code.** A body uses `{first_name}`, `{event}`, `{meetings}` and the like, from the list its key offers, filled by a small substitution of our own, never Django's template engine. An officer can't break an email or reach data through it. Saving with a placeholder the letter doesn't know, or without one it needs (say `{meetings}` in the welcome email), is a warning that can be saved past, not a refusal ("hard to get wrong, never impossible"). A placeholder that fills a list, such as `{meetings}`, puts a real list in the HTML and dashes in the text. | 2026-12-16 |
-| E8 | **Each letter is edited with its owner** (maintainer's choice), on a page under that officer's tab with that area's permission: the welcome email on the Secretary tab (`accounts.change_membership`, as the tab is); the crew chief, survey, report reminder and client notices with events (the VP's); the bill's message with finance (the Treasurer's). The exact tab and permission for each are settled in the phase that moves it. One shared editor does it all: the subject, the body, the placeholders it offers, a live preview in the real layout with invented data, "Send me a test" to the editor's own address, and the history with "put this one back". | 2026-12-16 |
+| E8 | **One central page for every email, editing by each letter's owner.** The Emails page under People, which already previews every email, becomes where letters are edited too: an *Edit* button shows on a letter only to whoever may change it (the welcome email the Secretary, `accounts.change_membership`; the crew chief, survey, report reminder and client notices the VP; the bill's message the Treasurer). The emails that aren't letters stay on it, preview only. One shared editor does it all: the subject, the body, the placeholders it offers, a live preview in the real layout with invented data, "Send me a test" to the editor's own address, and the history with "put this one back". (Maintainer's choice, 2026-12-17; it replaces an editor on each officer's own tab, so there is one place to look.) | 2026-12-17 |
 | E9 | **Greeting by first name.** Letters greet `{first_name}` (the nickname if one is set, else the first name), never `str(user)`. Today that prints the full name with the nickname in quotes. | 2026-12-16 |
 | E10 | **Email addresses are `mailto:` links** in emails, not Outlook-on-the-web links, which only work for someone signed in to WPI's Outlook in a browser. | 2026-12-16 |
 | E11 | **Phase 1 goes out with the deploy; the editable letters (Phases 2 and 3) come after it**, so they don't hold it up. (Maintainer's choice.) | 2026-12-17 |
 | E12 | **The social icons are dropped**, not made text links. The footer has *Contact us*, the club's name and, on the meeting notice, *Unsubscribe*. (Maintainer's choice.) | 2026-12-17 |
 | E13 | **The preview is for any officer** (the Officer group) or superuser, as a tab under People. It shows invented data only and sends nothing. (Maintainer's choice.) | 2026-12-17 |
+| E15 | **A meeting notice or crew list can be sent at a set time.** The form has *Send now* and *Schedule*, with the time set to 32 hours before the meeting (8 hours to spare over the bylaws' 24). Until it goes, the meeting page shows it as scheduled with *Edit* and *Cancel*. The `send-meeting-notices` job sends it within 15 minutes of its time. (Maintainer's choice, 2026-12-17.) | 2026-12-17 |
+| E16 | **A scheduled notice's events are brought up to date when it goes:** picked events that are no longer Confirmed (or after) are dropped, and events in its window confirmed since it was last saved are added. The event details are drawn when it sends, as always. (Maintainer's choice.) | 2026-12-17 |
+| E17 | **Less than 24 hours before the meeting is a warning, not a refusal.** A notice sent or scheduled that late saves and sends, and the page says the bylaws ask for 24 hours. | 2026-12-17 |
+| E18 | **The Secretary is nudged 48 hours before** a meeting with no notice written or scheduled, by an email to `EMAIL_TARGET_S` (the Secretary's list, so it follows elections). Once per meeting. (Maintainer's choice.) | 2026-12-17 |
+| E19 | **Only General and Exec meetings need 24 hours' notice** (maintainer). Which types do is `MeetingType.notice_required`, ticked for those two by a data migration and changeable in the admin, not a list in code. The warning (E17) and the nudge (E18) apply only to them; any meeting's notice can still be scheduled. | 2026-12-17 |
 | E14 | **A message passed in code is plain text.** The HTML part escapes it, so a name typed by a client can't put markup in an email. The two PIT emails, the only ones that wrote HTML into their message, now write plain text with the links spelled out, and meeting invites moved from the bare `email_basic` onto the shared layout. | 2026-12-17 |
 
 ## Phases
@@ -72,6 +78,16 @@ Every HTML email extends `email_base.html`. `emails.generators.DefaultLNLEmailGe
 - The welcome email becomes the first letter, edited from a *Welcome email* view on the Secretary tab. `{meetings}` is filled from the term's meetings (plan [term-meetings.md](term-meetings.md)).
 - Write help for the Secretary in `docs/help/`.
 
+### Phase 4: notices sent at a set time, and the nudge
+
+Built before Phases 2 and 3, because it fixes a bylaws problem and needs nothing from them (maintainer's choice, 2026-12-17).
+
+- `send_at` on `MeetingAnnounce` and `CCNoticeSend` (empty once sent), `notice_nudged` on `Meeting`, and `notice_required` on `MeetingType`. One schema migration, and one data migration ticking General and Exec.
+- *Send now* and *Schedule* on both notice forms (E15), the warning (E17), and *Edit* and *Cancel* for a scheduled notice on the meeting page.
+- `meetings/notices.py`: the events offered, bringing them up to date (E16), and sending, shared by the views and the jobs.
+- Jobs in `meetings/jobs.py`: `send-meeting-notices` and `nudge-meeting-notices` (E18), every 15 minutes.
+- Tests, `docs/reference/meetings.rst`, the help page, and the jobs table in `docs/develop/deploy.rst`.
+
 ### Phase 3: the other letters
 
 - Move the first-time crew chief resources, the survey, the report reminder, the client's declined and cancelled notices, and the bill's default message onto `Letter`, each on its owner's page (E8).
@@ -85,3 +101,4 @@ Every HTML email extends `email_base.html`. `emails.generators.DefaultLNLEmailGe
 
 - 2026-12-16: plan written with the maintainer's choices (E1, E5, E8). Nothing built.
 - 2026-12-17: Phase 1 built, waiting for review. A new `email_base.html` with inline styles and the shared pieces in `site_tmpl/emails/parts/` (title, heading, button, event details); every HTML email and the billing digest moved onto them; every text part unescaped and tidied (`generators.render_text`); `email_selfmember` and the unused placeholder blocks removed; the welcome email greets by nickname or first name with `mailto:` links. Fixed on the way: the bill's text part now has the payment link's verification code, the crew list's text part showed no additional message, and the drafts of the bill's message no longer turn `&` into `&amp;`. The preview is at People, *Emails* (`emails/previews.py`). Tests in `emails.tests`. The wording is lightly tidied only; the letters' words become editable in Phase 2.
+- 2026-12-17: Phase 4 built, waiting for review. `meetings/notices.py` (events offered, brought up to date, sending), `meetings/jobs.py` (`send-meeting-notices`, `nudge-meeting-notices`), *Send now* and *Schedule* on both notice forms, *Scheduled* with *Edit* and *Cancel* on the meeting page, migrations `meetings` 0008 (fields) and 0009 (General and Exec need notice). Dev data showed why: of 770 notices, most went 22 to 30 hours before the meeting, some under 24. Tests in `meetings.tests.ScheduledNoticeTest`.

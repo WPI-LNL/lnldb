@@ -102,6 +102,15 @@ job that fails is marked there, the others still run, and cron mails the output 
      - What it does
      - When
      - App
+   * - ``send-meeting-notices``
+     - Sends meeting notices and crew lists scheduled for a time that has come, with their events brought up to date
+     - Every 15 minutes
+     - ``meetings/jobs.py``
+   * - ``nudge-meeting-notices``
+     - Emails the Secretary's list about a General or Exec meeting (a type that needs 24 hours' notice) 48 hours away with no
+       notice written or scheduled, once per meeting
+     - Every 15 minutes
+     - ``meetings/jobs.py``
    * - ``mark-events-happened``
      - Confirmed events whose end has passed become Happened
      - Every 15 minutes

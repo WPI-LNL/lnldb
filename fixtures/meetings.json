@@ -1,14 +1,16 @@
 [
   {
     "fields": {
-      "name": "General"
+      "name": "General",
+      "notice_required": true
     },
     "model": "meetings.meetingtype",
     "pk": 1
   },
   {
     "fields": {
-      "name": "Exec"
+      "name": "Exec",
+      "notice_required": true
     },
     "model": "meetings.meetingtype",
     "pk": 2

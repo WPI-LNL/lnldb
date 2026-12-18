@@ -1,0 +1,77 @@
+"""Meeting notices and crew lists: the events each offers, sending one now or at a time set ahead, and bringing a
+scheduled one's events up to date when it goes. The views and the jobs in ``meetings/jobs.py`` share them."""
+import datetime
+from email.encoders import encode_base64
+from email.mime.base import MIMEBase
+
+from django.db.models import Q
+from django.utils import timezone
+
+from emails.generators import generate_notice_cc_email, generate_notice_email
+from events.cal import generate_ics
+from events.models import Event2019
+from events.states import State
+
+from .models import AnnounceSend, notice_events
+
+#: How many days after the meeting each kind of notice offers events from. Both start 4 days before it.
+NOTICE_DAYS, CREW_LIST_DAYS = 9, 17
+#: The bylaws ask for a meeting notice at least this long before the meeting.
+BYLAWS_NOTICE = datetime.timedelta(hours=24)
+#: A new scheduled notice goes this long before the meeting, leaving 8 hours to spare.
+SCHEDULE_BEFORE = datetime.timedelta(hours=32)
+
+
+def offered(meeting, days_after):
+    """The events a notice for this meeting may list: Confirmed or later and not yet billed, from 4 days before the
+    meeting to ``days_after`` days after."""
+    return notice_events(Event2019.objects.filter(
+        datetime_start__gte=meeting.datetime - datetime.timedelta(days=4),
+        datetime_start__lte=meeting.datetime + datetime.timedelta(days=days_after),
+        state__in=(State.CONFIRMED, State.HAPPENED, State.REVIEWED), costs_billed=False))
+
+
+def default_send_at(meeting):
+    """When a new notice is scheduled for unless changed: 32 hours before the meeting, or nothing if that has passed."""
+    when = meeting.datetime - SCHEDULE_BEFORE
+    return when if when > timezone.now() else None
+
+
+def is_late(meeting, when):
+    """Whether a notice going out at ``when`` misses the 24 hours the bylaws ask for, for a type of meeting that needs
+    them (General and Exec)."""
+    return meeting.meeting_type.notice_required and meeting.datetime - when < BYLAWS_NOTICE
+
+
+def bring_up_to_date(notice, days_after, saved):
+    """A scheduled notice's events as they should be when it goes: the picked ones still offered, and any confirmed
+    since it was last saved (``saved``), which the writer couldn't have picked."""
+    events = offered(notice.meeting, days_after)
+    notice.events.set(events.filter(
+        Q(pk__in=notice.events.values('pk')) |
+        Q(status_changes__to_state=State.CONFIRMED, status_changes__at__gt=saved)).distinct())
+
+
+def send_notice(notice):
+    """Send a meeting notice, with the meeting's calendar file attached, and log it. Whether it went."""
+    email = generate_notice_email(notice)
+    invite = MIMEBase('text', "calendar", method="PUBLISH", name='meeting.ics')
+    invite.set_payload(generate_ics([notice.meeting], None))
+    encode_base64(invite)
+    invite.add_header('Content-Description', 'Add to Calendar')
+    invite.add_header('Content-Class', "urn:content-classes:calendarmessage")
+    invite.add_header('Filename', 'meeting.ics')
+    invite.add_header('Path', 'meeting.ics')
+    email.attach(invite)
+    success = email.send() == 1
+    AnnounceSend.objects.create(announce=notice, sent_success=success)
+    return success
+
+
+def send_crew_list(notice):
+    """Send a crew list and record when and whether it went."""
+    notice.sent_success = generate_notice_cc_email(notice).send() == 1
+    notice.sent_at = timezone.now()
+    notice.send_at = None
+    notice.save()
+    return notice.sent_success
