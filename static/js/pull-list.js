@@ -8,7 +8,11 @@
    The page also keeps itself current, so a phone left open shows what others have ticked and added: it fetches the
    lines again (events.views.files.pull_list_now) every few seconds while the page is on screen, and at once when
    someone comes back to it. It skips a fetch while one of its own ticks is being saved, so it never shows a tick
-   going back and forth. */
+   going back and forth.
+
+   Nothing is ever shown as saved when it isn't: a line whose tick is still on its way is marked "Not saved yet"
+   (is-saving), a save that fails or takes over 15 seconds puts the tick back, and while the phone is offline, or the
+   list can't be fetched, a warning above it says the list may be out of date. */
 (function () {
     'use strict';
     var EVERY = 10000;
@@ -17,7 +21,18 @@
         var list = document.querySelector('[data-pull-list]');
         if (!list) { return; }
         var said = document.querySelector('[data-pull-said]');
-        var saving = 0, ticked = 0, timer = null;
+        var saving = 0, ticked = 0, timer = null, warned = '';
+        var WAIT = 15000;
+
+        // A warning stays on screen until things work again; a passing note is only read out.
+        function warn(words) {
+            warned = words;
+            said.className = words ? 'alert alert-warning' : 'visually-hidden';
+            said.textContent = words;
+        }
+        function offlineWords() {
+            return navigator.onLine === false ? "You're offline. Ticks won't save, and this list may be out of date." : '';
+        }
 
         function show(form, ticked) {
             var field = form.dataset.field || 'pulled';
@@ -43,18 +58,24 @@
             var field = form.dataset.field || 'pulled';
             var pulled = form.elements[field].value === '1', body = new FormData(form);  // read before show() flips it
             show(form, pulled);
+            var item = form.closest('.lnl-pull-item');
+            item.classList.add('is-saving');
             saving += 1;
             ticked += 1;
-            fetch(form.action, {method: 'POST', body: body, credentials: 'same-origin',
+            var stop = new AbortController(), late = window.setTimeout(function () { stop.abort(); }, WAIT);
+            fetch(form.action, {method: 'POST', body: body, credentials: 'same-origin', signal: stop.signal,
                                 headers: {'Accept': 'application/json'}}).then(function (answer) {
                 if (!answer.ok || answer.redirected) { throw new Error(); }
-                said.classList.add('visually-hidden');
-                said.textContent = SAID[field][pulled ? 0 : 1];
+                warn(offlineWords());
+                if (!warned) { said.textContent = SAID[field][pulled ? 0 : 1]; }
             }).catch(function () {
                 show(form, !pulled);
-                said.classList.remove('visually-hidden');
-                said.textContent = "That wasn't saved. Reload the page and try again.";
-            }).finally(function () { saving -= 1; });
+                warn(offlineWords() || "That wasn't saved. Check your connection and tap it again.");
+            }).finally(function () {
+                window.clearTimeout(late);
+                item.classList.remove('is-saving');
+                saving -= 1;
+            });
         });
 
         function onScreen() {
@@ -73,6 +94,7 @@
                 if (!answer.ok || answer.redirected) { throw new Error(); }
                 return answer.text();
             }).then(function (html) {
+                if (warned) { warn(''); }
                 // A tick made while this was on its way is newer than what came back: wait for the next one.
                 if (saving || asked !== ticked) { return; }
                 var fresh = document.createElement('div');
@@ -87,7 +109,10 @@
                         if (again) { again.focus(); }
                     }
                 }
-            }).catch(function () { /* Offline for a moment: the next one will try again. */ });
+            }).catch(function () {
+                // The next one tries again; until then, say what is shown may be old.
+                warn(offlineWords() || "Can't reach the site. This list may be out of date, and ticks may not save.");
+            });
         }
 
         function start() {
@@ -103,6 +128,8 @@
         window.addEventListener('focus', refresh);
         window.addEventListener('pageshow', function (event) { if (event.persisted) { refresh(); } });
         document.addEventListener('shown.bs.tab', refresh);
+        window.addEventListener('offline', function () { warn(offlineWords()); });
+        window.addEventListener('online', function () { warn(''); refresh(); });
         start();
     });
 })();

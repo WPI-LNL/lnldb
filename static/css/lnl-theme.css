@@ -1999,6 +1999,8 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
 .lnl-pull-what .lnl-row-meta { display: block; }
 .lnl-pull-n { font-weight: 600; font-variant-numeric: tabular-nums; }
 .lnl-pull-item.is-pulled .lnl-pull-what { color: var(--bs-secondary-color); text-decoration: line-through; }
+/* A tick on its way to the server (static/js/pull-list.js): it isn't saved until this goes. */
+.lnl-pull-item.is-saving .lnl-pull-what::after { content: " Not saved yet"; margin-left: .5rem; color: var(--lnl-warn); font-size: var(--lnl-fs-caption); text-decoration: none; display: inline-block; }
 /* A rental of LNL's gear: going out isn't done, coming back is. A line that is out stays plain, and only a line ticked
    Back is struck through. Back is a second, smaller button at the line's end. */
 [data-pull-back] .lnl-pull-item.is-pulled .lnl-pull-what { color: inherit; text-decoration: none; }

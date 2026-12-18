@@ -768,7 +768,10 @@ under it adds a line, starting at the place used last. The page keeps itself cur
 from their own phones: the script fetches the lines again (``files.pull_list_now``) every ten seconds while the page is on
 screen, and at once when someone comes back to it, and swaps them in only if they changed. It stops while the phone is
 locked or the tab is in the background, and skips a fetch while one of its own ticks is saving. A tick saves the state the
-person saw ("pulled" or "not pulled"), not a flip, so two people tapping one line at once both get it ticked. Ticking is
+person saw ("pulled" or "not pulled"), not a flip, so two people tapping one line at once both get it ticked. A tick
+on its way says "Not saved yet" on its line; one that fails or takes over 15 seconds goes back. While the phone is
+offline, or a fetch fails, a warning over the list says ticks may not save and the list may be out of date, until a
+fetch works again. Ticking is
 not kept in the event's history, because it changes so much while the crew pulls; editing the whole list (``files.edit_pull_list``) is. The list is on the last page of the
 workorder PDF, split the same way, with the schedule and who does what. A duplicate gets the list, unticked, and
 `Copy from another event` (``files.copy_pull_list``, ``copying.copy_pull_list``) adds any event's list the person can see

@@ -12,10 +12,10 @@
         {% if places %}<a class="btn btn-outline-primary" href="{% url 'events:pull-list' event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Fix or remove lines</a>{% endif %}
     </div>{% endif %}
 </div>
+<p class="visually-hidden" role="status" data-pull-said></p>
 <div data-pull-list="{% url 'events:pull-list-now' event.id %}">
     {% include 'partials/_pull_list_places.html' %}
 </div>
-<p class="visually-hidden" role="status" data-pull-said></p>
 {% if can_pull %}
     <form method="post" action="{% url 'events:pull-list-add' event.id %}" class="lnl-pull-add">
         {% csrf_token %}

@@ -1,5 +1,6 @@
 """Projection URLs, under ``/db/projection/``."""
 from django.urls import path, re_path
+from django.views.generic import RedirectView
 
 from pdfs import views as pdf_views
 
@@ -10,15 +11,15 @@ app_name = 'projection'
 urlpatterns = [
     re_path(r'^films/$', views.films, name="films"),
 
-    path('film-showings/', film_showing_views.film_showing_list, name="film-showings"),
-    path('film-showings/new/', film_showing_views.film_showing_new, name="film-showing-new"),
-    path('film-showings/<int:pk>/', film_showing_views.film_showing_detail, name="film-showing"),
-    path('film-showings/<int:pk>/edit/', film_showing_views.film_showing_edit, name="film-showing-edit"),
-    path('film-showings/<int:pk>/delete/', film_showing_views.film_showing_delete, name="film-showing-delete"),
-    path('film-showings/<int:pk>/attach/', film_showing_views.film_showing_attach, name="film-showing-attach"),
-    path('film-showings/event/<int:pk>/', film_showing_views.event_film_showing, name="event-film-showing"),
-    path('film-showings/night/<int:pk>/', film_showing_views.night_edit, name="night-edit"),
-    path('film-showings/night/<int:pk>/remove/', film_showing_views.night_remove, name="night-remove"),
+    path('films/showings/', film_showing_views.film_showing_list, name="film-showings"),
+    path('films/showings/new/', film_showing_views.film_showing_new, name="film-showing-new"),
+    path('films/showings/<int:pk>/', film_showing_views.film_showing_detail, name="film-showing"),
+    path('films/showings/<int:pk>/edit/', film_showing_views.film_showing_edit, name="film-showing-edit"),
+    path('films/showings/<int:pk>/delete/', film_showing_views.film_showing_delete, name="film-showing-delete"),
+    path('films/showings/<int:pk>/attach/', film_showing_views.film_showing_attach, name="film-showing-attach"),
+    path('films/showings/event/<int:pk>/', film_showing_views.event_film_showing, name="event-film-showing"),
+    path('films/showings/night/<int:pk>/', film_showing_views.night_edit, name="night-edit"),
+    path('films/showings/night/<int:pk>/remove/', film_showing_views.night_remove, name="night-remove"),
 
     re_path(r'^list/$', views.plist_detail, name="grid"),
     re_path(r'^list/other/$', views.plist, name="list"),
@@ -31,12 +32,16 @@ urlpatterns = [
     re_path(r'^rm/(?P<pk>[0-9]+)/$', views.ProjectionistDelete.as_view(), name="remove"),
 
     re_path(r'^bulkevents/$', views.bulk_projection, name="add-films"),
-    path('film-showings/fill-in/', film_showing_views.fill_in, name="fill-in"),
+    path('films/showings/fill-in/', film_showing_views.fill_in, name="fill-in"),
 
     re_path(r'^training/request/$', views.PITRequest.as_view(), name="pit-request"),
     re_path(r'^training/schedule/$', views.pit_schedule, name="pit-schedule"),
     re_path(r'^training/(?P<id>[0-9]+)/update/$', views.pit_request_update, name="edit-request"),
     re_path(r'^training/manage/(?P<id>[0-9]+)/$', views.manage_pit_request, name="manage-request"),
     re_path(r'^training/(?P<pk>[0-9]+)/cancel/$', views.CancelPITRequest.as_view(), name="cancel-request"),
-    re_path(r'^training/(?P<id>[0-9]+)/done/$', views.pit_complete, name="pit-complete")
+    re_path(r'^training/(?P<id>[0-9]+)/done/$', views.pit_complete, name="pit-complete"),
+
+    # Film showings were at film-showings/ until 2026-12-17: links already sent or saved still work.
+    re_path(r'^film-showings/(?P<rest>.*)$', RedirectView.as_view(url='/db/projection/films/showings/%(rest)s',
+                                                                    permanent=True, query_string=True)),
 ]
