@@ -702,13 +702,3 @@ class BulkFilmTests(ViewTestCase):
                                        Permission.objects.get(codename='view_hidden_event'))
         self.assertEqual(film_showings.placeholders(self.user), [])
         self.assertTrue(old)
-
-
-class OldAddressTests(TestCase):
-    """Film showings moved from film-showings/ to films/showings/ on 2026-12-17."""
-
-    def test_an_old_link_still_works(self):
-        self.assertEqual(reverse('projection:film-showing', args=[7]), '/db/projection/films/showings/7/')
-        response = self.client.get('/db/projection/film-showings/7/edit/?from=email')
-        self.assertRedirects(response, '/db/projection/films/showings/7/edit/?from=email', status_code=301,
-                             fetch_redirect_response=False)

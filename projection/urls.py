@@ -1,6 +1,5 @@
 """Projection URLs, under ``/db/projection/``."""
 from django.urls import path, re_path
-from django.views.generic import RedirectView
 
 from pdfs import views as pdf_views
 
@@ -39,9 +38,5 @@ urlpatterns = [
     re_path(r'^training/(?P<id>[0-9]+)/update/$', views.pit_request_update, name="edit-request"),
     re_path(r'^training/manage/(?P<id>[0-9]+)/$', views.manage_pit_request, name="manage-request"),
     re_path(r'^training/(?P<pk>[0-9]+)/cancel/$', views.CancelPITRequest.as_view(), name="cancel-request"),
-    re_path(r'^training/(?P<id>[0-9]+)/done/$', views.pit_complete, name="pit-complete"),
-
-    # Film showings were at film-showings/ until 2026-12-17: links already sent or saved still work.
-    re_path(r'^film-showings/(?P<rest>.*)$', RedirectView.as_view(url='/db/projection/films/showings/%(rest)s',
-                                                                    permanent=True, query_string=True)),
+    re_path(r'^training/(?P<id>[0-9]+)/done/$', views.pit_complete, name="pit-complete")
 ]
