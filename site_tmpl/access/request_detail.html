@@ -1,0 +1,61 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    One bulk request (access.views.request_detail): its file, and each line, to mark done or refused as WPI answers.
+{% endcomment %}
+{% block title %}Access request | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'access:requests' %}">&larr; Access requests</a>{% endblock %}
+{% block page_title %}Request of {{ made.made_on|when }}{% endblock %}
+{% block page_sub %}Made by {{ made.made_by }}{% endblock %}
+{% block page_actions %}
+    <a class="btn btn-primary" href="{% url 'access:request-file' made.pk %}"><i class="bi bi-download" aria-hidden="true"></i> Download the file</a>
+{% endblock %}
+
+{% block page %}
+<form method="post">
+    {% csrf_token %}
+    <div class="lnl-table-wrap">
+    <table class="table align-middle lnl-table">
+        <thead><tr><th>Name</th><th>Level</th><th>Asks to</th><th>Ends</th><th>What WPI did</th></tr></thead>
+        <tbody>
+        {% for line in lines %}
+            <tr>
+                <td>{{ line.access.person }}</td>
+                <td>{{ line.access.level }}</td>
+                <td>{% if line.removal %}<span class="lnl-tag lnl-tag-warn">Remove</span>{% else %}Add{% endif %}</td>
+                <td class="text-nowrap">{% if line.ends %}{{ line.ends|when }}{% else %}Never{% endif %}</td>
+                <td>
+                    {% if line.outcome == 'waiting' %}
+                        <div role="radiogroup" aria-label="What WPI did for {{ line.access.person }}">
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="outcome-{{ line.pk }}" value="waiting" id="w-{{ line.pk }}" checked>
+                                <label class="form-check-label" for="w-{{ line.pk }}">Waiting</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="outcome-{{ line.pk }}" value="done" id="d-{{ line.pk }}">
+                                <label class="form-check-label" for="d-{{ line.pk }}">Done</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="outcome-{{ line.pk }}" value="refused" id="r-{{ line.pk }}">
+                                <label class="form-check-label" for="r-{{ line.pk }}">Refused</label>
+                            </div>
+                        </div>
+                        <label class="visually-hidden" for="n-{{ line.pk }}">Why it was refused</label>
+                        <input class="form-control mt-1" type="text" name="note-{{ line.pk }}" id="n-{{ line.pk }}" maxlength="200" placeholder="If refused, why">
+                    {% elif line.outcome == 'done' %}
+                        <span class="lnl-tag lnl-tag-ok">Done</span>
+                    {% else %}
+                        <span class="lnl-tag lnl-tag-danger">Refused</span> {{ line.note }}
+                    {% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% if waiting %}
+        <p class="text-body-secondary mt-3">Done makes the access active, or removed. Refused puts it back to be sent again, with why in its note.</p>
+        <button type="submit" class="btn btn-primary">Save</button>
+    {% endif %}
+</form>
+{% endblock %}

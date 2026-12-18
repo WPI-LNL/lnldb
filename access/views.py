@@ -1,20 +1,22 @@
-"""Card access pages, under ``/db/members/access/``: who holds each level, adding and changing access, and the
-readers each level opens."""
+"""Card access pages, under ``/db/members/access/``: who holds each level, adding and changing access, the bulk
+requests to the Student Activities Office, and the readers each level opens."""
 import datetime
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
+from django.views.decorators.http import require_GET
 from django.urls import reverse
 
+from data.views import serve_file
 from helpers.revision import set_revision_comment
 
-from . import readers
+from . import bulk, readers
 from .forms import AccessForm, ReportForm
-from .models import Access, AccessLevel, Reader, suggest_end
+from .models import Access, AccessLevel, AccessRequest, Reader, RequestLine, suggest_end
 
 #: How far ahead "Ending soon" looks.
 SOON = datetime.timedelta(days=61)
@@ -118,3 +120,66 @@ def reader_upload(request):
             return HttpResponseRedirect(reverse('access:readers'))
     return render(request, 'form_crispy.html', {'form': form, 'msg': "Upload the card access report",
                                                 'back_url': reverse('access:readers')})
+
+
+@login_required
+@permission_required('access.change_access', raise_exception=True)
+def request_list(request):
+    """What is waiting to be sent, to tick and make a request of (``bulk.make``), and the requests made, those with
+    lines still waiting for WPI first. Someone with no WPI ID on record can't be sent."""
+    rows = list(bulk.waiting())
+    if request.method == 'POST':
+        ticked = set(request.POST.getlist('rows'))
+        made = bulk.make([row for row in rows if str(row.pk) in ticked], request.user)
+        if made is None:
+            messages.error(request, "Tick at least one person with a WPI ID on record.")
+        else:
+            count = made.lines.count()
+            messages.success(request, "Made a request of %d line%s. Download it and send it to the Student "
+                                      "Activities Office." % (count, '' if count == 1 else 's'))
+            return HttpResponseRedirect(made.get_absolute_url())
+    made = AccessRequest.objects.select_related('made_by').annotate(
+        waiting=Count('lines', filter=Q(lines__outcome=RequestLine.WAITING)), size=Count('lines'))
+    return render(request, 'access/requests.html', {
+        'rows': rows, 'requests': sorted(made, key=lambda each: not each.waiting)})
+
+
+@login_required
+@permission_required('access.change_access', raise_exception=True)
+def request_detail(request, pk):
+    """One request: its file, and each line to mark done or refused (with why) as WPI answers (``bulk.settle``)."""
+    made = get_object_or_404(AccessRequest.objects.select_related('made_by'), pk=pk)
+    lines = list(made.lines.select_related('access__person', 'access__level'))
+    if request.method == 'POST':
+        moved, left, missing = 0, [], []
+        for line in lines:
+            outcome = request.POST.get('outcome-%d' % line.pk)
+            if line.outcome != RequestLine.WAITING or outcome not in (RequestLine.DONE, RequestLine.REFUSED):
+                continue
+            note = request.POST.get('note-%d' % line.pk, '').strip()[:200]
+            if outcome == RequestLine.REFUSED and not note:
+                missing.append(str(line.access.person))
+                continue
+            if bulk.settle(line, outcome, note):
+                moved += 1
+            else:
+                left.append(str(line.access))
+        if moved:
+            messages.success(request, "Saved %d line%s." % (moved, '' if moved == 1 else 's'))
+        if left:
+            messages.warning(request, "Marked, but changed by hand since it was sent, so left as it is: %s."
+                             % ', '.join(left))
+        if missing:
+            messages.error(request, "Say why WPI refused it: %s." % ', '.join(missing))
+        return HttpResponseRedirect(made.get_absolute_url())
+    return render(request, 'access/request_detail.html', {
+        'made': made, 'lines': lines, 'waiting': any(line.outcome == RequestLine.WAITING for line in lines)})
+
+
+@login_required
+@require_GET
+@permission_required('access.change_access', raise_exception=True)
+def request_file(request, pk):
+    """A request's spreadsheet, as it was made."""
+    made = get_object_or_404(AccessRequest, pk=pk)
+    return serve_file(request, made.file, forced_name=made.download_name)

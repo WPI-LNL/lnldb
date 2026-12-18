@@ -1,0 +1,99 @@
+"""
+Bulk requests to the Student Activities Office: making one from the access waiting to go in, writing it in the SAO's
+spreadsheet layout, and settling each line as WPI answers.
+
+The SAO's form has a row per person: WPI ID, names, end date, time period, the access level, then building, floor,
+room and reader columns, and Notes. LNL's levels are set up in WPI's system, so only the level is given; the building
+columns and the time period stay empty. A removal has no column of its own, so it is the same row with "Please remove
+this access level" in red in Notes.
+"""
+import io
+
+import openpyxl
+from django.core.files.base import ContentFile
+from django.db import transaction
+from openpyxl.styles import Font
+
+from .models import Access, AccessRequest, RequestLine
+
+HEADERS = ('9 Digit WPI ID# *', 'First Name *', 'Last Name *', 'Access End Date (required for students)',
+           'Time Period (example: 24/7, M-F 8-5) *', 'Access List/Level (if known)', 'OR', 'Building *', 'Floor',
+           'Room Number', 'Lab/Room Name (if applicable)', 'Course Number (if applicable)',
+           'Card Reader Number (optional, but helpful)', 'Notes')
+REMOVE = "Please remove this access level"
+#: Statuses waiting to be sent, and what sending makes them.
+SENDING = {Access.TO_REQUEST: Access.REQUESTED, Access.TO_REMOVE: Access.REMOVAL_REQUESTED}
+
+
+def waiting():
+    """Access waiting to be sent: to request or to remove."""
+    return Access.objects.filter(status__in=SENDING).select_related('person', 'level').order_by(
+        'level', 'person__last_name', 'person__first_name')
+
+
+def wpi_id(person):
+    """The 9-digit WPI ID as the SAO wants it, or '' when the person has none on record."""
+    return '%09d' % person.student_id if person.student_id else ''
+
+
+def spreadsheet(lines):
+    """The SAO's form filled in with ``lines`` (``RequestLine``), as .xlsx bytes."""
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.append(('Columns marked with * are required.',))
+    sheet.append(HEADERS)
+    for line in lines:
+        person = line.access.person
+        sheet.append((wpi_id(person), person.first_name, person.last_name, line.ends, None, line.access.level.name)
+                     + (None,) * 7 + (REMOVE if line.removal else None,))
+        if line.ends:
+            sheet.cell(row=sheet.max_row, column=4).number_format = 'mm/dd/yyyy'
+        if line.removal:
+            sheet.cell(row=sheet.max_row, column=len(HEADERS)).font = Font(color='FFFF0000')
+    data = io.BytesIO()
+    book.save(data)
+    return data.getvalue()
+
+
+@transaction.atomic
+def make(rows, user):
+    """Make a request of ``rows`` (``Access`` waiting to be sent, each with a WPI ID): its lines, its file, and each
+    row moved on to requested or removal requested. Rows sent or changed meanwhile are left out. Returns the request,
+    or None if nothing was left to send."""
+    rows = [row for row in Access.objects.select_for_update().filter(
+        pk__in=[row.pk for row in rows], status__in=SENDING).select_related('person', 'level')
+        if row.person.student_id]
+    if not rows:
+        return None
+    request = AccessRequest(made_by=user)
+    lines = [RequestLine(access=row, removal=row.status == Access.TO_REMOVE, ends=row.ends) for row in rows]
+    request.file.save('request.xlsx', ContentFile(spreadsheet(lines)), save=False)
+    request.save()
+    for line in lines:
+        line.request = request
+    RequestLine.objects.bulk_create(lines)
+    for row in rows:
+        row.status = SENDING[row.status]
+        row.save(update_fields=['status', 'changed'])
+    return request
+
+
+@transaction.atomic
+def settle(line, outcome, note=''):
+    """Mark a waiting line done or refused, and move its access on: done makes it active (or removed), refused sends it
+    back to be requested (or removed) again, with the note added to the access's own. Access changed by hand since it
+    was sent is left alone. Returns whether the access moved."""
+    line.outcome, line.note = outcome, note
+    line.save(update_fields=['outcome', 'note'])
+    access = Access.objects.select_for_update().get(pk=line.access_id)
+    sent = Access.REMOVAL_REQUESTED if line.removal else Access.REQUESTED
+    if access.status != sent:
+        return False
+    if outcome == RequestLine.DONE:
+        access.status = Access.REMOVED if line.removal else Access.ACTIVE
+    else:
+        access.status = Access.TO_REMOVE if line.removal else Access.TO_REQUEST
+        if note:
+            access.note = ('%s\n%s' % (access.note, note)).strip() if access.note else note
+    access.save(update_fields=['status', 'note', 'changed'])
+    return True

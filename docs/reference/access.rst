@@ -52,6 +52,24 @@ to see who to renew.
 Once saved, a row's person and level are fixed; change the reasons, end date, status or note. Every change is kept in
 its history (django-reversion).
 
+The bulk request
+----------------
+
+The Student Activities Office sends changes to WPI on its bulk request form. *Requests* (``views.request_list``) lists
+the access waiting to go: every row *to request* or *to remove*. Tick the ones to send and *Make the request file*
+(``bulk.make``) writes the SAO's form, one row each: the WPI ID as nine digits, first and last name, the end date and
+the level's full name. The time period and the building, floor, room and reader columns stay empty, since LNL's levels
+are set up in WPI's system. A removal is the same row with "Please remove this access level" in red in Notes.
+
+Making it moves each ticked row on to *requested* or *removal requested*, and keeps the file (``AccessRequest``, in
+the private store since it holds WPI IDs) with who made it and when, and a line per row (``RequestLine``) with the end
+date as sent. Someone with no WPI ID on record can't be ticked, and a row sent or changed meanwhile is left out.
+
+When WPI answers, mark each line on the request's page (``bulk.settle``): *Done* makes the access active, or removed;
+*Refused* needs a reason, and puts it back to *to request* (or *to remove*) with the reason added to its note. Access
+changed by hand since it was sent is left as it is, and the page says so. Requests with lines still waiting are listed
+first.
+
 Who can do what
 ---------------
 
@@ -65,7 +83,7 @@ Who can do what
    * - ``access.add_access``
      - Add access
    * - ``access.change_access``
-     - Change access, and see each person's WPI ID on the lists
+     - Change access, see each person's WPI ID on the lists, and make, download and mark bulk requests
    * - ``access.view_reader``
      - The Readers page
    * - ``access.change_reader``

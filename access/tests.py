@@ -12,8 +12,8 @@ from django.urls import reverse
 from data.tests.util import ViewTestCase
 from events.tests.generators import UserFactory
 
-from . import readers
-from .models import Access, AccessLevel, AccessReason, Reader, suggest_end
+from . import bulk, readers
+from .models import Access, AccessLevel, AccessReason, AccessRequest, Reader, RequestLine, suggest_end
 
 TODAY = datetime.date(2030, 3, 10)
 
@@ -230,3 +230,97 @@ class ReaderTests(ViewTestCase):
         self.assertContains(self.client.get(reverse('access:readers')), 'Stage Door')
         page = self.client.post(reverse('access:reader-upload'), {'report': SimpleUploadedFile('x.xlsx', b'nope')})
         self.assertContains(page, "isn&#x27;t a spreadsheet")
+
+
+class BulkRequestTests(ViewTestCase):
+    """Making the SAO's request file from what is waiting, and settling it line by line."""
+
+    def setUp(self):
+        super().setUp()
+        self.office = AccessLevel.objects.create(name='Student Org - Example - Office', short_name='Office Group')
+        self.board = AccessLevel.objects.create(name='Student Org - Example - Board', short_name='Exec')
+        self.pat = UserFactory.create(is_superuser=False, first_name='Pat', last_name='Example', student_id=12345678)
+        self.sam = UserFactory.create(is_superuser=False, first_name='Sam', last_name='Sample', student_id=987654321)
+        self.add = Access.objects.create(person=self.pat, level=self.board, ends=datetime.date(2031, 2, 28))
+        self.remove = Access.objects.create(person=self.sam, level=self.office, ends=datetime.date(2032, 5, 31),
+                                            status=Access.TO_REMOVE)
+        self.user.user_permissions.add(*Permission.objects.filter(content_type__app_label='access',
+                                                                  codename__in=('view_access', 'change_access')))
+
+    def send(self, *rows):
+        return self.client.post(reverse('access:requests'), {'rows': [row.pk for row in rows]})
+
+    def test_the_pages_need_change_access(self):
+        self.user.user_permissions.remove(Permission.objects.get(codename='change_access',
+                                                                 content_type__app_label='access'))
+        self.assertOk(self.client.get(reverse('access:requests')), 403)
+        self.assertOk(self.send(self.add), 403)
+        self.assertEqual(AccessRequest.objects.count(), 0)
+
+    def test_making_a_request_writes_the_saos_form(self):
+        response = self.send(self.add, self.remove)
+        made = AccessRequest.objects.get()
+        self.assertRedirects(response, made.get_absolute_url())
+        self.add.refresh_from_db()
+        self.remove.refresh_from_db()
+        self.assertEqual((self.add.status, self.remove.status), (Access.REQUESTED, Access.REMOVAL_REQUESTED))
+        download = self.client.get(reverse('access:request-file', args=[made.pk]))
+        self.assertIn('LNL card access request', download['Content-Disposition'])
+        sheet = openpyxl.load_workbook(io.BytesIO(b''.join(download.streaming_content))).active
+        rows = list(sheet.iter_rows(values_only=True))
+        self.assertEqual(rows[1], bulk.HEADERS)
+        pat = next(row for row in rows if row[1] == 'Pat')
+        self.assertEqual((pat[0], pat[2], pat[3].date(), pat[4], pat[5], pat[7], pat[13]),
+                         ('012345678', 'Example', datetime.date(2031, 2, 28), None, self.board.name, None, None))
+        sam_row = next(n for n, row in enumerate(rows, 1) if row[1] == 'Sam')
+        self.assertEqual(sheet.cell(row=sam_row, column=14).value, bulk.REMOVE)
+        self.assertEqual(sheet.cell(row=sam_row, column=14).font.color.rgb, 'FFFF0000')
+
+    def test_only_ticked_rows_with_a_wpi_id_still_waiting_go(self):
+        nobody = Access.objects.create(person=UserFactory.create(is_superuser=False), level=self.office,
+                                       ends=TODAY)
+        self.send(self.add, nobody)
+        made = AccessRequest.objects.get()
+        self.assertEqual([line.access for line in made.lines.all()], [self.add])
+        nobody.refresh_from_db()
+        self.remove.refresh_from_db()
+        self.assertEqual((nobody.status, self.remove.status), (Access.TO_REQUEST, Access.TO_REMOVE))
+        self.assertIsNone(bulk.make([self.add], self.user))  # already sent
+        self.assertContains(self.send(nobody), 'Tick at least one', status_code=200)
+
+    def settle(self, made, **outcomes):
+        data = {}
+        for line in made.lines.all():
+            outcome, note = outcomes.get(line.access.person.first_name, ('waiting', ''))
+            data.update({'outcome-%d' % line.pk: outcome, 'note-%d' % line.pk: note})
+        return self.client.post(made.get_absolute_url(), data)
+
+    def test_done_makes_it_active_or_removed(self):
+        self.send(self.add, self.remove)
+        made = AccessRequest.objects.get()
+        self.settle(made, Pat=('done', ''), Sam=('done', ''))
+        self.add.refresh_from_db()
+        self.remove.refresh_from_db()
+        self.assertEqual((self.add.status, self.remove.status), (Access.ACTIVE, Access.REMOVED))
+        self.assertFalse(made.lines.filter(outcome=RequestLine.WAITING).exists())
+
+    def test_refused_goes_back_with_why_and_needs_it(self):
+        self.send(self.add, self.remove)
+        made = AccessRequest.objects.get()
+        page = self.client.get(self.settle(made, Pat=('refused', ''))['Location'])
+        self.assertContains(page, 'Say why WPI refused it')
+        self.add.refresh_from_db()
+        self.assertEqual(self.add.status, Access.REQUESTED)
+        self.settle(made, Pat=('refused', 'No student record'))
+        self.add.refresh_from_db()
+        self.assertEqual((self.add.status, self.add.note), (Access.TO_REQUEST, 'No student record'))
+        self.remove.refresh_from_db()
+        self.assertEqual(self.remove.status, Access.REMOVAL_REQUESTED)  # still waiting
+
+    def test_access_changed_by_hand_since_is_left_alone(self):
+        self.send(self.add)
+        Access.objects.filter(pk=self.add.pk).update(status=Access.ACTIVE)
+        page = self.client.get(self.settle(AccessRequest.objects.get(), Pat=('refused', 'Duplicate'))['Location'])
+        self.assertContains(page, 'changed by hand')
+        self.add.refresh_from_db()
+        self.assertEqual(self.add.status, Access.ACTIVE)

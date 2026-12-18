@@ -221,6 +221,8 @@ AREAS = [
         Tab('Access', paths=('/db/members/access/',), names=('access:*',), views=[
             # Current, ending soon and removed are a Show switch on the Card access page itself.
             Link('Card access', 'access:list', 'access.view_access'),
+            # Making the SAO's bulk request file, and marking what came of it; the file holds WPI IDs.
+            Link('Requests', 'access:requests', 'access.change_access', names=('access:request', 'access:request-file')),
             Link('Readers', 'access:readers', 'access.view_reader', names=('access:reader-upload',)),
         ], actions=[Link('Add access', 'access:new', 'access.add_access', icon='plus-lg')]),
         Tab('MDC', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw', 'accounts:mdc_xpr_raw', 'accounts:mdc_radios')),

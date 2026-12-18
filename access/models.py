@@ -10,6 +10,9 @@ import datetime
 import reversion
 from django.conf import settings
 from django.db import models
+from django.urls import reverse
+
+from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
 
 
 class AccessReason(models.Model):
@@ -135,5 +138,55 @@ def suggest_end(reasons, person, today):
     return max(dates) if dates else None
 
 
-for model in (AccessReason, AccessLevel, Reader, Access):
+def request_file_name(instance, filename):
+    """Where a bulk request file is kept: a name nobody can guess, in the private store (it holds WPI IDs)."""
+    return 'access-requests/' + random_file_name(filename)
+
+
+class AccessRequest(models.Model):
+    """One bulk request file, as made for the Student Activities Office: the access it asks to add or remove, kept
+    with who made it and when. Never changes once made; each line is marked done or refused as WPI answers."""
+    made_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    made_on = models.DateTimeField(auto_now_add=True)
+    file = PrivateFileField(upload_to=request_file_name)
+
+    class Meta:
+        ordering = ('-made_on',)
+
+    def __str__(self):
+        return 'Request of %s' % self.made_on.date()
+
+    def get_absolute_url(self):
+        return reverse('access:request', args=[self.pk])
+
+    def private_file_url(self):
+        return reverse('access:request-file', args=[self.pk])
+
+    @property
+    def download_name(self):
+        return 'LNL card access request %s.xlsx' % self.made_on.date()
+
+
+class RequestLine(models.Model):
+    """One person and level on a bulk request: to add (or extend) it, or to remove it, and what came of it."""
+    WAITING, DONE, REFUSED = 'waiting', 'done', 'refused'
+    OUTCOMES = ((WAITING, "Waiting"), (DONE, "Done"), (REFUSED, "Refused"))
+
+    request = models.ForeignKey(AccessRequest, on_delete=models.CASCADE, related_name='lines')
+    access = models.ForeignKey(Access, on_delete=models.PROTECT, related_name='request_lines')
+    removal = models.BooleanField(default=False)
+    ends = models.DateField(null=True, blank=True, help_text="The end date as sent.")
+    outcome = models.CharField(max_length=10, choices=OUTCOMES, default=WAITING)
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ('access__level', 'access__person__last_name', 'access__person__first_name')
+
+    def __str__(self):
+        return '%s%s' % ('Remove ' if self.removal else '', self.access)
+
+
+delete_files_with_rows(AccessRequest, 'file')
+
+for model in (AccessReason, AccessLevel, Reader, Access, AccessRequest, RequestLine):
     reversion.register(model)

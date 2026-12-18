@@ -1,6 +1,6 @@
 # Access: card access, temp IDs and keys
 
-Status: **Phase 1 built 2026-12-18, waiting for review.** Phase 2 (the bulk request) is next.
+Status: **Phases 1 and 2 built 2026-12-18; Phase 1 reviewed, Phase 2 waiting for review.** Phase 3 (temp IDs) is next.
 
 ## Goal
 
@@ -122,3 +122,5 @@ Nothing.
 - 2026-12-18: plan written from the maintainer's draft, the card access policy, the SAO's bulk request form, the card
   access report and the current spreadsheet (looked at, not kept; none of it is in the repository). Phase 1 is next.
 - 2026-12-18: **Phase 1 built.** The `access` app: `AccessLevel`, `Reader`, `AccessReason`, `Access` (`0001`), the Officer permissions (`0002`, and `fixtures/groups.json`), the Access tab under People (Card access, with a Show switch for current, ending soon and ended, Readers, and *Add access*), the add and change form with suggested end dates and *also adds*, the report upload (`readers.py`), the admin, tests (`access/tests.py`), `docs/reference/access.rst` and `docs/help/access/card-access.rst`. Migrations checked forward and back on SQLite, a copy and MariaDB 10.5. Nothing seeded.
+- 2026-12-18: Phase 1 reviewed by the maintainer, with two changes: current, ending soon and ended are a Show switch on Card access rather than views of their own, and access past its end date leaves Current for Ended, since taking access away is only for leaving a position early or misusing it. Committed 0bca7f21.
+- 2026-12-18: **Phase 2 built.** `AccessRequest` and `RequestLine` (`0003`, checked forward and back on SQLite, a copy and MariaDB 10.5), `access/bulk.py` (what is waiting, the SAO's spreadsheet, making a request, settling a line), the Requests page and a request's page with the file download (`access.change_access`, since the file holds WPI IDs), the request file in the private store (`data/tests/test_private_files.py`, `data/storage.py` and `deploy.rst` list it), tests, the reference and help pages. Decided while building: the end date sent is kept on the line; refusing needs a reason, which goes into the access's note; a row changed by hand after it was sent is never moved by marking the request; no new permissions.

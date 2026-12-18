@@ -24,13 +24,27 @@ Add someone
 Adding someone to Current Executive Board adds them to Office Group too, with its own end date, since the two always
 go together.
 
+Send changes to WPI
+-------------------
+
+Changes go to WPI through the Student Activities Office, on their bulk request form. The LNLDB fills it in for you.
+
+#. Open **Requests**. **To send** lists everyone set to **To request** or **To remove**.
+#. Untick anyone not to send yet, and click **Make the request file**. Someone with no WPI ID on their profile can't
+   be sent until it is added.
+#. Click **Download the file** and send it to the Student Activities Office. The access you sent is now
+   **Requested** (or **Removal requested**).
+#. When WPI answers, open the request under **Sent**, choose **Done** or **Refused** for each person, and click
+   **Save**. Done makes the access active (or removed). Refused needs a reason, and puts the access back on **To send**
+   with the reason in its note.
+
 Take access away early
 ----------------------
 
 Access ends by itself on its end date, so there is nothing to do when someone's term or graduation comes. Only take it
 away early when someone leaves an elected or appointed position before their term ends, or misuses their access: click
 **Change** on the row and set the status to **To remove**, then **Removal requested** and **Removed** as it goes
-through.
+through. Removals go out in the same request file, with "Please remove this access level" in its notes.
 
 Access that has ended, on its date or taken away, is under **Show**, **Ended**.
 

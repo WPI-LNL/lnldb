@@ -1,0 +1,72 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    Bulk requests to the Student Activities Office (access.views.request_list): the access waiting to be sent, to
+    tick and make a request file of, then every request made, those still waiting for WPI first.
+{% endcomment %}
+{% block title %}Access requests | Lens and Lights at WPI{% endblock %}
+{% block page_title %}Access requests{% endblock %}
+{% block page_sub %}The bulk request form the Student Activities Office sends to WPI{% endblock %}
+
+{% block page %}
+<section class="mb-4" aria-labelledby="to-send">
+    <h2 class="lnl-section-title" id="to-send">To send <span class="lnl-count">{{ rows|length }}</span></h2>
+    {% if rows %}
+    <form method="post">
+        {% csrf_token %}
+        <div class="lnl-table-wrap">
+        <table class="table table-hover align-middle lnl-table">
+            <thead><tr>
+                <th><span class="visually-hidden">Send</span></th>
+                <th>Name</th><th>WPI ID</th><th>Level</th><th>Ends</th><th>Asks to</th>
+            </tr></thead>
+            <tbody>
+            {% for row in rows %}
+                <tr>
+                    <td>
+                        <input class="form-check-input" type="checkbox" name="rows" value="{{ row.pk }}" id="row-{{ row.pk }}"
+                               {% if row.person.student_id %}checked{% else %}disabled{% endif %}>
+                        <label class="visually-hidden" for="row-{{ row.pk }}">Send {{ row }}</label>
+                    </td>
+                    <td><a href="{% url 'access:edit' row.pk %}">{{ row.person }}</a></td>
+                    <td class="text-nowrap">{% if row.person.student_id %}{{ row.person.student_id }}{% else %}<span class="lnl-tag lnl-tag-danger">None on record</span>{% endif %}</td>
+                    <td>{{ row.level }}</td>
+                    <td class="text-nowrap">{% if row.ends %}{{ row.ends|when }}{% else %}Never{% endif %}</td>
+                    <td>{% if row.status == 'to-remove' %}<span class="lnl-tag lnl-tag-warn">Remove</span>{% else %}Add{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <p class="text-body-secondary mt-3">Someone with no WPI ID on record can't be sent: add it to their profile first.
+            Making the file marks the ticked access as requested.</p>
+        <button type="submit" class="btn btn-primary">Make the request file</button>
+    </form>
+    {% else %}
+        <p class="lnl-empty-state">Nothing is waiting to be sent. Access set to <em>To request</em> or <em>To remove</em> shows here.</p>
+    {% endif %}
+</section>
+
+<section aria-labelledby="sent">
+    <h2 class="lnl-section-title" id="sent">Sent</h2>
+    {% if requests %}
+    <div class="lnl-table-wrap">
+    <table class="table table-hover align-middle lnl-table">
+        <thead><tr><th>Made</th><th>By</th><th>Lines</th><th>Waiting for WPI</th></tr></thead>
+        <tbody>
+        {% for each in requests %}
+            <tr>
+                <td><a href="{{ each.get_absolute_url }}">{{ each.made_on|when }}</a></td>
+                <td>{{ each.made_by }}</td>
+                <td>{{ each.size }}</td>
+                <td>{% if each.waiting %}<span class="lnl-tag lnl-tag-info">{{ each.waiting }} waiting</span>{% else %}<span class="lnl-tag lnl-tag-ok">All answered</span>{% endif %}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+        <p class="lnl-empty-state">No requests made yet.</p>
+    {% endif %}
+</section>
+{% endblock %}

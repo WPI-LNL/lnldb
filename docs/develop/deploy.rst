@@ -39,7 +39,7 @@ These go in ``.env``. Left out, the site still starts, with values meant for a d
 Private files
 -------------
 
-Event and meeting attachments, receipts and uploaded bank exports are private: the site sends them itself, after
+Event and meeting attachments, receipts, uploaded bank exports and card access request files are private: the site sends them itself, after
 checking who is asking. They belong in a folder the web server doesn't serve. Profile photos and the home page's
 pictures are public and stay in ``MEDIA_ROOT``. ``PRIVATE_MEDIA_ROOT`` in ``.env`` names the private folder; until it
 is set, private files go in ``MEDIA_ROOT`` too, and ``manage.py check --deploy`` warns about it (``data.W001``).

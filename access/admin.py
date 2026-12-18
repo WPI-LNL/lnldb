@@ -2,7 +2,7 @@
 from django.contrib import admin
 from reversion.admin import VersionAdmin
 
-from .models import Access, AccessLevel, AccessReason, Reader
+from .models import Access, AccessLevel, AccessReason, AccessRequest, Reader, RequestLine
 
 
 @admin.register(AccessLevel)
@@ -29,3 +29,17 @@ class AccessAdmin(VersionAdmin):
     list_filter = ('level', 'status')
     search_fields = ('person__first_name', 'person__last_name', 'person__username')
     raw_id_fields = ('person',)
+
+
+class RequestLineInline(admin.TabularInline):
+    model = RequestLine
+    extra = 0
+    raw_id_fields = ('access',)
+
+
+@admin.register(AccessRequest)
+class AccessRequestAdmin(VersionAdmin):
+    """Requests are made on the Requests page; this is for repairs."""
+    list_display = ('made_on', 'made_by')
+    inlines = (RequestLineInline,)
+    raw_id_fields = ('made_by',)
