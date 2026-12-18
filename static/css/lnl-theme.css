@@ -1505,7 +1505,7 @@ span.flatpickr-weekday {
 .cal-status-confirmed { --cal-color: var(--lnl-cal-approved); }
 .cal-status-happened { --cal-color: var(--lnl-cal-review); }
 .cal-status-paid, .cal-status-closed, .cal-status-reviewed, .cal-status-awaiting-payment, .cal-status-to-be-billed,
-.cal-status-no-bill-needed, .cal-status-cancelled, .cal-status-declined { --cal-color: var(--lnl-cal-done); }
+.cal-status-no-bill-needed, .cal-status-canceled, .cal-status-declined { --cal-color: var(--lnl-cal-done); }
 .cal-status-other { --cal-color: var(--lnl-cal-other); }
 /* One look per kind (DESIGN.md, "A calendar"). Solid is an event, so the eye finds LNL's work first; the rest is
    quieter, each with its icon but a part (lnl-calendar.js). FullCalendar paints the feed's color inline, so these
@@ -1554,21 +1554,21 @@ span.flatpickr-weekday {
 }
 /* Called off (canceled or declined), an event or a part of one: hollow, a dashed edge, its words struck through and
    quiet, so it can't be taken for one that happened. Shape, not only color, tells them apart. */
-.fc :is(.cal-kind-event, .cal-kind-part):is(.cal-status-cancelled, .cal-status-declined):not(.fc-list-event) {
+.fc :is(.cal-kind-event, .cal-kind-part):is(.cal-status-canceled, .cal-status-declined):not(.fc-list-event) {
     background-color: transparent !important;
     border-style: dashed !important;
 }
-.fc :is(.cal-status-cancelled, .cal-status-declined) .lnl-cal-entry { color: var(--bs-secondary-color); text-decoration: line-through; }
+.fc :is(.cal-status-canceled, .cal-status-declined) .lnl-cal-entry { color: var(--bs-secondary-color); text-decoration: line-through; }
 /* In a list: the dot is an event's color, a ring for a part, dashed for one called off, and none for the rest. */
 .fc .fc-list-event .fc-list-event-dot { border-color: var(--cal-color, transparent) !important; }
-.fc .fc-list-event:is(.cal-kind-part, .cal-status-cancelled, .cal-status-declined, .cal-status-other) .fc-list-event-dot {
+.fc .fc-list-event:is(.cal-kind-part, .cal-status-canceled, .cal-status-declined, .cal-status-other) .fc-list-event-dot {
     box-sizing: border-box;
     width: 10px;
     height: 10px;
     border-width: 2px;
     background: transparent;
 }
-.fc .fc-list-event:is(.cal-status-cancelled, .cal-status-declined) .fc-list-event-dot { border-style: dashed; }
+.fc .fc-list-event:is(.cal-status-canceled, .cal-status-declined) .fc-list-event-dot { border-style: dashed; }
 /* An event, its parts and its group, marked together while one of them is pointed at or focused (lnl-calendar.js). An
    outline, not a dimmed rest, so everything else keeps its contrast. */
 .fc .is-together:not(.fc-list-event) { outline: 2px solid var(--bs-emphasis-color); outline-offset: 1px; }

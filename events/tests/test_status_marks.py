@@ -7,6 +7,7 @@ import os
 from django.template import Context, Template
 from django.test import TestCase
 from django.urls import reverse
+from django.utils.text import slugify
 
 from data.tests.util import ViewTestCase
 from events.progress import next_step
@@ -32,8 +33,14 @@ class OffMarkTests(TestCase):
         repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with open(os.path.join(repo, 'static', 'css', 'lnl-theme.css'), encoding='utf-8') as f:
             css = f.read()
+        # The class comes from the status's label (events/cal.py and events.html slugify it), so the style sheets
+        # must spell it the same way
+        word = slugify(State.CANCELLED.label)
+        self.assertIn('.cal-status-%s,' % word, css)
+        with open(os.path.join(repo, 'static', 'css', 'local_styles.css'), encoding='utf-8') as f:
+            self.assertIn('.event-status-%s td' % word, f.read())
         # An event or a part of one that was called off is hollow and dashed, where a closed one is solid gray
-        start = css.index(':is(.cal-kind-event, .cal-kind-part):is(.cal-status-cancelled, .cal-status-declined)')
+        start = css.index(':is(.cal-kind-event, .cal-kind-part):is(.cal-status-canceled, .cal-status-declined)')
         hollow = css[start:css.index('}', start)]
         self.assertIn('background-color: transparent !important;', hollow)
         self.assertIn('border-style: dashed !important;', hollow)

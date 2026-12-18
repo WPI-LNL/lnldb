@@ -10,9 +10,9 @@ ul.ui-autocomplete {
 
 /* A canceled event's name is struck through and the rest of its row dimmed, so the
    column labels a phone shows beside each value stay readable. */
-.event-list .event-status-cancelled td[data-col="event_name"] a,
+.event-list .event-status-canceled td[data-col="event_name"] a,
 .event-list .event-status-declined td[data-col="event_name"] a { text-decoration: line-through; }
-.event-list .event-status-cancelled td,
+.event-list .event-status-canceled td,
 .event-list .event-status-declined td { color: var(--bs-secondary-color); }
 
 /* ---- Navbar ------------------------------------------------------------------ */
