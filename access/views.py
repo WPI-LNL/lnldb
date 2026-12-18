@@ -385,7 +385,13 @@ def temp_cards(request):
 
 
 def _number(card):
-    return " (card number %s)" % card.number if card.number else ""
+    """The card's number and WPI ID, for the message saying to email campus card access."""
+    ids = []
+    if card.number:
+        ids.append("card number %s" % card.number)
+    if card.wpi_id:
+        ids.append("WPI ID %s" % card.wpi_id)
+    return " (%s)" % ", ".join(ids) if ids else ""
 
 
 @login_required

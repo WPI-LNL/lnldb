@@ -304,6 +304,9 @@ class TempCard(models.Model):
     number = models.CharField(max_length=5, blank=True, verbose_name="Card number",
                               validators=[RegexValidator(r'^[0-9]{5}$', "The card number is 5 digits.")],
                               help_text="The card's 5-digit ID, for campus card access. Only officers see it.")
+    wpi_id = models.CharField(max_length=9, blank=True, verbose_name="WPI ID",
+                              validators=[RegexValidator(r'^[0-9]{9}$', "The WPI ID is 9 digits.")],
+                              help_text="The card's 9-digit WPI ID. Only officers see it.")
     state = models.CharField(max_length=10, choices=STATES, default=STORED)
     holder = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                                related_name='temp_cards')

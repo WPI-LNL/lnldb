@@ -723,23 +723,26 @@ class TempCardTests(ViewTestCase):
         self.assertOk(self.client.get(reverse('access:temp-cards')), 403)
         self.assertOk(self.client.post(reverse('access:temp-card-change', args=[self.card.pk, 'lost'])), 403)
 
-    def test_the_card_number_is_five_digits_and_shown_only_to_officers(self):
+    def test_the_card_number_and_wpi_id_are_checked_and_shown_only_to_officers(self):
         from django.core.exceptions import ValidationError
         with self.assertRaises(ValidationError):
             TempCard(label='Card 2', number='1234').full_clean()
-        self.card.number = '01234'
+        with self.assertRaises(ValidationError):
+            TempCard(label='Card 2', wpi_id='12345678').full_clean()
+        self.card.number, self.card.wpi_id = '01234', '098765432'
         self.card.full_clean()
         self.card.save()
-        self.assertContains(self.client.get(reverse('access:temp-cards')), 'No. 01234')
+        self.assertContains(self.client.get(reverse('access:temp-cards')), 'WPI ID 098765432')
         made = self.approved()
         tempids.hand_over(made, self.card, self.user)
         self.client.force_login(self.alum)
         page = self.client.get(made.get_absolute_url())
         self.assertContains(page, 'Card 1')
         self.assertNotContains(page, '01234')
+        self.assertNotContains(page, '098765432')
         self.client.force_login(self.user)
         response = self.client.post(reverse('access:temp-card-change', args=[self.card.pk, 'lost']), follow=True)
-        self.assertContains(response, 'card number 01234')
+        self.assertContains(response, 'card number 01234, WPI ID 098765432')
 
     def test_holders_are_reminded_after_the_end_and_again(self):
         from unittest import mock

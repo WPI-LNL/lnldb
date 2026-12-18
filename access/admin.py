@@ -68,9 +68,9 @@ class TempCardLogInline(admin.TabularInline):
 class TempCardAdmin(VersionAdmin):
     """Cards are added here. Where a card is changes only on the Temp cards page and by handing one over, so each
     change is logged."""
-    list_display = ('label', 'number', 'state', 'holder', 'since')
+    list_display = ('label', 'number', 'wpi_id', 'state', 'holder', 'since')
     list_filter = ('state',)
-    search_fields = ('label', 'number')
+    search_fields = ('label', 'number', 'wpi_id')
     readonly_fields = ('state', 'holder', 'since', 'reminded_on')
     inlines = (TempCardLogInline,)
 
