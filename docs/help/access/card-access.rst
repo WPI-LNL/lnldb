@@ -18,7 +18,7 @@ Add someone
    end date: click one of the dates under the box (such as May 31 of their graduation year), type one, or leave it
    blank to have it worked out from the reasons. If the reasons can't suggest one, such as for an interim officer, the
    form asks you to type it. For a new exec member, tick Current Executive Board and Office Group together, each with
-   its own date.
+   its own date. The temp ID level isn't listed: temp ID access goes through **Ask for a temp ID**.
 #. Leave the status at **To request** until the change has gone to the Student Activities Office, then set it to
    **Requested**, and to **Active** once it is done.
 

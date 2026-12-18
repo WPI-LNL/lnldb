@@ -46,7 +46,9 @@ to see who to renew.
 person has no row on: a tick, its reasons and its end date, with one status and note for them all. Under each date is a
 button for each reason that can suggest one for this person (such as *Former Exec: May 31, 2032*), which fills the box.
 Several levels go in at once, so Current Executive Board and Office Group are ticked together, each with its own
-reasons and date. A level with a reason or date but no tick is pointed out rather than dropped. The levels the person
+reasons and date. The temp ID level (the one Temp ID settings names) is left out, since temp ID access is given only
+through the Temp IDs page; the admin can still repair a row. A level with a reason or date but no tick is pointed out
+rather than dropped. The levels the person
 already has a row on are listed under the form, to change instead.
 
 Once saved, a row's person and level are fixed; change the reasons, end date, status or note. Every change is kept in

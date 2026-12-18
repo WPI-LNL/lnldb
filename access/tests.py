@@ -121,6 +121,14 @@ class AccessPageTests(ViewTestCase):
         self.assertEqual(page.context['form'].rows, [])
         self.assertContains(page, 'Already on')
 
+    def test_the_temp_id_level_is_only_given_through_temp_ids(self):
+        self.grant('view_access', 'add_access')
+        TempIDSettings.objects.update_or_create(pk=1, defaults={'level': self.office})
+        page = self.client.get(reverse('access:new'), {'person': self.person.pk})
+        self.assertEqual([row['level'] for row in page.context['form'].rows], [self.board])
+        self.add(level=self.office, reasons=[self.former])
+        self.assertFalse(Access.objects.filter(level=self.office).exists())
+
     def test_an_unticked_level_with_a_reason_or_date_is_not_dropped_quietly(self):
         self.grant('view_access', 'add_access')
         page = self.add(**{'ends_%d' % self.office.pk: '2031-01-01'})

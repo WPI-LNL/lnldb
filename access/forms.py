@@ -61,10 +61,10 @@ class PickPersonForm(forms.Form):
 
 
 class AddAccessForm(forms.Form):
-    """Adding one person to one or more levels at once: for each level they have no row on, a tick, its reasons and its
-    end date, with a status and note for them all. A blank date is worked out from the reasons (``suggest_end``); it
-    stays blank only when one never ends. ``rows`` is what the page lays out, and ``quick`` the dates the reasons
-    suggest for this person, for the buttons under each date."""
+    """Adding one person to one or more levels at once: for each level they have no row on (but the temp ID level, which
+    only the Temp IDs page gives), a tick, its reasons and its end date, with a status and note for them all. A blank
+    date is worked out from the reasons (``suggest_end``); it stays blank only when one never ends. ``rows`` is what the
+    page lays out, and ``quick`` the dates the reasons suggest for this person, for the buttons under each date."""
     LEVEL_STATUSES = Access.STATUSES[:3]
 
     status = forms.ChoiceField(choices=LEVEL_STATUSES, initial=Access.TO_REQUEST,
@@ -76,7 +76,9 @@ class AddAccessForm(forms.Form):
         self.person = person
         self.fields['status'].widget.attrs['class'] = 'form-select'
         has = Access.objects.filter(person=person).select_related('level')
-        self.levels = list(AccessLevel.objects.exclude(pk__in=has.values('level')))
+        # The temp ID level is given through the Temp IDs page, never here; the admin can still repair a row.
+        temp_level = TempIDSettings.load().level_id
+        self.levels = list(AccessLevel.objects.exclude(pk__in=has.values('level')).exclude(pk=temp_level))
         self.has = list(has)
         for level in self.levels:
             pk = level.pk
