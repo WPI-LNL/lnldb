@@ -515,6 +515,26 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-navbar .navbar-nav .nav-link.active { box-shadow: inset 0 -3px 0 var(--lnl-yellow); }
 @media screen and (max-width: 991.98px) {
     .lnl-navbar .navbar-nav .nav-link.active { box-shadow: none; font-weight: 700; }
+    /* The open phone menu: everything on the brand's left edge, the areas first, then search, colour mode and
+       account set off below a rule, each row as tall as an area link. */
+    .lnl-navbar .navbar-collapse { padding-bottom: .5rem; }
+    .lnl-navbar .navbar-nav .nav-link { padding-left: 0; padding-right: 0; }
+    /* The rule sits under the areas, not on the search form, whose height centres its icon */
+    .lnl-navbar .navbar-collapse > .navbar-nav:first-child {
+        padding-bottom: .5rem;
+        margin-bottom: 1rem;
+        border-bottom: 1px solid var(--bs-border-color);
+    }
+    /* Colour mode and the account menu share one row under the search box; the areas and search take a row each */
+    .lnl-navbar .navbar-collapse:is(.show, .collapsing) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 1.5rem;
+    }
+    .lnl-navbar .navbar-collapse > .navbar-nav:first-child, .lnl-navbar .lnl-search { flex: 1 0 100%; }
+    .lnl-navbar .lnl-search { margin-bottom: .5rem; }
+    .lnl-navbar .lnl-theme-switch .btn, .lnl-navbar .lnl-account .btn { padding: .5rem 0; }
 }
 .lnl-navbar .lnl-account .btn, .lnl-navbar .lnl-theme-switch .btn { color: var(--bs-navbar-color); }
 .lnl-search { position: relative; }
@@ -549,6 +569,15 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     white-space: nowrap;
 }
 .lnl-tabs .nav-link.active { border-bottom-color: var(--lnl-tab-line); }
+/* A touch screen draws its scrollbar over the row, on top of the open tab's underline, so there the bar is hidden
+   and the row fades out at its right edge to show it scrolls. The end padding lets the last tab clear the fade. */
+@media (pointer: coarse) {
+    .lnl-tabs-wrap, .lnl-views-wrap {
+        scrollbar-width: none;
+        mask-image: linear-gradient(to right, currentcolor calc(100% - 1.5rem), transparent);  /* only its opacity counts */
+    }
+    .lnl-tabs, .lnl-views { padding-right: 1.5rem; }
+}
 .lnl-area-actions { flex: 0 0 auto; display: flex; gap: .4rem; }
 
 .lnl-viewbar {
@@ -1587,6 +1616,7 @@ span.flatpickr-weekday {
     pointer-events: none;
 }
 .lnl-search .form-control:focus ~ kbd, .lnl-search .form-control:not(:placeholder-shown) ~ kbd { display: none; }
+@media (pointer: coarse) { .lnl-search kbd { display: none; } }  /* the / shortcut needs a keyboard */
 .lnl-quick {
     position: absolute;
     top: calc(100% + .35rem);

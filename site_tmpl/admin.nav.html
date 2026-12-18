@@ -22,7 +22,7 @@
                     {% endfor %}
                 </ul>
                 {% if perms.data.search %}
-                    <form class="lnl-search my-2 my-lg-0 me-lg-2" action="{% url "search" %}" method="GET" role="search"
+                    <form class="lnl-search me-lg-2" action="{% url "search" %}" method="GET" role="search"
                           data-lnl-quick="{% url "search-quick" %}">
                         <i class="bi bi-search" aria-hidden="true"></i>
                         <input type="search" class="form-control" name="q" placeholder="Search or go to"
@@ -35,7 +35,7 @@
                 {% include 'partials/_theme_switch.html' %}
                 {% if request.user.is_authenticated %}
                     <div class="dropdown lnl-account">
-                        <button class="btn btn-link nav-link px-2 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <button class="btn btn-link nav-link px-lg-2 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                             <i class="bi bi-person-circle me-1" aria-hidden="true"></i>{{ request.user.first_name|default:request.user.username }}
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
