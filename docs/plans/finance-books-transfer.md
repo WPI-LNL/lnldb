@@ -1,8 +1,8 @@
 # Plan: export and import the finance books
 
-Asked 2026-12-11. Status: **Phases 1 (format and export), 2 (import the ledger) and 3 (history) built 2026-12-16; Phase 4 (the cut-over) built 2026-12-16. Still needs to happen: settle which side's billing is right (below), then Phase 5 and the move.**
+Asked 2026-12-11. Status: **Phases 1 (format and export), 2 (import the ledger) and 3 (history) built 2026-12-16; Phase 4 (the cut-over) built 2026-12-16. Production keeps its own bills (decided 2026-12-17), so the move imports without `--take-billing`. Still needs to happen: Phase 5 and the move, after the deploy.**
 
-**Open, still needs to happen (2026-12-16):** the maintainer says production's bills may be the accurate ones while the laptop's ledger is, which would turn Phase 4 around. To be settled with the Treasurer and Dillan before the move. Importing without `--take-billing` already takes the ledger and leaves production's bills as they are; a comparison of bills between the laptop and a copy of production would show what differs.
+**Decided 2026-12-17 (maintainer, with the Treasurer and Dillan): production's billing is right, the laptop's books are.** Production has every bill sent and paid; the laptop has the ledger and the Workday exports. The move imports the file without `--take-billing`, which takes the ledger, funding requests, purchase orders and encumbrances with their history and leaves production's bills as they are. It is one move after the deploy, and nothing of it is kept for later.
 
 ## What was asked
 
@@ -210,16 +210,16 @@ One at a time, each stopping for review.
 1. **Format and export.** `finance/books/` (`format.py`, `export.py`), every CSV, files, `totals.csv`, manifest and README. `BooksTransfer` and the permission (one migration). The admin Export page and the command. The nothing-forgotten test. Reference and help docs.
 2. **Import the ledger.** Upload, check and import for reference data, funding requests and budgets, the ledger, overrides and files, into empty books. Events, clients and users matched as above. Totals check, Replace the books, round-trip tests, the first kept test file, MySQL.
 3. **History.** `history.csv` out and in, the import revision, and the log on the admin page.
-4. **Bills and billing work.** Cut down on 2026-12-16 to the cut-over (`--take-billing`): the file's bills, multi-bills, No bill needed, emails and kept invoices, event billing fields and frozen prices written over production's, with no matching or decisions page. Read `events-overhaul-dependencies.md` first.
+4. **Bills and billing work.** Cut down on 2026-12-16 to the cut-over (`--take-billing`): the file's bills, multi-bills, No bill needed, emails and kept invoices, event billing fields and frozen prices written over production's, with no matching or decisions page. Read `events-overhaul-dependencies.md` first. Not used in the move (2026-12-17: production's bills are kept); removed with the rest.
 5. **Rehearse, then move.** Import the Treasurer's real file into a copy of production on MariaDB. Fix what it finds. Write the cut-over steps into `docs/develop/deploy.rst`. Remove `tools/devdata/move_finance_work.py` and `clear_finance.py`, which this replaces.
 
 ### The move, as it will be written up in Phase 5
 
-1. Bring the laptop's database up to the release being deployed (`migrate`), so the export is made by the same code production will run.
-2. Deploy to production and migrate.
-3. Stop billing work on both sides.
-4. Export from a migrated copy of the laptop's database. Upload in production's admin, read the check page, and tick *Take the file's billing*.
-5. Import. Compare Balances on both screens.
+1. Deploy to production and migrate.
+2. The Treasurer stops work on the laptop and sends its database file.
+3. Migrate a copy of it to the release being deployed, so the export is made by the same code production runs, and export from the copy (`manage.py finance_books export`).
+4. In production, `manage.py finance_books check FILE`, which changes nothing, then `manage.py finance_books import FILE --as <username>`, **without** `--take-billing`, so production's bills stay.
+5. Compare Balances with the Treasurer. A bill the laptop has as paid and production doesn't is marked in production if it really was paid (the 2026-12-16 rehearsal found one).
 6. Keep the books file and the laptop's database somewhere safe. From here the books live in production.
 
 ## Not in this plan
@@ -282,3 +282,4 @@ What this changes:
   - **Status moves only between reviewed and closed**, the two moves billing makes; any other difference is listed, since the events app owns it.
   - **History of a taken record is the file's**: what production had of it is deleted first, since the laptop's history began as a copy of production's and would otherwise show twice. 2,778 old versions of bills were saved when bills were the events app's; they are kept as they were, as the history page reads them now.
   - Not tested by a test: reopening (the same code path as closing, one line of the map), and a kept multi-bill invoice (the same file code as receipts).
+- 2026-12-17: settled with the Treasurer and Dillan: production keeps its bills and the laptop brings only its books, so the move imports without `--take-billing` ("The move" rewritten for that). One move after the deploy, then all of it removed.
