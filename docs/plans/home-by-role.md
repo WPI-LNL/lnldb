@@ -1,6 +1,6 @@
 # Home by officer role
 
-Status: **Phases 1 to 5 built 2026-12-18; Phase 5 waiting for review.** Phase 6, reminders, is decided later.
+Status: **Done 2026-12-18.** Phases 1 to 5 built; Phase 6 (role reminders) dropped, Home is the reminder (H19).
 
 ## Goal
 
@@ -47,6 +47,7 @@ page. Plain members' Home doesn't change.
 | H16 | **The Treasurer's unpaid bills** are a count and total of every unpaid bill with the five owed longest, and **the year** is the fiscal year to date: billed, received against bills (billed less still owed, so the three add up) and still owed. | 2026-12-18 |
 | H17 | **The Head Projectionist's films needing details** are the weeks waiting for a title and the coming advertised film showings with no poster, release year, runtime or rating (not the blurb). **Projectionists needed** looks three weeks ahead, like *Needs a chief*. **Not advertised yet** only counts a showing with a Public night, so members-only screenings aren't listed. | 2026-12-18 |
 | H18 | **The Secretary's attendance and minutes** look at meetings of a type that needs notice (General and Exec) from the last 30 days; **meeting notices** look a week ahead by the nudge email's rule; **active status changes** are counts only, linking to the Secretary dashboard. | 2026-12-18 |
+| H19 | **No role reminders.** Each officer's box on Home is the reminder, so Phase 6 is dropped. The existing emails stay as they are, to the role mailing lists: *Missing payers* stays with the VP (who sets up events with clients and fixes the payer) though *No payer yet* on Home is the Treasurer's; the billing digest stays the Treasurer's and *Events with no lead* the VP's and Head Projectionist's. If reminders come back, they go to the role's mailing list, not the people holding it, and stay separate from those emails. | 2026-12-18 |
 
 ## How it works
 
@@ -66,11 +67,10 @@ page. Plain members' Home doesn't change.
 3. **Treasurer** sections.
 4. **Head Projectionist** sections.
 5. **Secretary** sections.
-6. **Role reminders**, chosen once the sections are built (H11).
+6. ~~**Role reminders**~~: dropped (H19).
 
 ## Open
 
-- Which role reminders, and whether the existing emails (no lead, missing payers, billing digest) move to roles (H11).
 - *Needs a chief* shows to everyone who may chief, not a role: it stays as it is unless decided otherwise.
 
 ## Progress
@@ -85,3 +85,5 @@ page. Plain members' Home doesn't change.
 - 2026-12-18: **Phase 4 built.** Sections `film-details` (*Films needing details*), `projectionists` (*Projectionists needed in the next three weeks*), `film-week` (*Film nights this week*) and `unadvertised` (*Not on the films page yet*) in `events/home.py` and `HOME_SECTIONS` (`data` `0021`), tied to Head Projectionist by `data` `0022` (H17). Checked: 3,535 tests, the migrations forward and back on SQLite, a copy and MariaDB 10.5, and Home photographed as the Head Projectionist.
 - 2026-12-18: Phase 4 committed (90da5ab7).
 - 2026-12-18: **Phase 5 built.** Sections `notices` (*Meeting notices to write*), `attendance` (*Attendance to record*), `minutes` (*Minutes to write*) and `membership` (*Active status changes*) in `events/home.py` and `HOME_SECTIONS` (`data` `0023`), tied to Secretary by `data` `0024` (H18). The Secretary dashboard's suggestions moved into `accounts.views.membership_changes`, which the dashboard and Home share. Checked: 3,540 tests, the migrations forward and back on SQLite, a copy and MariaDB 10.5, and Home photographed as the Secretary.
+- 2026-12-18: Phase 5 committed (afbd6b75).
+- 2026-12-18: **Phase 6 dropped** (H19). The plan is done.

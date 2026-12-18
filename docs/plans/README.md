@@ -27,7 +27,6 @@ Everything built so far is merged into `claudes-plan` and pushed (as of 2026-12-
 | [emails.md](emails.md) | Every email on one refreshed base (the same black and yellow, inline styles, no outside images, real text parts), and the letters edited on the site by their officers with a preview, a test send and history | Done: all four phases built and reviewed 2026-12-17, and they go out with the deploy; the client's decline and cancel emails removed |
 | [event-analytics.md](event-analytics.md) | A new `analytics` app that shows how LNL is doing in charts: one page and four charts first (events by term, this term against last year, services, clients), then one chart at a time from a backlog. A larger earlier version on `origin/event-analytics` was never merged and is kept as a source of parts | Rewritten 2026-12-16 for `claudes-plan`; plan only |
 | [dev-data.md](dev-data.md) | Retire the fixture files: groups and permissions in migrations, the club's lists exported from production through an allow-list script and a repo skill, and one `devdata` command, kept current by tests | Plan only |
-| [home-by-role.md](home-by-role.md) | Home by officer role: each position (President, Vice President, Treasurer, Head Projectionist, Secretary) gets its own sections on Home, set up in the admin, shown to holders and stand-ins and hidden from other roles, plus role reminders | Phases 1 (role blocks, sections tied to positions, stand-ins linked), 2 (President and VP), 3 (Treasurer), 4 (Head Projectionist) and 5 (Secretary) built 2026-12-18; Phase 5 waiting for review, reminders (6) decided later |
 
 ## Parked
 
@@ -47,6 +46,7 @@ All of these are merged into `claudes-plan`.
 
 | Plan | What it is | Commits |
 |---|---|---|
+| [home-by-role.md](home-by-role.md) | Home by officer role: each position (President, Vice President, Treasurer, Head Projectionist, Secretary) gets its own sections on Home, set up in the admin, shown to holders and stand-ins and hidden from other roles | c60d6c5, bab7fe2, d74539f, 4440ca6, 90da5ab, afbd6b7 |
 | [term-meetings.md](term-meetings.md) | Each term's GBM and Exec day, time and room set on the Secretary tab, the weekly meetings made from them in bulk, and read by the welcome email, the API and the club's website | acdad79d, then Phases 2 to 4; reviewed 2026-12-16. The website's `claudes-plan` branch merges with the deploy |
 | [calendars.md](calendars.md) | One calendar piece for every calendar, with a Show filter of chips that is also the key, one look per kind, and an event, its parts and its group marked together on hover | Ten phases, d3d9a614 onwards; reviewed 2026-12-16 |
 | [events-ui.md](events-ui.md) | One way to edit, pick and read things in the events section, then the same rules site-wide | Fifteen phases, pushed through 737c541; reviewed 2026-12-16 |
