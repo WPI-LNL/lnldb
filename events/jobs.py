@@ -83,14 +83,19 @@ def find_25live_events():
     return _plural(found, 'event') + ' found.' if found else ''
 
 
-@weekly('missing-payers', weekday=0, hour=8)
-def missing_payers():
-    """The VP hears about confirmed events in the next three weeks that nobody is down to pay for: no payer and no
-    client, since with no payer the first client pays (``BaseEvent.org_to_be_billed``)."""
-    now = timezone.now()
-    events = BaseEvent.objects.filter(
+def without_payer(now):
+    """Confirmed events in the next three weeks that nobody is down to pay for: no payer and no client, since with no
+    payer the first client pays (``BaseEvent.org_to_be_billed``). The weekly email and the Treasurer's Home both use
+    it."""
+    return BaseEvent.objects.filter(
         state=State.CONFIRMED, kind__billable=True, lnl_own=False, billing_org__isnull=True, org__isnull=True,
         datetime_start__range=(now, now + datetime.timedelta(weeks=3))).order_by('datetime_start')
+
+
+@weekly('missing-payers', weekday=0, hour=8)
+def missing_payers():
+    """The VP hears about the events nobody is down to pay for (``without_payer``)."""
+    events = without_payer(timezone.now())
     if not events:
         return ''
     tell_exec_now(

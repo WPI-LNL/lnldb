@@ -1,5 +1,5 @@
 {% load permissionif %}
-{% load projection_marks status_marks %}
+{% load projection_marks status_marks finance_extras %}
 {% comment %}
     One section of rows on Home (admin.html), from events/home.py's Section `s`.
     Each kind of section draws its own rows; they share the row layout:
@@ -15,6 +15,7 @@
             <a class="lnl-section-more" href="{{ s.more_url }}">{% if s.hidden %}{{ s.hidden }} more · {% endif %}{{ s.more_label }}</a>
         {% endif %}
     </div>
+    {% if s.note %}<p class="lnl-section-note">{{ s.note }}</p>{% endif %}
     {% if s.rows %}
         <ul class="lnl-rows">
             {% projection_rows s.rows as films %}
@@ -85,6 +86,14 @@
                             <div class="lnl-row-tag">{% if row.asked %}{{ row.asked }} asked{% else %}Nobody asked yet{% endif %}</div>
                         </li>
                     {% endwith %}
+                {% elif s.key == 'unpaid' %}
+                    <li class="lnl-row {{ row|projection_class:films }}">
+                        <div class="lnl-row-main">
+                            <a class="lnl-row-title" href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>{{ row|projection_word:films }}
+                            <div class="lnl-row-meta">{{ row.client|default:"No client" }} · owed {{ row.days_owed }} day{{ row.days_owed|pluralize }}</div>
+                        </div>
+                        <div class="lnl-row-tag">{{ row.owed|money }}</div>
+                    </li>
                 {% elif s.key == 'soon' %}
                     {% with event=row %}
                         <li class="lnl-row {{ row|projection_class:films }}">

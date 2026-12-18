@@ -2,6 +2,8 @@
 Home ("my work", events/home.py): each person sees only what they can act on.
 """
 import importlib
+from decimal import Decimal
+from unittest import mock
 from datetime import timedelta
 
 from django.contrib.auth.models import Group, Permission
@@ -346,6 +348,60 @@ class PresidentAndVPSectionTests(TestCase):
             self.assertContains(response, text)
         self.assertContains(response, 'Nobody asked yet')
         self.assertContains(response, ' · ' + '; '.join(_section(user, 'chief-week').rows[0].gaps))
+
+
+class TreasurerSectionTests(TestCase):
+    """ Phase 3 of docs/plans/home-by-role.md: the Treasurer's no payer yet, unpaid bills and this fiscal year. Untied in
+    a fresh database, so each shows to whoever has its page's permission. The money comes from finance's own
+    calculators, tested there; here they are stubbed to check what Home does with them. """
+
+    def setUp(self):
+        terms.forget()  # see HomeSectionAdminTests.setUp
+        self.now = timezone.now()
+
+    def test_no_payer_yet_is_the_weekly_emails_rule(self):
+        for name, days in (('No payer', 5), ('Too far', 30)):
+            Event2019Factory(event_name=name, state=State.CONFIRMED, datetime_start=self.now + timedelta(days=days),
+                             datetime_end=self.now + timedelta(days=days, hours=2))
+        section = _section(_member('view_events'), 'payers')
+        self.assertEqual([e.event_name for e in section.rows], ['No payer'])
+        self.assertNotIn('payers', _keys(_member()))
+
+    def test_unpaid_bills_and_the_year_need_the_books(self):
+        self.assertFalse({'unpaid', 'year'} & set(_keys(_member())))
+
+    def test_unpaid_bills_count_all_and_list_the_five_owed_longest(self):
+        event = Event2019Factory(event_name='Owed')
+        rows = [{'event': event, 'client': 'Example Club', 'owed': Decimal('10.00'), 'days_owed': 90 - n}
+                for n in range(7)]
+        with mock.patch('finance.calculators.billing_receivables', return_value=rows):
+            section = _section(_member('view_subledger'), 'unpaid')
+        self.assertEqual((section.total, len(section.rows), section.note), (7, 5, '$70.00 owed, longest first'))
+
+    def test_the_year_adds_up_billed_received_and_owed(self):
+        rows = [{'billed': Decimal('100'), 'received': Decimal('60'), 'owed': Decimal('40')},
+                {'billed': Decimal('50'), 'received': None, 'owed': Decimal('50')},
+                {'billed': Decimal('20'), 'received': Decimal('35'), 'owed': Decimal('0')}]
+        with mock.patch('finance.calculators.event_pnl_rows', return_value=rows), \
+                mock.patch('finance.calculators.billing_receivables', return_value=[]):
+            section = _section(_member('view_subledger'), 'year')
+        self.assertEqual([(label, n) for label, n, url in section.counts],
+                         [('Billed', Decimal('170')), ('Received against bills', Decimal('80')),
+                          ('Still owed', Decimal('90'))])
+
+    def test_home_page_draws_them(self):
+        event = Event2019Factory(event_name='Owed show')
+        rows = [{'event': event, 'client': 'Example Club', 'owed': Decimal('25.00'), 'days_owed': 40}]
+        user = _member('view_subledger')
+        user.onboarded = True
+        user.save()
+        self.client.force_login(user)
+        with mock.patch('finance.calculators.billing_receivables', return_value=rows), \
+                mock.patch('finance.calculators.event_pnl_rows', return_value=[{'billed': Decimal('25'),
+                                                                                 'received': None, 'owed': None}]):
+            response = self.client.get('/db/')
+        for text in ('Unpaid bills', 'Owed show', 'owed 40 days', '$25.00', 'This fiscal year', 'Still owed'):
+            self.assertContains(response, text)
 
 
 def _section(user, key):

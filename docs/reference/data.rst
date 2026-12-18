@@ -57,8 +57,19 @@ title and only where a position was found.
 - **Card access** (the President's) counts access waiting to go to the SAO (``access.change_access``) and temp ID
   requests waiting for approval (``access.approve_tempidrequest``).
 
-``data/migrations/0018`` tied these three to Vice President and President by exact title, as ``0016`` did the first
-two (rolling it back also removes a row it made and nobody changed).
+- **No payer yet** (the Treasurer's) lists confirmed events in the next three weeks that nobody is down to pay for,
+  by the same rule as the weekly ``missing-payers`` email (``events.jobs.without_payer``).
+- **Unpaid bills** (the Treasurer's) counts every bill not yet paid in full and the total owed, and lists the five owed
+  longest, from ``finance.calculators.billing_receivables``, as the finance dashboard does. It links to the finance
+  Events page filtered to *billed, not received*.
+- **This fiscal year** (the Treasurer's) adds up the year's events from ``finance.calculators.event_pnl_rows`` (each
+  event in the year it ran in, multi-bill shares included): billed, still owed, and *received against bills*, which
+  is billed less still owed, so the three always add up. Money received beyond a bill is on the finance pages, not
+  here.
+
+``data/migrations/0018`` tied the President's and Vice President's sections to their positions by exact title, as
+``0016`` did the first two, and ``0020`` the Treasurer's (rolling either back also removes a row it made and nobody
+changed).
 
 Models
 ------

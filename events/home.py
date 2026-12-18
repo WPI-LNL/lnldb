@@ -62,8 +62,9 @@ class Section(object):
     """ One block of Home: a heading, its rows, and where the full list is. """
 
     def __init__(self, key, title, rows=(), total=None, more_url=None, more_label=None, empty=None, counts=None,
-                 note=None):
+                 note=None, money=False):
         self.key = key
+        self.money = money
         self.title = title
         self.rows = list(rows)
         self.total = len(self.rows) if total is None else total
@@ -335,6 +336,33 @@ def build(user, now=None):
                            reverse('access:temp-ids')))
         if counts:
             add(Section('access', 'Card access', counts=counts))
+
+    if allowed('payers') and user.has_perm('events.view_events'):
+        from events.jobs import without_payer
+        events = visible_to(user, without_payer(now)).select_related('location')
+        add(Section('payers', 'No payer yet', events[:SHOW], total=events.count(),
+                    empty='Every event in the next three weeks has someone to pay for it.'))
+
+    if user.has_perm('finance.view_subledger') and (allowed('unpaid') or allowed('year')):
+        from finance.calculators import billing_receivables, event_pnl_rows
+        from finance.models import current_fiscal_year, dollars
+        if allowed('unpaid'):
+            rows = billing_receivables()
+            owed = sum((row['owed'] for row in rows), 0)
+            add(Section('unpaid', 'Unpaid bills', rows[:SHOW], total=len(rows),
+                        note='%s owed, longest first' % dollars(owed) if rows else None,
+                        more_url=reverse('finance:events') + '?fy=all&flag=billed_not_received&show=all',
+                        more_label='Every unpaid bill', empty='Every bill is paid.'))
+        if allowed('year'):
+            # Each event counts in the year it ran in, multi-bill shares included (finance.calculators). Received is
+            # what came in against the bills, so the three add up: money beyond a bill is on the finance pages.
+            year = current_fiscal_year()
+            rows = event_pnl_rows(year, include_unlinked=True)
+            billed = sum((row['billed'] or 0 for row in rows), 0)
+            owed = sum((row['owed'] or 0 for row in rows), 0)
+            url = reverse('finance:events') + '?fy=%d' % year
+            add(Section('year', 'This fiscal year', note='FY%s so far' % str(year)[-2:], money=True, counts=[
+                ('Billed', billed, url), ('Received against bills', billed - owed, url), ('Still owed', owed, url)]))
 
     if allowed('money'):
         counts = []
