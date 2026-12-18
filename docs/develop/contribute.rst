@@ -337,5 +337,5 @@ and only receives ``dev``. Once you've opened up your pull request, our Webmaste
 changes. If everything is in order, it will be merged and deployed with the next release.
 
 Every contribution matters and we want to thank you all for your support. If at any time you get stuck or have questions
-about anything that isn't covered by the documentation, we invite you to join the #webdev channel on Slack or email the
+about anything that isn't covered by the documentation, we invite you to join the #db-devel channel on Slack or email the
 Webmaster at lnl-w@wpi.edu.
