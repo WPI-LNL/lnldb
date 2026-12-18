@@ -99,7 +99,7 @@ class OrgViewTest(ViewTestCase):
         # Test invalid worktag
         sample_data = {'name': "SAMPLE",
                        "user_in_charge": str(self.user.pk),
-                       "phone": "(800) 123 4567",
+                       "phone": "(800) 123-4567",
                        'exec_email': 'lnl-w@wpi.edu',
                        "worktag": "test"}
         self.assertOk(self.client.post(reverse("orgs:add"), sample_data))
@@ -130,7 +130,7 @@ class OrgViewTest(ViewTestCase):
         invalid_data = {
             "name": "",
             "user_in_charge": str(self.user.pk),
-            "phone": "(800) 123 4567",
+            "phone": "(800) 123-4567",
             "exec_email": "",
         }
         self.assertOk(self.client.post(reverse("orgs:edit", args=[self.o1.pk]), invalid_data))
@@ -147,7 +147,7 @@ class OrgViewTest(ViewTestCase):
         invalid_data = {
             "name": "SAMPLE",
             "user_in_charge": str(self.user.pk),
-            "phone": "(800) 123 4567",
+            "phone": "(800) 123-4567",
             "exec_email": "lnl-w@wpi.edu",
             "worktag": "test"
         }
@@ -156,7 +156,7 @@ class OrgViewTest(ViewTestCase):
 
         sample_data = {'name': "SAMPLE",
                        "user_in_charge": str(self.user.pk),
-                       "phone": "(800) 123 4567",
+                       "phone": "(800) 123-4567",
                        'exec_email': 'lnl-w@wpi.edu',
                        "worktag": "1234-AB"}
         self.assertRedirects(self.client.post(reverse("orgs:edit", args=[self.o1.pk]), sample_data),

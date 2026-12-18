@@ -416,8 +416,9 @@ use:
 
 ``lnl-form-actions-sticky`` keeps Save and Cancel at the foot of the screen.
 
-A box for a phone number takes ``data-lnl-phone``: ``lnl.js`` tidies a US number to "(508) 555 0100" when the person
-leaves the box, and leaves anything else, such as an extension, as typed.
+A box for a phone number takes ``data-lnl-phone``: ``lnl.js`` tidies a US number to "(508) 555-0100" when the person
+leaves the box, and leaves anything else, such as an extension, as typed. People and clients do the same when they
+are saved (``data/phones.py``), so a number typed in the admin or with no JavaScript is tidied too.
 
 Leaving a form
 --------------

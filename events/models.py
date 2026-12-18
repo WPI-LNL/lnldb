@@ -34,6 +34,7 @@ from django.utils.formats import time_format
 from polymorphic.models import PolymorphicManager, PolymorphicModel
 import reversion
 
+from data.phones import tidy
 from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
 from events.states import AGREED, LOCKED, OFF, PATH, SETTLED, UNDECIDED, State
 from events.visibility import LISTED, Visibility
@@ -1913,6 +1914,11 @@ class Organization(models.Model):
     archived = models.BooleanField(default=False)
 
     locked = models.BooleanField(default=False, blank=True)
+
+    def save(self, *args, **kwargs):
+        """A US phone number is stored as (508) 555-0100 (``data.phones``)."""
+        self.phone = tidy(self.phone)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name

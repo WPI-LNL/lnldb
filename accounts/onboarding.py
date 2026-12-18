@@ -113,7 +113,7 @@ class OnboardingContactInfoForm(forms.Form):
             Row(Div(address, css_class='col-sm-9'), Div(Field('line_2', wrapper_class=rest), css_class='col-sm-3')),
             Row(Div(Field('city', wrapper_class=rest), css_class='col-sm-6'),
                 Div(Field('state', wrapper_class=rest), css_class='col-sm-6')),
-            'phone',
+            Field('phone', data_lnl_phone="true"),
             HTML('<p class="text-body-secondary small pt-2">By clicking next you agree to our '
                  '<a href="https://lnl.wpi.edu/legal/privacy/" target="_blank">Privacy Policy</a></p>'),
         )

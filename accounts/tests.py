@@ -1030,7 +1030,7 @@ class OnboardingTestCase(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), step2), reverse("home"))
         self.user.refresh_from_db()
         self.assertEqual(self.user.nickname, 'Chief')
-        self.assertEqual(self.user.phone, '1234567890')
+        self.assertEqual(self.user.phone, '(123) 456-7890')  # typed 1234567890, stored tidied
         self.assertEqual(self.user.addr, '123 Main St, Apt 1\nWorcester, MA')
         self.assertTrue(self.user.onboarded)
         self.assertEqual(mail.outbox, [])  # it used to text a code to the phone
@@ -1045,4 +1045,4 @@ class OnboardingTestCase(ViewTestCase):
         step2.update({'1-address': [''], '1-line_2': [''], '1-city': [''], '1-state': [''], '1-phone': ['5555555555']})
         self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), step2), reverse("home"))
         self.user.refresh_from_db()
-        self.assertEqual((self.user.phone, self.user.addr), ('5555555555', '123 Main St, Apt 1\nWorcester, MA'))
+        self.assertEqual((self.user.phone, self.user.addr), ('(555) 555-5555', '123 Main St, Apt 1\nWorcester, MA'))

@@ -125,7 +125,7 @@ Dillan answered all 20 questions on 2026-12-17, and all that could be built then
 | 4 | Whole words and their plurals | Built: 76cb8f6c |
 | 5 | Only at the start | Built: dbbb56b9 |
 | 6 | The API leaves expired notices out | Built: 143fd190 |
-| 7 | Delete the `/welcome/` page, which nothing links to, and send its address to Home; the link on a client's Home says what it opens, My workorders | Built: 0592bfbb |
+| 7 | Delete the `/welcome/` page, which nothing links to, and send its address to Home; the link on a client's Home says what it opens, My workorders | Built: 0592bfbb. On review the maintainer dropped the redirect too: `/welcome/` is not found, since no page or email links to it |
 | 8 | Empty them on production, when the clients are sorted | After the deploy (`deploy.md`) |
 | 9 | The two forms come back filled in with a message; the membership is saved with a warning | Built: 07f516b4 |
 | 10 | Nobody runs `scrape_ldap`: remove it | Built: 026f8ace |

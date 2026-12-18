@@ -69,7 +69,7 @@ class UserEditForm(FieldAccessForm):
         # In parts, listed beside the form (data.forms.Section), as every form in parts is.
         layout = [
             Section("Name and login", *about),
-            Section("Contact", 'phone', Field('addr', rows=3)),
+            Section("Contact", Field('phone', data_lnl_phone="true"), Field('addr', rows=3)),
         ]
         if request_user.is_lnl:
             layout.extend([

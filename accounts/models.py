@@ -18,6 +18,7 @@ from django.conf import settings
 from django.dispatch import receiver
 
 from data.images import CompressedImageField
+from data.phones import tidy
 from data.storage import OverwriteStorage
 from events.models import Organization
 from meetings.models import MeetingType
@@ -76,6 +77,11 @@ class User(AbstractUser):
     onboarded = BooleanField(default=False, verbose_name="Onboarding Complete")
 
     pronouns = CharField(max_length=32, null=True, blank=True, verbose_name="Pronouns")
+
+    def save(self, *args, **kwargs):
+        """A US phone number is stored as (508) 555-0100 (``data.phones``)."""
+        self.phone = tidy(self.phone)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         """How the site prints a person: First "Nickname" Last, the nickname left out when it only repeats the first

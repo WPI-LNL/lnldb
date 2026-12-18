@@ -1,6 +1,6 @@
 # Films: a record for each film, and a public /movies page
 
-Status: **Phases 1 to 4 built 2026-12-17, waiting for review.** The AHP group's permissions are given after the deploy.
+Status: **Phases 1 to 4 built and reviewed 2026-12-17.** The AHP group's permissions are given after the deploy.
 
 ## Goal
 
@@ -94,7 +94,7 @@ This plan adds a **Film**: the film itself (title, year, format, poster, blurb, 
 
 ## Follow-ups
 
-- **To do:** review the whole bulk movie process with the maintainer, step one to the summary page, for refinement and clarity: the steps' wording and order, the Film box and TBD, the names it writes, and what it says it made.
+- **Done 2026-12-17:** the bulk film process reviewed with the maintainer, step one to the summary page; what came of it is F32 and the Progress entry of that day.
 
 ## Progress
 
