@@ -176,4 +176,4 @@ Large changes get a plan in `docs/plans/` first (see `docs/plans/README.md`).
 
 ## Questions
 
-Ask in #webdev on Slack or email the Webmaster at lnl-w@wpi.edu.
+Ask in #db-devel on Slack or email the Webmaster at lnl-w@wpi.edu.
