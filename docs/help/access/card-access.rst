@@ -44,8 +44,8 @@ Temp IDs
 A temp ID adds your WPI ID to LNL's loaner access for some dates, so your own ID opens the doors for an event you crew
 chief. Find it under **People**, **Access**, **Temp IDs**.
 
-#. Click **Ask for a temp ID**. Tick the events it's for and leave the dates blank to have them worked out (a week
-   before the first to two days after the last), or give your own dates. Say why if it helps.
+#. Click **Ask for a temp ID**. Tick the events it's for, and the dates fill in from them, starting a few days before
+   the first and ending a couple of days after the last. Change them if you need other dates. Say why if it helps.
 #. Exec are told and approve it, or decline it and say why. You're told either way.
 #. Once approved, the advisor puts it into WPI's system and marks it done, and you're told it's in.
 

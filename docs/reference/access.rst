@@ -75,9 +75,12 @@ approved ones to put in (the Advisor). Positions rather than people, so it follo
 position stands in for one is told in its place (``Officer.acting``).
 
 1. **Asking** (``TempIDRequest``): Active members and officers ask for themselves; anyone who may approve may ask for
-   someone else. The form offers the person's coming events as crew chief. Dates left blank are worked out from the
-   ticked events: a week before the first occurrence to two days after the last (``tempids.suggest``). Any dates may be
-   given; there is no limit, since a person reads every request.
+   someone else. The form offers the person's coming events as crew chief. Ticking events fills in From and To with
+   the suggested dates: **Days before the first event** before the first occurrence to **Days after the last event**
+   after the last, set in Temp ID settings (7 and 2 to start; ``tempids.suggest``, and ``static/js/temp-id-dates.js``
+   on the page, which leaves a date the person typed alone). A form opened from a reminder starts with them filled in,
+   and dates left blank are worked out on saving. Any dates may be given; there is no limit, since a person reads every
+   request.
 2. **Approving** (``access.approve_tempidrequest``): approve, or decline with a reason the person is told. Approving
    tells the put-in positions and the person.
 3. **Putting in** (``access.put_in_tempidrequest``): each approved request is marked *new*, *extend* (with the end date

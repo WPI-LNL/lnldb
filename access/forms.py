@@ -13,7 +13,7 @@ from events.models import BaseEvent
 from helpers.widgets import NativeDateInput
 
 from .lockbox import VERBS, expected_in_box, may_hold
-from .models import Access, AccessReason, BoxEvent, KeyRing, TempCard, TempIDRequest, suggest_end
+from .models import Access, AccessReason, BoxEvent, KeyRing, TempCard, TempIDRequest, TempIDSettings, suggest_end
 from .tempids import suggest
 
 
@@ -48,21 +48,36 @@ class AccessForm(forms.ModelForm):
         return data
 
 
+class EventTicks(forms.CheckboxSelectMultiple):
+    """The events to tick, each carrying the dates suggested for it alone (``data-temp-id-starts`` and ``-ends``), so
+    ``temp-id-dates.js`` can fill in From and To as events are ticked."""
+
+    class Media:
+        js = ('js/temp-id-dates.js',)
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        dates = suggest([value.instance], self.settings) if hasattr(value, 'instance') else None
+        if dates:
+            option['attrs'].update({'data-temp-id-starts': dates[0].isoformat(),
+                                    'data-temp-id-ends': dates[1].isoformat()})
+        return option
+
+
 class TempIDForm(forms.ModelForm):
     """Asking for a temp ID. ``person`` is who it is for: the one asking, unless they may ask for others
-    (``ask_for_others``), who pick. The events offered are that person's coming events as crew chief. Dates left blank
-    are suggested from the ticked events (``tempids.suggest``); they can be anything."""
+    (``ask_for_others``), who pick. The events offered are that person's coming events as crew chief. The dates start
+    as the ones suggested for the ticked events (``tempids.suggest``), filled in as events are ticked, and can be
+    changed to anything; left blank, they are worked out when it is saved."""
     person = AutoCompleteSelectField('Users')
 
     class Meta:
         model = TempIDRequest
         fields = ('person', 'events', 'starts', 'ends', 'why', 'physical')
-        widgets = {'starts': NativeDateInput(), 'ends': NativeDateInput(), 'events': forms.CheckboxSelectMultiple,
+        widgets = {'starts': NativeDateInput(), 'ends': NativeDateInput(), 'events': EventTicks,
                    'why': forms.Textarea(attrs={'rows': 3})}
         labels = {'starts': "From", 'ends': "To", 'why': "Why it's needed"}
-        help_texts = {'starts': "Leave both dates blank to have them worked out from the events: a week before the "
-                                "first to two days after the last.",
-                      'events': "The events it's for, if any."}
+        help_texts = {'events': "The events it's for, if any. Ticking them fills in the dates."}
 
     def __init__(self, *args, person, ask_for_others=False, **kwargs):
         super().__init__(*args, **kwargs)
@@ -70,6 +85,13 @@ class TempIDForm(forms.ModelForm):
             pk__in=chiefs_of(person).values('event'), datetime_end__gte=timezone.now()).order_by('datetime_start')
         self.fields['events'].label_from_instance = lambda event: '%s (%s)' % (event.event_name, event.datetime_nice)
         self.fields['events'].required = False
+        self.fields['events'].widget.settings = TempIDSettings.load()
+        if not self.is_bound and self.initial.get('events'):
+            dates = suggest(self.fields['events'].queryset.filter(pk__in=self.initial['events']),
+                            self.fields['events'].widget.settings)
+            if dates:
+                self.initial.setdefault('starts', dates[0])
+                self.initial.setdefault('ends', dates[1])
         self.fields['starts'].required = self.fields['ends'].required = False
         if not ask_for_others:
             del self.fields['person']

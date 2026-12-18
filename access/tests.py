@@ -324,6 +324,17 @@ class TempIDTests(ViewTestCase):
                          (self.user, datetime.date(2030, 4, 3), datetime.date(2030, 4, 14)))
         self.assertEqual([event.pk for event in made.events.all()], [self.show.pk])
 
+    def test_the_days_around_the_events_are_set_and_fill_the_form(self):
+        TempIDSettings.objects.update(days_before=3, days_after=1)
+        page = self.client.get(reverse('access:temp-id-new'), {'event': self.show.pk})
+        form = page.context['form']
+        self.assertEqual((form.initial['starts'], form.initial['ends']),
+                         (datetime.date(2030, 4, 7), datetime.date(2030, 4, 13)))
+        self.assertContains(page, 'data-temp-id-starts="2030-04-07"')
+        self.assertContains(page, 'data-temp-id-ends="2030-04-13"')
+        self.assertContains(page, 'js/temp-id-dates.js')
+        self.assertNotIn('starts', self.client.get(reverse('access:temp-id-new')).context['form'].initial)
+
     def test_any_dates_may_be_given(self):
         self.ask(events=[], starts='2030-01-01', ends='2030-12-31')
         self.assertEqual(TempIDRequest.objects.get().ends, datetime.date(2030, 12, 31))

@@ -16,7 +16,6 @@ from events.tell import link_to, tell
 from .models import Access, TempCard, TempCardLog, TempIDRequest, TempIDSettings
 
 #: Before the first occurrence, for setup and for the time it takes to be put in; after the last, for strike.
-BEFORE, AFTER = datetime.timedelta(days=7), datetime.timedelta(days=2)
 
 
 def may_ask(user):
@@ -46,10 +45,15 @@ def span(events):
     return (min(moments), max(moments)) if moments else None
 
 
-def suggest(events):
-    """The dates to suggest for ``events``: a week before the first occurrence to two days after the last."""
+def suggest(events, settings=None):
+    """The dates to suggest for ``events``: the set days before the first occurrence to the set days after the last
+    (``TempIDSettings.days_before`` and ``days_after``)."""
     days = span(events)
-    return (days[0] - BEFORE, days[1] + AFTER) if days else None
+    if not days:
+        return None
+    settings = settings or TempIDSettings.load()
+    return (days[0] - datetime.timedelta(days=settings.days_before),
+            days[1] + datetime.timedelta(days=settings.days_after))
 
 
 def held(person, level):

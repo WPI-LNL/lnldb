@@ -79,7 +79,7 @@
 {% endif %}
 
 <section aria-labelledby="mine">
-    <h2 class="lnl-section-title" id="mine">Yours</h2>
+    <h2 class="lnl-section-title" id="mine">Your requests</h2>
     {% if may_ask %}<p><a class="btn btn-outline-secondary" href="{% url 'access:temp-id-new' %}">Ask for a temp ID</a></p>{% endif %}
     {% include 'access/_temp_id_rows.html' with rows=mine empty="You haven't asked for a temp ID." %}
 </section>

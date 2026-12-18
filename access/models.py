@@ -178,7 +178,8 @@ delete_files_with_rows(AccessRequest, 'file')
 
 class TempIDSettings(models.Model):
     """How temp IDs work, set in the admin: the level and reason a temp ID is, the officer positions told of
-    requests, the levels that mean a crew chief needs no reminder, and when to remind about physical cards. Positions
+    requests, the levels that mean a crew chief needs no reminder, how far around the events the suggested dates
+    reach, and when to remind about physical cards. Positions
     rather than people, so it follows elections, and an interim officer standing in for a position is told in its place
     (``Officer.acting``). One row (``load``)."""
     level = models.ForeignKey(AccessLevel, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
@@ -199,6 +200,12 @@ class TempIDSettings(models.Model):
         verbose_name="Office level",
         help_text="Said in reminders and on the list of chiefs with no temp ID, since some events only need the "
                   "office: Office Group.")
+    days_before = models.PositiveSmallIntegerField(
+        default=7, verbose_name="Days before the first event",
+        help_text="The suggested start of a temp ID is this many days before the first day of its events.")
+    days_after = models.PositiveSmallIntegerField(
+        default=2, verbose_name="Days after the last event",
+        help_text="The suggested end of a temp ID is this many days after the last day of its events.")
     card_reminder_days = models.PositiveSmallIntegerField(
         null=True, blank=True, verbose_name="Remind about cards after (days)",
         help_text="Whoever has a physical temp card is reminded this many days after their request's end date, and "
@@ -233,7 +240,7 @@ class TempIDRequest(models.Model):
     events = models.ManyToManyField('events.BaseEvent', blank=True, related_name='+')
     why = models.TextField(blank=True)
     physical = models.BooleanField(default=False, verbose_name="I need a physical card",
-                                   help_text="For when your own WPI ID won't do. Alumni always get one.")
+                                   help_text="For Alumni without WPI ID's only.")
     status = models.CharField(max_length=10, choices=STATUSES, default=ASKED)
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                                    related_name='+')
