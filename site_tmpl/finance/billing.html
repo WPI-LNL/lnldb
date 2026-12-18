@@ -47,7 +47,7 @@
                 <div class="card">
                     <div class="card-header"><span>Bills made but never sent</span></div>
                     <div class="lnl-table-wrap">
-                        <table class="table table-hover lnl-table">
+                        <table class="table table-hover lnl-table lnl-stack-table">
                             <thead>
                             <tr>
                                 <th>Bill</th>
@@ -62,16 +62,16 @@
                             {% projection_rows ready.not_sent as films %}
                             {% for item in ready.not_sent %}
                                 <tr class="{{ item|projection_class:films }}">
-                                    <td>
+                                    <td data-col="title">
                                         <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                         <span class="lnl-tag lnl-tag-warn">Not sent</span>
                                         {% if item.is_multibill %}<span class="lnl-tag">Multi-bill</span>{% endif %}
                                     </td>
-                                    <td>{{ item.client.retname|or_dash }}</td>
-                                    <td class="text-nowrap">{{ item.bill.date_billed|date:"M j, Y" }}</td>
-                                    <td class="lnl-num">{{ item.amount|money }}</td>
-                                    <td class="lnl-num">{{ item.days }}</td>
-                                    <td class="text-end text-nowrap">
+                                    <td data-label="Client">{{ item.client.retname|or_dash }}</td>
+                                    <td data-label="Made" class="text-nowrap">{{ item.bill.date_billed|date:"M j, Y" }}</td>
+                                    <td data-label="Amount" class="lnl-num">{{ item.amount|money }}</td>
+                                    <td data-label="Days" class="lnl-num">{{ item.days }}</td>
+                                    <td data-col="actions" class="text-end text-nowrap">
                                         {% comment %}
                                             Emailing is the usual next step, not the only one: a bill
                                             handed over some other way can be marked sent, take the
@@ -98,7 +98,7 @@
                 <div class="card-header"><span>Bill on its own</span></div>
                 {% if ready.alone %}
                     <div class="lnl-table-wrap">
-                        <table class="table table-hover lnl-table">
+                        <table class="table table-hover lnl-table lnl-stack-table">
                             <thead>
                             <tr>
                                 <th style="width:1%;"></th>
@@ -114,18 +114,18 @@
                             {% projection_rows ready.alone as films %}
                             {% for item in ready.alone %}
                                 <tr class="{{ item|projection_class:films }}">
-                                    <td><input type="checkbox" name="events" value="{{ item.event.pk }}" aria-label="Add {{ item.name }} to a multi-bill"></td>
-                                    <td>
+                                    <td data-col="tick"><input type="checkbox" name="events" value="{{ item.event.pk }}" aria-label="Add {{ item.name }} to a multi-bill"></td>
+                                    <td data-col="title">
                                         <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                         {% if item.suggest_no_bill %}
                                             <span class="lnl-tag" title="Marked SGA-funded, with no sub-rentals or one-off charges, so it comes to $0">SGA-funded, $0</span>
                                         {% endif %}
                                     </td>
-                                    <td>{{ item.client.retname|or_dash }}</td>
-                                    <td class="text-nowrap">{{ item.date|date:"M j, Y" }}</td>
-                                    <td class="lnl-num">{{ item.price_now|money }}</td>
-                                    <td class="lnl-num">{{ item.days }}</td>
-                                    <td class="text-end text-nowrap">
+                                    <td data-label="Client">{{ item.client.retname|or_dash }}</td>
+                                    <td data-label="Event date" class="text-nowrap">{{ item.date|date:"M j, Y" }}</td>
+                                    <td data-label="Price" class="lnl-num">{{ item.price_now|money }}</td>
+                                    <td data-label="Days" class="lnl-num">{{ item.days }}</td>
+                                    <td data-col="actions" class="text-end text-nowrap">
                                         {% if item.suggest_no_bill %}
                                             <a href="{% url 'finance:no-bill-needed' item.event.pk %}?next={{ here|urlencode }}" class="btn btn-primary">No bill needed</a>
                                             <a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-link">Bill</a>
@@ -148,7 +148,7 @@
                 <div class="card-header"><span>Bill in bulk</span></div>
                 {% if ready.bulk %}
                     <div class="lnl-table-wrap">
-                        <table class="table table-hover lnl-table">
+                        <table class="table table-hover lnl-table lnl-stack-table">
                             <thead>
                             <tr>
                                 <th style="width:1%;"></th>
@@ -162,13 +162,13 @@
                             {% for group in ready.bulk %}
                                 <tbody>
                                 <tr class="table-active">
-                                    <td colspan="3">
+                                    <td colspan="3" data-col="title">
                                         <strong>{{ group.client.retname|default:"No client on file" }}</strong>
                                         <span class="text-body-secondary">&middot; {{ group.items|length }} event{{ group.items|length|pluralize }}</span>
                                     </td>
-                                    <td class="lnl-num"><strong>{{ group.total|money }}</strong></td>
-                                    <td></td>
-                                    <td class="text-end">
+                                    <td data-label="Total" class="lnl-num"><strong>{{ group.total|money }}</strong></td>
+                                    <td data-col="spacer"></td>
+                                    <td data-col="actions" class="text-end">
                                         <a href="{% url 'finance:multibill-new' %}?{% for item in group.items %}events={{ item.event.pk }}{% if not forloop.last %}&amp;{% endif %}{% endfor %}"
                                            class="btn btn-primary">Multi-bill these</a>
                                     </td>
@@ -176,17 +176,17 @@
                                 {% projection_rows group.items as films %}
                                 {% for item in group.items %}
                                     <tr class="{{ item|projection_class:films }}">
-                                        <td><input type="checkbox" name="events" value="{{ item.event.pk }}" aria-label="Add {{ item.name }} to a multi-bill"></td>
-                                        <td>
+                                        <td data-col="tick"><input type="checkbox" name="events" value="{{ item.event.pk }}" aria-label="Add {{ item.name }} to a multi-bill"></td>
+                                        <td data-col="title">
                                             <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                             {% if item.suggest_no_bill %}
                                                 <span class="lnl-tag" title="Marked SGA-funded, with no sub-rentals or one-off charges, so it comes to $0">SGA-funded, $0</span>
                                             {% endif %}
                                         </td>
-                                        <td class="text-nowrap">{{ item.date|date:"M j, Y" }}</td>
-                                        <td class="lnl-num">{{ item.price_now|money }}</td>
-                                        <td class="lnl-num">{{ item.days }}</td>
-                                        <td class="text-end text-nowrap">
+                                        <td data-label="Event date" class="text-nowrap">{{ item.date|date:"M j, Y" }}</td>
+                                        <td data-label="Price" class="lnl-num">{{ item.price_now|money }}</td>
+                                        <td data-label="Days" class="lnl-num">{{ item.days }}</td>
+                                        <td data-col="actions" class="text-end text-nowrap">
                                             <a href="{% url 'finance:no-bill-needed' item.event.pk %}?next={{ here|urlencode }}" class="btn {% if item.suggest_no_bill %}btn-primary{% else %}btn-link{% endif %}">No bill needed</a>
                                             <a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-link">Bill on its own</a>
                                         </td>
@@ -210,8 +210,13 @@
 
     {% elif stage == 'no-bill-needed' and rows %}
         <div class="card">
+            {% if can_close %}
+            <div class="card-body py-2 d-md-none d-print-none">
+                <label class="form-check mb-0"><input type="checkbox" class="form-check-input fin-close-all"> Tick every event</label>
+            </div>
+            {% endif %}
             <div class="lnl-table-wrap">
-                <table class="table table-hover lnl-table">
+                <table class="table table-hover lnl-table lnl-stack-table">
                     <thead>
                     <tr>
                         {% if can_close %}<th style="width:1%;"><input type="checkbox" class="fin-close-all" aria-label="Tick every event"></th>{% endif %}
@@ -229,7 +234,7 @@
                     {% for item in rows %}
                         <tr class="{{ item|projection_class:films }}">
                             {% if can_close %}
-                                <td>
+                                <td data-col="tick">
                                     {% if item.close_refusal %}
                                         <input type="checkbox" disabled title="Not closed here: {{ item.close_refusal }}" aria-label="{{ item.name }} cannot be closed here">
                                     {% else %}
@@ -237,19 +242,19 @@
                                     {% endif %}
                                 </td>
                             {% endif %}
-                            <td><a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}</td>
-                            <td>{{ item.client.retname|or_dash }}</td>
-                            <td class="text-nowrap">{{ item.date|date:"M j, Y" }}</td>
-                            <td>
+                            <td data-col="title"><a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}</td>
+                            <td data-label="Client">{{ item.client.retname|or_dash }}</td>
+                            <td data-label="Event date" class="text-nowrap">{{ item.date|date:"M j, Y" }}</td>
+                            <td data-label="Why">
                                 {{ item.no_bill.get_reason_display }}
                                 {% if item.no_bill.note %}<br><small class="text-body-secondary">{{ item.no_bill.note }}</small>{% endif %}
                             </td>
-                            <td class="text-nowrap">
+                            <td data-label="Decided" class="text-nowrap">
                                 {{ item.no_bill.decided_on|date:"M j, Y" }}
                                 {% if item.no_bill.decided_by %}<br><small class="text-body-secondary">{{ item.no_bill.decided_by }}</small>{% endif %}
                             </td>
-                            <td class="lnl-num">{{ item.days }}</td>
-                            <td class="text-end text-nowrap">
+                            <td data-label="Days" class="lnl-num">{{ item.days }}</td>
+                            <td data-col="actions" class="text-end text-nowrap">
                                 <a href="{% url 'finance:no-bill-needed' item.event.pk %}?next={{ here|urlencode }}" class="btn btn-link">Change</a>
                                 <form class="d-inline" method="post" action="{% url 'finance:no-bill-needed-undo' item.event.pk %}">
                                     {% csrf_token %}
@@ -275,8 +280,13 @@
 
     {% elif rows %}
         <div class="card">
+            {% if can_close %}
+            <div class="card-body py-2 d-md-none d-print-none">
+                <label class="form-check mb-0"><input type="checkbox" class="form-check-input fin-close-all"> Tick every bill</label>
+            </div>
+            {% endif %}
             <div class="lnl-table-wrap">
-                <table class="table table-hover lnl-table">
+                <table class="table table-hover lnl-table lnl-stack-table">
                     <thead>
                     <tr>
                         {% if can_close %}<th style="width:1%;"><input type="checkbox" class="fin-close-all" aria-label="Tick every bill"></th>{% endif %}
@@ -307,7 +317,7 @@
                     {% for item in rows %}
                         <tr class="{{ item|projection_class:films }}">
                             {% if can_close %}
-                                <td>
+                                <td data-col="tick">
                                     {% if item.close_refusal %}
                                         <input type="checkbox" disabled title="Not closed here: {{ item.close_refusal }}" aria-label="{{ item.name }} cannot be closed here">
                                     {% else %}
@@ -315,23 +325,23 @@
                                     {% endif %}
                                 </td>
                             {% endif %}
-                            <td>
+                            <td data-col="title">
                                 <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                 {% if item.is_multibill %}
                                     <span class="lnl-tag">Multi-bill</span>
                                     <br><small class="text-body-secondary">{% for event in item.events %}{{ event.event_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>
                                 {% endif %}
                             </td>
-                            <td>{{ item.client.retname|or_dash }}</td>
+                            <td data-label="Client">{{ item.client.retname|or_dash }}</td>
                             {% if stage == 'create-isd' %}
-                                <td class="lnl-num text-nowrap">
+                                <td data-label="Amount" class="lnl-num text-nowrap">
                                     {{ item.amount|money }}
                                     <button type="button" class="btn btn-link fin-copy" data-copy="{{ item.amount }}">Copy</button>
                                     {% if item.price_differs %}
                                         <br><span class="lnl-tag lnl-tag-warn" title="The bill was made before the price changed. The ISD should charge what the client was billed, unless you send a new bill.">Now {{ item.price_now|money }}</span>
                                     {% endif %}
                                 </td>
-                                <td class="text-nowrap">
+                                <td data-label="Worktag" class="text-nowrap">
                                     {{ item.worktag }}
                                     <button type="button" class="btn btn-link fin-copy" data-copy="{{ item.worktag }}">Copy</button>
                                     {% if item.worktag_disagrees %}
@@ -341,11 +351,11 @@
                                         <br><small class="text-body-secondary" title="What the client wrote with the worktag">&ldquo;{{ item.event.workday_form_comments }}&rdquo;</small>
                                     {% endif %}
                                 </td>
-                                <td class="text-nowrap">
+                                <td data-label="Fund" class="text-nowrap">
                                     {{ item.fund|or_dash }}
                                     {% if item.fund %}<button type="button" class="btn btn-link fin-copy" data-copy="{{ item.fund }}">Copy</button>{% endif %}
                                 </td>
-                                <td>
+                                <td data-label="Requester">
                                     {% with person=item.requester %}
                                         {% if person %}
                                             {{ person.get_full_name|default:person.username }}
@@ -356,13 +366,13 @@
                                         {% endif %}
                                     {% endwith %}
                                 </td>
-                                <td>
+                                <td data-label="Memo">
                                     {{ item.memo }}
                                     <button type="button" class="btn btn-link fin-copy" data-copy="{{ item.memo }}">Copy</button>
                                 </td>
                             {% else %}
-                                <td class="text-nowrap">{{ item.bill.date_billed|date:"M j, Y" }}</td>
-                                <td class="lnl-num">
+                                <td data-label="Billed" class="text-nowrap">{{ item.bill.date_billed|date:"M j, Y" }}</td>
+                                <td data-label="Amount" class="lnl-num">
                                     {{ item.amount|money }}
                                     {% if item.isd_differs %}
                                         <br><span class="lnl-tag lnl-tag-danger" title="The ISD was created for a different amount from what the bill now comes to. Change the ISD in Workday, then record the new amount.">ISD {{ item.bill.isd_amount|money }}</span>
@@ -371,10 +381,10 @@
                                     {% endif %}
                                 </td>
                                 {% if stage == 'waiting-on-client' %}
-                                    <td class="text-nowrap">{{ item.last_sent|date:"M j, Y" }}{% if item.sent_by_hand %}<br><small class="text-body-secondary">Not by email{% if item.bill.sent_note %}: {{ item.bill.sent_note }}{% endif %}. <a href="{{ item.sent_url }}?next={{ here|urlencode }}">Change</a></small>{% endif %}</td>
+                                    <td data-label="Last sent" class="text-nowrap">{{ item.last_sent|date:"M j, Y" }}{% if item.sent_by_hand %}<br><small class="text-body-secondary">Not by email{% if item.bill.sent_note %}: {{ item.bill.sent_note }}{% endif %}. <a href="{{ item.sent_url }}?next={{ here|urlencode }}">Change</a></small>{% endif %}</td>
                                 {% endif %}
                                 {% if stage == 'waiting-on-approval' %}
-                                    <td class="text-nowrap">
+                                    <td data-label="ISD" class="text-nowrap">
                                         {% if item.bill.isd_number %}
                                             {{ item.bill.isd_number }}
                                             <br><small class="text-body-secondary">{{ item.bill.isd_entered_on|date:"M j, Y" }}</small>
@@ -382,10 +392,10 @@
                                             <span class="text-body-secondary" title="Marked entered into Workday before ISD numbers were recorded">not recorded</span>
                                         {% endif %}
                                     </td>
-                                    <td class="text-nowrap">{{ item.worktag|or_dash }}{% if item.fund %} <small class="text-body-secondary">{{ item.fund }}</small>{% endif %}</td>
+                                    <td data-label="Worktag" class="text-nowrap">{{ item.worktag|or_dash }}{% if item.fund %} <small class="text-body-secondary">{{ item.fund }}</small>{% endif %}</td>
                                 {% endif %}
                                 {% if stage == 'paid' %}
-                                    <td class="text-nowrap">
+                                    <td data-label="Paid" class="text-nowrap">
                                         {{ item.bill.date_paid|date:"M j, Y" }}
                                         {% if item.bill.paid_note %}<br><small class="text-body-secondary">{{ item.bill.paid_note }}</small>{% endif %}
                                         {% if item.owed %}
@@ -404,7 +414,7 @@
                                     What is still owed and for how long, counted as the
                                     Owed to LNL report counts it, so the two agree.
                                 {% endcomment %}
-                                <td class="lnl-num text-nowrap">
+                                <td data-label="Owed" class="lnl-num text-nowrap">
                                     {% if item.owed is None %}
                                         <span class="fin-unknown" title="Not known: the event is from before the books start, so its payments were never imported.">?</span>
                                     {% elif item.covered %}
@@ -416,8 +426,8 @@
                                     {% endif %}
                                 </td>
                             {% endif %}
-                            <td class="lnl-num" title="{% if item.since %}Since {{ item.since|date:'M j, Y' }}{% endif %}">{% if item.days is None %}<span class="fin-unknown" title="Not known: there is no record of when it reached this step">?</span>{% else %}{{ item.days }}{% endif %}</td>
-                            <td class="text-end text-nowrap">
+                            <td data-label="Days" class="lnl-num" title="{% if item.since %}Since {{ item.since|date:'M j, Y' }}{% endif %}">{% if item.days is None %}<span class="fin-unknown" title="Not known: there is no record of when it reached this step">?</span>{% else %}{{ item.days }}{% endif %}</td>
+                            <td data-col="actions" class="text-end text-nowrap">
                                 {% if item.covered %}
                                     {% comment %}
                                         The money is in, whatever stage the bill was left at.

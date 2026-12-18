@@ -20,8 +20,16 @@
     The filters are on show, not folded away: narrowing by date is how most
     people use a long list. They are a plain GET form, so the result is an
     address that can be bookmarked or sent; the status, list or calendar, and
-    projection choice ride along in hidden fields.
+    projection choice ride along in hidden fields. On a phone they fold behind
+    one Filters button, which says how many are set; from 768px up they are
+    always open.
 {% endcomment %}
+<button class="btn btn-outline-secondary lnl-filters-toggle d-md-none d-print-none" type="button"
+        data-bs-toggle="collapse" data-bs-target="#lnl-event-filters" aria-expanded="false" aria-controls="lnl-event-filters">
+    <i class="bi bi-funnel" aria-hidden="true"></i> Filters{% if filters_on %} · {{ filters_on }}{% endif %}
+</button>
+{# The plain wrapper folds, not the form, so the form's padding and line animate with it rather than snapping. #}
+<div class="lnl-filters-fold collapse d-md-block" id="lnl-event-filters">
 <form class="lnl-filters d-print-none" method="get" action="">
     {% if request.GET.status %}<input type="hidden" name="status" value="{{ request.GET.status }}">{% endif %}
     {% if request.GET.projection %}<input type="hidden" name="projection" value="{{ request.GET.projection }}">{% endif %}
@@ -53,6 +61,7 @@
         <div class="dropdown-menu dropdown-menu-end lnl-columns-menu"></div>
     </div>
 </form>
+</div>
 {% if not events %}
     <p class="lnl-empty-state">
         No events in this list{% if term %} in {{ term }}.

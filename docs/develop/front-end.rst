@@ -390,11 +390,15 @@ so nothing scrolls sideways. Every cell then says what it is:
 - ``data-col="event_name"`` is the row's title and has no label. In an event list its link is bold on every screen;
   ``data-col="title"`` is the same title line for any other list and leaves the desktop look alone.
 - ``data-col="note"`` is a line of prose under the title, with no label.
-- ``data-col="actions"`` holds the row's buttons, on a line of their own.
+- ``data-col="actions"`` holds the row's buttons, on a line of their own; they wrap onto as many lines as they need.
+- ``data-col="tick"`` is a row's tick box, which sits at the card's top right beside the title. A table whose
+  "tick every" box is in its heading row needs a second one above the table for phones (``d-md-none``), since the
+  heading row is hidden: Billing's Paid and No bill needed tabs have one.
+- ``data-col="spacer"`` is a cell that only fills a column on a desktop, and is left out when stacked.
 - ``lnl-clamp-phone`` on a cell shows three lines of a long value (a multi-bill's events) when stacked.
 
 Stacked, amounts and buttons start at the left like every other value. The event lists, the Films page, My workorders,
-My organizations, Multi-bills and finance's Reports use it. A grid, like the projectionists by PIT, reads better
+My organizations, Multi-bills, Billing and finance's Reports use it. A grid, like the projectionists by PIT, reads better
 scrolled. A table that scrolls keeps its first column (or the one after a column of tick boxes) at least 9rem wide on a
 phone, and the boxes of a formset laid out as a table 7.5rem, so nothing is squeezed to a word per line.
 
@@ -409,6 +413,9 @@ screen is untouched.
 - On a touch screen a tab or view row hides its scrollbar and fades at its right edge, and ``lnl.js`` scrolls it to the
   open tab. Finance's billing stages scroll on one line the same way.
 - A page header's actions start at the left, under the title. A card header wraps, so a long title keeps its line.
+- The event lists fold their filters behind a Filters button below 768px, which says how many are set ("Filters · 2",
+  ``filters_on`` from ``events.views.list``). The form is a Bootstrap collapse with ``d-md-flex`` and
+  ``lnl-filters-fold``, so from 768px up, and on paper, it is the usual open bar joined to the header.
 - The open menu lines up on the brand's left edge, with search, colour mode and the account menu below a rule.
 - Finance's queue puts a line's amount and tags first and its payee and memo on a line of their own, and every box takes
   the full width.

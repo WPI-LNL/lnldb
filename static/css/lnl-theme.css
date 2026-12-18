@@ -841,6 +841,20 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-filter { min-width: 0; max-width: 100%; }
 .lnl-filter :is(.lnl-when-date, input[type="date"]) { flex: 0 1 auto; width: 11.25rem; min-width: 0; }
 .lnl-page-head:has(+ :is(.lnl-filters, .fin-topbar)) { margin-bottom: .75rem; padding-bottom: 0; border-bottom: 0; }
+/* The event lists fold their filters behind a Filters button on a phone (lnl-filters-fold). From 768px, and on paper,
+   the button is hidden and the filters join the header as above; on a phone the header keeps its own line. */
+@media print, (min-width: 768px) {
+    .lnl-page-head:has(+ .lnl-filters-toggle + .lnl-filters-fold) { margin-bottom: .75rem; padding-bottom: 0; border-bottom: 0; }
+}
+.lnl-filters-toggle { margin-bottom: 1rem; }
+/* Open on a phone, the folded filters are a tidy column: each filter on its own line, its control filling the width. */
+@media screen and (max-width: 767.98px) {
+    .lnl-filters-fold > .lnl-filters { flex-direction: column; align-items: stretch; gap: .75rem; }
+    .lnl-filters-fold > .lnl-filters > .lnl-filter { flex-wrap: wrap; }
+    .lnl-filters-fold > .lnl-filters > .lnl-filter > :is(.form-select, .form-control) { flex: 1 1 8rem; width: auto; }
+    .lnl-filters-fold > .lnl-filters > .btn { align-self: flex-start; }
+}
+.lnl-page-head + .lnl-filters-toggle + .lnl-filters-fold > .lnl-filters,
 .lnl-page-head + :is(.lnl-filters, .fin-topbar) {
     margin-bottom: 1rem;
     padding: 0 0 .75rem;
@@ -1717,6 +1731,18 @@ span.flatpickr-weekday {
     .lnl-stack-table > tbody > tr > td[data-col="note"] { padding-left: 0; }  /* a line of prose under the title */
     /* Stacked, every value reads from the label's side, amounts and buttons included. */
     .lnl-stack-table > tbody > tr > td.lnl-num, .lnl-stack-table > tbody > tr > td[data-col="actions"] { text-align: left !important; }
+    /* The row's buttons wrap onto as many lines as they need, with room between them. */
+    .lnl-stack-table > tbody > tr > td[data-col="actions"] {
+        display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; white-space: normal;
+    }
+    /* A row's tick box sits at the card's top right, beside its title. */
+    .lnl-stack-table > tbody > tr { position: relative; }
+    .lnl-stack-table > tbody > tr > td[data-col="tick"] {
+        position: absolute; top: .55rem; right: 8px; min-height: 0; padding: 0;
+    }
+    .lnl-stack-table > tbody > tr:has(> td[data-col="tick"]) > td:is([data-col="title"], [data-col="event_name"]) { padding-right: 2rem; }
+    /* A heading row over a group of rows (Bill in bulk's client), and a cell that only fills a column on a desktop. */
+    .lnl-stack-table > tbody > tr > td[data-col="spacer"] { display: none; }
     /* A long list (a multi-bill's events) shows three lines; the record's own page has the rest. */
     .lnl-stack-table > tbody > tr > td.lnl-clamp-phone {
         display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;

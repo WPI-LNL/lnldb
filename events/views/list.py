@@ -119,7 +119,11 @@ def event_list(request):
     sort = request.GET.get('sort')
     if sort not in {way + column.name for column in which.columns if column.sortable for way in ('', '-')}:
         sort = which.order
+    # How many filters narrow the list, for the phone's Filters button: a term counts once, else each date
+    filters_on = (1 if term else bool(request.GET.get('from')) + bool(request.GET.get('to'))) \
+        + (request.GET.get('projection') in ('hide', 'only'))
     return _remember_projection(request, render(request, 'events.html', {
+        'filters_on': filters_on,
         'h2': which.title, 'cols': which.columns, 'hidden_cols': which.hidden, 'list_key': key,
         'terms': terms.all_terms(), 'term': request.GET.get('term', '').strip().upper() if term else '',
         'events': paginate_helper(events, request.GET.get('page'), sort),
