@@ -866,6 +866,13 @@ class LockboxTests(ViewTestCase):
         self.assertOk(self.client.get(reverse('access:keys')), 403)
         self.assertOk(self.client.get(reverse('access:key-move', args=[self.ring.pk, 'out'])), 403)
 
+    def test_whoever_may_set_a_reminder_sees_change_on_a_phone_too(self):
+        self.officer.user_permissions.add(self.use)
+        self.client.force_login(self.officer)
+        page = self.client.get(reverse('access:keys')).content.decode()
+        self.assertIn(reverse('access:key-remind', args=[self.ring.pk]), page)
+        self.assertIn('<td data-label="Reminder">', page)  # the owner's unset ring: not hidden below desktop
+
     def test_the_owner_is_reminded_who_has_it_but_not_when_they_do(self):
         from unittest import mock
         from access.jobs import remind_key_rings

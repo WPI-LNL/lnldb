@@ -160,7 +160,7 @@ Keys page after the rings that are out and then any missing at the last box chec
 logged.
 
 The **Keys** page lists each ring and where it is; on a phone each ring is one short card with its buttons at the
-right, and its reminder only when one is set. Any Active member, officer or alum can take a ring (they ask exec
+right, and its reminder only when one is set or you may change it. Any Active member, officer or alum can take a ring (they ask exec
 first, often in person). *Check out* and *Check in* ask them to tick the other rings they can see in the box, shown as
 tiles to tap on a phone (with every other ring out there is nothing to tick, and the form asks for nothing); *Hand off* asks only who to, since hand-offs happen in an event space or outside, away from the
 box, and a ring can only be handed to an Active member, officer or alum (``lockbox.move``, ``lockbox.GROUPS``). Each move is a

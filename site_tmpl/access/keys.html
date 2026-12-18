@@ -3,7 +3,7 @@
 {% comment %}
     The key rings in the lockbox (access.views.keys), those out first: where each is and its reminder, with Check
     out, Check in and Hand off; then the lockbox log, narrowed by clicking a ring or a person. On a phone each ring is
-    its name, owner, where it is and its button; a reminder line only when one is set.
+    its name, owner, where it is and its button; a reminder line only when one is set or the person may set one.
 {% endcomment %}
 {% block title %}Keys | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Keys{% endblock %}
@@ -26,7 +26,7 @@
                 {% elif missing %}<span class="lnl-tag lnl-tag-danger">Missing</span> not ticked at the last box check
                 {% else %}<span class="lnl-tag lnl-tag-ok">In the box</span>{% endif %}
             </td>
-            <td data-label="Reminder"{% if not ring.remind_days %} class="d-none d-md-table-cell"{% endif %}>
+            <td data-label="Reminder"{% if not ring.remind_days and not may_remind %} class="d-none d-md-table-cell"{% endif %}>
                 {% if ring.remind_days %}After {{ ring.remind_days }} day{{ ring.remind_days|pluralize }}{% else %}<span class="lnl-na">Never</span>{% endif %}
                 {% if may_remind %}<a href="{% url 'access:key-remind' ring.pk %}" class="small">Change</a>{% endif %}
             </td>
