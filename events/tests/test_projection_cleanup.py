@@ -1,0 +1,77 @@
+"""The one-off projection cleanup (events/management/commands/projection_cleanup.py). Delete with the command."""
+import csv
+import io
+import shutil
+import tempfile
+from pathlib import Path
+
+import reversion
+from django.core.management import call_command
+from django.test import TestCase
+from reversion.models import Version
+
+from events.models import Category, EventKind, ServiceInstance
+
+from .generators import Event2019Factory, ServiceFactory
+
+
+class ProjectionCleanupTests(TestCase):
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.file = str(self.dir / 'events.csv')
+        self.film = EventKind.for_purpose(EventKind.Purpose.FILM)
+        projector = ServiceFactory.create(category=Category.objects.create(name='Projection', is_projection=True))
+        self.quad, self.talk, self.later = (Event2019Factory.create(event_name=name) for name in ('Film on the quad',
+                                                                                                  'Talk', 'Changed'))
+        for event in (self.quad, self.talk, self.later):
+            ServiceInstance.objects.create(event=event, service=projector)
+        self.plain = Event2019Factory.create(event_name='No projector')
+        self.already = Event2019Factory.create(event_name='A film', kind=self.film)
+        ServiceInstance.objects.create(event=self.already, service=projector)
+
+    def run_command(self, *args):
+        out = io.StringIO()
+        call_command('projection_cleanup', *args, stdout=out)
+        return out.getvalue()
+
+    def rows(self):
+        with open(self.file, newline='') as given:
+            return list(csv.DictReader(given))
+
+    def mark(self, *names):
+        rows = self.rows()
+        for row in rows:
+            row['move'] = 'x' if row['name'] in names else ''
+        with open(self.file, 'w', newline='') as out:
+            writer = csv.DictWriter(out, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
+
+    def test_the_list_has_only_events_that_book_projection(self):
+        self.run_command('list', self.file)
+        self.assertEqual([row['name'] for row in self.rows()], ['Film on the quad', 'Talk', 'Changed'])
+        self.assertTrue(all(row['move'] == '' for row in self.rows()))
+
+    def test_only_marked_unchanged_events_move(self):
+        self.run_command('list', self.file)
+        self.mark('Talk', 'Changed')
+        with reversion.create_revision():
+            self.later.event_name = 'Changed'
+            self.later.save()
+        said = self.run_command('move', self.file, '--yes')
+        self.assertIn('Changed (%d): changed since the list was made' % self.later.pk, said)
+        for event, kind in ((self.talk, self.film), (self.quad, self.quad.kind), (self.later, self.later.kind)):
+            event.refresh_from_db()
+            self.assertEqual(event.kind, kind)
+        self.assertIn('projection cleanup', Version.objects.get_for_object(self.talk).first().revision.comment)
+
+    def test_nothing_moves_without_yes(self):
+        self.run_command('list', self.file)
+        self.mark('Talk')
+        from unittest import mock
+        with mock.patch('builtins.input', return_value='no'):
+            self.assertIn('Nothing moved.', self.run_command('move', self.file))
+        self.talk.refresh_from_db()
+        self.assertNotEqual(self.talk.kind, self.film)
