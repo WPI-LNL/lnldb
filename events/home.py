@@ -144,6 +144,25 @@ def _crew_wanted(user):
     return rows
 
 
+#: How far ahead the Secretary's meeting notices look (the nudge email goes at 48 hours), and how far back attendance
+#: and minutes still to do are listed. Both only for meeting types that need notice (General and Exec).
+NOTICE_AHEAD = datetime.timedelta(days=7)
+MEETING_LOOKBACK = datetime.timedelta(days=30)
+
+
+def _secretarys_meetings(now):
+    """ The Secretary's three lists of meetings of a type that needs notice: coming in the next week with no notice
+    written or scheduled (``nudge-meeting-notices``' rule, further ahead), and from the last 30 days with nobody marked
+    present, or with no open minutes. """
+    from meetings.models import Meeting
+    meetings = Meeting.objects.filter(meeting_type__notice_required=True).select_related('meeting_type', 'location')
+    past = meetings.filter(datetime__gte=now - MEETING_LOOKBACK, datetime__lt=now).order_by('-datetime')
+    return (meetings.filter(datetime__gt=now, datetime__lte=now + NOTICE_AHEAD, meetingannounce__isnull=True)
+            .order_by('datetime'),
+            past.filter(attendance__isnull=True),
+            past.filter(Q(minutes__isnull=True) | Q(minutes='')))
+
+
 #: What an advertised film showing needs before its nights: what the public films page shows, but the blurb.
 FILM_DETAILS = (('poster', 'poster'), ('year', 'release year'), ('runtime', 'runtime'), ('rating', 'rating'))
 
@@ -458,6 +477,28 @@ def build(user, now=None):
             events = _film_nights_this_week(user, now)
             add(Section('film-week', 'Film nights this week', events[:SHOW], total=events.count(),
                         empty='No films this week.'))
+
+    notices, unattended, no_minutes = _secretarys_meetings(now)
+    if allowed('notices') and user.has_perm('meetings.send_mtg_notice'):
+        add(Section('notices', 'Meeting notices to write', notices, empty='Every meeting this week has its notice.'))
+    if user.has_perm('meetings.edit_mtg'):
+        if allowed('attendance'):
+            add(Section('attendance', 'Attendance to record', unattended, more_url=reverse('meetings:list'),
+                        more_label='Meetings', empty='Every meeting in the last 30 days has its attendance.'))
+        if allowed('minutes'):
+            add(Section('minutes', 'Minutes to write', no_minutes, more_url=reverse('meetings:list'),
+                        more_label='Meetings', empty='Every meeting in the last 30 days has its minutes.'))
+
+    if allowed('membership') and user.has_perm('accounts.change_membership'):
+        from accounts.views import membership_changes
+        changes = membership_changes()
+        url = reverse('accounts:secretary_dashboard')
+        add(Section('membership', 'Active status changes', note='Suggested on the Secretary dashboard', counts=[
+            (label, len(changes[key]), url) for label, key in (
+                ('To activate', 'members_to_activate'), ('Waiting on PIT 1', 'members_waiting_on_pit1'),
+                ('Missing a required category', 'members_missing_categories'),
+                ('To deactivate', 'members_to_deactivate'), ('To associate', 'members_to_associate'),
+                ('On Away', 'members_on_away'))]))
 
     if allowed('money'):
         counts = []

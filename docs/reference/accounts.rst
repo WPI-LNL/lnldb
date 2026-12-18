@@ -57,7 +57,8 @@ The Secretary page
 
 The Secretary tab (the ``change_membership`` permission) has two views. *Membership* (``/db/members/secretary/``,
 ``accounts.views.secretary_dashboard``) has the numbers a vote needs and who may be due a change of membership, under a
-line naming any term whose meeting rooms still need booking. *Terms and meetings* (``/db/members/secretary/terms/``,
+line naming any term whose meeting rooms still need booking. Who may be due a change comes from
+``accounts.views.membership_changes``, which the Secretary's *Active status changes* on Home counts too. *Terms and meetings* (``/db/members/secretary/terms/``,
 ``accounts/secretary.py``) shows one academic year (``?year=2026`` for 2026 to 2027): a card for each term with its days
 of classes, its weekly meetings (``meetings.TermMeeting``, see :doc:`meetings`) and the calendar notes in the days it
 counts, and above them *Rooms to book*. Its pages change a term's days of classes, a term's meetings, and add a new

@@ -18,7 +18,7 @@ from events import home, terms
 from events.models import CCReport, Category, CrewAttendanceRecord, EventKind, Hours
 from events.states import State
 from events.visibility import Visibility
-from meetings.models import Meeting, MeetingType
+from meetings.models import Meeting, MeetingAnnounce, MeetingType, TargetEmailList
 from events.models import BaseEvent
 from events.progress import next_step, tab_flags
 from events.tests.generators import (crew_row, LeadFactory, Event2019Factory, ServiceFactory, ServiceInstanceFactory,
@@ -476,6 +476,62 @@ class HeadProjectionistSectionTests(TestCase):
         for text in ('Films needing details', 'No poster, release year, runtime, rating', 'Advertise is off',
                      'Not on the films page yet', 'Projectionists needed in the next three weeks',
                      'Film nights this week', 'lnl-row-projection'):
+            self.assertContains(response, text)
+
+
+class SecretarySectionTests(TestCase):
+    """ Phase 5 of docs/plans/home-by-role.md: the Secretary's meeting notices to write, attendance to record, minutes
+    to write and active status changes. Untied in a fresh database, so each shows to whoever has its page's
+    permission. """
+
+    def setUp(self):
+        terms.forget()  # see HomeSectionAdminTests.setUp
+        self.now = timezone.now()
+        self.general = MeetingType.objects.create(name='Example general', notice_required=True)
+        self.informal = MeetingType.objects.create(name='Example informal', notice_required=False)
+        self.secretary = _member('send_mtg_notice', 'edit_mtg', 'change_membership')
+
+    def _meeting(self, days, kind=None, **fields):
+        return Meeting.objects.create(meeting_type=kind or self.general, datetime=self.now + timedelta(days=days),
+                                      **fields)
+
+    def test_notices_to_write_are_this_weeks_meetings_with_none(self):
+        due = self._meeting(3)
+        noticed = self._meeting(4)
+        MeetingAnnounce.objects.create(meeting=noticed, subject='Example', message='x', email_to=TargetEmailList
+                                       .objects.create(name='Example list', email='list@example.org'))
+        self._meeting(3, self.informal)
+        self._meeting(10)
+        self.assertEqual(_section(self.secretary, 'notices').rows, [due])
+
+    def test_attendance_and_minutes_from_the_last_30_days(self):
+        bare = self._meeting(-2)
+        done = self._meeting(-3, minutes='Minutes taken.')
+        done.attendance.add(self.secretary)
+        self._meeting(-40)
+        self._meeting(-2, self.informal)
+        self.assertEqual(_section(self.secretary, 'attendance').rows, [bare])
+        self.assertEqual(_section(self.secretary, 'minutes').rows, [bare])
+
+    def test_each_needs_its_pages_permission(self):
+        self.assertFalse({'notices', 'attendance', 'minutes', 'membership'} & set(_keys(_member())))
+
+    def test_active_status_counts_come_from_the_dashboard(self):
+        counts = _section(self.secretary, 'membership').counts
+        self.assertEqual([label for label, n, url in counts],
+                         ['To activate', 'Waiting on PIT 1', 'Missing a required category', 'To deactivate',
+                          'To associate', 'On Away'])
+        self.assertEqual({url for label, n, url in counts}, {reverse('accounts:secretary_dashboard')})
+
+    def test_home_page_draws_them(self):
+        self._meeting(3)
+        self._meeting(-2)
+        self.secretary.onboarded = True
+        self.secretary.save()
+        self.client.force_login(self.secretary)
+        response = self.client.get('/db/')
+        for text in ('Meeting notices to write', 'Write notice', 'Take attendance', 'Add minutes',
+                     'Active status changes', 'To deactivate'):
             self.assertContains(response, text)
 
 

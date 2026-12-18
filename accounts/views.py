@@ -462,12 +462,9 @@ def missing_activation_categories(members, since):
     return missing
 
 
-@login_required
-@permission_required('accounts.change_membership', raise_exception=True)
-def secretary_dashboard(request):
+def membership_changes():
     """
-    Dashboard for the secretary. Lists important member counts used in voting and suggests users to activate,
-    deactivate, associate, or take off away status.
+    The Secretary's suggestions for who changes group: the dashboard lists them and Home counts them.
 
     An associate is suggested for activation when, in the last 17 weeks, they have crewed at least 5 different
     events (several hour entries on one event count once) and attended at least 3 meetings, and they have a valid
@@ -475,17 +472,10 @@ def secretary_dashboard(request):
     activation" in the admin (lighting, sound and projection). An event counts for a category when they have hours on
     it there. Associates who meet the events and meetings but not a category are listed with what is missing, and those
     with everything but PIT 1 as waiting on PIT 1.
-
-    Above them, a line naming the terms whose meeting rooms still need booking, linking to *Terms and meetings*
-    (``accounts/secretary.py``).
     """
     semester_ago = timezone.now() - timedelta(weeks=17)
     term_ago = timezone.now() - timedelta(weeks=8)
 
-    context = {}
-    num_active = get_user_model().objects.filter(groups__name='Active').count()
-    simple_majority = int(math.floor(num_active / 2.0)) + 1
-    two_thirds_majority = int(math.ceil(num_active * 2 / 3.0))
     activation_candidates = get_user_model().objects.filter(groups__name='Associate').annotate(
         event_count=Count('hours__event', filter=Q(hours__event__datetime_start__gte=semester_ago,
                                                    hours__event__kind__counts_for_activity=True), distinct=True),
@@ -517,16 +507,29 @@ def secretary_dashboard(request):
         Q(meeting__datetime__gte=term_ago) | Q(hours__event__datetime_start__gte=term_ago)).distinct()
     members_on_away = get_user_model().objects.filter(groups__name='Away', away_exp__isnull=False)
 
+    return {'members_to_activate': members_to_activate, 'members_waiting_on_pit1': members_waiting_on_pit1,
+            'members_missing_categories': members_missing_categories, 'members_to_deactivate': members_to_deactivate,
+            'members_to_associate': members_to_associate, 'members_on_away': members_on_away}
+
+
+@login_required
+@permission_required('accounts.change_membership', raise_exception=True)
+def secretary_dashboard(request):
+    """
+    Dashboard for the secretary. Lists important member counts used in voting and suggests users to activate,
+    deactivate, associate, or take off away status (``membership_changes``).
+
+    Above them, a line naming the terms whose meeting rooms still need booking, linking to *Terms and meetings*
+    (``accounts/secretary.py``).
+    """
+    context = membership_changes()
+    num_active = get_user_model().objects.filter(groups__name='Active').count()
+    simple_majority = int(math.floor(num_active / 2.0)) + 1
+    two_thirds_majority = int(math.ceil(num_active * 2 / 3.0))
     context['num_active'] = num_active
     context['simple_majority'] = simple_majority
     context['two_thirds_majority'] = two_thirds_majority
-    context['members_to_activate'] = members_to_activate
-    context['members_waiting_on_pit1'] = members_waiting_on_pit1
-    context['members_missing_categories'] = members_missing_categories
     context['required_categories'] = Category.objects.filter(required_for_activation=True)
-    context['members_to_deactivate'] = members_to_deactivate
-    context['members_to_associate'] = members_to_associate
-    context['members_on_away'] = members_on_away
     context['to_book'], context['typed_in_to'] = meeting_terms.rooms_to_book()
 
     return render(request, 'users_secretary_dashboard.html', context)

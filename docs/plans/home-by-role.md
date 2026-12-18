@@ -1,6 +1,6 @@
 # Home by officer role
 
-Status: **Phases 1 to 4 built 2026-12-18; Phase 4 waiting for review.** Reminders are decided later.
+Status: **Phases 1 to 5 built 2026-12-18; Phase 5 waiting for review.** Phase 6, reminders, is decided later.
 
 ## Goal
 
@@ -46,6 +46,7 @@ page. Plain members' Home doesn't change.
 | H15 | **The VP's sections leave out films by their kind**, so an Event that books a projection service (a movie on the quad with a 16mm preview) stays the VP's. *Crew wanted* is the wanted crew rows from Open positions, less missing chiefs. The President's *Card access* counts access to send and temp IDs to approve. | 2026-12-18 |
 | H16 | **The Treasurer's unpaid bills** are a count and total of every unpaid bill with the five owed longest, and **the year** is the fiscal year to date: billed, received against bills (billed less still owed, so the three add up) and still owed. | 2026-12-18 |
 | H17 | **The Head Projectionist's films needing details** are the weeks waiting for a title and the coming advertised film showings with no poster, release year, runtime or rating (not the blurb). **Projectionists needed** looks three weeks ahead, like *Needs a chief*. **Not advertised yet** only counts a showing with a Public night, so members-only screenings aren't listed. | 2026-12-18 |
+| H18 | **The Secretary's attendance and minutes** look at meetings of a type that needs notice (General and Exec) from the last 30 days; **meeting notices** look a week ahead by the nudge email's rule; **active status changes** are counts only, linking to the Secretary dashboard. | 2026-12-18 |
 
 ## How it works
 
@@ -82,3 +83,5 @@ page. Plain members' Home doesn't change.
 - 2026-12-18: **Phase 3 built.** Sections `payers` (*No payer yet*, the weekly email's rule moved into `events.jobs.without_payer` so both share it), `unpaid` (*Unpaid bills*) and `year` (*This fiscal year*, money figures in the tally through `Section.money`) in `events/home.py` and `HOME_SECTIONS` (`data` `0019`), tied to Treasurer by `data` `0020` (H16). First built, the year's received money didn't add up with billed and owed, since some events received more than they were billed; it is now received against bills. Checked: 3,529 tests, the migrations forward and back on SQLite, a copy and MariaDB 10.5, and Home photographed as the Treasurer.
 - 2026-12-18: Phase 3 committed (4440ca61).
 - 2026-12-18: **Phase 4 built.** Sections `film-details` (*Films needing details*), `projectionists` (*Projectionists needed in the next three weeks*), `film-week` (*Film nights this week*) and `unadvertised` (*Not on the films page yet*) in `events/home.py` and `HOME_SECTIONS` (`data` `0021`), tied to Head Projectionist by `data` `0022` (H17). Checked: 3,535 tests, the migrations forward and back on SQLite, a copy and MariaDB 10.5, and Home photographed as the Head Projectionist.
+- 2026-12-18: Phase 4 committed (90da5ab7).
+- 2026-12-18: **Phase 5 built.** Sections `notices` (*Meeting notices to write*), `attendance` (*Attendance to record*), `minutes` (*Minutes to write*) and `membership` (*Active status changes*) in `events/home.py` and `HOME_SECTIONS` (`data` `0023`), tied to Secretary by `data` `0024` (H18). The Secretary dashboard's suggestions moved into `accounts.views.membership_changes`, which the dashboard and Home share. Checked: 3,540 tests, the migrations forward and back on SQLite, a copy and MariaDB 10.5, and Home photographed as the Secretary.

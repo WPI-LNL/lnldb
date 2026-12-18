@@ -72,6 +72,24 @@
                             <div class="lnl-row-tag">{{ event|off_mark }}{{ event.status }}</div>
                         </li>
                     {% endwith %}
+                {% elif s.key == 'notices' or s.key == 'attendance' or s.key == 'minutes' %}
+                    {% with m=row %}
+                        <li class="lnl-row">
+                            <div class="lnl-row-when" title="{{ m.datetime }}">
+                                <span class="lnl-day">{{ m.datetime|date:"D" }}</span>
+                                <span class="lnl-date">{{ m.datetime|date:"M j" }}</span>
+                            </div>
+                            <div class="lnl-row-main">
+                                <a class="lnl-row-title" href="{{ m.get_absolute_url }}">{{ m.meeting_type.name }} meeting</a>
+                                <div class="lnl-row-meta">{{ m.datetime|date:"TIME_FORMAT" }}{% if m.location %} · {{ m.location }}{% endif %}</div>
+                            </div>
+                            <div class="lnl-row-actions">
+                                {% if s.key == 'notices' %}<a class="btn btn-outline-secondary" href="{% url 'meetings:email' m.pk %}">Write notice</a>
+                                {% elif s.key == 'attendance' %}<a class="btn btn-outline-secondary" href="{% url 'meetings:edit' m.pk %}">Take attendance</a>
+                                {% else %}<a class="btn btn-outline-secondary" href="{% url 'meetings:edit' m.pk %}">Add minutes</a>{% endif %}
+                            </div>
+                        </li>
+                    {% endwith %}
                 {% elif s.key == 'film-details' or s.key == 'unadvertised' %}
                     <li class="lnl-row {{ row|projection_class:films }}">
                         <div class="lnl-row-when" title="{{ row.event.datetime_start }}">

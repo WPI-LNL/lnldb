@@ -77,9 +77,18 @@ title and only where a position was found.
 - **Not on the films page yet** (the Head Projectionist's) lists coming film showings with a Public night but
   *Advertise* unticked. A members-only showing has no Public night, so it isn't listed.
 
+- **Meeting notices to write** (the Secretary's) lists meetings in the next week of a type that needs notice
+  (General and Exec) with no notice written or scheduled: the ``nudge-meeting-notices`` email's rule, further ahead.
+  Each has *Write notice*.
+- **Attendance to record** and **Minutes to write** (the Secretary's) list meetings of those types from the last 30
+  days with nobody marked present, or with no open minutes, each with a button to the meeting's edit page.
+- **Active status changes** (the Secretary's) counts the Secretary dashboard's suggestions
+  (``accounts.views.membership_changes``): to activate, waiting on PIT 1, missing a required category, to
+  deactivate, to associate and on Away, each linking to the dashboard where the names are.
+
 ``data/migrations/0018`` tied the President's and Vice President's sections to their positions by exact title, as
-``0016`` did the first two, ``0020`` the Treasurer's and ``0022`` the Head Projectionist's (rolling any of them back
-also removes a row it made and nobody changed).
+``0016`` did the first two, ``0020`` the Treasurer's, ``0022`` the Head Projectionist's and ``0024`` the
+Secretary's (rolling any of them back also removes a row it made and nobody changed).
 
 Models
 ------
