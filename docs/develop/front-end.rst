@@ -70,7 +70,8 @@ Our own styles and scripts
     buttons sized by where they sit (30px, or 24px in a table row, a list row, a card heading or an alert, so
     ``btn-sm`` and ``btn-lg`` change nothing), flat alerts, dense tables with column names in small capitals, and quiet
     panels. Then LNL's navbar colours, the app shell, and small classes Bootstrap 5 no longer has:
-    ``lnl-form-inline``, ``lnl-check``, ``lnl-has-error``, ``lnl-accordion`` and ``lnl-icon-2x`` to ``lnl-icon-7x``.
+    ``lnl-form-inline``, ``lnl-check``, ``lnl-tick-tiles`` (a crispy field's ``wrapper_class``: its tick boxes as tiles
+    to tap on a phone), ``lnl-has-error``, ``lnl-accordion`` and ``lnl-icon-2x`` to ``lnl-icon-7x``.
     It also gives third-party widgets (jQuery UI, the Markdown editor, the calendar) their dark-mode colours.
 
 ``static/css/local_styles.css``, ``static/css/finance.css``, ``static/css/centered.css``

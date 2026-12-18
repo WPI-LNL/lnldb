@@ -27,7 +27,8 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
    * - ``members``
      - Trainings: types, sessions and each person's record.
    * - ``access``
-     - Card access: LNL's levels in WPI's system, their readers, and who holds each, why and until when. See
+     - Card access: LNL's levels in WPI's system and who holds each, why and until when; temp IDs and cards; the
+       lockbox. See
        :doc:`../reference/access`.
    * - ``meetings``
      - Meetings, attendance, minutes, attachments, meeting notices and crew lists.

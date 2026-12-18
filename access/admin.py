@@ -1,9 +1,9 @@
-"""The admin for card access: levels, reasons, temp cards, key rings and their keys are set up here; access and readers
-are mostly kept on their own pages."""
+"""The admin for card access: levels, reasons, temp cards and key rings are set up here; access is mostly kept on its
+own pages."""
 from django.contrib import admin
 from reversion.admin import VersionAdmin
 
-from .models import (Access, AccessLevel, AccessReason, AccessRequest, BoxEvent, Key, KeyRing, Reader, RequestLine,
+from .models import (Access, AccessLevel, AccessReason, AccessRequest, BoxEvent, KeyRing, RequestLine,
                      TempCard, TempCardLog, TempIDRequest, TempIDSettings)
 
 
@@ -15,14 +15,6 @@ class AccessLevelAdmin(VersionAdmin):
 @admin.register(AccessReason)
 class AccessReasonAdmin(VersionAdmin):
     list_display = ('name', 'ends', 'month', 'day', 'order')
-
-
-@admin.register(Reader)
-class ReaderAdmin(VersionAdmin):
-    list_display = ('code', 'name', 'building', 'schedule')
-    list_filter = ('levels', 'building')
-    search_fields = ('code', 'name', 'building')
-    filter_horizontal = ('levels',)
 
 
 @admin.register(Access)
@@ -83,24 +75,20 @@ class TempCardAdmin(VersionAdmin):
     inlines = (TempCardLogInline,)
 
 
-class KeyInline(admin.TabularInline):
-    model = Key
-    extra = 1
-
-
 @admin.register(KeyRing)
 class KeyRingAdmin(VersionAdmin):
-    """Rings and their keys are entered here. Where a ring is changes only through the lockbox on the Keys page, so
-    each move is logged."""
-    list_display = ('label', 'officer', 'sealed', 'seal', 'holder', 'remind_days')
+    """Rings are entered here; their keys and seals are in the wiki. Where a ring is changes only through the lockbox on
+    the Keys page, so each move is logged."""
+    list_display = ('label', 'order', 'owner', 'holder', 'remind_days')
+    list_editable = ('order',)
+    raw_id_fields = ('owner',)
     readonly_fields = ('holder', 'since', 'reminded_on')
-    inlines = (KeyInline,)
 
 
 @admin.register(BoxEvent)
 class BoxEventAdmin(admin.ModelAdmin):
     """The lockbox log, to read only: it can't be edited (A11)."""
-    list_display = ('on', 'kind', 'ring', 'by', 'to', 'seal_there')
+    list_display = ('on', 'kind', 'ring', 'by', 'to')
     list_filter = ('kind', 'ring')
 
     def has_add_permission(self, request):

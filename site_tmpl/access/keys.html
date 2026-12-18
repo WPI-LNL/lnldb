@@ -1,7 +1,7 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
 {% comment %}
-    The key rings in the lockbox (access.views.keys): where each is, its keys and its reminder, with Check out, Check in
+    The key rings in the lockbox (access.views.keys): where each is and its reminder, with Check out, Check in
     and Hand off; then the lockbox log, narrowed by clicking a ring or a person.
 {% endcomment %}
 {% block title %}Keys | Lens and Lights at WPI{% endblock %}
@@ -12,22 +12,18 @@
 {% if rings %}
 <div class="lnl-table-wrap">
 <table class="table align-middle lnl-table lnl-stack-table">
-    <thead><tr><th>Ring</th><th>Where</th><th>Keys</th><th>Reminder</th><th><span class="visually-hidden">Move</span></th></tr></thead>
+    <thead><tr><th>Ring</th><th>Where</th><th>Reminder</th><th><span class="visually-hidden">Move</span></th></tr></thead>
     <tbody>
     {% for ring, missing, may_remind in rings %}
         <tr>
             <td data-col="title">
                 <a href="?ring={{ ring.pk }}#log">{{ ring.label }}</a>
-                <div class="small text-body-secondary">{{ ring.officer|default:"No officer" }}{% if ring.sealed %}, sealed No. {{ ring.seal }}{% endif %}</div>
+                <div class="small text-body-secondary">{{ ring.owner|default:"No owner" }}</div>
             </td>
             <td data-label="Where">
                 {% if ring.holder %}<span class="lnl-tag lnl-tag-info">Out</span> with {{ ring.holder }} since {{ ring.since|when }}
                 {% elif missing %}<span class="lnl-tag lnl-tag-danger">Missing</span> not ticked at the last box check
                 {% else %}<span class="lnl-tag lnl-tag-ok">In the box</span>{% endif %}
-            </td>
-            <td data-label="Keys">
-                {% for key in ring.keys.all %}<div>{{ key.code }}{% if key.issue %} <span class="text-body-secondary">#{{ key.issue }}</span>{% endif %}{% if key.opens %} <span class="small text-body-secondary">{{ key.opens }}</span>{% endif %}</div>
-                {% empty %}<span class="lnl-na">&mdash;</span>{% endfor %}
             </td>
             <td data-label="Reminder">
                 {% if ring.remind_days %}After {{ ring.remind_days }} day{{ ring.remind_days|pluralize }}{% else %}<span class="lnl-na">Never</span>{% endif %}
@@ -66,8 +62,7 @@
                 </td>
                 <td data-label="Box check">
                     {% for gone in entry.missing.all %}<span class="lnl-tag lnl-tag-danger">{{ gone }} missing</span> {% endfor %}
-                    {% if entry.seal_there is False %}<span class="lnl-tag lnl-tag-danger">Seal gone</span>{% elif entry.seal_there %}<span class="lnl-tag lnl-tag-ok">Seal there</span>{% endif %}
-                    {% if not entry.missing.all and entry.seal_there is None %}<span class="text-body-secondary">All there</span>{% endif %}
+                    {% if entry.kind == 'hand-off' %}<span class="lnl-na">&mdash;</span>{% elif not entry.missing.all %}<span class="text-body-secondary">All there</span>{% endif %}
                 </td>
             </tr>
         {% endfor %}

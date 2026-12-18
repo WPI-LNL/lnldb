@@ -1,5 +1,5 @@
 """Card access pages, under ``/db/members/access/``: who holds each level, adding and changing access, the bulk
-requests to the Student Activities Office, temp IDs and cards, the readers each level opens, and the lockbox."""
+requests to the Student Activities Office, temp IDs and cards, and the lockbox."""
 import datetime
 
 from django.contrib import messages
@@ -17,8 +17,8 @@ from data.views import serve_file
 from helpers.revision import set_revision_comment
 
 from . import bulk, lockbox, reminders, tempids
-from .forms import AccessForm, DeclineForm, HandOverForm, MoveForm, ReaderForm, RemindForm, TempIDForm
-from .models import (Access, AccessLevel, AccessRequest, BoxEvent, KeyRing, Reader, RequestLine, TempCard,
+from .forms import AccessForm, DeclineForm, HandOverForm, MoveForm, RemindForm, TempIDForm
+from .models import (Access, AccessLevel, AccessRequest, BoxEvent, KeyRing, RequestLine, TempCard,
                      TempIDRequest, TempIDSettings, suggest_end)
 
 #: How far ahead "Ending soon" looks.
@@ -93,30 +93,6 @@ def access_edit(request, pk):
         return _save(form, request, 'Changed')
     return render(request, 'form_crispy.html', {'form': form, 'msg': str(access),
                                                 'back_url': reverse('access:list')})
-
-
-@login_required
-@permission_required('access.view_reader', raise_exception=True)
-def reader_list(request):
-    """Each level's readers, by building, with Add a reader and Change for those who may change readers."""
-    levels = AccessLevel.objects.prefetch_related('readers')
-    return render(request, 'access/readers.html', {'levels': levels,
-                                                   'unused': Reader.objects.filter(levels__isnull=True)})
-
-
-@login_required
-@permission_required('access.change_reader', raise_exception=True)
-def reader_edit(request, pk=None):
-    """Add a reader, or change one, with the levels that open it."""
-    reader = get_object_or_404(Reader, pk=pk) if pk else None
-    form = ReaderForm(request.POST or None, instance=reader)
-    if request.method == 'POST' and form.is_valid():
-        form.save()
-        messages.success(request, "Reader %s saved." % form.instance)
-        return HttpResponseRedirect(reverse('access:readers'))
-    return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "Change reader %s" % reader if reader else "Add a reader",
-        'back_url': reverse('access:readers')})
 
 
 @login_required
@@ -369,10 +345,10 @@ def temp_card_change(request, pk, change):
 @login_required
 @permission_required('access.use_keyring', raise_exception=True)
 def keys(request):
-    """The key rings: where each is, its keys and its reminder, with Check out, Check in and Hand off; and the lockbox
+    """The key rings: where each is and its reminder, with Check out, Check in and Hand off; and the lockbox
     log, narrowed to one ring with ``?ring=<id>`` or one person with ``?person=<id>``."""
     flagged = lockbox.flagged()
-    rings = KeyRing.objects.select_related('officer', 'holder').prefetch_related('keys')
+    rings = KeyRing.objects.select_related('owner', 'holder')
     log = BoxEvent.objects.select_related('ring', 'by', 'to').prefetch_related('missing')
     ring_id, person_id = request.GET.get('ring', ''), request.GET.get('person', '')
     if ring_id.isdigit():
@@ -397,13 +373,12 @@ def key_move(request, pk, kind):
     if request.method == 'POST' and form.is_valid():
         data = form.cleaned_data
         try:
-            event = lockbox.move(ring, kind, request.user, data['in_box'], to=data.get('to'),
-                                 seal_there=data.get('seal_there'))
+            event = lockbox.move(ring, kind, request.user, data.get('in_box', []), to=data.get('to'))
         except ValueError as error:
             messages.error(request, str(error))
         else:
             messages.success(request, "Key ring %s %s." % (ring, event.get_kind_display().lower()))
-            if event.missing.exists() or event.seal_there is False:
+            if event.missing.exists():
                 messages.warning(request, "Exec have been told what wasn't in the box.")
             return HttpResponseRedirect(back)
     return render(request, 'form_crispy.html', {
@@ -413,8 +388,8 @@ def key_move(request, pk, kind):
 
 @login_required
 def key_remind(request, pk):
-    """Set how long a ring may be out before whoever has it is reminded: its officer's choice (A16)."""
-    ring = get_object_or_404(KeyRing.objects.select_related('officer'), pk=pk)
+    """Set how long a ring may be out before whoever has it is reminded: its owner's choice (A16)."""
+    ring = get_object_or_404(KeyRing, pk=pk)
     if not lockbox.may_set_reminder(request.user, ring):
         raise PermissionDenied
     form = RemindForm(request.POST or None, instance=ring)

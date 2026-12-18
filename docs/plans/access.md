@@ -11,7 +11,7 @@ lockbox are signed out on paper.
 
 The site should:
 
-- keep who is on each access level, why, and until when, and the card readers each level opens
+- keep who is on each access level, why, and until when (what each level opens is in the wiki)
 - write the SAO's bulk request form for the changes waiting to go in, and track them until they are done
 - take temp ID requests from crew chiefs, have exec approve them and the advisor put them in, and remind a chief who
   will need one
@@ -22,7 +22,7 @@ The site should:
 
 | # | Decision | Date |
 |---|---|---|
-| A1 | **Nothing real is seeded.** Levels, readers, reasons, rings, keys and cards are entered in the admin (readers on the Readers page). No migration or fixture holds them; the development data gets invented ones. | 2026-12-18 |
+| A1 | **Nothing real is seeded.** Levels, reasons, rings and cards are entered in the admin. No migration or fixture holds them; the development data gets invented ones. | 2026-12-18 |
 | A2 | **A new app, `access`,** with a tab under Members and a page for each part: Card access, Temp IDs, Keys. | 2026-12-18 |
 | A3 | **The control card level is not tracked.** The report lists a fourth level (configuration and special cards); it is left out. | 2026-12-18 |
 | A4 | **End dates.** A student's access ends May 31 of their graduation year (their class year), which is also what "no expiration" in the policy means for students, since the SAO requires an end date for them. The advisor's is blank and never ends. Alumni lose their badge at graduation, so they hold no access. Each **reason** (Current Exec, Interim, Facilities Liaison, Advisor, Former Exec, Passed Practical Projectionist, Repeater Manager, Appointed Position, entered in the admin) says how its end date is suggested: graduation, a fixed day the next year (for Current Exec, the last day of February), none, or typed in. The suggestion can always be changed. | 2026-12-18 |
@@ -31,22 +31,20 @@ The site should:
 | A7 | **Temp ID dates are suggested wide and never limited**: from a week before the first occurrence of the events it is for (for setup, and the advisor puts requests in twice a week) to two days after the last, which the chief can change. A person reviews every request, so there is no limit, and extending one again and again is fine. A request can cover several events. | 2026-12-18 |
 | A8 | **New or extension is the site's call**: a request for someone whose temp ID is already active, or already asked for, and ends before the new end date is an extension of it; anything else is new. | 2026-12-18 |
 | A9 | **A physical card is a choice on the request**, for alumni without a working badge or access that didn't go through in time. Once approved, the approver hands a card over from where they are stored and records which. | 2026-12-18 |
-| A10 | **Keys are rows on a ring**: key code, key issue number and what it opens. A sealed ring's seal serial number is on the ring, not the keys, and checking a sealed ring in ticks that the seal is there. | 2026-12-18 |
-| A13 | **A ring missing from the box is told to exec**, not only to its officer. | 2026-12-18 |
+| A10 | **What is on a ring stays in the wiki.** First built as keys on each ring (code, issue number, what it opens) and a sealed ring's seal number, ticked at check-in; removed after review (maintainer and Ben, 2026-12-18), along with card readers, since the wiki already keeps them and nothing in the site needs them. A ring is a label and its officer. | 2026-12-18 |
+| A13 | **A ring missing from the box is told to exec**, not only to its owner. | 2026-12-18 |
 | A14 | **Any Active member or alumnus may ask for a temp ID; only crew chiefs are reminded to.** An alumnus has no working badge, so theirs is always a physical card. | 2026-12-18 |
 | A15 | **Current Executive Board and Office Group are added together**: adding someone to Current Executive Board adds Office Group in the same step, each with its own end date (the last day of February next year, and graduation). | 2026-12-18 |
-| A16 | **Reminders for things not brought back are set, not written in code.** Each ring has *remind after N days* (blank for never), set by its officer, since each has their own preference: the holder is reminded after that many days out, and again every that many days until it's back. A ring out with its own officer is never reminded about, since officers often carry their own ring, and they aren't told when they take it themselves. Physical cards share one setting in the settings row: days after the request's end date. | 2026-12-18 |
+| A16 | **Reminders for things not brought back are set, not written in code.** Each ring has *remind after N days* (blank for never), set by its owner, since each has their own preference: the owner is told who has it after that many days out, and again every that many days until it's back (changed after review from reminding the holder, maintainer 2026-12-18). Nothing is sent while the owner has it, since owners often carry their own ring, and they aren't told when they take it themselves. Physical cards share one setting in the settings row: days after the request's end date. | 2026-12-18 |
 | A17 | **Built in Phase 1:** a level *also adds* another, set in the admin (`AccessLevel.also_adds` and `also_reason`), rather than the code knowing which level is Current Executive Board. *Ended* is shown, not stored: access past its end date, listed with access taken away early (which is only for leaving a position early or misusing access, maintainer 2026-12-18). A blank end date is worked out on save, so there's no script on the form. Officers get seeing, adding and changing access and readers; levels and reasons stay in the admin. Someone held for two reasons is one row with both, ending at the later date. | 2026-12-18 |
-| A11 | **The lockbox has no approval step.** Any Active member can take a ring; they ask exec first, often in person, so the site tells the ring's officer instead of asking them. Each check out, check in and hand-off ticks the rings in the box. Everything goes in a log that can't be edited. | 2026-12-18 |
+| A11 | **The lockbox has no approval step.** Any Active member, officer or alum can take a ring, and a ring is only handed to one of them (alumni added after review, maintainer 2026-12-18); they ask exec first, often in person, so the site tells the ring's owner instead of asking them. Each check out and check in ticks the rings in the box; a hand-off doesn't, since it happens in an event space or outside, away from the box. Everything goes in a log that can't be edited. | 2026-12-18 |
 | A12 | **Dillan's spreadsheet is typed back in by hand**, not imported. | 2026-12-18 |
 
 ## How it works
 
 ### Card access
 
-- **Level** (`AccessLevel`): its name as WPI's system shows it, and the readers it opens.
-- **Reader** (`Reader`): its code, building and schedule, and its levels. Typed in on the Readers page, ticking the levels
-  that open it.
+- **Level** (`AccessLevel`): its name as WPI's system shows it. What it opens (the card readers) is in the wiki (A10).
 - **Reason** (`AccessReason`): why someone holds a level, and how its end date is suggested (A4).
 - **Access** (`Access`): one person, one level, a reason, an end date (blank only where the reason allows) and a status:
   - *to request*, *requested*, *active*
@@ -93,14 +91,13 @@ logged.
 
 ### Keys
 
-- **Ring** (`KeyRing`): a label, the officer position it belongs to, whether it is sealed and its seal's serial number, and its keys (`Key`: key code,
-  issue number, what it opens).
+- **Ring** (`KeyRing`): a label, its owner (a person) and its order, set in the admin. Its keys and seal are in the
+  wiki (A10).
 - **Box log** (`BoxEvent`): check out, check in, or hand off one ring, who, to whom and when, with the rings ticked as
-  in the box at that moment, and for a sealed ring checked in, that its seal is there. A ring that should be in the box and wasn't ticked is flagged on the page, and exec is told (`events.tell.tell_exec`).
-- The holder of the ring's position is told when it is checked out or handed off, by email or Slack as they prefer
-  (`events.tell`).
-- The page shows each ring, where it is now (in the box, or with whom), and its keys; the log is filtered by ring and
-  person.
+  in the box at that moment for a check out or in. A ring that should be in the box and wasn't ticked is flagged on the
+  page, and exec is told (`events.tell.tell_exec`).
+- The owner is told when their ring is checked out or handed off, by email or Slack as they prefer (`events.tell`).
+- The page shows each ring and where it is now (in the box, or with whom); the log is filtered by ring and person.
 
 ## Phases
 
@@ -135,3 +132,7 @@ Nothing.
 - 2026-12-18: Phase 6 reviewed and committed (378f9fec).
 - 2026-12-18: **After review, readers are typed in** (maintainer): WPI's card access report has no fixed format, so the upload (`access/readers.py`) is gone; *Add a reader* and *Change* on the Readers page take its code, where it is, building, schedule and the levels that open it, ticked. Same permission as before, `access.change_reader`.
 - 2026-12-18: **After review, temp cards changed** (maintainer): each card has its 5-digit card number (`TempCard.number`, `0011`), shown only to officers, on the Temp cards page and in the Lost and Found messages, not on a request's page; cards are now added in the admin like key rings, replacing the box on the Temp cards page, and the admin can't change where a card is, so every change is logged.
+- 2026-12-18: After-review changes committed (6b105e7f).
+- 2026-12-18: **Readers, keys and seals removed** (maintainer and Ben): they stay in the wiki (A10). `Reader`, `Key`, `KeyRing.sealed` and `seal`, and `BoxEvent.seal_there` are dropped (`0012`), with the Readers page, the Keys column, the seal tick at check-in and the officers' reader and key permissions in `fixtures/groups.json`. Migrations `0002` and `0010` still make those permissions on a new database, since committed migrations aren't edited; they open nothing.
+- 2026-12-18: **Rings changed after review** (maintainer): a ring belongs to a person (`KeyRing.owner`, copied from whoever held the officer position it had) rather than a position, and has an order set in the admin, used everywhere rings are listed; a hand-off asks only who to, with no box check, and doesn't clear a *Missing* flag; the reminder goes to the owner, naming who has the ring, not to the holder. In `0012` with the removals, the owner copied in `0013` and the position dropped in `0014`, kept apart so MySQL can undo each.
+- 2026-12-18: **Lockbox users and the box check on a phone** (maintainer): Alumni may use the lockbox too (`0015`, and `fixtures/groups.json`), and a hand-off only goes to an Active member, officer or alum (`lockbox.GROUPS`, checked in `lockbox.move` and on the form). The rings to tick are tiles big enough to tap (`lnl-tick-tiles`, a new shared class in `lnl-theme.css`).

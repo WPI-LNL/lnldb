@@ -1,5 +1,5 @@
-"""Card access: end date suggestions, the pages and who may use them, adding a level that adds another, and loading
-the card access report. Every name, ID and reader here is invented."""
+"""Card access: end date suggestions, the pages and who may use them, adding a level that adds another, bulk requests,
+temp IDs and cards, and the lockbox. Every name, ID and ring here is invented."""
 import datetime
 import io
 
@@ -13,7 +13,7 @@ from data.tests.util import ViewTestCase
 from events.tests.generators import Event2019Factory, LeadFactory, UserFactory
 
 from . import bulk, lockbox, reminders, tempids
-from .models import (Access, AccessLevel, AccessReason, AccessRequest, BoxEvent, Key, KeyRing, Reader, RequestLine,
+from .models import (Access, AccessLevel, AccessReason, AccessRequest, BoxEvent, KeyRing, RequestLine,
                      TempCard, TempIDRequest, TempIDSettings, suggest_end)
 
 TODAY = datetime.date(2030, 3, 10)
@@ -183,28 +183,6 @@ class AccessPageTests(ViewTestCase):
         import_module('access.migrations.0002_officers_access_permissions').grant_to_officers(apps, None)
         held = set(officer.permissions.filter(content_type__app_label='access').values_list('codename', flat=True))
         self.assertEqual(held, {'view_access', 'add_access', 'change_access', 'view_reader', 'change_reader'})
-
-
-class ReaderTests(ViewTestCase):
-    def setUp(self):
-        super().setUp()
-        self.office = AccessLevel.objects.create(name='Student Org - Example - Office', short_name='Office Group')
-        self.board = AccessLevel.objects.create(name='Student Org - Example - Board', short_name='Exec')
-
-    def test_adding_and_changing_a_reader_with_its_levels(self):
-        self.user.user_permissions.add(Permission.objects.get(codename='view_reader'))
-        self.assertOk(self.client.get(reverse('access:readers')))
-        self.assertOk(self.client.get(reverse('access:reader-new')), 403)
-        self.user.user_permissions.add(Permission.objects.get(codename='change_reader'))
-        self.client.post(reverse('access:reader-new'), {
-            'code': 'EH-1-2-01-R-1', 'name': 'Stage Door', 'building': 'Example Hall', 'schedule': 'Mostly Always',
-            'levels': [self.board.pk, self.office.pk]})
-        reader = Reader.objects.get(code='EH-1-2-01-R-1')
-        self.assertEqual(set(reader.levels.all()), {self.board, self.office})
-        self.assertContains(self.client.get(reverse('access:readers')), 'Stage Door')
-        self.client.post(reverse('access:reader-edit', args=[reader.pk]), {
-            'code': 'EH-1-2-01-R-1', 'name': 'Stage Door', 'building': 'Example Hall', 'levels': [self.office.pk]})
-        self.assertEqual(set(reader.levels.all()), {self.office})
 
 
 class BulkRequestTests(ViewTestCase):
@@ -679,11 +657,8 @@ class LockboxTests(ViewTestCase):
 
     def setUp(self):
         super().setUp()
-        from accounts.models import Officer
         self.officer = UserFactory.create(is_superuser=False, email='officer@example.com')
-        self.position = Officer.objects.create(title='Example Officer', user=self.officer)
-        self.ring = KeyRing.objects.create(label='Ring A', officer=self.position, sealed=True, seal='S-100')
-        Key.objects.create(ring=self.ring, code='K1', issue='2', opens='Example closet')
+        self.ring = KeyRing.objects.create(label='Ring A', owner=self.officer)
         self.other = KeyRing.objects.create(label='Ring B')
         self.third = KeyRing.objects.create(label='Ring C')
         self.use = Permission.objects.get(codename='use_keyring')
@@ -693,7 +668,7 @@ class LockboxTests(ViewTestCase):
         with self.captureOnCommitCallbacks(execute=True):
             return self.client.post(reverse('access:key-move', args=[(ring or self.ring).pk, kind]), data)
 
-    def test_checking_out_logs_the_box_and_tells_the_officer_and_exec(self):
+    def test_checking_out_logs_the_box_and_tells_the_owner_and_exec(self):
         self.move('out', in_box=[self.other.pk])
         self.ring.refresh_from_db()
         self.assertEqual((self.ring.holder, self.ring.since), (self.user, datetime.date.today()))
@@ -705,29 +680,35 @@ class LockboxTests(ViewTestCase):
                          [(self.ring, False), (self.other, False), (self.third, True)])
         self.assertContains(page, 'Missing')
 
-    def test_the_officer_is_not_told_when_they_take_it_and_a_full_box_tells_no_one(self):
+    def test_the_owner_is_not_told_when_they_take_it_and_a_full_box_tells_no_one(self):
         self.officer.user_permissions.add(self.use)
         self.client.force_login(self.officer)
         self.move('out', in_box=[self.other.pk, self.third.pk])
         self.assertEqual(mail.outbox, [])
 
-    def test_handing_off_and_a_missing_seal(self):
-        self.move('out', in_box=[self.other.pk, self.third.pk])
+    def test_handing_off_checks_no_box_and_checking_in(self):
+        self.move('out', in_box=[self.other.pk])
+        outsider = UserFactory.create(is_superuser=False)
+        page = self.move('hand-off', to=outsider.pk)
+        self.assertContains(page, 'Only an Active member, officer or alum can be handed a ring.')
+        with self.assertRaises(ValueError):
+            lockbox.move(self.ring, BoxEvent.HAND_OFF, self.user, [], to=outsider)
         someone = UserFactory.create(is_superuser=False)
+        Group.objects.get_or_create(name='Alumni')[0].user_set.add(someone)
         mail.outbox.clear()
-        self.move('hand-off', to=someone.pk, in_box=[self.other.pk, self.third.pk])
+        self.assertNotContains(self.client.get(reverse('access:key-move', args=[self.ring.pk, 'hand-off'])),
+                               'Rings in the box')
+        self.move('hand-off', to=someone.pk)
         self.ring.refresh_from_db()
         self.assertEqual(self.ring.holder, someone)
         self.assertEqual([m.to for m in mail.outbox], [['officer@example.com']])
+        self.assertFalse(BoxEvent.objects.first().missing.exists())
+        self.assertEqual(lockbox.flagged(), {self.third})
         mail.outbox.clear()
-        page = self.client.get(reverse('access:key-move', args=[self.ring.pk, 'in']))
-        self.assertContains(page, 'The seal (No. S-100) is there')
         self.move('in', in_box=[self.other.pk, self.third.pk])
         self.ring.refresh_from_db()
         self.assertIsNone(self.ring.holder)
-        self.assertIs(BoxEvent.objects.first().seal_there, False)
-        self.assertEqual([m.to for m in mail.outbox], [['gr-lnl-vp-db@wpi.edu']])
-        self.assertIn('seal', mail.outbox[0].body)
+        self.assertEqual(mail.outbox, [])
 
     def test_a_ring_must_be_where_the_move_needs_it(self):
         self.move('in')
@@ -757,7 +738,7 @@ class LockboxTests(ViewTestCase):
         self.assertOk(self.client.get(reverse('access:keys')), 403)
         self.assertOk(self.client.get(reverse('access:key-move', args=[self.ring.pk, 'out'])), 403)
 
-    def test_holders_are_reminded_but_never_the_rings_officer(self):
+    def test_the_owner_is_reminded_who_has_it_but_not_when_they_do(self):
         from unittest import mock
         from access.jobs import remind_key_rings
         KeyRing.objects.filter(pk=self.ring.pk).update(holder=self.user, since=datetime.date(2030, 4, 1),
@@ -771,19 +752,31 @@ class LockboxTests(ViewTestCase):
         self.assertEqual(run(datetime.date(2030, 4, 4)), '1 reminder sent.')
         self.assertEqual(run(datetime.date(2030, 4, 5)), '')
         self.assertEqual(run(datetime.date(2030, 4, 7)), '1 reminder sent.')
-        self.assertEqual([m.to for m in mail.outbox], [['abc@foo.com']] * 2)
+        self.assertEqual([m.to for m in mail.outbox], [['officer@example.com']] * 2)
+        self.assertIn(str(self.user), mail.outbox[0].body)
         KeyRing.objects.filter(pk=self.ring.pk).update(holder=self.officer)
         self.assertEqual(run(datetime.date(2030, 5, 1)), '')
-        KeyRing.objects.filter(pk=self.ring.pk).update(holder=self.user, remind_days=None)
+        KeyRing.objects.filter(pk=self.ring.pk).update(holder=self.user, owner=None)
+        self.assertEqual(run(datetime.date(2030, 5, 1)), '')
+        KeyRing.objects.filter(pk=self.ring.pk).update(owner=self.officer, remind_days=None)
         self.assertEqual(run(datetime.date(2030, 5, 1)), '')
 
-    def test_active_and_officers_get_the_lockbox_permissions(self):
+    def test_active_officers_and_alumni_get_the_lockbox_permissions(self):
         active, _ = Group.objects.get_or_create(name='Active')
         officer, _ = Group.objects.get_or_create(name='Officer')
         from importlib import import_module
         from django.apps import apps
         import_module('access.migrations.0010_key_ring_permissions').grant(apps, None)
         self.assertEqual(list(active.permissions.values_list('codename', flat=True)), ['use_keyring'])
-        self.assertTrue({'use_keyring', 'change_keyring', 'add_key'} <= set(
+        alumni, _ = Group.objects.get_or_create(name='Alumni')
+        import_module('access.migrations.0015_alumni_use_key_rings').grant_to_alumni(apps, None)
+        self.assertEqual(list(alumni.permissions.values_list('codename', flat=True)), ['use_keyring'])
+        self.assertTrue({'use_keyring', 'change_keyring'} <= set(
             officer.permissions.values_list('codename', flat=True)))
 
+    def test_rings_are_listed_in_their_set_order(self):
+        KeyRing.objects.filter(pk=self.third.pk).update(order=1)
+        page = self.client.get(reverse('access:keys'))
+        self.assertEqual([ring for ring, _, _ in page.context['rings']], [self.third, self.ring, self.other])
+        form = self.client.get(reverse('access:key-move', args=[self.ring.pk, 'out'])).context['form']
+        self.assertEqual(list(form.fields['in_box'].queryset), [self.third, self.other])

@@ -1,29 +1,26 @@
 Access
 ======
 
-Card access: LNL's access levels in WPI's card access system, the card readers each opens, and who holds each level,
-why and until when; the bulk request form, temp IDs and physical temp cards; and the key rings in the lockbox. It
-replaces the spreadsheets an officer kept by hand and the paper lockbox sign-out. The plan is ``docs/plans/access.md``.
+Card access: LNL's access levels in WPI's card access system and who holds each level, why and until when; the bulk
+request form, temp IDs and physical temp cards; and the key rings in the lockbox. It replaces the spreadsheets an
+officer kept by hand and the paper lockbox sign-out. What each level opens (the card readers) and what is on each ring
+(its keys and seal) are kept in the wiki, not here. The plan is ``docs/plans/access.md``.
 
 The pages are under People, *Access* (``/db/members/access/``).
 
 Nothing is seeded
 -----------------
 
-Levels and reasons are entered in the admin, under *Access*, and readers on the Readers page. No migration or fixture holds any of them, so no WPI detail is in the repository.
+Levels, reasons, temp cards and key rings are entered in the admin, under *Access*. No migration or fixture holds any
+of them, so no WPI detail is in the repository.
 
-Levels and readers
-------------------
+Levels
+------
 
 An **access level** (``AccessLevel``) has its name exactly as WPI's system and reports show it, a short name for pages,
 and an order. A level can **also add** another: adding someone to it adds them to that level too, in the same step,
 with the reason given there (``also_adds``, ``also_reason``). Current Executive Board is set to also add Office Group
 with the reason Former Exec, since the two are added together and differ only in their end dates.
-
-A **reader** (``Reader``) has its code, where it is, its building, its schedule and the levels that open it. WPI's
-card access report has no fixed format, so readers are typed in: *Add a reader* and *Change* on the Readers page, with
-a tick box for each level. A reader no level opens is listed at the bottom of the page, to give a level or delete in
-the admin.
 
 Who holds what
 --------------
@@ -123,24 +120,24 @@ is seen by its person, its asker and those who approve or put in.
 Keys and the lockbox
 --------------------
 
-A **key ring** (``KeyRing``) has a label, the officer position it belongs to, whether it is sealed and its seal's serial
-number, and its keys (``Key``: key code, issue number and what it opens). Rings and keys are entered in the admin, by
-officers. A ring with nobody holding it is in the box. The admin shows who has it but can't change that, so every move
-is logged.
+A **key ring** (``KeyRing``) has a label, its **owner** (a person) and an **order**; its keys and seal are in the wiki.
+Rings are entered in the admin, by officers, and listed lowest order first everywhere: on the Keys page and in the rings
+to tick. A ring with nobody holding it is in the box. The admin shows who has it but can't change that, so every move is
+logged.
 
-The **Keys** page lists each ring, where it is and its keys. Any Active member can take a ring (they ask exec first,
-often in person): *Check out*, *Check in* and *Hand off* each ask them to tick the other rings they can see in the box,
-and for a sealed ring checked in, that its seal is there (``lockbox.move``). Each move is a ``BoxEvent`` in the
-**lockbox log**, which nobody can edit, not even in the admin; click a ring or a person to narrow it. A ring that should
-have been in the box and wasn't ticked is marked *Missing* on the page until it is ticked again, and exec are told by
-email, as they are of a seal that wasn't there. The ring's officer (``Officer.acting``, so an interim officer in their
-place) is told when it is checked out or handed off, by email or Slack as they prefer, unless they did it or took it
-themselves.
+The **Keys** page lists each ring and where it is. Any Active member, officer or alum can take a ring (they ask exec
+first, often in person). *Check out* and *Check in* ask them to tick the other rings they can see in the box, shown as
+tiles to tap on a phone; *Hand off* asks only who to, since hand-offs happen in an event space or outside, away from the
+box, and a ring can only be handed to an Active member, officer or alum (``lockbox.move``, ``lockbox.GROUPS``). Each move is a
+``BoxEvent`` in the **lockbox log**, which nobody can edit, not even in the admin; click a ring or a person to narrow
+it. A ring that should have been in the box and wasn't ticked is marked *Missing* on the page until a later check out or
+check in ticks it, and exec are told by email. The owner is told when their ring is checked out or handed off, by email
+or Slack as they prefer, unless they did it or took it themselves.
 
-Each ring's officer sets **Remind after (days)** with *Change* on the page (anyone who can change rings can too). The
-``remind-key-rings`` job (``access/jobs.py``, daily) emails whoever has the ring once it has been out of the box that
-many days, and again every that many days until it is checked in. A hand-off doesn't restart the count, so a ring passed
-around still comes back. Nobody is reminded about a ring their own position owns. Blank means never.
+The owner sets **Remind after (days)** with *Change* on the page (anyone who can change rings can too). The
+``remind-key-rings`` job (``access/jobs.py``, daily) tells the owner who has their ring once it has been out of the box
+that many days, and again every that many days until it is checked in, so they can get it back. A hand-off doesn't
+restart the count. Nothing is sent while the owner has it, for a ring with no owner, or when it is blank.
 
 Who can do what
 ---------------
@@ -169,14 +166,11 @@ Who can do what
    * - ``access.use_keyring``
      - The Keys page: check rings out and in and hand them off
    * - ``access.change_keyring``
-     - Change rings and their keys in the admin, and set any ring's reminder
-   * - ``access.view_reader``
-     - The Readers page
-   * - ``access.change_reader``
-     - Add and change readers
+     - Change rings in the admin, and set any ring's reminder
 
-The Officer group holds them all, and also adds rings and keys in the admin (migrations ``0002``, ``0005``, ``0008`` and
-``0010``, and ``fixtures/groups.json``). The Active group holds ``access.use_keyring`` (``0010``). Asking for a temp ID
+The Officer group holds them all, and also adds rings in the admin (migrations ``0002``, ``0005``, ``0008`` and
+``0010``, and ``fixtures/groups.json``). The Active and Alumni groups hold ``access.use_keyring`` (``0010`` and
+``0015``). Asking for a temp ID
 needs no permission, only being in the Active, Officer or Alumni group. Handing a card over needs
 ``access.approve_tempidrequest``. Levels and reasons are changed only
 in the admin, by superusers.

@@ -4,7 +4,7 @@ import datetime
 from ajax_select.fields import AutoCompleteSelectField
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Layout, Submit
+from crispy_forms.layout import Field, Layout, Submit
 from django import forms
 from django.utils import timezone
 
@@ -12,8 +12,8 @@ from events.crew import chiefs_of
 from events.models import BaseEvent
 from helpers.widgets import NativeDateInput
 
-from .lockbox import VERBS, expected_in_box
-from .models import Access, AccessReason, BoxEvent, KeyRing, Reader, TempCard, TempIDRequest, suggest_end
+from .lockbox import VERBS, expected_in_box, may_hold
+from .models import Access, AccessReason, BoxEvent, KeyRing, TempCard, TempIDRequest, suggest_end
 from .tempids import suggest
 
 
@@ -46,20 +46,6 @@ class AccessForm(forms.ModelForm):
                 self.add_error('ends', "Type an end date: these reasons can't suggest one%s." % (
                     '' if person.class_year else ", and %s has no class year" % person))
         return data
-
-
-class ReaderForm(forms.ModelForm):
-    """A card reader and the levels that open it, typed in from what WPI's system shows."""
-    class Meta:
-        model = Reader
-        fields = ('code', 'name', 'building', 'schedule', 'levels')
-        widgets = {'levels': forms.CheckboxSelectMultiple}
-        help_texts = {'levels': "Tick each level that opens it. Levels are added in the admin."}
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.helper = FormHelper()
-        self.helper.layout = Layout(*self.fields, FormActions(Submit('save', 'Save')))
 
 
 class TempIDForm(forms.ModelForm):
@@ -127,10 +113,9 @@ class HandOverForm(forms.Form):
 
 
 class MoveForm(forms.Form):
-    """Checking a key ring out, in or handing it off: who to, for a hand-off; the seal, for a sealed ring checked in;
-    and the other rings in the box, which start unticked so each is looked for."""
+    """Checking a key ring out or in, with the other rings in the box, which start unticked so each is looked for; or
+    handing it off, to whom."""
     to = AutoCompleteSelectField('Users', label="Hand it to")
-    seal_there = forms.BooleanField(required=False)
     in_box = forms.ModelMultipleChoiceField(
         KeyRing.objects.none(), required=False, widget=forms.CheckboxSelectMultiple, label="Rings in the box",
         help_text="Tick each ring you can see in the box. Exec are told of any that aren't.")
@@ -138,18 +123,23 @@ class MoveForm(forms.Form):
     def __init__(self, ring, kind, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['in_box'].queryset = expected_in_box(ring)
-        if kind != BoxEvent.HAND_OFF:
-            del self.fields['to']
-        if kind == BoxEvent.IN and ring.sealed:
-            self.fields['seal_there'].label = "The seal (No. %s) is there" % ring.seal
+        if kind == BoxEvent.HAND_OFF:
+            del self.fields['in_box']  # A hand-off happens away from the box.
         else:
-            del self.fields['seal_there']
+            del self.fields['to']
         self.helper = FormHelper()
-        self.helper.layout = Layout(*self.fields, FormActions(Submit('save', VERBS[kind])))
+        self.helper.layout = Layout(*(Field(name, wrapper_class='lnl-tick-tiles') if name == 'in_box' else name
+                                      for name in self.fields), FormActions(Submit('save', VERBS[kind])))
+
+    def clean_to(self):
+        to = self.cleaned_data['to']
+        if not may_hold(to):
+            raise forms.ValidationError("Only an Active member, officer or alum can be handed a ring.")
+        return to
 
 
 class RemindForm(forms.ModelForm):
-    """How long a key ring may be out before whoever has it is reminded, set by its officer."""
+    """How long a key ring may be out before its owner is reminded who has it, set by the owner."""
     class Meta:
         model = KeyRing
         fields = ('remind_days',)

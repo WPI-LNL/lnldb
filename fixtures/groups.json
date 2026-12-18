@@ -21,16 +21,6 @@
         "access"
       ],
       [
-        "change_reader",
-        "access",
-        "reader"
-      ],
-      [
-        "view_reader",
-        "access",
-        "reader"
-      ],
-      [
         "approve_tempidrequest",
         "access",
         "tempidrequest"
@@ -74,26 +64,6 @@
         "change_keyring",
         "access",
         "keyring"
-      ],
-      [
-        "view_key",
-        "access",
-        "key"
-      ],
-      [
-        "add_key",
-        "access",
-        "key"
-      ],
-      [
-        "change_key",
-        "access",
-        "key"
-      ],
-      [
-        "delete_key",
-        "access",
-        "key"
       ],
       [
         "add_user",
@@ -852,6 +822,11 @@
   "fields": {
     "name": "Alumni",
     "permissions": [
+      [
+        "use_keyring",
+        "access",
+        "keyring"
+      ],
       [
         "retrieve_user_password",
         "devices",

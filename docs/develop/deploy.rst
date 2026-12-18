@@ -159,8 +159,8 @@ job that fails is marked there, the others still run, and cron mails the output 
      - Every day at 10 AM
      - ``access/jobs.py``
    * - ``remind-key-rings``
-     - Emails whoever has a key ring once it has been out its ring's set number of days, and again every that many days
-       until it's checked in; never the ring's own officer
+     - Tells a key ring's owner who has it once it has been out the ring's set number of days, and again every that
+       many days until it's checked in; not while the owner has it
      - Every day at 10 AM
      - ``access/jobs.py``
 

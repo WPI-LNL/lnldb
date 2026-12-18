@@ -229,7 +229,7 @@ AREAS = [
                 # it is listed to everyone who sees this tab.
                 Link('Authorized for CPD', 'members:authorization', None, group='b'),
             ], actions=[Link('Record training', 'members:training:entry', 'members.add_training', icon='plus-lg')]),
-        # Card access (docs/plans/access.md): who holds each of LNL's levels in WPI's system, and its readers.
+        # Card access (docs/plans/access.md): who holds each of LNL's levels in WPI's system.
         Tab('Access', paths=('/db/members/access/',), names=('access:*',), views=[
             # Current, ending soon and removed are a Show switch on the Card access page itself.
             Link('Card access', 'access:list', 'access.view_access'),
@@ -237,11 +237,10 @@ AREAS = [
             Link('Temp IDs', 'access:temp-ids', _sees_temp_ids, names=('access:temp-id*',)),
             # The physical temp cards LNL keeps, and who has each.
             Link('Temp cards', 'access:temp-cards', 'access.view_tempcard', names=('access:temp-card-*',)),
-            # The lockbox: any Active member takes a ring and brings it back (access/lockbox.py).
+            # The lockbox: Active members, officers and alumni take rings and bring them back (access/lockbox.py).
             Link('Keys', 'access:keys', 'access.use_keyring', names=('access:key-*',)),
             # Making the SAO's bulk request file, and marking what came of it; the file holds WPI IDs.
             Link('Requests', 'access:requests', 'access.change_access', names=('access:request', 'access:request-file')),
-            Link('Readers', 'access:readers', 'access.view_reader', names=('access:reader-*',)),
         ], actions=[Link('Add access', 'access:new', 'access.add_access', icon='plus-lg'),
                     Link('Ask for a temp ID', 'access:temp-id-new', _asks_temp_ids, icon='person-badge')]),
         Tab('MDC', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw', 'accounts:mdc_xpr_raw', 'accounts:mdc_radios')),

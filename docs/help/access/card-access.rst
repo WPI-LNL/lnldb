@@ -3,8 +3,8 @@ Manage Card Access
 ==================
 
 LNL has three access levels in WPI's card access system: Current Executive Board, Event Card (Loaner) and Office
-Group. The LNLDB keeps who is on each, why and until when, and the card readers each level opens. Changes still go to
-WPI through the Student Activities Office; the LNLDB tracks where each one stands.
+Group. The LNLDB keeps who is on each, why and until when. What each level opens, and the keys on each ring, are in the
+wiki. Changes still go to WPI through the Student Activities Office; the LNLDB tracks where each one stands.
 
 Find it under **People**, **Access**.
 
@@ -74,12 +74,14 @@ Key rings in the lockbox
 
 Ask exec before you take a ring. Then go to **People**, **Access**, **Keys** and click **Check out** on the ring. The
 page asks you to tick every other ring you can see in the box: tick only the ones that are really there, since exec are
-told about any that aren't. Do the same when you bring it back (**Check in**), and for a sealed ring, tick that the
-seal is still there. If you give the ring to someone else, click **Hand off** and pick them.
+told about any that aren't. Do the same when you bring it back (**Check in**). If you give the ring to someone else,
+click **Hand off** and pick them; there's nothing to tick, since you're not at the box. Active members, officers and
+alumni can take a ring, and a ring can only be handed to one of them.
 
-The ring's officer is told when it goes out. If a ring has a reminder set, whoever has it is emailed after that many
-days. Officers set their own ring's reminder with **Change** in the Reminder column, and add rings and keys in the
-admin. The log at the bottom shows every move; click a ring or a name to see only theirs.
+The ring's owner is told when it goes out. If the owner has set a reminder, they're emailed who has it after that many
+days. Owners set their ring's reminder with **Change** in the Reminder column. Officers add rings, choose each ring's
+owner and set the order they're listed in, in the admin. The log at the bottom shows every move; click a ring or a name
+to see only theirs.
 
 Take access away early
 ----------------------
@@ -96,10 +98,3 @@ Access ending soon
 
 On **Card access**, **Show**, **Ending soon** lists access that ends in the next two months. After an election, check
 it for who to renew.
-
-Card readers
-------------
-
-**Readers** lists what each level opens. To add one, click **Add a reader**, type in its code, where it is, its
-building and when it opens as WPI's system shows them, and tick each level that opens it. **Change** on a reader's row
-fixes it or changes its levels.
