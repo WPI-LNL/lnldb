@@ -3,6 +3,7 @@ and password resets."""
 from django.conf import settings
 from django.conf.urls import include
 from django.urls import re_path
+from django.views.generic import RedirectView
 from django.contrib.auth import views as auth_views
 from django.urls.base import reverse_lazy
 from django_saml2_auth.views import signout as saml_logout
@@ -57,7 +58,9 @@ urlpatterns = [
     re_path(r'^db/members/secretary/weekly/(?P<pk>[0-9]+)/make/$', secretary.make_meetings,
             name='secretary-make-meetings'),
     re_path(r'^db/members/shame/$', views.shame, name='shame'),
-    re_path(r'^db/members/(?P<pk>[0-9]+)/set_password/$', views.PasswordSetView.as_view(), name="password"),
+    re_path(r'^db/members/(?P<pk>[0-9]+)/set-password/$', views.PasswordSetView.as_view(), name="password"),
+    re_path(r'^db/members/(?P<pk>[0-9]+)/set_password/$',  # its address until 2026-12-17
+            RedirectView.as_view(pattern_name='accounts:password', permanent=True, query_string=True)),
 
     re_path(r'^db/members/(?P<pk>[0-9]+)/', include(each_member_pattern)),
     re_path(r'^db/members/(?P<pk>[0-9]+)/profile/photo/$', views.officer_photos, name="officer-photo"),

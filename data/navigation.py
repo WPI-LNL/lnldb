@@ -243,7 +243,7 @@ AREAS = [
     Area('projection', 'Projection', paths=('/db/projection/',), tabs=[
         # Films seen two ways: each night as an event, and each run of a film as one film showing, with its poster and
         # nights (docs/plans/films.md). A film showing's own pages are in the tab but on none of its lists.
-        Tab('Films', paths=('/db/projection/films/', '/db/projection/bulkevents/'),
+        Tab('Films', paths=('/db/projection/films/',),
             names=('projection:film-showing*', 'projection:fill-in', 'projection:night-*', 'projection:event-film-showing'), views=[
             Link('Upcoming', 'projection:films', 'events.view_events', query={'when': 'upcoming'}),
             Link('Past', 'projection:films', 'events.view_events', query={'when': 'past'}),

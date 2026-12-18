@@ -719,14 +719,14 @@ class ScheduledNoticeTest(ViewTestCase):
         notice = models.MeetingAnnounce.objects.get()
         self.post(notice=notice, subject='GBM, new room')
         self.assertEqual(models.MeetingAnnounce.objects.get().subject, 'GBM, new room')
-        self.client.post(reverse('meetings:email-cancel', args=[self.meeting.pk, 'mtg', notice.pk]))
+        self.client.post(reverse('meetings:email-cancel', args=[self.meeting.pk, 'notice', notice.pk]))
         self.assertFalse(models.MeetingAnnounce.objects.exists())
 
         self.post(button='save')
         sent = models.MeetingAnnounce.objects.get()
         self.assertEqual(len(mail.outbox), 1)
         self.assertOk(self.client.get(reverse('meetings:email-edit', args=[self.meeting.pk, sent.pk])), 404)
-        self.assertOk(self.client.post(reverse('meetings:email-cancel', args=[self.meeting.pk, 'mtg', sent.pk])), 404)
+        self.assertOk(self.client.post(reverse('meetings:email-cancel', args=[self.meeting.pk, 'notice', sent.pk])), 404)
 
     def test_a_past_time_is_refused(self):
         response = self.post(when=timezone.now() - timezone.timedelta(hours=1))

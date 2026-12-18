@@ -135,7 +135,7 @@
                                         <br/>
                                         <a href="{% url "emails:pre-meeting" announce.uuid %}" class="cm-webversion">View
                                             Online</a>
-                                        {% if announce.send_at %}{% include "partials/_scheduled_notice_actions.html" with kind="mtg" edit="meetings:email-edit" %}{% endif %}
+                                        {% if announce.send_at %}{% include "partials/_scheduled_notice_actions.html" with kind="notice" edit="meetings:email-edit" %}{% endif %}
                                     </div>
                                 </div>
                             </div>
@@ -162,7 +162,7 @@
                                         {% endif %}{% endwith %}
 
                                     <a href="{% url "emails:post-meeting" announce.uuid %}" class="cm-webversion">View online</a>
-                                    {% if announce.send_at %}{% include "partials/_scheduled_notice_actions.html" with kind="cc" edit="meetings:cc-email-edit" %}{% endif %}
+                                    {% if announce.send_at %}{% include "partials/_scheduled_notice_actions.html" with kind="crew-list" edit="meetings:cc-email-edit" %}{% endif %}
                                     </div>
                                 </div>
                             </div>

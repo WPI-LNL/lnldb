@@ -328,7 +328,7 @@ def cancel_notice(request, mtg_id, kind, notice_id):
     """Cancel a scheduled meeting notice or crew list before it goes."""
     meeting = get_object_or_404(Meeting, pk=mtg_id)
     _may_send_notices(request, meeting)
-    model = MeetingAnnounce if kind == 'mtg' else CCNoticeSend
+    model = MeetingAnnounce if kind == 'notice' else CCNoticeSend
     get_object_or_404(model, pk=notice_id, meeting=meeting, send_at__isnull=False).delete()
     messages.success(request, "Cancelled. It won't be sent.")
     return HttpResponseRedirect(reverse('meetings:detail', args=(meeting.id,)) + "#emails")

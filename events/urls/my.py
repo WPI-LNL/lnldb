@@ -1,5 +1,6 @@
 """A person's own pages, under ``/my/``: workorders, events, crew chief reports, hours, clients, office hours
 and the post-event survey."""
+from django.views.generic import RedirectView
 from django.conf.urls import include
 from django.urls import re_path
 
@@ -35,8 +36,8 @@ urlpatterns = [
         re_path(r'^(?P<id>[0-9]+)/hours/mine/$', views.crew.share_hours, name="share-hours"),
         re_path(r'^(?P<eventid>[0-9]+)/hours/bulk/$', views.my.hours_bulk,
             name="hours-bulk"),
-        re_path(r'^(?P<eventid>[0-9]+)/hours/mk/$', views.my.hours_mk,
-            name="hours-new"),
+        re_path(r'^(?P<eventid>[0-9]+)/hours/new/$', views.my.hours_mk, name="hours-new"),
+        re_path(r'^(?P<eventid>[0-9]+)/hours/mk/$', RedirectView.as_view(pattern_name='my:hours-new', permanent=True, query_string=True)),  # until 2026-12-17
         re_path(r'^(?P<eventid>[0-9]+)/hours/(?P<userid>[0-9]+)$', views.my.hours_edit,
             name="hours-edit"),
         re_path(r'^(?P<eventid>[0-9]+)/survey/$', views.my.survey,

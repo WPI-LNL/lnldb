@@ -70,8 +70,8 @@ urlpatterns = [
         name="bill-pdf-multi"),
     re_path(r'^view/(?P<id>[0-9]+)/pdf/$', pdf_views.generate_event_pdf, name="pdf"),
     re_path(r'^quote/(?P<id>[0-9]+)/$', pdf_views.view_quote, name="view-quote"),
-    # re_path(r'^db/events/mk/$', 'events.views.mkedrm.eventnew', name="event-new"),
-    re_path(r'^mk/$', mkedrm_views.eventnew, name="new"),
+    re_path(r'^new/$', mkedrm_views.eventnew, name="new"),
+    re_path(r'^mk/$', RedirectView.as_view(pattern_name='events:new', permanent=True, query_string=True)),  # its address until 2026-12-17
     re_path(r'^load-pricelist/', mkedrm_views.load_pricelist, name="load-pricelist"),
     re_path(r'^edit/(?P<id>[0-9]+)/$', mkedrm_views.eventnew, name="edit"),
     re_path(r'^duplicate/(?P<id>[0-9]+)/$', copy_views.duplicate_event, name="duplicate"),
@@ -87,8 +87,7 @@ urlpatterns = [
     re_path(r'^status/(?P<id>[0-9]+)/(?P<to>[a-z]+)/$', step_views.step, name="step"),
     re_path(r'^not-ours/(?P<id>[0-9]+)/$', step_views.mark_not_ours, name="not-ours"),
     re_path(r'^crew/(?P<id>[0-9]+)/$', flow_views.assigncrew, name="add-crew"),
-    re_path(r'^rmcrew/(?P<id>[0-9]+)/(?P<user>[0-9]+)/$',
-        flow_views.rmcrew, name="remove-crew"),
+    re_path(r'^crew/(?P<id>[0-9]+)/remove/(?P<user>[0-9]+)/$', flow_views.rmcrew, name="remove-crew"),
     re_path(r'^(?P<id>[0-9]+)/hours/bulk/$', flow_views.hours_bulk_admin,
         name="add-bulk-crew"),
     re_path(r'^crewchief/(?P<id>[0-9]+)/$', crew_views.positions, name="chiefs"),
@@ -156,9 +155,9 @@ urlpatterns = [
             re_path(r'^pdf/$', pdf_views.generate_event_bill_pdf, name="pdf"),
         ], 'lnldb'), namespace="bills")),
         re_path(r'^report/', view=include(([
-            re_path(r'^mk/$', report_views.add_report, name="new"),
-            re_path(r'^update/(?P<pk>[0-9]+)/$', report_views.edit_report, name="edit"),
-            re_path(r'^rm/(?P<pk>[0-9]+)/$', report_views.CCRDelete.as_view(), name="remove")
+            re_path(r'^new/$', report_views.add_report, name="new"),
+            re_path(r'^(?P<pk>[0-9]+)/edit/$', report_views.edit_report, name="edit"),
+            re_path(r'^(?P<pk>[0-9]+)/delete/$', report_views.CCRDelete.as_view(), name="remove")
         ], 'lnldb'), namespace="reports")),
     ])),
     # Multi-bills moved to the finance app; the old list address still takes you there
