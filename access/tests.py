@@ -60,8 +60,10 @@ class AccessPageTests(ViewTestCase):
         self.user.user_permissions.add(*Permission.objects.filter(content_type__app_label='access',
                                                                   codename__in=codenames))
 
-    def add(self, **values):
-        data = {'person': self.person.pk, 'level': self.board.pk, 'reasons': [self.current.pk], 'ends': '',
+    def add(self, level=None, reasons=None, ends='', **values):
+        level = (level or self.board).pk
+        data = {'person': self.person.pk, 'take_%d' % level: 'on', 'ends_%d' % level: ends,
+                'reasons_%d' % level: [r.pk for r in reasons] if reasons else [self.current.pk],
                 'status': Access.TO_REQUEST, 'note': ''}
         data.update(values)
         return self.client.post(reverse('access:new'), data)
@@ -83,45 +85,50 @@ class AccessPageTests(ViewTestCase):
 
     def test_a_blank_end_date_is_suggested(self):
         self.grant('view_access', 'add_access')
-        self.assertEqual(self.add(reasons=[self.former.pk]).status_code, 302)
+        self.assertEqual(self.add(reasons=[self.former]).status_code, 302)
         self.assertEqual(Access.objects.get().ends, datetime.date(2032, 5, 31))
 
     def test_a_reason_that_cant_suggest_needs_a_typed_date(self):
         self.grant('view_access', 'add_access')
-        page = self.add(reasons=[self.typed.pk])
+        page = self.add(reasons=[self.typed])
         self.assertContains(page, 'Type an end date')
         self.assertFalse(Access.objects.exists())
-        self.assertEqual(self.add(reasons=[self.typed.pk], ends='2030-06-01').status_code, 302)
+        self.assertEqual(self.add(reasons=[self.typed], ends='2030-06-01').status_code, 302)
 
     def test_only_a_reason_that_never_ends_leaves_it_blank(self):
         self.grant('view_access', 'add_access')
-        self.assertEqual(self.add(reasons=[self.never.pk]).status_code, 302)
+        self.assertEqual(self.add(reasons=[self.never]).status_code, 302)
         self.assertIsNone(Access.objects.get().ends)
 
     def test_one_row_per_person_and_level(self):
         self.grant('view_access', 'add_access')
-        self.add(reasons=[self.former.pk])
-        self.assertEqual(self.add(reasons=[self.former.pk]).status_code, 200)
+        self.add(reasons=[self.former])
+        self.assertEqual(self.add(reasons=[self.former]).status_code, 200)
         self.assertEqual(Access.objects.count(), 1)
 
-    def test_a_level_that_also_adds_another_adds_both(self):
-        self.board.also_adds, self.board.also_reason = self.office, self.former
-        self.board.save()
+    def test_first_whose_then_several_levels_at_once(self):
         self.grant('view_access', 'add_access')
-        self.add()
-        office = Access.objects.get(level=self.office)
-        self.assertEqual((office.ends, list(office.reasons.all()), office.status),
-                         (datetime.date(2032, 5, 31), [self.former], Access.TO_REQUEST))
-        self.assertIsNotNone(Access.objects.get(level=self.board).ends)
+        self.assertContains(self.client.get(reverse('access:new')), 'Whose access is it?')
+        page = self.client.get(reverse('access:new'), {'person': self.person.pk, 'level': self.office.pk})
+        self.assertContains(page, 'Former Exec: May 31, 2032')
+        self.assertTrue(page.context['form']['take_%d' % self.office.pk].value())
+        self.add(**{'take_%d' % self.office.pk: 'on', 'reasons_%d' % self.office.pk: [self.former.pk],
+                    'ends_%d' % self.office.pk: ''})
+        self.assertEqual({(a.level, a.ends) for a in Access.objects.all()},
+                         {(self.board, suggest_end([self.current], self.person, datetime.date.today())),
+                          (self.office, datetime.date(2032, 5, 31))})
+        page = self.client.get(reverse('access:new'), {'person': self.person.pk})
+        self.assertEqual(page.context['form'].rows, [])
+        self.assertContains(page, 'Already on')
 
-    def test_already_on_the_other_level_is_left_alone(self):
-        self.board.also_adds, self.board.also_reason = self.office, self.former
-        self.board.save()
-        kept = Access.objects.create(person=self.person, level=self.office, ends=TODAY, status=Access.ACTIVE)
+    def test_an_unticked_level_with_a_reason_or_date_is_not_dropped_quietly(self):
         self.grant('view_access', 'add_access')
-        self.add()
-        kept.refresh_from_db()
-        self.assertEqual((kept.ends, kept.status), (TODAY, Access.ACTIVE))
+        page = self.add(**{'ends_%d' % self.office.pk: '2031-01-01'})
+        self.assertContains(page, 'Tick Office Group to add it')
+        self.assertFalse(Access.objects.exists())
+        self.assertContains(self.add(**{'take_%d' % self.board.pk: '', 'reasons_%d' % self.board.pk: []}),
+                            'Tick a level to add.')
+        self.assertContains(self.add(**{'reasons_%d' % self.board.pk: []}), 'Tick at least one reason.')
 
     def test_changing_keeps_the_person_and_level(self):
         access = Access.objects.create(person=self.person, level=self.office, ends=TODAY)

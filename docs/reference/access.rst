@@ -18,9 +18,7 @@ Levels
 ------
 
 An **access level** (``AccessLevel``) has its name exactly as WPI's system and reports show it, a short name for pages,
-and an order. A level can **also add** another: adding someone to it adds them to that level too, in the same step,
-with the reason given there (``also_adds``, ``also_reason``). Current Executive Board is set to also add Office Group
-with the reason Former Exec, since the two are added together and differ only in their end dates.
+and an order.
 
 Who holds what
 --------------
@@ -43,6 +41,13 @@ The Card access page's *Show* switch has *Current* (what is held and hasn't ende
 *Ended* (what ran out on its date or was taken away early). The site doesn't know election dates (interim and special
 elections make any rule wrong), so *Ending soon* lists access ending in the next two months, for whoever manages access
 to see who to renew.
+
+**Add access** (``views.access_new``, ``forms.AddAccessForm``) asks whose first, then lists a row for each level the
+person has no row on: a tick, its reasons and its end date, with one status and note for them all. Under each date is a
+button for each reason that can suggest one for this person (such as *Former Exec: May 31, 2032*), which fills the box.
+Several levels go in at once, so Current Executive Board and Office Group are ticked together, each with its own
+reasons and date. A level with a reason or date but no tick is pointed out rather than dropped. The levels the person
+already has a row on are listed under the form, to change instead.
 
 Once saved, a row's person and level are fixed; change the reasons, end date, status or note. Every change is kept in
 its history (django-reversion).

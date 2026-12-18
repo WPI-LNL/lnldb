@@ -2,6 +2,7 @@
 requests to the Student Activities Office, temp IDs and cards, and the lockbox."""
 import datetime
 
+import reversion
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, permission_required
@@ -17,9 +18,10 @@ from data.views import serve_file
 from helpers.revision import set_revision_comment
 
 from . import bulk, lockbox, reminders, tempids
-from .forms import AccessForm, DeclineForm, HandOverForm, MoveForm, RemindForm, TempIDForm
+from .forms import (AccessForm, AddAccessForm, DeclineForm, HandOverForm, MoveForm, PickPersonForm, RemindForm,
+                    TempIDForm)
 from .models import (Access, AccessLevel, AccessRequest, BoxEvent, KeyRing, RequestLine, TempCard,
-                     TempIDRequest, TempIDSettings, suggest_end)
+                     TempIDRequest, TempIDSettings)
 
 #: How far ahead "Ending soon" looks.
 SOON = datetime.timedelta(days=61)
@@ -56,31 +58,29 @@ def _save(form, request, what):
     with transaction.atomic():
         set_revision_comment(what, form)
         access = form.save()
-        added = _also_add(access) if what == 'Added' else None
-    messages.success(request, "Saved %s." % access + (" Also added %s." % added if added else ''))
+    messages.success(request, "Saved %s." % access)
     return HttpResponseRedirect(reverse('access:list') + '?level=%d' % access.level_id)
-
-
-def _also_add(access):
-    """Add the level that ``access``'s level also adds (``AccessLevel.also_adds``), unless the person has it."""
-    other = access.level.also_adds
-    if other is None or Access.objects.filter(person=access.person, level=other).exists():
-        return None
-    reasons = [access.level.also_reason] if access.level.also_reason else list(access.reasons.all())
-    extra = Access.objects.create(person=access.person, level=other, status=access.status,
-                                  ends=suggest_end(reasons, access.person, datetime.date.today()) or access.ends)
-    extra.reasons.set(reasons)
-    return extra
 
 
 @login_required
 @permission_required('access.add_access', raise_exception=True)
 def access_new(request):
-    """Add someone to a level. With a level that also adds another, they get both."""
-    form = AccessForm(request.POST or None, initial={'level': request.GET.get('level')})
+    """Add someone to one or more levels: first whose (``?person=<id>``), then a row per level with its reasons and end
+    date. ``?level=<id>`` ticks one."""
+    pk = request.POST.get('person') or request.GET.get('person', '')
+    if not pk.isdigit():
+        pick = PickPersonForm(request.GET if 'person' in request.GET else None)
+        return render(request, 'form_crispy.html', {
+            'form': pick, 'msg': "Add access", 'back_url': reverse('access:list'), 'sub': "Whose access is it?"})
+    person = get_object_or_404(get_user_model(), pk=pk)
+    form = AddAccessForm(person, request.POST or None, tick=request.GET.get('level'))
     if request.method == 'POST' and form.is_valid():
-        return _save(form, request, 'Added')
-    return render(request, 'form_crispy.html', {'form': form, 'msg': "Add access", 'back_url': reverse('access:list')})
+        with transaction.atomic():
+            reversion.set_comment("Added")
+            made = form.save()
+        messages.success(request, "Added %s to %s." % (person, ', '.join(str(access.level) for access in made)))
+        return HttpResponseRedirect(reverse('access:list') + ('?level=%d' % made[0].level_id if len(made) == 1 else ''))
+    return render(request, 'access/access_add.html', {'form': form, 'person': person})
 
 
 @login_required

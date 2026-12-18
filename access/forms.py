@@ -13,13 +13,14 @@ from events.models import BaseEvent
 from helpers.widgets import NativeDateInput
 
 from .lockbox import VERBS, expected_in_box, may_hold
-from .models import Access, AccessReason, BoxEvent, KeyRing, TempCard, TempIDRequest, TempIDSettings, suggest_end
+from .models import (Access, AccessLevel, AccessReason, BoxEvent, KeyRing, TempCard, TempIDRequest, TempIDSettings,
+                     suggest_end)
 from .tempids import suggest
 
 
 class AccessForm(forms.ModelForm):
-    """New access, or a change to it. A blank end date is filled in from the reasons (``suggest_end``); it stays
-    blank only when a reason never ends. Once saved, the person and the level are fixed."""
+    """A change to someone's access (new access is ``AddAccessForm``). A blank end date is filled in from the reasons
+    (``suggest_end``); it stays blank only when a reason never ends. The person and the level are fixed."""
     person = AutoCompleteSelectField('Users')
 
     class Meta:
@@ -46,6 +47,83 @@ class AccessForm(forms.ModelForm):
                 self.add_error('ends', "Type an end date: these reasons can't suggest one%s." % (
                     '' if person.class_year else ", and %s has no class year" % person))
         return data
+
+
+class PickPersonForm(forms.Form):
+    """Adding access, first: whose. Sent by GET, so the next step's address says who."""
+    person = AutoCompleteSelectField('Users')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_method = 'get'
+        self.helper.layout = Layout('person', FormActions(Submit('next', 'Next')))
+
+
+class AddAccessForm(forms.Form):
+    """Adding one person to one or more levels at once: for each level they have no row on, a tick, its reasons and its
+    end date, with a status and note for them all. A blank date is worked out from the reasons (``suggest_end``); it
+    stays blank only when one never ends. ``rows`` is what the page lays out, and ``quick`` the dates the reasons
+    suggest for this person, for the buttons under each date."""
+    LEVEL_STATUSES = Access.STATUSES[:3]
+
+    status = forms.ChoiceField(choices=LEVEL_STATUSES, initial=Access.TO_REQUEST,
+                               help_text="Active, for access already in WPI's system.")
+    note = forms.CharField(required=False, widget=forms.Textarea(attrs={'rows': 2, 'class': 'form-control'}))
+
+    def __init__(self, person, *args, tick=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.person = person
+        self.fields['status'].widget.attrs['class'] = 'form-select'
+        has = Access.objects.filter(person=person).select_related('level')
+        self.levels = list(AccessLevel.objects.exclude(pk__in=has.values('level')))
+        self.has = list(has)
+        for level in self.levels:
+            pk = level.pk
+            self.fields['take_%d' % pk] = forms.BooleanField(
+                required=False, label=level.short_name, initial=str(pk) == str(tick),
+                widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
+            self.fields['reasons_%d' % pk] = forms.ModelMultipleChoiceField(
+                AccessReason.objects.all(), required=False, label="Reasons",
+                widget=forms.CheckboxSelectMultiple(attrs={'class': 'form-check-input'}))
+            self.fields['ends_%d' % pk] = forms.DateField(
+                required=False, label="End date", widget=NativeDateInput(attrs={'class': 'form-control'}))
+        today = datetime.date.today()
+        self.quick = [(reason, date) for reason in AccessReason.objects.all()
+                      for date in [reason.suggest_end(person, today)] if date]
+        self.rows = [{'level': level, 'take': self['take_%d' % level.pk], 'reasons': self['reasons_%d' % level.pk],
+                      'ends': self['ends_%d' % level.pk]} for level in self.levels]
+
+    def clean(self):
+        data = super().clean()
+        self.taken, today = [], datetime.date.today()
+        for level in self.levels:
+            take, reasons, ends = ('%s_%d' % (name, level.pk) for name in ('take', 'reasons', 'ends'))
+            if not data.get(take):
+                if data.get(reasons) or data.get(ends):
+                    self.add_error(take, "Tick %s to add it, or clear its reasons and date." % level)
+                continue
+            if not data.get(reasons):
+                self.add_error(reasons, "Tick at least one reason.")
+                continue
+            date = data.get(ends) or suggest_end(data[reasons], self.person, today)
+            if date is None and not any(r.ends == AccessReason.NEVER for r in data[reasons]):
+                self.add_error(ends, "Type an end date: these reasons can't suggest one%s." % (
+                    '' if self.person.class_year else ", and %s has no class year" % self.person))
+                continue
+            self.taken.append((level, list(data[reasons]), date))
+        if not self.taken and not self.errors:
+            raise forms.ValidationError("Tick a level to add.")
+        return data
+
+    def save(self):
+        made = []
+        for level, reasons, ends in self.taken:
+            access = Access.objects.create(person=self.person, level=level, ends=ends,
+                                           status=self.cleaned_data['status'], note=self.cleaned_data['note'])
+            access.reasons.set(reasons)
+            made.append(access)
+        return made
 
 
 class EventTicks(forms.CheckboxSelectMultiple):

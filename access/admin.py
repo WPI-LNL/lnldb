@@ -9,7 +9,7 @@ from .models import (Access, AccessLevel, AccessReason, AccessRequest, BoxEvent,
 
 @admin.register(AccessLevel)
 class AccessLevelAdmin(VersionAdmin):
-    list_display = ('short_name', 'name', 'order', 'also_adds')
+    list_display = ('short_name', 'name', 'order')
 
 
 @admin.register(AccessReason)

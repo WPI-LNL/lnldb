@@ -59,12 +59,6 @@ class AccessLevel(models.Model):
                             help_text="Exactly as WPI's card access system and its reports show it.")
     short_name = models.CharField(max_length=40, help_text="What pages call it, such as Office Group.")
     order = models.PositiveSmallIntegerField(default=100, help_text="Lowest first.")
-    also_adds = models.ForeignKey(
-        'self', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
-        help_text="Adding someone to this level adds them to this one too, in the same step.")
-    also_reason = models.ForeignKey(
-        AccessReason, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
-        help_text="The reason given for the level it also adds, which suggests that one's end date.")
 
     class Meta:
         ordering = ('order', 'name')

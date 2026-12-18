@@ -1,0 +1,69 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    Adding one person to levels (access.views.access_new, access.forms.AddAccessForm): a row per level they have no
+    row on, with a tick, its reasons and its end date. The buttons under a date are the dates the reasons suggest for
+    this person (lnl.js fills the box, data-fill-dates); a blank date is worked out from the ticked reasons on saving.
+{% endcomment %}
+{% block title %}Add access | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'access:list' %}">&larr; Card access</a>{% endblock %}
+{% block page_title %}Add access for {{ person }}{% endblock %}
+{% block page_sub %}Tick each level to add, with why and until when. <a href="{% url 'access:new' %}">Someone else</a>{% endblock %}
+
+{% block page %}
+<form method="post" class="lnl-form-page">
+    {% csrf_token %}
+    <input type="hidden" name="person" value="{{ person.pk }}">
+    {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+
+    {% if form.rows %}
+    <div class="lnl-table-wrap">
+    <table class="table align-middle lnl-table lnl-stack-table">
+        <thead><tr><th>Level</th><th>Reasons</th><th>End date</th></tr></thead>
+        <tbody>
+        {% for row in form.rows %}
+            <tr>
+                <td data-col="title">
+                    <div class="form-check mb-0">
+                        {{ row.take }} <label class="form-check-label fw-semibold" for="{{ row.take.id_for_label }}">{{ row.level.short_name }}</label>
+                    </div>
+                    {% for error in row.take.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                </td>
+                <td data-label="Reasons">
+                    {% for choice in row.reasons %}<div class="form-check form-check-inline mb-0">{{ choice.tag }}<label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label></div>{% endfor %}
+                    {% for error in row.reasons.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                </td>
+                <td data-label="End date">
+                    {{ row.ends }}
+                    {% if form.quick %}<div class="mt-1">{% for reason, date in form.quick %}<button type="button" class="btn btn-link p-0 me-3 small" data-fill-dates="{{ row.ends.auto_id }} {{ row.ends.auto_id }} {{ date|date:'Y-m-d' }} {{ date|date:'Y-m-d' }}">{{ reason }}: {{ date|date:"M j, Y" }}</button>{% endfor %}</div>{% endif %}
+                    {% for error in row.ends.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% if not person.class_year %}<p class="small text-body-secondary">{{ person }} has no class year, so graduation can't suggest a date.</p>{% endif %}
+
+    <div class="mb-3">
+        <label class="form-label" for="{{ form.status.id_for_label }}">Status</label>
+        {{ form.status }}
+        <div class="form-text">{{ form.status.help_text }}</div>
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="{{ form.note.id_for_label }}">Note</label>
+        {{ form.note }}
+    </div>
+    <button type="submit" class="btn btn-primary">Add</button>
+    <a class="btn btn-outline-secondary" href="{% url 'access:list' %}">Cancel</a>
+    {% else %}
+        <p class="lnl-empty-state">{{ person }} already has a row on every level.</p>
+    {% endif %}
+</form>
+
+{% if form.has %}
+<section class="mt-4" aria-labelledby="has">
+    <h2 class="lnl-section-title" id="has">Already on</h2>
+    <ul>{% for access in form.has %}<li><a href="{% url 'access:edit' access.pk %}">{{ access.level.short_name }}</a>, {{ access.get_status_display|lower }}{% if access.ends %}, until {{ access.ends|date:"M j, Y" }}{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

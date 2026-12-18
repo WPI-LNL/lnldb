@@ -13,16 +13,14 @@ Find it under **People**, **Access**.
 Add someone
 -----------
 
-#. Click **Add access**.
-#. Pick the person and the level, and tick why they have it (Current Exec, Former Exec, Advisor and so on).
-#. Leave **End date** blank to have it worked out: May 31 of their graduation year, or the day the reason sets, or no
-   end for a reason that never ends (the advisor). If the reasons can't suggest one, such as for an interim officer,
-   the form asks you to type it.
+#. Click **Add access**, pick the person and click **Next**.
+#. Tick each level to add. For each, tick why they have it (Current Exec, Former Exec, Advisor and so on) and set the
+   end date: click one of the dates under the box (such as May 31 of their graduation year), type one, or leave it
+   blank to have it worked out from the reasons. If the reasons can't suggest one, such as for an interim officer, the
+   form asks you to type it. For a new exec member, tick Current Executive Board and Office Group together, each with
+   its own date.
 #. Leave the status at **To request** until the change has gone to the Student Activities Office, then set it to
    **Requested**, and to **Active** once it is done.
-
-Adding someone to Current Executive Board adds them to Office Group too, with its own end date, since the two always
-go together.
 
 Send changes to WPI
 -------------------
