@@ -1,6 +1,6 @@
 # Access: card access, temp IDs and keys
 
-Status: **All six phases built and reviewed 2026-12-18.**
+Status: **Done 2026-12-18 except UI work.** All six phases are built and reviewed, and the maintainer calls the features done; the pages still need a UI pass (see Open).
 
 ## Goal
 
@@ -112,7 +112,7 @@ logged.
 
 ## Open
 
-Nothing.
+- **To do: UI work** on the access pages (maintainer 2026-12-18). The features are done; the pages need a pass against `DESIGN.md` and the front-end rules (the `ui-pass` skill).
 
 ## Progress
 
@@ -142,3 +142,4 @@ Nothing.
 - 2026-12-18: **Add access after review** (maintainer): reasons stay, and the form is now whose first, then a row per level with a tick, several reasons and an end date, with a button under each date for each reason that suggests one for that person (reusing `lnl.js` `data-fill-dates`); *also adds* (`AccessLevel.also_adds`, `also_reason`) is dropped (`0017`). Changing a row keeps its own form.
 - 2026-12-18: Add access committed (7db31370). After review (maintainer): Add access leaves out the temp ID level, which should only go through the Temp IDs workflow.
 - 2026-12-18: After review (maintainer): the bulk request file copies the look of the SAO's form (widths, gray and blue heading row, red required marks, `mm-dd-yy` dates, the WPI ID as a number), since the SAO would query a file that looks different.
+- 2026-12-18: Bulk file look committed (8294e61a). The maintainer calls access done except UI work, left as a to-do under Open.
