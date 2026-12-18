@@ -55,4 +55,3 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 ## Known oddities (see "Known oddities" in the reference page)
 
 - Rentals are not in the price of an event on the old discount system.
-- The "events starting or ending now" email is off (`SEND_START_END_EMAILS`), and its address is not an LNL one. Check `EMAIL_TARGET_START_END` before turning it on.

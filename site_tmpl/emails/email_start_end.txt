@@ -1,6 +1,0 @@
-{% autoescape off %}{{ subject }}
-
-{% for event in events %}- {{ event.event_name }}{% if event.location %}, {{ event.location }}{% endif %}
-{% endfor %}{% if stringtwo %}
-{{ stringtwo }}{% endif %}
-{% endautoescape %}

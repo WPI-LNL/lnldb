@@ -146,7 +146,6 @@ job that fails is marked there, the others still run, and cron mails the output 
      - ``finance/jobs.py``
 
 By hand, ``python manage.py run_scheduled_jobs --list`` lists them and ``--only <name>`` runs one now, due or not.
-``send_start_end`` (``emails``) is not a job yet: its address is not an LNL one, and has to be put right first.
 
 A new job gets a row here in the change that adds it.
 

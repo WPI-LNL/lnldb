@@ -107,8 +107,6 @@ SAMPLES = [
     ('self-service', 'Self-service client request', 'emails/email_selfservice', 'Client request',
      lambda: {'user': _member(), 'submitted_ip': '192.0.2.1', 'client_name': 'Chess & Go Club',
               'email': 'chess@example.com', 'address': '100 Example Road', 'phone': '555-0100'}),
-    ('start-end', 'Events starting now', 'emails/email_start_end', 'Events Ending Now',
-     lambda: {'events': [_event()], 'stringtwo': 'Please help Strike!'}),
     ('billing-digest', "The Treasurer's billing digest", 'finance/emails/billing_digest', 'Billing digest: 3 to look at',
      _digest),
 ]

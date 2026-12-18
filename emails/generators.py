@@ -1,16 +1,10 @@
 """Building and sending the site's emails: one generator class per kind of email, templates in
 ``site_tmpl/emails/``. Meeting notices, transfers and self-service requests have functions of their own."""
-import datetime
 import re
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
-from django.utils import timezone
-
-from events.models import BaseEvent
-from events.visibility import public
-from events.states import AGREED
 
 DEFAULT_TO_ADDR = settings.DEFAULT_TO_ADDR
 
@@ -72,45 +66,6 @@ def generate_transfer_email(orgtransfer):
     email.attach_alternative(cont_html, "text/html")
 
     return email
-
-
-def generate_event_start_end_emails():
-    """Email a list about approved events starting or ending this minute, for a cron job run every minute
-    (``manage.py send_start_end``).
-
-    Sends nothing unless ``SEND_START_END_EMAILS`` is on. Only Public events that aren't cancelled are in it, because
-    the email names each event and its place to a whole list.
-    """
-    if not settings.SEND_START_END_EMAILS:
-        return
-
-    this_minute = timezone.now().replace(second=0, microsecond=0)
-    next_minute = this_minute + datetime.timedelta(minutes=1)
-    events = public(BaseEvent.objects.filter(state__in=AGREED))
-
-    # The list is a Majordomo list; this header approves the post.
-    if settings.EMAIL_KEY_START_END:
-        headers = {'Approved': settings.EMAIL_KEY_START_END}
-    else:
-        headers = None
-
-    starting = events.filter(datetime_start__gte=this_minute, datetime_start__lt=next_minute)
-    ending = events.filter(datetime_end__gte=this_minute, datetime_end__lt=next_minute)
-
-    for subject, found, note in (("Events Starting Now", starting, ""),
-                                 ("Events Ending Now", ending, "Please help Strike!")):
-        if not found:
-            continue
-        context = {'events': found, 'subject': subject, 'stringtwo': note}
-        email = EmailMultiAlternatives(subject, render_text('emails/email_start_end.txt', context),
-                                       settings.DEFAULT_FROM_ADDR, [settings.EMAIL_TARGET_START_END],
-                                       headers=headers)
-        email.attach_alternative(render_to_string('emails/email_start_end.html', context), "text/html")
-        email.send()
-
-
-# Run every minute from cron:
-# * * * * * ~/bin/python ~/lnldb/manage.py send_start_end
 
 
 def generate_selfservice_notice_email(context):

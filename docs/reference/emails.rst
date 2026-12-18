@@ -15,9 +15,6 @@ How it works
   linked from the emails.
 - **The post-event survey** is emailed by the ``send-surveys`` scheduled job once an event has happened. The rules are
   in ``events/surveys.py``; see "Survey" in :doc:`events`.
-- ``manage.py send_start_end``, run each minute from cron, emails a list about events starting or ending. It sends
-  nothing unless ``SEND_START_END_EMAILS`` is on (it is off), and names only Public events that aren't cancelled.
-  Check ``EMAIL_TARGET_START_END`` before turning it on.
 
 Email layout
 ------------

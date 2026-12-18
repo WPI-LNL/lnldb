@@ -495,10 +495,6 @@ EMAIL_TARGET_W = "lnl-w@wpi.edu"
 EMAIL_TARGET_HP = "lnl-hp@wpi.edu"
 
 SEND_EMAIL_ORG_TRANSFER = True
-SEND_START_END_EMAILS = False
-
-EMAIL_TARGET_START_END = "gmp@h4xmb.org"
-EMAIL_KEY_START_END = None
 
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/db/"
