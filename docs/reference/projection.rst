@@ -18,8 +18,8 @@ How it works
 - **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it. Only
   the person who asked, and whoever has ``projection.edit_pits``, can change or cancel a request.
 - **Bulk showings** (``views.bulk_projection``): step one, in three parts (``data.forms.Section``), says whether the
-  showings are on the films page (``listing``: films) or not (named events only, with their ``series`` name, which is
-  then required and otherwise dropped; ``data-shown-for`` shows the box only for that choice), who is showing the
+  showings are on the films page (``listing``: films) or not (film showings not advertised, presented by their
+  ``series`` name, which is then required and otherwise dropped; ``data-shown-for`` shows the box only for that choice), who is showing the
   films, the requester, the place, a date range, the days of the week (Friday to Sunday to start) and the time (the
   Film kind's usual start to start). Step one's term buttons (``forms.term_buttons``) fill the first and last dates
   with a term's days of classes, for the term on now (from today) and the next two, A to D, from the ``Term`` rows.
@@ -34,10 +34,12 @@ How it works
   Each week is a run (``docs/plans/films.md``, F22). A typed title makes a new film for the run
   (``film_showings.new_run``: read as an event name is read; a title shown before starts with its last run's year,
   blurb, rating and runtime, never its poster; a part too long to save is an error on its week), its showings attached
-  and named from it, numbered from 1 (``film_showings.night_name``: ``LNL Presents: Jaws in 35mm #1``). A week left
-  empty, or typed ``TBD`` (even with a presents line or a format), makes placeholders, ``Film TBD #1`` and so on, with
-  no film. With a name for the showings (*CS Social Movie*) the batch makes no films at all: its events are ``CS Social
-  Movie: Jaws``, or ``CS Social Movie: TBD`` until the title is known (F20, F25). Each week's showings go in a group
+  and named from it, numbered from 1 when the week has more than one (``film_showings.night_name``: ``LNL Presents:
+  Jaws in 35mm #1``, or ``LNL Presents: Jaws in 35mm`` alone). A week left empty, or typed ``TBD`` (even with a presents
+  line or a format), makes placeholders, ``Film TBD #1`` and so on (``Film TBD`` alone), with no film. With a name for
+  the showings (*CS Social Movie*) each run is a film showing too (``film_showings.run_for``), not advertised and with
+  the name as its presents line: its events are ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` until the title
+  is known (F32). Each week's showings go in a group
   under the program, if one is given, and are confirmed if asked and allowed. LNL's own bill nobody. A week with a film
   books its format (below), and step one's service is booked on another organization's on top, unless it is the same.
   Another organization's are billed to it in bulk at the default price list, with the showing rights, if LNL gets them,
@@ -46,10 +48,10 @@ How it works
 - **Waiting for a title**, the top of the Film showings list for those with the bulk form's permission
   (``film_showing_list``, saved by ``film_showing_views.fill_in``, with ``film_showings.placeholders`` and
   ``film_showings.fill_in``; shown only when a week is waiting): the weeks still named as placeholders, from
-  ``PLACEHOLDER_DAYS`` (14) ago on, not called off, closed or billed, one row per group. The placeholder name says what
-  to do (F25): a ``Film TBD`` week gets a new film showing (``new_run``), its events attached as nights and renamed
-  from it, and its group takes the film's title; a ``<name>: TBD`` week is renamed ``<name>: <title>`` and tagged *Not
-  on the films page*. A placeholder renamed by hand into something else is no longer offered. Rows left empty stay as
+  ``PLACEHOLDER_DAYS`` (14) ago on, not called off, closed or billed, one row per group. Every week gets a new film showing
+  (``run_for``), its events attached as nights and renamed from it, with no number for a night alone. A ``Film TBD``
+  week's group takes the film's title. A ``<name>: TBD`` week, tagged *Not on the films page*, gets one not advertised
+  with the name as its presents line, so its events are ``<name>: <title>``, and so is its group (F32). A placeholder renamed by hand into something else is no longer offered. Rows left empty stay as
   they are, and a title with nothing to read leaves its week and says so.
 - **Film showings** (``FilmShowing``, ``film_showings.py``, ``film_showing_views.py``): one run of a film (F22, F30),
   such as Interstellar in 35mm this spring; showing it again later is a new film showing. It holds what the public
@@ -70,7 +72,8 @@ How it works
   only; ``film_showings.rename_nights``): each night not closed or billed is named from it, numbered soonest first, and
   a group named for the old title, or the event's, takes the new one. Unticked, names changed by hand stay.
 - **Showings, on the Films tab** (``projection.view_filmshowing``; the tab's other views, Upcoming and Past, list the
-  nights) lists every film showing, those still to show first. New,
+  nights) lists every film showing, those still to show first, with *Show* buttons for all of them, only those
+  advertised, or only those not (``?advertised=yes`` or ``no``). New,
   Edit and attaching take ``add_filmshowing`` and ``change_filmshowing``, and Delete ``delete_filmshowing``; deleting
   one or taking a night off it leaves the events alone. The Officer group has all four (migration 0009, renamed by
   0015, and ``fixtures/groups.json``); give them to another group, such as AHP, in the admin.

@@ -541,13 +541,26 @@ class BulkFilmTests(ViewTestCase):
         self.assertContains(page, 'CS Social Movie: the weeks')
         self.assertEqual(page.context['form'].forms[0].fields['name'].label, 'Title')
 
-    def test_a_name_only_batch_makes_no_film(self):
+    def test_a_name_only_batch_makes_film_showings_not_advertised(self):
         cs = {'series': 'CS Social Movie'}
         self.assertEqual([e.event_name for e in self.week('', basics=cs, sunday=False)], ['CS Social Movie: TBD'])
-        self.assertEqual([e.event_name for e in self.week('Jaws (35mm)', day=datetime.date(2030, 1, 12), basics=cs,
-                                                          sunday=False)], ['CS Social Movie: Jaws (35mm)'])
         self.assertFalse(FilmShowing.objects.exists())
-        self.assertFalse(Night.objects.exists())
+        week = self.week('Jaws (35mm)', day=datetime.date(2030, 1, 12), basics=cs, sunday=False)
+        self.assertEqual([e.event_name for e in week], ['CS Social Movie: Jaws in 35mm'])  # one night: no number
+        jaws = FilmShowing.objects.get()
+        self.assertEqual((jaws.presents, jaws.advertised, jaws.format), ('CS Social Movie', False, fmt('35mm')))
+        self.assertEqual(week[0].group.name, 'CS Social Movie: Jaws')
+        self.assertTrue(week[0].serviceinstance_set.filter(service=fmt('35mm')).exists())
+
+    def test_a_run_of_one_night_has_no_number_until_another_joins_it(self):
+        one = self.week('', sunday=False)
+        self.assertEqual([e.event_name for e in one], ['Film TBD'])
+        film_showing = film_showings.fill_in(one, 'Jaws')
+        self.assertEqual(BaseEvent.objects.get(pk=one[0].pk).event_name, 'LNL Presents: Jaws')
+        more = self.week('', day=datetime.date(2030, 1, 12))
+        film_showings.attach(film_showing, more)
+        self.assertEqual([BaseEvent.objects.get(pk=e.pk).event_name for e in one + more],
+                         ['LNL Presents: Jaws #1', 'LNL Presents: Jaws #2', 'LNL Presents: Jaws #3'])
 
     def test_a_title_too_long_to_save_is_an_error_on_the_week(self):
         """ SQLite saves it anyway. MySQL refuses, which was an error page. """
@@ -651,7 +664,7 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual([[e.pk for e in row['events']] for row in page.context['rows']],
                          [[e.pk for e in lnl], [e.pk for e in cs]])  # not the week that has its film
         self.assertEqual([row['unlisted'] for row in page.context['rows']], [False, True])
-        self.assertContains(page, 'Not on the films page', count=2)  # the CS week's tag, and the page's words
+        self.assertContains(page, 'Not on the films page', count=1)  # the CS week's tag
         self.assertRedirects(self.client.post(url, {'title-%d' % lnl[0].pk: 'Jaws (DCP)', 'title-%d' % cs[0].pk: 'Up'}),
                              films_url)
         run = FilmShowing.objects.exclude(pk=jaws.pk).get(title='Jaws')
@@ -661,6 +674,11 @@ class BulkFilmTests(ViewTestCase):
         groups = lnl[0].group.__class__.objects
         self.assertEqual((groups.get(pk=lnl[0].group_id).name, groups.get(pk=cs[0].group_id).name),
                          ('Jaws', 'CS Social Movie: Up'))
+        up = FilmShowing.objects.get(title='Up')  # a week not on the films page is a film showing, not advertised
+        self.assertEqual((up.presents, up.advertised, up.nights.count()), ('CS Social Movie', False, 1))
+        page = self.client.get(films_url + '?advertised=no')
+        self.assertEqual([f.title for f in page.context['film_showings']], ['Up'])
+        self.assertEqual(page.context['counts'], {'all': 4, 'yes': 3, 'no': 1})
         self.assertEqual(Night.objects.filter(event__in=named).count(), 2)
         self.assertNotContains(self.client.get(films_url), 'Waiting for a title')
 

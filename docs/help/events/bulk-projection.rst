@@ -26,10 +26,11 @@ Step 1
 Step one has three parts: the showings, who and billing, and when and where.
 
 - **These showings are:** *On the films page* for films LNL advertises, such as LNL Films: each week gets a film
-  showing, ready for its poster, on the public films page. *Not on the films page* for showings that are only named
-  events, such as the CS department's weekly film, which gets its own rights. Choosing it asks for the **Name of the
-  showings**. Type only the name, such as *CS Social Movie*, without a film; each week's film is added after it
-  on the next page or later, making *CS Social Movie: Jaws*, or *CS Social Movie: TBD* until you know it.
+  showing, ready for its poster, on the public films page. *Not on the films page* for showings LNL doesn't advertise,
+  such as the CS department's weekly film, which gets its own rights: each week still gets a film showing, with
+  *Advertise* unticked. Choosing it asks for the **Name of the showings**. Type only the name, such as *CS Social
+  Movie*, without a film. It is the film showing's presents line, and the showings are named *CS Social Movie: Jaws*,
+  or *CS Social Movie: TBD* until you know the film.
 
 - **Who is showing the films?** Choose *LNL* for our own weekend films. Nobody is billed. Each film's format is still
   added to its showings as a service.
@@ -77,12 +78,13 @@ tick for each day from Monday to Sunday, ticked as you chose in Step 1.
   #1*, but *LNL Presents: Jaws #1* in digital. Type *SocComm Films presents: Jaws in 35mm* for another
   organization's. Each week gets a film showing of its own, so a film shown again next year has its own poster. A film
   shown before starts with the last run's blurb, rating and runtime; add the poster on its page afterwards.
-- **Not chosen yet:** leave it empty. The showings are made as *Film TBD #1*, *#2* and so on (or
+- **Not chosen yet:** leave it empty. The showings are made as *Film TBD #1*, *#2* and so on, or *Film TBD* for a
+  single one (or
   *CS Social Movie: TBD* with a name for the showings). Fill in the title later; see below.
 - **No film that week:** remove the week with the × at the end of its row, or untick all its days.
 
 Each showing is named from its film and numbered within the week, as in *LNL Presents: Jaws in 35mm #1*, and is
-attached to the film showing. Every showing is at the time you chose in Step 1.
+attached to the film showing. A week with only one showing has no number: *LNL Presents: Jaws in 35mm*. Every showing is at the time you chose in Step 1.
 
 Leave the dates in the first column as they are, and click `Submit`. The next page lists the events made, each linked
 to its page.
@@ -103,7 +105,8 @@ others empty.
 
 - A *Film TBD* week gets a film showing, and its showings are attached and renamed, as in
   *LNL Presents: Jaws in 35mm #1*. Add the poster and blurb on its page; it then shows on the public films page.
-- A week tagged *Not on the films page*, such as *CS Social Movie: TBD*, is only renamed: *CS Social Movie: Jaws*.
+- A week tagged *Not on the films page*, such as *CS Social Movie: TBD*, gets a film showing too, presented by its
+  name and not advertised: *CS Social Movie: Jaws*. It is under *Not advertised* in the list below.
 
 A showing renamed by hand is no longer listed here.
 

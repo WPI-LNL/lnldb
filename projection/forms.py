@@ -144,7 +144,7 @@ def term_buttons(today=None):
                                ((max(t.classes_start, today).isoformat(), t.classes_end.isoformat(),
                                  terms.code_of(t.term, t.year)) for t in ahead))
     return format_html('<div class="mb-3"><span class="form-label d-block">Fill the dates with a term</span>{}'
-                       '<div class="form-text">Its days of classes, from today for the term on now.</div></div>', buttons)
+                       '</div>', buttons)
 
 
 def showing_time(film):
@@ -192,8 +192,8 @@ class BulkCreateForm(forms.Form):
             Section('When and where', 'location', HTML(term_buttons()), Field('date_first', css_class="datepick"),
                     Field('date_second', css_class="datepick"), InlineCheckboxes('days'), 'time',
                     *[name for name in ('auto_approve',) if name in self.fields],
-                    HTML('<p class="form-text">The next page has a row for each week, Monday to Sunday, with a Saturday '
-                         'in these dates. Titles can be filled in later.</p>')),
+                    HTML('<p class="form-text">The next page has a row for each week, Monday to Sunday. Film titles '
+                         'can be filled in later.</p>')),
             FormActions(Submit('save', 'Continue')))
 
         last = Event2019.objects.filter(billed_in_bulk=True, serviceinstance__service__in=self.fields['service'].queryset) \
@@ -235,8 +235,8 @@ class BulkCreateForm(forms.Form):
         label="These showings are", required=False, initial=LISTED, widget=forms.RadioSelect,
         choices=((LISTED, format_html('On the films page<span class="form-text d-block mt-0">A film showing for each '
                                       'week, advertised on the public films page. LNL Films.</span>')),
-                 (UNLISTED, format_html('Not on the films page<span class="form-text d-block mt-0">Named events only, '
-                                        'such as the CS department&rsquo;s weekly film.</span>'))))
+                 (UNLISTED, format_html('Not on the films page<span class="form-text d-block mt-0">Film showings that '
+                                        'aren&rsquo;t advertised, such as the CS department&rsquo;s weekly film.</span>'))))
     showing = forms.ChoiceField(label="Who is showing the films?", initial=LNL, widget=forms.RadioSelect,
                                 choices=((LNL, "LNL"), (CLIENT, "Another organization")))
     contact = AutoCompleteSelectField('Users', required=True, label="Requester", plugin_options={
@@ -266,14 +266,13 @@ class BulkCreateForm(forms.Form):
     series = forms.CharField(
         label="Name of the showings", required=False, max_length=100,
         widget=forms.TextInput(attrs={'data-shown-for': 'listing:unlisted'}),
-        help_text="Only the name, without a film, such as CS Social Movie. Each week's film is added after it on the "
-                  "next page.")
+        help_text="Only the name, without a film, such as CS Social Movie.")
     date_first = forms.DateField(label="Date of first film")
     date_second = forms.DateField(label="Date of last film")
     days = forms.MultipleChoiceField(
         choices=[(name, label) for name, label, offset in DAYS], initial=['friday', 'saturday', 'sunday'],
-        widget=forms.CheckboxSelectMultiple, help_text="Ticked on every week to start. Change a week on the next page.")
-    time = forms.TimeField(help_text="For every showing. Change one at another time on its event.")
+        widget=forms.CheckboxSelectMultiple)
+    time = forms.TimeField()
     auto_approve = forms.BooleanField(label="Confirm them now", initial=True, required=False)
 
 
@@ -324,10 +323,11 @@ class DateEntryFormSetBase(forms.Form):
         LNL gets them, on the first. They are confirmed if that was asked and allowed. A week with no day ticked makes
         nothing.
 
-        With a title, the week is a run: a new film (``film_showings.new_run``), its showings attached and named from it,
-        numbered from 1 (``LNL Presents: Die Hard in 35mm #1``). With none, they are placeholders named ``Film TBD #1``
-        and so on, for the film list's Waiting for a title section. A batch not on the films page (step one's name for the showings) makes
-        no film: its events are ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` until the title is known."""
+        With a title, the week is a run: a new film showing (``film_showings.run_for``), its showings attached and named
+        from it, numbered from 1 when there is more than one (``LNL Presents: Die Hard in 35mm #1``). With none, they
+        are placeholders named ``Film TBD #1`` and so on, for the film list's Waiting for a title section. A batch not
+        on the films page (step one's name for the showings) makes film showings that are not advertised, presented by
+        that name: its events are ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` until the title is known."""
         if not self.is_valid():
             return []
         title, series = self.cleaned_data['name'], (basics.get('series') or '').strip()
@@ -339,19 +339,23 @@ class DateEntryFormSetBase(forms.Form):
         film = EventKind.for_purpose(EventKind.Purpose.FILM)
         start = datetime.datetime.combine(saturday, basics.get('time') or showing_time(film))
         end = start + showing_length(film)
-        film_showing = film_showings.new_run(title) if title and not series else None
+        film_showing = film_showings.run_for(title, series) if title else None
 
         def name(n):
+            n = n if len(nights) > 1 else None
+            if film_showing is not None:
+                return film_showings.night_name(film_showing, n)
             if series:
-                return film_showings.series_name(series, title)
-            return film_showings.night_name(film_showing, n) if film_showing else '%s #%d' % (film_showings.TBD_NAME, n)
+                return film_showings.series_name(series)
+            return film_showings.TBD_NAME + (' #%d' % n if n else '')
 
         out = []
         with transaction.atomic():
             if film_showing is not None:
                 film_showing.save()
             group = EventGroup.objects.create(
-                name=(film_showings.series_name(series, title) if series else film_showing.title if film_showing else film_showings.TBD_NAME)[:128],
+                name=(film_showings.series_name(series, film_showing and film_showing.title) if series
+                      else film_showing.title if film_showing else film_showings.TBD_NAME)[:128],
                 program=program, payer=None if lnl_own else payer, lnl_own=lnl_own, location=basics['location'])
             for n, offset in enumerate(sorted(nights), start=1):
                 event = prepare(Event2019(
@@ -370,7 +374,7 @@ class DateEntryFormSetBase(forms.Form):
                         event.serviceinstance_set.create(service=basics['service'])
                     if basics.get('gets_rights') and not out:
                         # Passed on at cost, so with no LNL fee on it
-                        event.rentals.create(name=film_showings.rights_name(film_showing or title or film_showings.TBD_NAME),
+                        event.rentals.create(name=film_showings.rights_name(film_showing or film_showings.TBD_NAME),
                                              cost=basics['rights_cost'], rental_fee_applied=False)
                 settle(event, user, group)
                 # Confirmed here, since there is no way to confirm many events at once.

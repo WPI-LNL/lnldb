@@ -139,6 +139,17 @@ def new_run(name):
     return film_showing
 
 
+def run_for(title, series=None):
+    """A new, unsaved film showing for ``title`` (``new_run``). For a batch not on the films page, ``series`` (*CS
+    Social Movie*) is its presents line and it is not advertised."""
+    from projection.models import FilmShowing
+    film_showing = new_run(title)
+    if series:
+        film_showing.presents = series[:FilmShowing._meta.get_field('presents').max_length]
+        film_showing.advertised = False
+    return film_showing
+
+
 def series_placeholder(name):
     """The series of a name-only showing still waiting for its title (``CS Social Movie: TBD`` gives *CS Social
     Movie*), or None."""
@@ -170,35 +181,24 @@ def placeholders(user, now=None):
 
 
 def fill_in(events, title):
-    """Give a week's placeholders their title. A name-only week's events are renamed (``CS Social Movie: Jaws``); a
-    week of ``Film TBD`` showings gets a new film for the run, attached and named from it. The week's group, still
-    named as a placeholder, takes the new name too. Returns the film, or None."""
-    film_showing = None
-    for event in events:
-        series = series_placeholder(event.event_name)
-        if series is not None:
-            event.event_name = series_name(series, title)
-            event.save(update_fields=['event_name'])
-            event.rentals.filter(name__in=[rights_name(n) for n in TBD_NAMES]).update(name=rights_name(title))
-            if event.group_id and series_placeholder(event.group.name) == series:
-                event.group.name = event.event_name[:128]
-                event.group.save(update_fields=['name'])
-    tbd = [event for event in events if is_tbd(event.event_name)]
-    if tbd:
-        film_showing = new_run(title)
-        film_showing.save()
-        attach(film_showing, tbd)
-        if tbd[0].group_id and is_tbd(tbd[0].group.name):
-            tbd[0].group.name = film_showing.title
-            tbd[0].group.save(update_fields=['name'])
+    """Give a week's placeholders their title: a new film showing for the run (``run_for``), its nights attached and
+    named from it. A week not on the films page (``CS Social Movie: TBD``) gets one that is not advertised, presented
+    by its name. Returns the film showing, or None when no event was a placeholder."""
+    waiting = [event for event in events if is_tbd(event.event_name) or series_placeholder(event.event_name)]
+    if not waiting:
+        return None
+    film_showing = run_for(title, series_placeholder(waiting[0].event_name))
+    film_showing.save()
+    attach(film_showing, waiting)
     return film_showing
 
 
-def night_name(film_showing, n):
+def night_name(film_showing, n=None):
     """The event name of a film's ``n``-th showing: ``LNL Presents: Die Hard in 35mm #1``, with the format only for a
-    film gauge (``LNL Presents: Die Hard #1`` in digital). The words before the format are shortened if the whole
-    would be too long for an event name."""
-    tail = '%s #%d' % (' in %s' % film_showing.format.longname if is_gauge(film_showing.format) else '', n)
+    film gauge (``LNL Presents: Die Hard #1`` in digital), and no number for a run of one night (``n`` None). The
+    words before the format are shortened if the whole would be too long for an event name."""
+    tail = (' in %s' % film_showing.format.longname if is_gauge(film_showing.format) else '') + \
+        (' #%d' % n if n else '')
     head = '%s: ' % film_showing.presents if film_showing.presents else ''
     return (head + film_showing.title)[:EVENT_NAME_MAX - len(tail)] + tail
 
@@ -217,14 +217,16 @@ def next_number(film_showing):
 
 
 def rename_nights(film_showing, before):
-    """Name each of ``film``'s showings from it, numbered soonest first (``LNL Presents: Jaws in 35mm #2``), and its
+    """Name each of ``film``'s showings from it, numbered soonest first (``LNL Presents: Jaws in 35mm #2``; one alone
+    has no number), and its
     week's group with the title when the group was named for the film's old title (``before``) or the event's. Called
     when the film is saved with *Rename its nights to match* ticked. An event closed or billed keeps its name.
     Returns how many were renamed."""
     n = 0
-    for number, night in enumerate(nights_of(film_showing).select_related('event__group'), start=1):
+    nights = list(nights_of(film_showing).select_related('event__group'))
+    for number, night in enumerate(nights, start=1):
         event = night.event
-        name = night_name(film_showing, number)
+        name = night_name(film_showing, number if len(nights) > 1 else None)
         if event.closed or event.costs_billed or event.event_name == name:
             continue
         old_title = read_name(event.event_name)['title']
@@ -280,20 +282,23 @@ def candidates(user, film_showing, name='', start=None, end=None):
 
 def attach(film_showing, events):
     """Make each event a showing of ``film``, moving it from another film if it showed one. Keeps a showing's MyWPI
-    link when it was already this film's. An event still named for a film not chosen yet (``Film TBD #1``) is renamed
-    from the film, with its group and the showing rights on its bill while they say so too; no other name is changed.
+    link when it was already this film's. An event still named for a film not chosen yet (``Film TBD #1``, ``CS Social
+    Movie: TBD``) is renamed from the film, with its group and the showing rights on its bill while they say so too; no
+    other name is changed. A run of one night has no number, and its night takes #1 once another joins it.
     Returns how many were attached."""
     from projection.models import Night
     n = 0
     for event in events:
         night = Night.objects.filter(event=event).first()
         if night is None:
-            if is_tbd(event.event_name):
+            series = series_placeholder(event.event_name)
+            if is_tbd(event.event_name) or series is not None:
                 event.event_name = night_name(film_showing, next_number(film_showing))
                 event.save(update_fields=['event_name'])
-                if event.group is not None and event.group.name in TBD_NAMES:
-                    event.group.name = film_showing.title[:128]
-                    event.group.save(update_fields=['name'])
+                group = event.group
+                if group is not None and (group.name in TBD_NAMES or series_placeholder(group.name) is not None):
+                    group.name = (series_name(series, film_showing.title) if series else film_showing.title)[:128]
+                    group.save(update_fields=['name'])
                 event.rentals.filter(name__in=[rights_name(n) for n in TBD_NAMES]).update(name=rights_name(film_showing))
             Night.objects.create(event=event, film_showing=film_showing)
             book_format(film_showing, [event])
@@ -305,7 +310,23 @@ def attach(film_showing, events):
         else:
             continue
         n += 1
+    if n:
+        settle_number(film_showing)
     return n
+
+
+def settle_number(film_showing):
+    """A run of one night is named without a number, and a night named that way takes #1 once others join it."""
+    nights = list(nights_of(film_showing))
+    alone, first = night_name(film_showing), night_name(film_showing, 1)
+    for night in nights:
+        event = night.event
+        name = first if len(nights) > 1 else alone
+        if event.event_name in (alone, first) and event.event_name != name \
+                and not (event.closed or event.costs_billed) \
+                and not (len(nights) > 1 and any(other.event.event_name == first for other in nights)):
+            event.event_name = name
+            event.save(update_fields=['event_name'])
 
 
 def nights_of(film_showing):

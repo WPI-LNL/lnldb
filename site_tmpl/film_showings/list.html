@@ -4,17 +4,17 @@
     Every film showing (projection.film_showing_views.film_showing_list): those still to show and the newest first. Its
     nights can be events of any kind, so this list carries no Projection bar. Above it, for those who may bulk add
     films, the weeks the bulk film form left waiting for a title, each with a box for it
-    (film_showing_views.fill_in); a Film TBD week gets a film showing, a name-only week (CS Social Movie: TBD) is
-    only renamed.
+    (film_showing_views.fill_in); each week gets a film showing, not advertised for a week not on the films page
+    (CS Social Movie: TBD). The list can show all film showings, or only those advertised or not.
 {% endcomment %}
 {% block title %}Film showings | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Film showings{% endblock %}
-{% block page_sub %}{% if film_showings %}{{ film_showings.paginator.count }} film showing{{ film_showings.paginator.count|pluralize }}. Advertised ones are on the public films page.{% endif %}{% endblock %}
+{% block page_sub %}{% if counts.all %}{{ counts.all }} film showing{{ counts.all|pluralize }}. Advertised ones are on the public films page.{% endif %}{% endblock %}
 {% block page %}
 {% if rows %}
 <section class="mb-4" aria-labelledby="waiting-title">
 <h2 class="lnl-section-title" id="waiting-title">Waiting for a title</h2>
-<p class="text-body-secondary">Weeks from <a href="{% url 'projection:add-films' %}">Bulk add films</a> with no film yet. Type the ones you know, such as Jaws in 35mm, and save. A Film TBD week gets a film showing for the films page; a Not on the films page week is only renamed.</p>
+<p class="text-body-secondary">Weeks from <a href="{% url 'projection:add-films' %}">Bulk add films</a> with no film yet. Type the ones you know, such as Jaws in 35mm, and save. Each week becomes a film showing; one not on the films page isn't advertised.</p>
 <form method="post" action="{% url 'projection:fill-in' %}">
     {% csrf_token %}
     <div class="lnl-table-wrap">
@@ -49,10 +49,20 @@
     </div>
 </form>
 </section>
-{% if film_showings %}<h2 class="lnl-section-title">Film showings</h2>{% endif %}
+{% if counts.all %}<h2 class="lnl-section-title">Film showings</h2>{% endif %}
+{% endif %}
+{% if counts.all %}
+<div class="lnl-filters d-print-none">
+    <span class="lnl-filter-label" id="f-advertised">Show</span>
+    <div class="btn-group" role="group" aria-labelledby="f-advertised">
+        <a class="btn btn-outline-secondary{% if not advertised %} active" aria-current="true{% endif %}" href="?">All <span class="lnl-count">{{ counts.all }}</span></a>
+        <a class="btn btn-outline-secondary{% if advertised == 'yes' %} active" aria-current="true{% endif %}" href="?advertised=yes">Advertised <span class="lnl-count">{{ counts.yes }}</span></a>
+        <a class="btn btn-outline-secondary{% if advertised == 'no' %} active" aria-current="true{% endif %}" href="?advertised=no">Not advertised <span class="lnl-count">{{ counts.no }}</span></a>
+    </div>
+</div>
 {% endif %}
 {% if not film_showings %}
-    <p class="lnl-empty-state">No film showings yet.{% if perms.projection.add_filmshowing %} <a href="{% url 'projection:film-showing-new' %}">Add one</a>, or start one from a film's page.{% endif %}</p>
+    <p class="lnl-empty-state">{% if counts.all %}None {% if advertised == 'no' %}not {% endif %}advertised.{% else %}No film showings yet.{% if perms.projection.add_filmshowing %} <a href="{% url 'projection:film-showing-new' %}">Add one</a>, or start one from a film's page.{% endif %}{% endif %}</p>
 {% else %}
 <div class="lnl-table-wrap">
     <table class="table lnl-table lnl-stack-table align-middle">

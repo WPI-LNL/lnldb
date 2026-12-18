@@ -128,11 +128,10 @@ class FilmShowing(models.Model):
     ``Night``; a film on the quad stays an Event and can still be one. Only film showings with ``advertised`` set are
     on the public ``/films`` page."""
     title = models.CharField(max_length=128)
-    year = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Tells remakes apart, as in Dune (2021).")
+    year = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Release year")
     format = models.ForeignKey('events.Service', on_delete=models.PROTECT, null=True, blank=True, related_name='+',
                                limit_choices_to={'category__is_projection': True, 'enabled_event2019': True},
-                               help_text="How it is shown: one of the Projection services. Booked on each night, "
-                                         "and a film gauge (35mm) is in the nights' names.")
+                               help_text="Sets the services and name on each event.")
     presents = models.CharField(max_length=128, default="LNL Presents", verbose_name="Presents line",
                                 help_text="Above the title on the films page. For one with a client, say who: "
                                           "SocComm and LNL present.")
@@ -144,8 +143,7 @@ class FilmShowing(models.Model):
     rating = models.CharField(max_length=16, blank=True, help_text="Such as PG-13.")
     advertised = models.BooleanField(default=True, verbose_name="Advertise",
                                      help_text="Show it on the public films page. Only its Public nights are listed, "
-                                               "so a members-only screening stays off either way. Untick it for a film "
-                                               "whose licence doesn't allow advertising.")
+                                               "so a members-only screening stays off either way.")
 
     class Meta:
         ordering = ('title', 'year')

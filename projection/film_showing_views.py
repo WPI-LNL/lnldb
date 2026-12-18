@@ -24,13 +24,19 @@ from projection.models import FilmShowing, Night
 @login_required
 @permission_required('projection.view_filmshowing', raise_exception=True)
 def film_showing_list(request, errors=None):
-    """Every film, the ones still to show first: by the newest showing, newest first, films with none at the top. Above
-    them, for those who may bulk add films, the weeks the bulk film form left waiting for a title (``fill_in``). The
-    dates are of the nights the viewer may see; the count is of all of them, as on the film showing's page."""
+    """Every film, the ones still to show first: by the newest showing, newest first, films with none at the top, all
+    of them or only those advertised or not (``?advertised=yes`` or ``no``). Above them, for those who may bulk add
+    films, the weeks the bulk film form left waiting for a title (``fill_in``). The dates are of the nights the viewer
+    may see; the count is of all of them, as on the film showing's page."""
     seen = Q(nights__in=visible_to(request.user, Night.objects.all(), 'event__'))
     found = FilmShowing.objects.annotate(first=Min('nights__event__datetime_start', filter=seen),
                                          last=Max('nights__event__datetime_start', filter=seen), count=Count('nights')) \
         .order_by(F('last').desc(nulls_first=True), 'title')
+    counts = {'all': FilmShowing.objects.count(), 'yes': FilmShowing.objects.filter(advertised=True).count()}
+    counts['no'] = counts['all'] - counts['yes']
+    advertised = request.GET.get('advertised') if request.GET.get('advertised') in ('yes', 'no') else ''
+    if advertised:
+        found = found.filter(advertised=advertised == 'yes')
     rows = []
     if request.user.has_perm('projection.add_bulk_events'):
         rows = [{'key': events[0].pk, 'events': events, 'error': (errors or {}).get(events[0].pk),
@@ -38,7 +44,7 @@ def film_showing_list(request, errors=None):
                  'value': request.POST.get('title-%d' % events[0].pk, '')} for events in film_showings.placeholders(request.user)]
     return render(request, 'film_showings/list.html', {
         'film_showings': Paginator(found, 50).get_page(request.GET.get('page')), 'now': timezone.now(),
-        'rows': rows, 'firsts': [row['events'][0] for row in rows]})
+        'rows': rows, 'firsts': [row['events'][0] for row in rows], 'advertised': advertised, 'counts': counts})
 
 
 @login_required
@@ -199,8 +205,8 @@ def film_showing_delete(request, pk):
 @login_required
 @permission_required('projection.add_bulk_events', raise_exception=True)
 def fill_in(request):
-    """Saves the Waiting for a title section of the film list: typing a week's title makes its film and attaches its
-    showings, or renames a name-only week's events (``film_showings.fill_in``). Rows left empty stay as they are. A bad title
+    """Saves the Waiting for a title section of the film list: typing a week's title makes its film showing and
+    attaches its nights (``film_showings.fill_in``), not advertised for a week not on the films page. Rows left empty stay as they are. A bad title
     shows the list again with its error."""
     weeks = film_showings.placeholders(request.user)
     errors = {}

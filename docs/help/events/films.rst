@@ -24,7 +24,7 @@ and the format *Digital Projection*. Check it, add the rest, and save.
 
 You can also go to `Projection` > `Films` > `Showings` and click `New film showing`.
 
-- **Title** and **Year**: the year only matters to tell remakes apart.
+- **Title** and **Release year**: the year only matters to tell remakes apart.
 - **Format**: how it is shown: *16mm*, *35mm*, *70mm* or *Digital Projection*, the Projection services. It is added
   to every night as a service, and changing it swaps the service on the nights not yet closed or billed. A service
   added to one night by hand, such as 16mm, stays. A film format is in the nights' names, as in
@@ -36,10 +36,12 @@ You can also go to `Projection` > `Films` > `Showings` and click `New film showi
 - **Poster**: an image file under 25 MB, made at 11x17 portrait, at least 660×1020 pixels. A poster of another shape
   is trimmed to 11x17 where it is shown. The site shrinks it on upload.
 - **Advertise**: starts ticked, which puts it on the public films page with its Public nights. A members-only
-  screening stays off the page anyway. Untick it for a film whose licence doesn't allow advertising.
+  screening stays off the page anyway. Weeks the bulk form makes *Not on the films page*, such as CS Social Movie,
+  start unticked.
 
 When you edit one that has nights, **Rename its nights to match** (ticked to start) names every night from it,
-numbered soonest first, as in *LNL Presents: Jaws in 35mm #1*. One that is closed or billed keeps its name. Untick it
+numbered soonest first, as in *LNL Presents: Jaws in 35mm #1* (one night alone has no number). One that is closed or
+billed keeps its name. Untick it
 to keep names you changed by hand, such as a members-only night.
 
 
