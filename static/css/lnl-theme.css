@@ -1100,6 +1100,9 @@ label, .form-label { font-weight: 700; }
 .card > .lnl-facts-table > tbody > tr > th { padding-left: var(--bs-card-cap-padding-x); }
 .card > .lnl-facts-table > tbody > tr > td { padding-right: var(--bs-card-cap-padding-x); }
 .card > .lnl-facts-table > tbody > tr:last-child > * { border-bottom-width: 0; }
+/* A row list straight in a panel lines up with its heading too, like a table there. */
+.card > .lnl-links li { padding-inline: var(--bs-card-cap-padding-x); }
+.card > .card-header + .lnl-links { border-top: 0; }
 .card { margin-bottom: 18px; }
 .card .card:last-child, .modal .card:last-child { margin-bottom: 0; }
 
@@ -1776,6 +1779,8 @@ span.flatpickr-weekday {
     .lnl-facts-table { table-layout: fixed; }
     .lnl-facts-table > tbody > tr > th { width: 8.5rem; }
     .lnl-facts-table > tbody > tr > td { overflow-wrap: anywhere; }
+    /* A figure beside a description (the Secretary's Voting) takes only its own width, leaving the rest to the words. */
+    .lnl-facts-table > tbody > tr > td.lnl-num:not(:last-child) { width: 3.5rem; }
 }
 
 /* Open positions: one line per wanted job, its note box folded under "I'm interested", where the one blue button is. */
@@ -1928,6 +1933,8 @@ span.flatpickr-weekday {
 /* "All 120 meetings": the rest of a long list, folded away until asked for. */
 .lnl-more > summary { margin: .25rem 0; color: var(--bs-link-color); cursor: pointer; }
 .lnl-more[open] > summary { margin-bottom: .4rem; }
+/* Under a list rather than inside it, it keeps the list's gap before whatever comes next. */
+div > .lnl-more:last-child { margin-bottom: 1rem; }
 
 /* ---- Pickers (django-ajax-selects; site_tmpl/ajax_select/ and lnl.js) ----------------------------------------------
    A field that takes one value shows the chosen name in the box, with an × to change it. A field that takes several

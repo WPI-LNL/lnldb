@@ -144,7 +144,6 @@
                     {% permission request.user has 'accounts.change_user' of u %}
                         <tr>
                             <th colspan="2"><a class="btn btn-outline-secondary" href="{% url "accounts:officer-photo" u.pk %}">Update officer photo</a></th>
-                            <td>&nbsp;</td>
                         </tr>
                     {% endpermission %}
                 {% endif %}
