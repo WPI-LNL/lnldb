@@ -37,6 +37,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data.models import HOME_SECTIONS, HomeSection
+from data.templatetags.lnldb_tags import day, when
 from events import reports
 from events.models import HAS_PROJECTION, BaseEvent, EventKind
 from events.lists import LISTS, events_url
@@ -352,6 +353,61 @@ def _allowed(user):
     return allowed, place
 
 
+#: How far ahead Trainings expiring looks.
+TRAINING_AHEAD = datetime.timedelta(days=30)
+
+
+def _temp_ids_to_put_in():
+    """ The Advisor's queue: approved temp IDs (not physical cards) waiting to be put into WPI's system. """
+    from access.models import TempIDRequest
+    return [{'day': each.starts, 'title': str(each.person), 'url': each.get_absolute_url(),
+             'meta': 'Until %s' % day(each.ends)}
+            for each in TempIDRequest.objects.filter(status=TempIDRequest.APPROVED, physical=False)
+            .select_related('person').order_by('starts')]
+
+
+def _trainings_expiring(now):
+    """ Active members whose training that counts (``members.models.current_standing``) runs out in the next 30
+    days, soonest first. """
+    from members.models import Trainee, current_standing
+    today = timezone.localdate(now)
+    standing = current_standing(Trainee.objects.filter(person__groups__name='Active').distinct()
+                                .select_related('person', 'training__training_type'))
+    soon = sorted((each for each in standing.values() if each.is_valid() and each.expiration_date
+                   and each.expiration_date <= today + TRAINING_AHEAD), key=lambda each: each.expiration_date)
+    return [{'day': each.expiration_date, 'title': str(each.person),
+             'url': reverse('members:training:session', args=[each.training_id]),
+             'meta': str(each.training.training_type)} for each in soon]
+
+
+def _job_problems(now):
+    """ Whether the scheduled jobs are running, and each job whose last run failed. """
+    from data.jobs import quiet_since
+    from data.models import JobRun
+    url = reverse('admin:data_jobrun_changelist')
+    rows, last = [], quiet_since(now)
+    if last:
+        rows.append({'title': 'The scheduled jobs have stopped', 'url': url,
+                     'meta': 'They have never run here' if last == 'never' else 'Last ran %s' % when(last)})
+    for run in JobRun.objects.filter(failed=True).order_by('-finished'):
+        rows.append({'title': '%s failed' % run.name, 'url': url, 'meta': run.message.splitlines()[0][:120]
+                     if run.message else 'No message'})
+    return rows
+
+
+def _members_missing_details():
+    """ Active members and officers with no WPI ID, or no first name, last name or email, which card access
+    requests and emails need. """
+    from django.contrib.auth import get_user_model
+    people = get_user_model().objects.filter(groups__name__in=('Active', 'Officer')).filter(
+        Q(student_id__isnull=True) | Q(first_name='') | Q(last_name='') | Q(email='')).distinct().order_by(
+        'last_name', 'first_name')
+    return [{'title': str(person), 'url': reverse('accounts:detail', args=[person.pk]), 'meta': 'No ' + ', '.join(
+        name for name, gone in (('WPI ID', person.student_id is None), ('first name', not person.first_name),
+                                ('last name', not person.last_name), ('email', not person.email)) if gone)}
+            for person in people]
+
+
 def build(user, now=None):
     """ Every section Home shows this user, sorted by column order. Each section's place says where it sits. """
     now = now or timezone.now()
@@ -499,6 +555,22 @@ def build(user, now=None):
                 ('Missing a required category', 'members_missing_categories'),
                 ('To deactivate', 'members_to_deactivate'), ('To associate', 'members_to_associate'),
                 ('On Away', 'members_on_away'))]))
+
+    if allowed('put-in') and user.has_perm('access.put_in_tempidrequest'):
+        rows = _temp_ids_to_put_in()
+        add(Section('put-in', "Temp IDs to put in", rows[:SHOW], total=len(rows), more_url=reverse('access:temp-ids'),
+                    more_label='Temp IDs', empty="No temp ID is waiting to be put into WPI's system."))
+    if allowed('trainings') and user.has_perm('members.view_training'):
+        rows = _trainings_expiring(now)
+        add(Section('trainings', 'Trainings expiring in the next month', rows[:SHOW], total=len(rows),
+                    more_url=reverse('members:training:list'), more_label='Trainings',
+                    empty="No active member's training runs out in the next month."))
+    if allowed('jobs') and user.has_perm('data.view_jobrun'):
+        add(Section('jobs', 'Scheduled jobs', _job_problems(now), empty='Every scheduled job is running as it should.'))
+    if allowed('member-details') and user.has_perm('accounts.view_member'):
+        rows = _members_missing_details()
+        add(Section('member-details', 'Members missing details', rows[:SHOW], total=len(rows),
+                    empty='Every active member and officer has a WPI ID, name and email.'))
 
     if allowed('money'):
         counts = []

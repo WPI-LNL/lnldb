@@ -86,9 +86,18 @@ title and only where a position was found.
   (``accounts.views.membership_changes``): to activate, waiting on PIT 1, missing a required category, to
   deactivate, to associate and on Away, each linking to the dashboard where the names are.
 
+- **Temp IDs to put in** (the Advisor's) lists approved temp IDs, not physical cards, waiting to be put into WPI's
+  system, soonest first, each linking to its request: the Temp IDs page's queue.
+- **Trainings expiring in the next month** (the Technical Director's) lists active members whose training that counts
+  (``members.models.current_standing``) runs out in the next 30 days, soonest first, with the training type.
+- **Scheduled jobs** (the Webmaster's) says when the scheduled jobs have stopped (``data.jobs.quiet_since``) and lists
+  each job whose last run failed with the first line of its message, linking to the job runs in the admin.
+- **Members missing details** (the Webmaster's) lists active members and officers with no WPI ID, first name, last
+  name or email, saying which, each linking to the person.
+
 ``data/migrations/0018`` tied the President's and Vice President's sections to their positions by exact title, as
-``0016`` did the first two, ``0020`` the Treasurer's, ``0022`` the Head Projectionist's and ``0024`` the
-Secretary's (rolling any of them back also removes a row it made and nobody changed).
+``0016`` did the first two, ``0020`` the Treasurer's, ``0022`` the Head Projectionist's, ``0024`` the
+Secretary's and ``0027`` the Advisor's, the Technical Director's and the Webmaster's (rolling any of them back also removes a row it made and nobody changed).
 
 Models
 ------

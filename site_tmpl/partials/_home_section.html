@@ -90,6 +90,17 @@
                             </div>
                         </li>
                     {% endwith %}
+                {% elif s.key == 'put-in' or s.key == 'trainings' or s.key == 'jobs' or s.key == 'member-details' %}
+                    <li class="lnl-row">
+                        {% if row.day %}<div class="lnl-row-when" title="{{ row.day }}">
+                            <span class="lnl-day">{{ row.day|date:"D" }}</span>
+                            <span class="lnl-date">{{ row.day|date:"M j" }}</span>
+                        </div>{% endif %}
+                        <div class="lnl-row-main">
+                            <a class="lnl-row-title" href="{{ row.url }}">{{ row.title }}</a>
+                            <div class="lnl-row-meta">{{ row.meta }}</div>
+                        </div>
+                    </li>
                 {% elif s.key == 'film-details' or s.key == 'unadvertised' %}
                     <li class="lnl-row {{ row|projection_class:films }}">
                         <div class="lnl-row-when" title="{{ row.event.datetime_start }}">

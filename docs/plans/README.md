@@ -46,7 +46,7 @@ All of these are merged into `claudes-plan`.
 
 | Plan | What it is | Commits |
 |---|---|---|
-| [home-by-role.md](home-by-role.md) | Home by officer role: each position (President, Vice President, Treasurer, Head Projectionist, Secretary) gets its own sections on Home, set up in the admin, shown to holders and stand-ins and hidden from other roles | c60d6c5, bab7fe2, d74539f, 4440ca6, 90da5ab, afbd6b7 |
+| [home-by-role.md](home-by-role.md) | Home by officer role: each position (President, Vice President, Treasurer, Head Projectionist, Secretary, Advisor, Technical Director, Webmaster) gets its own sections on Home, set up in the admin, shown to holders and stand-ins and hidden from other roles | c60d6c5, bab7fe2, d74539f, 4440ca6, 90da5ab, afbd6b7 |
 | [term-meetings.md](term-meetings.md) | Each term's GBM and Exec day, time and room set on the Secretary tab, the weekly meetings made from them in bulk, and read by the welcome email, the API and the club's website | acdad79d, then Phases 2 to 4; reviewed 2026-12-16. The website's `claudes-plan` branch merges with the deploy |
 | [calendars.md](calendars.md) | One calendar piece for every calendar, with a Show filter of chips that is also the key, one look per kind, and an event, its parts and its group marked together on hover | Ten phases, d3d9a614 onwards; reviewed 2026-12-16 |
 | [events-ui.md](events-ui.md) | One way to edit, pick and read things in the events section, then the same rules site-wide | Fifteen phases, pushed through 737c541; reviewed 2026-12-16 |

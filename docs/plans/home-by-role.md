@@ -1,6 +1,6 @@
 # Home by officer role
 
-Status: **Done 2026-12-18.** Phases 1 to 5 built; Phase 6 (role reminders) dropped, Home is the reminder (H19).
+Status: **Done 2026-12-18.** Phases 1 to 5 and 7 built; Phase 6 (role reminders) dropped, Home is the reminder (H19).
 
 ## Goal
 
@@ -48,6 +48,7 @@ page. Plain members' Home doesn't change.
 | H17 | **The Head Projectionist's films needing details** are the weeks waiting for a title and the coming advertised film showings with no poster, release year, runtime or rating (not the blurb). **Projectionists needed** looks three weeks ahead, like *Needs a chief*. **Not advertised yet** only counts a showing with a Public night, so members-only screenings aren't listed. | 2026-12-18 |
 | H18 | **The Secretary's attendance and minutes** look at meetings of a type that needs notice (General and Exec) from the last 30 days; **meeting notices** look a week ahead by the nudge email's rule; **active status changes** are counts only, linking to the Secretary dashboard. | 2026-12-18 |
 | H19 | **No role reminders.** Each officer's box on Home is the reminder, so Phase 6 is dropped. The existing emails stay as they are, to the role mailing lists: *Missing payers* stays with the VP (who sets up events with clients and fixes the payer) though *No payer yet* on Home is the Treasurer's; the billing digest stays the Treasurer's and *Events with no lead* the VP's and Head Projectionist's. If reminders come back, they go to the role's mailing list, not the people holding it, and stay separate from those emails. | 2026-12-18 |
+| H20 | **The other positions get a box too**: the Advisor *Temp IDs to put in* (the Advisor's queue from the Temp IDs page), the Technical Director *Trainings expiring in the next month* (by the record that counts) and the Webmaster *Scheduled jobs* and *Members missing details* (no WPI ID, name or email). | 2026-12-18 |
 
 ## How it works
 
@@ -68,6 +69,7 @@ page. Plain members' Home doesn't change.
 4. **Head Projectionist** sections.
 5. **Secretary** sections.
 6. ~~**Role reminders**~~: dropped (H19).
+7. **Advisor, Technical Director and Webmaster** sections (H20).
 
 ## Open
 
@@ -87,3 +89,4 @@ page. Plain members' Home doesn't change.
 - 2026-12-18: **Phase 5 built.** Sections `notices` (*Meeting notices to write*), `attendance` (*Attendance to record*), `minutes` (*Minutes to write*) and `membership` (*Active status changes*) in `events/home.py` and `HOME_SECTIONS` (`data` `0023`), tied to Secretary by `data` `0024` (H18). The Secretary dashboard's suggestions moved into `accounts.views.membership_changes`, which the dashboard and Home share. Checked: 3,540 tests, the migrations forward and back on SQLite, a copy and MariaDB 10.5, and Home photographed as the Secretary.
 - 2026-12-18: Phase 5 committed (afbd6b75).
 - 2026-12-18: **Phase 6 dropped** (H19). The plan is done.
+- 2026-12-18: **Phase 7 built** (H20). Sections `put-in`, `trainings`, `jobs` and `member-details` in `events/home.py` and `HOME_SECTIONS` (`data` `0026`), tied to Advisor, Technical Director and Webmaster by `data` `0027`, sharing one plain row in `partials/_home_section.html`. Checked: 3,556 tests, the migrations forward and back on SQLite, a copy and MariaDB 10.5, and Home photographed as each of the three.

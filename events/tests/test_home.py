@@ -540,6 +540,75 @@ class SecretarySectionTests(TestCase):
             self.assertContains(response, text)
 
 
+class OtherOfficerSectionTests(TestCase):
+    """ Phase 7 of docs/plans/home-by-role.md: the Advisor's temp IDs to put in, the Technical Director's trainings
+    expiring, and the Webmaster's scheduled jobs and members missing details. Untied in a fresh database, so each
+    shows to whoever has its page's permission. """
+
+    def setUp(self):
+        terms.forget()  # see HomeSectionAdminTests.setUp
+        self.today = timezone.localdate()
+
+    def test_temp_ids_to_put_in_are_approved_ones_without_a_physical_card(self):
+        from access.models import TempIDRequest
+        advisor = _member('put_in_tempidrequest')
+        made = dict(person=advisor, asked_by=advisor, starts=self.today, ends=self.today + timedelta(days=5),
+                    status=TempIDRequest.APPROVED)
+        waiting = TempIDRequest.objects.create(**made)
+        TempIDRequest.objects.create(physical=True, **made)
+        TempIDRequest.objects.create(**dict(made, status=TempIDRequest.ASKED))
+        self.assertEqual([row['url'] for row in _section(advisor, 'put-in').rows], [waiting.get_absolute_url()])
+        self.assertNotIn('put-in', _keys(_member()))
+
+    def test_trainings_expiring_use_the_record_that_counts(self):
+        from members.models import Trainee, Training, TrainingType
+        td = _member('view_training')
+        kind = TrainingType.objects.create(name='Example rigging', description='x')
+
+        def record(person, expires):
+            session = Training.objects.create(training_type=kind, date=self.today - timedelta(days=300),
+                                              recorded_by=td, expiration_date=expires)
+            return Trainee.objects.create(training=session, person=person, expiration_date=expires)
+        soon = record(_member(), self.today + timedelta(days=10))
+        renewed = _member()
+        record(renewed, self.today + timedelta(days=10))
+        record(renewed, self.today + timedelta(days=400))
+        record(_member(), self.today - timedelta(days=1))
+        record(_member(), self.today + timedelta(days=60))
+        self.assertEqual([row['title'] for row in _section(td, 'trainings').rows], [str(soon.person)])
+
+    def test_scheduled_jobs_say_when_they_stopped_and_what_failed(self):
+        from data.models import JobRun
+        webmaster = _member('view_jobrun')
+        self.assertEqual([row['title'] for row in _section(webmaster, 'jobs').rows],
+                         ['The scheduled jobs have stopped'])
+        JobRun.objects.create(name='run_scheduled_jobs', started=timezone.now())
+        JobRun.objects.create(name='send-surveys', failed=True, finished=timezone.now(), message='Mail down\nmore')
+        rows = _section(webmaster, 'jobs').rows
+        self.assertEqual([(row['title'], row['meta']) for row in rows], [('send-surveys failed', 'Mail down')])
+        self.assertNotIn('jobs', _keys(_member()))
+
+    def test_members_missing_details_say_what_is_missing(self):
+        webmaster = _member('view_member')
+        webmaster.first_name, webmaster.last_name, webmaster.student_id = 'Wes', 'Example', 123456789
+        webmaster.save()
+        missing = _member()
+        missing.first_name, missing.last_name, missing.student_id, missing.email = 'Mo', 'Sample', None, ''
+        missing.save()
+        rows = _section(webmaster, 'member-details').rows
+        self.assertEqual([(row['title'], row['meta']) for row in rows], [(str(missing), 'No WPI ID, email')])
+
+    def test_home_page_draws_them(self):
+        officer = _member('put_in_tempidrequest', 'view_training', 'view_jobrun', 'view_member')
+        officer.onboarded = True
+        officer.save()
+        self.client.force_login(officer)
+        response = self.client.get('/db/')
+        for text in ('Temp IDs to put in', 'Trainings expiring in the next month', 'Scheduled jobs',
+                     'The scheduled jobs have stopped', 'Members missing details', 'No WPI ID'):
+            self.assertContains(response, text)
+
+
 def _section(user, key):
     return [s for s in home.build(user) if s.key == key][0]
 
