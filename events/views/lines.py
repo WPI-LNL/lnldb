@@ -9,7 +9,7 @@ from django.urls.base import reverse
 
 from events import pricing
 from events.forms import ServicesForm
-from events.models import BaseEvent, Event2019
+from events.models import BaseEvent, Event2019, EventKind
 from helpers.revision import set_revision_comment
 
 
@@ -36,6 +36,7 @@ def services(request, id):
     if request.method == 'POST' and form.is_valid():
         from events.views.mkedrm import tell_of_edit
         had_projection = event.has_projection
+        booked_projection = _books_projection(event)
         set_revision_comment('Edited services', None)
         changed, to_answer = form.save()
         if not changed:
@@ -44,6 +45,12 @@ def services(request, id):
         event.save()  # saving the event gives the change a revision in its history
         if not event.is_test:
             tell_of_edit(event, request.user, ['services'], had_projection, ["Services"])
+        if not booked_projection and not event.is_film and _books_projection(event):
+            # Only films are projection's, so a film made as an Event would be missed. An Event on purpose (a film on
+            # the quad) just ignores this.
+            film = EventKind.for_purpose(EventKind.Purpose.FILM)
+            messages.warning(request, "This books projection, but it isn't a film, so the Head Projectionist won't "
+                                      "see it. If it is a film, change its kind to %s on Edit." % (film or 'Film'))
         if to_answer:
             messages.info(request, "Saved. Answer the questions for %s." % ', '.join(str(line.service) for line in to_answer))
             return HttpResponseRedirect(reverse('events:services', args=[event.pk]))
@@ -55,6 +62,10 @@ def services(request, id):
                 for group in parts]
     return render(request, 'event_services.html', {'event': event, 'form': form, 'parts': parts, 'sections': sections,
                                                    'charges': charges}, status=400 if request.method == 'POST' else 200)
+
+
+def _books_projection(event):
+    return event.serviceinstance_set.filter(service__category__is_projection=True).exists()
 
 
 @login_required

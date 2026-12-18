@@ -1,6 +1,6 @@
 # Projection by kind: every movie is projection, and only movies
 
-Branch: `claudes-plan`. Status: **Phase 1 built 2026-12-16 and reviewed by the maintainer the same day.** The cleanup runs after the deploy (`deploy.md`, After the deploy).
+Branch: `claudes-plan`. Status: **Phase 1 built 2026-12-16 and reviewed by the maintainer the same day.** The cleanup command is written before the deploy and run on production after it (`deploy.md`). The services page warns when an Event books projection (2026-12-17).
 
 ## What was asked
 Everything the Head Projectionist cares about should be a Movie, not an event of any kind that happens to book a projection service. Today "projection" is a mix of the kind and the services, and the filters that follow from it are hard to reason about.
@@ -29,6 +29,8 @@ Measured on a copy of the dev database (counts only): no Movie books any other s
 - **Every movie is projection, and only movies are.** The rule is the kind's purpose (`EventKind.Purpose.MOVIE`, `BaseEvent.is_movie`), which the admin already sets per kind; no new box. A service in a projection category no longer makes an event projection.
 - **The partition has two sides that don't overlap**: Projection is the movies, Event Production is everything else. The `also` mark and `HAS_OTHER_SERVICE` go.
 - **The events that book a projection service move to the Movie kind after the deploy**, as a cleanup step (`deploy.md`, After the deploy), **only the ones a person marks as movies**. Some are Events on purpose (a movie on the quad run as an Event) and stay Events. Until then they all show as Event Production.
+- **Booking projection on an Event warns** (maintainer, 2026-12-17, raised by Dillan): saving the first projection service on an event that isn't a film says only films are projection's and to change its kind if it is one, so new films aren't made as Events. It never refuses, since some are Events on purpose. Whether the Head Projectionist is told about Events that book a projector is theirs to settle, not the code's.
+- **The cleanup command is written before the deploy** (maintainer, 2026-12-17) and run on production after it.
 - **Finance's own Projection split is not this.** Which fund money belongs to (315-AG, `is_projection` on finance's categories and funds, the `partition-crossed` check) is the Treasurer's and stays as it is. Only the Billing page's choice of events follows the new rule.
 
 ## Phase 1: the rule (one phase)
@@ -50,3 +52,4 @@ It changes only `kind`, never what a kind sets on a new event: not *LNL's own ev
 ## Progress
 - 2026-12-16: plan written from the maintainer's answers, including that some events with a projection service are Events on purpose (a movie on the quad) and must not become movies.
 - 2026-12-16: Phase 1 built and reviewed by the maintainer: projection is the Movie kind alone, the partition's two sides no longer overlap, and the calendar's `projection` mark is one value. The cleanup waits for the deploy.
+- 2026-12-17: the services page warns when an Event first books a projection service (`events.views.lines.services`, tested in `events.tests.test_services_page.ProjectionOnAnEventTests`). The cleanup command is on the deploy plan's list before the deploy.

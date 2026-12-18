@@ -13,7 +13,9 @@ from .generators import LeadFactory, ServiceFactory, UserFactory
 from .test_pricing import Priced
 
 
-class ServicesPageTests(Priced, ViewTestCase):
+class ServicesPage(Priced, ViewTestCase):
+    """An event with lights and a sound desk booked, and the helpers that send its services page."""
+
     def setUp(self):
         super().setUp()
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=(
@@ -49,6 +51,8 @@ class ServicesPageTests(Priced, ViewTestCase):
         return [(part['category'], [row['line'].service for row in part['lines']],
                  [extra['extra'] for extra in part['extras']]) for part in parts]
 
+
+class ServicesPageTests(ServicesPage):
     def test_every_category_shows_with_its_services_and_extras(self):
         page = self.client.get(self.url)
         parts = page.context['form'].parts()
@@ -213,3 +217,33 @@ class ServicesPageTests(Priced, ViewTestCase):
         page = self.client.post(self.url, self.data(**{'line_%d_service' % desk.pk: 999999}))
         self.assertEqual({str(section['title']): section['errors'] for section in page.context['sections']},
                          {'Lighting': 0, 'Rigging': 0, 'Sound': 1})
+
+
+class ProjectionOnAnEventTests(ServicesPage):
+    """Only films are projection's, so booking a projection service on anything else asks whether it is a film."""
+
+    def setUp(self):
+        super().setUp()
+        from events.models import EventKind
+        self.projection = Category.objects.create(name='Projection', is_projection=True)
+        self.projector = ServiceFactory.create(category=self.projection)
+        ServicePrice.objects.create(pricelist=self.list, service=self.projector, cost=50)
+        self.film = EventKind.for_purpose(EventKind.Purpose.FILM)
+
+    def said(self, event):
+        answer = self.client.post(self.url, self.data(**self.adding(self.projection, self.projector)), follow=True)
+        return [str(message) for message in answer.context['messages']]
+
+    def test_an_event_that_books_projection_is_asked(self):
+        said = self.said(self.event)
+        self.assertTrue(any("isn't a film" in words and str(self.film) in words for words in said), said)
+
+    def test_a_film_is_not_asked(self):
+        self.event.kind = self.film
+        self.event.save()
+        self.assertFalse(any("isn't a film" in words for words in self.said(self.event)))
+
+    def test_it_is_asked_once_not_on_every_save(self):
+        self.said(self.event)
+        answer = self.client.post(self.url, self.data(**{'extra_%d' % self.hazer.pk: 3}), follow=True)
+        self.assertFalse(any("isn't a film" in str(message) for message in answer.context['messages']))
