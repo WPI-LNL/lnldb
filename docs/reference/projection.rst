@@ -102,7 +102,8 @@ How it works
   films to a page. It shows the film's own words and each showing's day, time and place, never an event's name or
   client. Posters lead: on the first page the next film is the feature (a 320px poster beside its blurb and showings),
   the rest still to come are a grid of 200px posters with their format, rating and runtime and their showings but no
-  blurb, and each past term a wall of 140px posters with the title and year. A film with no poster gets a plain title
+  blurb, and each past term a wall of 140px posters with the title and year. Each one, the feature too, has its presents line
+  above its title. A film with no poster gets a plain title
   card the poster's shape. The static site's Projection page and site map link to it.
 
 Models

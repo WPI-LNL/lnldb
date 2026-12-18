@@ -266,6 +266,14 @@ class FilmsPageTests(TestCase):
         self.assertEqual([[e.film_showing.title for e in s['entries']] for s in page['sections']], [['After'], ['Gone']])
         self.assertEqual([s['coming'] for s in page['sections']], [True, False])
 
+    def test_every_film_has_its_presents_line(self):
+        for title, presents, days in (('Next', 'LNL Presents', 2), ('After', 'SocComm and LNL present', 9),
+                                      ('Gone', 'Film Club presents', -30)):
+            self.night(FilmShowing.objects.create(title=title, presents=presents), days)
+        response = self.client.get(reverse('films'))
+        for presents in ('LNL Presents', 'SocComm and LNL present', 'Film Club presents'):
+            self.assertContains(response, presents)
+
     def test_check_in_only_in_the_week_before_a_showing(self):
         soon = self.night(FilmShowing.objects.create(title='Soon', runtime=101, rating='PG'), 3)
         later = self.night(FilmShowing.objects.create(title='Later', runtime=102), 12)
