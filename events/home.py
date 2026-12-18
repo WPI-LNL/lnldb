@@ -168,13 +168,14 @@ def _secretarys_meetings(now):
 FILM_DETAILS = (('poster', 'poster'), ('year', 'release year'), ('runtime', 'runtime'), ('rating', 'rating'))
 
 
-def _coming_film_showings(now):
-    """ Each film showing with nights still to come and not called off, with the first of those nights, soonest
-    first. """
+def _coming_film_showings(user, now):
+    """ Each film showing with nights still to come and not called off that this person may see (as the Film showings
+    page lists them), with the first of those nights, soonest first. """
     from projection.models import Night
     from events.states import OFF
     first = {}
-    for night in Night.objects.filter(event__datetime_end__gte=now).exclude(event__state__in=OFF) \
+    for night in visible_to(user, Night.objects.filter(event__datetime_end__gte=now), 'event__') \
+            .exclude(event__state__in=OFF) \
             .select_related('film_showing', 'event').order_by('event__datetime_start'):
         first.setdefault(night.film_showing, night)
     return list(first.items())
@@ -190,7 +191,7 @@ def _films_needing_details(user, now):
             rows.append({'event': week[0], 'title': 'A film to choose', 'url': reverse('projection:fill-in'),
                          'missing': ['title'],
                          'meta': 'No title yet' + (' · %d nights' % len(week) if len(week) > 1 else '')})
-    for film_showing, night in _coming_film_showings(now):
+    for film_showing, night in _coming_film_showings(user, now):
         missing = [label for field, label in FILM_DETAILS if not getattr(film_showing, field)]
         if film_showing.advertised and missing:
             rows.append({'event': night.event, 'title': str(film_showing), 'missing': missing,
@@ -224,7 +225,7 @@ def _film_nights_this_week(user, now):
         .order_by('datetime_start')
 
 
-def _not_advertised(now):
+def _not_advertised(user, now):
     """ Coming film showings with a Public night that are off the films page: Advertise was left unticked. A
     members-only showing has no Public night, so it isn't here. """
     from projection.models import Night
@@ -233,7 +234,7 @@ def _not_advertised(now):
                 .values_list('film_showing', flat=True))
     return [{'event': night.event, 'title': str(film_showing), 'meta': 'Advertise is off',
              'url': reverse('projection:film-showing-edit', args=[film_showing.pk])}
-            for film_showing, night in _coming_film_showings(now) if film_showing.pk in shown]
+            for film_showing, night in _coming_film_showings(user, now) if film_showing.pk in shown]
 
 
 def _awaiting_approval(user, now):
@@ -518,7 +519,7 @@ def build(user, now=None):
                         more_url=reverse('projection:film-showings'), more_label='Film showings',
                         empty='Every coming film has its title, poster, year, runtime and rating.'))
         if allowed('unadvertised'):
-            rows = _not_advertised(now)
+            rows = _not_advertised(user, now)
             if rows:
                 add(Section('unadvertised', 'Not on the films page yet', rows[:SHOW], total=len(rows),
                             more_url=reverse('projection:film-showings'), more_label='Film showings'))

@@ -444,6 +444,14 @@ class HeadProjectionistSectionTests(TestCase):
         self.assertEqual([(row['title'], row['missing']) for row in rows],
                          [('Bare', ['poster', 'release year', 'runtime', 'rating']), ('A film to choose', ['title'])])
 
+    def test_a_film_on_a_hidden_night_is_not_named(self):
+        from events.models import Visibility
+        hidden = self._showing('Secret screening', 5)
+        BaseEvent.objects.filter(night__film_showing=hidden).update(visibility=Visibility.OFFICERS)
+        self.assertEqual(_section(self.hp, 'film-details').rows, [])
+        self.assertEqual([row['title'] for row in _section(_member('view_filmshowing', 'view_hidden_event'),
+                                                           'film-details').rows], ['Secret screening'])
+
     def test_placeholders_only_for_those_who_fill_them_in(self):
         self._event('Film TBD #1', 8)
         self.assertEqual(_section(_member('view_filmshowing'), 'film-details').rows, [])
