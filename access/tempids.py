@@ -15,8 +15,6 @@ from events.tell import link_to, tell
 
 from .models import Access, TempCard, TempCardLog, TempIDRequest, TempIDSettings
 
-#: Before the first occurrence, for setup and for the time it takes to be put in; after the last, for strike.
-
 
 def may_ask(user):
     """Active members, officers and alumni may ask for a temp ID, for themselves."""

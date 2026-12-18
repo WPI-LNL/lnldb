@@ -1,4 +1,5 @@
-"""The card access forms: one person's access to a level, and uploading the card access report."""
+"""The card access forms: adding and changing someone's access, asking for a temp ID and answering it, handing a
+card over, moving a key ring and setting its reminder."""
 import datetime
 
 from ajax_select.fields import AutoCompleteSelectField

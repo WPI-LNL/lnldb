@@ -32,7 +32,7 @@ How it works
   it. A crew list's ``sent_at`` is when it went, and a meeting notice's sends are in ``AnnounceSend``. The time starts
   blank when 32 hours before the meeting has passed.
 - **A new notice's defaults:** it goes to the mailing list ticked *Default* in the admin (``TargetEmailList.is_default``,
-  LNL General Body); the events from the meeting on start ticked and those before it don't,; and a meeting notice's subject and message start from its letter (:doc:`emails`). Code
+  LNL General Body); the events from the meeting on start ticked and those before it don't; and a meeting notice's subject and message start from its letter (:doc:`emails`). Code
   never makes a list: until 2026 it made "LNL News" at a wrong address, ``lnlnews@wpi.edu``, which notices from 2022 to
   2026 were sent to.
 - **24 hours' notice:** the bylaws ask for a meeting notice at least 24 hours before General and Exec meetings, the

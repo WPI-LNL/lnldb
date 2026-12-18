@@ -19,8 +19,11 @@ Add someone
    blank to have it worked out from the reasons. If the reasons can't suggest one, such as for an interim officer, the
    form asks you to type it. For a new exec member, tick Current Executive Board and Office Group together, each with
    its own date. The temp ID level isn't listed: temp ID access goes through **Ask for a temp ID**.
-#. Leave the status at **To request** until the change has gone to the Student Activities Office, then set it to
-   **Requested**, and to **Active** once it is done.
+#. Leave the status at **To request**, so it goes on the next request to WPI. Pick **Active** only for access WPI's
+   system already has. After that the status moves by itself as the request is sent and answered.
+
+To change someone's reasons or end date later, click **Change** on their row. For active access, a new end date goes to
+WPI on the next request, unless you pick **It's already changed in WPI's system**.
 
 Send changes to WPI
 -------------------
@@ -32,9 +35,10 @@ Changes go to WPI through the Student Activities Office, on their bulk request f
    be sent until it is added.
 #. Click **Download the file** and send it to the Student Activities Office. The access you sent is now
    **Requested** (or **Removal requested**).
-#. When WPI answers, open the request under **Sent**, choose **Done** or **Refused** for each person, and click
-   **Save**. Done makes the access active (or removed). Refused needs a reason, and puts the access back on **To send**
-   with the reason in its note.
+#. When WPI answers, open the request under **Sent**, choose **Done**, **Refused, send again** or **Refused, drop
+   it** for each person, and click **Save**. Done makes the access active (or removed). A refusal needs a reason, which
+   goes in the access's note. Send again puts it back on **To send**. Drop it puts the access back to what WPI's system
+   has: active with WPI's end date, or removed if WPI never had it.
 
 Temp IDs
 --------
@@ -76,7 +80,7 @@ told about any that aren't. Do the same when you bring it back (**Check in**). I
 click **Hand off** and pick them; there's nothing to tick, since you're not at the box. Active members, officers and
 alumni can take a ring, and a ring can only be handed to one of them.
 
-The ring's owner is told when it goes out. If the owner has set a reminder, they're emailed who has it after that many
+The ring's owner is told when it goes out. If the owner has set a reminder, they're told who has it after that many
 days. Owners set their ring's reminder with **Change** in the Reminder column. Officers add rings, choose each ring's
 owner and set the order they're listed in, in the admin. The log at the bottom shows every move; click a ring or a name
 to see only theirs.
@@ -86,8 +90,9 @@ Take access away early
 
 Access ends by itself on its end date, so there is nothing to do when someone's term or graduation comes. Only take it
 away early when someone leaves an elected or appointed position before their term ends, or misuses their access: click
-**Change** on the row and set the status to **To remove**, then **Removal requested** and **Removed** as it goes
-through. Removals go out in the same request file, with "Please remove this access level" in its notes.
+**Change** on the row, then **Remove access**, and say why. Access WPI has becomes **To remove** and goes out in the
+next request file, with "Please remove this access level" in its notes; until it is sent, **Keep it** undoes that.
+Access never sent to WPI is removed at once.
 
 Access that has ended, on its date or taken away, is under **Show**, **Ended**.
 

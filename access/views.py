@@ -463,7 +463,7 @@ def key_move(request, pk, kind):
 
 @login_required
 def key_remind(request, pk):
-    """Set how long a ring may be out before whoever has it is reminded: its owner's choice (A16)."""
+    """Set how long a ring may be out before its owner is reminded who has it: the owner's choice (A16)."""
     ring = get_object_or_404(KeyRing, pk=pk)
     if not lockbox.may_set_reminder(request.user, ring):
         raise PermissionDenied

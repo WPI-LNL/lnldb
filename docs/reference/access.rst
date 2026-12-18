@@ -104,7 +104,7 @@ temp ID is, and which officer positions are told of new requests (the President,
 approved ones to put in (the Advisor). Positions rather than people, so it follows elections; an interim officer whose
 position stands in for one is told in its place (``Officer.acting``).
 
-1. **Asking** (``TempIDRequest``): Active members and officers ask for themselves; anyone who may approve may ask for
+1. **Asking** (``TempIDRequest``): Active members, officers and alumni ask for themselves; anyone who may approve may ask for
    someone else. The form offers the person's coming events as crew chief. Ticking events fills in From and To with
    the suggested dates: **Days before the first event** before the first occurrence to **Days after the last event**
    after the last, set in Temp ID settings (7 and 2 to start; ``tempids.suggest``, and ``static/js/temp-id-dates.js``
@@ -122,7 +122,7 @@ Crew chiefs are reminded (``access/reminders.py``). A chief is *covered* for an 
 they hold a level in **Levels that need no temp ID** (Current Executive Board) or the temp ID level, with access that
 is held or waiting to go in, or have a temp ID asked for, approved or put in for all its days. When someone is made
 crew chief of a coming event (``access/signals.py``, once per person and event, as the crew notice is), an Active
-member or officer who isn't covered is told to ask, with a link to the form with the event ticked. It says when it
+member, officer or alum who isn't covered is told to ask, with a link to the form with the event ticked. It says when it
 would extend a temp ID they have, and when they hold the **Office level** (Office Group), since some events only need
 the office. Those who approve see the rest on the Temp IDs page: chiefs of events in the next two months who aren't
 covered, with *Ask for them*. Nothing is sent or listed until the temp ID level is set.
