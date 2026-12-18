@@ -1,6 +1,6 @@
 # Bug sweep, December 2026
 
-Run 2026-12-16 and 17 with `bug-sweep-prompt.md`, on branch `bug-sweep` from `claudes-plan` at 33028323. `claudes-plan` was merged in on 2026-12-17 (bdf5467e, up to 14f8835c: the emails on one base, and Films), and everything it brought was swept the same way. Status: **waiting for Dillan's review.** The sweep itself pushes nothing; the branch is on GitHub because it is pushed from Dillan's computer.
+Run 2026-12-16 and 17 with `bug-sweep-prompt.md`, on branch `bug-sweep` from `claudes-plan` at 33028323. `claudes-plan` was merged in on 2026-12-17 (bdf5467e, up to 14f8835c: the emails on one base, and Films), and everything it brought was swept the same way. Status: **merged into `claudes-plan` on 2026-12-17, through `docs-cleanup` (2dc01242).** The sweep itself pushes nothing; the branch is on GitHub because it is pushed from Dillan's computer.
 
 ## Summary
 

@@ -1,6 +1,6 @@
 # Deploy: from `claudes-plan` to production
 
-Branch: `claudes-plan`. Status: **the road map, written 2026-12-16. Stage 1 is under way: the review of built work and the first permission pass are done, and the past terms are loaded; the bug sweep has run, and its fixes wait for review (`bug-sweep.md`).** Each item that grows into real work gets its own plan and is linked from here.
+Branch: `claudes-plan`. Status: **the road map, written 2026-12-16. Stage 1 is under way: the review of built work and the first permission pass are done, and the past terms are loaded; the bug sweep has run and was merged into `claudes-plan` on 2026-12-17 with the documentation cleanup (`bug-sweep.md`).** Each item that grows into real work gets its own plan and is linked from here.
 
 ## The goal
 Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term meetings, finance and the rest) reaches production in one deploy, tested first on a server like production's, with a written list of what has to be done by hand on the day.
@@ -20,6 +20,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 - Small leftovers: none left from the 2026-12-16 review (the help texts, the flaky import test and the autocomplete's dropdown were fixed).
 - The meeting types menu and meetings on the public calendar (`calendars.md`, Phase 10, built 2026-12-16).
 - The email refresh, Phase 1 only: the new look (`emails.md`). The editable letters come after the deploy.
+- Every migration since `master` (137) checked on MariaDB 10.5 on 2026-12-17: an empty database goes forward, back and forward again. Rolling back `api.0008` recreates the removed token table with one extra check on `code` (Django 5.2 adds it), which is harmless. Rolling the whole branch back on real rows stops at finance's squashed 0004 (a removed `ProjectTag.code` can't come back as not null); a failed deploy restores the backup instead. Seven old migrations mix tables and rows, which the collapse before the deploy settles. Not yet run on a copy of production.
 
 ## Stage 2: on the development server
 - Set the server up like production: SSO, email, cron, the static website, private files.

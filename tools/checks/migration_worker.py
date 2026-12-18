@@ -86,10 +86,14 @@ def last_kept(graph, app, undone):
 def migrate_back(undone):
     """Undo the given migrations, where they are applied. Returns whether any were."""
     executor = MigrationExecutor(connection)
-    apps = {key[0] for key in undone & set(executor.loader.applied_migrations)}
-    if apps:
-        executor.migrate([last_kept(executor.loader.graph, app, undone) for app in sorted(apps)])
-    return bool(apps)
+    graph = executor.loader.graph
+    applied = undone & set(executor.loader.applied_migrations)
+    if applied:
+        # Undo exactly these, newest first. Migrating to the newest kept migration would leave the other side of a
+        # merge migration applied, since Django only undoes what comes after the target.
+        order = dict.fromkeys(key for leaf in graph.leaf_nodes() for key in graph.forwards_plan(leaf) if key in applied)
+        executor.migrate([], plan=[(graph.nodes[key], True) for key in reversed(order)])
+    return bool(applied)
 
 
 def migrate_to_before(undone):
