@@ -809,8 +809,6 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     color: color-mix(in srgb, var(--lnl-link) 55%, var(--bs-emphasis-color));
 }
 .lnl-quicklink-out { margin-left: -.25rem; color: var(--bs-secondary-color); font-size: .75em; }
-.lnl-quicklinks-edit { margin-left: auto; color: var(--bs-secondary-color); font-size: var(--lnl-fs-body); }
-.lnl-quicklinks-edit:hover { color: var(--bs-link-hover-color); }
 @media (prefers-reduced-motion: reduce) { .lnl-quicklink { transition: none; } }
 
 /* While an event is on: check in (or out) first, above everything else on Home. */

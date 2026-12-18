@@ -15,7 +15,7 @@ outside LNL never see quick links. ``QuickLink.objects.visible_to(user)`` applie
 
 A full address (``https://...``) opens in a new tab; a page on the LNLDB (``/db/...``) opens in place. The colour
 tints the chip behind the icon and is mixed toward the text colour for the icon, so any colour stays readable in
-light and dark mode. People with ``data.change_quicklink`` get an *Edit links* link beside the row. Migration
+light and dark mode. Links are edited only in the Django admin; Home has no button for it. Migration
 ``data/migrations/0011_quicklink.py`` seeded the links Home used to have written into its template.
 
 Home sections

@@ -65,11 +65,9 @@ class QuickLinkTests(TestCase):
         self.assertNotContains(response, 'Old link')
         self.assertNotContains(response, 'Edit links')
 
-    def test_editors_get_an_edit_link(self):
+    def test_editors_get_no_edit_link(self):
         self.client.force_login(_person('Active', perms=['change_quicklink']))
-        response = self.client.get('/db/')
-        self.assertContains(response, 'Edit links')
-        self.assertContains(response, '/admin/data/quicklink/')
+        self.assertNotContains(self.client.get('/db/'), '/admin/data/quicklink/')
 
 
 class QuickLinkSeedTests(TestCase):
