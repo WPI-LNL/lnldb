@@ -190,8 +190,8 @@ delete_files_with_rows(AccessRequest, 'file')
 
 
 class TempIDSettings(models.Model):
-    """How temp IDs work, set in the admin: the level and reason a temp ID is, and the officer positions told of
-    requests. Positions rather than people, so it follows elections, and an interim officer standing in for a position
+    """How temp IDs work, set in the admin: the level and reason a temp ID is, the officer positions told of
+    requests, and the levels that mean a crew chief needs no reminder. Positions rather than people, so it follows elections, and an interim officer standing in for a position
     is told in its place (``Officer.acting``). One row (``load``)."""
     level = models.ForeignKey(AccessLevel, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
                               help_text="The level a temp ID puts someone on: Event Card (Loaner).")
@@ -203,6 +203,14 @@ class TempIDSettings(models.Model):
     told_to_put_in = models.ManyToManyField(
         'accounts.Officer', blank=True, related_name='+', verbose_name="Told of approved requests",
         help_text="Whoever holds these positions is told of each approved request, to put it into WPI's system.")
+    covering = models.ManyToManyField(
+        AccessLevel, blank=True, related_name='+', verbose_name="Levels that need no temp ID",
+        help_text="A crew chief holding one of these through the event isn't reminded: Current Executive Board.")
+    office = models.ForeignKey(
+        AccessLevel, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+        verbose_name="Office level",
+        help_text="Said in reminders and on the list of chiefs with no temp ID, since some events only need the "
+                  "office: Office Group.")
 
     class Meta:
         verbose_name = verbose_name_plural = 'temp ID settings'

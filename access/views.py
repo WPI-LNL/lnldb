@@ -16,7 +16,7 @@ from django.urls import reverse
 from data.views import serve_file
 from helpers.revision import set_revision_comment
 
-from . import bulk, readers, tempids
+from . import bulk, readers, reminders, tempids
 from .forms import AccessForm, DeclineForm, ReportForm, TempIDForm
 from .models import (Access, AccessLevel, AccessRequest, Reader, RequestLine, TempIDRequest, TempIDSettings,
                      suggest_end)
@@ -195,21 +195,26 @@ def _may_see_temp_ids(user):
 
 @login_required
 def temp_id_list(request):
-    """Temp IDs: those waiting for approval (for those who approve), those approved and waiting to be put in, each
-    marked new or an extension (for those who put them in), and the person's own."""
+    """Temp IDs: those waiting for approval and the crew chiefs of coming events with no temp ID (for those who
+    approve), those approved and waiting to be put in, each marked new or an extension (for those who put them in), and
+    the person's own."""
     if not _may_see_temp_ids(request.user):
         raise PermissionDenied
     level = TempIDSettings.load().level
     everything = TempIDRequest.objects.select_related('person', 'asked_by').prefetch_related('events')
-    to_approve = to_put_in = None
+    to_approve = to_put_in = no_cover = None
     if request.user.has_perm('access.approve_tempidrequest'):
         to_approve = everything.filter(status=TempIDRequest.ASKED).order_by('starts')
+        no_cover = [(position, office, reminders.ask_url(position.event, position.person))
+                    for position, office in reminders.uncovered()]
     if request.user.has_perm('access.put_in_tempidrequest'):
         to_put_in = [(each, tempids.what_it_does(each, level))
                      for each in everything.filter(status=TempIDRequest.APPROVED).order_by('starts')]
     mine = everything.filter(Q(person=request.user) | Q(asked_by=request.user))[:20]
     return render(request, 'access/temp_ids.html', {
-        'to_approve': to_approve, 'to_put_in': to_put_in, 'mine': mine, 'set_up': level is not None,
+        'to_approve': to_approve, 'to_put_in': to_put_in, 'no_cover': no_cover, 'mine': mine,
+        'chiefs': [position for position, _, _ in no_cover or []],
+        'set_up': level is not None, 'office': TempIDSettings.load().office,
         'may_ask': tempids.may_ask(request.user)})
 
 

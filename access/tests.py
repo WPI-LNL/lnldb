@@ -13,7 +13,7 @@ from django.urls import reverse
 from data.tests.util import ViewTestCase
 from events.tests.generators import Event2019Factory, LeadFactory, UserFactory
 
-from . import bulk, readers, tempids
+from . import bulk, readers, reminders, tempids
 from .models import (Access, AccessLevel, AccessReason, AccessRequest, Reader, RequestLine, TempIDRequest,
                      TempIDSettings, suggest_end)
 
@@ -497,3 +497,90 @@ class TempIDTests(ViewTestCase):
         import_module('access.migrations.0005_officers_temp_id_permissions').grant_to_officers(apps, None)
         self.assertEqual(set(officer.permissions.filter(content_type__model='tempidrequest').values_list(
             'codename', flat=True)), {'approve_tempidrequest', 'put_in_tempidrequest'})
+
+
+class ReminderTests(ViewTestCase):
+    """A new crew chief of a coming event who isn't covered is told to ask for a temp ID; exec see the rest."""
+
+    def setUp(self):
+        super().setUp()
+        from django.utils import timezone
+        self.loaner = AccessLevel.objects.create(name='Student Org - Example - Loaner', short_name='Event Card')
+        self.board = AccessLevel.objects.create(name='Student Org - Example - Board', short_name='Exec Board')
+        self.office = AccessLevel.objects.create(name='Student Org - Example - Office', short_name='Office Group')
+        settings = TempIDSettings.load()
+        settings.level, settings.office = self.loaner, self.office
+        settings.save()
+        settings.covering.add(self.board)
+        self.chief = UserFactory.create(is_superuser=False, first_name='Cam', last_name='Chief',
+                                        email='cam@example.com')
+        Group.objects.get_or_create(name='Active')[0].user_set.add(self.chief)
+        day = timezone.localdate() + datetime.timedelta(days=10)
+        start = timezone.make_aware(datetime.datetime(day.year, day.month, day.day, 12))  # one day, whenever it runs
+        self.show = Event2019Factory.create(event_name='Spring Show', datetime_start=start,
+                                            datetime_end=start + datetime.timedelta(hours=3))
+        self.day = timezone.localtime(start).date()
+
+    def make_chief(self, who=None):
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            LeadFactory.create(event=self.show, crew_chief=who or self.chief)
+        return [m for m in mail.outbox if m.subject.startswith('Ask for a temp ID')]
+
+    def test_an_uncovered_chief_is_reminded_with_the_form_filled_in(self):
+        sent = self.make_chief()
+        self.assertEqual([m.to for m in sent], [['cam@example.com']])
+        self.assertIn(reminders.ask_url(self.show), sent[0].body)
+        self.assertNotIn('Office Group', sent[0].body)
+
+    def test_the_office_level_is_mentioned(self):
+        Access.objects.create(person=self.chief, level=self.office, status=Access.ACTIVE)
+        self.assertIn('Office Group', self.make_chief()[0].body)
+
+    def test_an_extension_is_said(self):
+        Access.objects.create(person=self.chief, level=self.loaner, status=Access.ACTIVE,
+                              ends=datetime.date.today() + datetime.timedelta(days=2))
+        self.assertIn('extend', self.make_chief()[0].body)
+
+    def test_covered_chiefs_are_not_reminded(self):
+        board = Access.objects.create(person=self.chief, level=self.board, status=Access.REQUESTED, ends=None)
+        self.assertEqual(self.make_chief(), [])
+        board.delete()
+        self.show.positions.all().delete()
+        TempIDRequest.objects.create(person=self.chief, asked_by=self.chief, starts=self.day - datetime.timedelta(1),
+                                     ends=self.day + datetime.timedelta(1))
+        self.assertEqual(self.make_chief(), [])
+
+    def test_access_ending_before_the_event_doesnt_cover(self):
+        Access.objects.create(person=self.chief, level=self.board, status=Access.ACTIVE,
+                              ends=self.day - datetime.timedelta(days=1))
+        self.assertEqual(len(self.make_chief()), 1)
+
+    def test_not_until_temp_ids_are_set_up_nor_for_who_cant_ask(self):
+        TempIDSettings.objects.update(level=None)
+        self.assertEqual(self.make_chief(), [])
+        self.show.positions.all().delete()
+        TempIDSettings.objects.update(level=self.loaner)
+        self.assertEqual(self.make_chief(UserFactory.create(is_superuser=False)), [])  # not Active
+
+    def test_exec_see_uncovered_chiefs_with_the_office_level(self):
+        self.make_chief()
+        Access.objects.create(person=self.chief, level=self.office, status=Access.ACTIVE)
+        Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)
+        page = self.client.get(reverse('access:temp-ids'))
+        self.assertNotContains(page, 'Crew chiefs with no temp ID')
+        self.user.user_permissions.add(Permission.objects.get(codename='approve_tempidrequest'))
+        page = self.client.get(reverse('access:temp-ids'))
+        self.assertContains(page, 'Cam Chief')
+        self.assertContains(page, 'Has it')
+        self.assertContains(page, reminders.ask_url(self.show, self.chief).replace('&', '&amp;'))
+        TempIDRequest.objects.create(person=self.chief, asked_by=self.user, starts=self.day, ends=self.day)
+        self.assertEqual(self.client.get(reverse('access:temp-ids')).context['no_cover'], [])
+
+    def test_asking_for_them_offers_their_event(self):
+        self.make_chief()
+        Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)
+        self.user.user_permissions.add(Permission.objects.get(codename='approve_tempidrequest'))
+        page = self.client.get(reminders.ask_url(self.show, self.chief))
+        self.assertContains(page, 'Spring Show')
+        self.assertTrue(page.context['form'].initial['events'] == [str(self.show.pk)])

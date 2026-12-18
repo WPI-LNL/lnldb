@@ -49,7 +49,11 @@ chief. Find it under **People**, **Access**, **Temp IDs**.
 #. Exec are told and approve it, or decline it and say why. You're told either way.
 #. Once approved, the advisor puts it into WPI's system and marks it done, and you're told it's in.
 
-Exec see the requests waiting for approval on the same page. Whoever puts them in sees the approved ones, each marked
+When you're made crew chief of an event and your card access doesn't cover it, you're told to ask, with the form
+ready for that event. If you have Office Group and the event only needs the office, you can ignore it.
+
+Exec see the requests waiting for approval on the same page, and the crew chiefs of the next two months who have
+neither the access nor a temp ID, with **Ask for them**. Whoever puts them in sees the approved ones, each marked
 **New**, **Extend** (with the date it ends now) or **Already covered**; **Mark put in** updates the person's card
 access to match.
 

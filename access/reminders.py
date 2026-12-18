@@ -1,0 +1,84 @@
+"""
+Reminding crew chiefs to ask for a temp ID. A chief is covered for an event when, through all its days, they hold a
+level that needs no temp ID (``TempIDSettings.covering``: Current Executive Board) or the temp ID level, or have a temp
+ID asked for, approved or put in for those days. Someone made chief of a coming event who isn't covered is told once,
+when they are put on (``signals.py``); the Temp IDs page lists the rest (``uncovered``).
+"""
+import datetime
+
+from django.db.models import Q
+from django.urls import reverse
+from django.utils import timezone
+
+from events.models import Position, get_host
+from events.states import OFF
+from events.tell import tell
+
+from .models import Access, TempIDRequest, TempIDSettings
+from .tempids import held, may_ask, span, suggest, what_it_does
+
+#: How far ahead the list of chiefs with no temp ID looks.
+AHEAD = datetime.timedelta(days=60)
+#: Access that still counts while it waits to go in; not access on its way out.
+COUNTS = (Access.TO_REQUEST, Access.REQUESTED, Access.ACTIVE)
+
+
+def covered(person, days, settings):
+    """Whether ``person`` is covered from ``days[0]`` to ``days[1]``."""
+    first, last = days
+    levels = list(settings.covering.all()) + ([settings.level] if settings.level else [])
+    if Access.objects.filter(person=person, level__in=levels, status__in=COUNTS).filter(
+            Q(ends__isnull=True) | Q(ends__gte=last)).exists():
+        return True
+    return TempIDRequest.objects.filter(
+        person=person, status__in=TempIDRequest.OPEN + (TempIDRequest.DONE,), starts__lte=first, ends__gte=last).exists()
+
+
+def ask_url(event, person=None):
+    """The address of the form to ask for a temp ID for ``event``, filled in, for ``person`` when it isn't you."""
+    return '%s?event=%d%s' % (reverse('access:temp-id-new'), event.pk, '&person=%d' % person.pk if person else '')
+
+
+def remind(position):
+    """Tell a newly made crew chief of a coming event to ask for a temp ID, unless they are covered or can't ask. Says
+    whether it would be new or an extension, and when they hold the office level."""
+    event, person = position.event, position.person
+    settings = TempIDSettings.load()
+    days = span([event])
+    if settings.level is None or days is None or days[1] < timezone.localdate() or not may_ask(person) \
+            or covered(person, days, settings):
+        return False
+    starts, ends = suggest([event])
+    does, now = what_it_does(TempIDRequest(person=person, starts=starts, ends=ends), settings.level)
+    lines = ["You're crew chief of %s (%s). Your WPI ID doesn't open LNL's doors for it yet, so ask for a temp ID:"
+             % (event.event_name, event.datetime_nice),
+             get_host() + ask_url(event)]
+    if does == 'extend':
+        lines.append("You have one until %s; this would extend it." % now)
+    if settings.office and held(person, settings.office):
+        lines.append("You have %s, so if this event only needs the office, you don't need one." % settings.office)
+    tell([person], 'Ask for a temp ID for %s' % event.event_name, '\n\n'.join(lines))
+    return True
+
+
+def uncovered():
+    """Crew chiefs of events in the next two months who aren't covered for them, as (position, holds the office level),
+    soonest first. Empty until temp IDs are set up."""
+    settings = TempIDSettings.load()
+    if settings.level is None:
+        return []
+    now = timezone.now()
+    positions = Position.objects.filter(
+        tier=Position.CHIEF, event__isnull=False, person__isnull=False, event__datetime_end__gte=now,
+        event__datetime_start__lte=now + AHEAD).exclude(event__state__in=OFF).exclude(
+        event__costs_billed=True).select_related(
+        'event', 'person').prefetch_related('event__occurrences').order_by('event__datetime_start')
+    rows, seen = [], set()
+    for position in positions:
+        if (position.person_id, position.event_id) in seen or position.event.is_test:
+            continue
+        seen.add((position.person_id, position.event_id))
+        days = span([position.event])
+        if days and not covered(position.person, days, settings):
+            rows.append((position, bool(settings.office and held(position.person, settings.office))))
+    return rows

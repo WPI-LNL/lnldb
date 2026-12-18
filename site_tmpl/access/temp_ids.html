@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load lnldb_tags %}
+{% load lnldb_tags projection_marks %}
 {% comment %}
     Temp IDs (access.views.temp_id_list): requests waiting for approval, approved ones waiting to be put into WPI's
     system (each new or an extension), and the person's own.
@@ -17,6 +17,33 @@
 <section class="mb-4" aria-labelledby="to-approve">
     <h2 class="lnl-section-title" id="to-approve">Waiting for approval <span class="lnl-count">{{ to_approve|length }}</span></h2>
     {% include 'access/_temp_id_rows.html' with rows=to_approve empty="Nothing is waiting for approval." %}
+</section>
+{% endif %}
+
+{% if no_cover is not None %}
+<section class="mb-4" aria-labelledby="no-cover">
+    <h2 class="lnl-section-title" id="no-cover">Crew chiefs with no temp ID <span class="lnl-count">{{ no_cover|length }}</span></h2>
+    <p class="text-body-secondary">Chiefs of events in the next two months whose card access doesn't cover them and who haven't asked.{% if office %} Some events only need the office, so {{ office }} is shown.{% endif %}</p>
+    {% if no_cover %}
+    {% projection_rows chiefs as films %}
+    <div class="lnl-table-wrap">
+    <table class="table table-hover align-middle lnl-table lnl-stack-table">
+        <thead><tr><th>Chief</th><th>Event</th>{% if office %}<th>{{ office }}</th>{% endif %}<th><span class="visually-hidden">Ask</span></th></tr></thead>
+        <tbody>
+        {% for position, has_office, ask in no_cover %}
+            <tr class="{{ position|projection_class:films }}">
+                <td data-col="title">{{ position.person }}</td>
+                <td data-label="Event"><a href="{{ position.event.get_absolute_url }}">{{ position.event.event_name }}</a>{{ position|projection_word:films }}<div class="lnl-row-meta">{{ position.event.datetime_nice }}</div></td>
+                {% if office %}<td data-label="{{ office }}">{% if has_office %}<span class="lnl-tag lnl-tag-ok">Has it</span>{% else %}<span class="lnl-na">&mdash;</span>{% endif %}</td>{% endif %}
+                <td class="text-end" data-col="actions"><a class="btn btn-outline-secondary" href="{{ ask }}">Ask for them</a></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+        <p class="lnl-empty-state">Every crew chief of the next two months is covered.</p>
+    {% endif %}
 </section>
 {% endif %}
 

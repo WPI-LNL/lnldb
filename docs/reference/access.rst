@@ -90,6 +90,15 @@ position stands in for one is told in its place (``Officer.acting``).
    past its end. *Mark put in* makes that access, active until the request's end date, or extends it; it never
    shortens it, and access that had ended or been removed starts again (``tempids.put_in``). The person is told.
 
+Crew chiefs are reminded (``access/reminders.py``). A chief is *covered* for an event when, through its last day,
+they hold a level in **Levels that need no temp ID** (Current Executive Board) or the temp ID level, with access that
+is held or waiting to go in, or have a temp ID asked for, approved or put in for all its days. When someone is made
+crew chief of a coming event (``access/signals.py``, once per person and event, as the crew notice is), an Active
+member or officer who isn't covered is told to ask, with a link to the form with the event ticked. It says when it
+would extend a temp ID they have, and when they hold the **Office level** (Office Group), since some events only need
+the office. Those who approve see the rest on the Temp IDs page: chiefs of events in the next two months who aren't
+covered, with *Ask for them*. Nothing is sent or listed until the temp ID level is set.
+
 The asker or the person can withdraw a request until it is put in. Each step only follows the one before it. A request
 is seen by its person, its asker and those who approve or put in.
 
