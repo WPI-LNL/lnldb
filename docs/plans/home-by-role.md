@@ -1,0 +1,72 @@
+# Home by officer role
+
+Status: **Plan only, started 2026-12-18.** Decided enough to start Phase 1; reminders are decided later.
+
+## Goal
+
+Home holds, or could hold, a lot that is only for one officer: billing for the Treasurer, requests to answer for the
+Vice President, and so on. Shown to everyone allowed, it crowds the page. Instead, each officer position gets its own
+part of Home with the work that is theirs, set up in the admin, so whoever holds a position next inherits a working
+page. Plain members' Home doesn't change.
+
+## What exists
+
+- Home is built from sections in `events/home.py`, each shown only to people who may act on it (by permission). The
+  admin's *Home sections* (`data.HomeSection`) can hide a section, order it in its column, or keep it to some groups.
+  `HOME_SECTIONS` in `data/models.py` lists them.
+- Quick links (`data.QuickLink`) are edited in the admin and can be kept to groups.
+- Officer positions are `accounts.Officer`: a title, who holds it (one position per person, `OneToOneField`), and
+  `stands_in_for` for an interim or incoming officer. `Officer.acting()` gives who does the job now, the stand-in first.
+- Scheduled jobs already email some of this: `events-with-no-lead` (daily), `missing-payers` and `billing-digest`
+  (weekly), `nudge-meeting-notices`.
+
+## Decisions
+
+| # | Decision | Date |
+|---|---|---|
+| H1 | **Roles set Home, in the admin.** Each position's sections are set up there; people don't arrange their own Home. | 2026-12-18 |
+| H2 | **Holder and stand-ins both get a role's sections** (an elect shadows before hand-over, an interim covers a gap). Reminders go to whoever is acting, stand-in first, as new events already do. | 2026-12-18 |
+| H3 | **One position per person stays.** No one covers two positions at once. | 2026-12-18 |
+| H4 | **A role's sections are hidden from other roles**, even officers whose permissions allow the page. The pages themselves stay open to them. A section still needs its page's permission as well as the role. | 2026-12-18 |
+| H5 | **First roles and their sections:** | 2026-12-18 |
+|  | *President:* card access waiting to go to the SAO, and temp ID requests waiting for approval. | |
+|  | *Vice President:* requests to answer (today's *Requests waiting for an answer*), events with no lead, crew gaps. | |
+|  | *Treasurer:* billing and money (today's section), missing payers, unpaid and overdue bills, this term's money. | |
+|  | *Head Projectionist:* films needing details, projectionists needed, film nights this week, films not yet advertised. | |
+|  | *Secretary:* the next meeting's notice, attendance to record, minutes to write, members' active status changes. | |
+| H6 | **Role reminders** are wanted alongside the role sections. Which ones is open. | 2026-12-18 |
+| H7 | Home's *Edit links* button (to the admin's quick links) is removed; links are edited in the admin only. | 2026-12-18 |
+| H8 | **Sections are tied to officer positions** in the admin (a *Positions* box on each Home section), not groups, so a hand-over or a new stand-in needs no other change. | 2026-12-18 |
+| H9 | **A role's sections are their own block at the top of Home**, headed with the role, above the person's own events. | 2026-12-18 |
+| H10 | **Nothing changes for other officers and members**, apart from losing the sections that moved to a role. | 2026-12-18 |
+| H11 | **Role reminders are decided later**, after Home by role is built. | 2026-12-18 |
+
+## How it works
+
+- A Home section can be tied to positions (a `positions` field on `HomeSection`, beside `groups`, H8). Tied, it shows
+  only to the holders and stand-ins of those positions, and only if they have the page's permission too. Untied, it
+  works as today.
+- A role's sections sit in a block of their own at the top of Home, headed with the position's title (H9). A stand-in
+  sees the block of the position they stand in for.
+- Which position is which is set in the admin, never by title in code, since titles change.
+- New sections are code in `events/home.py`, one per row of H5, each linking to the page where the work is done.
+
+## Phases
+
+1. **Roles on Home:** `HomeSection.positions`, who holds or stands in for what, and moving *Requests waiting for an
+   answer* and *Billing and money* to their roles.
+2. **Vice President and President** sections.
+3. **Treasurer** sections.
+4. **Head Projectionist** sections.
+5. **Secretary** sections.
+6. **Role reminders**, chosen once the sections are built (H11).
+
+## Open
+
+- Which role reminders, and whether the existing emails (no lead, missing payers, billing digest) move to roles (H11).
+- *Needs a chief* shows to everyone who may chief, not a role: it stays as it is unless decided otherwise.
+- On a new deploy, who sets the positions on each section (the admin by hand, or a data migration matching titles).
+
+## Progress
+
+- 2026-12-18: Plan started from the maintainer's answers (H1 to H6, H8 to H11). Home's *Edit links* button removed (H7).
