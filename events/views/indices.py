@@ -39,8 +39,9 @@ def admin(request, msg=None):
     # What this person can act on: see events/home.py for who sees what, and why,
     # and the admin's Home sections (data.HomeSection) for what is switched off or limited.
     sections = home.build(request.user, timezone.now())
-    for place in ('banner', 'main', 'side', 'foot'):
+    for place in ('banner', 'role', 'main', 'side', 'foot'):
         context[place] = [s for s in sections if s.place == place]
+    context['position'] = home.position_of(request.user)
     context['quick_links'] = QuickLink.objects.visible_to(request.user)
 
     return render(request, 'admin.html', context)

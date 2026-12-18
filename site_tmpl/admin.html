@@ -5,7 +5,8 @@
     the admin's Home sections (data.HomeSection) switch them off, order them
     within their place, or keep them to some groups.
     Places: the banner (the check-in bar) above the greeting; the quick links
-    (data.QuickLink) under it; the main column is your own work; the side column
+    (data.QuickLink) under it; then the role block, the sections tied to the
+    person's officer position (headed with its title); the main column is your own work; the side column
     holds tallies; the foot is what the club has on in the next few days.
     partials/_home_section.html draws one section of rows.
 {% endcomment %}
@@ -54,6 +55,16 @@
         </nav>
     {% endif %}
 
+    {% if role %}
+        {# The work of the person's officer position (or the one they stand in for), apart from their own. #}
+        <section class="lnl-role" aria-labelledby="home-role-title">
+            <p class="lnl-role-title" id="home-role-title">{{ position.title }}</p>
+            {% for s in role %}
+                {% if s.counts %}{% include 'partials/_home_tally.html' %}{% else %}{% include 'partials/_home_section.html' %}{% endif %}
+            {% endfor %}
+        </section>
+    {% endif %}
+
     <div class="row g-4">
         <div class="{% if side %}col-lg-8{% else %}col-12{% endif %}">
             {% for s in main %}
@@ -64,15 +75,7 @@
         {% if side %}
             <div class="col-lg-4">
                 {% for s in side %}
-                    <section class="lnl-section" aria-labelledby="home-{{ s.key }}-title">
-                        <h2 class="lnl-section-title" id="home-{{ s.key }}-title">{{ s.title }}</h2>
-                        {% if s.note %}<p class="lnl-section-note">{{ s.note }}</p>{% endif %}
-                        <ul class="lnl-tally">
-                            {% for label, number, url in s.counts %}
-                                <li><a href="{{ url }}"><span>{{ label }}</span><span class="lnl-tally-n{% if not number %} is-zero{% endif %}">{{ number|floatformat:"-2" }}</span></a></li>
-                            {% endfor %}
-                        </ul>
-                    </section>
+                    {% include 'partials/_home_tally.html' %}
                 {% endfor %}
             </div>
         {% endif %}

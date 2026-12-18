@@ -22,6 +22,12 @@ and test events show only to those the event lists would show them to
 On top of those rules, the admin's Home sections (data.HomeSection) can take a
 section off Home, change its order within its column, or keep it to some
 groups. A section with no row there shows, in its default place.
+
+A section tied to officer positions there is that role's work: it shows only
+to the people who hold those positions or stand in for them (an interim or an
+officer-elect, ``Officer.stands_in_for``), in a block of its own at the top of
+Home, and to nobody else, whatever their permissions. The page it links to
+stays open to everyone allowed it (docs/plans/home-by-role.md).
 """
 import datetime
 
@@ -184,13 +190,26 @@ def _soon(user, now):
     return events, max(round(hours / 24), 2)
 
 
+def position_of(user):
+    """The officer position this person holds (an interim or officer-elect one included), or None."""
+    return getattr(user, 'exec_position', None) if user.is_authenticated else None
+
+
+def roles_of(user):
+    """The positions whose role sections this person gets: the one they hold, and the one it stands in for."""
+    own = position_of(user)
+    return {pk for pk in (own.pk, own.stands_in_for_id) if pk} if own else set()
+
+
 def _allowed(user):
     """
     The admin's Home sections, as a test of whether a section key shows to this user and its order. A section with
-    no row shows in its default order.
+    no row shows in its default order. A section tied to positions shows only to their holders and stand-ins, and
+    goes in the role block.
     """
-    rows = {row.key: row for row in HomeSection.objects.prefetch_related('groups')}
+    rows = {row.key: row for row in HomeSection.objects.prefetch_related('groups', 'positions')}
     mine = set(user.groups.values_list('pk', flat=True))
+    roles = roles_of(user)
     default = {key: order for key, name, place, order in HOME_SECTIONS}
     places = {key: place for key, name, place, order in HOME_SECTIONS}
 
@@ -200,12 +219,15 @@ def _allowed(user):
             return True
         if not row.active:
             return False
+        positions = {p.pk for p in row.positions.all()}
+        if positions and not positions & roles:
+            return False
         groups = {g.pk for g in row.groups.all()}
         return not groups or bool(groups & mine)
 
     def place(section):
         row = rows.get(section.key)
-        section.place = places.get(section.key, 'main')
+        section.place = 'role' if row and row.positions.all() else places.get(section.key, 'main')
         section.order = row.order if row else default.get(section.key, 0)
         return section
 

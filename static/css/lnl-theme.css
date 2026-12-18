@@ -831,6 +831,18 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     .lnl-checkin .btn { flex: 1 1 100%; }
 }
 .lnl-section-note { margin: -.35rem 0 .5rem; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption); }
+/* Home's role block: the work of the person's officer position, set apart in a box above their own, headed with the
+   position's title as a small-capitals label (like lnl-stat-label). */
+.lnl-role {
+    margin-bottom: 2rem;
+    padding: 1rem 1rem 0;
+    border: 1px solid var(--lnl-border);
+    border-radius: var(--bs-border-radius);
+    background: var(--lnl-surface);
+}
+.lnl-role-title { margin: 0 0 .75rem; font-size: var(--lnl-fs-label); font-weight: 600; letter-spacing: .4px;
+    text-transform: uppercase; color: var(--bs-secondary-color); }
+.lnl-role .lnl-section { margin-bottom: 1rem; }
 
 
 /* ---- List filters: one line of plain controls above a list --------------------

@@ -270,6 +270,8 @@ something a class can say; the exceptions are a table column's width and what a 
 - **Nothing to list:** ``lnl-empty-state``, a dashed box that says so and what to do about it. In a panel or a table cell
   it is only the words. For one line in the middle of a page, ``lnl-empty``.
 - **Sections:** ``lnl-section-head`` with an ``h2.lnl-section-title`` and, at the right, a link or compact button.
+- **Home's role block:** ``section.lnl-role``, a box holding an officer position's own sections, headed with the
+  position title as a small-capitals ``p.lnl-role-title``. Only Home uses it.
 - **Tags:** ``lnl-tag`` (``-danger``, ``-warn``, ``-ok``, ``-info``) and the event status ``lnl-status``; same shape.
   The status takes its tone from ``events.progress.next_step``: ``-attention``, ``-waiting``, ``-done``, or ``-off`` for
   an event called off (cancelled or declined), hollow and dashed with the slashed circle. A list that prints an event's

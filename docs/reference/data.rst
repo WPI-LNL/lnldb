@@ -33,6 +33,15 @@ only narrow a section: it still needs the permission its own page checks. A sect
 default order, so a section added in code appears without a migration. The sections themselves are code
 (``HOME_SECTIONS`` in ``data/models.py``), so the admin cannot add or delete rows.
 
+A row can also be tied to officer positions (*Positions*, ``accounts.Officer``), which makes the section that role's
+work (``docs/plans/home-by-role.md``). It then shows only to the people who hold one of those positions or stand in
+for one (an interim or officer-elect position, whose *Stands in for* names it), in a box of its own at the top of
+Home headed with the person's own position title (``.lnl-role``). Nobody else sees it, whatever their permissions;
+the page it links to stays open to them. It still needs its page's permission too. ``data/migrations/0016`` tied
+*Requests waiting for an answer* to Vice President and *Billing and money* to Treasurer, and
+``accounts/migrations/0024`` set *Stands in for* on each "Interim X" and "X-Elect" position to "X", both by exact
+title and only where a position was found.
+
 - **Check in** shows while ``events.crew.events_for`` (the check-in page's own rule) has an event, or
   *Check out* while the person is checked in to one.
 - **Next meeting** lists up to two meetings in the next two weeks, of the types the person attended in the last six

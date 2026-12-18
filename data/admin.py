@@ -8,7 +8,7 @@ from django.utils.formats import date_format
 from django.utils.html import format_html
 
 from .jobs import all_jobs, quiet_since
-from .models import (HOME_SECTIONS, HOME_SECTION_PLACES, HomeSection, JobRun, Notification, QuickLink,
+from .models import (HOME_ROLE_PLACE, HOME_SECTIONS, HOME_SECTION_PLACES, HomeSection, JobRun, Notification, QuickLink,
                      ResizedRedirect)
 
 
@@ -58,19 +58,19 @@ class QuickLinkAdmin(admin.ModelAdmin):
 @admin.register(HomeSection)
 class HomeSectionAdmin(admin.ModelAdmin):
     """
-    Home's sections: shown or not, their order within their place, and which groups see them. The sections
+    Home's sections: shown or not, their order within their place, and which groups or officer positions see them. The sections
     themselves are code (events/home.py), so there is one row per section: none can be added or deleted here.
     """
-    list_display = ('__str__', 'where', 'order', 'active', 'seen_by')
+    list_display = ('__str__', 'where', 'order', 'active', 'seen_by', 'roles')
     list_display_links = ('__str__',)
     list_editable = ('order', 'active')
-    list_filter = ('active', 'groups')
-    filter_horizontal = ('groups',)
-    fields = ('key', 'active', 'order', 'groups')
+    list_filter = ('active', 'groups', 'positions')
+    filter_horizontal = ('groups', 'positions')
+    fields = ('key', 'active', 'order', 'groups', 'positions')
     readonly_fields = ('key',)
 
     def get_queryset(self, request):
-        return super().get_queryset(request).prefetch_related('groups')
+        return super().get_queryset(request).prefetch_related('groups', 'positions')
 
     def get_ordering(self, request):
         # Listed as they sit on the page: by place (top, main column, side column, foot), then order.
@@ -86,11 +86,17 @@ class HomeSectionAdmin(admin.ModelAdmin):
 
     @admin.display(description='Where')
     def where(self, section):
+        if section.positions.all():
+            return HOME_ROLE_PLACE
         return HOME_SECTION_PLACES.get(section.place, '')
 
     @admin.display(description='Seen by')
     def seen_by(self, section):
         return ', '.join(g.name for g in section.groups.all()) or 'Everyone it is for'
+
+    @admin.display(description='Role')
+    def roles(self, section):
+        return ', '.join(p.title for p in section.positions.all()) or '-'
 
 
 def warn_if_jobs_stopped(request):

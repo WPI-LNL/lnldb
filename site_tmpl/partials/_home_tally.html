@@ -1,0 +1,13 @@
+{% comment %}
+    One section of counts on Home (admin.html), from events/home.py's Section `s` with `counts`: each a label, a number
+    and where the list is. In the side column, and in a role's block.
+{% endcomment %}
+<section class="lnl-section" aria-labelledby="home-{{ s.key }}-title">
+    <h2 class="lnl-section-title" id="home-{{ s.key }}-title">{{ s.title }}</h2>
+    {% if s.note %}<p class="lnl-section-note">{{ s.note }}</p>{% endif %}
+    <ul class="lnl-tally">
+        {% for label, number, url in s.counts %}
+            <li><a href="{{ url }}"><span>{{ label }}</span><span class="lnl-tally-n{% if not number %} is-zero{% endif %}">{{ number|floatformat:"-2" }}</span></a></li>
+        {% endfor %}
+    </ul>
+</section>

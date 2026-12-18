@@ -1,6 +1,6 @@
 # Home by officer role
 
-Status: **Plan only, started 2026-12-18.** Decided enough to start Phase 1; reminders are decided later.
+Status: **Phase 1 built 2026-12-18, waiting for review.** Reminders are decided later.
 
 ## Goal
 
@@ -40,6 +40,8 @@ page. Plain members' Home doesn't change.
 | H9 | **A role's sections are their own block at the top of Home**, headed with the role, above the person's own events. | 2026-12-18 |
 | H10 | **Nothing changes for other officers and members**, apart from losing the sections that moved to a role. | 2026-12-18 |
 | H11 | **Role reminders are decided later**, after Home by role is built. | 2026-12-18 |
+| H12 | **Positions are matched by exact title in migrations**: one ties *Requests waiting for an answer* to Vice President and *Billing and money* to Treasurer, and one sets *Stands in for* on each "Interim X" and "X-Elect" to "X" where it is empty. A position not found is skipped; the admin can change both after. | 2026-12-18 |
+| H13 | **Only the role sees its block**, superusers included. | 2026-12-18 |
 
 ## How it works
 
@@ -65,8 +67,8 @@ page. Plain members' Home doesn't change.
 
 - Which role reminders, and whether the existing emails (no lead, missing payers, billing digest) move to roles (H11).
 - *Needs a chief* shows to everyone who may chief, not a role: it stays as it is unless decided otherwise.
-- On a new deploy, who sets the positions on each section (the admin by hand, or a data migration matching titles).
 
 ## Progress
 
 - 2026-12-18: Plan started from the maintainer's answers (H1 to H6, H8 to H11). Home's *Edit links* button removed (H7).
+- 2026-12-18: **Phase 1 built.** `HomeSection.positions` (`data` `0015`); `events.home.position_of` and `roles_of` (the position held, and the one it stands in for); a section tied to positions shows only to them, in the role block (`.lnl-role`, headed with the person's position title), tally sections included through `partials/_home_tally.html`, now shared with the side column. Migrations `accounts` `0024` (stand-in links by title) and `data` `0016` (the two ties), H12. Checked: 3,520 tests, the migrations forward and back on SQLite, a copy and MariaDB 10.5 (on the copy all 14 Interim and -Elect positions were linked), and Home photographed as the Vice President and the Treasurer.

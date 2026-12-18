@@ -1,6 +1,7 @@
 """
 Home ("my work", events/home.py): each person sees only what they can act on.
 """
+import importlib
 from datetime import timedelta
 
 from django.contrib.auth.models import Group, Permission
@@ -8,6 +9,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.models import Officer
 from data.models import HomeSection
 from events import home, terms
 from events.models import CCReport, CrewAttendanceRecord, Hours
@@ -151,6 +153,55 @@ class HomeSectionAdminTests(TestCase):
     def test_section_without_a_row_still_shows(self):
         HomeSection.objects.filter(key='term').delete()
         self.assertIn('term', _keys(_member()))
+
+
+class RoleSectionTests(TestCase):
+    """ A section tied to officer positions is that role's: its holders and stand-ins get it, in the role block, and
+    nobody else does (docs/plans/home-by-role.md). """
+
+    def setUp(self):
+        terms.forget()  # see HomeSectionAdminTests.setUp
+        self.vp = Officer.objects.create(title='Vice President')
+        HomeSection.objects.get(key='approve').positions.add(self.vp)
+
+    def _holding(self, position, *perms):
+        user = _member(*perms)
+        position.user = user
+        position.save()
+        return type(user).objects.get(pk=user.pk)
+
+    def test_only_the_role_sees_it_in_the_role_block(self):
+        self.assertNotIn('approve', _keys(_member('approve_event')))
+        holder = self._holding(self.vp, 'approve_event')
+        self.assertEqual([s.place for s in home.build(holder) if s.key == 'approve'], ['role'])
+
+    def test_a_stand_in_sees_it_too(self):
+        elect = Officer.objects.create(title='Vice President-Elect', stands_in_for=self.vp)
+        self._holding(self.vp, 'approve_event')
+        self.assertIn('approve', _keys(self._holding(elect, 'approve_event')))
+
+    def test_the_role_still_needs_the_permission(self):
+        self.assertNotIn('approve', _keys(self._holding(self.vp)))
+
+    def test_untied_sections_stay_where_they_were(self):
+        holder = self._holding(self.vp, 'approve_event', 'can_chief_event', 'view_events')
+        self.assertEqual([s.place for s in home.build(holder) if s.key == 'chief'], ['main'])
+
+    def test_home_draws_the_role_block_under_the_position_title(self):
+        HomeSection.objects.get(key='money').positions.add(self.vp)
+        holder = self._holding(self.vp, 'approve_event', 'review_event')
+        holder.onboarded = True
+        holder.save()
+        self.client.force_login(holder)
+        response = self.client.get('/db/')
+        self.assertContains(response, '<p class="lnl-role-title" id="home-role-title">Vice President</p>', html=True)
+        self.assertContains(response, 'Requests waiting for an answer')
+        self.assertContains(response, 'Waiting for billing review')
+
+    def test_the_migration_links_interim_and_elect_positions_by_title(self):
+        covered = importlib.import_module('accounts.migrations.0024_link_stand_ins').covered
+        self.assertEqual([covered(t) for t in ('Interim Treasurer', 'Treasurer-Elect', 'Treasurer')],
+                         ['Treasurer', 'Treasurer', None])
 
 
 class NewHomeSectionTests(TestCase):

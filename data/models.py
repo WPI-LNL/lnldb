@@ -173,11 +173,14 @@ HOME_SECTIONS = (
 HOME_SECTION_NAMES = {key: name for key, name, place, order in HOME_SECTIONS}
 HOME_SECTION_PLACES = {'banner': 'Top of the page', 'main': 'Main column', 'side': 'Side column',
                        'foot': 'Foot of the page'}
+#: Where a section tied to officer positions goes instead: its role's own block, at the top of Home.
+HOME_ROLE_PLACE = 'Role block (top)'
 
 
 @reversion.register()
 class HomeSection(models.Model):
-    """ Whether a section of Home shows, where in its column, and to whom. Edited in the admin. """
+    """ Whether a section of Home shows, where in its column, and to whom. Edited in the admin. A section tied to
+    officer positions is that role's: it shows only to their holders and stand-ins, in the role block at the top. """
     key = models.CharField('section', max_length=20, unique=True,
                            choices=[(key, name) for key, name, place, order in HOME_SECTIONS])
     active = models.BooleanField('shown', default=True, help_text='Untick to take the section off Home for everyone.')
@@ -186,6 +189,10 @@ class HomeSection(models.Model):
                                     help_text='Only these groups see the section. Leave empty for everyone the '
                                               'section is for. Either way, a section only shows to people allowed '
                                               'to use the page it links to.')
+    positions = models.ManyToManyField(
+        'accounts.Officer', blank=True, related_name='home_sections',
+        help_text="Makes it these officers' own: only their holders and whoever stands in for them see it, in the role "
+                  "block at the top of Home. Others don't, even if allowed the page. Leave empty for everyone.")
 
     class Meta:
         ordering = ('order', 'key')
