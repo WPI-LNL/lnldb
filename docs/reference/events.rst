@@ -59,16 +59,16 @@ scheduled jobs and finance depend on exactly these.
      - Can become
    * - Expected
      - We know it is coming; the client hasn't asked yet
-     - Requested, Accepted, Confirmed, Cancelled
+     - Requested, Accepted, Confirmed, Canceled
    * - Requested
      - The client has asked; LNL hasn't answered
-     - Accepted, Confirmed, Declined, Cancelled
+     - Accepted, Confirmed, Declined, Canceled
    * - Accepted
      - LNL will do it; the client hasn't committed
-     - Confirmed, Cancelled, back to Requested
+     - Confirmed, Canceled, back to Requested
    * - Confirmed
      - Both sides are committed
-     - Happened, Reviewed (early, with a reason), Cancelled, back to Accepted
+     - Happened, Reviewed (early, with a reason), Canceled, back to Accepted
    * - Happened
      - Over; waiting on reports, hours and review
      - Reviewed, back to Confirmed
@@ -81,7 +81,7 @@ scheduled jobs and finance depend on exactly these.
    * - Declined
      - LNL said no before saying yes
      - The status it had, or an earlier one (reopen)
-   * - Cancelled
+   * - Canceled
      - Called off by either side
      - The same, or Reviewed to bill costs still owed
 
@@ -132,7 +132,7 @@ An event's life
 8. **Closed**, by the Treasurer from the Billing page, or by the scheduled job when there is nothing to bill. Closing it
    from its own page instead warns when its money isn't settled (``finance.billing.money_left``) and asks why.
 
-**Cancelled** can happen any time before it has happened. Officers can cancel any event; the contact and the client's
+**Canceled** can happen any time before it has happened. Officers can cancel any event; the contact and the client's
 people can cancel their own, and the VP is told. Whoever is assigned to it is told, and again if it is reopened.
 
 **Not ours, keep on calendar** is for an event that still happens without LNL. It becomes a Placeholder on the same row,
@@ -251,7 +251,7 @@ sees a draft, and it counts as missing. Once it is handed in, and for a report i
 saved as it goes, since that would change what officers read: a copy stays in the browser until the page is saved, and
 if it is closed first the next visit offers to put it back. The line beside the buttons always says which of the two it
 is. The box is ``forms.ReportEditor``: the site's markdown editor, taller and with a placeholder, and its Preview button
-is labelled. The suggestions above it are ``ReportPrompt`` rows, edited in the admin (seeded by migration 0083, which
+is labeled. The suggestions above it are ``ReportPrompt`` rows, edited in the admin (seeded by migration 0083, which
 lets officers edit them). A report can be written or changed at any time, on a closed event too, and only an open
 event's reports can be deleted.
 
@@ -272,7 +272,7 @@ A scheduled job reminds whoever owes a report, or whose event has no hours, the 
 three weeks (``events/reminders.py``), by email or Slack as their preferences say. Officers can send one by hand.
 
 The **Hall of Shame** (``accounts.views.shame``) lists active members by the share of their reports that are missing. It
-counts events that are over, leaves out cancelled ones, and counts a group once.
+counts events that are over, leaves out canceled ones, and counts a group once.
 
 When, where and who
 -------------------
@@ -317,7 +317,7 @@ position *stands in for* that one comes first (``Officer.acting``). It never cha
 
 **LNL's own event** (``lnl_own``) bills nobody, whatever client it is on. Ticking it records *No bill needed*
 (``finance.billing.sync_lnl_own``) and finance files the event as LNL's own. The kind can tick it on new events, as
-Film does. It can't be ticked once there is a bill. The form hides it for a kind that is never billed, and greys out
+Film does. It can't be ticked once there is a bill. The form hides it for a kind that is never billed, and grays out
 *SGA-funded* while it is ticked.
 
 Programs and groups
@@ -336,12 +336,12 @@ Four fixed levels, the upper two optional: Program, Group, Event, Occurrence.
 
 Programs and groups are tables of their own, so nothing that lists events ever meets one. What a group's events share is
 copied onto them (``events/groups.py``): an event's payer and program always match its group's (``BaseEvent.save``), and
-its place is filled in when it joins, unless it was given one on purpose. An event that is closed, cancelled or declined
+its place is filled in when it joins, unless it was given one on purpose. An event that is closed, canceled or declined
 keeps the payer it had when the group's changes. Neither level has a status; their pages say where their events stand. A page shows
 only the events its reader can see, and nobody else can open it.
 
 A group is **reviewed in one step** with its events (``groups.review``). Events still to come are reviewed early, with a
-reason. One LNL hasn't agreed to yet holds it up, and cancelled and declined ones are left out. Until the whole group is
+reason. One LNL hasn't agreed to yet holds it up, and canceled and declined ones are left out. Until the whole group is
 reviewed, finance doesn't list any of its events as ready. Its bill is then a multi-bill over them, and an event in a
 group can't be billed on its own. If the group comes to $0, each of its events needs no bill. An event that joins afterwards,
 or whose review is undone, means the group has to be reviewed again.
@@ -475,7 +475,7 @@ Everything moves by the same number of whole days and keeps its time of day, so 
 A copy starts again: its own status, the default price list with nothing frozen, and no hours, reports, documents or
 bills. Each event in a copied group stays where it was, even if that isn't the group's place. A crew row whose person
 isn't active or has lost a training it needs stays wanted, and each person is told once about everything they were put down for.
-``BaseEvent.copied_from`` remembers the source. A copy of a cancelled event can be
+``BaseEvent.copied_from`` remembers the source. A copy of a canceled event can be
 marked ``rescheduled``, and each page then links to the other.
 
 *Who can see it* is for people with ``events.edit_event_visibility``: the kind's usual, or any visibility picked by hand. It
@@ -483,7 +483,7 @@ starts at the original's if an officer had hidden the original, and a group's of
 doesn't see the choice, and their copy of a hidden event is hidden the same way.
 
 *Repeat* makes a series, weekly or every two weeks, up to 30 at once. Each is an event of its own afterwards. Only the
-first replaces a cancelled event.
+first replaces a canceled event.
 
 Who can do what
 ---------------
@@ -630,8 +630,8 @@ Who can see an event
      - The same. Every event starts here
 
 Confirming an event moves it to its kind's visibility, unless an officer (``events.edit_event_visibility``) chose one,
-which then stays. People tied to an event see its page whatever the visibility. A cancelled event drops off the public
-list, calendar, feeds and API, and stays on members' pages and calendar, marked as cancelled.
+which then stays. People tied to an event see its page whatever the visibility. A canceled event drops off the public
+list, calendar, feeds and API, and stays on members' pages and calendar, marked as canceled.
 
 ``visible_to(user, events)`` filters a list, ``public(events)`` is what a page with no login may show, and
 ``can_view(user, event)`` is the rule for one event's page, and for anything that shows the same details, such as
@@ -785,7 +785,7 @@ Calendars
 ---------
 
 ``events/entries.py`` decides what goes on a calendar, and every calendar and feed is drawn from it by ``events/cal.py``. There
-are four audiences: everyone (Public events, meetings, public notes), members (every event shown to them, the cancelled ones
+are four audiences: everyone (Public events, meetings, public notes), members (every event shown to them, the canceled ones
 marked), exec (the undecided and hidden events too), and one person's own calls. Office hours are apart, because there are
 several every day. The public feeds go a year back and keep an event once it has closed, since one that costs nothing closes
 minutes after it is reviewed.
@@ -802,7 +802,7 @@ they are one thing, though notes are typed and terms are worked out). ``cal.gene
 chief emails and meetings.
 
 The members have one calendar, the Calendar page. The menu of its *Events* chip is one list of tick boxes: the stages
-(``cal.STAGES``, the status colours, so the menu is the key and the page has no other), occurrences (the kind ``part``),
+(``cal.STAGES``, the status colors, so the menu is the key and the page has no other), occurrences (the kind ``part``),
 *Only ones that need a chief* (``lists.needs_chief``) and the side; the chip says the side and the chief box when they
 narrow it. *Not confirmed yet* (``cal.UNDECIDED``) is offered only to exec, ticked at first, and ticking it is what has the
 feed send ``entries.for_exec``. An old link to a list's calendar (``?status=``) comes back with that list's stage ticked

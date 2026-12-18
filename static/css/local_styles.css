@@ -1,6 +1,6 @@
 /* Site-wide styles for lnldb's own markup. Bootstrap-level settings (density, links, the
-   navbar's colours, colour-mode tokens) are in lnl-theme.css. Use Bootstrap's CSS variables
-   (var(--bs-...)) or the --lnl-* tokens for colours, never fixed hex values, so that dark
+   navbar's colors, color-mode tokens) are in lnl-theme.css. Use Bootstrap's CSS variables
+   (var(--bs-...)) or the --lnl-* tokens for colors, never fixed hex values, so that dark
    mode works. */
 
 ul.ui-autocomplete {
@@ -8,7 +8,7 @@ ul.ui-autocomplete {
     overflow-x: hidden;
 }
 
-/* A cancelled event's name is struck through and the rest of its row dimmed, so the
+/* A canceled event's name is struck through and the rest of its row dimmed, so the
    column labels a phone shows beside each value stay readable. */
 .event-list .event-status-cancelled td[data-col="event_name"] a,
 .event-list .event-status-declined td[data-col="event_name"] a { text-decoration: line-through; }
@@ -16,7 +16,7 @@ ul.ui-autocomplete {
 .event-list .event-status-declined td { color: var(--bs-secondary-color); }
 
 /* ---- Navbar ------------------------------------------------------------------ */
-/* The colour-mode switch reads as a nav link inside the dark navbar. */
+/* The color-mode switch reads as a nav link inside the dark navbar. */
 .lnl-theme-switch .dropdown-toggle {
     color: var(--bs-navbar-color);
     text-decoration: none;
@@ -41,7 +41,7 @@ ul.ui-autocomplete {
     padding-bottom: 40px;
 }
 
-/* Printing: colours and backgrounds print as on screen (no "Background graphics" box
+/* Printing: colors and backgrounds print as on screen (no "Background graphics" box
    to tick), and the page is laid out about as wide as a desktop screen, then scaled to
    the paper, so the desktop layout and wide tables print as they look. The app's own
    bars and buttons stay off the paper. */
@@ -177,7 +177,7 @@ td .wmd-input { height: 100px; }
 .event-finance-flags li .bi { margin-right: 6px; }
 .event-finance-entries td.num, .event-finance-entries th.num { text-align: right; white-space: nowrap; }
 
-/* A price breakdown (price_breakdown.html): a service line, a subtotal and the total, in weight and rules rather than coloured bands. */
+/* A price breakdown (price_breakdown.html): a service line, a subtotal and the total, in weight and rules rather than colored bands. */
 .lnl-price .lnl-price-service > td { font-weight: 600; }
 .lnl-price .lnl-price-sub > td { font-weight: 600; border-top: 1px solid var(--lnl-border-strong); }
 .lnl-price .lnl-price-total > td { font-weight: 700; border-top: 2px solid var(--lnl-border-strong); background: var(--lnl-surface-soft); }

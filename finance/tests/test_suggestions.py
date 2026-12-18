@@ -72,7 +72,7 @@ class SuggestionValueTests(TestCase):
         self.assertEqual(Suggestion(1, MEDIUM, '').css_class, 'info')
         self.assertEqual(Suggestion(1, LOW, '').css_class, 'default')
 
-    def test_an_unrecognised_confidence_still_renders(self):
+    def test_an_unrecognized_confidence_still_renders(self):
         """ A chip with no class is invisible, which is worse than a plain one. """
         self.assertEqual(Suggestion(1, 'wildly-unsure', '').css_class, 'default')
 

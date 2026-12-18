@@ -36,7 +36,7 @@ def visible_to(user, events, path=''):
 
 
 def public(events, path=''):
-    """The events anyone may see without signing in. A cancelled event drops off the public calendar and the API."""
+    """The events anyone may see without signing in. A canceled event drops off the public calendar and the API."""
     return events.filter(**{path + 'visibility': Visibility.PUBLIC, path + 'costs_billed': False}) \
         .exclude(**{path + 'state__in': OFF})
 

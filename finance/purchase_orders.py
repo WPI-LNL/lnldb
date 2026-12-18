@@ -30,12 +30,12 @@ from django.db import transaction
 from django.utils import timezone
 
 from finance.importers import (PURCHASE_ORDERS, _clean_header, _is_filled, _text,
-                               normalise_header, parse_date, parse_decimal, read_table)
+                               normalize_header, parse_date, parse_decimal, read_table)
 from finance.models import (ZERO, Encumbrance, FiscalYearClose, FRLineItem, FundSource,
                             ParsedTransaction, PurchaseOrder, PurchaseOrderLine,
                             TransactionStatus, WorkdayTransaction, dollars, fiscal_year_bounds,
                             fiscal_year_for, identity_text, line_charge_problem, money,
-                            normalise_term)
+                            normalize_term)
 from finance.suggestions import (EXPORT, HIGH, KEPT, Suggestion, _close_enough, _encumbrance_gap,
                                  _line_words, _refund_range, _same_word, _uncredited,
                                  active_suggestion_rules, suggest_all, suggest_description)
@@ -106,7 +106,7 @@ def parse_worktags(cell):
         if ':' not in part:
             continue
         key, value = part.split(':', 1)
-        key, value = normalise_header(key.strip()), value.strip()
+        key, value = normalize_header(key.strip()), value.strip()
         if key and value:
             out[key] = value
     return out
@@ -311,7 +311,7 @@ SECTIONS = (
      "in and tick them, or leave them."),
     (CREDITED, "Charged, then credited back",
      "Workday charged these lines, credited the charge back, and still holds them open. That "
-     "happens when an order is cancelled, and also when the supplier will bill again, for "
+     "happens when an order is canceled, and also when the supplier will bill again, for "
      "example once the delivery is received in Workday. Not ticked: tick them if you expect to "
      "pay, or ask procurement to close the purchase orders listed."),
 )
@@ -565,7 +565,7 @@ def _charged_and_credited(line):
     """
     Invoiced at some point but nothing invoiced now, and still open: the
     supplier's invoices were credited back, and Workday kept the line. The
-    report can't say whether the order was cancelled or will be billed again.
+    report can't say whether the order was canceled or will be billed again.
     """
     return bool(line.invoices) and not money(line.invoiced) and money(line.workday_remaining) > 0
 
@@ -574,7 +574,7 @@ def _words(text):
     """
     The words worth comparing in ``text``: the words the queue matches an SGA
     line's name on (:func:`finance.suggestions._line_words`), less ones every
-    order shares, and each pair of neighbouring words joined, so "Roadcases"
+    order shares, and each pair of neighboring words joined, so "Roadcases"
     meets "Road Cases".
     """
     tokens = re.findall(r'[a-z]+|\d+', (text or '').lower())
@@ -777,10 +777,10 @@ def _fund_named_in(memo):
     The suggestions don't read this (only a request number decides the fund
     from a memo), so it is only used to point out a disagreement.
     """
-    segments = {normalise_term(part) for part in re.split(r'[,()]', memo or '') if part.strip()}
+    segments = {normalize_term(part) for part in re.split(r'[,()]', memo or '') if part.strip()}
     for source in FundSource.objects.active():
-        names = {normalise_term(source.name), normalise_term(source.slug)}
-        names.update(normalise_term(value) for value in (source.workday_tracking_values or '').split(','))
+        names = {normalize_term(source.name), normalize_term(source.slug)}
+        names.update(normalize_term(value) for value in (source.workday_tracking_values or '').split(','))
         if segments & (names - {''}):
             return source
     return None
@@ -1779,7 +1779,7 @@ def give_back_to_encumbrance(refund, user=None):
     the PO open, the credit goes back on the encumbrance (at most what its
     bill drew, less what earlier credits on the bill put back) and every round
     nets to nothing. A bill that didn't come from the encumbrance gives nothing
-    back, and neither does a credit on a closed or cancelled order.
+    back, and neither does a credit on a closed or canceled order.
 
     :returns: ``(amount, encumbrance)``; ``(ZERO, None)`` when nothing went back.
     """

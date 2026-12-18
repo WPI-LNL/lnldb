@@ -23,7 +23,7 @@ Eight relations in `finance/models.py` point into the events app. Five of them s
 | `BillingEmail`, `MultiBillingEmail` | `email_to_orgs` (M2M) | `events.Organization` | — | Record of every bill email. |
 | `ParsedTransaction` (ledger entry) | `linked_event` | `events.BaseEvent` | **PROTECT** | `related_name="subledger_entries"`. Ties Workday money to a show. An event with a ledger entry cannot be deleted. |
 | `NoBillNeeded` | `event` (one-to-one) | `events.BaseEvent` | CASCADE | `related_name="no_bill_needed"`. |
-| `ServiceColor` | `category` (one-to-one) | `events.Category` | CASCADE | Chart colour per service category. |
+| `ServiceColor` | `category` (one-to-one) | `events.Category` | CASCADE | Chart color per service category. |
 
 Finance migrations also depend on events migrations: `finance 0001` and `finance 0002` on `events 0017`, and `finance 0003` and the squashed `0004` on `events 0019`. Finance `0003` relabels the bill models' content types from `events` to `finance`.
 
@@ -31,7 +31,7 @@ Finance migrations also depend on events migrations: `finance 0001` and `finance
 
 Finance code (and the event page template) reads these from an event, so a new event model must still provide them or every caller changes: `event.billings`, `event.multibillings`, `event.subledger_entries`, `event.no_bill_needed`, `organization.multibillings`. They are used in about 70 places, including prefetches such as `prefetch_related('billings', 'multibillings__events', 'no_bill_needed')`.
 
-### Event fields and behaviour finance reads
+### Event fields and behavior finance reads
 
 | What finance reads | Where it is defined today | What finance uses it for |
 | --- | --- | --- |

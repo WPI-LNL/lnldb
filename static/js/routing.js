@@ -12,7 +12,7 @@
         FundSource row, rendered onto the <option> as data-draws-on (request
         or budget), so adding a fund in the admin needs no change here. The
         pickers then offer only that kind (each line and request carries
-        data-kind) and are labelled for it: "Budget line" rather than
+        data-kind) and are labeled for it: "Budget line" rather than
         "Funding request line" (the box's data-budget-label).
 
      2. Choosing a funding request line fills in the spend category that line

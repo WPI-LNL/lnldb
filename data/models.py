@@ -100,7 +100,7 @@ class Notification(models.Model):
         unique_together = ("format", "target")
 
 
-HEX_COLOUR = RegexValidator(r'^#[0-9a-fA-F]{6}$', 'Give a colour as # and six hex digits, like #31708f.')
+HEX_COLOR = RegexValidator(r'^#[0-9a-fA-F]{6}$', 'Give a color as # and six hex digits, like #31708f.')
 ICON_NAME = RegexValidator(r'^[a-z0-9-]+$', 'Give the icon name only, in small letters, like book or box-seam.')
 
 
@@ -131,8 +131,8 @@ class QuickLink(models.Model):
                                      '(/db/...) opens in place.')
     icon = models.CharField(max_length=40, default='link-45deg', validators=[ICON_NAME],
                             help_text='A Bootstrap Icons name, without "bi-": see icons.getbootstrap.com.')
-    colour = models.CharField(max_length=7, default='#31708f', validators=[HEX_COLOUR],
-                              help_text="The colour of the link's icon.")
+    colour = models.CharField(max_length=7, default='#31708f', validators=[HEX_COLOR],
+                              help_text="The color of the link's icon.")
     order = models.PositiveSmallIntegerField(default=0, help_text='Smaller numbers come first.')
     active = models.BooleanField('shown', default=True, help_text='Untick to hide the link without deleting it.')
     groups = models.ManyToManyField(Group, blank=True, related_name='quick_links',

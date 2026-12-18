@@ -56,7 +56,7 @@ def spreadsheet(lines):
         if '*' in cell.value:
             cell.value = red_stars(cell.value)
     sheet.row_dimensions[2].height = 45
-    # The form's theme colours as it shows them (white 25% darker, and blue accent 1 60% lighter for the columns saying
+    # The form's theme colors as it shows them (white 25% darker, and blue accent 1 60% lighter for the columns saying
     # where), written out since openpyxl's own theme has a different blue.
     gray, blue = PatternFill('solid', fgColor='FFBFBFBF'), PatternFill('solid', fgColor='FFB4C6E7')
     for cell in sheet[2]:

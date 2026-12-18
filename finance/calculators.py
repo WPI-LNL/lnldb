@@ -31,9 +31,9 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Palette
 #
-# A colourblind-safe qualitative ramp for anything open-ended: clients and
-# projects cycle through it by rank. Spend categories carry their own colour on
-# the SpendCategory row so the Treasurer can recolour a slice from the admin,
+# A colorblind-safe qualitative ramp for anything open-ended: clients and
+# projects cycle through it by rank. Spend categories carry their own color on
+# the SpendCategory row so the Treasurer can recolor a slice from the admin,
 # and it stays the same slice on every chart.
 # ---------------------------------------------------------------------------
 
@@ -44,7 +44,7 @@ SERIES_COLORS = (
 
 FALLBACK_COLOR = '#BAB0AC'
 
-# Service colours come from finance.models.service_colors(): defaults for
+# Service colors come from finance.models.service_colors(): defaults for
 # Lighting, Sound and Projection, overridden by any row in the ServiceColor
 # table (keyed to the events app's own Category rows). A category in neither
 # falls back to the ramp above, so adding a service needs no code and no data.
@@ -59,10 +59,10 @@ CLIENT_TYPE_COLORS = {
 
 def series_color(index):
     """
-    The ramp colour for the ``index``-th series, wrapping when it runs out.
+    The ramp color for the ``index``-th series, wrapping when it runs out.
 
     Callers pass a rank, not an id, so the biggest slice is always the same
-    colour from one page load to the next.
+    color from one page load to the next.
     """
     return SERIES_COLORS[index % len(SERIES_COLORS)]
 
@@ -96,13 +96,13 @@ def _percent(part, whole):
 def spend_by_category(fiscal_year=None, is_projection=None):
     """
     Spending grouped by LNL spend category. Positive figures, largest first,
-    uncategorised excluded. An open encumbrance is not spending yet.
+    uncategorized excluded. An open encumbrance is not spending yet.
     """
     qs = _scoped(ParsedTransaction.objects.spending().exclude(lnl_spend_category__isnull=True),
                  fiscal_year, is_projection)
 
-    # Name, slug and colour all come from the category row, so renaming or
-    # recolouring one in the admin flows straight through to the chart.
+    # Name, slug and color all come from the category row, so renaming or
+    # recoloring one in the admin flows straight through to the chart.
     rows = (qs.values('lnl_spend_category__slug', 'lnl_spend_category__name',
                       'lnl_spend_category__color')
               .annotate(total=Sum('amount')).order_by('total'))
@@ -397,7 +397,7 @@ def service_mix(fiscal_year=None, is_projection=None, rows=None):
 # A cost filed to a fund SGA pays (a funding request, or a budget) is still
 # a cost of the event, but it is not LNL's: SGA pays for it, whether before
 # the spending or after. From FY27 LNL bills only departments, and a student
-# organisation's show is funded through LNL's funding requests instead, so a
+# organization's show is funded through LNL's funding requests instead, so a
 # show with a $2,000 hire on a request and no bill has not lost $2,000. The
 # margin is therefore what came in less what LNL itself paid, and the part
 # SGA paid for is reported beside it.
@@ -757,7 +757,7 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
         flags.append('loss')
     # The fee is part of what the client paid for the hire, so the hire is
     # covered when the two together are at least what the gear cost. Only
-    # asked of an event whose rentals were itemised, on it or on its
+    # asked of an event whose rentals were itemized, on it or on its
     # multi-bill: with none recorded there is no billed figure to fall short
     # of, and a hire nobody billed for already shows up as the loss it is.
     rentals_recovered = rentals_billed + rental_fee
@@ -974,7 +974,7 @@ def event_pnl_totals(rows):
 # the show was paid for; and whether the clients paying are new.
 # ---------------------------------------------------------------------------
 
-#: The colour event billing is drawn in, wherever income is broken down.
+#: The color event billing is drawn in, wherever income is broken down.
 EVENT_BILLING_COLOR = '#59A14F'
 
 
@@ -1190,7 +1190,7 @@ def project_composition(fiscal_year=None, is_projection=None, limit=6):
     """
     Top-level projects as stacked bars, segmented by child asset.
 
-    Answers "what did this programme cost, and which asset ate the budget?"
+    Answers "what did this program cost, and which asset ate the budget?"
     in one read. Spending tagged straight to the parent shows as a "direct"
     segment so the bar total always matches the project's fully-loaded cost.
     """

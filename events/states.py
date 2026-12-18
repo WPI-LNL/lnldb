@@ -13,7 +13,7 @@ class State(models.TextChoices):
     REVIEWED = 'reviewed', 'Reviewed'      # reviewed for billing; finance takes over
     CLOSED = 'closed', 'Closed'            # paid, or nothing owed; locked except reports and hours
     DECLINED = 'declined', 'Declined'      # LNL said no, before saying yes
-    CANCELLED = 'cancelled', 'Cancelled'   # called off, by either side
+    CANCELLED = 'cancelled', 'Canceled'    # called off, by either side; the stored value keeps its old spelling
 
 
 #: Before both sides are committed. Officers only, unless one was shown early by hand.
@@ -33,7 +33,7 @@ SETTLED = (State.CLOSED, *OFF)
 #: Not reviewed for billing yet, and not called off.
 BEFORE_REVIEW = (*UNDECIDED, State.CONFIRMED, State.HAPPENED)
 
-# Filters on events. A cancelled event whose costs were billed (``costs_billed``) is Reviewed or Closed like any other, but
+# Filters on events. A canceled event whose costs were billed (``costs_billed``) is Reviewed or Closed like any other, but
 # still counts as called off everywhere except billing.
 
 #: Not called off.

@@ -341,7 +341,7 @@ class Loader(object):
                 if sheet.key == 'category':
                     category = Category.objects.filter(name=key).first()
                     if category is None:
-                        self.report.warnings.append("No service category here is called %r, so its colour was "
+                        self.report.warnings.append("No service category here is called %r, so its color was "
                                                     "left out." % key)
                         continue
                     obj = sheet.model._base_manager.filter(category=category).first() or sheet.model(category=category)

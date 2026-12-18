@@ -17,7 +17,7 @@ outside finance and mean nothing in another database as they stand:
 Anything else outside finance that a row links to stops the move with a list,
 rather than being guessed. Bills, multi-bills and their emails and charges are
 not moved: the copy has production's real ones, and local ones are tests.
-Service colours are not moved either: the copy's are seeded against
+Service colors are not moved either: the copy's are seeded against
 production's service categories.
 
 The rows in the copy that your work replaces (the seeded reference data) are

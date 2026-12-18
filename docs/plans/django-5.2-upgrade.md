@@ -95,7 +95,7 @@ Most of these now require Django 5.2, so they cannot move earlier.
 | Package | Why | Replacement |
 |---|---|---|
 | raven | Sentry's old client, last released in 2018 | `sentry-sdk`, reading the same `SENTRY_DSN`. `raven.fetch_git_sha` (the build number in the footer and in asset URLs) becomes a few lines of our own. |
-| PyPDF2 | Deprecated in favour of pypdf | Nothing. Its only users, `pdfs/overlay.py` and `pdfs/utils.py`, have no callers and call names PyPDF2 3 already removed. Delete both files. |
+| PyPDF2 | Deprecated in favor of pypdf | Nothing. Its only users, `pdfs/overlay.py` and `pdfs/utils.py`, have no callers and call names PyPDF2 3 already removed. Delete both files. |
 | six | Python 2 compatibility | Plain Python 3 in the twelve files that import it. |
 | django-test-without-migrations | Last released in 2017; only adds a `--nomigrations` flag nothing uses | Nothing. |
 
@@ -123,7 +123,7 @@ All of these load and pass on Django 5.2 today. Each has a way out if it stops w
 
 `site_tmpl/admin/` held 39 copies of Django's admin templates. On 5.2 they sat in front of the newer stock templates.
 
-The plan first counted 25 of them as "customised by LNL", by comparing them with Django 4.2. Building Phase 2 showed that was wrong: compared with Django 3.2, 4.0 and 4.1, nearly all of them are untouched copies of an older Django (the `length_is` crash in `includes/fieldset.html` was stock Django 3.2). LNL's own edits come down to three: the site name "LNLDB", a black header, and grey breadcrumbs and table captions.
+The plan first counted 25 of them as "customized by LNL", by comparing them with Django 4.2. Building Phase 2 showed that was wrong: compared with Django 3.2, 4.0 and 4.1, nearly all of them are untouched copies of an older Django (the `length_is` crash in `includes/fieldset.html` was stock Django 3.2). LNL's own edits come down to three: the site name "LNLDB", a black header, and gray breadcrumbs and table captions.
 
 **Decision (Phase 2):** delete all 39 copies and keep one small `site_tmpl/admin/base_site.html`, built from Django 5.2's, that carries those three edits. The admin now follows Django upgrades by itself, including its own dark mode, which was checked in both themes.
 

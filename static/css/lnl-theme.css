@@ -1,15 +1,15 @@
 /* LNL's adjustments to Bootstrap 5, loaded straight after bootstrap.min.css.
    Keep this to things that apply to every page: tokens, type, buttons, links, brand
-   colours. Page-specific styles go in local_styles.css or a page's own CSS.
+   colors. Page-specific styles go in local_styles.css or a page's own CSS.
 
-   The look began as finance's and is now the site's: one set of colour tokens, one type
+   The look began as finance's and is now the site's: one set of color tokens, one type
    scale, button size by position, and one version of each shared piece (panel, tile,
    table, tag). finance.css holds only what no other page has. */
 
-/* ---- Colour -----------------------------------------------------------------
-   Every colour that carries words clears 4.5:1 against the surfaces it sits on, in
+/* ---- Color -----------------------------------------------------------------
+   Every color that carries words clears 4.5:1 against the surfaces it sits on, in
    both modes. --lnl-faint is for marks that say nothing on their own (a caret, a
-   separator, the grey dash), never for words. Use these or Bootstrap's own variables,
+   separator, the gray dash), never for words. Use these or Bootstrap's own variables,
    never a written hex value, so dark mode works. */
 :root, [data-bs-theme="light"] {
     --lnl-text: #323f4b;
@@ -35,7 +35,7 @@
     --lnl-border: #dfe3e8;
     --lnl-border-strong: #cbd2d9;
 
-    /* The ordinary button: a soft grey fill, a step darker than any panel it sits on. */
+    /* The ordinary button: a soft gray fill, a step darker than any panel it sits on. */
     --lnl-button-bg: #e9edf1;
     --lnl-button-bg-hover: #dce2e8;
     --lnl-button-border: #bcc5ce;
@@ -83,14 +83,14 @@
     --lnl-hijack: #ffe761;
     --lnl-hijack-edge: #ae9e49;
 
-    /* Words on a solid colour that is dark in both modes: the primary blue, a calendar event's status. */
+    /* Words on a solid color that is dark in both modes: the primary blue, a calendar event's status. */
     --lnl-on-solid: #fff;
 
     /* A dark strip laid over the page (finance's bulk bar, a chart's tooltip), and the words on it. */
     --lnl-inverse: #323f4b;
     --lnl-on-inverse: var(--lnl-on-solid);
 
-    /* Chart colours: the same in both modes, so a chart means the same in either.
+    /* Chart colors: the same in both modes, so a chart means the same in either.
        Money in / good is green, money out / bad is red (finance's dashboard). */
     --lnl-chart-1: #4e79a7;
     --lnl-chart-2: #f28e2b;
@@ -171,7 +171,7 @@
 }
 
 /* The two sides of the club's work, everywhere on the site: Event Production is blue, Projection is purple. Event
-   Production's blue is the site's accent under its own name, so use this name when the colour means the side. */
+   Production's blue is the site's accent under its own name, so use this name when the color means the side. */
 :root, [data-bs-theme] {
     --lnl-production: var(--lnl-accent);
     --lnl-production-bg: var(--lnl-accent-soft);
@@ -207,7 +207,7 @@
 
 /* ---- Type -------------------------------------------------------------------
    One scale, so a size says what a thing is. 1rem is 14px (html is 87.5% of the
-   browser's default, which still honours a larger default font).
+   browser's default, which still honors a larger default font).
 
      11   small capitals: table heads, field and tile labels      --lnl-fs-label
      12   captions, help text, notes and buttons                   --lnl-fs-caption
@@ -268,7 +268,7 @@ small, .small { font-size: var(--lnl-fs-caption); }
 .table td, .table th, .lnl-num, .lnl-date { font-variant-numeric: tabular-nums; }
 
 /* A code, a number from another system, a radio name: quiet, as in finance, not Bootstrap's pink, which reads as an
-   error on a page where colour is meant to mean something. */
+   error on a page where color is meant to mean something. */
 code {
     padding: 1px 4px;
     border-radius: var(--bs-border-radius);
@@ -319,7 +319,7 @@ code {
 /* An icon's font is taller than the words beside it, and would make its button 1px taller than one with only words. */
 .btn .bi { line-height: 1; }
 
-/* The ordinary button, the site's most used. Bootstrap draws it as grey words in a thin
+/* The ordinary button, the site's most used. Bootstrap draws it as gray words in a thin
    outline, which looks empty beside the blue one, so it has a soft fill and full-strength
    words. The class keeps Bootstrap's name. */
 .btn-outline-secondary {
@@ -413,7 +413,7 @@ code {
 .table .lnl-num { text-align: right; white-space: nowrap; }
 
 /* Every second row is tinted, in every table, with no class to remember. Bootstrap lays
-   --bs-table-bg-type over the cell's own background, so a row that already has a colour
+   --bs-table-bg-type over the cell's own background, so a row that already has a color
    (expired, delinquent) keeps it, and a row under the pointer or linked to with #id still
    stands out.
      Only rows that show are counted, so the pattern holds while a find box hides some.
@@ -443,7 +443,7 @@ code {
     --bs-link-color-rgb: 110, 168, 254;
     --bs-link-hover-color-rgb: 139, 185, 254;
 }
-/* Bootstrap's coloured rows (an expired PIT, a purchase with no receipt) keep their light tints in dark mode, under
+/* Bootstrap's colored rows (an expired PIT, a purchase with no receipt) keep their light tints in dark mode, under
    dark-mode text. There they take the tokens' dark tints. */
 [data-bs-theme="dark"] :is(.table-danger, .table-warning, .table-success, .table-info) {
     --bs-table-color: var(--bs-body-color);
@@ -533,17 +533,17 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-navbar .navbar-nav .nav-link.active { box-shadow: inset 0 -3px 0 var(--lnl-yellow); }
 @media screen and (max-width: 991.98px) {
     .lnl-navbar .navbar-nav .nav-link.active { box-shadow: none; font-weight: 700; }
-    /* The open phone menu: everything on the brand's left edge, the areas first, then search, colour mode and
+    /* The open phone menu: everything on the brand's left edge, the areas first, then search, color mode and
        account set off below a rule, each row as tall as an area link. */
     .lnl-navbar .navbar-collapse { padding-bottom: .5rem; }
     .lnl-navbar .navbar-nav .nav-link { padding-left: 0; padding-right: 0; }
-    /* The rule sits under the areas, not on the search form, whose height centres its icon */
+    /* The rule sits under the areas, not on the search form, whose height centers its icon */
     .lnl-navbar .navbar-collapse > .navbar-nav:first-child {
         padding-bottom: .5rem;
         margin-bottom: 1rem;
         border-bottom: 1px solid var(--bs-border-color);
     }
-    /* Colour mode and the account menu share one row under the search box; the areas and search take a row each */
+    /* Color mode and the account menu share one row under the search box; the areas and search take a row each */
     .lnl-navbar .navbar-collapse:is(.show, .collapsing) {
         display: flex;
         flex-wrap: wrap;
@@ -756,9 +756,9 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-links li { padding: .45rem 8px; border-bottom: 1px solid var(--bs-border-color); }
 .lnl-links .bi { font-size: .75em; color: var(--bs-secondary-color); }
 
-/* Home's quick links: a row of tiles, each icon on a chip in the link's own colour
+/* Home's quick links: a row of tiles, each icon on a chip in the link's own color
    (--lnl-link, set per link in the admin). The icon is mixed toward the mode's
-   strongest text colour, so a dark colour still reads in dark mode and a pale one
+   strongest text color, so a dark color still reads in dark mode and a pale one
    in light mode. */
 .lnl-quicklinks {
     display: flex;
@@ -927,7 +927,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 }
 /* ---- Email preview (site_tmpl/emails/preview.html) ------
    The email in a frame as wide as a mail client's reading pane, and its plain-text part. The email draws its own
-   colours, always light, so the frame is not themed. */
+   colors, always light, so the frame is not themed. */
 .lnl-email-frame { display: block; width: 100%; max-width: 760px; height: 80vh; margin-bottom: 1.5rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); }
 .lnl-email-text { max-width: 760px; padding: 1rem; white-space: pre-wrap; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); background: var(--bs-tertiary-bg); }
 /* A list with nothing in it. On the page it is a dashed box; inside a panel or a table, which has edges of
@@ -937,7 +937,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .card .lnl-empty-state:not(td) { margin-bottom: 0; padding: 24px 20px; border: 0; }
 .lnl-empty-state > .bi { display: block; margin-bottom: 8px; font-size: 1.7143rem; opacity: .5; }
 /* In a table that scrolls sideways on a phone, the empty line stays as wide as the screen and at its left, so it can be
-   read without scrolling, rather than centred across columns that are off the side. */
+   read without scrolling, rather than centered across columns that are off the side. */
 @media screen and (max-width: 767.98px) {
     :is(.table-responsive, .lnl-table-wrap) td[colspan] > .lnl-empty-state {
         position: sticky; left: 0; max-width: calc(100vw - 2.5rem);
@@ -988,7 +988,7 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
 .lnl-status-attention { background: var(--lnl-warn-bg); color: var(--lnl-warn); border-color: var(--lnl-warn-border); }
 .lnl-status-waiting { background: var(--lnl-accent-soft); color: var(--lnl-accent); border-color: var(--lnl-accent-border); }
 .lnl-status-done { background: var(--lnl-surface-tint); color: var(--lnl-text-soft); border-color: var(--lnl-border); }
-/* Called off (cancelled or declined): hollow and dashed, with the slashed circle, so it never reads as closed. The same
+/* Called off (canceled or declined): hollow and dashed, with the slashed circle, so it never reads as closed. The same
    mark goes before the status word in a list (status_marks.off_mark). */
 .lnl-status-off { background: transparent; color: var(--lnl-text-soft); border-color: var(--lnl-border-strong); border-style: dashed; }
 .lnl-off-mark { color: var(--bs-secondary-color); }
@@ -1030,7 +1030,7 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
 /* ---- Event Production and Projection --------------------------------------------
    One set of marks for the whole site. DESIGN.md, "The two sides", has the rules.
 
-   The switch that picks a side: the chosen side is solid in its colour, All is grey. */
+   The switch that picks a side: the chosen side is solid in its color, All is gray. */
 .lnl-partition .btn.is-event {
     --bs-btn-active-bg: var(--lnl-production);
     --bs-btn-active-border-color: var(--lnl-production);
@@ -1216,15 +1216,15 @@ label, .form-label { font-weight: 700; }
 .lnl-icon-6x { font-size: 6em; }
 .lnl-icon-7x { font-size: 7em; }
 
-/* ---- Third-party widgets in either colour mode -------------------------------------
-   Each of these paints its own colours; these point them at Bootstrap's instead. */
+/* ---- Third-party widgets in either color mode -------------------------------------
+   Each of these paints its own colors; these point them at Bootstrap's instead. */
 
 /* jQuery UI: the list of matches under a picker's box (django-ajax-selects), drawn like the site's other floating
    menus (Bootstrap's dropdowns, the date picker): a thin border, Bootstrap's small shadow, rows as a dropdown's, and the
-   row under the mouse or the arrow keys lit the way a dropdown item is, not in solid blue. jQuery UI colours its links
-   #333 whatever the mode, and each match is a link, so the colour is set here. The lookups wrap a name in <strong>,
+   row under the mouse or the arrow keys lit the way a dropdown item is, not in solid blue. jQuery UI colors its links
+   #333 whatever the mode, and each match is a link, so the color is set here. The lookups wrap a name in <strong>,
    which the chosen name already reads as normal weight (Pickers, below); the rest of a row (a person's groups, an
-   event's date and client) is the quieter colour. */
+   event's date and client) is the quieter color. */
 .ui-widget, .ui-widget input, .ui-widget select, .ui-widget textarea, .ui-widget button { font-family: inherit; font-size: inherit; }
 .ui-widget.ui-widget-content, .ui-menu.ui-widget-content {
     background: var(--bs-body-bg);
@@ -1341,7 +1341,7 @@ span.flatpickr-weekday {
 .lnl-when { padding-right: 2rem; background-repeat: no-repeat; background-position: right .625rem center; background-size: .875rem; }
 .lnl-when-date { background-image: var(--lnl-icon-date); }
 .lnl-when-time { background-image: var(--lnl-icon-time); }
-/* Clear and Today under a calendar, as the browser's own had: Clear quiet, Today a small grey button. */
+/* Clear and Today under a calendar, as the browser's own had: Clear quiet, Today a small gray button. */
 .lnl-when-foot {
     display: flex;
     justify-content: space-between;
@@ -1463,8 +1463,8 @@ span.flatpickr-weekday {
     --fc-non-business-color: rgba(255, 255, 255, .05);
 }
 
-/* The event calendars (partials/_calendar.html): buttons like the site's ordinary grey ones, and an event coloured by
-   where it stands. The status colours carry white words, so they are the same mid-dark shades in either mode. */
+/* The event calendars (partials/_calendar.html): buttons like the site's ordinary gray ones, and an event colored by
+   where it stands. The status colors carry white words, so they are the same mid-dark shades in either mode. */
 :root, [data-bs-theme] {
     --lnl-cal-approval: #b03737;    /* waiting for approval */
     --lnl-cal-approved: #2f7d32;    /* confirmed */
@@ -1495,44 +1495,44 @@ span.flatpickr-weekday {
 /* The grids keep a height of their own and scroll inside it; a list (a phone's calendar) runs its full length. */
 .lnl-calendar .fc-view-harness.fc-view-harness-active:not(:has(> .fc-list)) { overflow: visible; height: 70vh !important; }
 /* FullCalendar writes the weekday names, the day numbers and a list's day headings as <a> even when they go nowhere,
-   which Bootstrap colours as links. Blue is for what can be clicked, so they take the text colour unless they are links
+   which Bootstrap colors as links. Blue is for what can be clicked, so they take the text color unless they are links
    (data-navlink). */
 .lnl-calendar :is(.fc-col-header-cell-cushion, .fc-daygrid-day-number, .fc-list-day-text, .fc-list-day-side-text,
     .fc-multimonth-title):not([data-navlink]) { color: var(--bs-emphasis-color); text-decoration: none; }
 .lnl-calendar .fc-day-other .fc-daygrid-day-number { color: var(--bs-secondary-color); }
-/* Each status's colour, for the kinds below and the key's tags to draw with. One LNL isn't doing is cal-status-other. */
-.cal-status-expected, .cal-status-requested, .cal-status-accepted { --cal-colour: var(--lnl-cal-approval); }
-.cal-status-confirmed { --cal-colour: var(--lnl-cal-approved); }
-.cal-status-happened { --cal-colour: var(--lnl-cal-review); }
+/* Each status's color, for the kinds below and the key's tags to draw with. One LNL isn't doing is cal-status-other. */
+.cal-status-expected, .cal-status-requested, .cal-status-accepted { --cal-color: var(--lnl-cal-approval); }
+.cal-status-confirmed { --cal-color: var(--lnl-cal-approved); }
+.cal-status-happened { --cal-color: var(--lnl-cal-review); }
 .cal-status-paid, .cal-status-closed, .cal-status-reviewed, .cal-status-awaiting-payment, .cal-status-to-be-billed,
-.cal-status-no-bill-needed, .cal-status-cancelled, .cal-status-declined { --cal-colour: var(--lnl-cal-done); }
-.cal-status-other { --cal-colour: var(--lnl-cal-other); }
+.cal-status-no-bill-needed, .cal-status-cancelled, .cal-status-declined { --cal-color: var(--lnl-cal-done); }
+.cal-status-other { --cal-color: var(--lnl-cal-other); }
 /* One look per kind (DESIGN.md, "A calendar"). Solid is an event, so the eye finds LNL's work first; the rest is
-   quieter, each with its icon but a part (lnl-calendar.js). FullCalendar paints the feed's colour inline, so these
-   outrank it. A list (a phone's calendar) fills no row: its dot carries the colour and its words stay the page's. */
+   quieter, each with its icon but a part (lnl-calendar.js). FullCalendar paints the feed's color inline, so these
+   outrank it. A list (a phone's calendar) fills no row: its dot carries the color and its words stay the page's. */
 .fc .fc-daygrid-event .lnl-cal-entry { padding: 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .fc .fc-timegrid-event .lnl-cal-entry { height: 100%; padding: 0 2px; overflow: hidden; }
 .fc .lnl-cal-time { margin-right: .35em; font-size: var(--lnl-fs-caption); font-variant-numeric: tabular-nums; }
 .fc .fc-timegrid-event .lnl-cal-time { display: block; }
 .fc .lnl-cal-entry .bi { margin-right: .3em; }
-.fc .cal-kind-event:not(.fc-list-event) { background-color: var(--cal-colour) !important; border-color: var(--cal-colour) !important; }
+.fc .cal-kind-event:not(.fc-list-event) { background-color: var(--cal-color) !important; border-color: var(--cal-color) !important; }
 /* An event that has parts is a band across its days, a size smaller, so the parts under it read as its schedule. */
 .fc .cal-band:not(.fc-list-event) .lnl-cal-entry { font-size: var(--lnl-fs-caption); font-weight: 600; }
-/* A part: a light tint of its event's colour, edged in it, in the page's words: its own name, then its event's. */
+/* A part: a light tint of its event's color, edged in it, in the page's words: its own name, then its event's. */
 .fc .cal-kind-part:not(.fc-list-event) {
-    background-color: color-mix(in srgb, var(--cal-colour) 16%, var(--bs-body-bg)) !important;
-    border-color: var(--cal-colour) !important;
+    background-color: color-mix(in srgb, var(--cal-color) 16%, var(--bs-body-bg)) !important;
+    border-color: var(--cal-color) !important;
 }
-/* A meeting: no fill and a grey edge. Office hours and academic dates: no box at all, in quieter words. */
+/* A meeting: no fill and a gray edge. Office hours and academic dates: no box at all, in quieter words. */
 .fc .cal-kind-meeting:not(.fc-list-event) { background-color: var(--bs-body-bg) !important; border-color: var(--lnl-border-strong) !important; }
 .fc :is(.cal-kind-hours, .cal-kind-academic):not(.fc-list-event) { background-color: transparent !important; border-color: transparent !important; }
 .fc :is(.cal-kind-part, .cal-kind-meeting) .lnl-cal-entry { color: var(--bs-body-color); }
-/* One LNL isn't doing, kept on the calendar: no fill, a grey edge and quiet words, so it can't be taken for LNL's work
-   and no colour that means something else. */
+/* One LNL isn't doing, kept on the calendar: no fill, a gray edge and quiet words, so it can't be taken for LNL's work
+   and no color that means something else. */
 .fc .cal-kind-event.cal-status-other:not(.fc-list-event) { background-color: var(--bs-body-bg) !important; }
 .fc .cal-status-other .lnl-cal-entry { color: var(--bs-secondary-color); }
 .fc :is(.cal-kind-hours, .cal-kind-academic) .lnl-cal-entry { color: var(--bs-secondary-color); }
-/* A break, or any academic date of several days: fine diagonal lines over its days, unlike a weekend's flat grey, its
+/* A break, or any academic date of several days: fine diagonal lines over its days, unlike a weekend's flat gray, its
    name small in the corner of each week's first day of it (lnl-calendar.js, asStretch). Behind the events, taking no row. */
 .fc .fc-bg-event.cal-stretch {
     background: repeating-linear-gradient(135deg, transparent 0 7px, var(--lnl-border) 7px 8px) !important;
@@ -1552,15 +1552,15 @@ span.flatpickr-weekday {
     border-radius: var(--bs-border-radius-sm);
     background: var(--bs-body-bg);
 }
-/* Called off (cancelled or declined), an event or a part of one: hollow, a dashed edge, its words struck through and
-   quiet, so it can't be taken for one that happened. Shape, not only colour, tells them apart. */
+/* Called off (canceled or declined), an event or a part of one: hollow, a dashed edge, its words struck through and
+   quiet, so it can't be taken for one that happened. Shape, not only color, tells them apart. */
 .fc :is(.cal-kind-event, .cal-kind-part):is(.cal-status-cancelled, .cal-status-declined):not(.fc-list-event) {
     background-color: transparent !important;
     border-style: dashed !important;
 }
 .fc :is(.cal-status-cancelled, .cal-status-declined) .lnl-cal-entry { color: var(--bs-secondary-color); text-decoration: line-through; }
-/* In a list: the dot is an event's colour, a ring for a part, dashed for one called off, and none for the rest. */
-.fc .fc-list-event .fc-list-event-dot { border-color: var(--cal-colour, transparent) !important; }
+/* In a list: the dot is an event's color, a ring for a part, dashed for one called off, and none for the rest. */
+.fc .fc-list-event .fc-list-event-dot { border-color: var(--cal-color, transparent) !important; }
 .fc .fc-list-event:is(.cal-kind-part, .cal-status-cancelled, .cal-status-declined, .cal-status-other) .fc-list-event-dot {
     box-sizing: border-box;
     width: 10px;
@@ -1573,7 +1573,7 @@ span.flatpickr-weekday {
    outline, not a dimmed rest, so everything else keeps its contrast. */
 .fc .is-together:not(.fc-list-event) { outline: 2px solid var(--bs-emphasis-color); outline-offset: 1px; }
 .fc .fc-list-event.is-together > td { background-color: var(--fc-list-event-hover-bg-color); }
-/* The key under a calendar: one tag per status colour. */
+/* The key under a calendar: one tag per status color. */
 .lnl-cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; margin-top: .75rem; }
 .lnl-cal-key .lnl-tag { margin: 0; border: 0; color: var(--lnl-on-solid); }
 .lnl-cal-key .lnl-tag[data-stage="approval"] { background-color: var(--lnl-cal-approval); }
@@ -1583,7 +1583,7 @@ span.flatpickr-weekday {
 .lnl-cal-key .lnl-tag[data-stage="off"] { border: 1px dashed var(--lnl-cal-done); background-color: transparent; color: var(--bs-secondary-color); text-decoration: line-through; }
 .lnl-cal-key .lnl-tag[data-stage="other"] { border: 1px solid var(--lnl-cal-other); background-color: transparent; color: var(--bs-secondary-color); }
 /* A calendar event's fill is its status, so projection is the same purple bar at its left, with a hairline of the
-   page's background between the two colours. */
+   page's background between the two colors. */
 .fc .cal-projection {
     border-left: 4px solid var(--lnl-projection) !important;
     box-shadow: inset 1px 0 0 var(--bs-body-bg);
@@ -1600,7 +1600,7 @@ span.flatpickr-weekday {
     line-height: 1.45;
 }
 .lnl-cal-tip .tooltip-inner { max-width: 22rem; text-align: left; white-space: pre-wrap; }
-/* A calendar's Show filter (partials/_calendar_show.html): a tick box for each kind, each in a chip the size and grey of
+/* A calendar's Show filter (partials/_calendar_show.html): a tick box for each kind, each in a chip the size and gray of
    the buttons beside it, wrapping on a narrow screen. The tick box says whether it shows. */
 .lnl-cal-show { display: flex; flex-wrap: wrap; gap: .35rem; }
 /* The label beside the first row when the chips wrap: as tall as a chip, so it lines up with the other filters too. */
@@ -1651,7 +1651,7 @@ span.flatpickr-weekday {
 /* A chip's sample of its kind, drawn as it is on the calendar: an icon for the kinds that have one (lnl-calendar.js). */
 .lnl-cal-sample { flex: none; width: .9rem; height: .65rem; border: 1px solid transparent; border-radius: var(--bs-border-radius-sm); }
 .lnl-cal-sample[data-kind="event"] { background: var(--lnl-cal-approved); }
-/* The Events menu's stages are the key to the colours: each sample in its stage's colour, one called off hollow and dashed. */
+/* The Events menu's stages are the key to the colors: each sample in its stage's color, one called off hollow and dashed. */
 .lnl-cal-sample[data-stage="approval"] { background: var(--lnl-cal-approval); }
 .lnl-cal-sample[data-stage="review"] { background: var(--lnl-cal-review); }
 .lnl-cal-sample[data-stage="done"] { background: var(--lnl-cal-done); }
@@ -1660,7 +1660,7 @@ span.flatpickr-weekday {
 .lnl-cal-sample[data-kind="part"] { border-color: var(--lnl-cal-approved); background: color-mix(in srgb, var(--lnl-cal-approved) 16%, var(--bs-body-bg)); }
 .lnl-cal-sample:is([data-kind="meeting"], [data-kind="hours"], [data-kind="academic"]) { width: auto; height: auto; border: 0; color: var(--bs-secondary-color); }
 
-/* Chart.js draws on a canvas; lnl.js gives it the mode's text and grid colours. */
+/* Chart.js draws on a canvas; lnl.js gives it the mode's text and grid colors. */
 
 
 /* ---- Search ---------------------------------------------------------------------
@@ -1749,7 +1749,7 @@ span.flatpickr-weekday {
 /* ---- Event lists ----------------------------------------------------------------
    Click a column name to sort by it, again to reverse; the arrow says which way. The
    Columns menu (lnl.js) hides what you don't need. On a phone each event becomes a
-   short stack of labelled lines instead of a table you scroll sideways (#398). */
+   short stack of labeled lines instead of a table you scroll sideways (#398). */
 .lnl-table-wrap { overflow-x: auto; }
 /* Words for screen readers are positioned, so without this they hang outside the box that scrolls
    and make the whole page slide sideways on a phone. */
@@ -2085,7 +2085,7 @@ div > .lnl-more:last-child { margin-bottom: 1rem; }
     white-space: nowrap;
 }
 
-/* Nothing here, or a figure that doesn't apply: the grey dash (lnldb_tags or_dash). */
+/* Nothing here, or a figure that doesn't apply: the gray dash (lnldb_tags or_dash). */
 .lnl-na { color: var(--lnl-faint); }
 .lnl-na[title] { cursor: help; }
 
@@ -2093,8 +2093,8 @@ div > .lnl-more:last-child { margin-bottom: 1rem; }
 .lnl-measure { max-width: 650px; margin-left: auto; margin-right: auto; }
 
 /* ---- An event's Schedule tab (event-schedule.js) ------------------------------------------------------------------
-   Hour by hour: its parts are blocks in the accent tint, the event's own run a grey shading behind them, a part left
-   off the calendars grey. The hours and days come from the parts, so nothing is empty for long. Day by day on a phone
+   Hour by hour: its parts are blocks in the accent tint, the event's own run a gray shading behind them, a part left
+   off the calendars gray. The hours and days come from the parts, so nothing is empty for long. Day by day on a phone
    and on paper, where the grid can't fit. */
 .lnl-schedule-grid { margin: .75rem 0 1.5rem; }
 .lnl-schedule-grid .fc-header-toolbar.fc-toolbar { margin-bottom: .75rem; }
@@ -2174,7 +2174,7 @@ div > .lnl-more:last-child { margin-bottom: 1rem; }
 .lnl-choices-item .form-check-input { flex: none; margin: 0; }
 
 /* An event's pull list (partials/_pull_list.html): each line is one big button to tick it off, easy to hit with a thumb
-   at the shelf. A ticked line is struck through and greyed, so what is left to pull stands out. */
+   at the shelf. A ticked line is struck through and grayed, so what is left to pull stands out. */
 .lnl-pull-tally { margin-left: .5rem; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption); font-weight: normal; }
 .lnl-pull-item { padding: 0; }
 .lnl-pull-form { flex: 1 1 auto; margin: 0; }

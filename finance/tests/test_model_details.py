@@ -189,11 +189,11 @@ class LabelTests(TestCase):
         self.assertIn('Student Org Code', str(alias))
         self.assertIn('student_organization', str(alias))
 
-    def test_a_service_colour_names_its_category(self):
-        colour = ServiceColor.objects.create(category=CategoryFactory(name='Lighting'),
+    def test_a_service_color_names_its_category(self):
+        color = ServiceColor.objects.create(category=CategoryFactory(name='Lighting'),
                                              color='#4E79A7')
-        self.assertIn('Lighting', str(colour))
-        self.assertIn('#4E79A7', str(colour))
+        self.assertIn('Lighting', str(color))
+        self.assertIn('#4E79A7', str(color))
 
     def test_a_suggestion_rule_reads_as_the_sentence_it_is(self):
         rule = SuggestionRule.objects.create(
@@ -336,7 +336,7 @@ class ClientTypeTests(TestCase):
         event.save()
         self.assertEqual(self._entry(event).client_type, ClientType.UNKNOWN)
 
-    def test_the_fund_falls_back_to_the_billing_organisation(self):
+    def test_the_fund_falls_back_to_the_billing_organization(self):
         """ Older events carry no fund of their own; the client's is the answer. """
         org = OrgFactory(name='Alpha Club')
         org.workday_fund = 810
@@ -373,7 +373,7 @@ class PartitionCrossingTests(TestCase):
         txn = self._txn('315-AG Projection')
         self.assertTrue(self._entry(txn, False).crosses_partition)
 
-    def test_a_line_from_an_unrecognised_account_never_crosses(self):
+    def test_a_line_from_an_unrecognized_account_never_crosses(self):
         """ With no side to start from there is nothing to cross. """
         txn = self._txn('999-ZZ Unknown')
         self.assertFalse(self._entry(txn, True).crosses_partition)

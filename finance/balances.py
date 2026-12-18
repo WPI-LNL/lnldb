@@ -405,7 +405,7 @@ class Books(object):
 
         The billed figure is :func:`~finance.calculators.event_billed`'s, a
         multi-bill shared out by price, so it is the bill the Owed to LNL
-        report and the event's P&L read. Cancelled and test events are left
+        report and the event's P&L read. Canceled and test events are left
         out, and so are events before the books start, whose payments were
         never imported.
         """
@@ -422,7 +422,7 @@ class Books(object):
             return []
         ids = list(BaseEvent.objects
                    .filter(Q(billings__isnull=False) | Q(multibillings__isnull=False),
-                           # A cancelled event whose costs were billed is owed for like any other.
+                           # A canceled event whose costs were billed is owed for like any other.
                            ~Q(state__in=OFF),
                            started_between(self.start), kind__counts_in_stats=True)
                    .values_list('pk', flat=True).distinct())

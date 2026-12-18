@@ -1,4 +1,4 @@
-"""Copying events and groups: what comes along, where it lands, series, and rescheduling a cancelled event."""
+"""Copying events and groups: what comes along, where it lands, series, and rescheduling a canceled event."""
 import datetime
 import zoneinfo
 

@@ -48,7 +48,7 @@ In August we released the beta of our new Slack integration. Users can now view 
 Privileged RT users can also link their accounts to manage those tickets.
 
 - :commit:`b5e10daf377743c1f7fb852e0089ef744bee678b` Added support for the integration's Home tab in Slack
-- :commit:`c4a682a3a8d9100d88285b5e60c91c6469da1baa` Fixed a bug where post-event surveys could be sent for cancelled events
+- :commit:`c4a682a3a8d9100d88285b5e60c91c6469da1baa` Fixed a bug where post-event surveys could be sent for canceled events
 - :commit:`dca9d1164197833d11bccabb99c464f641e6a5e7` Post-Event surveys are now sent by default
 - :commit:`b1f69008ed3379cb9aacad35c4c9ba1f98a03548` Added a welcome message for new Slack users
 

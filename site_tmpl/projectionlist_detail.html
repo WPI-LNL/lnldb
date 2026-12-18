@@ -67,7 +67,7 @@
             {{ user }}
         {% endpermission %}
 
-        {# A retired projectionist's license isn't a problem to fix: grey, not red. #}
+        {# A retired projectionist's license isn't a problem to fix: gray, not red. #}
         {% if user.expired %}
             <span class="lnl-tag">Expired</span>
         {% elif user.expiring %}

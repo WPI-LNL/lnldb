@@ -30,7 +30,7 @@ from data.storage import private_storage
 from finance.models import (MEMO_SEPARATOR, WorkdayTransaction, books_start_date,
                             column_aliases, fiscal_year_bounds, fiscal_year_for, identity_text)
 
-# Canonical Workday columns. Keys are the normalised header, values are the
+# Canonical Workday columns. Keys are the normalized header, values are the
 # aliases we have actually seen come out of Workday.
 COLUMN_ALIASES = {
     'accounting_date': ('accounting date',),
@@ -44,7 +44,7 @@ COLUMN_ALIASES = {
     'journal_line_memo': ('journal line memo', 'line memo'),
     'header_memo': ('header memo',),
     'fund': ('fund',),
-    'cost_center': ('cost center', 'cost centre'),
+    'cost_center': ('cost center', 'cost centre'),  # Workday may write either
     'ledger_account': ('ledger account',),
     'spend_category': ('spend category',),
     'revenue_category': ('revenue category',),
@@ -138,7 +138,7 @@ def _clean_header(raw):
 #: ``{cleaned alias: canonical name}``, flattened once from
 #: :data:`COLUMN_ALIASES`. Building it here rather than scanning the nested
 #: table per header means a spelling cannot be added in a form that never
-#: matches: it is normalised on the way in, exactly like the header it is
+#: matches: it is normalized on the way in, exactly like the header it is
 #: compared against.
 _ALIAS_LOOKUP = {
     _clean_header(alias): canonical
@@ -147,12 +147,12 @@ _ALIAS_LOOKUP = {
 }
 
 
-def normalise_header(raw):
+def normalize_header(raw):
     """
     ``"  Credit Minus Debit "`` -> ``"credit_minus_debit"``.
 
     Aliases added in the admin are consulted first, so a column Workday has
-    relabelled can be taught to the importer without a deploy.
+    relabeled can be taught to the importer without a deploy.
     """
     if raw is None:
         return ''
@@ -563,7 +563,7 @@ def _decode(file_obj):
 
 def _looks_like_header(cells):
     """ True if this row names every column the importer cannot do without. """
-    found = {normalise_header(_text(cell)) for cell in cells if _is_filled(cell)}
+    found = {normalize_header(_text(cell)) for cell in cells if _is_filled(cell)}
     return all(column in found for column in REQUIRED_COLUMNS)
 
 
@@ -772,7 +772,7 @@ def import_workday_export(file_obj, user=None, filename='', dry_run=False):
     """
     header_row, data_rows = read_table(file_obj, filename)
 
-    headers = [normalise_header(h) for h in header_row]
+    headers = [normalize_header(h) for h in header_row]
     result = ImportResult(filename=filename)
     result.headers = headers
     result.books_start = books_start_date()

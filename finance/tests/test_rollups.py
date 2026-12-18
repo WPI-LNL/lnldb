@@ -14,7 +14,7 @@ fail.
 **They must actually be cheap.** The point of the annotations is the query
 count, and a query count is invisible until someone measures it: the funding
 list previously carried a ``prefetch_related`` that could not be read by any of
-the properties consuming it, so it looked optimised and was not. The tests
+the properties consuming it, so it looked optimized and was not. The tests
 below assert the counts stay flat as rows are added, which is the property that
 matters and the one that silently regresses.
 

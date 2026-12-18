@@ -161,7 +161,7 @@ FINGERPRINT_WORKTAGS = (
 )
 
 
-def normalise_term(text):
+def normalize_term(text):
     """
     Squash a name down to what is worth comparing: lower-case letters and
     digits, nothing else.
@@ -190,11 +190,11 @@ def worktag_value(worktags, key, default=''):
 
 def identity_text(value):
     """
-    Normalise one identity component: blank-insensitive, case-insensitive.
+    Normalize one identity component: blank-insensitive, case-insensitive.
 
     Public because the importer compares the same fields the same way when
     looking for near-duplicates; see
-    :func:`finance.importers._near_duplicate_key`. Two normalisations that
+    :func:`finance.importers._near_duplicate_key`. Two normalizations that
     disagreed would let a line be "the same" to one and "different" to the
     other, which is precisely the disagreement that double-counts a charge.
     """
@@ -223,7 +223,7 @@ def workday_fingerprint(accounting_date, net_amount, operational_transaction,
     """
     parts = [
         accounting_date.isoformat() if hasattr(accounting_date, 'isoformat') else accounting_date,
-        # Quantised so '19.99' and '19.990' cannot disagree.
+        # Quantized so '19.99' and '19.990' cannot disagree.
         str(Decimal(net_amount or 0).quantize(Decimal('0.01'))),
         operational_transaction, supplier, employee, memo,
     ]
@@ -480,7 +480,7 @@ def fiscal_year_choices(back=None, forward=None):
 #   from the admin would change nothing without code to go with it.
 # * ClientType is *derived* from the linked event's billing fund. It is never
 #   stored or chosen, so there is nothing to configure.
-# * FundBehaviour is what the year-end close and the balance page branch on.
+# * FundBehavior is what the year-end close and the balance page branch on.
 #   The funds themselves are rows anyone can add; how money in one behaves at
 #   June 30 is one of three things SGA does, and a fourth would need code.
 #
@@ -612,11 +612,11 @@ def event_passthrough_category():
 
 def spend_categories_by_name():
     """
-    ``{normalised name: <SpendCategory>}`` for every category still offered.
+    ``{normalized name: <SpendCategory>}`` for every category still offered.
 
     LNL writes the category into the Workday memo by hand: "Velcro restock,
     consumables, (A.27.16)", so the queue has to be able to turn the word
-    somebody typed back into the row it names. Keyed on a normalised form so
+    somebody typed back into the row it names. Keyed on a normalized form so
     "Equipment - Non Capital", "equipment non capital" and "EquipmentNonCapital"
     all arrive at the same place, and on the slug as well, because that is what
     the URL filters use and what a Treasurer sees beside the name in the admin.
@@ -624,7 +624,7 @@ def spend_categories_by_name():
     def build():
         out = {}
         for row in SpendCategory.objects.active():
-            for key in (normalise_term(row.name), normalise_term(row.slug)):
+            for key in (normalize_term(row.name), normalize_term(row.slug)):
                 # First row to claim a key keeps it: sort order decides, so a
                 # collision resolves the same way twice running.
                 if key and key not in out:
@@ -635,7 +635,7 @@ def spend_categories_by_name():
 
 def spend_category_named(text):
     """ The :class:`SpendCategory` a piece of text names outright, or ``None``. """
-    return spend_categories_by_name().get(normalise_term(text))
+    return spend_categories_by_name().get(normalize_term(text))
 
 
 def default_fund_source():
@@ -664,7 +664,7 @@ def student_org_workday_fund():
 
 def client_of(event):
     """
-    The organisation a show is billed to, or ``None``.
+    The organization a show is billed to, or ``None``.
 
     ``billing_org`` is the answer when somebody set it; otherwise the first
     client attached to the event stands in for it.
@@ -787,7 +787,7 @@ class VocabularyQuerySet(models.QuerySet):
 
 
 class Vocabulary(models.Model):
-    """ Shared behaviour for the small editable lookup tables. """
+    """ Shared behavior for the small editable lookup tables. """
     name = models.CharField(max_length=96, unique=True)
     slug = models.SlugField(
         max_length=48, unique=True,
@@ -817,9 +817,9 @@ class Vocabulary(models.Model):
 class SpendCategory(Vocabulary):
     """ What LNL spent money on: the categories on the dashboard pie. """
     color = models.CharField(
-        max_length=7, default='#BAB0AC', verbose_name="Chart colour",
+        max_length=7, default='#BAB0AC', verbose_name="Chart color",
         validators=[RegexValidator(r'^#[0-9A-Fa-f]{6}$',
-                                   "Use a six-digit hex colour such as #4E79A7.")],
+                                   "Use a six-digit hex color such as #4E79A7.")],
         help_text="Used for this category everywhere it appears in a chart.")
     description = models.TextField(blank=True)
     is_event_passthrough = models.BooleanField(
@@ -939,18 +939,18 @@ def fund_source_for_workday_fund(value):
 
 def fund_tracking_map():
     """
-    ``{normalised Tracking value: <FundSource>}``, from each fund's list.
+    ``{normalized Tracking value: <FundSource>}``, from each fund's list.
 
     Workday's Tracking worktag says which pot a line was charged to in words
     rather than codes ("SGA Funding Request", "Student Org Legacy Funds") so
-    it is matched on :func:`normalise_term`, which forgives the spacing and
+    it is matched on :func:`normalize_term`, which forgives the spacing and
     punctuation those words arrive with.
     """
     def build():
         out = {}
         for source in FundSource.objects.active().exclude(workday_tracking_values=''):
             for value in source.workday_tracking_values.split(','):
-                key = normalise_term(value)
+                key = normalize_term(value)
                 # First fund to claim a value keeps it, as with fund codes.
                 if key and key not in out:
                     out[key] = source
@@ -960,7 +960,7 @@ def fund_tracking_map():
 
 def fund_source_for_tracking(value):
     """ The fund a Workday Tracking worktag names outright, or ``None``. """
-    return fund_tracking_map().get(normalise_term(value))
+    return fund_tracking_map().get(normalize_term(value))
 
 
 def account_own_funds():
@@ -1077,12 +1077,12 @@ def source_given_back(kind):
 
 class PartitionCode(models.Model):
     """
-    The organisation codes that say which side of the Event Production /
+    The organization codes that say which side of the Event Production /
     Projection partition a Workday line belongs to *by default*.
 
     These were constants until the column they live in turned out to differ
     from what the spec implied, which is precisely why they belong in a table:
-    a ledger renumber or a new sub-organisation should not need a deploy.
+    a ledger renumber or a new sub-organization should not need a deploy.
 
     They were also a hard lock, and that was wrong. Which account paid for
     something and which activity it was for are different questions. LNL buys
@@ -1100,7 +1100,7 @@ class PartitionCode(models.Model):
     """
     code = models.CharField(
         max_length=32, unique=True,
-        help_text="The organisation code as Workday writes it, e.g. 226-AG. "
+        help_text="The organization code as Workday writes it, e.g. 226-AG. "
                   "A trailing description in the export is ignored when matching.")
     is_projection = models.BooleanField(
         default=False, verbose_name="Projection side",
@@ -1162,32 +1162,32 @@ def partition_worktag_keys():
 
 class ServiceColor(models.Model):
     """
-    The colour a service category is drawn in on the dashboard.
+    The color a service category is drawn in on the dashboard.
 
     Points at the events app's own ``Category`` rather than storing its name,
-    so renaming "Sound" does not silently turn that slice grey. A category with
+    so renaming "Sound" does not silently turn that slice gray. A category with
     no row here falls back to the qualitative ramp, which is why adding a new
-    service is not a code change either: assigning it a colour is optional.
+    service is not a code change either: assigning it a color is optional.
     """
     category = models.OneToOneField('events.Category', on_delete=models.CASCADE,
                                     related_name='finance_color')
     color = models.CharField(
-        max_length=7, verbose_name="Chart colour",
-        validators=[RegexValidator(r'^#[0-9A-Fa-f]{6}$', "Use a hex colour such as #4E79A7.")],
+        max_length=7, verbose_name="Chart color",
+        validators=[RegexValidator(r'^#[0-9A-Fa-f]{6}$', "Use a hex color such as #4E79A7.")],
         help_text="Hex, e.g. #4E79A7.")
 
     class Meta:
         ordering = ('category__name',)
-        verbose_name = "Service Colour"
+        verbose_name = "Service Color"
 
     def __str__(self):
         return "%s → %s" % (self.category, self.color)
 
 
 # LNL's three long-standing service lines, so a fresh install draws them in
-# their familiar colours without anyone configuring anything. Any ServiceColor
+# their familiar colors without anyone configuring anything. Any ServiceColor
 # row wins over this, and a category not named here takes the next
-# colour off the qualitative ramp.
+# color off the qualitative ramp.
 DEFAULT_SERVICE_COLORS = {
     'Lighting': '#EDC948',
     'Sound': '#4E79A7',
@@ -1236,7 +1236,7 @@ class ColumnAlias(models.Model):
 
 
 def column_aliases():
-    """ ``{normalised alias: canonical}`` from the table, cached. """
+    """ ``{normalized alias: canonical}`` from the table, cached. """
     return _cached(
         'column_aliases',
         lambda: {re.sub(r'[^a-z0-9]+', ' ', row.alias.lower()).strip(): row.canonical
@@ -1662,7 +1662,7 @@ SGA_BODIES = {
 }
 
 
-def normalise_sga_reference(value):
+def normalize_sga_reference(value):
     """
     Strip whitespace and upper-case a request number so it can be compared.
 
@@ -1674,17 +1674,17 @@ def normalise_sga_reference(value):
 
 def reference_key(value):
     """
-    A request number as it is compared: normalised, with every part SGA never
+    A request number as it is compared: normalized, with every part SGA never
     gave written ``?``.
 
     ``?.25.X`` and ``?.25.?`` are one number written two ways (LNL's records
     use ``X`` where SGA's use ``?``) so a memo quoting either finds a request
-    saved with the other. Anything not in SGA's format is only normalised.
+    saved with the other. Anything not in SGA's format is only normalized.
     """
-    normalised = normalise_sga_reference(value)
-    match = SGA_REFERENCE.match(normalised)
+    normalized = normalize_sga_reference(value)
+    match = SGA_REFERENCE.match(normalized)
     if match is None:
-        return normalised
+        return normalized
     letter, year, number = match.groups()
     return '%s.%s.%s' % ('?' if letter in UNKNOWN_PARTS else letter, year,
                          '?' if number in UNKNOWN_PARTS else number)
@@ -1695,7 +1695,7 @@ def reference_number(value):
     The request's number within its body and year as an integer, or ``None``
     when SGA never gave one or ``value`` is not in SGA's format.
     """
-    match = SGA_REFERENCE.match(normalise_sga_reference(value))
+    match = SGA_REFERENCE.match(normalize_sga_reference(value))
     if match is None or match.group(3) in UNKNOWN_PARTS:
         return None
     return int(match.group(3))
@@ -1857,7 +1857,7 @@ class FundingRequest(models.Model):
         if self.is_budget:
             self._clean_budget()
             return
-        self.reference = normalise_sga_reference(self.reference)
+        self.reference = normalize_sga_reference(self.reference)
         if not self.reference:
             return
         # Both are checks (finance.checks): SGA has numbered requests in ways
@@ -1921,7 +1921,7 @@ class FundingRequest(models.Model):
 
         ``''`` for a ``?`` or ``X`` letter too: SGA left nothing to read.
         """
-        match = SGA_REFERENCE.match(normalise_sga_reference(self.reference))
+        match = SGA_REFERENCE.match(normalize_sga_reference(self.reference))
         return SGA_BODIES.get(match.group(1), '') if match else ''
 
     @property
@@ -1931,7 +1931,7 @@ class FundingRequest(models.Model):
         reference says so with ``?`` or ``X`` where the number goes. Not the
         same as a blank reference, which is one nobody has entered yet.
         """
-        match = SGA_REFERENCE.match(normalise_sga_reference(self.reference))
+        match = SGA_REFERENCE.match(normalize_sga_reference(self.reference))
         return match is not None and match.group(3) in UNKNOWN_PARTS
 
     @property
@@ -2280,7 +2280,7 @@ class FRLineItem(models.Model):
     A single line inside a funding request or a budget. Balances are live.
 
     Registered with reversion in its own right: :class:`FundingRequest` follows
-    ``line_items``, and reversion refuses to serialise a followed model it does
+    ``line_items``, and reversion refuses to serialize a followed model it does
     not know about. Following the parent back means editing one line records the
     whole request, so a version can be restored as a complete set.
     """
@@ -2714,7 +2714,7 @@ class WorkdayTransaction(AccountLine, models.Model):
         The content hash that decides whether this row is already in the ledger.
 
         Derived from the fields Workday itself fills in, never from anything
-        LNL adds afterwards, so re-importing an overlapping export recognises
+        LNL adds afterwards, so re-importing an overlapping export recognizes
         rows it has already seen. See :func:`workday_fingerprint`.
         """
         return workday_fingerprint(
@@ -2985,7 +2985,7 @@ class PurchaseOrder(models.Model):
 
     @property
     def is_finished(self):
-        """ Whether Workday has closed or cancelled it, so nothing more will be charged. """
+        """ Whether Workday has closed or canceled it, so nothing more will be charged. """
         return (self.status or '').strip().lower() in PO_FINISHED_STATUSES
 
     @property
@@ -3292,7 +3292,7 @@ class ParsedTransaction(models.Model):
                   "Starts from the org code on the bank line and from the funding request, "
                   "and can be changed.")
 
-    # Denormalised so the ledger can sort/filter by date without joining, and so
+    # Denormalized so the ledger can sort/filter by date without joining, and so
     # encumbrances (which have no bank line yet) still land in a fiscal year.
     effective_date = models.DateField(db_index=True, default=timezone.localdate)
 
@@ -3690,7 +3690,7 @@ class ParsedTransaction(models.Model):
         return ", ".join(self.event_services)
 
     # -- validation ---------------------------------------------------------
-    def _normalise_blanks(self):
+    def _normalize_blanks(self):
         """
         Collapse '' to None on the routing links so the DB constraints read
         cleanly. These are foreign keys now, so a blank arrives as an empty
@@ -3764,7 +3764,7 @@ class ParsedTransaction(models.Model):
         writes never call ``full_clean()``. The rest hold wherever it runs:
         every finance form and the admin.
         """
-        self._normalise_blanks()
+        self._normalize_blanks()
         errors = {}
 
         if self.amount is None or self.amount == 0:
@@ -4012,7 +4012,7 @@ class ParsedTransaction(models.Model):
         ``clean()``. See the comment below for which of the two sources of a
         partition is allowed to override a deliberate answer, and which is not.
         """
-        self._normalise_blanks()
+        self._normalize_blanks()
         self._take_routing_from_purchase()
         self._apply_partition_default()
         # A funding request names its side explicitly, so it is applied here as
@@ -4288,7 +4288,7 @@ SENT_NOTE_HELP = "How the bill reached the client, such as handed over at a meet
 ISD_NUMBER_FORMAT = re.compile(r'^\d+-ISD$')
 
 
-def normalise_isd_number(value):
+def normalize_isd_number(value):
     """
     An ISD number as Workday writes it: "25000001-isd" and "25000001" both
     become "25000001-ISD". Spaces are dropped. Empty for nothing.
@@ -4400,7 +4400,7 @@ def _cents_down(value):
     return Decimal(value).quantize(CENTS, rounding=ROUND_DOWN)
 
 
-# Its events are left out of its history: django-reversion serialises them
+# Its events are left out of its history: django-reversion serializes them
 # through the polymorphic event manager, which cannot read an event back with
 # only its key. The page that changes them names them in the comment instead.
 @reversion.register(follow=['charges'], exclude=['events'])

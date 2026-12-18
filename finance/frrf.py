@@ -14,7 +14,7 @@ the request, and which receipt backs each one, numbered in the order the
 breakdown first mentions it. :func:`finance.reports.fr_report_form` lays that
 out as a report to check on screen, and :func:`report_form_pdf` as the PDF to
 hand SGA: the breakdown first, then every receipt in number order, each page
-labelled with its number so a reviewer can match the two.
+labeled with its number so a reviewer can match the two.
 
 The PDF is drawn with xhtml2pdf and ReportLab rather than WeasyPrint, which the
 invoices use, so that it can be made on any machine the app runs on.

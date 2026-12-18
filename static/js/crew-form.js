@@ -1,4 +1,4 @@
-// The Edit crew page (formset_crispy_positions.html). The Lead box is only for a crew chief, so it is greyed out and
+// The Edit crew page (formset_crispy_positions.html). The Lead box is only for a crew chief, so it is grayed out and
 // cleared on an assigned crew row. Works on rows added after the page loads, since it listens on the whole page.
 document.addEventListener('DOMContentLoaded', function () {
     function settleLead(row) {

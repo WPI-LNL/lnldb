@@ -180,7 +180,7 @@ class OrgViewTest(ViewTestCase):
         self.assertOk(self.client.get(reverse("orgs:verify", args=[self.o1.pk])))
 
         valid_data = {
-            "date": timezone.now().date(),
+            "date": timezone.localdate(),
             "verified_by": str(self.user.pk),
             "note": "",
             "save": "Verify"

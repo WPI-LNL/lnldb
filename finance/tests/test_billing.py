@@ -80,13 +80,13 @@ class BillingViewTests(ViewTestCase):
 
         # Check with valid input
         data_email = {
-            "date_billed": timezone.now().date(),
+            "date_billed": timezone.localdate(),
             "amount": 20.00,
             "save-and-make-email": "Save and Make Email"
         }
 
         data_no_email = {
-            "date_billed": timezone.now().date(),
+            "date_billed": timezone.localdate(),
             "amount": 30.00,
             "save-and-return": "Save and Return"
         }
@@ -114,8 +114,8 @@ class BillingViewTests(ViewTestCase):
         mark(self.e2, closed=True)
         self.e2.save()
 
-        bill = Billing.objects.create(date_billed=timezone.now().date(), event=self.e, amount=200.00)
-        another_bill = Billing.objects.create(date_billed=timezone.now().date(), event=self.e2, amount=50.00)
+        bill = Billing.objects.create(date_billed=timezone.localdate(), event=self.e, amount=200.00)
+        another_bill = Billing.objects.create(date_billed=timezone.localdate(), event=self.e2, amount=50.00)
 
         # By default, user should not have permission to modify bills
         self.assertOk(self.client.get(reverse("finance:bill-edit", args=[self.e.pk, bill.pk])), 403)
@@ -138,7 +138,7 @@ class BillingViewTests(ViewTestCase):
 
         # Test valid input
         valid_data = {
-            "date_billed": timezone.now().date(),
+            "date_billed": timezone.localdate(),
             "amount": 500.00,
             "save": "Save Changes"
         }
@@ -154,8 +154,8 @@ class BillingViewTests(ViewTestCase):
         mark(self.e2, closed=True)
         self.e2.save()
 
-        bill = Billing.objects.create(date_billed=timezone.now().date(), event=self.e, amount=200.00)
-        another_bill = Billing.objects.create(date_billed=timezone.now().date(), event=self.e2, amount=400.00)
+        bill = Billing.objects.create(date_billed=timezone.localdate(), event=self.e, amount=200.00)
+        another_bill = Billing.objects.create(date_billed=timezone.localdate(), event=self.e2, amount=400.00)
 
         # By default, user should not have permission to delete bills
         self.assertOk(self.client.get(reverse("finance:bill-delete", args=[self.e.pk, bill.pk])), 403)
@@ -176,7 +176,7 @@ class BillingViewTests(ViewTestCase):
         # Raise permission denied if event and bill pks do not match and event is either closed or has been paid
         self.assertOk(self.client.get(reverse("finance:bill-delete", args=[self.e.pk, another_bill.pk])), 404)
 
-        bill.date_paid = timezone.now().date()
+        bill.date_paid = timezone.localdate()
         bill.save()
 
         # A paid bill is sent back, saying to mark it unpaid first.
@@ -220,7 +220,7 @@ class BillingViewTests(ViewTestCase):
         # There is no total to type: the events' prices are the total
         data = {
             "events": [str(self.e.pk), str(self.e2.pk)],
-            "date_billed": timezone.now().date(),
+            "date_billed": timezone.localdate(),
             "name": "Fall films",
         }
 
@@ -247,7 +247,7 @@ class BillingViewTests(ViewTestCase):
     def test_multibill_edit(self):
         self.setup()
 
-        multibill = MultiBilling.objects.create(date_billed=timezone.now().date(), amount=200.00, org=self.org)
+        multibill = MultiBilling.objects.create(date_billed=timezone.localdate(), amount=200.00, org=self.org)
         multibill.events.add(self.e)
         multibill.events.add(self.e2)
 
@@ -269,7 +269,7 @@ class BillingViewTests(ViewTestCase):
         self.e2.save()
 
         # A paid bill cannot be changed until it is marked unpaid
-        multibill.date_paid = timezone.now().date()
+        multibill.date_paid = timezone.localdate()
         multibill.save()
         self.assertRedirects(self.client.get(reverse("finance:multibill-edit", args=[multibill.pk])),
                              reverse("finance:multibill-detail", args=[multibill.pk]))
@@ -281,7 +281,7 @@ class BillingViewTests(ViewTestCase):
             "events": [str(self.e.pk)],
             "org": str(self.org.pk),
             "name": "Renamed",
-            "date_billed": timezone.now().date(),
+            "date_billed": timezone.localdate(),
         }
         self.assertRedirects(self.client.post(reverse("finance:multibill-edit", args=[multibill.pk]), valid_data),
                              reverse("finance:multibill-detail", args=[multibill.pk]))
@@ -294,7 +294,7 @@ class BillingViewTests(ViewTestCase):
     def test_multibill_delete(self):
         self.setup()
 
-        multibill = MultiBilling.objects.create(date_billed=timezone.now().date(), amount=1000.00)
+        multibill = MultiBilling.objects.create(date_billed=timezone.localdate(), amount=1000.00)
         multibill.events.add(self.e)
         multibill.events.add(self.e2)
 
@@ -316,7 +316,7 @@ class BillingViewTests(ViewTestCase):
         self.e2.save()
 
         # Check that if the bill has been paid we cannot delete it, and are told how to
-        multibill.date_paid = timezone.now().date()
+        multibill.date_paid = timezone.localdate()
         multibill.save()
 
         response = self.client.get(reverse("finance:multibill-delete", args=[multibill.pk]), follow=True)
@@ -338,7 +338,7 @@ class BillingViewTests(ViewTestCase):
         """ Mark paid is a form now, asking the day and, with nothing filed, how. """
         self.setup()
 
-        b = self.e.billings.create(date_billed=timezone.now().date(), amount=3.14)
+        b = self.e.billings.create(date_billed=timezone.localdate(), amount=3.14)
         url = reverse('finance:bill-paid', args=[self.e.pk, b.pk])
         paid = {'date_paid': timezone.localdate().isoformat(), 'paid_note': 'Cash'}
 
@@ -379,7 +379,7 @@ class BillingViewTests(ViewTestCase):
     def test_billing_email(self):
         self.setup()
 
-        b = self.e.billings.create(date_billed=timezone.now().date(), amount=75.95)
+        b = self.e.billings.create(date_billed=timezone.localdate(), amount=75.95)
 
         # User needs permission to create a billing email
         self.assertOk(self.client.get(reverse("finance:bill-email", args=[self.e.pk, b.pk])), 403)
@@ -408,7 +408,7 @@ class BillingViewTests(ViewTestCase):
     def test_multibilling_email(self):
         self.setup()
 
-        b = self.e.multibillings.create(date_billed=timezone.now().date(), amount=1.50)
+        b = self.e.multibillings.create(date_billed=timezone.localdate(), amount=1.50)
 
         # User needs permission to create a billing email
         self.assertOk(self.client.get(reverse("finance:multibill-email", args=[b.pk])), 403)

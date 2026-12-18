@@ -115,11 +115,11 @@ class EventBasicViewTest(ViewTestCase):
             "send_survey": True,
             "org": "|",
             "reference_code": "",
-            "datetime_setup_complete_0": timezone.now().date(),
+            "datetime_setup_complete_0": timezone.localdate(),
             "datetime_setup_complete_1": timezone.now().time(),
-            "datetime_start_0": timezone.now().date(),
+            "datetime_start_0": timezone.localdate(),
             "datetime_start_1": timezone.now().time(),
-            "datetime_end_0": timezone.now().date(),
+            "datetime_end_0": timezone.localdate(),
             "datetime_end_1": timezone.now().time(),
             "serviceinstance_set-TOTAL_FORMS": 1,
             "serviceinstance_set-INITIAL_FORMS": 0,
@@ -183,11 +183,11 @@ class EventBasicViewTest(ViewTestCase):
             "send_survey": True,
             "org": "|",
             "reference_code": "",
-            "datetime_setup_complete_0": timezone.now().date(),
+            "datetime_setup_complete_0": timezone.localdate(),
             "datetime_setup_complete_1": timezone.now().time(),
-            "datetime_start_0": timezone.now().date(),
+            "datetime_start_0": timezone.localdate(),
             "datetime_start_1": timezone.now().time(),
-            "datetime_end_0": timezone.now().date(),
+            "datetime_end_0": timezone.localdate(),
             "datetime_end_1": timezone.now().time(),
             "serviceinstance_set-TOTAL_FORMS": 1,
             "serviceinstance_set-INITIAL_FORMS": 0,
@@ -258,11 +258,11 @@ class EventBasicViewTest(ViewTestCase):
             "sensitive": False,
             "test_event": False,
             "org": "|",
-            "datetime_setup_complete_0": timezone.now().date(),
+            "datetime_setup_complete_0": timezone.localdate(),
             "datetime_setup_complete_1": timezone.now().time(),
-            "datetime_start_0": timezone.now().date(),
+            "datetime_start_0": timezone.localdate(),
             "datetime_start_1": timezone.now().time(),
-            "datetime_end_0": timezone.now().date(),
+            "datetime_end_0": timezone.localdate(),
             "datetime_end_1": timezone.now().time(),
             "save": "Save Changes"
         }
@@ -318,11 +318,11 @@ class EventBasicViewTest(ViewTestCase):
             "send_survey": True,
             "org": "|",
             "reference_code": "",
-            "datetime_setup_complete_0": timezone.now().date(),
+            "datetime_setup_complete_0": timezone.localdate(),
             "datetime_setup_complete_1": timezone.now().time(),
-            "datetime_start_0": timezone.now().date(),
+            "datetime_start_0": timezone.localdate(),
             "datetime_start_1": timezone.now().time(),
-            "datetime_end_0": timezone.now().date(),
+            "datetime_end_0": timezone.localdate(),
             "datetime_end_1": timezone.now().time(),
             "serviceinstance_set-TOTAL_FORMS": 1,
             "serviceinstance_set-INITIAL_FORMS": 0,
@@ -972,7 +972,7 @@ class EventBasicViewTest(ViewTestCase):
 
     def _billed_for_worktag(self, **fields):
         event = Event2019Factory.create(reviewed=True, **fields)
-        Billing.objects.create(event=event, date_billed=timezone.now().date(), amount=500.00)
+        Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=500.00)
         return event
 
     def test_worktag_form_prefills_from_its_own_client_only(self):
@@ -1016,7 +1016,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.get(reverse("events:worktag-form", args=[self.e3.pk])),
                              reverse("events:detail", args=[self.e3.pk]))
 
-        bill = Billing.objects.create(event=self.e3, date_billed=timezone.now().date(), amount=5000.00)
+        bill = Billing.objects.create(event=self.e3, date_billed=timezone.localdate(), amount=5000.00)
         mark(self.e3, closed=True)
         self.e3.save()
 
@@ -1026,7 +1026,7 @@ class EventBasicViewTest(ViewTestCase):
 
         mark(self.e3, closed=False)
         self.e3.save()
-        bill.date_paid = timezone.now().date()
+        bill.date_paid = timezone.localdate()
         bill.save()
 
         # Should redirect to detail page - Bill has already been paid
@@ -1638,7 +1638,7 @@ class OneEventListTests(ViewTestCase):
 
 class EventFormFieldTests(TestCase):
     def test_the_cancellation_reason_is_the_forms_own_field(self):
-        # A trailing comma made it a tuple, so the model's field (labelled "Cancelled reason") was used instead.
+        # A trailing comma made it a tuple, so the model's field (labeled "Cancelled reason") was used instead.
         from events.forms import InternalEventForm2019
         field = InternalEventForm2019.base_fields['cancelled_reason']
         self.assertEqual(field.label, 'Reason for cancellation')

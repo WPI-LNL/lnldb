@@ -350,7 +350,7 @@ class CancelPITRequest(LoginRequiredMixin, HasPermMixin, DeleteView):
     """ Cancel a PIT request: your own, or anyone's for whoever manages PITs """
     model = PitRequest
     template_name = "form_cancel_request.html"
-    msg = "Cancelled PIT Request"
+    msg = "Canceled PIT Request"
     perms = 'projection.view_pits'
 
     def get_object(self, *args, **kwargs):

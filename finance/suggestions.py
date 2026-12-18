@@ -57,7 +57,7 @@ from events import terms
 from finance.models import (ISD_NUMBER_FORMAT, ZERO, Billing, DrawsOn, FundSource, MultiBilling, local_day, started_between,
                             SuggestionRule, default_fund_source, dollars, fiscal_year_for,
                             fund_source_for_tracking, fund_source_for_workday_fund, money,
-                            normalise_isd_number, normalise_sga_reference, normalise_term,
+                            normalize_isd_number, normalize_sga_reference, normalize_term,
                             own_fund_for_account, refund_window, reimbursement_source,
                             revenue_sources_by_fund, spend_category_named, summed_money)
 from events.states import NOT_OFF
@@ -143,7 +143,7 @@ FR_REFERENCE = re.compile(r'(?<![\w?])([AEFSXaefsx?])\.(\d{2})\.(\d+|[Xx?])(?!\w
 
 
 def funding_request_references(text):
-    """ Every SGA request number mentioned in a piece of text, normalised. """
+    """ Every SGA request number mentioned in a piece of text, normalized. """
     return ['%s.%s.%s' % (letter.upper(), year, number.upper())
             for letter, year, number in FR_REFERENCE.findall(text or '')]
 
@@ -155,7 +155,7 @@ def requests_numbered(reference, include_closed=False, queryset=None):
 
     Compared in Python rather than SQL, so case and stray spaces in a stored
     reference ("f.26.6", "F. 26. 6") cannot stop a match (the forms
-    normalise it, a shell or a migration need not) and there are only ever a
+    normalize it, a shell or a migration need not) and there are only ever a
     handful of requests. Open ones only, unless ``include_closed``.
 
     More than one is a question, not an answer (two requests SGA never
@@ -325,9 +325,9 @@ def suggest_description(txn):
 # ---------------------------------------------------------------------------
 
 def _named_category(line):
-    """ The normalised name of the category a line was awarded for, or ``''``. """
+    """ The normalized name of the category a line was awarded for, or ``''``. """
     category = line.lnl_spend_category
-    return normalise_term(category.name) if category is not None else ''
+    return normalize_term(category.name) if category is not None else ''
 
 
 #: Words a memo shares with half the lines LNL is ever awarded, so finding one
@@ -404,7 +404,7 @@ def match_fr_line(funding_request, hint, fields=None):
 
     Tried in descending order of how sure it makes us:
 
-    1. The line's own name, normalised: "Film Rights" for a line called
+    1. The line's own name, normalized: "Film Rights" for a line called
        ``Film Rights``.
     2. The spend category that line was awarded for, because a memo written as
        ``..., consumables, (A.27.16)`` is naming the category as often as the
@@ -430,22 +430,22 @@ def match_fr_line(funding_request, hint, fields=None):
     if len(lines) == 1:
         return lines[0]
 
-    wanted = normalise_term(hint)
+    wanted = normalize_term(hint)
     if wanted:
         # Three separate passes rather than three tests per line, so that the
         # order above is the order that actually decides: a line *named*
         # "Consumables" must beat one only awarded for consumables, whichever
         # of the two the request happens to list first.
         for line in lines:
-            if normalise_term(line.name) == wanted:
+            if normalize_term(line.name) == wanted:
                 return line
         for line in lines:
             if _named_category(line) == wanted:
                 return line
         loose = [line for line in lines
-                 if normalise_term(line.name)
-                 and (wanted in normalise_term(line.name)
-                      or normalise_term(line.name) in wanted)]
+                 if normalize_term(line.name)
+                 and (wanted in normalize_term(line.name)
+                      or normalize_term(line.name) in wanted)]
         if len(loose) == 1:
             return loose[0]
 
@@ -495,7 +495,7 @@ def near_miss_funding_request(reference, include_closed=False):
     have quoted A.27.16 for weeks against a request lnldb holds as F.27.16, and
     A.27.81 beside F.27.81: a memo whose number lnldb lacks, while the same year
     and number exist under another letter, is far more often a typo on one side
-    than a coincidence. So the request is offered as a chip, labelled as the
+    than a coincidence. So the request is offered as a chip, labeled as the
     question it is, and only a person decides which side has the typo. A ``?``
     number is the same question from the other side: SGA left the letter out,
     and either side may since have put one in.
@@ -513,7 +513,7 @@ def near_miss_funding_request(reference, include_closed=False):
     from finance.models import (SGA_REFERENCE, FRLineItem, FundingRequest, reference_key,
                                 reference_number)
 
-    match = SGA_REFERENCE.match(normalise_sga_reference(reference))
+    match = SGA_REFERENCE.match(normalize_sga_reference(reference))
     number = reference_number(reference)
     if match is None or number is None:
         return None
@@ -529,7 +529,7 @@ def near_miss_funding_request(reference, include_closed=False):
         Prefetch('line_items',
                  queryset=FRLineItem.objects.select_related('lnl_spend_category')))
     for funding_request in candidates:
-        theirs = SGA_REFERENCE.match(normalise_sga_reference(funding_request.reference))
+        theirs = SGA_REFERENCE.match(normalize_sga_reference(funding_request.reference))
         their_number = reference_number(funding_request.reference)
         if theirs is None or their_number is None:
             continue
@@ -573,7 +573,7 @@ def suggest_fr_line(funding_request, line, fields):
     if line is None:
         return None
     reference = funding_request.reference
-    if normalise_term(fields.line_hint) == normalise_term(line.name):
+    if normalize_term(fields.line_hint) == normalize_term(line.name):
         reason = 'Memo quotes %s and names its %s line' % (reference, line.name)
     elif len(chargeable_lines(funding_request)) == 1:
         # Say so; otherwise the caption claims the memo named a line it
@@ -678,7 +678,7 @@ def _names_of(line):
         names.append(line.lnl_spend_category.name)
     if line.category_id:
         names.append(line.category.name)
-    return [normalise_term(name) for name in names if normalise_term(name)]
+    return [normalize_term(name) for name in names if normalize_term(name)]
 
 
 def hint_fits_line(line, hint):
@@ -690,7 +690,7 @@ def hint_fits_line(line, hint):
     so any of the line's names counts, whole or one inside the other, and so
     does a word in common.
     """
-    wanted = normalise_term(hint)
+    wanted = normalize_term(hint)
     if not wanted:
         return True
     for name in _names_of(line):
@@ -714,9 +714,9 @@ def match_budget_line(budget, fields):
     lines = chargeable_lines(budget)
     if not lines:
         return None
-    wanted = normalise_term(fields.line_hint)
+    wanted = normalize_term(fields.line_hint)
     if wanted:
-        named = [line for line in lines if normalise_term(line.name) == wanted]
+        named = [line for line in lines if normalize_term(line.name) == wanted]
         if len(named) == 1:
             return named[0]
         grouped = [line for line in lines if wanted in _names_of(line)[1:]]
@@ -980,10 +980,10 @@ def unknown_request(fields):
     """
     from finance.models import SGA_REFERENCE
 
-    match = SGA_REFERENCE.match(normalise_sga_reference(fields.reference))
+    match = SGA_REFERENCE.match(normalize_sga_reference(fields.reference))
     if match is None:
         return None
-    return {'reference': normalise_sga_reference(fields.reference),
+    return {'reference': normalize_sga_reference(fields.reference),
             'name': fields.description,
             'fiscal_year': 2000 + int(match.group(2))}
 
@@ -1023,7 +1023,7 @@ def suggest_revenue_source(txn, fields=None, fund=None, sga_transfer=False):
     if len(sources) != 1:
         return None
     source = sources[0]
-    # A reimbursement is recognised by SGA's journal entry, never by the fund
+    # A reimbursement is recognized by SGA's journal entry, never by the fund
     # alone: a supplier's credit on a funding-request purchase is tracked to
     # the same fund, and it is a refund.
     if source.repays_funding_requests:
@@ -1467,7 +1467,7 @@ def isd_number_of(txn):
     """ The ISD number a bank line's Operational Transaction names, or ``''``. """
     if (txn.document_type or '').strip().lower() != ISD_DOCUMENT_TYPE:
         return ''
-    number = normalise_isd_number((txn.operational_transaction or '').split(':', 1)[-1])
+    number = normalize_isd_number((txn.operational_transaction or '').split(':', 1)[-1])
     return number if ISD_NUMBER_FORMAT.match(number) else ''
 
 
@@ -2274,7 +2274,7 @@ def encumbrance_match_score(entry, txn):
     failed to cover it and something else will have to; a reservation larger
     than the charge is the ordinary shape of the whole feature (one
     encumbrance written for a job that Workday delivers as ten invoice lines)
-    and penalising it by the difference would bury a $1,000 reservation under
+    and penalizing it by the difference would bury a $1,000 reservation under
     every $80 stray on an $80 line, which is exactly the case a Treasurer opens
     this picker to find.
 
@@ -2317,7 +2317,7 @@ def suggest_encumbrance_matches(txn, limit=8):
     Pending encumbrances that this bank line might be the arrival of.
 
     An encumbrance is money reserved before the purchase reaches Workday, so
-    the line that eventually settles it has to be recognised by resemblance:
+    the line that eventually settles it has to be recognized by resemblance:
     there is no shared identifier, and there cannot be one; the encumbrance
     was written before Workday had ever heard of the charge.
 

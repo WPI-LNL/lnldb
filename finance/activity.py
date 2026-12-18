@@ -336,7 +336,7 @@ def load_work(first=None, last=None, today=None):
     """
     Every approved show that ran between ``first`` and ``last`` (and no later
     than today, since a show still to come is a booking, not work done)
-    priced. Either end may be ``None`` for no limit. Cancelled and test events
+    priced. Either end may be ``None`` for no limit. Canceled and test events
     are left out.
     """
     from events.models import Event, Event2019

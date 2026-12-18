@@ -1,8 +1,8 @@
-/* Site-wide behaviour shared by every page: colour mode, tabs kept across reloads, tooltips. */
+/* Site-wide behavior shared by every page: color mode, tabs kept across reloads, tooltips. */
 (function () {
     'use strict';
 
-    /* ---- Colour mode ----------------------------------------------------
+    /* ---- Color mode ----------------------------------------------------
        The choice is 'light', 'dark' or 'auto' (follow the device), kept in
        localStorage. The <head> sets data-bs-theme before paint; this keeps the
        switch in the navbar in step and follows the device while on 'auto'. */
@@ -51,7 +51,7 @@
 
     /* ---- Charts ------------------------------------------------------------
        Chart.js draws on a canvas, so it can't follow CSS: give it the mode's
-       text and grid colours, and redraw every chart when the mode changes.
+       text and grid colors, and redraw every chart when the mode changes.
        base.html calls lnlThemeCharts() once Chart.js has loaded. */
     function cssVar(name) {
         return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -80,7 +80,7 @@
     document.addEventListener('lnl:theme', function () { window.lnlThemeCharts(); });
 
     /* ---- Printing ------------------------------------------------------------
-       Pages print in their colours (local_styles.css), so a page open in dark mode
+       Pages print in their colors (local_styles.css), so a page open in dark mode
        is switched to light for the print and back afterwards: paper is white.
        Charts are redrawn at once, as the print is taken before an animation runs. */
     var printedDark = false;
@@ -177,7 +177,7 @@
 
         function open(show) {
             // The list hangs from the always-dark top bar but belongs to the page:
-            // draw it in the page's colour mode.
+            // draw it in the page's color mode.
             list.setAttribute('data-bs-theme', document.documentElement.getAttribute('data-bs-theme') || 'light');
             list.hidden = !show;
             input.setAttribute('aria-expanded', show ? 'true' : 'false');
@@ -714,7 +714,7 @@
         document.body.appendChild(box);
         box.addEventListener('shown.bs.modal', function () { box.querySelector('[data-bs-dismiss]').focus(); });
         box.addEventListener('hidden.bs.modal', function () {
-            if (pending) { pending.source.focus(); }  // cancelled: back where they were
+            if (pending) { pending.source.focus(); }  // canceled: back where they were
             pending = null;
         });
         box.querySelector('.lnl-confirm-go').addEventListener('click', function () {

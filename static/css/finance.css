@@ -1,12 +1,12 @@
 /* ---------------------------------------------------------------------------
    LNL Financial Subledger
-   Layered on top of Bootstrap 5 and lnl-theme.css. Optimised for data density: the Treasurer
+   Layered on top of Bootstrap 5 and lnl-theme.css. Optimized for data density: the Treasurer
    is scanning dozens of rows at a time, so type is small, rows are tight, and
-   colour is reserved for things that need a decision.
+   color is reserved for things that need a decision.
    --------------------------------------------------------------------------- */
 
-/* Colours and type sizes are the site's tokens (--lnl-* at the top of lnl-theme.css), and so are panels
-   (card), stat tiles, tables, tags and the grey dash. What is here is what only finance has. */
+/* Colors and type sizes are the site's tokens (--lnl-* at the top of lnl-theme.css), and so are panels
+   (card), stat tiles, tables, tags and the gray dash. What is here is what only finance has. */
 :root, [data-bs-theme] { --fin-bar-height: 14px; }   /* every bar, tall enough for the 11px words on an overspent one */
 
 /* Drawn in small capitals, like a column name: */
@@ -90,7 +90,7 @@
 
 .fin-balance-intro { margin: 0 0 4px; font-size: var(--lnl-fs-body); color: var(--lnl-text-soft); }
 
-/* A figure not known yet, set apart from $0 (nothing) and the grey dash (does not apply). */
+/* A figure not known yet, set apart from $0 (nothing) and the gray dash (does not apply). */
 .fin-unknown { font-weight: 600; cursor: help; }
 
 .fin-howto { margin-top: 6px; font-size: var(--lnl-fs-body); }
@@ -185,7 +185,7 @@
 }
 
 /* ---- Burndown bars -------------------------------------------------------- */
-/* The colours of the dashboard's Money in vs money out chart: spent is money out,
+/* The colors of the dashboard's Money in vs money out chart: spent is money out,
    and what is left is green. Overspent is the darker red, which sets it apart
    from plain spending and lets the words on it clear 4.5:1. */
 .fin-burndown {
@@ -344,7 +344,7 @@
 .fin-cell-group:last-child { margin-bottom: 0; }
 
 /* The request SGA took money back for, folded under the line picker: rare,
-   and unlabelled it read as a second copy of the line picker. */
+   and unlabeled it read as a second copy of the line picker. */
 .fin-sga-return > summary { cursor: pointer; font-size: var(--lnl-fs-label); color: var(--lnl-muted); white-space: nowrap; }
 .fin-sga-return[open] > summary { margin-bottom: 4px; }
 
@@ -380,7 +380,7 @@
 .fin-bulk-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .fin-bulk-count { font-weight: 600; margin-right: 4px; }
 /* The queue's bar carries several pickers rather than one (fund, request,
-   FR line, category, project) so each says which it is: a row of unlabelled
+   FR line, category, project) so each says which it is: a row of unlabeled
    dropdowns is a guessing game. */
 .fin-bulk-label { font-weight: 400; font-size: var(--lnl-fs-caption); margin: 0 -4px 0 4px; opacity: 0.85; }
 
@@ -397,7 +397,7 @@
     padding-left: 12px;
 }
 .fin-bulk-bar .form-control, .fin-bulk-bar .form-select { display: inline-block; width: auto; }
-/* The bar's own words colour, which reads on it in both modes (a border colour went dark-on-dark in dark mode). */
+/* The bar's own words color, which reads on it in both modes (a border color went dark-on-dark in dark mode). */
 .fin-bulk-bar .btn-link { color: var(--lnl-on-inverse); }
 
 /* The funding request and line pickers and their "other year" tick box, which
@@ -423,8 +423,8 @@
 .fin-bulk-check input { margin: 0; }
 
 /* The bar is dark and sets color on itself, and a form control that inherits
-   that colour keeps its own light background, which is white text on a white
-   dropdown. Every control in here states both colours rather than inheriting
+   that color keeps its own light background, which is white text on a white
+   dropdown. Every control in here states both colors rather than inheriting
    half of them, so a widget that arrives without form-control is still
    readable. */
 .fin-bulk-bar select,
@@ -499,7 +499,7 @@ input.hidden-file-input { display: none; }
 }
 
 /* The bulk-reconcile checkbox. Fixed width whether or not a row has one, so
-   a revenue row (which has nothing to select) does not shift its neighbours'
+   a revenue row (which has nothing to select) does not shift its neighbors'
    amounts sideways and break the column below. */
 .fin-queue-select {
     flex: 0 0 16px;
@@ -750,7 +750,7 @@ input.hidden-file-input { display: none; }
 
 /* A box filled in from a stated default rather than from anything the export
    said. Same shape as the caption above (it is still not clickable) but
-   warm rather than grey, because this is the one autofilled answer nobody
+   warm rather than gray, because this is the one autofilled answer nobody
    asserted, so the one worth a second look. */
 .fin-note-default {
     background: var(--lnl-warn-bg);
@@ -1049,7 +1049,7 @@ input.hidden-file-input { display: none; }
 /* ---- SGA Funding: requests and budgets ------------------------------------ */
 
 /* Approved: a blank is SGA not having decided, $0 is SGA saying no. The two
-   labels are told apart by colour as well as by word. */
+   labels are told apart by color as well as by word. */
 .fin-approval {
     display: inline-block;
     font-size: var(--lnl-fs-label);

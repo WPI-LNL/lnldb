@@ -360,7 +360,7 @@ class EventFinancialsTests(TestCase):
         cost(self.event, '-2200.00', 'C1')
         self.assertNotIn('rental_under_billed', event_financials(self.event)['flag_keys'])
 
-    def test_no_itemised_rentals_means_no_rental_flag(self):
+    def test_no_itemized_rentals_means_no_rental_flag(self):
         """ Nothing billed for the hire to fall short of; the margin tells that story. """
         cost(self.event, '-2500.00', 'C1')
         self.assertNotIn('rental_under_billed', event_financials(self.event)['flag_keys'])

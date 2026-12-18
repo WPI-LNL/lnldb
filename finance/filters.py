@@ -24,7 +24,7 @@ class FilterState(object):
     """ The resolved state of the global filter bar for one request. """
 
     def __init__(self, fiscal_year, partition):
-        """ Normalise a partition we do not recognise down to "all". """
+        """ Normalize a partition we do not recognize down to "all". """
         self.fiscal_year = fiscal_year
         self.partition = partition if partition in VALID_PARTITIONS else PARTITION_ALL
 

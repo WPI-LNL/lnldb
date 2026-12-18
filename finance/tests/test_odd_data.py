@@ -29,7 +29,7 @@ from finance.tests.test_balances import account
 from finance.tests.test_billing import blank_page, multibill as priced_multibill, priced_event
 from finance.tests.test_billing_page import bill, days_ago, multibill, show
 from finance.tests.test_bill_payments import payment
-from finance.tests.test_budgets import DAY, YEAR, YY, make_budget, workday
+from finance.tests.test_budgets import day, year, yy, make_budget, workday
 from finance.tests.test_views import FinanceViewTestCase
 from finance.tests.util import category, fund, revenue_source
 
@@ -38,7 +38,7 @@ TOMORROW = timezone.localdate() + datetime.timedelta(days=1)
 
 def entry(memo, amount, **values):
     """ An entry on a fresh Workday line, written as an override leaves it: no clean(). """
-    values.setdefault('effective_date', DAY)
+    values.setdefault('effective_date', day())
     values.setdefault('fund_source', fund('legacy'))
     if Decimal(amount) < 0:
         values.setdefault('lnl_spend_category', category('consumables'))
@@ -57,16 +57,16 @@ class OddWorld(object):
 
     def make_odd_world(self):
         # -- SGA Funding --------------------------------------------------
-        self.unnumbered = FundingRequest.objects.create(name='A24 Films', reference='?.%s.X' % YY,
-                                                        fiscal_year=YEAR)
-        self.another = FundingRequest.objects.create(name='Also unnumbered', reference='F.%s.X' % YY,
-                                                     fiscal_year=YEAR, is_projection=True)
-        self.odd_number = FundingRequest.objects.create(name='Film fest', reference='FILM-FR', fiscal_year=YEAR)
-        self.wrong_year = FundingRequest.objects.create(name='Old number', reference='F.%02d.3' % ((YEAR - 3) % 100),
-                                                        fiscal_year=YEAR)
-        self.last_year = FundingRequest.objects.create(name='Last year', reference='F.%02d.9' % ((YEAR - 1) % 100),
-                                                       fiscal_year=YEAR - 1)
-        self.over = FRLineItem.objects.create(funding_request=self.unnumbered, name='Licence',
+        self.unnumbered = FundingRequest.objects.create(name='A24 Films', reference='?.%s.X' % yy(),
+                                                        fiscal_year=year())
+        self.another = FundingRequest.objects.create(name='Also unnumbered', reference='F.%s.X' % yy(),
+                                                     fiscal_year=year(), is_projection=True)
+        self.odd_number = FundingRequest.objects.create(name='Film fest', reference='FILM-FR', fiscal_year=year())
+        self.wrong_year = FundingRequest.objects.create(name='Old number', reference='F.%02d.3' % ((year() - 3) % 100),
+                                                        fiscal_year=year())
+        self.last_year = FundingRequest.objects.create(name='Last year', reference='F.%02d.9' % ((year() - 1) % 100),
+                                                       fiscal_year=year() - 1)
+        self.over = FRLineItem.objects.create(funding_request=self.unnumbered, name='License',
                                               amount_awarded=Decimal('10.00'))
         self.pending = FRLineItem.objects.create(funding_request=self.unnumbered, name='Pending with money')
         self.denied = FRLineItem.objects.create(funding_request=self.another, name='Denied',
@@ -83,7 +83,7 @@ class OddWorld(object):
 
         # -- Entries --------------------------------------------------------
         self.entries = [
-            entry('Licence', '-50.00', fund_source=fund('sga_fr'), fr_line_target=self.over),
+            entry('License', '-50.00', fund_source=fund('sga_fr'), fr_line_target=self.over),
             entry('Clamps', '-30.00', fund_source=fund('sga_fr'), fr_line_target=self.pending),
             entry('Denied thing', '-20.00', fund_source=fund('sga_fr'), fr_line_target=self.denied),
             entry('No line', '-15.00', fund_source=fund('sga_fr')),
@@ -98,7 +98,7 @@ class OddWorld(object):
         ]
         header = Encumbrance.objects.create(description='Odd encumbrance')
         self.open_line = ParsedTransaction.objects.create(
-            encumbrance=header, amount=Decimal('-25.00'), status=TransactionStatus.PENDING, effective_date=DAY,
+            encumbrance=header, amount=Decimal('-25.00'), status=TransactionStatus.PENDING, effective_date=day(),
             fund_source=fund('sga_fr'), lnl_spend_category=category('consumables'), fr_line_target=self.pending)
         self.header = header
         self.unsettled = workday('Still in the queue', '-9.99')
@@ -124,11 +124,11 @@ class OddWorld(object):
         MultiBillingCharge.objects.create(multibilling=self.below_zero, kind=MultiBillingCharge.RENTAL,
                                           description='Haze returned', quantity=1, unit_price=Decimal('-20.00'))
         self.below_zero.recalculate()
-        self.isd_payment = payment('26110001-ISD', '550.00', DAY, memo='Lens and Lights services for Gala')
+        self.isd_payment = payment('26110001-ISD', '550.00', day(), memo='Lens and Lights services for Gala')
 
         # -- Balances ---------------------------------------------------------
         self.transfer = FundTransfer.objects.create(
-            account=account('226-AG'), date=DAY, amount=Decimal('5.00'), from_fund=fund('sga_mandatory'),
+            account=account('226-AG'), date=day(), amount=Decimal('5.00'), from_fund=fund('sga_mandatory'),
             to_fund=fund('legacy'), description='Odd transfer')
 
         # -- Overrides on the records, and ones whose record has gone ------------
@@ -162,13 +162,13 @@ class OddDataPagesTests(OddWorld, FinanceViewTestCase):
         return response
 
     def test_the_ledger_queue_and_balance_pages(self):
-        fy = '?fy=%s' % YEAR
+        fy = '?fy=%s' % year()
         for name in ('dashboard', 'ledger', 'queue', 'balances', 'events', 'projects',
                      'encumbrance-new', 'transfer-new', 'checkpoint-new', 'opening-balances'):
             self.opens(reverse('finance:' + name))
             self.opens(reverse('finance:' + name) + fy)
-        self.opens(reverse('finance:balances') + '?fy=%s' % (YEAR - 1))
-        self.opens(reverse('finance:close-year', args=[YEAR - 1]))
+        self.opens(reverse('finance:balances') + '?fy=%s' % (year() - 1))
+        self.opens(reverse('finance:close-year', args=[year() - 1]))
         for txn in WorkdayTransaction.objects.all():
             self.opens(reverse('finance:txn-detail', args=[txn.pk]))
             self.opens(reverse('finance:txn-remove', args=[txn.pk]))
@@ -181,7 +181,7 @@ class OddDataPagesTests(OddWorld, FinanceViewTestCase):
 
     def test_the_sga_funding_pages(self):
         self.opens(reverse('finance:fr-list'))
-        self.opens(reverse('finance:fr-list') + '?fy=%s' % YEAR)
+        self.opens(reverse('finance:fr-list') + '?fy=%s' % year())
         for request in FundingRequest.objects.all():
             for name in ('fr-detail', 'fr-edit', 'fr-move-side'):
                 self.opens(reverse('finance:' + name, args=[request.pk]))
@@ -212,7 +212,7 @@ class OddDataPagesTests(OddWorld, FinanceViewTestCase):
         self.opens(reverse('finance:reports'))
         for slug in REPORTS:
             url = reverse('finance:report', args=[slug])
-            for query in ('', '?fy=%s' % YEAR, '?format=csv', '?fy=%s&format=csv' % YEAR):
+            for query in ('', '?fy=%s' % year(), '?format=csv', '?fy=%s&format=csv' % year()):
                 self.opens(url + query, status=(200,))
         frrf = reverse('finance:report', args=['fr-report-form'])
         for request in FundingRequest.objects.exclude(kind='budget'):

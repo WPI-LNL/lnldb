@@ -4,20 +4,20 @@ Written 2026-12-08 on branch `bootstrap-update`. Status: **done**, committed as 
 
 ## Progress (2026-12-09): finished
 
-The user answered "go with your suggestions for all of your questions" (D3, D4, D6, D7, D10, D11, D12, D13 confirmed; public pages stay a straight port; colour mode remembered per browser only). Built on top of the 12-08 work:
+The user answered "go with your suggestions for all of your questions" (D3, D4, D6, D7, D10, D11, D12, D13 confirmed; public pages stay a straight port; color mode remembered per browser only). Built on top of the 12-08 work:
 
 - **Phase 6:** Semantic UI and `django-semanticui-forms` gone.
   - `base_centered.html` + `static/css/centered.css` replace `base_semanticui.html`; `form_centered.html` replaces `form_semanticui.html`; `onboarding.html`, `scope_request.html` rebuilt; `500.html` stands alone (only `bootstrap.min.css`, no context, tested).
   - Five forms rewritten from semanticui `Meta.layout` to crispy helpers: onboarding user info, contact info and SMS (`pages/forms.py`), ticket and RT token (`rt/forms.py`), `UserPreferencesForm` (accordion folds, `Switch`, checkbox lists instead of multi-selects).
-  - `lnl_button_class` filter maps the stored Semantic colour names (yellow, green...) to Bootstrap buttons.
+  - `lnl_button_class` filter maps the stored Semantic color names (yellow, green...) to Bootstrap buttons.
   - Migrations: `pages/0007_onboardingscreen_bootstrap_icons` (stored Font Awesome icons → Bootstrap Icons) and `pages/0008_page_bootstrap5` (CMS page bodies: jumbotron, FA icons, text-left/right, custom-control, btn-large). Both tested both ways on a copy; 0008's round trip is exact. **The user applies them.**
 - **Phase 7:**
   - Deleted: old Bootstrap/jQuery/jQuery UI/picker/flexMenu/less files and zips, glyphicon fonts, datepicker locales, jQuery UI 1.10 images, the Semantic UI static files, `base_pages.html`, the `eventform/` and `projectionwizard/` wizards, `wizard_finished.html`, `form_crispy_bulk_projection_entries.html`, `js_extras_select.tmpl`, the three `js_date*pick*` stubs and their 25 includes, `recruitment.html` with its view/URL/test comments, and four more dead templates found on the way: `status_page.html`, `form_master.html`, `form_master_cbv.html`, `my.html` (all unrendered and loading template libraries that no longer exist).
   - jQuery Migrate removed after a full capture logged zero `JQMIGRATE` warnings.
   - Docs: `docs/develop/front-end.rst` (new), `docs/help/accounts/dark-mode.rst` (new), finance reference's page-layout section updated (classes, icon names, dark tokens).
   - Finance sample screenshots regenerated (28, light mode pinned in `demo_mw.py`).
-  - Guard test `data/tests/test_front_end.py`: 10 tests (templates, Python strings, table-row colours, data attributes, CDNs, base templates, Semantic layouts, stray CSS comments, 500 page).
-- **Visual review of every page** (216 pairs at 1400px, a set at 390px) found and fixed: `hide` (PDF Select was always showing), `hidden-print` (46, now `d-print-none`), table row colours (35, now `table-*`), breadcrumbs, the Older/Newer pager (`lnl-pager`), horizontal-form labels, faint checkboxes, `.row` stretching children (MDM device list, pay page), `col-3 form-inline` in projection forms, a broken comment in `lnl-theme.css` that dropped the card-title rule, a stray BS4 badge, solid-vs-outline icons on public pages.
+  - Guard test `data/tests/test_front_end.py`: 10 tests (templates, Python strings, table-row colors, data attributes, CDNs, base templates, Semantic layouts, stray CSS comments, 500 page).
+- **Visual review of every page** (216 pairs at 1400px, a set at 390px) found and fixed: `hide` (PDF Select was always showing), `hidden-print` (46, now `d-print-none`), table row colors (35, now `table-*`), breadcrumbs, the Older/Newer pager (`lnl-pager`), horizontal-form labels, faint checkboxes, `.row` stretching children (MDM device list, pay page), `col-3 form-inline` in projection forms, a broken comment in `lnl-theme.css` that dropped the card-title rule, a stray BS4 badge, solid-vs-outline icons on public pages.
 - **Not done, by design:** rebase onto master and open the PR once finance has merged (D13).
 
 ## Progress (2026-12-08)
@@ -47,7 +47,7 @@ The user said "proceed with the plan", added **dark mode**, and asked for as muc
   - Dark `--fin-*` tokens and `--fin-surface` in `finance.css`.
   - Third-party widgets: jQuery UI, EasyMDE, FullCalendar.
   - Charts follow the mode (`lnlThemeCharts`, `charts.js`).
-  - Inline colours replaced with Bootstrap variables.
+  - Inline colors replaced with Bootstrap variables.
 - **Phase 7, part:** `data/tests/test_front_end.py`, a guard that scans for Bootstrap 3/4 classes, old `data-` attributes and CDN copies.
 - **Tests:** full suite 2,526 tests, only the 9 known machine-specific failures.
 - **Not done yet:**
@@ -65,7 +65,7 @@ Bugs found along the way:
 
 This is the plan for the first job: get every page of lnldb onto one current front-end stack. The second job, cleaning up the UI and UX, comes after it and is out of scope here, apart from a list of things noticed along the way (at the end).
 
-The rule for this job is **a straight port**. Every page should do exactly what it does today and keep its layout. It will look somewhat different, because Bootstrap 5's defaults differ (corners, colours, focus rings, spacing), and that's accepted. What is *not* accepted: anything that stops working, moves to a different place, or becomes hard to read. Redesigning waits for the cleanup, once there is a single modern base to design on.
+The rule for this job is **a straight port**. Every page should do exactly what it does today and keep its layout. It will look somewhat different, because Bootstrap 5's defaults differ (corners, colors, focus rings, spacing), and that's accepted. What is *not* accepted: anything that stops working, moves to a different place, or becomes hard to read. Redesigning waits for the cleanup, once there is a single modern base to design on.
 
 ---
 
@@ -81,7 +81,7 @@ The ones marked **(confirm)** are my recommendation and need your yes or no. The
 | D4 | Where libraries come from | **Self-host everything** under `static/vendor/<lib>-<version>/`. Drop the `AIRPLANE_MODE` CDN branch for these files. **(confirm)** | `AIRPLANE_MODE = True` is hard-coded in settings, so production *already* serves the local copies and the CDN branch is dead code. One code path, works offline, nothing to keep in step. |
 | D5 | Build step | **None.** Use the compiled `bootstrap.min.css`, plus a small `static/css/lnl-theme.css` that adjusts Bootstrap's CSS variables. | The server has no Node or Sass pipeline. Bootstrap 5.3 exposes enough through CSS variables for this job. |
 | D6 | Text density during the port | **Keep Bootstrap 3's 14px base** (`--bs-body-font-size: .875rem`, and BS3's line height) in `lnl-theme.css`. **(confirm)** | Bootstrap 5 defaults to 16px, which would reflow every table and form in the app. Finance's type scale (13px body, etc.) was tuned against 14px. The cleanup can change it on purpose. |
-| D7 | `btn-default` (174 uses) | **`btn-outline-secondary`**. **(confirm)** | It's the closest Bootstrap 5 match at rest: white with a grey border, which is what finance's standard calls the "default white" button. Hover differs (solid grey). The alternative, `btn-light`, loses the border. |
+| D7 | `btn-default` (174 uses) | **`btn-outline-secondary`**. **(confirm)** | It's the closest Bootstrap 5 match at rest: white with a gray border, which is what finance's standard calls the "default white" button. Hover differs (solid gray). The alternative, `btn-light`, loses the border. |
 | D8 | Date and time pickers | **Native browser inputs** (`type="date"`, `type="time"`). The three Bootstrap 3 picker plugins go. | Finance already uses native date inputs (9 forms). The plugins are Bootstrap-3-era, and jQuery UI also defines `$.fn.datepicker`, which clashes. Native inputs submit ISO values that Django already parses. |
 | D9 | jQuery | **Keep it, upgraded to 3.7.1.** jQuery Migrate runs during the port and is removed at the end. jQuery UI goes to 1.14. | The app's own JavaScript (about 1,850 lines in `static/js`, plus inline scripts) is jQuery code, and ajax-select needs jQuery UI's autocomplete. Bootstrap 5 still offers its jQuery interface (`$(...).modal('show')`) when jQuery is on the page, so those calls keep working. |
 | D10 | Navbar overflow plugin (flexMenu) | **Remove it.** The navbar collapses to the hamburger menu below 1200px (`navbar-expand-xl`). **(confirm)** | flexMenu writes Bootstrap 3 menu markup and already fails on every finance page ("flexMenu is not a function"). The admin nav has 7 dropdowns, which fit at 1200px and up. How the nav should work is a question for the cleanup. |
@@ -171,10 +171,10 @@ By area:
 - **`base.html` inline script:** datepicker and timepicker init, flexMenu, and tab persistence via `a[data-toggle="tab"]` with `.tab('show')`.
 - **`queue.js`:** `has-error`, `help-block`, `btn-default` toggling, and building a `glyphicon-alert` span. These are the Save-anyway check's error states.
 - **`row_remove.js`:** builds `glyphicon-repeat` (Undo).
-- **`eventform/*.html`, `mycrispy.html`, `form_crispy_bulk_projection_entries.html`:** turn crispy's `.radio-inline` markup into Bootstrap 3 `data-toggle="buttons"` groups with `.button('toggle')`/`.button('reset')`. Bootstrap 5 dropped `reset` and the button-group behaviour, and crispy-bootstrap5 doesn't output `.radio-inline`. This is the client-facing workorder wizard, so it gets its own careful step.
+- **`eventform/*.html`, `mycrispy.html`, `form_crispy_bulk_projection_entries.html`:** turn crispy's `.radio-inline` markup into Bootstrap 3 `data-toggle="buttons"` groups with `.button('toggle')`/`.button('reset')`. Bootstrap 5 dropped `reset` and the button-group behavior, and crispy-bootstrap5 doesn't output `.radio-inline`. This is the client-facing workorder wizard, so it gets its own careful step.
 - **`events_cal.html`, `events_public.html`:** `.modal("show")`. Still works through Bootstrap 5's jQuery interface; verify.
 - **`refresh-event-pricelist.js`:** `.error(` was removed in jQuery 3 (`.fail(` replaces it).
-- **Tooltips and popovers:** 3 files. Bootstrap 5 needs explicit initialisation.
+- **Tooltips and popovers:** 3 files. Bootstrap 5 needs explicit initialization.
 
 ### Icons held in code and data
 
@@ -195,7 +195,7 @@ By area:
 
 - `finance/tests/test_checks.py` (`has-error`)
 - `test_templatetags.py` and others asserting badge or label classes
-- `test_ui_rules.py`, which already enforces finance's rules (row X, headers, colours) and gets updated for the new classes
+- `test_ui_rules.py`, which already enforces finance's rules (row X, headers, colors) and gets updated for the new classes
 
 The suite will show the rest.
 
@@ -203,12 +203,12 @@ The suite will show the rest.
 
 ## 3. The Semantic UI pages: convert them (recommendation)
 
-**What's there:** 4 templates (about 150 lines), 2 radio widget templates and 7 views. They are the 500 page, the support ticket form, RT account linking, notification preferences, the new-member welcome, onboarding screens, the onboarding wizard, and the Spotify QR screen. They share a dark, full-screen, centred look (`inverted`).
+**What's there:** 4 templates (about 150 lines), 2 radio widget templates and 7 views. They are the 500 page, the support ticket form, RT account linking, notification preferences, the new-member welcome, onboarding screens, the onboarding wizard, and the Spotify QR screen. They share a dark, full-screen, centered look (`inverted`).
 
 **Why convert:**
 1. **Semantic UI is abandoned.** Its last release was 2.4 in 2018; work continues only in the Fomantic UI fork. `django-semanticui-forms` hasn't been updated in years either. Keeping them means two unmaintained dependencies for eight screens.
-2. **Two design systems mean doing the cleanup twice.** Every rule the UI cleanup settles (type, buttons, colour) would have to be re-expressed in Semantic UI's vocabulary for these screens, or they stay the odd ones out.
-3. **The conversion is small.** These are simple centred forms. Bootstrap 5.3's `data-bs-theme="dark"` plus a few utilities reproduce the dark full-screen look without custom CSS, and the forms render through crispy like the rest of the app.
+2. **Two design systems mean doing the cleanup twice.** Every rule the UI cleanup settles (type, buttons, color) would have to be re-expressed in Semantic UI's vocabulary for these screens, or they stay the odd ones out.
+3. **The conversion is small.** These are simple centered forms. Bootstrap 5.3's `data-bs-theme="dark"` plus a few utilities reproduce the dark full-screen look without custom CSS, and the forms render through crispy like the rest of the app.
 4. **The 500 page should depend on as little as possible.** Today it pulls Semantic UI and its own jQuery from CDNs while the site is already failing. Django renders `500.html` without the usual context: `inverted` is never set there, and no context processor runs. The plan makes it a small standalone page that uses only the local Bootstrap file and works even if everything else is broken.
 
 **What keeping them would cost:** nothing now. Eight screens that look like a different product, one more design system and two more dependencies for the cleanup to work around, and a 500 page that relies on third-party CDNs.
@@ -337,7 +337,7 @@ Rough size: S = an hour or two of work, M = half a day, L = a day or more.
 
 **Goal:** the members' app runs on Bootstrap 5.3.9 with working navigation, forms rendered by crispy-bootstrap5, and native date pickers. Page bodies will still look broken.
 
-1. **Vendor files** in `static/vendor/`, each with its licence file:
+1. **Vendor files** in `static/vendor/`, each with its license file:
    - `bootstrap-5.3.9/` (`bootstrap.min.css`, `bootstrap.bundle.min.js` with Popper, and the source maps)
    - `bootstrap-icons-1.x/` (CSS and font; latest 1.x at the time)
    - `jquery-3.7.1/`
@@ -347,7 +347,7 @@ Rough size: S = an hour or two of work, M = half a day, L = a day or more.
 3. **`static/css/lnl-theme.css`:** 14px base and Bootstrap 3 line height (D6), and nothing else for now. Order: Bootstrap → lnl-theme → `local_styles.css` → page CSS (`finance.css`).
 4. **`base.html` head**, rewritten as one path:
    - Remove: the `AIRPLANE_MODE` branch, `bootstrap-theme.css`, the html5shim, the date and time picker files and their init, and flexMenu.
-   - Tab persistence: rewritten for `data-bs-toggle`, with the same behaviour (hash stored, restored on load and on the back button).
+   - Tab persistence: rewritten for `data-bs-toggle`, with the same behavior (hash stored, restored on load and on the back button).
    - Message alerts become `alert-dismissible fade show` with `btn-close`.
    - Google Analytics: left untouched (see Out of scope).
 5. **Navbars**, `admin.nav.html` (271 lines) and `my.nav.html`, rebuilt as Bootstrap 5 navbars:
@@ -407,7 +407,7 @@ Rough size: S = an hour or two of work, M = half a day, L = a day or more.
 ### Phase 3: Structural changes by hand (L), in three parts, each reviewed with before/after screenshots of its pages
 
 The changes common to all three parts:
-- Panels to cards: check the structure, flush tables inside cards (`table mb-0`), and coloured headers.
+- Panels to cards: check the structure, flush tables inside cards (`table mb-0`), and colored headers.
 - Nav tabs and pills: `nav-item`/`nav-link active`, and `tab-pane fade show active`.
 - Dropdowns: `dropdown-item`.
 - Modals: header order and `btn-close`.
@@ -433,7 +433,7 @@ The changes common to all three parts:
 - Convert the templates and adjust `finance.css`.
 - Then re-apply the **finance UI standard** to the result:
   - button sizes by position (30px standard, 22px in table rows, card headers and alerts);
-  - colour by meaning (primary blue for the main action, outline/white for others, link for quiet ones, red link to remove, solid red only on final delete);
+  - color by meaning (primary blue for the main action, outline/white for others, link for quiet ones, red link to remove, solid red only on final delete);
   - the icon dictionary in Bootstrap Icons names;
   - the type scale;
   - `fin-tag` badges;
@@ -444,7 +444,7 @@ The changes common to all three parts:
 
 **Done when:** each part's pages match their baseline in layout and content, with the differences listed and accepted by you, and the suite passes apart from the 9 known machine-specific failures.
 
-### Phase 4: JavaScript and behaviour (M)
+### Phase 4: JavaScript and behavior (M)
 
 1. **`queue.js`:**
    - The Save-anyway check marks fields with `is-invalid` and `invalid-feedback` instead of `has-error`/`help-block`, matching what crispy-bootstrap5 renders.
@@ -452,7 +452,7 @@ The changes common to all three parts:
    - The icon becomes `bi-exclamation-triangle`.
 2. **`row_remove.js`:** the Undo icon changes.
 3. **`refresh-event-pricelist.js`:** `.error(` becomes `.fail(`. Check the other jQuery calls flagged by Migrate.
-4. **Tooltips and popovers:** a single initialiser in the vendor include, for any `[data-bs-toggle="tooltip"]` or `[data-bs-toggle="popover"]`.
+4. **Tooltips and popovers:** a single initializer in the vendor include, for any `[data-bs-toggle="tooltip"]` or `[data-bs-toggle="popover"]`.
 5. **Migrate warnings:** run the capture script with jQuery Migrate's warnings collected, and drive them to **zero** across all pages.
 6. **Click-through flows** with Playwright on the database copy (section 6), recorded so they can be re-run in Phase 7.
 
@@ -478,7 +478,7 @@ The changes common to all three parts:
 ### Phase 6: Semantic UI pages to Bootstrap 5 (S), if D3 is confirmed
 
 1. **`base_semanticui.html` goes.**
-   - `form_semanticui.html` becomes `form_centered.html`: the same centred card, dark when `inverted`, form through crispy.
+   - `form_semanticui.html` becomes `form_centered.html`: the same centered card, dark when `inverted`, form through crispy.
    - Views to repoint: support ticket and RT link (`rt/views.py`) and notification preferences (`accounts/views.py`).
 2. **`onboarding.html`** is rebuilt on `base.html`'s assets with the same blocks and context: title, subtitle, icon or QR, action, next and skip buttons, `btn_color`, and the wizard steps.
    - Views to check: `pages/views.py` (screens, welcome, wizard) and `spotify/views.py` (QR).

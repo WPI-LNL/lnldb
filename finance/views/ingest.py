@@ -234,7 +234,7 @@ def _report_import(request, result, dry_run=False):
 
     if result.unmapped_headers:
         messages.info(
-            request, "Unrecognised columns were stored as worktags: %s"
+            request, "Unrecognized columns were stored as worktags: %s"
             % ", ".join(h.replace('_', ' ').title() for h in result.unmapped_headers))
 
 
@@ -416,7 +416,7 @@ def upload(request):
         'suspects': result.suspects[:5],
         'suspect_count': len(result.suspects),
         'more_suspects': max(0, len(result.suspects) - 5),
-        # Enough of the file to recognise it as the right one, without
+        # Enough of the file to recognize it as the right one, without
         # reprinting a 253-line export on a confirmation screen.
         'preview_rows': [r.preview for r in result.created[:8]],
         'preview_more': max(0, result.created_count - 8),
@@ -439,7 +439,7 @@ def upload_confirm(request):
     if request.POST.get('cancel'):
         _clear_staged(request)
         _clear_staged_orders(request)
-        messages.info(request, "Import cancelled. Nothing was added.")
+        messages.info(request, "Import canceled. Nothing was added.")
         return HttpResponseRedirect(redirect_to)
 
     handle = read_staged(staged.get('token'))
@@ -991,7 +991,7 @@ def encumbrance_delete(request, pk):
 
 def _name_a_few(labels, limit=5):
     """
-    ``"A, B, C and 4 more"``: enough to recognise, not enough to scroll.
+    ``"A, B, C and 4 more"``: enough to recognize, not enough to scroll.
 
     A bulk action's report has to name the rows it did not finish, or the
     Treasurer has to go and find them; naming forty of them in a banner means
@@ -1540,7 +1540,7 @@ def unreconcile(request, pk):
     """
     Put a bank line back in the queue: delete its allocations, settled or not.
 
-    Reconciling is a judgement call made twenty-five times in a sitting, and
+    Reconciling is a judgment call made twenty-five times in a sitting, and
     the moment you notice you filed one wrong is the moment right after you
     filed it. Without this the way back is to leave the queue, find the line
     in the ledger, open each slice and delete it one at a time through a

@@ -75,7 +75,7 @@ def money(value, show_sign=False):
     yet) is ``?``. Plain text, so it is safe inside an attribute or an email.
 
     A figure that does not apply to its row is not a value at all, so the
-    template writes the grey dash for it (``.lnl-na``).
+    template writes the gray dash for it (``.lnl-na``).
     """
     if value is None or value == '':
         return '?'
@@ -228,7 +228,7 @@ def requested(item):
 @register.simple_tag
 def burndown_bar(spent, awarded):
     """
-    Spent and left, in the colours of the dashboard's money out and money in,
+    Spent and left, in the colors of the dashboard's money out and money in,
     with an overspend rendered as a full darker red bar plus an explicit overage
     figure: a bar that silently clamps at 100% would hide the one case the
     Treasurer most needs to see. Nothing approved and nothing spent, as on a
@@ -326,9 +326,9 @@ BADGE_INFO = 'lnl-tag lnl-tag-info'
 @register.filter
 def entry_badge(entry):
     """
-    Coloured label for revenue / expense / refund / encumbrance.
+    Colored label for revenue / expense / refund / encumbrance.
 
-    Encumbrances get their own colour as well as their own word: money only
+    Encumbrances get their own color as well as their own word: money only
     reserved should not sit in a column of settled spending looking exactly
     like it.
     """
@@ -337,7 +337,7 @@ def entry_badge(entry):
                        mapping.get(entry.entry_type, BADGE_PLAIN), entry.get_entry_type_display())
 
 
-#: The site's grey dash for a blank, under the same name, so a finance template need not load both libraries.
+#: The site's gray dash for a blank, under the same name, so a finance template need not load both libraries.
 register.filter('or_dash', or_dash)
 
 

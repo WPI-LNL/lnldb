@@ -17,7 +17,8 @@ from django.urls import reverse
 from reversion.models import Version
 
 from finance.models import (Encumbrance, FRLineItem, FundingRequest, ParsedTransaction,
-                            PurchaseOrder, PurchaseOrderLine, TransactionStatus, WorkdayTransaction)
+                            PurchaseOrder, PurchaseOrderLine, TransactionStatus, WorkdayTransaction,
+                            fiscal_year_for)
 from finance.purchase_orders import POLineIndex, give_back_to_encumbrance, suggest_po_refund_target
 from finance.suggestions import suggest_all
 from finance.tests.test_views import FinanceViewTestCase
@@ -141,7 +142,7 @@ class QueuePageTests(POQueueTestCase):
 
     def test_the_row_names_its_po_line_and_chooses_its_encumbrance(self):
         bill = self.journal_line('Supplier Invoice: 2-SINV', '-50.00')
-        page = self.client.get(reverse('finance:queue'))
+        page = self.client.get(reverse('finance:queue'), {'fy': fiscal_year_for(datetime.date(2026, 9, 20))})
         row = [row for row in page.context['rows'] if row['txn'] == bill][0]
         self.assertTrue(row['guarded'])
         first = row['encumbrances'][0]
@@ -157,7 +158,7 @@ class QueuePageTests(POQueueTestCase):
 
     def test_a_near_match_is_offered_first_and_not_chosen(self):
         bill = self.journal_line('Supplier Invoice: 9-SINV', '-50.00')
-        page = self.client.get(reverse('finance:queue'))
+        page = self.client.get(reverse('finance:queue'), {'fy': fiscal_year_for(datetime.date(2026, 9, 20))})
         row = [row for row in page.context['rows'] if row['txn'] == bill][0]
         self.assertFalse(row['guarded'])
         self.assertEqual(row['encumbrances'][0]['value'], 'po-%s' % self.po_line.pk)

@@ -28,7 +28,8 @@ from reversion.models import Version
 
 from finance.forms import EncumbranceForm
 from finance.models import (Encumbrance, FRLineItem, FundingRequest, ParsedTransaction,
-                            SpendCategory, SuggestionRule, TransactionStatus, WorkdayTransaction)
+                            SpendCategory, SuggestionRule, TransactionStatus, WorkdayTransaction,
+                            fiscal_year_for)
 from finance.suggestions import (encumbrance_match_label, encumbrance_match_options,
                                  suggest_all, suggest_encumbrance_matches)
 from finance.tests.test_views import CSV_HEADER, CSV_ROW, FinanceViewTestCase
@@ -130,7 +131,7 @@ class ImportReportingTests(FinanceViewTestCase):
         response = self.client.post(reverse('finance:upload-confirm'), {}, follow=True)
         self.assertNotContains(response, 'No spend category rule covers')
 
-    def test_an_unrecognised_column_is_kept_and_reported(self):
+    def test_an_unrecognized_column_is_kept_and_reported(self):
         """
         Dropping it would lose data; renaming it silently would hide that
         Workday changed the export. So it lands in worktags and says so.
@@ -217,7 +218,9 @@ class RevenueExportTests(FinanceViewTestCase):
         response = self._import()
         self.assertRedirects(response, reverse('finance:queue'), fetch_redirect_response=False)
         self.assertEqual(WorkdayTransaction.objects.unreconciled().count(), 2)
-        self.assertContains(self.client.get(reverse('finance:queue')), 'DB Studio Rental')
+        # The queue opens on this fiscal year, and the check is dated August 2026
+        queue = self.client.get(reverse('finance:queue'), {'fy': fiscal_year_for(datetime.date(2026, 8, 5))})
+        self.assertContains(queue, 'DB Studio Rental')
 
     def test_importing_it_twice_adds_nothing(self):
         self._import()
@@ -846,7 +849,7 @@ class QueueRefundTests(FinanceViewTestCase):
         response = self.client.get(reverse('finance:queue') + '?fy=2026')
         self.assertNotContains(response, 'txn%s-refund_of' % self.purchase_txn.pk)
 
-    def test_an_exact_mirror_is_recognised(self):
+    def test_an_exact_mirror_is_recognized(self):
         data = suggest_all(self.credit_txn)
         self.assertIsNotNone(data['refund_of'])
         self.assertEqual(data['refund_of'].value, self.purchase.pk)
@@ -1397,7 +1400,7 @@ class EncumbranceDrawdownTests(FinanceViewTestCase):
     will cost, and Workday delivers it as ten invoice lines weeks apart. The
     reservation is the row that persists: it keeps its primary key, its author
     and its history across every line it pays for and reads down towards zero,
-    so it is still recognisably the same thing in the picker on the tenth match
+    so it is still recognizably the same thing in the picker on the tenth match
     as it was on the first.
     """
 
@@ -1910,7 +1913,7 @@ class UndoingAMatchTests(FinanceViewTestCase):
         self.assertIn('$200.00 encumbered again on “Gaff tape order”', ' '.join(self.warnings(response)))
 
     # -- an open line, never matched ------------------------------------------
-    # A purchase that fell through is cancelled from its line's own page; it
+    # A purchase that fell through is canceled from its line's own page; it
     # never has to be matched to a Workday line to be got rid of.
 
     def test_the_only_open_line_takes_its_encumbrance_with_it(self):

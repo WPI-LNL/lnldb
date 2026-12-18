@@ -12,7 +12,7 @@
 {% block page %}
     <form method="post" class="lnl-form-page">
         {% csrf_token %}
-        {% if events %}<p>Copies {{ events|length }} event{{ events|length|pluralize }}: {% for each in events %}{{ each.event_name }}{% if not forloop.last %}, {% endif %}{% endfor %}. Cancelled ones stay behind.</p>{% endif %}
+        {% if events %}<p>Copies {{ events|length }} event{{ events|length|pluralize }}: {% for each in events %}{{ each.event_name }}{% if not forloop.last %}, {% endif %}{% endfor %}. Canceled ones stay behind.</p>{% endif %}
         {% crispy form %}
         <button type="submit" class="btn btn-primary">Duplicate</button>
         <a class="btn btn-outline-secondary" href="{% if group %}{{ group.get_absolute_url }}{% else %}{% url 'events:detail' event.pk %}{% endif %}">Cancel</a>

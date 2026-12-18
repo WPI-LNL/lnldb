@@ -142,7 +142,7 @@ class Command(BaseCommand):
 
     # -- sources ------------------------------------------------------------
     def _collect(self, options):
-        """ Normalised event dicts from whichever source was asked for. """
+        """ Normalized event dicts from whichever source was asked for. """
         if options['file']:
             return self._from_file(options['file'])
         return self._from_api(options)
@@ -256,7 +256,7 @@ class Command(BaseCommand):
 
     def _from_dumpdata(self, payload):
         """
-        Flatten a ``dumpdata`` export into the same normalised dicts.
+        Flatten a ``dumpdata`` export into the same normalized dicts.
 
         ``BaseEvent`` is a polymorphic model using multi-table inheritance, so a
         complete export is two rows per event: ``events.baseevent`` holds the

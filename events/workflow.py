@@ -51,7 +51,7 @@ def status_before(event):
         # Reopening a closed event isn't a review; look for the review itself.
         entries = entries.exclude(from_state__in=('', State.CLOSED))
     elif event.state in OFF:
-        # Nor is undoing the review of a cancelled event's costs calling it off.
+        # Nor is undoing the review of a canceled event's costs calling it off.
         entries = entries.exclude(from_state=State.REVIEWED)
     entry = entries.first()
     if entry is not None and entry.from_state:
@@ -62,7 +62,7 @@ def status_before(event):
 
 
 def reopen_choices(event):
-    """What a cancelled or declined event can be reopened to: the status it had, or any earlier one."""
+    """What a canceled or declined event can be reopened to: the status it had, or any earlier one."""
     before = status_before(event)
     return [state for state in reversed(PATH[:PATH.index(before) + 1])]
 
@@ -122,7 +122,7 @@ def warnings_for(event, to):
     if to == State.REVIEWED and event.state != State.CLOSED:
         found += [Caution(problem, True) for problem in pricing.problems(event)]
         if event.state == State.CANCELLED:
-            found.append(Caution("It was cancelled. Only what is still owed belongs on the bill: remove the rest "
+            found.append(Caution("It was canceled. Only what is still owed belongs on the bill: remove the rest "
                                  "first.", True))
         elif event.datetime_end > timezone.now():
             found.append(Caution("This event hasn't happened yet.", True))
@@ -161,7 +161,7 @@ def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, qui
     """Give ``event`` the status ``to`` and log it. ``user`` is None for a scheduled job. Saves the event, with any
     other change already made to it. Raises ``Refused`` if the event can't go there from where it is.
 
-    ``called_off_by`` is ``client`` or ``lnl``, for a cancelled event. ``keep_hidden`` confirms an event but leaves it
+    ``called_off_by`` is ``client`` or ``lnl``, for a canceled event. ``keep_hidden`` confirms an event but leaves it
     for officers only. ``cautions`` are the warnings the person went past. Whoever should hear about it is told
     (``events/notices.py``); the client never is. ``quiet`` tells nobody, for one person making many
     events at once."""

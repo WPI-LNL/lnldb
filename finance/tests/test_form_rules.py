@@ -197,7 +197,7 @@ class DirectionRuleTests(TestCase):
         self.assertNotIn('non_event_revenue_type', form.fields)
         self.assertIn('fund_source', form.fields)
 
-    def test_an_encumbrance_normalises_the_sign(self):
+    def test_an_encumbrance_normalizes_the_sign(self):
         form = EncumbranceLineForm(data={
             'amount': '75.00', 'description': 'Gaff tape run',
             'fund_source': str(fund('legacy').pk),
@@ -348,7 +348,7 @@ class BulkReconcileFormTests(TestCase):
 
     def test_every_control_carries_the_bootstrap_class(self):
         """
-        The bar is dark and sets a colour; a control that inherits it keeps its
+        The bar is dark and sets a color; a control that inherits it keeps its
         own light background and comes out white on white.
 
         The tick box is the exception, and the one widget the class would

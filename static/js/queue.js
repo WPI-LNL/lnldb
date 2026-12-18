@@ -114,7 +114,7 @@
     /* ---- Undo -------------------------------------------------------------
        The moment you notice you filed a line wrong is the moment right after
        you filed it, so the way back is offered there and then rather than
-       three pages away in the ledger. The row is kept in the DOM, greyed out,
+       three pages away in the ledger. The row is kept in the DOM, grayed out,
        until the window closes: undoing has to put the Treasurer's own
        answers back in front of them, and the only copy of those answers is
        the form still sitting in that row. */

@@ -40,7 +40,7 @@ from finance.models import (BalanceCheckpoint, Billing, BooksTransfer, BudgetCat
 
 class VocabularyAdmin(admin.ModelAdmin):
     """
-    Shared behaviour for the small editable lists (categories, funds, sources).
+    Shared behavior for the small editable lists (categories, funds, sources).
 
     Subclasses set ``usage_related_name`` to whichever reverse accessor points
     back at the rows using them, which is all the "Records using it" column and
@@ -79,7 +79,7 @@ class SuggestionRuleInline(admin.TabularInline):
 @admin.register(SpendCategory)
 class SpendCategoryAdmin(VocabularyAdmin):
     """
-    LNL's own spending buckets, each with the colour it charts in.
+    LNL's own spending buckets, each with the color it charts in.
 
     ``is_event_passthrough`` was only ever settable by a data migration, which
     left the category that "Incurred for event" files into (and that the
@@ -92,9 +92,9 @@ class SpendCategoryAdmin(VocabularyAdmin):
               'sort_order', 'is_active')
     inlines = (SuggestionRuleInline,)
 
-    @admin.display(description="Colour")
+    @admin.display(description="Color")
     def swatch(self, obj):
-        """ Preview the category colour next to its hex value. """
+        """ Preview the category color next to its hex value. """
         return format_html(
             '<span style="display:inline-block;width:14px;height:14px;border-radius:3px;'
             'border:1px solid rgba(0,0,0,.2);background:{}"></span> <code>{}</code>',
@@ -349,17 +349,17 @@ class FinanceSettingsAdmin(admin.ModelAdmin):
 @admin.register(ServiceColor)
 class ServiceColorAdmin(admin.ModelAdmin):
     """
-    Chart colours for the events app's service categories.
+    Chart colors for the events app's service categories.
 
     A category with no row here falls back to the shared ramp, so this table
-    only needs the services worth pinning to a recognisable colour.
+    only needs the services worth pinning to a recognizable color.
     """
     list_display = ('category', 'swatch', 'color')
     list_select_related = ('category',)
 
-    @admin.display(description="Colour")
+    @admin.display(description="Color")
     def swatch(self, obj):
-        """ Preview the colour this service will chart in. """
+        """ Preview the color this service will chart in. """
         return format_html(
             '<span style="display:inline-block;width:34px;height:14px;border-radius:3px;'
             'border:1px solid rgba(0,0,0,.2);background:{};"></span>', obj.color)

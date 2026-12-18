@@ -8,7 +8,7 @@
     var payload = document.getElementById('fin-chart-data');
     if (!payload) { return; }
 
-    /* Colours that follow the page's light or dark mode (finance.css tokens). */
+    /* Colors that follow the page's light or dark mode (finance.css tokens). */
     function token(name) { return window.lnlCssVar ? window.lnlCssVar(name) : ''; }
     var charts = [];
 
@@ -62,13 +62,13 @@
     function lineFor(model, index) {
         var body = model.body[index];
         var lines = (body && body.lines) || [];
-        var colour = (model.labelColors && model.labelColors[index]
+        var color = (model.labelColors && model.labelColors[index]
                       && model.labelColors[index].backgroundColor) || 'transparent';
         var row = document.createElement('div');
         row.className = 'fin-chart-tip-row';
         var swatch = document.createElement('span');
         swatch.className = 'fin-chart-tip-swatch';
-        swatch.style.background = colour;
+        swatch.style.background = color;
         row.appendChild(swatch);
         var text = document.createElement('span');
         // textContent, never innerHTML: these strings carry supplier names and
@@ -233,7 +233,7 @@
         }));
     }
 
-    /* On a switch between light and dark, recolour the slice borders and grid. */
+    /* On a switch between light and dark, recolor the slice borders and grid. */
     document.addEventListener('lnl:theme', function () {
         charts.forEach(function (chart) {
             if (chart.config.type === 'doughnut') {

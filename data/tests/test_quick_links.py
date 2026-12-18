@@ -40,7 +40,7 @@ class QuickLinkTests(TestCase):
     def test_clients_see_no_links(self):
         self.assertEqual(list(QuickLink.objects.visible_to(_person('Contact'))), [])
 
-    def test_address_icon_and_colour_are_checked(self):
+    def test_address_icon_and_color_are_checked(self):
         for field, bad in (('url', 'wiki.example.org'), ('url', 'javascript:alert(1)'), ('icon', 'Book'),
                            ('colour', 'red'), ('colour', '#fff;}')):
             link = QuickLink(name='Bad', url='https://ok.example.org/')

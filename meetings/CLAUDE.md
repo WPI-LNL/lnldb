@@ -13,7 +13,7 @@ Meetings, attendance, minutes (open and closed), attachments, meeting notices an
 - **"Active members came"** counts people in the Active group today; group history isn't kept.
 - **The attendance picker** is `accounts.lookups.AttendeeLookup`, which matches real names first.
 - **Each term's weekly meetings** (`TermMeeting`, `terms.py`) feed the welcome email, the API's `/api/v1/meetings` and the meeting form. Only types with a public name go public. Meetings made from a row point back at it (`Meeting.term_meeting`); a change to the row moves only meetings yet to come that are still as the row was, never one changed by hand or past, and only after the Secretary says so.
-- **Scheduled notices are sent by the `send-meeting-notices` job** (`jobs.py`), through the same `notices.send_notice` and `notices.send_crew_list` the views use. A notice waits while `send_at` is set; the job empties it before sending (the claim) and puts it back if sending fails. Only a waiting notice can be edited or cancelled.
+- **Scheduled notices are sent by the `send-meeting-notices` job** (`jobs.py`), through the same `notices.send_notice` and `notices.send_crew_list` the views use. A notice waits while `send_at` is set; the job empties it before sending (the claim) and puts it back if sending fails. Only a waiting notice can be edited or canceled.
 - **24 hours' notice is per meeting type** (`MeetingType.notice_required`, General and Exec). Missing it is a warning, never a refusal. The nudge goes once per meeting (`Meeting.notice_nudged`).
 
 `emails.models.MeetingNoticeMail` is an old record type; notices are `MeetingAnnounce` and `CCNoticeSend` now.

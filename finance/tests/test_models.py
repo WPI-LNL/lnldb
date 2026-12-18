@@ -809,7 +809,7 @@ class EncumbranceTypeTests(TestCase):
         self.assertTrue(entry.is_encumbrance)
         self.assertIn(entry, ParsedTransaction.objects.expenses())
 
-    def test_the_badge_is_its_own_colour(self):
+    def test_the_badge_is_its_own_color(self):
         self.assertIn('Encumbrance', entry_badge(self._encumbrance()))
         self.assertIn('lnl-tag-warn', entry_badge(self._encumbrance()))
 

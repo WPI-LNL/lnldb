@@ -17,7 +17,7 @@ from decimal import Decimal
 from django.test import TestCase
 
 from finance.importers import (ImportError_, ImportResult, RowResult, _decode, _find_header,
-                               _text, build_memo, import_workday_export, normalise_header,
+                               _text, build_memo, import_workday_export, normalize_header,
                                parse_date, parse_decimal, read_table)
 from finance.models import ColumnAlias, WorkdayTransaction, reset_finance_cache
 from finance.tests.test_importers import HEADER_CELLS, TYPED_EXPENSE, workbook
@@ -57,33 +57,33 @@ class TextCoercionTests(TestCase):
         self.assertEqual(_text(Decimal('12.50')), '12.50')
 
 
-class HeaderNormalisationTests(TestCase):
+class HeaderNormalizationTests(TestCase):
     def test_case_and_spacing_are_ignored(self):
-        self.assertEqual(normalise_header('  Credit Minus Debit '), 'credit_minus_debit')
+        self.assertEqual(normalize_header('  Credit Minus Debit '), 'credit_minus_debit')
 
     def test_a_byte_order_mark_is_stripped(self):
         """ Workday's CSV opens with one, invisibly renaming the first column. """
-        self.assertEqual(normalise_header('﻿Accounting Date'), 'accounting_date')
+        self.assertEqual(normalize_header('﻿Accounting Date'), 'accounting_date')
 
     def test_punctuation_is_collapsed(self):
-        self.assertEqual(normalise_header('Credit - Debit'), 'credit_minus_debit')
+        self.assertEqual(normalize_header('Credit - Debit'), 'credit_minus_debit')
 
     def test_none_is_an_empty_header(self):
-        self.assertEqual(normalise_header(None), '')
+        self.assertEqual(normalize_header(None), '')
 
     def test_an_unknown_column_keeps_a_usable_name(self):
-        self.assertEqual(normalise_header('Reconciliation Note'), 'reconciliation_note')
+        self.assertEqual(normalize_header('Reconciliation Note'), 'reconciliation_note')
 
     def test_an_alias_added_in_the_admin_wins(self):
         """
-        The point of the table: Workday relabelling a column is a row here
+        The point of the table: Workday relabeling a column is a row here
         rather than a deploy.
         """
         ColumnAlias.objects.create(canonical='student_organization',
                                    alias='Student Org Code')
         reset_finance_cache('column_aliases')
         self.addCleanup(reset_finance_cache, 'column_aliases')
-        self.assertEqual(normalise_header('Student Org Code'), 'student_organization')
+        self.assertEqual(normalize_header('Student Org Code'), 'student_organization')
 
 
 class DecimalParsingTests(TestCase):

@@ -28,7 +28,7 @@ def _doughnut(rows, label_key='label'):
     Shape a calculator result for Chart.js.
 
     Decimals become floats here rather than in the template: ``json_script``
-    serialises Decimal as a *string*, which Chart.js would silently plot as
+    serializes Decimal as a *string*, which Chart.js would silently plot as
     zero.
     """
     return {

@@ -38,12 +38,24 @@ def _keys(user):
     return [s.key for s in home.build(user)]
 
 
+def _only_term_around_now(test):
+    """ The one teaching term, around today, so the term section shows on any date, not only while the seeded terms run. """
+    from events.models import Term
+    Term.objects.all().delete()
+    today = timezone.localdate()
+    Term.objects.create(term='A', year=today.year, classes_start=today - timedelta(days=10),
+                        classes_end=today + timedelta(days=10))
+    terms.forget()
+    test.addCleanup(terms.forget)
+
+
 class HomeTests(TestCase):
     def setUp(self):
         terms.forget()  # see HomeSectionAdminTests.setUp
         self.now = timezone.now()
 
     def test_new_member_sees_their_empty_next_events_term_and_whats_on(self):
+        _only_term_around_now(self)
         user = _member()
         sections = {s.key: s for s in home.build(user)}
         self.assertEqual(set(sections), {'next', 'term', 'soon'})
@@ -65,7 +77,7 @@ class HomeTests(TestCase):
                                   datetime_start=self.now + timedelta(days=2),
                                   datetime_end=self.now + timedelta(days=2, hours=3))
         Hours.objects.create(event=crewed, user=user)
-        Event2019Factory(event_name='Cancelled', approved=True, cancelled=True)
+        Event2019Factory(event_name='Canceled', approved=True, cancelled=True)
         rows = [s for s in home.build(user) if s.key == 'next'][0].rows
         self.assertEqual([(r['event'].event_name, r['role']) for r in rows], [('Chiefed', 'Crew chief'), ('Crewed', 'Crew')])
 
@@ -134,6 +146,7 @@ class HomeSectionAdminTests(TestCase):
         self.assertNotIn('term', _keys(_member()))
 
     def test_section_kept_to_a_group(self):
+        _only_term_around_now(self)
         officers = Group.objects.get_or_create(name='Officer')[0]
         HomeSection.objects.get(key='term').groups.add(officers)
         self.assertNotIn('term', _keys(_member()))
@@ -157,6 +170,7 @@ class HomeSectionAdminTests(TestCase):
             self.assertEqual(self.client.get(url).status_code, 200, url)
 
     def test_section_without_a_row_still_shows(self):
+        _only_term_around_now(self)
         HomeSection.objects.filter(key='term').delete()
         self.assertIn('term', _keys(_member()))
 
@@ -236,16 +250,6 @@ class NewHomeSectionTests(TestCase):
     def test_no_meeting_section_without_a_meeting(self):
         self.assertNotIn('meeting', _keys(_member()))
 
-    def _only_term_around_now(self):
-        from events import terms
-        from events.models import Term
-        Term.objects.all().delete()
-        today = timezone.localdate(self.now)
-        Term.objects.create(term='A', year=today.year, classes_start=today - timedelta(days=10),
-                            classes_end=today + timedelta(days=10))
-        terms.forget()
-        self.addCleanup(terms.forget)
-
     def test_no_term_section_when_no_term_covers_today(self):
         from events import terms
         from events.models import Term
@@ -255,7 +259,7 @@ class NewHomeSectionTests(TestCase):
         self.assertNotIn('term', _keys(_member()))
 
     def test_this_term_counts_events_hours_and_general_meetings(self):
-        self._only_term_around_now()
+        _only_term_around_now(self)
         user = _member()
         event = Event2019Factory(approved=True, datetime_start=self.now - timedelta(hours=5),
                                  datetime_end=self.now - timedelta(hours=2))
@@ -283,6 +287,7 @@ class NewHomeSectionTests(TestCase):
         self.assertEqual(bar.rows[0], {'checked_in': event})
 
     def test_home_page_draws_the_new_sections(self):
+        _only_term_around_now(self)
         user = _member()
         user.onboarded = True
         user.save()

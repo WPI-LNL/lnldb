@@ -27,7 +27,7 @@ milliseconds and works the same on SQLite and MySQL.
 Long text is matched exactly, by the database, since a typo-tolerant pass over
 paragraphs finds nonsense. Each kind lists its long text in ``text_fields``,
 per person: an event's description and service requests (its internal notes
-and reason for cancelling too, for those allowed to see them); a meeting's
+and reason for canceling too, for those allowed to see them); a meeting's
 agenda, minutes and emails (its closed minutes too, for those allowed); a crew
 chief report; a client's address (and internal notes, for those allowed). A
 record found in its long text shows the stretch of text it was found in and
@@ -78,21 +78,21 @@ _SPLIT = re.compile(r"[^0-9a-z]+")
 
 
 @functools.lru_cache(maxsize=65536)
-def _normalise(text):
+def _normalize(text):
     if not text.isascii():
         text = unicodedata.normalize('NFKD', text)
         text = ''.join(c for c in text if not unicodedata.combining(c))
     return _SPLIT.sub(' ', text.lower()).strip()
 
 
-def normalise(text):
+def normalize(text):
     """ Lower case, accents dropped, punctuation turned into spaces. """
-    return _normalise(str(text)) if text else ''
+    return _normalize(str(text)) if text else ''
 
 
 @functools.lru_cache(maxsize=65536)
 def _words(text):
-    return tuple(_normalise(text).split())
+    return tuple(_normalize(text).split())
 
 
 def words_of(*texts):
@@ -418,7 +418,7 @@ class Events(Kind):
                   ('event__otherservice_reqs', 'Other services request', '#services')]
         if user.has_perm('events.event_view_sensitive'):
             fields += [('internal_notes', 'Internal notes', ''),
-                       ('cancelled_reason', 'Reason for cancelling', '')]
+                       ('cancelled_reason', 'Reason for canceling', '')]
         return fields
 
     def visible(self, user):
@@ -717,7 +717,7 @@ def run(user, q, scope='all', params=None):
     exactly). With a single kind, that kind's section only, with its filters.
     """
     params = params or {}
-    query_words = normalise(q).split()
+    query_words = normalize(q).split()
     if not query_words:
         return []
     kinds = scopes_for(user)

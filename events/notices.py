@@ -31,7 +31,7 @@ def _confirmed(change):
 
 
 def _called_off(change):
-    """Off now, and it wasn't before. Undoing the review of a cancelled event's costs goes back to Cancelled, but the crew
+    """Off now, and it wasn't before. Undoing the review of a canceled event's costs goes back to Canceled, but the crew
     heard about that when it happened."""
     return change.to == State.CANCELLED and change.before != State.REVIEWED
 
@@ -47,9 +47,9 @@ def _by_the_client(change):
 
 NOTICES = [
     Notice(EXEC, _confirmed, 'Event confirmed: {event}', '"{event}", on {when}, has been confirmed.'),
-    Notice(CREW, _called_off, 'Event cancelled: {event}',
-           '"{event}", on {when}, has been cancelled. You are still listed on it in case it is reopened.'),
-    Notice(EXEC, _by_the_client, 'Event cancelled by the client: {event}', '{by} cancelled "{event}", on {when}.\n{reason}'),
+    Notice(CREW, _called_off, 'Event canceled: {event}',
+           '"{event}", on {when}, has been canceled. You are still listed on it in case it is reopened.'),
+    Notice(EXEC, _by_the_client, 'Event canceled by the client: {event}', '{by} canceled "{event}", on {when}.\n{reason}'),
     Notice(CREW, _back_on, 'Event back on: {event}',
            '"{event}", on {when}, is back on. You are still assigned to it.'),
     # Everyone in a position who asked in their preferences to hear about the status. The crew hear of these two anyway.

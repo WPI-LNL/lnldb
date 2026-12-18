@@ -301,7 +301,7 @@ give. How a page works goes in the help pages, or, if it has to be on the page,
 folded away in a ``fin-howto`` ``<details>`` so the page opens on its figures. A
 page with its own printed heading sets ``page_head_class`` to ``d-print-none``.
 
-Panels, stat tiles, tables, tags, empty states and the grey dash are the site's
+Panels, stat tiles, tables, tags, empty states and the gray dash are the site's
 ("Shared pieces" in ``docs/develop/front-end.rst``). ``finance.css`` holds only what
 no other page has, under names that start ``fin-``.
 
@@ -310,7 +310,7 @@ site, not from a class: 30px by default, and 24px in a table row, a card header
 or an alert. So ``btn-sm`` has no place in these templates, nor
 ``form-control-sm``: a field is 30px like a standard button.
 
-Blue (``btn-primary``) is the one main action of a group, grey (``btn-outline-secondary``)
+Blue (``btn-primary``) is the one main action of a group, gray (``btn-outline-secondary``)
 any other action, a link the quiet ones, and solid red is the last step of a
 delete. A row of a table is removed with an X, class ``lnl-x``, in a column with
 no heading. A form's table of lines uses the site's X and *Add* button
@@ -322,14 +322,14 @@ bi-NAME">``), and each meaning has one: ``plus-lg`` to add, ``pencil`` to edit,
 encumbrance, ``scissors`` to split, and ``lock`` for anything locked, closed or
 read-only. An empty state is ``inbox``, ``search`` or ``check-circle``.
 
-A bar on the page takes its colours from the charts. A burndown uses those of
+A bar on the page takes its colors from the charts. A burndown uses those of
 *Money in vs money out*, ``--lnl-alert-strong`` for spent and ``--lnl-ok-strong``
 for what is left, and the darker ``--lnl-alert`` when it is overspent. Every bar
 is ``--fin-bar-height`` tall.
 
-The colours and type sizes are the site's tokens, set at the top of
-``lnl-theme.css``, the colours once for each mode. A page's white surfaces are
-``--lnl-surface``, never a written ``#fff``. Any colour that carries words clears
+The colors and type sizes are the site's tokens, set at the top of
+``lnl-theme.css``, the colors once for each mode. A page's white surfaces are
+``--lnl-surface``, never a written ``#fff``. Any color that carries words clears
 4.5:1 against what it sits on, in both modes, and ``--lnl-faint`` is for marks,
 never words. A Projection row has the class ``lnl-row-projection``, the
 site's thin purple bar, and the partition switch is the site's ``lnl-partition`` (``DESIGN.md``, "The two sides").
@@ -703,7 +703,7 @@ The Event Production / Projection partition
 Which account paid for something and which activity it was for are different
 questions, and for a while this module answered both with one field.
 
-Two organisation codes say which account a Workday line came out of:
+Two organization codes say which account a Workday line came out of:
 
 ==========  ==================  ==============================================
 Org code    Side by default     Counting it on the other side
@@ -1164,7 +1164,7 @@ the first thing between the Treasurer and the work.
 
 An answered box never also nags. A field the export filled in gets a quiet
 dashed caption naming the column it came from; a field we can only guess at gets
-a coloured chip that fills it in when clicked. Never both; see *Lookups and
+a colored chip that fills it in when clicked. Never both; see *Lookups and
 guesses* above for which is which.
 
 .. warning::
@@ -1197,7 +1197,7 @@ validated away, so a revenue form is structurally incapable of submitting
 expense routing even with the client-side script bypassed.
 
 Three fields survive on both sides, because each means something on both, and
-each is relabelled rather than removed:
+each is relabeled rather than removed:
 
 * the event: "Linked event" on revenue, "Incurred for event" on an expense;
   see *Costs that belong to one event* below;
@@ -1447,7 +1447,7 @@ be one. The two have to be matched by a person.
 The ingestion queue offers that on the bank line itself. Above the routing form
 (above, because it answers a question asked earlier than "where does this go")
 a line that resembles an open encumbrance carries an *Already encumbered?*
-picker listing the candidates, each labelled with what was encumbered, when, and
+picker listing the candidates, each labeled with what was encumbered, when, and
 how far it is from the amount that actually cleared::
 
     Gaff tape order — $200.00 encumbered Aug 20, 2025 · $3.55 over
@@ -1637,7 +1637,7 @@ every visit so it reflects the ledger as it is. Each proposal is a tick box:
   memo that names another fund in words is pointed out, not obeyed.
 * *Charged, then credited back*: invoiced at some point, nothing invoiced
   now, still open: the supplier's invoices were credited back and Workday kept
-  the line. The report can't tell a cancelled order from one the supplier will
+  the line. The report can't tell a canceled order from one the supplier will
   bill again (an Amazon order whose delivery was never received in Workday looks
   exactly like this), so the lines are unticked and the page lists the PO
   numbers in case procurement should close them.
@@ -2118,10 +2118,10 @@ unspent money returned at its end) and a few shapes, all held in
   lines, or SGA's payment naming it (``has_money``).
 
 Every line, of a request or a budget, has ``amount_requested`` and
-``amount_awarded`` (labelled *Approved*). Both may be blank. A blank approved
+``amount_awarded`` (labeled *Approved*). Both may be blank. A blank approved
 amount is SGA not having decided, shown as ``?`` *Pending SGA Approval*; ``0``
 is a line SGA denied, shown as ``$0`` *Denied* (the ``approved`` and
-``requested`` template tags). Both are offered when charging, labelled
+``requested`` template tags). Both are offered when charging, labeled
 *pending SGA approval* or *denied by SGA*, but never filled in by a suggestion
 (``FRLineItemQuerySet.chargeable``), and ``ParsedTransaction.clean`` stops an
 entry newly naming one with a check the Treasurer can save past; a refund follows
@@ -2307,7 +2307,7 @@ Zero, unknown and not applicable are told apart, at the Treasurer's request,
 here and on every finance page (see *How a figure is written* under the reports
 below). The page renders figures with the ``figure`` filter, which marks up the
 ``?`` of a figure not known yet (``None``, e.g. cash with no Workday balance);
-zero is ``$0``. A figure that does not apply to the row is a grey dash
+zero is ``$0``. A figure that does not apply to the row is a gray dash
 (``.lnl-na``), written by the template. ``FundRow.has_opening`` is false for a budget or
 funding request that starts the year empty, so its Opening is a dash, though
 one still owed from last year shows its figure. ``FundRow.takes_income`` is
@@ -2324,7 +2324,7 @@ on* date until the day its event stops waiting for its payment (the same day
 its waiting costs move into Legacy, by the same rule) and what counts is the
 bill (:func:`~finance.calculators.event_billed`, a multi-bill shared out by
 price) less the payments settled against the event by then. A bill not emailed
-yet counts. A cancelled or test event, or one before the books start, does not.
+yet counts. A canceled or test event, or one before the books start, does not.
 
 This is narrower than the *Owed to LNL* report, on purpose. The report also lists
 a bill marked paid for less than it asked, and an event closed with money still
@@ -2427,7 +2427,7 @@ An entry names a line or a request, never both, and a database constraint says
 so. Otherwise a reimbursement would also count as a draw on the award.
 Encumbrances cannot name a request: SGA pays for spending that has happened.
 
-**How the queue recognises SGA.** SGA moves money with a journal entry that
+**How the queue recognizes SGA.** SGA moves money with a journal entry that
 names nobody, no supplier and no employee, and whose memo quotes the request:
 "F.26.86 Film Posters and Concessions". That shape is the whole test
 (:func:`~finance.suggestions.is_sga_transfer`). A supplier's credit quotes the
@@ -2698,7 +2698,7 @@ clears both fields; a paid bill is past either.
 the worktag, fund and amount charged, the day the Treasurer recorded a
 worktag sent by email, and the ISD's number, the day it was created in Workday
 and who recorded it. The number is stored as Workday writes it, digits then
-``-ISD`` (:func:`~finance.models.normalise_isd_number` accepts the digits
+``-ISD`` (:func:`~finance.models.normalize_isd_number` accepts the digits
 alone, and lower case). One ISD normally pays one bill, because the payment
 that arrives later names the ISD and is matched by it. The ISD form stops on a
 number already on a bill of either kind, on a number not in Workday's format,
@@ -2721,7 +2721,7 @@ between them (:func:`~finance.billing_forms.bills_with_isd`).
   the events app's ``entered_into_workday`` on each event the bill covers, so
   the client's worktag form stays locked once the ISD exists, as it always
   has. *Remove the ISD* clears the record and unticks the box, for an ISD
-  entered by mistake or cancelled in Workday. The worktag stays. Deleting a
+  entered by mistake or canceled in Workday. The worktag stays. Deleting a
   bill that has an ISD unticks it too, and warns, before and after, that the
   ISD is still in Workday. Either way, an event still on another bill with an
   ISD stays locked. The Billing
@@ -2787,11 +2787,11 @@ training, a placeholder, a test) has no stage, never appears on the Billing
 page, can't go on a multi-bill, and reads *Not billable* instead of *Not
 billed* in the figures. It closes by itself once it is reviewed and over.
 
-**Cancelled, with costs still owed.** An event can be cancelled and still owe
+**Canceled, with costs still owed.** An event can be canceled and still owe
 something, such as a rental that was already paid for. *Bill cancellation
 costs* on its page reviews it for billing, with ``costs_billed`` set. It is
 then billed like any other event, and counts in *Billed, not paid* and the
-Owed to LNL report. Everywhere else it is still a cancelled event, so it isn't
+Owed to LNL report. Everywhere else it is still a canceled event, so it isn't
 in the figures for shows that ran.
 
 **How long it has been there.** *Days* counts from the day the stage began:
@@ -2846,7 +2846,7 @@ members see the event's bills but none of the links; the multi-bill's *See
 invoice* link checks ``view_event_billing`` site-wide, as its view does.
 
 **History.** ``Billing``, ``MultiBilling`` (following its charges, and without
-its events, which reversion would serialise through the polymorphic event
+its events, which reversion would serialize through the polymorphic event
 manager and fail; the multi-bill's edit page names them in its comment
 instead), ``MultiBillingCharge`` and ``FiscalYearClose`` are registered with
 django-reversion, so every change to a bill (marked paid or unpaid, marked
@@ -2960,7 +2960,7 @@ flatten to nothing. Months with no activity still appear, as gaps are
 themselves informative.
 
 **Client type** is never entered by hand: it is inherited from each event's
-billing organisation. Non-event revenue (SGA's payments, donations) has no
+billing organization. Non-event revenue (SGA's payments, donations) has no
 client and is excluded rather than lumped in as "Unknown".
 
 **Expenses and spending** count what has left the account
@@ -2993,8 +2993,8 @@ funding requests, and what clients owe on bills sent since the books started.
    ``810-FD`` appears in two unrelated places, and conflating them is a
    mistake this module has already made once.
 
-   Here it is read off **the client's** billing organisation: an org that
-   bills through fund 810 is a student organisation rather than a university
+   Here it is read off **the client's** billing organization: an org that
+   bills through fund 810 is a student organization rather than a university
    department. That inference is sound, and the fund number is
    :attr:`~finance.models.FinanceSettings.student_org_workday_fund` rather
    than a constant, so it can be changed when Workday renumbers.
@@ -3044,7 +3044,7 @@ Income and spending     a fiscal year, or any   What came in, by client type and
                                                 beside the same dates a year earlier
 Fund balances           a fiscal year           Each fund's opening, movements, closing
                                                 and encumbrances, account by account,
-                                                totalled to Workday's cash
+                                                totaled to Workday's cash
 Events                  a fiscal year, or any   Every event's billing, payments, costs
                         dates                   and margin, grouped by who the client was
 Owed to LNL             today                   What SGA owes on each request and each
@@ -3070,7 +3070,7 @@ Overrides               everything so far       Every check saved past, with its
 reports, flash messages, form labels and the dashboard's charts, set by the
 Treasurer: below zero is in parentheses and above zero has none, zero is
 ``$0``, a figure not known yet is ``?``, and a figure that does not apply to its
-row is a grey dash. :func:`finance.models.dollars` writes a figure that way, and
+row is a gray dash. :func:`finance.models.dollars` writes a figure that way, and
 the ``money`` template filter, the reports' ``_dollars`` and every message call
 it; ``charts.js``, ``split.js`` and ``encumbrance.js`` follow the same rule in the
 browser. A message never writes ``"$%s" % amount``, which prints ``$-50.00`` and
@@ -3161,7 +3161,7 @@ receipts are in it. It is a breakdown page drawn by xhtml2pdf from
 captioned "Receipt 3 of 7" with the payee, date, amount and request lines.
 A PDF receipt's pages are shrunk to fit below the caption, never enlarged; a
 photo is turned the way its EXIF says, flattened onto white and kept at 2,000
-pixels on its longest side. A file is recognised by its bytes rather than its
+pixels on its longest side. A file is recognized by its bytes rather than its
 name, and one that cannot be read (gone from storage, password-protected, a
 HEIC photo) becomes a page saying so, so the numbering stays whole. The PDF
 does not use WeasyPrint, which the invoices do, so it can be made on a machine
@@ -3219,7 +3219,7 @@ app, not the ledger. From FY27 an SGA-funded show is charged only for its
 rentals and one-off charges, so the ledger sees little or nothing of it, but
 it is the same work, on the same gear. These two reports price every
 approved show that has run, at its own prices (frozen once it was quoted or
-billed, its price list's otherwise), whether or not anybody was billed. Cancelled and test events, and shows still to come, are left out. The
+billed, its price list's otherwise), whether or not anybody was billed. Canceled and test events, and shows still to come, are left out. The
 Event Production / Projection switch does not apply; films count under the
 Projection service.
 
@@ -3275,7 +3275,7 @@ the Django admin:
 ===================  ==========================================================
 Table                Holds
 ===================  ==========================================================
-``SpendCategory``    LNL's own expense categories, each with the colour it is
+``SpendCategory``    LNL's own expense categories, each with the color it is
                      drawn in on the dashboard
 ``FundSource``       SGA Funding Request, SGA Budget, Legacy, SGA Mandatory
                      Transfer (whether the fund must name a funding request
@@ -3294,10 +3294,10 @@ Table                Holds
                      treated as lookups and answer the box; *contains* is
                      treated as a guess and is only offered
 ``FinanceSettings``  One row: the month the fiscal year starts, the Workday
-                     fund that means "student organisation", how many years
+                     fund that means "student organization", how many years
                      the filter bar offers, and the billing digest's two
                      limits
-``ServiceColor``     The colour of each service category on the service-mix
+``ServiceColor``     The color of each service category on the service-mix
                      chart, keyed to the events app's own ``Category`` row so a
                      rename does not lose it
 ``ColumnAlias``      Extra spellings of Workday CSV columns, for when Workday
@@ -3314,7 +3314,7 @@ and the admin hides the button entirely once money is recorded against the row, 
 a category can never take transactions with it.
 
 Some tables carry a default in code so a fresh install works before anyone
-configures anything: :data:`finance.models.DEFAULT_SERVICE_COLORS` colours the
+configures anything: :data:`finance.models.DEFAULT_SERVICE_COLORS` colors the
 familiar three service lines, and :data:`finance.importers.COLUMN_ALIASES`
 holds the column spellings already seen. A row always wins over the default, so
 the code is a starting point rather than a constraint.
@@ -3350,7 +3350,7 @@ What stays in code, and why:
     Each entry is bound to template markup, an ORM path or a URL. A row here
     without the code beside it would render nothing.
 ``MEMO_SEPARATOR``, the date formats, the structural column lists
-    Parser internals rather than organisational policy.
+    Parser internals rather than organizational policy.
 
 Permissions
 -----------
@@ -3568,7 +3568,7 @@ Nothing is guessed:
 * **A multi-bill** an entry is linked to must already be the target's, with the
   same id, name, date and amount, unless the import takes the file's billing
   (below).
-* **Reference data** is matched by its slug or code (a service colour by its
+* **Reference data** is matched by its slug or code (a service color by its
   category's name, a suggestion rule by what it matches and suggests). A matched
   row takes the file's values, a missing one is made, and the target's other
   rows are left. Projects are matched by name under the same parent.
@@ -3652,7 +3652,7 @@ models. Two migrations move them, ``events 0019_move_bills_to_finance`` and
 * **The events app reads bills the same way.** It still reaches them as
   ``event.billings`` and ``event.multibillings``.
 * **The one write is to ``django_content_type``.** The four models' rows are
-  relabelled from ``events`` to ``finance`` and keep their ids, so the admin's
+  relabeled from ``events`` to ``finance`` and keep their ids, so the admin's
   history and the models' permissions follow them.
 
 **Before deploying this, rehearse it on a MySQL copy of production.** It has
@@ -3815,7 +3815,7 @@ cents* describes, so balances are compared to ``Decimal('0.00')`` and not to
 zero-ish.
 
 **The importer is tested against real exports, not tidied ones.** The fixtures
-carry the things Workday actually emits: a UTF-8 BOM, parenthesised
+carry the things Workday actually emits: a UTF-8 BOM, parenthesized
 negatives, thousands separators, newlines inside quoted memos, non-breaking
 spaces in headers, a report title above the table, and an ``.xlsx``
 ``<dimension>`` element that understates the sheet. Each of those is a bug that

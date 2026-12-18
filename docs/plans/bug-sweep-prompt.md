@@ -8,7 +8,7 @@ You are running unattended overnight on LNLDB (this repository), checked out at 
 
 ## Before anything else
 
-1. Read `CLAUDE.md`, `PRODUCT.md`, `DESIGN.md`, `docs/develop/architecture.rst` and the `CLAUDE.md` in each app folder. Their rules override your own judgement. In particular: removed features stay removed, decided product rules are not bugs (finance's "Decided against" list, the Projection purple bar), and committed migrations are never edited.
+1. Read `CLAUDE.md`, `PRODUCT.md`, `DESIGN.md`, `docs/develop/architecture.rst` and the `CLAUDE.md` in each app folder. Their rules override your own judgment. In particular: removed features stay removed, decided product rules are not bugs (finance's "Decided against" list, the Projection purple bar), and committed migrations are never edited.
 2. Read `docs/plans/deploy.md`. A permission sweep was already done (commit 3da99f58): every URL was opened by GET and by an empty POST as five kinds of user. Don't repeat it; go deeper.
 3. Make a branch: `git switch -c bug-sweep`. Never push, and never touch `claudes-plan`, `master` or any remote.
 4. Work only on a copy of the database: `cp runtime/lnldb.db <scratch>/sweep.db`. Use `--settings=` as `CLAUDE.md` describes, and print the database name before changing anything. Never connect to production.

@@ -87,7 +87,7 @@ class SpendCategoryChoiceTests(TestCase):
         flagged = SpendCategory.objects.filter(is_event_passthrough=True)
         self.assertEqual([c.name for c in flagged], ['Event - Sub-Rental'])
 
-    def test_every_category_carries_a_chart_colour(self):
+    def test_every_category_carries_a_chart_color(self):
         for c in SpendCategory.objects.all():
             self.assertRegex(c.color, r'^#[0-9A-Fa-f]{6}$', c.name)
 

@@ -29,7 +29,7 @@ from finance.checks import check_form, note_override, trip
 from finance.forms import finance_form_helper
 from finance.models import (ISD_NUMBER_FORMAT, ZERO, Billing, BillingEmail, MultiBilling, MultiBillingCharge,
                             MultiBillingEmail, NoBillNeeded, default_rental_fee_percent, money,
-                            normalise_isd_number)
+                            normalize_isd_number)
 
 
 class CustomOrganizationEmailModelMultipleChoiceField(forms.ModelMultipleChoiceField):
@@ -38,7 +38,7 @@ class CustomOrganizationEmailModelMultipleChoiceField(forms.ModelMultipleChoiceF
 
 
 class SecondarySubmit(Submit):
-    """A second way to save, drawn as the site's grey button: a group of buttons has one blue one."""
+    """A second way to save, drawn as the site's gray button: a group of buttons has one blue one."""
     field_classes = 'btn btn-outline-secondary'
 
 
@@ -144,7 +144,7 @@ def client_tally(events):
 
 
 class BillableEventField(forms.ModelMultipleChoiceField):
-    """ Each event labelled with who it would be billed to and when it ran. """
+    """ Each event labeled with who it would be billed to and when it ran. """
 
     def label_from_instance(self, event):
         client = event.org_to_be_billed
@@ -533,7 +533,7 @@ class BillISDForm(BillWorktagForm):
         return entered_on
 
     def clean_isd_number(self):
-        number = normalise_isd_number(self.cleaned_data['isd_number'])
+        number = normalize_isd_number(self.cleaned_data['isd_number'])
         if not ISD_NUMBER_FORMAT.match(number):
             _raise_check('isd-format', "%s doesn't look like an ISD number. Workday's are normally digits, "
                                        "then -ISD, such as 25000001-ISD." % number, self.bill, number)
@@ -597,7 +597,7 @@ def set_entered_into_workday(events, entered):
 
 def clear_isd(bill, events):
     """
-    Take a recorded ISD off a bill (one entered by mistake, or cancelled in
+    Take a recorded ISD off a bill (one entered by mistake, or canceled in
     Workday) so it is back at *Create ISD*, and unlock its events' worktag
     form. The worktag stays.
     """

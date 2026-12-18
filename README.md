@@ -16,7 +16,7 @@ Each area of the site is its own Django app:
 | `accounts` | People, Preferences, officer positions, member lists, radios and login |
 | `members` | Trainings |
 | `meetings` | Meetings, attendance, minutes, meeting notices and crew lists |
-| `projection` | Projectionists, their licences, and film showings |
+| `projection` | Projectionists, their licenses, and film showings |
 | `emails`, `pdfs`, `slack` | Sending emails, drawing PDFs (workorders, quotes, bills) and posting to Slack |
 | `api` | Public, read-only data for the club's website |
 | `devices` | Shared laptop passwords and who looked them up |

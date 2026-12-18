@@ -99,7 +99,7 @@
                 </div>
                 <div class="card-body">
                     {% url 'finance:ledger' as ledger_url %}
-                    {% include 'finance/partials/_doughnut.html' with rows=categories canvas_id='fin-chart-categories' legend_link_prefix=ledger_url|add:"?category=" empty_text='No categorised spending.' %}
+                    {% include 'finance/partials/_doughnut.html' with rows=categories canvas_id='fin-chart-categories' legend_link_prefix=ledger_url|add:"?category=" empty_text='No categorized spending.' %}
                 </div>
             </div>
         </div>
@@ -255,7 +255,7 @@
                     {% for row in clients %}
                         <div class="fin-rank">
                             <div class="fin-rank-head">
-                                {# Ellipsised in CSS, so the full name has to be reachable somehow. #}
+                                {# Ellipsized in CSS, so the full name has to be reachable somehow. #}
                                 <span class="fin-rank-label" title="{{ row.label }}">{{ row.label }}</span>
                                 <span class="fin-rank-value">
                                     {{ row.amount|money }}

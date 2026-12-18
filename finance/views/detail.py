@@ -9,7 +9,7 @@ a multi-bill is split across its events here, and the page offers to mark
 the bill paid when the split covers it. The second is the audit trail, on the
 entry's page: django-reversion stores each save as an opaque field snapshot,
 so the helpers here diff consecutive versions and translate database column
-names back into the labels a Treasurer actually recognises.
+names back into the labels a Treasurer actually recognizes.
 """
 import mimetypes
 import os
@@ -75,8 +75,8 @@ def _snapshot(version):
     """
     A version's field snapshot, or ``None`` if it can no longer be read.
 
-    Reversion serialises each revision against the schema of the day, so a
-    field that later changed shape leaves older snapshots undeserialisable:
+    Reversion serializes each revision against the schema of the day, so a
+    field that later changed shape leaves older snapshots undeserializable:
     a routing column that became a foreign key stored 'sga_fr' where an id is
     now expected. Those revisions are history and cannot be re-recorded, so the
     trail degrades to "saved this entry" rather than taking the page down.

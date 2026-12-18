@@ -218,7 +218,7 @@ class APIViewTest(ViewTestCase):
         time_past_str = timezone.localtime(time_past).strftime("%Y-%m-%dT%H:%M:%S%z")
         time_future_str = timezone.localtime(time_future).strftime("%Y-%m-%dT%H:%M:%S%z")
 
-        # Default response should be just upcoming events that are not sensitive, cancelled, or designated as a test
+        # Default response should be just upcoming events that are not sensitive, canceled, or designated as a test
         default_response = '[{"id":1,"event_name":"Test Event","description":"An event","location":"CC Office",' \
                            '"datetime_start":"' + now_str + '","datetime_end":"' + time_future_str + '","time_unknown":false},' \
                            '{"id":2,"event_name":"Another Event","description":null,"location":"Dunkin Donuts",' \

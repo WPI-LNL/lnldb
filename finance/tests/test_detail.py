@@ -433,8 +433,8 @@ class EntryDetailTests(FinanceViewTestCase):
 
     def test_an_unreadable_revision_degrades_rather_than_500s(self):
         """
-        Reversion serialises against the schema of the day, so a field that
-        later changed shape leaves older snapshots undeserialisable. Those are
+        Reversion serializes against the schema of the day, so a field that
+        later changed shape leaves older snapshots undeserializable. Those are
         history and cannot be re-recorded, so the page says "saved this entry"
         instead of falling over.
         """
@@ -468,7 +468,7 @@ class EntryDetailTests(FinanceViewTestCase):
             username='onlooker3', email='onlooker3@wpi.edu', password='x')
         stranger.user_permissions.add(Permission.objects.get(codename='view_subledger'))
         self.client.force_login(get_user_model().objects.get(pk=stranger.pk))
-        self._post(description='Vandalised')
+        self._post(description='Vandalized')
         self.entry.refresh_from_db()
         self.assertEqual(self.entry.description, 'Gaff tape')
 

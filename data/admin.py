@@ -23,7 +23,7 @@ admin.site.register(Notification)
 
 
 class QuickLinkForm(forms.ModelForm):
-    """The quick link form, with the browser's colour picker for the colour."""
+    """The quick link form, with the browser's color picker for the color."""
 
     class Meta:
         model = QuickLink
@@ -46,7 +46,7 @@ class QuickLinkAdmin(admin.ModelAdmin):
 
     @admin.display(description='Look')
     def swatch(self, link):
-        # The admin doesn't load Bootstrap Icons: show the colour and name the icon.
+        # The admin doesn't load Bootstrap Icons: show the color and name the icon.
         return format_html('<span style="display:inline-block;width:.9em;height:.9em;border-radius:2px;'
                            'vertical-align:-.1em;background:{}"></span> {}', link.colour, link.icon)
 

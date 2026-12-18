@@ -306,7 +306,7 @@ class NearMissReferenceTests(TestCase):
 
     Two different requests by SGA's numbering, and the queue may not treat them
     as one. But LNL's memos did exactly this for a whole summer, so the request
-    with the same number is offered, as a chip, with the question spelt out.
+    with the same number is offered, as a chip, with the question spelled out.
     """
 
     def setUp(self):

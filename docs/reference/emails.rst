@@ -40,7 +40,7 @@ subject as the title (an email can change its ``title`` block) and the footer, a
 in the ``unsub`` block.
 
 - **Styles are inline.** Gmail, Outlook and phone clients each drop some or all of a ``<style>`` block, so every style
-  that matters is written on the element. The block in the base only adds the phone padding and the link colour.
+  that matters is written on the element. The block in the base only adds the phone padding and the link color.
   An email takes its pieces from ``site_tmpl/emails/parts/``: ``title.html``, ``heading.html``, ``button.html`` (the
   yellow button) and ``event.html`` with ``event.txt`` (an event's name, place, times, services and link; ``client``
   adds who is billed). Don't write a new style in an email's own template.

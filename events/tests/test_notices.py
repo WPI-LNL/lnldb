@@ -51,7 +51,7 @@ class NoticeTests(TestCase):
     def test_the_crew_hear_it_is_off_and_back_on(self):
         crew = ['cc@example.com', 'helper@example.com']
         event = self.event(S.CONFIRMED)
-        self.assertEqual(self.told(event, S.CANCELLED), [(address, 'Event cancelled: Gala') for address in crew])
+        self.assertEqual(self.told(event, S.CANCELLED), [(address, 'Event canceled: Gala') for address in crew])
         self.assertEqual(self.told(event, S.CONFIRMED), [(address, 'Event back on: Gala') for address in crew])
 
     def test_the_client_is_never_emailed(self):
@@ -63,7 +63,7 @@ class NoticeTests(TestCase):
         with mock.patch('slack.api.lookup_user', return_value='U1'), mock.patch('slack.api.slack_post') as post:
             told = self.told(self.event(S.CONFIRMED), S.CANCELLED)
         self.assertEqual([address for address, _ in told], ['helper@example.com'])
-        self.assertIn('has been cancelled', post.call_args.kwargs['text'])
+        self.assertIn('has been canceled', post.call_args.kwargs['text'])
 
     def test_following_the_status(self):
         self.prefer(self.chief, event_edited_field_subscriptions=['location', 'event_status'])

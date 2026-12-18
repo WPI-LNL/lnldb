@@ -139,14 +139,14 @@ class EventLookupTests(TestCase):
     def test_it_matches_on_the_event_name(self):
         self.assertIn('Fall Concert', self._names('concert'))
 
-    def test_it_matches_on_the_client_organisation(self):
+    def test_it_matches_on_the_client_organization(self):
         """ The Treasurer is reading a bank line, so they often have the payer. """
         self.assertIn('Fall Concert', self._names('Lens and Lights'))
 
-    def test_it_matches_on_the_organisation_shortname(self):
+    def test_it_matches_on_the_organization_shortname(self):
         self.assertIn('Fall Concert', self._names('LNL'))
 
-    def test_it_matches_on_the_billing_organisation(self):
+    def test_it_matches_on_the_billing_organization(self):
         payer = OrgFactory(name='Student Activities Office', shortname='SAO')
         self.event.billing_org = payer
         self.event.save()
@@ -186,7 +186,7 @@ class EventLookupTests(TestCase):
         self.assertIn('Fall Concert', html)
         self.assertIn(self.org.retname, html)
 
-    def test_the_display_survives_an_event_with_no_organisation(self):
+    def test_the_display_survives_an_event_with_no_organization(self):
         orphan = Event2019Factory(event_name='Unattached Show')
         self.assertIn('Unattached Show', self.channel.format_item_display(orphan))
 

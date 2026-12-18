@@ -29,7 +29,7 @@ Fund Sources                        The funds (Legacy, SGA Budget, SGA Funding R
 Non-Event Revenue Sources           The kinds of income that aren't event billing, and the fund each goes into.
 Partition Codes                     The two accounts, 226-AG and 315-AG, and which side each starts on.
 CSV Column Aliases                  Other names for Workday's columns, for when Workday renames one.
-Service Colours                     The colour of each service on the dashboard's charts.
+Service Colors                     The color of each service on the dashboard's charts.
 Books transfers                     Every copy of the books taken, and the button that takes one (below).
 ==================================  ===================================================================================
 
@@ -59,7 +59,7 @@ Billing digest: waiting on approval after (days)    How long after an ISD was cr
 Spend Categories
 ----------------
 
-To **add** a category, click `Add` and give it a name and a chart colour. To **rename** one, just change its name:
+To **add** a category, click `Add` and give it a name and a chart color. To **rename** one, just change its name:
 everything in it follows.
 
 To **retire** a category, untick `Is active`. It disappears from the dropdowns, but everything already in it

@@ -63,8 +63,8 @@ class CalendarTests(ViewTestCase):
         self.assertEqual(entries.for_members(self.user), [])
         self.allow('view_events')
         members = self.names(entries.for_members(self.user))
-        # A cancelled one stays on members' calendars, marked
-        self.assertTrue({'Gala', 'Training', 'No classes', 'Cancelled: Called off'} <= members)
+        # A canceled one stays on members' calendars, marked
+        self.assertTrue({'Gala', 'Training', 'No classes', 'Canceled: Called off'} <= members)
         self.assertFalse(members & {'Surprise', 'Maybe', 'Called off'})
         self.assertFalse(any('General' in name for name in members))  # meetings are for those who can list them
         self.assertEqual(entries.for_exec(self.user), [])
@@ -72,7 +72,7 @@ class CalendarTests(ViewTestCase):
         self.allow('approve_event', 'view_hidden_event', 'list_mtgs')
         everything = self.names(entries.for_exec(self.user))
         self.assertTrue({'Gala', 'Training', 'Surprise', 'Maybe'} <= everything)
-        self.assertNotIn('Cancelled: Never agreed', everything)
+        self.assertNotIn('Canceled: Never agreed', everything)
         self.assertTrue(any('General' in name for name in everything))
 
     def test_a_closed_event_stays_on_the_public_feed_for_a_year(self):
@@ -83,7 +83,7 @@ class CalendarTests(ViewTestCase):
         self.assertIn('Last month', everyone)
         self.assertNotIn('Years ago', everyone)
 
-    def test_one_lnl_is_not_doing_is_not_coloured_as_waiting(self):
+    def test_one_lnl_is_not_doing_is_not_colored_as_waiting(self):
         self.allow('view_events')
         self.show('Band night', state=State.REQUESTED, kind=EventKind.for_purpose('not-ours'), visibility='members')
         rows = json.loads(self.client.get(reverse('cal:api-everything')).content)
@@ -191,7 +191,7 @@ class CalendarTests(ViewTestCase):
         first, last = (self.start + datetime.timedelta(days=days) for days in (-1, 1))
         ask = {'start': first.isoformat(), 'end': last.isoformat()}
         rows = json.loads(self.client.get(url, ask).content)
-        self.assertEqual({row['title'] for row in rows if 'Setup' not in row['title']}, {'Gala', 'Training', 'Cancelled: Called off'})
+        self.assertEqual({row['title'] for row in rows if 'Setup' not in row['title']}, {'Gala', 'Training', 'Canceled: Called off'})
         self.assertEqual(next(row for row in rows if row['title'] == 'Gala')['url'],
                          reverse('events:detail', args=[self.public.pk]))
         Officer.objects.create(user=self.user, title='President')
@@ -224,8 +224,8 @@ class CalendarTests(ViewTestCase):
     def test_each_event_says_its_stage_and_whether_it_needs_a_chief(self):
         self.allow('view_events', 'approve_event', 'view_hidden_event')
         rows = {row['title']: row for row in self.rows('cal:api-everything', show='event,part,' + ','.join(cal.STAGES))}
-        self.assertEqual({name: rows[name]['stage'] for name in ('Gala', 'Maybe', 'Cancelled: Called off')},
-                         {'Gala': 'confirmed', 'Maybe': cal.UNDECIDED, 'Cancelled: Called off': 'off'})
+        self.assertEqual({name: rows[name]['stage'] for name in ('Gala', 'Maybe', 'Canceled: Called off')},
+                         {'Gala': 'confirmed', 'Maybe': cal.UNDECIDED, 'Canceled: Called off': 'off'})
         self.assertEqual(rows['Setup for Gala']['stage'], 'confirmed')  # a part takes its event's
         self.assertTrue(rows['Gala'].get('needsChief') and rows['Setup for Gala'].get('needsChief'))  # nobody leads it
         self.assertNotIn('needsChief', next(row for row in self.rows('cal:api-public') if row['kind'] == 'event'))
@@ -306,7 +306,7 @@ class CalendarTests(ViewTestCase):
         ask = {'start': (timezone.localdate() - datetime.timedelta(days=7)).isoformat(),
                'end': (timezone.localdate() + datetime.timedelta(days=30)).isoformat()}
         self.assertEqual(len([row for row in self.rows('cal:api-public', **ask) if row['title'] == 'BRC meeting']), 1)  # gone once past
-        # The page draws Meetings as a split chip, its boxes greyed with it
+        # The page draws Meetings as a split chip, its boxes grayed with it
         page = self.client.get(reverse('events:calendar'), {'show': 'event,meeting,' + boxes[0]})
         self.assertContains(page, 'aria-label="Which meetings"')
         self.assertContains(page, 'value="%s" data-lnl-calendar-under="meeting" checked' % boxes[0])
@@ -323,7 +323,7 @@ class CalendarTests(ViewTestCase):
         self.assertEqual(ticked(show='meeting,hours'), {'hours'})
         page = self.client.get(reverse('events:calendar'))
         self.assertContains(page, 'data-lnl-calendar="%s"' % reverse('cal:api-everything'))
-        # One menu of tick boxes: the stages, which are the key to the colours, so there is no key under it
+        # One menu of tick boxes: the stages, which are the key to the colors, so there is no key under it
         self.assertContains(page, 'data-kind="event" data-stage="%s"' % cal.UNDECIDED)
         self.assertContains(page, 'Only ones that need a chief')
         self.assertNotContains(page, 'lnl-cal-key')
@@ -331,7 +331,7 @@ class CalendarTests(ViewTestCase):
         public = self.client.get(reverse('cal:list'))
         self.assertContains(public, 'data-lnl-calendar-show')
         self.assertNotContains(public, 'data-kind="event" data-stage')  # no stages to choose in its menu
-        # Its key has only the colours a public event can have, never the billing ones
+        # Its key has only the colors a public event can have, never the billing ones
         self.assertContains(public, 'lnl-cal-key')
         self.assertEqual([stage for stage, _ in public.context['calendar_key']], list(cal.PUBLIC_STAGES))
         self.assertNotContains(public, 'Waiting for billing review')

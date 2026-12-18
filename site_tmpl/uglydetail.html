@@ -163,7 +163,7 @@
                                 <table class="lnl-facts-table table">
                                     <tr>
                                         <th>Status</th>
-                                        <td>{{ event.status }}{% if event.costs_billed %} (cancelled, costs billed){% endif %}</td>
+                                        <td>{{ event.status }}{% if event.costs_billed %} (canceled, costs billed){% endif %}</td>
                                     </tr>
                                     <tr>
                                         <th>Kind</th>
@@ -207,7 +207,7 @@
                                     </tr>
                                     {% if event.cancelled %}
                                     <tr>
-                                        <th>Cancelled</th>
+                                        <th>Canceled</th>
                                         <td>
                                             {% if event.called_off_change.known %}
                                                 {% if event.called_off_change.by %}<a href="{% url "accounts:detail" event.called_off_change.by.id %}">{{ event.called_off_change.by }}</a> on {% endif %}{{ event.called_off_change.at|when }}
@@ -218,7 +218,7 @@
                                     </tr>
                                     {% permission request.user has 'events.event_view_sensitive' of event %}
                                         <tr>
-                                            <th>Why it was cancelled</th>
+                                            <th>Why it was canceled</th>
                                             <td>{{ event.cancelled_reason|or_dash }}</td>
                                         </tr>
                                     {% endpermission %}

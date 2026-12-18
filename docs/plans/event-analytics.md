@@ -36,7 +36,7 @@ It starts with one page and four charts. After that it grows a chart at a time, 
 | A vendor on each rental (`events.Vendor`). | Removed (events 0084), because nobody filled it in. Analytics has no vendor. |
 | LNL gear rented out was a one-off charge, found by matching words. | The Rental kind prices each pull list line (`EventKind.priced_by_gear`, `Event2019.gear_total`). `finance/activity.py` already includes it. Old years still have one-off charges. |
 | Crew roles were rows. | One `Position` row per person and department, with a free-text role (events 0060 to 0065). Read the tier and the department, never the role. |
-| Filters sat in a grey box. | A page's filters join its header (`docs/plans/events-ui.md`), and calendars have Show chips. Use the shared pieces in `docs/develop/front-end.rst`. |
+| Filters sat in a gray box. | A page's filters join its header (`docs/plans/events-ui.md`), and calendars have Show chips. Use the shared pieces in `docs/develop/front-end.rst`. |
 | `data.terms` was to hold the term helpers. | `events/terms.py` holds them. |
 
 ## What terms make possible
@@ -54,7 +54,7 @@ The old branch could only cut a year at fixed days. With real dates for each ter
 
 **Terms and fiscal years don't line up exactly.** A fiscal year starts on July 1, and E-Term 1 counts until the day before E-Term 2 begins, a few days into July. Proposed: a chart cut by term takes whole terms, each in the fiscal year its classes start in, so a fiscal year reads E2, A, B, C, D, E1 and no term is split. A chart cut by year goes by July 1 as finance does. The two can differ by the few events in those days, and the note under the chart says so.
 
-An event on a day no term covers goes in a grey *No term* bar. Nothing is guessed (decision T4 in `terms.md`).
+An event on a day no term covers goes in a gray *No term* bar. Nothing is guessed (decision T4 in `terms.md`).
 
 ## The old branch
 
@@ -71,7 +71,7 @@ What to do with each part:
 
 | Part on the branch | Here |
 |---|---|
-| `static/js/analytics.js`: one function that draws any chart from its data, in the site's colours, in both modes | **Phase 1**, cut down to bars, lines and horizontal bars |
+| `static/js/analytics.js`: one function that draws any chart from its data, in the site's colors, in both modes | **Phase 1**, cut down to bars, lines and horizontal bars |
 | `analytics/migrations/0001_access.py`: a permission on a model with no table | **Phase 1**, with `view_analytics` only |
 | `client_of` reading clients a list already loaded, instead of a query for each event | **Phase 1** if the query count needs it |
 | Comparing only like with like while a year runs | **Phase 1**, by week of term |
@@ -121,7 +121,7 @@ An event can use several services, so counting events by service counts some of 
 - One chart answers one question, and its title is that question or its answer in plain words.
 - Stacked bars for parts of a whole, lines for one stretch of time against another, horizontal bars for a ranking. Doughnuts stay on finance's dashboard: they can't show a change.
 - At most six series. The rest are *Other*.
-- Colours are `--lnl-chart-*`. Purple is Projection and movies only (`DESIGN.md`, "The Purple Is Taken Rule"). *Not classified* and *No term* are grey. The legend and the table name everything, so colour is never alone.
+- Colors are `--lnl-chart-*`. Purple is Projection and movies only (`DESIGN.md`, "The Purple Is Taken Rule"). *Not classified* and *No term* are gray. The legend and the table name everything, so color is never alone.
 - Chart.js 2.4, already loaded by `base.html`, draws them. No library is added.
 - A figure that covers part of a term or a year says so ("B26 so far").
 - No chart names an event. One that names clients counts only the events `events.visibility.visible_to` returns for the reader.
@@ -168,7 +168,7 @@ It isn't as cheap as its docstring says. It also works out what each event was b
 
 ### Done when
 
-- Tests: 403 without the permission, the navigation tests, an empty database, each choice changing the figures, the grey *No term* and *Not classified*, a hidden event, a term compared with one that started on another day, and the query count. For finance's report: the view by year unchanged, and the view by term agreeing with the first chart.
+- Tests: 403 without the permission, the navigation tests, an empty database, each choice changing the figures, the gray *No term* and *Not classified*, a hidden event, a term compared with one that started on another day, and the query count. For finance's report: the view by year unchanged, and the view by term agreeing with the first chart.
 - `check-page` on the page in light and dark mode at desktop and phone width. `check-migration` on the permission's migration, forward and back, on MySQL too.
 - Docs: `docs/reference/analytics.rst` (short, with "how to add a chart"), a help page, `docs/develop/architecture.rst` and the app list in the root `CLAUDE.md`.
 

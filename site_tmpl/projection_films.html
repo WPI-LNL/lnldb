@@ -30,7 +30,7 @@
         {% for event in events %}
             <tr class="{{ event|projection_class:films }}">
                 <td data-col="event_name"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
-                    {% if event.cancelled %}<span class="lnl-tag lnl-tag-danger">Cancelled</span>
+                    {% if event.cancelled %}<span class="lnl-tag lnl-tag-danger">Canceled</span>
                     {% elif not event.approved %}<span class="lnl-tag lnl-tag-warn">Awaiting approval</span>{% endif %}
                     {% if event.is_test %}<span class="lnl-tag">{{ event.kind }}</span>{% endif %}</td>
                 <td data-label="Showing">{{ event.datetime_nice }}</td>

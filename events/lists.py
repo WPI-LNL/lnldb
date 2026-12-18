@@ -115,7 +115,7 @@ LISTS = {
         REVIEW, (NAME, CLIENT, PLACE, STARTS, CONTACT, CHIEFS, REPORTS, SERVICES, TASKS), old=('unreviewed',)),
     'closed': EventList('Closed events', _in(State.CLOSED), columns=(NAME, CLIENT, PLACE, STARTS, CHIEFS, SERVICES),
                         newest_first=True, old=('closed',)),
-    'called-off': EventList('Cancelled and declined events', _in(*OFF),
+    'called-off': EventList('Canceled and declined events', _in(*OFF),
                             columns=(NAME, CLIENT, PLACE, STATUS, STARTS, SERVICES), newest_first=True),
     'gear-out': EventList(
         'Gear still out', lambda: BaseEvent.objects.filter(kind__priced_by_gear=True, pull_list__pulled=True,

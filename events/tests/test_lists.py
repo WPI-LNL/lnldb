@@ -46,7 +46,7 @@ class ListTests(ViewTestCase):
 
     def test_what_each_holds(self):
         wanted = {
-            'upcoming': {'Expected', 'Requested', 'Accepted', 'Confirmed', 'Declined', 'Cancelled', 'Not ours'},
+            'upcoming': {'Expected', 'Requested', 'Accepted', 'Confirmed', 'Declined', 'Canceled', 'Not ours'},
             'needs-chief': {'Confirmed'},
             'expected': {'Expected'},
             'requested': {'Requested'},
@@ -55,7 +55,7 @@ class ListTests(ViewTestCase):
             'open': {'Confirmed', 'Late confirmed', 'Happened', 'Reviewed'},
             'pending-review': {'Happened', 'Late confirmed'},
             'closed': {'Closed'},
-            'called-off': {'Cancelled', 'Declined'},
+            'called-off': {'Canceled', 'Declined'},
             'never-settled': {'Old request'},
         }
         for status, names in wanted.items():

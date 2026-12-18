@@ -99,7 +99,7 @@ purchase. This report puts the breakdown and the receipts together for you from 
    with no SGA number or approval date.
 #. Click `PDF for SGA`. The PDF starts with the breakdown: the request's number, approval date, amount approved and
    total spent, then each line of the request with every purchase charged to it. Then come the receipts, in the
-   order the breakdown numbers them, each page labelled with its receipt number.
+   order the breakdown numbers them, each page labeled with its receipt number.
 #. Submit it on myWPI: open the *Student Government Association* page, the `Surveys` tab, then *Funding Request
    Report Form*, and attach the PDF.
 
@@ -133,7 +133,7 @@ line's totals, and every purchase under it with its own amounts, date and receip
 #. For each line, type how many **Undergraduates** benefited, then click `Save answers`.
 
 #. Click `PDF for SGA` on a line to download that line's payment request: SGA's questions answered, its purchases,
-   then its receipts, each page labelled with its number. `Every line's PDF (zip)` at the top downloads them all.
+   then its receipts, each page labeled with its number. `Every line's PDF (zip)` at the top downloads them all.
 #. Submit each line's request to SGA the way SGA asks.
 
 **Group funds** are the rest of the same Workday line charged to money that carries forward, such as Legacy: if a
@@ -157,7 +157,7 @@ Reading a Report
 - **Costs SGA pays for aren't LNL's losses.** On the *Events* report, costs paid from a funding request or the SGA
   budget are shown separately and don't reduce an event's margin.
 - **$0, ? and the dash mean different things.** $0 is nothing, **?** is not known yet (an account's cash with no
-  Workday balance, say) and a grey dash is a figure that doesn't apply to that row. Below zero is in parentheses. See
+  Workday balance, say) and a gray dash is a figure that doesn't apply to that row. Below zero is in parentheses. See
   *Reading the Figures* in :doc:`overview`.
 - **Money going out is in parentheses.** On *Income and spending*, *Money in* plus *Money out* is the Net, and on the
   *Events* report a cost is in parentheses wherever it is shown. The CSV files carry the same signs, as a minus. The

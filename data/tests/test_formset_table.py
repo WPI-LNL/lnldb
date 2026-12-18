@@ -148,6 +148,7 @@ class FormsetPageTests(ViewTestCase):
         self.event = Event2019Factory.create(event_name='Spring Concert', uses_new_discounts=True)
 
     def test_pages_draw_the_shared_table(self):
+        term_around(timezone.localdate(), test=self)  # the office hours page needs a term around today to draw its table
         pit = Projectionist.objects.create(user=self.user)
         LeadFactory.create(event=self.event, crew_chief=self.user)
         ServiceFactory.create()  # the services page draws a table for each category with a service to add

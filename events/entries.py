@@ -8,7 +8,7 @@ them, as they are public dates. There are four audiences:
   and public notes, a year back. An event stays
   once it has been billed and closed, so it doesn't vanish from a subscriber's calendar days after it happened.
 - ``for_members``: every event shown to members, meetings and notes. That takes in one LNL isn't doing but keeps on the
-  calendar, one an officer showed early, and one that was called off, marked as cancelled.
+  calendar, one an officer showed early, and one that was called off, marked as canceled.
 - ``for_exec``: the same with events still being decided and ones kept hidden, for who may see those.
 - ``my_calls``: where one person is expected, from when to when (``events.crew.calls_of``).
 
@@ -70,7 +70,7 @@ class Entry:
 
 def with_occurrences(events):
     """Events and the occurrences of them that show on calendars. Each occurrence holds the same event as the list, with
-    its clients, crew and bills already fetched, so drawing it, colour and all, asks the database nothing more."""
+    its clients, crew and bills already fetched, so drawing it, color and all, asks the database nothing more."""
     found = list(with_bills(events).select_related('location__building')
                  .prefetch_related('org', 'positions__areas__category', 'positions__person').order_by('datetime_start'))
     by_pk = {event.pk: event for event in found}

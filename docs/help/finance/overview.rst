@@ -135,7 +135,7 @@ Every finance page writes figures the same way:
   parentheses, so the figures add up as they read.
 - **$0**: nothing. The figure is known, and it is zero.
 - **?**: not known yet. For example, an account's cash before you have recorded a Workday balance for it.
-- **—** (a grey dash): the figure doesn't apply to that row. For example, SGA's budget starts each year empty, so it has
+- **—** (a gray dash): the figure doesn't apply to that row. For example, SGA's budget starts each year empty, so it has
   no opening balance.
 
 Hover over a **?** or a dash to see why. Bills and invoices sent to clients, and the form sent to SGA, write a credit as

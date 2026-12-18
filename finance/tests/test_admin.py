@@ -100,7 +100,7 @@ class VocabularyGuardTests(TestCase):
             lnl_spend_category=category('consumables'))
         self.assertFalse(fund_admin.has_delete_permission(self.request, fund('sga_budget')))
 
-    def test_the_colour_swatch_renders_the_stored_colour(self):
+    def test_the_color_swatch_renders_the_stored_color(self):
         html = self.admin.swatch(category('consumables'))
         self.assertIn(category('consumables').color, html)
 
@@ -240,7 +240,7 @@ class ColumnAliasAdminTests(TestCase):
 
 
 class ServiceColorAdminTests(TestCase):
-    def test_the_swatch_shows_the_configured_colour(self):
+    def test_the_swatch_shows_the_configured_color(self):
         from events.tests.generators import CategoryFactory
-        colour = ServiceColor.objects.create(category=CategoryFactory(), color='#4E79A7')
-        self.assertIn('#4E79A7', site._registry[ServiceColor].swatch(colour))
+        color = ServiceColor.objects.create(category=CategoryFactory(), color='#4E79A7')
+        self.assertIn('#4E79A7', site._registry[ServiceColor].swatch(color))

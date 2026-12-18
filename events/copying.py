@@ -74,7 +74,7 @@ def first_day(about):
 
 
 def events_to_copy(group):
-    """A group's events that still mean something. Cancelled and declined ones stay behind."""
+    """A group's events that still mean something. Canceled and declined ones stay behind."""
     return Event2019.objects.filter(group=group).exclude(state__in=OFF) \
         .order_by('datetime_start')
 

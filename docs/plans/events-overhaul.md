@@ -22,7 +22,7 @@ Checked against this branch on 2026-12-09. A requirements and analysis document 
 
 - **Two event classes divided by schema age, not by kind.** `BaseEvent` (polymorphic) has the shared fields, `Event` is the 2012 shape, and `Event2019` is everything since. Check-in, Duplicate, the API and attendance work on `Event2019` only. Finance prices both shapes (`finance/activity.py`).
 - **One event means one location, one time span and one bill.** `location` is required and the three datetimes are non-null. `EventOccurrence` (name, start, end) is the only way to split an event into parts.
-- **Crew chiefs are modelled, and crew isn't.** `EventCCInstance` is one chief per category or service, and it holds the setup time and location too. Ordinary crew exist only after the fact, as `Hours` and `CrewAttendanceRecord`.
+- **Crew chiefs are modeled, and crew isn't.** `EventCCInstance` is one chief per category or service, and it holds the setup time and location too. Ordinary crew exist only after the fact, as `Hours` and `CrewAttendanceRecord`.
 - **Status lives in two unconnected systems.** One is `event_status` (five values in `settings.EVENT_STATUSES`). The other is the flags `approved`, `reviewed`, `closed` and `cancelled`, each with `_on` and `_by`. A computed `status` property, finance's billing stage and the next-step line all derive status again. `approved` is what makes an event visible to members, and Approve also jumps the status straight to Confirmed.
 - **Prices are computed live.** Editing a pricelist changes the total of events that are already billed. `Quote` stores a row of HTML every time the PDF is viewed.
 - **Flags stand in for types.** These are `test_event`, `sensitive`, `billed_in_bulk` and `is_sga_funded`. Code spots a movie by the category name "Projection", and `projection/forms.py` hard-codes the location and times.
@@ -53,7 +53,7 @@ The outside analysis also reported these. Confirm each with a test before fixing
 - An automatic discount stays after the service that earned it is removed (confirmed; fixed in 1.6).
 - A ticked discount is worth $0 when the event has no pricelist (confirmed; fixed in 1.6).
 - Duplicate hours rows, and the edit-hours page crashing on a person with hours in two categories.
-- Deny then Reopen leaves the event cancelled (confirmed 2026-12-10: Reopen only clears `closed`, `flow.py`, `reopen`).
+- Deny then Reopen leaves the event canceled (confirmed 2026-12-10: Reopen only clears `closed`, `flow.py`, `reopen`).
 - Check-out crashes on an event with no crew chief (confirmed 2026-12-10: `flow.py`, `checkout`, takes the earliest chief setup time).
 - The 25Live lookup has no timeout and can fail half-way through a save (confirmed 2026-12-10, `mkedrm.py`).
 
@@ -195,40 +195,40 @@ Migration:
 | Happened | Over; waiting on CC reports, hours and review. Set by a scheduled job. | new |
 | Reviewed | Reviewed for billing; finance takes over | Post Event and `reviewed` |
 | Closed | Paid, or nothing owed. Locked, except CC reports. | `closed` |
-| Declined | LNL said no | Deny, which today sets cancelled and closed |
-| Cancelled | Called off after being requested. The log keeps the status it was cancelled from, so "cancelled after confirmed" is countable without a separate status. | `cancelled` |
+| Declined | LNL said no | Deny, which today sets canceled and closed |
+| Canceled | Called off after being requested. The log keeps the status it was canceled from, so "canceled after confirmed" is countable without a separate status. | `cancelled` |
 
 **Allowed moves** (W1, decided 2026-12-10). Anything not listed is refused; the officer reaches it through the listed moves. Each move has its permission (above) and goes in the status log.
 
   | From | To | How |
   |---|---|---|
-  | Expected | Requested, Accepted, Confirmed, Cancelled | by an officer (Cancel: see CX1) |
-  | Requested | Accepted, Confirmed, Declined, Cancelled | by an officer |
-  | Accepted | Confirmed, Cancelled, back to Requested | by an officer |
+  | Expected | Requested, Accepted, Confirmed, Canceled | by an officer (Cancel: see CX1) |
+  | Requested | Accepted, Confirmed, Declined, Canceled | by an officer |
+  | Accepted | Confirmed, Canceled, back to Requested | by an officer |
   | Confirmed | Happened | by the scheduled job once the end has passed, or by an officer early |
   | Confirmed | Reviewed | by `review_event`, with a warning ("this event hasn't happened yet") and a reason |
-  | Confirmed | Cancelled, back to Accepted | by an officer |
+  | Confirmed | Canceled, back to Accepted | by an officer |
   | Happened | Reviewed | by `review_event` (an event, or a Group in one step) |
   | Happened | back to Confirmed | by an officer, if it was marked early or its date moved |
   | Reviewed | Closed | by the Treasurer from the Billing page, or the scheduled job for $0 and no-bill events |
-  | Reviewed | the status before the review | Unreview, by `review_event`, only while no bill exists. Read from the log: Happened usually, Confirmed after an early review, Cancelled after "Bill cancellation costs" |
+  | Reviewed | the status before the review | Unreview, by `review_event`, only while no bill exists. Read from the log: Happened usually, Confirmed after an early review, Canceled after "Bill cancellation costs" |
   | Closed | Reviewed | Reopen, by an officer (warns when a bill is paid) |
-  | Cancelled | Reviewed | "Bill cancellation costs", by `review_event`, with a reason (below) |
-  | Cancelled, Declined | the status before | Reopen (below) |
+  | Canceled | Reviewed | "Bill cancellation costs", by `review_event`, with a reason (below) |
+  | Canceled, Declined | the status before | Reopen (below) |
 
-  - **Visibility on other moves** (V1, decided): moving back keeps the visibility as it is; it only changes automatically at Confirmed. A Cancelled event drops off the public calendar and the API and stays on members' pages, marked Cancelled.
+  - **Visibility on other moves** (V1, decided): moving back keeps the visibility as it is; it only changes automatically at Confirmed. A Canceled event drops off the public calendar and the API and stays on members' pages, marked Canceled.
   - **Who can cancel** (CX1, decided): officers, any event; the requester and members of its clients, their own event before it has Happened, with exec notified. Chiefs and the event's creator no longer hold `cancel_event` on their events.
   - **Accepting a quote doesn't confirm the event** (decided). The client's acceptance is recorded on the document (1.6) and exec is notified; an officer then confirms, which shows the usual warnings and the visibility it will set.
-  - **Declined is only for saying no before LNL has said yes** (decided). Once an event is Accepted or Confirmed, backing out is Cancelled, by either side: the Cancel dialog asks who called it off (the client or LNL), and the log keeps it, so "LNL backed out" is countable without its own status.
+  - **Declined is only for saying no before LNL has said yes** (decided). Once an event is Accepted or Confirmed, backing out is Canceled, by either side: the Cancel dialog asks who called it off (the client or LNL), and the log keeps it, so "LNL backed out" is countable without its own status.
   - **Reviewing before the event is over** is allowed with a warning and a reason (decided), as the Group review already does. Today's review allows it silently.
   - **Unreview** is new (decided): today a wrong review can't be undone in the site. It returns the event to the status it had before the review. Once a bill exists, the bill is dealt with first.
-  - **No Cancel from Happened onward** (decided). A no-show where LNL set up anyway is billed or written off, not cancelled. Today's Cancel refuses only closed events.
-  - **Moving backwards** (Confirmed → Accepted, Accepted → Requested) is kept for the rare case (decided), instead of cancelling and reopening, which would leave a misleading log.
-  - **Cancellation costs are billed case by case** (decided 2026-12-10). A sub-rental already paid for and not refundable is passed on to the client; LNL's own services are billed after a cancellation only when crew had started setting up. Finance never bills a cancelled event today (its lists drop `cancelled`), so this is new:
-    - "Bill cancellation costs" on a Cancelled event opens the review dialog: the officer removes the lines that aren't owed, keeps the rest, gives a reason, and the event goes to Reviewed and on to billing like any other. A $0 result stays Cancelled.
-    - The event keeps a "cancelled, costs billed" mark, so stats, the Hall of Shame and "events that ran" still treat it as cancelled, while finance's Billing page and income treat it as billable. That is a finance change: made under `finance/CLAUDE.md`, with the finance suite run and the Treasurer's OK on how it shows in finance's reports.
+  - **No Cancel from Happened onward** (decided). A no-show where LNL set up anyway is billed or written off, not canceled. Today's Cancel refuses only closed events.
+  - **Moving backwards** (Confirmed → Accepted, Accepted → Requested) is kept for the rare case (decided), instead of canceling and reopening, which would leave a misleading log.
+  - **Cancellation costs are billed case by case** (decided 2026-12-10). A sub-rental already paid for and not refundable is passed on to the client; LNL's own services are billed after a cancellation only when crew had started setting up. Finance never bills a canceled event today (its lists drop `cancelled`), so this is new:
+    - "Bill cancellation costs" on a Canceled event opens the review dialog: the officer removes the lines that aren't owed, keeps the rest, gives a reason, and the event goes to Reviewed and on to billing like any other. A $0 result stays Canceled.
+    - The event keeps a "canceled, costs billed" mark, so stats, the Hall of Shame and "events that ran" still treat it as canceled, while finance's Billing page and income treat it as billable. That is a finance change: made under `finance/CLAUDE.md`, with the finance suite run and the Treasurer's OK on how it shows in finance's reports.
 
-- **No Postponed status** (decided). A postponed event is cancelled and a new one made, as today. The duplicate dialog (1.8) can link the new event to the cancelled one ("rescheduled from").
+- **No Postponed status** (decided). A postponed event is canceled and a new one made, as today. The duplicate dialog (1.8) can link the new event to the canceled one ("rescheduled from").
 - **Confirming warns, never refuses** (decided), when any of these is missing: a client or payer, times, a location. On a billable kind it also warns when no quote has been accepted ("Confirmed on an estimate"). Each warning can be passed with a reason, which goes in the status log.
 - **Reviewing warns** about missing CC reports and hours, and never refuses (decided). Sometimes they never come in.
 - **A quote revised after Confirmed** leaves the event Confirmed (decided). The event page shows "Revised quote not yet accepted" until the client accepts it. Small tweaks after confirmation are normal.
@@ -245,7 +245,7 @@ Migration:
   - **Documentation is part of the change** (the maintainer asked for it): `docs/develop/deploy.rst` gets a "Scheduled jobs" section with the exact crontab line, how to install it with `crontab -e`, how to check it with `crontab -l`, and a table of every job (what it does, how often, which app owns it, how to run it by hand). `docs/reference/finance.rst`'s billing digest section is changed to point there instead of giving its own cron line. Each later job is added to the table in the change that adds it.
 - "Needs crew", "late", "awaiting payment" and "paid" stay computed, not statuses.
 - **Compatibility:** `approved`, `reviewed`, `closed` and `cancelled` (with `_on` and `_by`) are kept in sync from the status until every reader has moved, because finance reads `reviewed` and `closed`. Nothing writes them directly any more (see `events/workflow.py` above). They are removed in 1.9.
-- **"Not ours, keep on calendar"** (decided 2026-12-10). When an Expected or Requested event turns out not to be LNL's work but still happens (the client hired an outside company), an officer changes its kind to Placeholder on the same event, with a reason. Its visibility moves to the Placeholder default (Members) at the same time, unless set by hand, so it reaches the members' calendar even though it never reaches Confirmed. The change and the status it was at go in the status log, so lost yearly events stay countable. The event keeps its row, history and calendar entry, drops out of crew and billing lists, and next year's "did we do this last year?" finds it with the reason. It is not cancelled and re-made.
+- **"Not ours, keep on calendar"** (decided 2026-12-10). When an Expected or Requested event turns out not to be LNL's work but still happens (the client hired an outside company), an officer changes its kind to Placeholder on the same event, with a reason. Its visibility moves to the Placeholder default (Members) at the same time, unless set by hand, so it reaches the members' calendar even though it never reaches Confirmed. The change and the status it was at go in the status log, so lost yearly events stay countable. The event keeps its row, history and calendar entry, drops out of crew and billing lists, and next year's "did we do this last year?" finds it with the reason. It is not canceled and re-made.
 - **Closing events with nothing to bill** (decided 2026-12-10). An event whose kind has `billable` off (Internal, Placeholder, Test / Joke), or a billable event with No bill needed, still goes Happened → Reviewed by hand, as today, so someone checks hours and reports. Once it is Reviewed, the scheduled job closes it, logged as set by the system. Finance integration:
   - Finance's Billing page only lists billable kinds. A non-billable event never appears as "ready to bill" and never needs the Treasurer's No bill needed (`NoBillNeeded` is for billable events only).
   - Closing is what releases the event's linked costs from "Event costs awaiting payment" (finance already treats Closed as done), so supplies bought for a training reach the normal figures once it closes.
@@ -263,7 +263,7 @@ Migration:
   | → Accepted | (no such step today) | Nothing. The officer tells the client, as with Approve today. |
   | → Confirmed (today: Approve) | Email "has been approved" to the VP list. No client email. Also adds the event's contact to its client automatically when the event has one client (`events/views/flow.py`, `approval`). | Same email. The automatic adding of the contact is already gone (Phase 0, S6). |
   | → Declined (today: Deny) | Optional email to the contact with the reason, BCC the VP list | Same |
-  | → Cancelled | Optional email to the contact ("notify" tick box), BCC the VP | Same, plus a notice to anyone in a position on the event |
+  | → Canceled | Optional email to the contact ("notify" tick box), BCC the VP | Same, plus a notice to anyone in a position on the event |
   | → Happened | (no such step today) | Nothing. Report and hours reminders come with 1.7. |
   | → Reviewed, → Closed | Nothing | Nothing |
   | Reopen | Nothing | A notice to anyone in a position on the event that it is back on (decided above) |
@@ -271,14 +271,14 @@ Migration:
   | Not a transition: event edited, attachments changed, worktag entered, start and end | Email and Slack per preferences (`mkedrm.py`, `flow.py`, `send_start_end`) | Unchanged |
 
 - **Reopen from Closed**, the common case today, returns the event to Reviewed and clears the old `closed` flag, logged with a reason. When the event has a paid bill the dialog warns first. The automatic close leaves it alone (above).
-- Reopen can bring an event back from Cancelled or Declined. It returns the event to the status it had before, read from the status log (decided 2026-12-10). The dialog shows that status with the usual warnings for it, and lets the officer pick an earlier status instead. Crew positions stay on a cancelled event, so reopening brings them back, and the crew are told it is back on.
+- Reopen can bring an event back from Canceled or Declined. It returns the event to the status it had before, read from the status log (decided 2026-12-10). The dialog shows that status with the usual warnings for it, and lets the officer pick an earlier status instead. Crew positions stay on a canceled event, so reopening brings them back, and the crew are told it is back on.
 - **Migration from the old values.** Counted on production 2026-12-10 (the counts are in the addendum). The status word is unreliable: most events have the word "Pro", which isn't one of the five values in `settings.EVENT_STATUSES`, and many events' words contradict their flags (for example "Pre-Request" on reviewed events). So **the flags decide, in this order, and the status word is read only for events with no flag set**:
 
   | Rule (first that matches) | New status |
   |---|---|
   | `cancelled`, and the history shows a Deny (reversion comment "Denied") | Declined |
   | `cancelled`, `closed` and not `approved`, with no history (Deny sets both flags; Cancel sets only `cancelled`) | Declined |
-  | `cancelled` otherwise | Cancelled |
+  | `cancelled` otherwise | Canceled |
   | `closed` | Closed |
   | `reviewed` | Reviewed |
   | `approved`, ended | Happened |
@@ -291,11 +291,11 @@ Migration:
 
   - The rehearsal checks that every event gets exactly one status and that the totals add up to the number of events.
   - Each migrated event gets one status log entry, "Set by migration from: <word> / <flags>", so the old values stay readable. The old fields are not changed, so rolling back only deletes the new status and log rows.
-  - A cancelled or declined event's log entry records the status it was cancelled from (Confirmed if `approved`, otherwise from the word), which Reopen reads.
+  - A canceled or declined event's log entry records the status it was canceled from (Confirmed if `approved`, otherwise from the word), which Reopen reads.
   - Visibility as set in 1.1.
-  - Clean-up lists for officers, never automatic: requests (Expected, Requested, Accepted, or Confirmed without approval) whose dates have passed, to be cancelled or closed by hand.
+  - Clean-up lists for officers, never automatic: requests (Expected, Requested, Accepted, or Confirmed without approval) whose dates have passed, to be canceled or closed by hand.
   - Old events never closed (decided 2026-12-10):
-    - **M11** (in the migration): every 2012 event not yet closed or cancelled becomes Closed (cancelled and declined 2012 events keep that status), logged "closed by migration". Anything from 2012 to 2019 is long gone. This also removes those events from "Billed, not paid" on finance's Balances page (`finance/balances.py`), so the rehearsal measures that total first, and the Treasurer is told the figure before it ships.
+    - **M11** (in the migration): every 2012 event not yet closed or canceled becomes Closed (canceled and declined 2012 events keep that status), logged "closed by migration". Anything from 2012 to 2019 is long gone. This also removes those events from "Billed, not paid" on finance's Balances page (`finance/balances.py`), so the rehearsal measures that total first, and the Treasurer is told the figure before it ships.
     - **M12** (a one-off command, not the migration): a current event that is Reviewed but not closed becomes Closed when finance's billing stage shows it paid or No bill needed (`finance/billing.py`, the `CLOSABLE` stages) **and** `close_refusal` has no objection (an item marked paid whose money hasn't arrived is refused, as on the Billing page). It needs finance's live code, which a migration's historical models can't run, so it is a management command with `--dry-run`, run after the migration. The rest stay Reviewed for the Billing page.
     - These are the only places that also set the old `closed` flag (with `closed_on` set to the time it ran and `closed_by` empty), because finance still reads it. Rolling back clears it again for exactly the rows the log marks "closed by migration".
 
@@ -340,7 +340,7 @@ Migration:
   **"LNL's own event"** (decided 2026-12-10, F6) is a tick box on the event, separate from the payer and clients, because LNL's own events are sometimes put on some other client rather than on LNL. It isn't a payer and needs no special client row.
   - Ticked by default from the kind (`default_lnl_own`, on for Movie), by the bulk movie form when LNL is showing, or by hand on any event, whatever client it is on. Hidden on kinds that are never billed (Internal, Placeholder, Test / Joke), where it changes nothing.
   - Ticking it records finance's `NoBillNeeded` for the event, with the reason "LNL's own event", the person who ticked it as `decided_by`, and a new `automatic` field set (so an automatic record can be told from the Treasurer's; the $0 review in 1.2 sets it too), so it never waits on the Billing page (M8: the Treasurer said confirming each one isn't necessary). Unticking it removes that record, but never one the Treasurer made by hand, and the "no payer" warning comes back at Confirmed.
-  - While it is ticked: no payer is needed (no warning at Confirmed); the survey, billing emails and the worktag warnings are skipped; SGA-funded is ignored and greyed out.
+  - While it is ticked: no payer is needed (no warning at Confirmed); the survey, billing emails and the worktag warnings are skipped; SGA-funded is ignored and grayed out.
   - Ticking it on an event that already has a bill is refused with a warning: the bill is dealt with first.
   - On a Group it is copied down to its Events like the payer (1.4); a ticked Group reviews to $0 and closes.
   - Finance's reports file a ticked event under a new **Internal** client type (`ClientType`, set in `client_type_for`) ahead of whatever client is on it, so an LNL movie on a student org's client never counts as a $0 student-org event. Finance otherwise keeps showing the event's client as today.
@@ -369,7 +369,7 @@ Four levels, decided 2026-12-10 from the New Student Orientation case (five show
   - **The Group's bill is a multi-bill** (`MultiBilling`) over its Events, before and after 1.6. Finance already credits each covered Event its share of a multi-bill payment by price (`calculators.multibill_income`), so revenue per Event keeps working. Its Events are marked `billed_in_bulk`, so finance's multi-bill page finds them.
   - **A Group must be reviewed before it is billed, in one step with its Events** (decided 2026-12-10). "Review group for billing" opens one dialog showing every Event's lines, the combined total, and each Event's warnings (missing CC reports, hours, forgotten check-outs). Confirming reviews the Group and moves every Happened Event in it to Reviewed together, each logged "reviewed with the group". Nobody reviews each Event and then the Group separately.
     - The Group still has no status (G2). Its review is a record on the Group (who and when), which is what makes its bill ready; finance sees each Event's own Reviewed. An Event in a Group can't be billed on its own, and reviewing one Event alone doesn't make the bill ready.
-    - Events not yet Happened (a showing still to come) are listed with a warning, and the review can go ahead with a reason, as other reviews do; they are then reviewed early and billed with the rest (G10, decided); Unreview covers one later cancelled. Cancelled and Declined Events are left out.
+    - Events not yet Happened (a showing still to come) are listed with a warning, and the review can go ahead with a reason, as other reviews do; they are then reviewed early and billed with the rest (G10, decided); Unreview covers one later canceled. Canceled and Declined Events are left out.
   - **A Group's quote or estimate** is one document covering all its billable Events' lines, in sections per Event, to the Group's payer. Sending a quote for the Group freezes every Event in it (1.6); otherwise each Event freezes when the Group's multi-bill is made.
     - The same permission as reviewing an Event (`events.review_event`), so the VP reviews event Groups and the Head Projectionist reviews movie Groups.
     - If the combined total is $0, the review records No bill needed on each of its Events (the record belongs to one event) and closes them, as for a single Event (M10).
@@ -482,7 +482,7 @@ The biggest stage, done together with finance.
   - **crew notes:** anyone else on the crew can add optional notes to the event (what broke, what to bring next time). Never required, never on the Hall of Shame
   - draft and submitted states, with autosave
   - can be written at any time and are never locked
-  - **The Hall of Shame** (`/db/members/shame/`, `accounts.views.shame`) counts missing reports today. It counts every chief assignment with no report, including cancelled events, events that haven't happened yet, and test events. It is rewritten to count only lead positions on events that have reached Happened or later, and only on kinds with `needs_cc_report` (Event and Movie as seeded). A missing report counts as soon as the event is over (decided). It leaves out Cancelled, Declined and Test / Joke events. A draft doesn't count as written.
+  - **The Hall of Shame** (`/db/members/shame/`, `accounts.views.shame`) counts missing reports today. It counts every chief assignment with no report, including canceled events, events that haven't happened yet, and test events. It is rewritten to count only lead positions on events that have reached Happened or later, and only on kinds with `needs_cc_report` (Event and Movie as seeded). A missing report counts as soon as the event is over (decided). It leaves out Canceled, Declined and Test / Joke events. A draft doesn't count as written.
   - the prior year's reports linked from the event and its duplicate
 
 ### 1.8 Duplication ("paste special")
@@ -497,7 +497,7 @@ A dialog of tick boxes for what to copy:
 - notes
 - child Events and Occurrences, so copying a Group copies the tree
 
-When the event being copied is cancelled, the dialog offers "rescheduled from", which links the two events.
+When the event being copied is canceled, the dialog offers "rescheduled from", which links the two events.
 
 Also "repeat as a series" for movies and weekly trainings (`django-recurrence` is installed only as a dependency of `django-ical`: using it directly means adding it to `requirements/base.in`, and to `INSTALLED_APPS` if its fields are used). This comes last because it has to copy everything built in 1.3 to 1.6.
 
@@ -631,13 +631,13 @@ Added 2026-12-09.
 | **From the second review (2026-12-10)** | | |
 | BR1 | Decided: each stage is built on a new branch made from `claudes-plan`. Where stages merge is decided later. | 0 |
 | CX1 | Decided: officers can cancel any event; the requester and members of its clients can cancel their own event before it has Happened, and exec is notified. Chiefs and the creator lose `cancel_event` on their events (`events/perms.py`). | 1.2 |
-| V1 | Decided: moving back keeps the visibility as it is (it only changes automatically at Confirmed). A Cancelled event drops off the public calendar and the API, and stays on members' pages marked Cancelled. | 1.2 |
+| V1 | Decided: moving back keeps the visibility as it is (it only changes automatically at Confirmed). A Canceled event drops off the public calendar and the API, and stays on members' pages marked Canceled. | 1.2 |
 | V1b | Decided: only the people who can see an Involved event (crew in positions, its client, officers who see hidden events) can check in to it; a lead can add hours for an extra helper afterwards. | 1.5 |
-| G10 | Decided: in a Group review, showings still to come are reviewed early, with the reason, and billed with the rest; Unreview covers a showing that is later cancelled. | 1.4 |
+| G10 | Decided: in a Group review, showings still to come are reviewed early, with the reason, and billed with the rest; Unreview covers a showing that is later canceled. | 1.4 |
 | **From going over the build (2026-12-11)** | | |
 | P3 | Decided: the price list, fees, discounts and SGA-funded on an event are for officers (`edit_event_fund` for the whole site). Crew chiefs keep services, extras, rentals and one-offs. | 1.6 |
 | M15 | Decided: bulk movies for another organization go on the default price list, like every other new event, and the rights are a rental with no LNL fee on the first showing of each film. | 1.6 |
-| N2 | Decided: the public feed goes a year back and keeps an event once it is closed. Cancelled and declined ones still drop off. | 2.6 |
+| N2 | Decided: the public feed goes a year back and keeps an event once it is closed. Canceled and declined ones still drop off. | 2.6 |
 | S7 | Decided: sending the Workday bill payment form adds nobody to the client, the same rule as S6. | 1.3 |
 
 ## Scope and order
@@ -691,7 +691,7 @@ Added 2026-12-10. What each stage still needs before it can be built. A stage is
 - [x] Production's crontab (checked 2026-12-10) has no active lines, so the new line is the first; nothing old to remove. The release notes should say that the weekly billing digest will start arriving. The start/end emails stay off until their target address is fixed (see 1.2).
 - [x] W1: the allowed status moves (decided 2026-12-10).
 - [x] CX1: who can cancel (decided 2026-12-10).
-- [x] V1: visibility on backward moves and cancelling (decided 2026-12-10).
+- [x] V1: visibility on backward moves and canceling (decided 2026-12-10).
 - [x] Old-to-new mapping written from production's counts and confirmed, with M11 and M12 decided (2026-12-10, see 1.2).
 - [x] Kinds with no bill close automatically after Reviewed (decided 2026-12-10; see 1.2, "Closing events with nothing to bill").
 - [x] Reopen returns an event to the status it had before, with the option of an earlier one (decided 2026-12-10).
@@ -740,14 +740,14 @@ The stage sections and the Open decisions table are the record of what was decid
 
 - 2026-12-09: first draft written. Nothing built.
 - 2026-12-10: every decision for Phase 0 to 1.5 made with the maintainer, and most later ones (see the stage sections and the Open decisions table).
-- 2026-12-10: reviewed against the code on `claudes-plan`. Corrected: the hidden-events permission is `view_hidden_event`; finance's and the event page's Close go through the workflow; Reopen from Closed added; Movie means projection services only; migrated sensitive events count as set by hand; M12 is a command that honours `close_refusal`, and M11's effect on Balances is measured first; the start/end emails stay off; the scheduler gets a lock, per-job error handling and times of week; permissions keep `approve_event` and are granted like finance's 0006; `ccinstances` is kept in sync; price freezing needs a through model and a drift check; stage 1.9 removes the compatibility fields. Decided with the maintainer: Programs and Groups are their own tables and Groups have no lines (G9); times stay required with a "time not known yet" box (F7); statuses are fixed codes in a `state` field (W2); closed events take hours (W3); check-in opens at the earliest start, no lead-in (C13); leads never have to confirm hours (C14). Reopened: W1, F6, G8, C12. Split: the security details, production counts and decision log moved to the private addendum, so this plan can be committed.
+- 2026-12-10: reviewed against the code on `claudes-plan`. Corrected: the hidden-events permission is `view_hidden_event`; finance's and the event page's Close go through the workflow; Reopen from Closed added; Movie means projection services only; migrated sensitive events count as set by hand; M12 is a command that honors `close_refusal`, and M11's effect on Balances is measured first; the start/end emails stay off; the scheduler gets a lock, per-job error handling and times of week; permissions keep `approve_event` and are granted like finance's 0006; `ccinstances` is kept in sync; price freezing needs a through model and a drift check; stage 1.9 removes the compatibility fields. Decided with the maintainer: Programs and Groups are their own tables and Groups have no lines (G9); times stay required with a "time not known yet" box (F7); statuses are fixed codes in a `state` field (W2); closed events take hours (W3); check-in opens at the earliest start, no lead-in (C13); leads never have to confirm hours (C14). Reopened: W1, F6, G8, C12. Split: the security details, production counts and decision log moved to the private addendum, so this plan can be committed.
 - 2026-12-10: G8 decided: Programs and Groups never limit their Events' visibility. C12 discussed: activation needs to know what people crewed (5 events, including at least one each of sound, lighting and projection), so hours must keep a category; proposal in the conversation, not yet decided.
 - 2026-12-10: A1 decided: the activation list checks the sound, lighting and projection rule (0.11, Phase 0). C12 proposed: hours keep today's one row per person, event and category, so nothing that reads hours changes.
 - 2026-12-10: C12 decided: hours keep today's shape.
-- 2026-12-10: W1 decided (the table in 1.2): quote acceptance notifies exec and an officer confirms; Declined only before LNL said yes, Cancelled records who called it off; early review with a warning and reason; Unreview until a bill exists; no Cancel from Happened on; backward moves kept; cancellation costs (paid, non-refundable rentals; services once setup started) billed case by case through "Bill cancellation costs", a finance change for the Treasurer to OK (OK'd 2026-12-17).
+- 2026-12-10: W1 decided (the table in 1.2): quote acceptance notifies exec and an officer confirms; Declined only before LNL said yes, Canceled records who called it off; early review with a warning and reason; Unreview until a bill exists; no Cancel from Happened on; backward moves kept; cancellation costs (paid, non-refundable rentals; services once setup started) billed case by case through "Bill cancellation costs", a finance change for the Treasurer to OK (OK'd 2026-12-17).
 - 2026-12-10: F6 decided: "LNL's own event" is a tick box on the event, independent of payer and clients, defaulted by the kind (on for Movie), recording No bill needed and counted as a new Internal client type in finance; no special LNL client. Replaces the "Internal, no bill" payer everywhere. Every decision for Phase 0 to 1.5 is made.
-- 2026-12-10: second review against the code. Corrected: start with 0.2; no `dev` branch on the remote; the Approve-warning bug dropped (not on this branch), three others confirmed; check-out's no-chief crash; 0.5 is a `ModelAdmin` change; 0.7 adds the billing email and the setup calendar title; activation reads only `counts_for_activity`; 1.1 moves published-readers to visibility so `approved` mirrors status only; existing permission names kept; Placeholders move to Members visibility; Unreview returns to the status before the review; quote acceptance never confirms (documents table fixed); M12 is a command everywhere; M11 leaves cancelled 2012 events alone; "setup complete by" becomes nullable; time-unknown events are all-day in iCal and flagged in the API; -Elect officers added in the admin, not fixtures; `org_to_be_billed` noted; `NoBillNeeded` gets an `automatic` field; Group leftovers from before G9 removed and a Group's quote defined; Hall of Shame counts Group leads once; ccinstances sync rule; hours uniqueness enforced in code; C11 written into 1.5; the through-model migration is state-only; only `Service.shortname` is removed in 1.9; more overlapping branches named in 0.1. Opened: BR1, CX1, V1, G10.
-- 2026-12-10: Decided BR1 (each stage on a new branch from `claudes-plan`; merging later), CX1 (officers, plus the requester and client members on their own event before Happened), V1 (backward moves keep visibility; Cancelled drops off public calendars and the API) and G10 (showings still to come are reviewed early and billed together). V1b (check-in on Involved events) opened.
+- 2026-12-10: second review against the code. Corrected: start with 0.2; no `dev` branch on the remote; the Approve-warning bug dropped (not on this branch), three others confirmed; check-out's no-chief crash; 0.5 is a `ModelAdmin` change; 0.7 adds the billing email and the setup calendar title; activation reads only `counts_for_activity`; 1.1 moves published-readers to visibility so `approved` mirrors status only; existing permission names kept; Placeholders move to Members visibility; Unreview returns to the status before the review; quote acceptance never confirms (documents table fixed); M12 is a command everywhere; M11 leaves canceled 2012 events alone; "setup complete by" becomes nullable; time-unknown events are all-day in iCal and flagged in the API; -Elect officers added in the admin, not fixtures; `org_to_be_billed` noted; `NoBillNeeded` gets an `automatic` field; Group leftovers from before G9 removed and a Group's quote defined; Hall of Shame counts Group leads once; ccinstances sync rule; hours uniqueness enforced in code; C11 written into 1.5; the through-model migration is state-only; only `Service.shortname` is removed in 1.9; more overlapping branches named in 0.1. Opened: BR1, CX1, V1, G10.
+- 2026-12-10: Decided BR1 (each stage on a new branch from `claudes-plan`; merging later), CX1 (officers, plus the requester and client members on their own event before Happened), V1 (backward moves keep visibility; Canceled drops off public calendars and the API) and G10 (showings still to come are reviewed early and billed together). V1b (check-in on Involved events) opened.
 - 2026-12-10: V1b decided: only those who can see an Involved event check in to it. Every decision for Phase 0 to 1.5 is made.
 
 ### Built
@@ -826,7 +826,7 @@ The maintainer asked for every stage to be built in order without stopping for r
   - A Group's quote is a page listing its events, then each event's own pages.
   - The questions start empty, like the services' descriptions. They are written in the admin.
   - WeasyPrint can't run on the machine this was built on. Its drawing of a Group's page was checked as HTML only, so look at one before relying on it.
-- **1.8** built 2026-12-11: duplicating an event or a Group, with what to copy ticked, rescheduling a cancelled event, and a series. Differs or added:
+- **1.8** built 2026-12-11: duplicating an event or a Group, with what to copy ticked, rescheduling a canceled event, and a series. Differs or added:
   - The date starts at the same weekday next year and can be changed, so an offset isn't typed separately.
   - It is a page, not a dialog, and it makes the copy at once instead of opening the New event form filled in.
   - A series is weekly or every two weeks, up to 30 events. It is worked out with plain dates, so `django-recurrence` isn't used directly.
@@ -836,11 +836,11 @@ The maintainer asked for every stage to be built in order without stopping for r
 - **1.9** built 2026-12-11: the old status flags and word, `sensitive`, `test_event`, `EventCCInstance` and the services' codes are gone from the database. Differs or added:
   - `event.approved`, `reviewed`, `closed` and `cancelled` stay as read-only answers worked out from the status, because about a hundred pages and templates ask them and a missing one would fail silently in a template. Nothing can set them, and every query filters on the status.
   - The computed `status` word stays too. It is the only place that says where a reviewed event's bill is.
-  - Who approved, reviewed, closed and cancelled each event, and when, moved into the status log first (0044). On a copy of real rows, every one of those dates and people is there afterwards. A reviewed or closed day nobody recorded is marked as not known.
+  - Who approved, reviewed, closed and canceled each event, and when, moved into the status log first (0044). On a copy of real rows, every one of those dates and people is there afterwards. A reviewed or closed day nobody recorded is marked as not known.
   - Old chiefs' setup times became their position's call time, and a setup place other than the event's went in its note.
   - Check-in no longer opens at an old chief's setup time, only at the event's or its schedule's.
   - The flags were dropped in one migration, the crew chief rows in another and the codes in a third, instead of one each.
-  - Rolling back on production fills the old columns in from the status and the log. It doesn't bring back the old status words, the services' codes, or the day a cancelled event was also marked closed, and date columns come back as `datetime(6)`.
+  - Rolling back on production fills the old columns in from the status and the log. It doesn't bring back the old status words, the services' codes, or the day a canceled event was also marked closed, and date columns come back as `datetime(6)`.
   - The dead workorder code that read the services' codes went with them (`events/managers.py`, `EventManager`).
 - **2.1** built 2026-12-11: the Open positions page, asking for one, exec's view of who asked, and the full-screen board. Differs or added:
   - An event with no lead position is offered as needing a crew chief, since few events have their positions added up front. The position is made when the first person asks.
@@ -880,9 +880,9 @@ The maintainer asked for every stage to be built in order without stopping for r
 
 Missing or not as planned, now done:
 
-- **1.2:** "Not ours, keep on calendar" never reached the members' calendar, which listed only confirmed events. The calendar now shows whatever members may see, whatever its status, and a cancelled event stays on it, marked. Not-ours events also leave the lists of requests and Home's "waiting for an answer". A new event made as a Placeholder is on the calendar at once, since nobody confirms what LNL isn't doing.
-- **1.2:** after a quote is revised, the event says "Revised quote not yet accepted" until the client says yes. Closing an event whose money isn't settled warns and asks why. The status log keeps what someone was warned about beside their reason. Cancelled and declined events have a list, "Called off".
-- **1.3:** a kind's usual payer fills in whichever kind is chosen, and a program's comes before it. "LNL's own event" is hidden on kinds that are never billed and greys out SGA-funded. Confirming an event with a changed client asks about adding the requester, as saving one does. Emails, workorders and bills printed midnight to 23:59 for an event with no times; they say "time TBD".
+- **1.2:** "Not ours, keep on calendar" never reached the members' calendar, which listed only confirmed events. The calendar now shows whatever members may see, whatever its status, and a canceled event stays on it, marked. Not-ours events also leave the lists of requests and Home's "waiting for an answer". A new event made as a Placeholder is on the calendar at once, since nobody confirms what LNL isn't doing.
+- **1.2:** after a quote is revised, the event says "Revised quote not yet accepted" until the client says yes. Closing an event whose money isn't settled warns and asks why. The status log keeps what someone was warned about beside their reason. Canceled and declined events have a list, "Called off".
+- **1.3:** a kind's usual payer fills in whichever kind is chosen, and a program's comes before it. "LNL's own event" is hidden on kinds that are never billed and grays out SGA-funded. Confirming an event with a changed client asks about adding the requester, as saving one does. Emails, workorders and bills printed midnight to 23:59 for an event with no times; they say "time TBD".
 - **1.4:** a closed or called-off event keeps its payer when its group's changes. An event that joins a reviewed group, or has its own review undone, sends the group back for review. Reviewing one event of a group says it is billed with the rest.
 - **1.5:** people can share their own hours out again after checking out. The forgotten check-out message follows their preference. The notice about events with no lead covers the whole week ahead, so one confirmed late is in it, and movies and other projection-only events go to the Head Projectionist's list instead of the VP's.
 - **1.1 and 1.6:** the bulk movie form asks whether LNL gets the rights, with the estimate.
@@ -895,7 +895,7 @@ Missing or not as planned, now done:
 
 Also: a client's or an event's name on a few older form pages is shown as written, and a form whose labels sit above their boxes no longer pushes them to the right.
 
-Bugs fixed, each with a test: check-out ignored "Change the times" and brought back old ones; Reopen offered Reviewed for a cancelled event whose cost review was undone, and the crew were told twice; copying a group moved every event to the group's place; LNL's own event with no client couldn't be reviewed alone; a new 25Live code could keep the old link; asking to be crew chief could make a position on an event that wanted none; confirming didn't work the automatic discounts out again; the ID card page took any event; a series marked every copy as the replacement; a position kept its old reason; a survey sent twice, or a calendar date that made no sense, was a server error; so was adding a new event to a group from the New event form; running one scheduled job by hand before the first ordinary run stopped the daily and weekly ones for good; hours filed at check-out under someone's position couldn't be saved again on the typed form; "Never settled" hid requests more than a year old.
+Bugs fixed, each with a test: check-out ignored "Change the times" and brought back old ones; Reopen offered Reviewed for a canceled event whose cost review was undone, and the crew were told twice; copying a group moved every event to the group's place; LNL's own event with no client couldn't be reviewed alone; a new 25Live code could keep the old link; asking to be crew chief could make a position on an event that wanted none; confirming didn't work the automatic discounts out again; the ID card page took any event; a series marked every copy as the replacement; a position kept its old reason; a survey sent twice, or a calendar date that made no sense, was a server error; so was adding a new event to a group from the New event form; running one scheduled job by hand before the first ordinary run stopped the daily and weekly ones for good; hours filed at check-out under someone's position couldn't be saved again on the typed form; "Never settled" hid requests more than a year old.
 
 The same rule was written in several places, so the structure changed:
 
@@ -907,7 +907,7 @@ The same rule was written in several places, so the structure changed:
 - `checkin.not_over` is whether closing an event would stop its crew checking out, for the scheduled job, the event page and finance.
 - The old workorder forms and widgets nothing used are gone.
 
-Decided by the maintainer on 2026-12-11: the Duplicate page asks who can see the copy. It starts as the original was if an officer had hidden it, and someone who can't choose who sees events gets a copy hidden the same way. The step in "Rolling the whole branch back" stays a step to run by hand. Confirming without an accepted quote warns, and a note saying how the client agreed is welcome but optional. Only the first of a series replaces a cancelled event. An event taken out of a group keeps its payer and "LNL's own". The list of confirmed events with no lead goes out every day until each has one, movies and other projection-only events to the Head Projectionist's list and the rest to the VP list.
+Decided by the maintainer on 2026-12-11: the Duplicate page asks who can see the copy. It starts as the original was if an officer had hidden it, and someone who can't choose who sees events gets a copy hidden the same way. The step in "Rolling the whole branch back" stays a step to run by hand. Confirming without an accepted quote warns, and a note saying how the client agreed is welcome but optional. Only the first of a series replaces a canceled event. An event taken out of a group keeps its payer and "LNL's own". The list of confirmed events with no lead goes out every day until each has one, movies and other projection-only events to the Head Projectionist's list and the rest to the VP list.
 
 ### Rolling the whole branch back
 

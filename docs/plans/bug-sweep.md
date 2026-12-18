@@ -163,7 +163,7 @@ Each has the choice I'd make first.
 ### Low
 10. **The directory password is never used** (65): an import that always fails hides it, so `scrape_ldap` searches without signing in. Fixing it starts using whatever `CCC_PASS` holds on the server. Is `scrape_ldap` still run? If not, **I'd** remove it.
 11. **A $0.00 Workday line counts as an import error** (24). **I'd** call it skipped.
-12. **Grey hint words in seven finance boxes** break finance's own rule (12). Some say something useful, such as "Same as the encumbrance". **I'd** move those to the help text and drop the rest.
+12. **Gray hint words in seven finance boxes** break finance's own rule (12). Some say something useful, such as "Same as the encumbrance". **I'd** move those to the help text and drop the rest.
 13. **The onboarding wizard still texts a code** (62) though nothing else sends texts, and with more than one worker the step can be lost. **I'd** remove it, which takes a migration.
 14. **Four finished or development-only commands** can run on a server (46), and one would fill production with copies of its own events. **I'd** delete the three that are done and make `import_real_events` refuse unless `DEBUG` is on.
 15. **CI checks neither flake8 nor missing migrations, nor runs on MySQL** (21, 75). The apps are now clean of unused imports. **I'd** add the first two now and a MariaDB job before the deploy.

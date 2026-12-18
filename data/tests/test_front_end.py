@@ -62,7 +62,7 @@ def our_templates():
 
 
 def drawn_on_paper_or_in_email(rel):
-    """ PDFs and emails load none of our stylesheets, so they carry sizes and colours of their own. """
+    """ PDFs and emails load none of our stylesheets, so they carry sizes and colors of their own. """
     return rel.endswith('_pdf.html') or rel == 'finance/multibill_invoice.html' or '/emails/' in rel
 
 
@@ -261,8 +261,8 @@ class FrontEndTests(SimpleTestCase):
                 found.append(name)
         self.assertEqual(found, [])
 
-    def test_table_rows_use_bootstrap_5_colours(self):
-        """ <tr class="warning"> coloured a row in Bootstrap 3; Bootstrap 5 needs table-warning. """
+    def test_table_rows_use_bootstrap_5_colors(self):
+        """ <tr class="warning"> colored a row in Bootstrap 3; Bootstrap 5 needs table-warning. """
         row = re.compile(r'''<(?:tr|td|th)\b[^>]*\bclass=["']([^"']*)["']''')
         token = re.compile(r'(?<![\w-])(?:warning|info|success|danger|active|error)(?![\w-])')
         found = []
@@ -332,13 +332,13 @@ class DesignRuleTests(SimpleTestCase):
 
     def test_no_green_or_amber_buttons(self):
         """ Blue is the one main action, outline any other, red only the last step of a delete. """
-        colour = re.compile(r'(?<![\w-])btn-(?:success|warning|info|outline-success|outline-warning|outline-info)(?![\w-])')
+        color = re.compile(r'(?<![\w-])btn-(?:success|warning|info|outline-success|outline-warning|outline-info)(?![\w-])')
         found = []
         for path, rel in our_templates():
             with open(path, encoding='utf-8') as f:
                 text = f.read()
             for value in class_values(text):
-                if colour.search(value):
+                if color.search(value):
                     found.append('%s: %s' % (rel, value))
         self.assertEqual(found, [])
 
@@ -382,10 +382,10 @@ class DesignRuleTests(SimpleTestCase):
 
     def test_words_on_the_partition_switch_are_readable(self):
         """ 4.5:1 on the solid blue and purple, in light and dark mode. """
-        def luminance(colour):
-            if len(colour) == 4:
-                colour = '#' + ''.join(c * 2 for c in colour[1:])
-            parts = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        def luminance(color):
+            if len(color) == 4:
+                color = '#' + ''.join(c * 2 for c in color[1:])
+            parts = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
             parts = [p / 12.92 if p <= 0.03928 else ((p + 0.055) / 1.055) ** 2.4 for p in parts]
             return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
 
@@ -431,7 +431,7 @@ class DesignRuleTests(SimpleTestCase):
         self.assertEqual(found, [])
 
     def test_no_literal_none_or_true_in_cells(self):
-        """ Nothing there is the grey dash (lnldb_tags or_dash); a yes/no is |yesno:"Yes,No". """
+        """ Nothing there is the gray dash (lnldb_tags or_dash); a yes/no is |yesno:"Yes,No". """
         literal = re.compile(r'<(?:td|li)[^>]*>\s*(?:None|True|False|N/A)\s*</(?:td|li)>|^\s*None (?:Assigned|Set)\s*$', re.M)
         found = []
         for path, rel in our_templates():
@@ -563,13 +563,13 @@ class PageHeaderTests(SimpleTestCase):
         self.assertNotIn('registration/login.html', pages)
 
 
-class ColourTests(SimpleTestCase):
+class ColorTests(SimpleTestCase):
     """
-    Every colour on the members' pages is a token (DESIGN.md, "Colors"), written once at the top of lnl-theme.css with
-    its dark-mode pair. A colour written anywhere else stays the same in dark mode and drifts from the rest.
+    Every color on the members' pages is a token (DESIGN.md, "Colors"), written once at the top of lnl-theme.css with
+    its dark-mode pair. A color written anywhere else stays the same in dark mode and drifts from the rest.
     """
 
-    #: A hex colour, or rgb() and hsl() with figures in them. Black see-through shadows are the one kind left as figures.
+    #: A hex color, or rgb() and hsl() with figures in them. Black see-through shadows are the one kind left as figures.
     WRITTEN = re.compile(r'#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])|'
                          r'(?:rgb|hsl)a?\(\s*(?!0\s*,\s*0\s*,\s*0\s*,)[\d.]', re.IGNORECASE)
     STYLESHEETS = ('local_styles.css', 'finance.css', 'centered.css', 'survey.css')
@@ -590,12 +590,12 @@ class ColourTests(SimpleTestCase):
                  for prop, value in self.declarations(name) if self.WRITTEN.search(value)]
         self.assertEqual(found, [], 'use a --lnl-* token from lnl-theme.css, or add one there for both modes')
 
-    def test_the_theme_writes_a_colour_only_to_name_it(self):
+    def test_the_theme_writes_a_color_only_to_name_it(self):
         found = ['%s: %s' % (prop, value) for prop, value in self.declarations('lnl-theme.css')
                  if not prop.startswith('--') and self.WRITTEN.search(value)]
-        self.assertEqual(found, [], 'give the colour a --lnl-* name at the top of the file')
+        self.assertEqual(found, [], 'give the color a --lnl-* name at the top of the file')
 
-    def test_no_colour_is_written_in_a_template(self):
+    def test_no_color_is_written_in_a_template(self):
         attribute = re.compile(r'(?:\bstyle|\bfill|\bstroke|\bbgcolor|\bcolor)\s*=\s*"([^"]*)"')
         found = []
         for path, rel in our_templates():
@@ -605,7 +605,7 @@ class ColourTests(SimpleTestCase):
                 found += ['%s: %s' % (rel, value) for value in attribute.findall(f.read()) if self.WRITTEN.search(value)]
         self.assertEqual(found, [], 'use var(--lnl-...) or a class')
 
-    def test_no_colour_is_written_in_our_scripts(self):
+    def test_no_color_is_written_in_our_scripts(self):
         """ A script reads a token with lnlCssVar('--lnl-...'). """
         found = []
         for name in OWN_JS:
@@ -616,7 +616,7 @@ class ColourTests(SimpleTestCase):
                         found.append('%s: %s' % (name, value))
         self.assertEqual(found, [])
 
-    def test_the_rule_sees_every_way_of_writing_a_colour(self):
+    def test_the_rule_sees_every_way_of_writing_a_color(self):
         for text in ('#fff', '#FF8800', '1px solid #ccc', 'rgb(1, 2, 3)', 'rgba(50, 63, 75, .08)', 'hsl(20 10% 5%)'):
             self.assertTrue(self.WRITTEN.search(text), text)
         for text in ('var(--lnl-text)', 'rgba(0, 0, 0, .2)', 'rgba(var(--bs-danger-rgb), .25)', "url('#add-person')",
@@ -655,3 +655,72 @@ class RemovingARowTests(SimpleTestCase):
                      '<button type="button">X</button>'):
             self.assertTrue(AN_X.search(text), text)
         self.assertIsNone(AN_X.search('<a href="#">xlsx</a>'))
+
+
+#: British spellings someone would read. The stored names that keep them (CLAUDE.md, "American English everywhere") are
+#: code: joined by _ or ., in backticks, or a quoted name on its own, which british_words leaves out.
+BRITISH = re.compile(r'\b\w*(?:colour|behaviour|favour|honour|neighbour|grey|centre|licence|catalogue|cancelled|'
+                     r'cancelling|labelled(?!by)|modelled|totalled|travell|judgement|acknowledgement|'
+                     r'(?:normal|recogn|serial|initial|custom|categor|summar|organ|optim|real|apolog|author|minim|'
+                     r'maxim|priorit|standard|visual|final|emphas)is(?:e|es|ed|ing|ation|ations|able))\w*', re.I)
+#: Written the British way on purpose: what Workday writes, matched as it comes, and Django's own label for the stored
+#: field cancelled_reason.
+BRITISH_ON_PURPOSE = ('cost centre', 'Cancelled reason')
+
+
+def british_words(text):
+    """ The British spellings in some words people read, leaving out code names and what is meant to stay. """
+    for phrase in BRITISH_ON_PURPOSE:
+        text = text.replace(phrase, '')
+    text = re.sub(r'``.*?``|`[^`\n]*`', '', text)
+    found = []
+    for m in BRITISH.finditer(text):
+        before, after = text[m.start() - 1:m.start()], text[m.end():m.end() + 1]
+        if '_' in m.group(0) or before in ('.', '-', "'", '"') or after in ('_', '(', '=', '-', "'", '"'):
+            continue
+        found.append(m.group(0))
+    return found
+
+
+class SpellingTests(SimpleTestCase):
+    """ American English in everything people read (CLAUDE.md): color, gray, canceled, license, organization. """
+
+    def test_templates_are_in_american_english(self):
+        tags = re.compile(r'{%\s*comment\s*%}.*?{%\s*endcomment\s*%}|{#.*?#}|<script\b.*?</script>|<style\b.*?</style>|'
+                          r'{{.*?}}|{%.*?%}', re.S)
+        words = re.compile(r'\b(?:title|alt|placeholder|aria-label|data-confirm|data-confirm-button)="([^"]*)"')
+        found = []
+        for root, dirs, files in os.walk(TEMPLATES):
+            for name in files:
+                if not name.endswith(('.html', '.txt', '.tmpl')):
+                    continue
+                path = os.path.join(root, name)
+                with open(path, encoding='utf-8') as f:
+                    text = tags.sub(' ', f.read())
+                read = words.findall(text) + [re.sub(r'<[^>]*>', ' ', text)]
+                found += ['%s: %s' % (os.path.relpath(path, TEMPLATES), word) for part in read
+                          for word in british_words(part)]
+        self.assertEqual(found, [])
+
+    def test_python_and_script_strings_are_in_american_english(self):
+        import io
+        import tokenize
+        found = []
+        for rel, _ in our_python():
+            with open(os.path.join(REPO, rel), encoding='utf-8') as f:
+                source = f.read()
+            for token in tokenize.generate_tokens(io.StringIO(source).readline):
+                if token.type == tokenize.STRING and re.search(r'\s', token.string):
+                    found += ['%s: %s' % (rel, word) for word in british_words(token.string)]
+        for name in OWN_JS:
+            with open(os.path.join(STATIC_JS, name), encoding='utf-8') as f:
+                for text in re.findall(r"""'([^'\n]*\s[^'\n]*)'|"([^"\n]*\s[^"\n]*)\"""", f.read()):
+                    found += ['%s: %s' % (name, word) for word in british_words(text[0] or text[1])]
+        self.assertEqual(found, [])
+
+    def test_the_spelling_rule_sees_british_words_and_leaves_code_names(self):
+        self.assertEqual(british_words('Colour mode, a grey dash, the event was cancelled. Organisation unrecognised.'),
+                         ['Colour', 'grey', 'cancelled', 'Organisation', 'unrecognised'])
+        self.assertEqual(british_words("event.cancelled, cancelled_reason, `link.colour`, 'cancelled', "
+                                       "aria-labelledby, Cancelled reason, cost centre"), [])
+

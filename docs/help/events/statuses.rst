@@ -16,7 +16,7 @@ Happened                It is over. The site sets this by itself                
 Reviewed                The price has been checked. The Treasurer bills it              The Treasurer closes it once paid
 Closed                  Finished and locked, except for reports and hours               Nothing
 Declined                LNL said no                                                     Nothing
-Cancelled               Either side called it off                                       Nothing
+Canceled               Either side called it off                                       Nothing
 ======================  ==============================================================  ===============================
 
 Who can see it
@@ -31,7 +31,7 @@ Who is told
 -----------
 
 - The VP list hears when an event is confirmed, and when a client cancels their own.
-- Everyone on the crew or signed up hears when an event is cancelled, and if it's back on.
+- Everyone on the crew or signed up hears when an event is canceled, and if it's back on.
 - The client is never emailed by the site about a confirmation, a decline or a cancellation. Tell them yourself, so they
   hear it from a person.
 - If you're on an event's crew and want to hear about every change of status, tick `Status` under event changes in your
@@ -47,21 +47,21 @@ who did it and when.
 Closing an event whose bill isn't paid is one of them. The Treasurer normally closes events from the Billing page once
 they're paid, and the site closes the ones with nothing to bill.
 
-Cancelling, declining and reopening
+Canceling, declining and reopening
 -----------------------------------
 
 - **Decline** is for saying no before LNL has said yes. After that, use `Cancel event`, which asks who called it off.
 - A client can cancel their own event until it has happened. The Vice President is emailed when they do.
-- Everyone assigned to an event is emailed when it is cancelled, and again if it is reopened.
-- A cancelled event leaves the public calendar. Members still see it on theirs, marked *Cancelled*, and `Events` > `Called
+- Everyone assigned to an event is emailed when it is canceled, and again if it is reopened.
+- A canceled event leaves the public calendar. Members still see it on theirs, marked *Canceled*, and `Events` > `Called
   off` lists them with the declined ones.
 - **Reopen** puts an event back to the status it had.
-- If a cancelled event still owes something, such as a rental that was already paid for, use `Bill cancellation costs`.
+- If a canceled event still owes something, such as a rental that was already paid for, use `Bill cancellation costs`.
 
 Events LNL isn't doing after all
 --------------------------------
 
-If a client hires someone else but the event still happens, choose `Not ours, keep on calendar` instead of cancelling.
+If a client hires someone else but the event still happens, choose `Not ours, keep on calendar` instead of canceling.
 Members still see it on their calendar, it drops off the crew, billing and request lists, and next year's search finds it
 with your reason. If it's LNL's after all, change its kind back on the `Edit` page.
 

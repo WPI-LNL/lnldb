@@ -258,7 +258,7 @@ class DashboardTests(FinanceViewTestCase):
 
     def test_chart_payload_is_json_not_stringified_decimals(self):
         """
-        json_script serialises Decimal as a string, which Chart.js plots as
+        json_script serializes Decimal as a string, which Chart.js plots as
         zero. The view must hand over floats.
         """
         import json
@@ -270,7 +270,7 @@ class DashboardTests(FinanceViewTestCase):
         payload = response.context['chart_data']
         self.assertTrue(all(isinstance(v, float) for v in payload['categories']['data']))
         self.assertTrue(all(isinstance(v, float) for v in payload['cash_flow']['revenue']))
-        json.dumps(payload)   # must be natively serialisable
+        json.dumps(payload)   # must be natively serializable
 
     def test_burndown_renders(self):
         fr = FundingRequest.objects.create(name='NEL26 Grant', fiscal_year=2026)
@@ -552,7 +552,7 @@ class IngestionTests(FinanceViewTestCase):
     def test_cancelling_imports_nothing(self):
         self._upload()
         response = self._confirm(cancel='1')
-        self.assertContains(response, "Import cancelled")
+        self.assertContains(response, "Import canceled")
         self.assertFalse(WorkdayTransaction.objects.exists())
 
     def test_confirming_twice_imports_once(self):
@@ -794,7 +794,7 @@ class IngestionTests(FinanceViewTestCase):
         })
         self.assertEqual(response.status_code, 302)
         entry = ParsedTransaction.objects.get(description='Gaff tape run')
-        self.assertEqual(entry.amount, Decimal('-75.00'))  # normalised to an expense
+        self.assertEqual(entry.amount, Decimal('-75.00'))  # normalized to an expense
         self.assertTrue(entry.is_encumbrance)
         self.assertEqual(entry.status, TransactionStatus.PENDING)
 

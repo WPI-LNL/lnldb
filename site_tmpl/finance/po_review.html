@@ -56,7 +56,7 @@
                     </div>
                     {% if kind == 'credited' %}
                         <p>On {% for number in review.credited_orders %}<code>{{ number }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}.
-                            Ask procurement to close the order if it was cancelled.</p>
+                            Ask procurement to close the order if it was canceled.</p>
                     {% endif %}
 
                     <div class="lnl-table-wrap">

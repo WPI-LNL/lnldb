@@ -67,13 +67,13 @@ class ProjectionMarksTests(ViewTestCase):
         self.assertContains(response, BAR, count=1)
         self.assertContains(response, '(Projection)', count=1)
 
-    def test_the_switch_uses_finances_words_and_colours(self):
-        for choice, words, colour in (('show', 'All', None), ('hide', 'Event Production', 'is-event'),
+    def test_the_switch_uses_finances_words_and_colors(self):
+        for choice, words, color in (('show', 'All', None), ('hide', 'Event Production', 'is-event'),
                                       ('only', 'Projection', 'is-projection')):
             response = self.client.get('/db/events/?status=upcoming&projection=%s' % choice, follow=True)
             self.assertContains(response, 'aria-current="true"')
             for each in ('is-event', 'is-projection'):
-                (self.assertContains if each == colour else self.assertNotContains)(response, 'active %s"' % each)
+                (self.assertContains if each == color else self.assertNotContains)(response, 'active %s"' % each)
             self.assertContains(response, '>%s</a>' % words)
 
     def test_projection_shows_the_marked_events_and_event_production_drops_films(self):

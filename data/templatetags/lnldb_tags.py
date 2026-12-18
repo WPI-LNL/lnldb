@@ -1,4 +1,4 @@
-"""Template tags used across the site: dates and date ranges, the pager, button colours, the current tab, and
+"""Template tags used across the site: dates and date ranges, the pager, button colors, the current tab, and
 small formatting helpers. Load with ``{% load lnldb_tags %}``."""
 import datetime
 import os
@@ -86,7 +86,7 @@ def phone(value):
 
 @register.filter()
 def or_dash(value):
-    """ The value, or the grey dash for nothing here (None or an empty string; 0 is a value). """
+    """ The value, or the gray dash for nothing here (None or an empty string; 0 is a value). """
     if value is None or value == '':
         return mark_safe('<span class="lnl-na" title="None">&mdash;</span>')
     return value
@@ -112,8 +112,8 @@ def lnl_caps(text):
     return re.sub(r'lnl', 'LNL', text, flags=re.IGNORECASE)
 
 
-# Semantic UI colour names, still stored on onboarding screens and passed by views, to Bootstrap 5 buttons.
-_BUTTON_COLOURS = {
+# Semantic UI color names, still stored on onboarding screens and passed by views, to Bootstrap 5 buttons.
+_BUTTON_COLORS = {
     'primary': 'btn-primary', 'blue': 'btn-primary', 'teal': 'btn-info', 'green': 'btn-success',
     'olive': 'btn-success', 'yellow': 'btn-warning', 'orange': 'btn-warning', 'red': 'btn-danger',
     'secondary': 'btn-secondary', 'grey': 'btn-secondary', 'gray': 'btn-secondary', 'black': 'btn-dark',
@@ -121,13 +121,13 @@ _BUTTON_COLOURS = {
 
 
 @register.filter()
-def lnl_button_class(colour):
-    """A colour name ("yellow", "green", or a Bootstrap name like "success") as a Bootstrap 5 button class."""
-    colour = (colour or '').strip().lower()
-    if colour in _BUTTON_COLOURS:
-        return _BUTTON_COLOURS[colour]
-    if colour in ('success', 'danger', 'warning', 'info', 'light', 'dark'):
-        return 'btn-' + colour
+def lnl_button_class(color):
+    """A color name ("yellow", "green", or a Bootstrap name like "success") as a Bootstrap 5 button class."""
+    color = (color or '').strip().lower()
+    if color in _BUTTON_COLORS:
+        return _BUTTON_COLORS[color]
+    if color in ('success', 'danger', 'warning', 'info', 'light', 'dark'):
+        return 'btn-' + color
     return 'btn-primary'
 
 

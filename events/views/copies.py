@@ -27,7 +27,7 @@ def duplicate_event(request, id):
         what.ip = request.META.get('REMOTE_ADDR')
         set_revision_comment('Copied from %s' % original, None)
         days = copying.series(form.days, data['repeat'], data['count']) if data['repeat'] else [form.days]
-        # One event replaces a cancelled one, so in a series that is the first.
+        # One event replaces a canceled one, so in a series that is the first.
         copies = [copying.copy_event(original, day, what, request.user, name=data['name'], location=data['location'],
                                      rescheduled=data.get('rescheduled', False) and day == days[0]) for day in days]
         copying.tell(what.people)

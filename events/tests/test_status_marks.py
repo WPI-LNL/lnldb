@@ -1,5 +1,5 @@
 """
-An event called off (cancelled or declined) never reads as closed: its label is hollow with the slashed circle, lists put
+An event called off (canceled or declined) never reads as closed: its label is hollow with the slashed circle, lists put
 that mark before its status (``status_marks.off_mark``), and the calendars draw it hollow and struck through.
 """
 import os
@@ -32,7 +32,7 @@ class OffMarkTests(TestCase):
         repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with open(os.path.join(repo, 'static', 'css', 'lnl-theme.css'), encoding='utf-8') as f:
             css = f.read()
-        # An event or a part of one that was called off is hollow and dashed, where a closed one is solid grey
+        # An event or a part of one that was called off is hollow and dashed, where a closed one is solid gray
         start = css.index(':is(.cal-kind-event, .cal-kind-part):is(.cal-status-cancelled, .cal-status-declined)')
         hollow = css[start:css.index('}', start)]
         self.assertIn('background-color: transparent !important;', hollow)
@@ -47,6 +47,6 @@ class OffPageTests(ViewTestCase):
         event = Event2019Factory.create(state=State.CANCELLED)
         page = self.client.get(reverse('events:detail', args=[event.pk]))
         self.assertContains(page, '<span class="lnl-status lnl-status-off"><span class="bi bi-slash-circle" '
-                                  'aria-hidden="true"></span>Cancelled</span>', html=True)
+                                  'aria-hidden="true"></span>Canceled</span>', html=True)
         calendar = self.client.get(reverse('events:list') + '?view=calendar', follow=True)  # the Calendar page
-        self.assertContains(calendar, 'Cancelled or declined')
+        self.assertContains(calendar, 'Canceled or declined')

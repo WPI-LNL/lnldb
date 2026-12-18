@@ -125,7 +125,7 @@ bill entered into Workday. The bill's page shows the worktag and the ISD once th
 Mark It Paid
 ------------
 
-Usually you don't need to. When its payment arrives, the finance queue recognises the ISD number recorded on the bill
+Usually you don't need to. When its payment arrives, the finance queue recognizes the ISD number recorded on the bill
 and offers to split the payment across its events. Each event's row starts at its share of the payment, by price,
 even when the client paid only part of the bill. The split page has a ticked box to mark the bill paid on the day the
 money arrived: save the split, and it is done. See :doc:`billing`.

@@ -85,7 +85,7 @@ def revised_quote(event):
 def stale_quote(about):
     """The latest quote for an event (or its group's) or a group, when what it comes to now differs from what the quote
     said, so the client hasn't seen the price: ``(quote, total now)``. None when there is no quote, the prices still
-    match, or it can't be quoted any more (reviewed, cancelled, LNL's own). Estimates aren't checked: they are rough."""
+    match, or it can't be quoted any more (reviewed, canceled, LNL's own). Estimates aren't checked: they are rough."""
     quotes = [document for document in history(about) if document.kind == Document.Kind.QUOTE and document.counts]
     if not quotes:
         return None

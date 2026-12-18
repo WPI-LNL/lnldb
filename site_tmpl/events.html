@@ -148,7 +148,7 @@
                             <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="datetime_end">{{ None|or_dash }}</td>
 
                         {% elif field.name == 'state' %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-state">{{ event|off_mark }}{{ event.get_state_display }}</td>
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-state text-nowrap">{{ event|off_mark }}{{ event.get_state_display }}</td>
 
                         {% elif field.name == 'tasks' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="tasks">

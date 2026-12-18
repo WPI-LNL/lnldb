@@ -28,11 +28,18 @@ from finance.tests.test_views import FinanceViewTestCase
 from finance.tests.util import category, encumbrance, fund, revenue_source
 from finance.views.ledger import LEDGER_CSV_COLUMNS
 
-YEAR = current_fiscal_year()
-YY = str(YEAR)[-2:]
+# These are functions, not constants, because the fiscal year is read from the database, which doesn't exist at import.
+def year():
+    return current_fiscal_year()
 
 
-def make_budget(year=YEAR, name=None, **kwargs):
+def yy():
+    return str(year())[-2:]
+
+
+def make_budget(year=None, name=None, **kwargs):
+    if year is None:
+        year = current_fiscal_year()
     return FundingRequest.objects.create(kind=FundingKind.BUDGET, fiscal_year=year,
                                          name=name or 'FY%s SGA Budget' % str(year)[-2:],
                                          **kwargs)
@@ -65,40 +72,40 @@ class BudgetRuleTests(TestCase):
 
     def test_one_budget_a_year(self):
         make_budget()
-        second = FundingRequest(kind=FundingKind.BUDGET, fiscal_year=YEAR,
-                                name='FY%s SGA Budget' % YY)
+        second = FundingRequest(kind=FundingKind.BUDGET, fiscal_year=year(),
+                                name='FY%s SGA Budget' % yy())
         with self.assertRaises(ValidationError) as caught:
             second.full_clean()
         self.assertIn('fiscal_year', caught.exception.message_dict)
         self.assertIn('already a budget', caught.exception.message_dict['fiscal_year'][0])
 
     def test_another_year_is_fine(self):
-        make_budget(year=YEAR - 1)
+        make_budget(year=year() - 1)
         make_budget().full_clean()
 
     def test_the_name_must_give_the_budgets_own_year(self):
-        budget = FundingRequest(kind=FundingKind.BUDGET, fiscal_year=YEAR,
-                                name='FY%s SGA Budget' % str(YEAR - 1)[-2:])
+        budget = FundingRequest(kind=FundingKind.BUDGET, fiscal_year=year(),
+                                name='FY%s SGA Budget' % str(year() - 1)[-2:])
         with self.assertRaises(ValidationError) as caught:
             budget.full_clean()
         self.assertIn('name', caught.exception.message_dict)
 
     def test_the_name_must_give_a_year(self):
-        budget = FundingRequest(kind=FundingKind.BUDGET, fiscal_year=YEAR, name='SGA Budget')
+        budget = FundingRequest(kind=FundingKind.BUDGET, fiscal_year=year(), name='SGA Budget')
         with self.assertRaises(ValidationError) as caught:
             budget.full_clean()
         self.assertIn('Put the fiscal year in the name', caught.exception.message_dict['name'][0])
 
     def test_four_digit_and_spaced_years_are_read(self):
-        for name in ('fy %s budget' % YY, 'SGA Budget FY%s' % YEAR, 'FY %s SGA Budget' % YEAR):
-            FundingRequest(kind=FundingKind.BUDGET, fiscal_year=YEAR, name=name).full_clean()
+        for name in ('fy %s budget' % yy(), 'SGA Budget FY%s' % year(), 'FY %s SGA Budget' % year()):
+            FundingRequest(kind=FundingKind.BUDGET, fiscal_year=year(), name=name).full_clean()
 
     def test_a_requests_name_is_not_checked(self):
-        FundingRequest(fiscal_year=YEAR, name='FY20 leftovers').full_clean()
+        FundingRequest(fiscal_year=year(), name='FY20 leftovers').full_clean()
 
     def test_a_budget_has_no_number_side_or_opening_figure_of_its_own(self):
-        budget = FundingRequest(kind=FundingKind.BUDGET, fiscal_year=YEAR,
-                                name='FY%s SGA Budget' % YY, reference='A.%s.4' % YY,
+        budget = FundingRequest(kind=FundingKind.BUDGET, fiscal_year=year(),
+                                name='FY%s SGA Budget' % yy(), reference='A.%s.4' % yy(),
                                 is_projection=True, owed_at_books_start=Decimal('50.00'))
         budget.full_clean()
         self.assertEqual(budget.reference, '')
@@ -106,23 +113,23 @@ class BudgetRuleTests(TestCase):
         self.assertEqual(budget.owed_at_books_start, Decimal('0.00'))
 
     def test_type_is_fixed_once_money_is_charged(self):
-        fr = FundingRequest.objects.create(name='Truss', fiscal_year=YEAR)
+        fr = FundingRequest.objects.create(name='Truss', fiscal_year=year())
         line = FRLineItem.objects.create(funding_request=fr, name='Truss',
                                          amount_awarded=Decimal('500.00'))
         charge(line)
         fr.kind = FundingKind.BUDGET
-        fr.name = 'FY%s SGA Budget' % YY
+        fr.name = 'FY%s SGA Budget' % yy()
         with self.assertRaises(ValidationError) as caught:
             fr.full_clean()
         self.assertIn('kind', caught.exception.message_dict)
 
     def test_type_can_change_before_any_money(self):
-        fr = FundingRequest.objects.create(name='FY%s SGA Budget' % YY, fiscal_year=YEAR)
+        fr = FundingRequest.objects.create(name='FY%s SGA Budget' % yy(), fiscal_year=year())
         fr.kind = FundingKind.BUDGET
         fr.full_clean()
 
     def test_a_budget_reads_as_its_year_in_a_picker(self):
-        self.assertEqual(make_budget().short_label, 'FY%s · Budget' % YY)
+        self.assertEqual(make_budget().short_label, 'FY%s · Budget' % yy())
 
     def test_line_number_is_four_digits(self):
         budget = make_budget()
@@ -137,7 +144,7 @@ class ApprovalTests(TestCase):
     """ Blank is pending SGA approval; $0 is denied. The two are never confused. """
 
     def setUp(self):
-        self.fr = FundingRequest.objects.create(name='Fall OpEx', fiscal_year=YEAR)
+        self.fr = FundingRequest.objects.create(name='Fall OpEx', fiscal_year=year())
         self.approved = FRLineItem.objects.create(
             funding_request=self.fr, name='Tape', amount_requested=Decimal('300.00'),
             amount_awarded=Decimal('200.00'))
@@ -168,7 +175,7 @@ class ApprovalTests(TestCase):
                          (Decimal('200.00'), 1, Decimal('1350.00')))
 
     def test_approved_is_unknown_only_when_nothing_is_decided(self):
-        fr = FundingRequest.objects.create(name='Spring', fiscal_year=YEAR)
+        fr = FundingRequest.objects.create(name='Spring', fiscal_year=year())
         FRLineItem.objects.create(funding_request=fr, name='One')
         self.assertFalse(FundingRequest.objects.with_totals().get(pk=fr.pk).approved_known)
         self.assertIn('Pending SGA Approval',
@@ -242,7 +249,7 @@ class DepositTests(TestCase):
     """ SGA's payments naming a budget: the deposit in, money returned out. """
 
     def setUp(self):
-        self.budget = make_budget(year=YEAR - 1)
+        self.budget = make_budget(year=year() - 1)
         self.line = FRLineItem.objects.create(funding_request=self.budget, name='Gaff',
                                               number='4521', amount_awarded=Decimal('1000.00'))
 
@@ -258,8 +265,8 @@ class DepositTests(TestCase):
 
     def test_part_deposited(self):
         # This year's: last year's would already be saying what goes back.
-        self.budget.fiscal_year = YEAR
-        self.budget.name = 'FY%s SGA Budget' % YY
+        self.budget.fiscal_year = year()
+        self.budget.name = 'FY%s SGA Budget' % yy()
         self.budget.save()
         self.pay('600.00', 'OT-D1')
         self.assertEqual(self.budget.deposit_status, '$600.00 of $1,000.00 deposited')
@@ -301,13 +308,13 @@ class BudgetFormTests(TestCase):
         return FRLineItemFormSet(data, instance=fr, kind=kind)
 
     def test_header_refuses_a_name_for_another_year(self):
-        form = FundingRequestForm({'kind': 'budget', 'name': 'FY%s SGA Budget' % str(YEAR - 1)[-2:],
-                                   'fiscal_year': str(YEAR)})
+        form = FundingRequestForm({'kind': 'budget', 'name': 'FY%s SGA Budget' % str(year() - 1)[-2:],
+                                   'fiscal_year': str(year())})
         self.assertFalse(form.is_valid())
         self.assertIn('name', form.errors)
 
     def test_type_box_is_locked_once_money_is_charged(self):
-        fr = FundingRequest.objects.create(name='Truss', fiscal_year=YEAR)
+        fr = FundingRequest.objects.create(name='Truss', fiscal_year=year())
         line = FRLineItem.objects.create(funding_request=fr, name='Truss',
                                          amount_awarded=Decimal('500.00'))
         self.assertFalse(FundingRequestForm(instance=fr).fields['kind'].disabled)
@@ -316,7 +323,7 @@ class BudgetFormTests(TestCase):
 
     def test_approved_box_is_a_plain_dollar_box_with_its_meaning_under_it(self):
         """
-        Grey words in the empty box read as a dropdown, so the box has no
+        Gray words in the empty box read as a dropdown, so the box has no
         placeholder; the tag under it says Pending, Denied or nothing.
         """
         states = {}
@@ -338,7 +345,7 @@ class BudgetFormTests(TestCase):
         self.assertIsNone(fr.line_items.get().amount_awarded)
 
     def test_a_charged_line_cannot_go_back_to_pending(self):
-        fr = FundingRequest.objects.create(name='Truss', fiscal_year=YEAR)
+        fr = FundingRequest.objects.create(name='Truss', fiscal_year=year())
         line = FRLineItem.objects.create(funding_request=fr, name='Truss',
                                          amount_awarded=Decimal('500.00'))
         charge(line)
@@ -429,7 +436,7 @@ class BudgetFormTests(TestCase):
         self.assertEqual(categories.by_key()[str(film.pk)], None)
 
     def test_a_requests_lines_have_no_budget_fields(self):
-        fr = FundingRequest.objects.create(name='Truss', fiscal_year=YEAR)
+        fr = FundingRequest.objects.create(name='Truss', fiscal_year=year())
         formset = self.post_lines([{'name': 'Truss', 'number': '4521', 'category_key': '7',
                                     'is_projection': 'on', 'amount_awarded': '5'}],
                                   fr=fr, kind=FundingKind.REQUEST)
@@ -475,7 +482,7 @@ class FundingPageTests(FinanceViewTestCase):
         FRLineItem.objects.create(funding_request=budget, name='Gaff', number='4521',
                                   amount_requested=Decimal('100.00'),
                                   amount_awarded=Decimal('90.00'))
-        response = self.client.get(reverse('finance:fr-list') + '?fy=%s' % YEAR)
+        response = self.client.get(reverse('finance:fr-list') + '?fy=%s' % year())
         self.assertContains(response, budget.name)
         self.assertContains(response, 'Not deposited yet')
         self.assertContains(response, '$90.00')
@@ -486,7 +493,7 @@ class FundingPageTests(FinanceViewTestCase):
                                   amount_awarded=Decimal('90.00'))
         FRLineItem.objects.create(funding_request=budget, name='Film', number='4522',
                                   amount_awarded=Decimal('700.00'), is_projection=True)
-        response = self.client.get(reverse('finance:fr-list') + '?fy=%s&partition=projection' % YEAR)
+        response = self.client.get(reverse('finance:fr-list') + '?fy=%s&partition=projection' % year())
         budget_box = response.content.decode().split('<span>Budget</span>')[1]
         self.assertIn('$700.00', budget_box)
         self.assertNotIn('$790.00', budget_box)
@@ -494,13 +501,13 @@ class FundingPageTests(FinanceViewTestCase):
     def test_new_budget_starts_named_for_its_year(self):
         response = self.client.get(reverse('finance:fr-new') + '?kind=budget')
         self.assertContains(response, 'New budget')
-        self.assertContains(response, 'value="FY%s SGA Budget"' % YY)
+        self.assertContains(response, 'value="FY%s SGA Budget"' % yy())
         self.assertContains(response, 'is-budget')
 
     def _budget_post(self, **overrides):
         """ What the page sends for a new budget: two new categories, and lines nested by key. """
         data = {
-            'kind': 'budget', 'name': 'FY%s SGA Budget' % YY, 'fiscal_year': str(YEAR),
+            'kind': 'budget', 'name': 'FY%s SGA Budget' % yy(), 'fiscal_year': str(year()),
             'date_submitted': '', 'date_approved': '', 'closed': '', 'notes': '',
             'budget_categories-TOTAL_FORMS': '2', 'budget_categories-INITIAL_FORMS': '0',
             'budget_categories-MIN_NUM_FORMS': '0', 'budget_categories-MAX_NUM_FORMS': '1000',
@@ -561,7 +568,7 @@ class FundingPageTests(FinanceViewTestCase):
         edit = self.client.get(reverse('finance:fr-edit', args=[budget.pk]))
         self.assertContains(edit, 'budget_categories-TOTAL_FORMS')
         data = {
-            'kind': 'budget', 'name': budget.name, 'fiscal_year': str(YEAR),
+            'kind': 'budget', 'name': budget.name, 'fiscal_year': str(year()),
             'budget_categories-TOTAL_FORMS': '2', 'budget_categories-INITIAL_FORMS': '2',
             'budget_categories-MIN_NUM_FORMS': '0', 'budget_categories-MAX_NUM_FORMS': '1000',
             'budget_categories-0-id': str(consumables.pk), 'budget_categories-0-name': 'Supplies',
@@ -582,7 +589,7 @@ class FundingPageTests(FinanceViewTestCase):
                          ['Film', 'Supplies'])
 
     def test_request_page_shows_requested_and_approved(self):
-        fr = FundingRequest.objects.create(name='Truss', fiscal_year=YEAR)
+        fr = FundingRequest.objects.create(name='Truss', fiscal_year=year())
         FRLineItem.objects.create(funding_request=fr, name='Truss',
                                   amount_requested=Decimal('800.00'))
         response = self.client.get(reverse('finance:fr-detail', args=[fr.pk]))
@@ -612,7 +619,7 @@ class FundingPageTests(FinanceViewTestCase):
         gaff = budget.line_items.get(name='Gaff tape')
         rights = budget.line_items.get(name='Film rights')
         data = {
-            'kind': 'budget', 'name': budget.name, 'fiscal_year': str(YEAR),
+            'kind': 'budget', 'name': budget.name, 'fiscal_year': str(year()),
             'budget_categories-TOTAL_FORMS': '2', 'budget_categories-INITIAL_FORMS': '2',
             'budget_categories-MIN_NUM_FORMS': '0', 'budget_categories-MAX_NUM_FORMS': '1000',
             'budget_categories-0-id': str(consumables.pk), 'budget_categories-0-name': 'Consumables',
@@ -651,18 +658,23 @@ class FundingPageTests(FinanceViewTestCase):
 # Phase 2: money through budgets
 # ---------------------------------------------------------------------------
 
-#: A day in the current fiscal year, so a budget for YEAR is the one in reach.
-DAY = fiscal_year_bounds(YEAR)[0] + datetime.timedelta(days=75)
 MAIN = '226-AG Lens & Light Club'
 _ops = iter(range(1000, 9999))
 
 
-def workday(memo, amount, date=DAY, supplier='Amazon Capital Services, Inc.', journal=False,
+def day():
+    """ A day in the current fiscal year, so a budget for ``year()`` is the one in reach. """
+    return fiscal_year_bounds(year())[0] + datetime.timedelta(days=75)
+
+
+def workday(memo, amount, date=None, supplier='Amazon Capital Services, Inc.', journal=False,
             **worktags):
     """
     A Workday line: a supplier invoice, or with ``journal`` SGA's journal
     entry that names nobody.
     """
+    if date is None:
+        date = day()
     tags = {'student_organization': MAIN, 'ledger_account': '71100:Supplies',
             'journal_line_memo': memo}
     tags.update(worktags)
@@ -693,15 +705,15 @@ class BudgetWorld(object):
         self.pending = FRLineItem.objects.create(
             funding_request=self.budget, name='Batteries', number='4522',
             category=self.consumables)
-        self.request = FundingRequest.objects.create(name='Truss', reference='F.%s.6' % YY,
-                                                     fiscal_year=YEAR)
+        self.request = FundingRequest.objects.create(name='Truss', reference='F.%s.6' % yy(),
+                                                     fiscal_year=year())
         self.truss = FRLineItem.objects.create(funding_request=self.request, name='Truss',
                                                amount_awarded=Decimal('500.00'))
 
     def entry(self, line=None, fund_slug='sga_budget', amount='-50.00', **kwargs):
         txn = workday('Gaff tape', amount)
         return ParsedTransaction(parent_transaction=txn, amount=Decimal(amount),
-                                 effective_date=DAY, fund_source=fund(fund_slug),
+                                 effective_date=day(), fund_source=fund(fund_slug),
                                  lnl_spend_category=category('consumables'),
                                  fr_line_target=line, **kwargs)
 
@@ -750,7 +762,7 @@ class ChargingBudgetLinesTests(BudgetWorld, TestCase):
     def test_a_deposit_must_name_the_budget(self):
         txn = workday('SGA budget deposit', '5000.00', journal=True)
         deposit = ParsedTransaction(parent_transaction=txn, amount=Decimal('5000.00'),
-                                    effective_date=DAY, fund_source=fund('sga_budget'),
+                                    effective_date=day(), fund_source=fund('sga_budget'),
                                     non_event_revenue_type=RevenueSource.objects.get(
                                         slug='sga_baseline'))
         self.assertIn('normally names the budget SGA deposited it for',
@@ -765,13 +777,13 @@ class ChargingBudgetLinesTests(BudgetWorld, TestCase):
 
     def test_money_returned_to_sga_names_the_budget_and_no_line(self):
         txn = workday('Return unspent budget', '-700.00', journal=True)
-        ParsedTransaction(parent_transaction=txn, amount=Decimal('-700.00'), effective_date=DAY,
+        ParsedTransaction(parent_transaction=txn, amount=Decimal('-700.00'), effective_date=day(),
                           fund_source=fund('sga_budget'), funding_request=self.budget).full_clean()
 
     def test_a_request_cannot_be_paid_into_the_budget_fund(self):
         txn = workday('Reimbursement', '500.00', journal=True)
         payment = ParsedTransaction(parent_transaction=txn, amount=Decimal('500.00'),
-                                    effective_date=DAY, fund_source=fund('sga_budget'),
+                                    effective_date=day(), fund_source=fund('sga_budget'),
                                     non_event_revenue_type=RevenueSource.objects.get(
                                         slug='sga_baseline'),
                                     funding_request=self.request)
@@ -790,8 +802,8 @@ class BudgetPickerTests(BudgetWorld, TestCase):
 
     def test_lines_sit_under_their_budget_and_category(self):
         rendered = str(self.form()['fr_line_target'])
-        self.assertIn('label="FY%s · Budget · Consumables"' % YY, rendered)
-        self.assertIn('label="FY%s · Budget · No category"' % YY, rendered)
+        self.assertIn('label="FY%s · Budget · Consumables"' % yy(), rendered)
+        self.assertIn('label="FY%s · Budget · No category"' % yy(), rendered)
         self.assertIn('4521 Gaff tape — $300.00 left', rendered)
         self.assertIn('data-kind="budget"', rendered)
         self.assertIn('data-kind="request"', rendered)
@@ -836,7 +848,7 @@ class BudgetPickerTests(BudgetWorld, TestCase):
     def test_the_sga_payment_box_offers_budgets_too(self):
         txn = workday('SGA budget deposit', '5000.00', journal=True)
         rendered = str(self.form(txn=txn)['funding_request'])
-        self.assertIn('FY%s · Budget — not deposited yet' % YY, rendered)
+        self.assertIn('FY%s · Budget — not deposited yet' % yy(), rendered)
         self.assertIn('data-budget-label="Deposit for budget"', rendered)
 
 
@@ -927,12 +939,12 @@ class BudgetSuggestionTests(BudgetWorld, TestCase):
 
     def test_tracked_in_a_year_with_no_budget_says_so(self):
         found = suggest_all(workday('Gaff tape', '-40.00', tracking='SGA Budget',
-                                    date=DAY + datetime.timedelta(days=366)))
-        self.assertEqual(found['warning_label'], 'No FY%s budget' % str(YEAR + 1)[-2:])
-        self.assertEqual(found['unknown_budget'], {'fiscal_year': YEAR + 1})
+                                    date=day() + datetime.timedelta(days=366)))
+        self.assertEqual(found['warning_label'], 'No FY%s budget' % str(year() + 1)[-2:])
+        self.assertEqual(found['unknown_budget'], {'fiscal_year': year() + 1})
 
     def test_sgas_deposit_names_the_budget(self):
-        found = suggest_all(workday('FY%s budget' % YY, '2300.00', journal=True,
+        found = suggest_all(workday('FY%s budget' % yy(), '2300.00', journal=True,
                                     tracking='SGA Budget'))
         self.assertEqual(found['funding_request'].value, self.budget.pk)
         self.assertEqual(found['revenue_source'].value,
@@ -944,8 +956,8 @@ class BudgetSuggestionTests(BudgetWorld, TestCase):
         self.assertIsNone(found['funding_request'])
 
     def test_money_going_back_names_last_years_budget_while_it_has_money_left(self):
-        last = make_budget(year=YEAR - 1)
-        earlier = DAY - datetime.timedelta(days=365)
+        last = make_budget(year=year() - 1)
+        earlier = day() - datetime.timedelta(days=365)
         ParsedTransaction.objects.create(
             parent_transaction=workday('Deposit', '900.00', journal=True, date=earlier),
             amount=Decimal('900.00'), effective_date=earlier,
@@ -967,7 +979,7 @@ class BudgetPagesTests(BudgetWorld, FinanceViewTestCase):
         self.entry(self.gaff).save()
 
     def test_the_dashboard_burndown_has_the_budget(self):
-        response = self.client.get(reverse('finance:dashboard') + '?fy=%s' % YEAR)
+        response = self.client.get(reverse('finance:dashboard') + '?fy=%s' % year())
         self.assertContains(response, 'SGA funding burndown')
         self.assertContains(response, self.budget.name)
         self.assertContains(response, '4521 Gaff tape')
@@ -975,14 +987,14 @@ class BudgetPagesTests(BudgetWorld, FinanceViewTestCase):
 
     def test_the_side_filter_narrows_a_budget_to_that_sides_lines(self):
         response = self.client.get(reverse('finance:dashboard')
-                                   + '?fy=%s&partition=projection' % YEAR)
+                                   + '?fy=%s&partition=projection' % year())
         content = response.content.decode()
         self.assertIn('Film rights', content)
         self.assertNotIn('4521 Gaff tape', content)
         self.assertNotIn('<strong>Truss</strong>', content)
 
     def test_the_ledger_names_the_budget_line(self):
-        response = self.client.get(reverse('finance:ledger') + '?fy=%s' % YEAR)
+        response = self.client.get(reverse('finance:ledger') + '?fy=%s' % year())
         self.assertContains(response, '4521 Gaff tape')
         self.assertContains(response, 'SGA line')
 
@@ -993,7 +1005,7 @@ class LargeBudgetTests(FinanceViewTestCase):
     def test_a_hundred_lines_half_on_projection_save(self):
         self.grant('view_fundingrequest', 'manage_fundingrequest')
         budget = make_budget()
-        data = {'kind': 'budget', 'name': budget.name, 'fiscal_year': str(YEAR),
+        data = {'kind': 'budget', 'name': budget.name, 'fiscal_year': str(year()),
                 'line_items-TOTAL_FORMS': '100', 'line_items-INITIAL_FORMS': '100',
                 'line_items-MIN_NUM_FORMS': '0', 'line_items-MAX_NUM_FORMS': '1000'}
         for index in range(100):
@@ -1033,7 +1045,7 @@ class SideLockTests(BudgetWorld, TestCase):
 
     def test_an_encumbrance_locks_it_too(self):
         ParsedTransaction.objects.create(
-            encumbrance=encumbrance('Order', DAY), amount=Decimal('-25.00'), effective_date=DAY,
+            encumbrance=encumbrance('Order', day()), amount=Decimal('-25.00'), effective_date=day(),
             fund_source=fund('sga_budget'), fr_line_target=self.gaff,
             lnl_spend_category=category('consumables'))
         self.assertTrue(self.side_box(self.gaff).disabled)
@@ -1085,17 +1097,17 @@ class ClosedBudgetTests(BudgetWorld, TestCase):
         found = suggest_all(workday('Velcro, consumables, (4521)', '-40.00'))
         self.assertIsNone(found['fr_line_target'])
         self.assertIsNone(found['fr_request'])
-        self.assertEqual(found['warning_label'], 'FY%s budget closed' % YY)
+        self.assertEqual(found['warning_label'], 'FY%s budget closed' % yy())
         self.assertIn('4521 Gaff tape', found['warning'])
         self.assertIn('is closed', found['warning'])
 
     def test_tracked_to_a_closed_budget_warns(self):
         found = suggest_all(workday('Tape, consumables', '-40.00', tracking='SGA Budget'))
         self.assertIsNone(found['fr_line_target'])
-        self.assertEqual(found['warning_label'], 'FY%s budget closed' % YY)
+        self.assertEqual(found['warning_label'], 'FY%s budget closed' % yy())
 
     def test_sgas_money_still_finds_a_closed_budget(self):
-        found = suggest_all(workday('FY%s budget' % YY, '2300.00', journal=True,
+        found = suggest_all(workday('FY%s budget' % yy(), '2300.00', journal=True,
                                     tracking='SGA Budget'))
         self.assertEqual(found['funding_request'].value, self.budget.pk)
 
@@ -1109,21 +1121,21 @@ class MoneyGoingBackInReportsTests(BudgetWorld, TestCase):
         self.reimbursement = revenue_source('sga_fr_reimbursement')
         ParsedTransaction.objects.create(
             parent_transaction=workday('Deposit', '900.00', journal=True),
-            amount=Decimal('900.00'), effective_date=DAY, fund_source=fund('sga_budget'),
+            amount=Decimal('900.00'), effective_date=day(), fund_source=fund('sga_budget'),
             funding_request=self.budget, non_event_revenue_type=self.baseline)
         ParsedTransaction.objects.create(
             parent_transaction=workday('Unspent', '-200.00', journal=True),
-            amount=Decimal('-200.00'), effective_date=DAY, fund_source=fund('sga_budget'),
+            amount=Decimal('-200.00'), effective_date=day(), fund_source=fund('sga_budget'),
             funding_request=self.budget)
 
     def take_back_from_the_request(self):
         ParsedTransaction.objects.create(
             parent_transaction=workday('Paid twice', '-50.00', journal=True),
-            amount=Decimal('-50.00'), effective_date=DAY, fund_source=fund('sga_fr'),
+            amount=Decimal('-50.00'), effective_date=day(), fund_source=fund('sga_fr'),
             funding_request=self.request)
 
     def test_revenue_by_source(self):
-        rows = {row['label']: row for row in revenue_by_source(YEAR)}
+        rows = {row['label']: row for row in revenue_by_source(year())}
         self.assertEqual(rows[self.baseline.name]['amount'], Decimal('700.00'))
         self.assertEqual(rows[self.baseline.name]['taken_back'], Decimal('200.00'))
         self.assertNotIn(self.reimbursement.name, rows)
@@ -1136,7 +1148,7 @@ class MoneyGoingBackInReportsTests(BudgetWorld, TestCase):
 
     def test_each_kind_comes_off_its_own_line(self):
         self.take_back_from_the_request()
-        rows = {row['label']: row for row in revenue_by_source(YEAR)}
+        rows = {row['label']: row for row in revenue_by_source(year())}
         self.assertEqual(rows[self.baseline.name]['amount'], Decimal('700.00'))
         self.assertEqual(rows[self.reimbursement.name]['amount'], Decimal('-50.00'))
         out, taken = _money_in(ParsedTransaction.objects.all())
@@ -1152,15 +1164,15 @@ class BudgetDashboardTests(BudgetWorld, FinanceViewTestCase):
         self.make_world()
 
     def test_the_budget_comes_after_the_requests(self):
-        html = self.client.get(reverse('finance:dashboard') + '?fy=%s' % YEAR).content.decode()
+        html = self.client.get(reverse('finance:dashboard') + '?fy=%s' % year()).content.decode()
         self.assertLess(html.index('<strong>Truss</strong>'),
                         html.index('<strong>%s</strong>' % self.budget.name))
 
     def test_nothing_decided_is_unknown_rather_than_zero(self):
-        pending = make_budget(year=YEAR + 1)
+        pending = make_budget(year=year() + 1)
         FRLineItem.objects.create(funding_request=pending, name='Later', number='9001')
         html = self.client.get(reverse('finance:dashboard')
-                               + '?fy=%s' % (YEAR + 1)).content.decode()
+                               + '?fy=%s' % (year() + 1)).content.decode()
         figures = html[html.index('fin-fr-figures'):]
         figures = ' '.join(figures[:figures.index('</span>')].split())
         self.assertIn('$0 of ?', figures)
@@ -1181,12 +1193,12 @@ class BudgetWordingTests(BudgetWorld, FinanceViewTestCase):
         self.assertEqual(columns['SGA line'](entry), '4521 Gaff tape')
 
     def test_a_bulk_refusal_across_years_calls_a_budget_a_budget(self):
-        txn = workday('Tape', '-10.00', date=DAY - datetime.timedelta(days=366))
+        txn = workday('Tape', '-10.00', date=day() - datetime.timedelta(days=366))
         response = self.client.post(reverse('finance:bulk-reconcile'), {
             'selected': str(txn.pk), 'fund_source': fund('sga_budget').pk,
             'lnl_spend_category': category('consumables').pk,
             'fr_line_target': self.gaff.pk}, follow=True)
-        self.assertContains(response, 'is an FY%s budget' % YY)
+        self.assertContains(response, 'is an FY%s budget' % yy())
 
 
 class UnapprovedLineTests(BudgetWorld, TestCase):
@@ -1228,7 +1240,7 @@ class UnapprovedLineTests(BudgetWorld, TestCase):
         purchase.save()
         FRLineItem.objects.filter(pk=self.gaff.pk).update(amount_awarded=Decimal('0.00'))
         refund = ParsedTransaction(parent_transaction=workday('Credit', '20.00'),
-                                   amount=Decimal('20.00'), effective_date=DAY,
+                                   amount=Decimal('20.00'), effective_date=day(),
                                    refund_of=ParsedTransaction.objects.get(pk=purchase.pk))
         refund.full_clean()
 
@@ -1294,7 +1306,7 @@ class DeniedLineBarTests(BudgetWorld, FinanceViewTestCase):
         FRLineItem.objects.filter(funding_request=self.request).update(
             amount_awarded=Decimal('0.00'))
         red = 'is-over" style="width:100%"'
-        dashboard = self.client.get(reverse('finance:dashboard') + '?fy=%s' % YEAR)
+        dashboard = self.client.get(reverse('finance:dashboard') + '?fy=%s' % year())
         lines = dashboard.content.decode().split('fin-fr-line-head')
         self.assertNotIn(red, next(chunk for chunk in lines[1:] if '>Truss<' in chunk))
         page = self.client.get(reverse('finance:fr-detail', args=[self.request.pk]))

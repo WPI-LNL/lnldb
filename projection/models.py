@@ -1,4 +1,4 @@
-"""Projection: projectionists, their licences, Projectionist in Training (PIT) levels, PIT requests, and film showings
+"""Projection: projectionists, their licenses, Projectionist in Training (PIT) levels, PIT requests, and film showings
 with their nights (``docs/plans/films.md``)."""
 import reversion
 from django.conf import settings
@@ -9,11 +9,11 @@ from django.utils.functional import cached_property
 
 from data.images import CompressedImageField
 
-# A licence this many days from expiring is shown as expiring.
+# A license this many days from expiring is shown as expiring.
 EXPIRY_WARNING_DAYS = 30
 
 class Projectionist(models.Model):
-    """A member's projection record: their licence and the PIT levels they have passed."""
+    """A member's projection record: their license and the PIT levels they have passed."""
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
 
     license_number = models.CharField(max_length=10, null=True, blank=True)
@@ -31,7 +31,7 @@ class Projectionist(models.Model):
 
     @property
     def expiring(self):
-        """True if the licence runs out within ``EXPIRY_WARNING_DAYS``; None with no licence."""
+        """True if the license runs out within ``EXPIRY_WARNING_DAYS``; None with no license."""
         if self.license_expiry is None:
             return None
 
@@ -44,7 +44,7 @@ class Projectionist(models.Model):
 
     @property
     def expired(self):
-        """True once the licence has run out; None with no licence."""
+        """True once the license has run out; None with no license."""
         if self.license_expiry is None:
             return None
         elif timezone.datetime.today().date() >= self.license_expiry:
@@ -160,7 +160,7 @@ class FilmShowing(models.Model):
 class Night(models.Model):
     """One event of a film showing, and its MyWPI event for check-in. An event is a night of at most one film showing.
     Attaching one adds the film showing's format as a service and changes nothing else about the event: its kind,
-    colour, crew and bill stay as they are."""
+    color, crew and bill stay as they are."""
     event = models.OneToOneField('events.BaseEvent', on_delete=models.CASCADE, related_name='night')
     film_showing = models.ForeignKey(FilmShowing, on_delete=models.CASCADE, related_name='nights')
     mywpi_url = models.URLField(blank=True, verbose_name="MyWPI link",

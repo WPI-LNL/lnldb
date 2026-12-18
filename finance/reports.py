@@ -58,7 +58,7 @@ class Column(object):
     drawn on the page and written to the CSV.
 
     ``signed`` money is a change, drawn with a plus sign when it is one.
-    ``coloured`` money is green above zero and red below: right for a
+    ``colored`` money is green above zero and red below: right for a
     margin, wrong for a change in spending, where more is not better.
     ``wraps`` is for a column of sentences, which would otherwise push the
     columns after it off the page: report cells don't wrap by default.
@@ -66,14 +66,14 @@ class Column(object):
 
     MONEY, TEXT, DATE, PERCENT, NUMBER = 'money', 'text', 'date', 'percent', 'number'
 
-    def __init__(self, key, label, kind=TEXT, title='', signed=False, coloured=False,
+    def __init__(self, key, label, kind=TEXT, title='', signed=False, colored=False,
                  wraps=False):
         self.key = key
         self.label = label
         self.kind = kind
         self.title = title
         self.signed = signed
-        self.coloured = coloured
+        self.colored = colored
         self.wraps = wraps
 
     @property
@@ -108,7 +108,7 @@ class Row(object):
     One line of a table.
 
     ``cells`` maps column keys to values. A key left out, or ``None``, is a
-    figure that does not apply to the row, drawn as a grey dash rather than a
+    figure that does not apply to the row, drawn as a gray dash rather than a
     zero; a figure not known yet is :data:`UNKNOWN`. ``url`` links one cell (the first, or the column
     ``link`` names) and ``note`` is a muted line beneath it; neither reaches
     the CSV, which carries figures only. ``event_id`` names the event a row is
@@ -143,7 +143,7 @@ class Section(object):
 
 
 class Stat(object):
-    """ A headline figure above the tables. $0 is nothing, so it never takes a colour. """
+    """ A headline figure above the tables. $0 is nothing, so it never takes a color. """
 
     def __init__(self, label, value, sub='', kind=Column.MONEY, tone=''):
         self.label = label
@@ -891,7 +891,7 @@ def event_report(period, is_projection=None, today=None):
                                                      "of refunds"),
         Column('sga', 'Paid by SGA', Column.MONEY,
                title="The part of the costs charged to a funding request or the SGA budget"),
-        Column('margin', 'Margin', Column.MONEY, coloured=True,
+        Column('margin', 'Margin', Column.MONEY, colored=True,
                title="Received less the costs LNL paid itself"),
         Column('margin_percent', 'Margin %', Column.PERCENT),
         Column('flags', 'Flags'),
@@ -1113,7 +1113,7 @@ SERVICE_VALUE_NOTE = ("Service value is what the events app would charge for LNL
 CLIENT_TYPE_NOTE = ("A client whose Workday fund is 810 is a student organization; any other "
                     "fund is a department or an outside client, billed at full rates. The "
                     "fund is read from the event, or else from its client.")
-EVENTS_COUNTED_NOTE = ("Every approved event that ran, up to today; cancelled and test events "
+EVENTS_COUNTED_NOTE = ("Every approved event that ran, up to today; canceled and test events "
                        "are left out. The Event Production / Projection switch does not apply: "
                        "films count under the Projection service.")
 
@@ -1640,7 +1640,7 @@ def fr_report_form(fr):
         "receipt is the one attached to its entry, or else to another entry on the same "
         "Workday line, or else to the encumbrance it was logged as.",
         "The PDF for SGA has this breakdown first, then every receipt in number order, each "
-        "page labelled with its number. It takes %s." % RECEIPT_TYPES,
+        "page labeled with its number. It takes %s." % RECEIPT_TYPES,
         "Submit it on myWPI: the Student Government Association's page, Surveys, then "
         "Funding Request Report Form.",
     ]

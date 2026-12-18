@@ -298,11 +298,11 @@ class FileTests(ImportFixture, TestCase):
         self.assertIn('not a books file', load.check(io.BytesIO(b'not a zip'), load.Options()).problems[0])
 
     def test_a_changed_csv_is_named_and_unknown_columns_are_reported(self):
-        books = edited(self.books, {'workday_lines.csv': lambda rows: [dict(r, colour='blue') for r in rows]})
+        books = edited(self.books, {'workday_lines.csv': lambda rows: [dict(r, color='blue') for r in rows]})
         report = load.check(books, load.Options())
         self.assertTrue(report.ok, report.as_json())
         self.assertTrue(any('workday_lines.csv was changed' in w for w in report.warnings))
-        self.assertTrue(any('colour' in w for w in report.warnings))
+        self.assertTrue(any('color' in w for w in report.warnings))
 
     def test_a_missing_column_takes_the_fields_default(self):
         books = edited(self.books, {'workday_lines.csv': lambda rows: [

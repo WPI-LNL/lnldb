@@ -184,7 +184,7 @@ class FreeEventTests(TestCase):
 
 
 class CancellationCostTests(TestCase):
-    """ A cancelled event can still owe something. Finance bills it, and everything else treats it as cancelled. """
+    """ A canceled event can still owe something. Finance bills it, and everything else treats it as canceled. """
 
     def test_billed_and_still_cancelled(self):
         from finance.billing import billing_items
@@ -393,7 +393,7 @@ class StepPageTests(ViewTestCase):
             self.client.post(self.page('cancel', event), {'note': 'We moved it'})
         self.assertEqual(self.state(event), S.CANCELLED)
         self.assertEqual(event.status_changes.get().called_off_by, 'client')
-        self.assertEqual(mail.outbox[0].subject, 'Event cancelled by the client: %s' % event.event_name)
+        self.assertEqual(mail.outbox[0].subject, 'Event canceled by the client: %s' % event.event_name)
 
     def test_chiefs_and_whoever_entered_it_cannot_cancel(self):
         event = event_at(S.CONFIRMED, submitted_by=self.user)
@@ -651,7 +651,7 @@ class ReportWarningTests(TestCase):
 
 
 class CancelledCostsTests(TestCase):
-    """ A cancelled event whose costs were reviewed, and the review then undone. """
+    """ A canceled event whose costs were reviewed, and the review then undone. """
 
     def setUp(self):
         self.user = UserFactory.create()

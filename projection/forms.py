@@ -25,7 +25,7 @@ from projection.models import FilmShowing, PitInstance, PITLevel, Projectionist,
 
 
 class ProjectionistUpdateForm(forms.ModelForm):
-    """A projectionist's licence number and expiry."""
+    """A projectionist's license number and expiry."""
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
@@ -48,7 +48,7 @@ class ProjectionistUpdateForm(forms.ModelForm):
 
 
 class ProjectionistForm(forms.ModelForm):
-    """Add a projectionist: who, and their licence."""
+    """Add a projectionist: who, and their license."""
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()

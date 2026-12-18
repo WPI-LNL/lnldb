@@ -2,7 +2,7 @@
 {% load lnldb_tags static %}
 {% comment %}
     Who is on the crew of an event, or of a whole group (events/views/crew.py): crew chiefs and assigned crew, one row per
-    person and department. The role is free text. static/js/crew-form.js greys out Lead on assigned crew rows.
+    person and department. The role is free text. static/js/crew-form.js grays out Lead on assigned crew rows.
 {% endcomment %}
 
 {% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% else %}{{ block.super }}{% endif %}{% endblock %}

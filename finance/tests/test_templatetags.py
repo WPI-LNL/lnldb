@@ -30,7 +30,7 @@ class MoneyFilterTests(TestCase):
     def test_a_positive_amount(self):
         self.assertEqual(money(Decimal('1234.50')), '$1,234.50')
 
-    def test_a_negative_amount_is_parenthesised(self):
+    def test_a_negative_amount_is_parenthesized(self):
         self.assertEqual(money(Decimal('-1234.50')), '($1,234.50)')
 
     def test_zero_is_zero_dollars(self):
@@ -51,7 +51,7 @@ class MoneyFilterTests(TestCase):
 
     def test_nothing_is_a_figure_not_known_yet(self):
         """
-        A figure not known yet and a zero balance are different facts. The grey
+        A figure not known yet and a zero balance are different facts. The gray
         dash is kept for a figure that does not apply, which the template writes.
         """
         self.assertEqual(money(None), '?')
@@ -66,7 +66,7 @@ class MoneyFilterTests(TestCase):
 
 
 class MoneyClassTests(TestCase):
-    def test_the_colour_follows_the_sign(self):
+    def test_the_color_follows_the_sign(self):
         self.assertEqual(money_class(Decimal('1.00')), 'text-success')
         self.assertEqual(money_class(Decimal('-1.00')), 'text-danger')
         self.assertEqual(money_class(Decimal('0.00')), 'text-muted')
@@ -155,7 +155,7 @@ class BadgeTests(TestCase):
         defaults.update(kwargs)
         return ParsedTransaction.objects.create(**defaults)
 
-    def test_each_entry_type_gets_its_own_word_and_colour(self):
+    def test_each_entry_type_gets_its_own_word_and_color(self):
         expense = self._entry()
         self.assertIn('Expense', entry_badge(expense))
         self.assertIn('class="lnl-tag"', entry_badge(expense))
@@ -195,7 +195,7 @@ class OrDashTests(TestCase):
     def test_a_value_is_left_alone(self):
         self.assertEqual(or_dash('Legacy'), 'Legacy')
 
-    def test_a_blank_is_the_grey_dash(self):
+    def test_a_blank_is_the_gray_dash(self):
         for blank in ('', None):
             self.assertIn('lnl-na', or_dash(blank))
 

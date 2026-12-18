@@ -1,4 +1,4 @@
-"""Survey score filters: a score on the 0 to 4 scale, and the colour to show it in."""
+"""Survey score filters: a score on the 0 to 4 scale, and the color to show it in."""
 from django import template
 from django.utils.safestring import mark_safe
 
@@ -9,7 +9,7 @@ NOTHING = '<span class="lnl-na" title="None">&mdash;</span>'
 
 @register.filter
 def gpa_scale_clean(value):
-    """ A survey score on the 4.0 scale to one decimal, or the grey dash when nobody answered. """
+    """ A survey score on the 4.0 scale to one decimal, or the gray dash when nobody answered. """
     if value is None or value < 0:
         return mark_safe(NOTHING)
     return format(value, '.1f')

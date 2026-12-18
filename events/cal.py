@@ -8,7 +8,7 @@
 - **JSON** the calendars draw: ``EverythingCalJsonView`` for the Calendar page's members' calendar, and a public one
   with no login. Each entry says which of ``KINDS`` it is, and ``?show=`` picks the kinds a calendar sends (``offered``
   and ``shown``). The calendar script asks for every kind once a month and does the showing and hiding itself, so each
-  event and part also says its ``stage`` (``STAGES``, the colours in the Events menu), its side of the partition, and
+  event and part also says its ``stage`` (``STAGES``, the colors in the Events menu), its side of the partition, and
   on the members' calendar whether it needs a crew chief.
 - **Invites:** ``generate_ics`` writes a calendar file for given events and attendees, used by crew chief emails and
   meeting invites.
@@ -52,12 +52,12 @@ JSON = 'application/json'
 #: holiday): to a reader they are one thing.
 KINDS = {'event': 'Events', 'part': 'Occurrences', 'meeting': 'Meetings', 'hours': 'Office hours',
          'academic': 'Academic dates'}
-#: Where an event stands, as the calendar colours it, with the words of its tick box in the Events menu, which is also
-#: the key to the colours. Each event and part in the feeds says its stage (``stage_of``).
+#: Where an event stands, as the calendar colors it, with the words of its tick box in the Events menu, which is also
+#: the key to the colors. Each event and part in the feeds says its stage (``stage_of``).
 STAGES = {'approval': 'Not confirmed yet', 'confirmed': 'Confirmed', 'review': 'Waiting for billing review',
-          'done': 'Billed, paid or closed', 'off': 'Cancelled or declined', 'other': "Not LNL's"}
+          'done': 'Billed, paid or closed', 'off': 'Canceled or declined', 'other': "Not LNL's"}
 #: The stages a public event can be at, for the public calendar's key: public events are never called off, closed or
-#: billed, and drop off once they end (``PublicFacingCalJsonView``), so only these three colours can show there.
+#: billed, and drop off once they end (``PublicFacingCalJsonView``), so only these three colors can show there.
 PUBLIC_STAGES = ('approval', 'confirmed', 'other')
 #: The stage still being decided. Those events are officers only until confirmed, so its box is offered to exec alone
 #: (ticked at first, since deciding them is their job), and ticking it is what has the members' calendar send them
@@ -81,13 +81,13 @@ LIST_TICKS = {'expected': (UNDECIDED,), 'requested': (UNDECIDED,), 'accepted': (
               'needs-chief': ('confirmed', NEEDS_CHIEF)}
 
 
-def colour_key(stages=tuple(STAGES)):
-    """The key to a calendar's colours, ``(stage, words)``, for ``partials/_calendar_key.html``."""
+def color_key(stages=tuple(STAGES)):
+    """The key to a calendar's colors, ``(stage, words)``, for ``partials/_calendar_key.html``."""
     return [(stage, STAGES[stage]) for stage in stages]
 
 
 def stage_of(event):
-    """The ``STAGES`` key for an event's colour on the calendars."""
+    """The ``STAGES`` key for an event's color on the calendars."""
     if event.not_ours:
         return 'other'
     if event.state in UNDECIDED_STATES:
@@ -164,7 +164,7 @@ def show_for_list(user, key):
 
 
 #: One tick box of a Show filter. ``place`` is where it goes: ``top`` a chip of its own, ``stage`` the Events menu's
-#: colours, ``more`` the rest of the Events menu, ``meeting`` the Meetings menu, and ``split`` the Meetings chip when it
+#: colors, ``more`` the rest of the Events menu, ``meeting`` the Meetings menu, and ``split`` the Meetings chip when it
 #: has that menu.
 Chip = namedtuple('Chip', 'kind words ticked place')
 
@@ -298,7 +298,7 @@ def _only(found, show):
 
 
 def _cal_classes(event, films):
-    """The CSS classes that colour a calendar event: its status, and the purple bar if its id is in ``films``. One LNL isn't
+    """The CSS classes that color a calendar event: its status, and the purple bar if its id is in ``films``. One LNL isn't
     doing isn't waiting for anything, whatever status it was left at."""
     return 'cal-status-' + ('other' if event.not_ours else slugify(event.status)) + (' cal-projection' if event.pk in films else '')
 
@@ -474,7 +474,7 @@ def generate_ics(events, attendees, request=False, cancel=False):
 
     Each event must have cal_name(), cal_desc(), cal_guid(), cal_start(), cal_end(), cal_location() and cal_link(), as
     ``BaseEvent`` and ``Meeting`` do. ``attendees`` are ``EventAttendee`` objects. ``request`` asks each attendee to
-    accept (replies aren't sent back), and ``cancel`` marks the events cancelled.
+    accept (replies aren't sent back), and ``cancel`` marks the events canceled.
     """
     if not attendees:
         attendees = []

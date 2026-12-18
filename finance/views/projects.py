@@ -195,7 +195,7 @@ def budget_groups(budget, lines):
     Treasurer made it. Lines with no category come last.
 
     Returns ``[{'category', 'lines', 'totals'}]``; ``category`` is ``None``
-    for the uncategorised group.
+    for the uncategorized group.
     """
     by_category = {}
     for line in lines:

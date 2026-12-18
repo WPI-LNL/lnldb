@@ -16,7 +16,7 @@
             {% for row in rows %}
                 <div class="fin-legend-row">
                     <span class="fin-legend-swatch" style="background:{{ row.color }}"></span>
-                    {# Ellipsised in CSS; the title is how a clipped name stays readable. #}
+                    {# Ellipsized in CSS; the title is how a clipped name stays readable. #}
                     <span class="fin-legend-label" title="{{ row.label }}">
                         {% if legend_link_prefix %}
                             <a href="{{ legend_link_prefix }}{{ row.key }}&amp;{{ filter_state.querystring }}">{{ row.label }}</a>

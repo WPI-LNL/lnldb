@@ -482,13 +482,13 @@ class FundBalanceReportTests(LedgerFixture, TestCase):
 
 
 class StatToneTests(TestCase):
-    def test_zero_is_never_coloured(self):
+    def test_zero_is_never_colored(self):
         self.assertEqual(Stat('Money out', Decimal('0.00'), tone='text-danger').tone, 'text-muted')
 
-    def test_a_figure_keeps_its_colour(self):
+    def test_a_figure_keeps_its_color(self):
         self.assertEqual(Stat('Money out', Decimal('-5.00'), tone='text-danger').tone, 'text-danger')
 
-    def test_a_figure_not_known_keeps_its_colour(self):
+    def test_a_figure_not_known_keeps_its_color(self):
         self.assertEqual(Stat('Margin', UNKNOWN, tone='text-danger').tone, 'text-danger')
 
 
@@ -511,7 +511,7 @@ class ReportCellTests(TestCase):
         self.assertIn('>?</span>', self.cell(UNKNOWN))
         self.assertIn('fin-unknown', self.cell(UNKNOWN))
 
-    def test_does_not_apply_is_a_grey_dash(self):
+    def test_does_not_apply_is_a_gray_dash(self):
         for value in (None, ''):
             self.assertIn('lnl-na', self.cell(value))
             self.assertIn('>—</span>', self.cell(value))

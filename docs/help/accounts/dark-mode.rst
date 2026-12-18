@@ -9,8 +9,8 @@ mode, so is the LNLDB.
 Choosing a mode
 ---------------
 
-In the menu bar at the top of any page, click the colour mode button (a sun, a moon or a half-filled circle, showing
-the mode you are in; on a small screen it is in the menu, as *Colour mode*) and pick one of:
+In the menu bar at the top of any page, click the color mode button (a sun, a moon or a half-filled circle, showing
+the mode you are in; on a small screen it is in the menu, as *Color mode*) and pick one of:
 
 - **Light**: always light.
 - **Dark**: always dark.

@@ -19,7 +19,7 @@ Export from Workday
 In Workday, run **Find Journal Lines** for the account (226-AG, and 315-AG for Projection) and export the result to
 Excel or CSV. Either format works, and so does a file that still has Workday's report title above the table.
 
-The date range doesn't need to be exact. Lines that were already imported are recognised and skipped, so an export that
+The date range doesn't need to be exact. Lines that were already imported are recognized and skipped, so an export that
 overlaps last month's is safe. If in doubt, export the whole fiscal year so far.
 
 Workday's account report has separate columns, and each column's figure opens its own export. **Checks and cash sale
@@ -89,7 +89,7 @@ Filled-in boxes and suggestions
 category, the ledger account, a funding request number in the memo, an event named in the memo, and so on. These come
 from what Workday or the memo actually says, so they are usually right, but read them before you settle the line.
 
-**A coloured chip** under an empty box is a suggestion: the app's best guess. Click it to fill the box in, or ignore
+**A colored chip** under an empty box is a suggestion: the app's best guess. Click it to fill the box in, or ignore
 it. Guesses are never filled in for you.
 
 **Suggestions are worked out each time the queue is opened**, not when the export was imported. So if a line quotes a

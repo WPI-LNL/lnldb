@@ -1,4 +1,4 @@
-/* Full-screen centred pages (base_centered.html): login, the new member welcome and wizard, the account forms, the
+/* Full-screen centered pages (base_centered.html): login, the new member welcome and wizard, the account forms, the
    scope request, maintenance and the error pages. */
 
 .lnl-centered .lnl-centered-bar {
@@ -116,8 +116,8 @@
 .lnl-centered .lnl-signed-out { background-position: top; background-size: cover; background-repeat: no-repeat; }
 .lnl-centered .lnl-signed-out-card { width: 100%; max-width: 24rem; }
 .lnl-centered .lnl-signed-out-sub:empty { display: none; }
-/* Sign in with Microsoft: the site's main button, with Microsoft's four squares on a white tile so their colours read
-   on the blue (Microsoft's guidelines ask for the logo on white or light grey). */
+/* Sign in with Microsoft: the site's main button, with Microsoft's four squares on a white tile so their colors read
+   on the blue (Microsoft's guidelines ask for the logo on white or light gray). */
 .lnl-centered .lnl-login-sso { display: flex; align-items: center; justify-content: center; gap: 0.6rem; }
 .lnl-centered .lnl-login-sso-mark { display: inline-flex; padding: 0.2rem; border-radius: 0.2rem; background-color: var(--bs-white); }
 .lnl-centered .lnl-login-sso-mark img { width: 1rem; height: 1rem; }

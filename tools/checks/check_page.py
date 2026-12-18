@@ -178,7 +178,7 @@ def check_pages(address, cookie, options, out):
         for size in options.size:
             width, height = SIZES[size]
             for theme in options.theme:
-                # Theme "auto", the site's default, follows the browser's colour scheme.
+                # Theme "auto", the site's default, follows the browser's color scheme.
                 context = browser.new_context(viewport={'width': width, 'height': height}, color_scheme=theme,
                                               has_touch=size == 'phone', is_mobile=size == 'phone')
                 if cookie:

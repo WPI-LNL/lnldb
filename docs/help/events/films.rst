@@ -82,6 +82,6 @@ format, rating, runtime and nights. Past ones follow by term, newest first, as a
 has its presents line above its title. One without
 a poster shows its title on a plain card.
 
-Only nights set to Public, and not cancelled or declined, appear. A film showing with none of those isn't listed. The
+Only nights set to Public, and not canceled or declined, appear. A film showing with none of those isn't listed. The
 page shows the film's title, poster and words, and each night's day, time and place. It never shows the event's own
 name or who it was for, so those can stay as the crew knows them.

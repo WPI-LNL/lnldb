@@ -1,5 +1,5 @@
 """Check-in: when it is open, how long someone worked, and filing hours by category."""
-from datetime import timedelta
+from datetime import timedelta, timezone as dt_timezone
 from decimal import Decimal
 
 from django.contrib.auth.models import Group, Permission
@@ -92,7 +92,9 @@ class CheckoutTests(ViewTestCase):
         self.assertEqual(self.record.checkin, self.start)
 
     def test_a_shift_over_a_day_keeps_its_days(self):
-        response = self.client.post(self.url, self.times(self.start, self.start + timedelta(hours=26)), follow=True)
+        # 26 real hours later; adding to a local time moves its wall clock, and a clock change makes that 25 or 27
+        end = timezone.localtime(self.start.astimezone(dt_timezone.utc) + timedelta(hours=26))
+        response = self.client.post(self.url, self.times(self.start, end), follow=True)
         self.assertEqual(response.context['form'].total_hrs, Decimal('26'))
 
     def check_out(self, hours):

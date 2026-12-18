@@ -1,7 +1,7 @@
 Projection
 ==========
 
-This module tracks LNL's projectionists: their licence, the Projectionist in Training (PIT) levels they have passed,
+This module tracks LNL's projectionists: their license, the Projectionist in Training (PIT) levels they have passed,
 and their requests for the next level. It also lists the film showings, adds a term's worth of them at once, and keeps
 a record of each film shown with its poster (``docs/plans/films.md``).
 
@@ -11,7 +11,7 @@ How it works
 - **Films** (``views.films``) lists the films, upcoming or past, on the same rule as the event list's *Projection*
   choice: the kind, whatever services are booked. An Event with a projection service isn't one. It needs
   ``events.view_events``. The events themselves belong to ``events``.
-- A **projectionist** (``Projectionist``) is a member with a licence number and expiry. A licence within
+- A **projectionist** (``Projectionist``) is a member with a license number and expiry. A license within
   ``EXPIRY_WARNING_DAYS`` (30) of expiring shows as expiring.
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``
   takes it away. The levels ``PP`` (past practical) and ``L`` (licensed) are looked up by short name for the PDF list.
@@ -58,7 +58,7 @@ How it works
   films page says: title, year, format (one of the Projection services still offered: 16mm, 35mm, 70mm, Digital
   Projection), presents line (*LNL Presents* unless typed otherwise), poster, blurb, runtime, rating and *Advertise*.
   Its **nights** are ``Night`` rows: an event (one each, ``event.night``) and its MyWPI link. **Any kind of event can
-  be a night.** A film on the quad stays an Event: attaching it changes nothing about the event, its kind, its colour,
+  be a night.** A film on the quad stays an Event: attaching it changes nothing about the event, its kind, its color,
   its lists or the counts of films shown, and the purple bar on a film showing's page is only on its Film nights. The
   events app never imports this one, so a copied event (``events/copying.py``) is not a night until it is attached.
 - **The format is booked on the nights** (``film_showings.book_format``): when an event is attached, made by the bulk

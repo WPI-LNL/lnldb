@@ -5,8 +5,8 @@ from jchart.config import Axes, DataSet
 
 from events.models import SurveyQuestion
 
-#: The lines' colours, in the questions' order.
-COLOURS = ((78, 121, 167), (242, 142, 43), (89, 161, 79), (225, 87, 89), (176, 122, 161), (118, 183, 178))
+#: The lines' colors, in the questions' order.
+COLORS = ((78, 121, 167), (242, 142, 43), (89, 161, 79), (225, 87, 89), (176, 122, 161), (118, 183, 178))
 
 
 class SurveyChart(Chart):
@@ -32,5 +32,5 @@ class SurveyChart(Chart):
                       for event in self.events if self.ratings.get(event.pk, {}).get(question)]
             if points or question.active:
                 lines.append(DataSet(label=question.short_label, data=points, type='line', fill=False, lineTension=0,
-                                     color=COLOURS[index % len(COLOURS)]))
+                                     color=COLORS[index % len(COLORS)]))
         return lines

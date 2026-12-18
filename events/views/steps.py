@@ -202,7 +202,7 @@ def denial(request, id):
 
 @login_required
 def review(request, id):
-    """Review an event for billing. Also reviews one before it is over, and bills what a cancelled one still owes;
+    """Review an event for billing. Also reviews one before it is over, and bills what a canceled one still owes;
     both ask for a reason. An event that comes to $0 needs no bill and closes by itself. One in a group is usually reviewed
     with it, and is billed with it either way."""
     event = get_object_or_404(BaseEvent, pk=id)
@@ -217,7 +217,7 @@ def review(request, id):
     free = event.kind.billable and event.cost_total == 0
     if request.method == 'POST' and form.is_valid():
         if cancelled and free:
-            messages.info(request, "Nothing is owed on it, so it stays cancelled.")
+            messages.info(request, "Nothing is owed on it, so it stays canceled.")
             return _detail(event, '#billing')
         with transaction.atomic():
             form.save()
@@ -250,28 +250,28 @@ def cancel(request, id):
     officer = request.user.has_perm(workflow.CANCEL)
     form = CancelForm(request.POST or None, officer=officer)
     if request.method == 'POST' and form.is_valid():
-        set_revision_comment("Cancelled", None)
+        set_revision_comment("Canceled", None)
         reason = form.cleaned_data['note']
         who = form.cleaned_data['called_off_by'] if officer else StatusChange.CLIENT
         if not _move(request, event, State.CANCELLED, note=reason, called_off_by=who):
             return _detail(event)
-        messages.info(request, 'Event cancelled. Let the client know yourself.' if officer and who == StatusChange.LNL
-                      else 'Event cancelled.')
+        messages.info(request, 'Event canceled. Let the client know yourself.' if officer and who == StatusChange.LNL
+                      else 'Event canceled.')
         return _detail(event)
     return render(request, 'event_step.html', {
         'title': "Cancel event", 'event': event, 'form': form, 'danger': True, 'button': "Cancel event",
-        'sentence': "Cancelling calls the event off. It stays on members' pages, marked cancelled."})
+        'sentence': "Canceling calls the event off. It stays on members' pages, marked canceled."})
 
 
 @login_required
 def reopen(request, id):
-    """Reopen a closed event (back to reviewed), or bring back a cancelled or declined one (to the status it had, or
+    """Reopen a closed event (back to reviewed), or bring back a canceled or declined one (to the status it had, or
     an earlier one). The people assigned to an event that is back on are told."""
     event = get_object_or_404(BaseEvent, pk=id)
     if not request.user.has_perm(workflow.REOPEN, event):
         raise PermissionDenied
     if event.state not in SETTLED:
-        messages.error(request, "Only a closed, cancelled or declined event can be reopened.")
+        messages.error(request, "Only a closed, canceled or declined event can be reopened.")
         return _detail(event)
     was_closed = event.state == State.CLOSED
     choices = [State.REVIEWED] if was_closed else workflow.reopen_choices(event)

@@ -24,7 +24,7 @@ For each changed page, read the template and its view. Where the page has the th
 |---|---|
 | Anything at all | Extend `base_admin.html` and fill in its blocks (`page_title`, `page_sub`, `page_actions`, `page`); a menu entry only in `data/navigation.py`, with the permission the page checks. |
 | A list | `lnl-table` inside `lnl-table-wrap`; `lnl-stack-table` with `data-label` cells if it must read on a phone; `{% pager %}` under a long one; `lnl-empty-state` when empty. |
-| Filters over a list | A `form.lnl-filters` straight after the header, each filter an `lnl-filter` with a `label` and its box. A date range is one filter (*From* box *to* box). No box or colour of its own. |
+| Filters over a list | A `form.lnl-filters` straight after the header, each filter an `lnl-filter` with a `label` and its box. A date range is one filter (*From* box *to* box). No box or color of its own. |
 | Events or money in a list | The Projection bar (`projection_marks`), and `{{ event\|off_mark }}` before a called-off event's status. |
 | A date or a time shown | `when`, `day`, `daterange` or `timerange` (`lnldb_tags`), never a format string. |
 | A date or time box | `<input type="date">` or `"time"` (the form widgets already are), which `lnl.js` turns into the site's calendar and clock. A script that sets its value sends `change` after. |
@@ -35,7 +35,7 @@ For each changed page, read the template and its view. Where the page has the th
 | A person, client or event to choose | django-ajax-selects' `AutoCompleteSelectField` (one) or `AutoCompleteSelectMultipleField` (several); nothing else is needed. |
 | Something hard to take back | `data-confirm="The question?"`, with `data-confirm-danger` for a removal. Never `confirm()`. |
 | A row to remove | The X (`lnl-x`), never a box to tick. |
-| Colour, size, a button, a tag | `--lnl-*` tokens and `--lnl-fs-*` sizes only; `lnl-tag`; buttons as `DESIGN.md`, "Components" says. No `<style>` or `style=""`. |
+| Color, size, a button, a tag | `--lnl-*` tokens and `--lnl-fs-*` sizes only; `lnl-tag`; buttons as `DESIGN.md`, "Components" says. No `<style>` or `style=""`. |
 | An event's own page | Its tabs start with a section heading and the tab's Edit button. |
 
 Something the checklist doesn't cover: find the nearest page that does the same job and copy how it does it. If no shared piece fits, make one for everyone (`DESIGN.md`, "Do") rather than a one-off.

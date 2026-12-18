@@ -405,8 +405,8 @@ class BaseEvent(PolymorphicModel):
                              editable=False)
     costs_billed = models.BooleanField(
         default=False, editable=False,
-        help_text="Cancelled, but some costs are still owed, so it was reviewed and billed. It still counts as "
-                  "cancelled everywhere but in billing.")
+        help_text="Canceled, but some costs are still owed, so it was reviewed and billed. It still counts as "
+                  "canceled everywhere but in billing.")
 
     cancelled_reason = models.TextField(null=True, blank=True)
 
@@ -529,7 +529,7 @@ class BaseEvent(PolymorphicModel):
 
     def cal_name(self):
         """Title on calendars. One that is off says so, since it stays on members' calendars."""
-        return 'Cancelled: %s' % self.event_name if self.cancelled else self.event_name
+        return 'Canceled: %s' % self.event_name if self.cancelled else self.event_name
 
     def cal_desc(self):
         """Calendar description: the clients, the crew chiefs and their services, and the first 50 characters of
@@ -712,7 +712,7 @@ class BaseEvent(PolymorphicModel):
             ("event_images", "Upload images to an event"),
             ("view_hidden_event", "Show hidden events"),
             ("edit_event_visibility", "Choose who can see an event"),
-            ("cancel_event", "Declare an event to be cancelled"),
+            ("cancel_event", "Declare an event to be canceled"),
             ("event_attachments", "Upload attachments to an event"),
             ("edit_event_times", "Modify the dates for an event"),
             ("add_event_report", "Add reports about the event"),
@@ -742,7 +742,7 @@ class BaseEvent(PolymorphicModel):
             ("view_test_event", "Show events for testing"),
             ("event_view_granular", "See debug data like ip addresses"),
             ("event_view_debug", "See debug events"),
-            ("reopen_event", "Reopen a closed, declined, or cancelled event"),
+            ("reopen_event", "Reopen a closed, declined, or canceled event"),
         )
         ordering = ['-datetime_start']
 

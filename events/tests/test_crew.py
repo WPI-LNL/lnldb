@@ -449,7 +449,7 @@ class CheckInTests(Categories, ViewTestCase):
     def check_out(self, hours_back=2):
         """The first step, coming ``hours_back`` hours ago and leaving now."""
         left = timezone.localtime().replace(second=0, microsecond=0)
-        came = left - hours_back * HOUR
+        came = timezone.localtime(left.astimezone(datetime.timezone.utc) - hours_back * HOUR)  # real hours, even across a clock change
         return self.client.post(self.checkout, {
             'checkin_0': came.date(), 'checkin_1': came.time(), 'checkout_0': left.date(), 'checkout_1': left.time()},
             follow=True)
@@ -721,7 +721,7 @@ class CheckOutStepsTests(Categories, ViewTestCase):
 
     def step_one(self, hours_back, url=None):
         left = timezone.localtime().replace(second=0, microsecond=0)
-        came = left - hours_back * HOUR
+        came = timezone.localtime(left.astimezone(datetime.timezone.utc) - hours_back * HOUR)  # real hours, even across a clock change
         return self.client.post(url or self.url, {
             'checkin_0': came.date(), 'checkin_1': came.time(), 'checkout_0': left.date(), 'checkout_1': left.time()},
             follow=True)

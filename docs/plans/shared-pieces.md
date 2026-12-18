@@ -4,23 +4,23 @@ Status: **done**: all four steps built on `claudes-plan`, reviewed by the mainta
 
 ## Goal
 
-A new page matches the rest of the site without its author copying anything, and the tests notice when it doesn't. An audit on 2026-12-10 found that the site's look was documented and mostly shared, with these gaps: 54 templates each wrote out the page header, finance kept its own panel, tile, table, tag and utilities under `fin-*` names (a leftover of the order the apps were built in), all 72 of finance's font sizes were in px, and no test noticed a written colour or a missing header.
+A new page matches the rest of the site without its author copying anything, and the tests notice when it doesn't. An audit on 2026-12-10 found that the site's look was documented and mostly shared, with these gaps: 54 templates each wrote out the page header, finance kept its own panel, tile, table, tag and utilities under `fin-*` names (a leftover of the order the apps were built in), all 72 of finance's font sizes were in px, and no test noticed a written color or a missing header.
 
 ## Decisions
 
 - **The header is blocks in `base_admin.html`, not an include or a tag.** Finance had done it this way in `base_titled.html` and it held up. Blocks let a page put buttons, permission checks and forms in its header, and a page that has nothing to say leaves the block out. `base_titled.html` is gone: finance's pages extend `base_finance.html` and fill in the same blocks as everyone.
 - **A panel is Bootstrap's `card`.** The theme already drew it as finance's panel, so a separate `lnl-panel` (planned in `ui-cleanup.md`) would have been a second name for one thing.
 - **The shared tag and tile won where the two had drifted,** except the tile's padding, where finance's was kept because finance has most of the tiles. Finance's utilities (`fin-mt-8`, `fin-nowrap`) became Bootstrap's, which differ by 2px at most.
-- **The `--fin-*` colour names are gone.** They were aliases kept so finance's stylesheet could stay untouched during the cleanup.
+- **The `--fin-*` color names are gone.** They were aliases kept so finance's stylesheet could stay untouched during the cleanup.
 - **`fin-*` names that are left are finance's alone:** the queue, the burndown, the bulk bar, the import panel and so on.
-- **The tests allow no exceptions in the members' pages.** The few colours still written outside the tokens were given names instead of being listed as allowed.
+- **The tests allow no exceptions in the members' pages.** The few colors still written outside the tokens were given names instead of being listed as allowed.
 - **Emails and PDFs keep their own styles.** They can't read the site's. `DESIGN.md` now says which base each one starts from.
 
 ## Steps
 
 1. The page header, once, in `base_admin.html`. Built.
-2. Finance onto the shared pieces, colours and type scale. Built.
-3. Tests for a written colour, a px size, a hand-made or missing header, and finance's old classes coming back. Built.
+2. Finance onto the shared pieces, colors and type scale. Built.
+3. Tests for a written color, a px size, a hand-made or missing header, and finance's old classes coming back. Built.
 4. `AGENTS.md`, and *Emails and PDFs* in `DESIGN.md`. Built.
 
 ## Progress

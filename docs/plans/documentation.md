@@ -53,7 +53,7 @@ Status: **done**, reviewed by the maintainer 2026-12-16. All five phases built 2
 
 - A `CLAUDE.md` in each area with rules that are easy to break (events, accounts and members, data, meetings), in the same shape as `finance/CLAUDE.md`: where the code is, product rules, decided-against, words.
 - The root `CLAUDE.md` points to them and to a new architecture page.
-- Module docstrings at the top of every file, saying what the file holds and where its neighbours are. Agents (and people) read the top of a file first.
+- Module docstrings at the top of every file, saying what the file holds and where its neighbors are. Agents (and people) read the top of a file first.
 - Keep plans current; this file is one.
 
 ## Decisions
@@ -62,7 +62,7 @@ Status: **done**, reviewed by the maintainer 2026-12-16. All five phases built 2
 - **Committed migrations are left alone,** comments included, because the root rule forbids editing them.
 - **Third-party files** (`static/vendor/`, minified files) are left alone.
 - **Register:** comments and docs are technical writing in the maintainer's voice: lead with what the code does or why, plain words, present tense, no em dashes or ` -- ` joins, none of the stock AI words.
-- **Text shown on pages is not a comment.** The grey dash that means "does not apply" and other on-page dashes stay; only comments, docstrings and docs prose change.
+- **Text shown on pages is not a comment.** The gray dash that means "does not apply" and other on-page dashes stay; only comments, docstrings and docs prose change.
 - **Docstrings say what a thing is for and any rule it keeps,** not a restatement of its name. Obvious one-liners (a `__str__`, a URL list) get none.
 - **All phases in one session, without stopping.** (Maintainer's choice.)
 - **Commented-out code is code, not prose,** and mostly stays. A few lines were removed where they sat inside a comment being rewritten (old `print` calls, a removed `Reset` button, the CAS-era URL stubs).

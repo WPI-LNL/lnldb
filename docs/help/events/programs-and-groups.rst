@@ -33,7 +33,7 @@ each day. If the days differ, make a group with an event for each day.
 Copying one to next year
 ------------------------
 
-Open the group and click `Duplicate`. It copies the group and every event in it that wasn't cancelled, all moved by the same
+Open the group and click `Duplicate`. It copies the group and every event in it that wasn't canceled, all moved by the same
 number of days. :doc:`duplicating` explains the choices.
 
 Reviewing and billing
@@ -41,5 +41,5 @@ Reviewing and billing
 
 A group is reviewed all at once: click `Review group for billing` on its page. It shows every event's price and what is
 missing. Shows still to come can be included if you say why. An event that is only requested or accepted has to be
-confirmed, declined or cancelled first. The Treasurer then makes one bill for the whole group from its page, and the bill is
+confirmed, declined or canceled first. The Treasurer then makes one bill for the whole group from its page, and the bill is
 kept there once it's emailed.

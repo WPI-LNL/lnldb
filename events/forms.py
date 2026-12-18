@@ -561,7 +561,7 @@ class EventLocationFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
 
 
 class CancelForm(StepForm):
-    """Cancel an event: who called it off and why. Someone cancelling their own event is only asked why."""
+    """Cancel an event: who called it off and why. Someone canceling their own event is only asked why."""
     called_off_by = forms.ChoiceField(label="Who called it off?", widget=forms.RadioSelect,
                                       choices=((StatusChange.CLIENT, "The client"), (StatusChange.LNL, "LNL")))
     field_order = ['called_off_by', 'note']
@@ -828,7 +828,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
 
     Fields open up by permission (``FieldAccess``): the kind, visibility, price list, fees, discounts and SGA-funded for
     officers, times and the 25Live code with ``edit_event_times``, the payer with ``edit_event_fund``, the Workday flag with ``bill_event``, the survey switch until the
-    survey is sent, and the cancellation reason once the event is cancelled.
+    survey is sent, and the cancellation reason once the event is canceled.
     """
 
     # The sections of the page (site_tmpl/event_form.html), in order, and the fields in each. The page draws them; the
@@ -1785,7 +1785,7 @@ class CopyForm(forms.Form):
         group_by_field="building", group_label=lambda group: group.name)
     starts_as = forms.ChoiceField(label="Status")
     visibility = forms.ChoiceField(label="Who can see it", required=False)
-    rescheduled = forms.BooleanField(required=False, initial=True, label="It replaces this cancelled event",
+    rescheduled = forms.BooleanField(required=False, initial=True, label="It replaces this canceled event",
                                      help_text="Each links to the other.")
     times = forms.BooleanField(required=False, initial=True, label="Times",
                                help_text="Without them, the copy has a date and \"time not known yet\".")
@@ -2193,7 +2193,7 @@ class BulkCheckinForm(forms.Form):
     secure_widget = forms.PasswordInput(attrs={'autofocus': 'autofocus'})
     id = forms.IntegerField(required=True, label="Scan / swipe student ID", widget=secure_widget)
 
-    #: What to say after a swipe: the alert's colour and its words.
+    #: What to say after a swipe: the alert's color and its words.
     RESULTS = {
         'checkin-success': ('success', "Welcome {{ form.user_name }}"),
         'checkin-fail': ('danger', "Checkin Failed - User is checked into another event"),
@@ -2213,8 +2213,8 @@ class BulkCheckinForm(forms.Form):
         self.helper.form_action = ""
         output = HTML("")
         if result:
-            colour, words = self.RESULTS.get(result, ('danger', "An unknown error occurred."))
-            output = HTML('<div class="alert alert-%s lnl-bulk-result" role="status">%s</div>' % (colour, words))
+            color, words = self.RESULTS.get(result, ('danger', "An unknown error occurred."))
+            output = HTML('<div class="alert alert-%s lnl-bulk-result" role="status">%s</div>' % (color, words))
         # The result sits above the box, where the keyboard of a phone or tablet doesn't cover it.
         self.helper.layout = Layout(
             output,

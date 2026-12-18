@@ -83,7 +83,7 @@ Rain Plans and Other Places
 ---------------------------
 
 The `Schedule` tab shows the event's start and end, then its parts (setup, each show, strike) hour by hour, one column
-for each day it runs. A part held somewhere else names its place, and the grey shading behind the parts is the event
+for each day it runs. A part held somewhere else names its place, and the gray shading behind the parts is the event
 itself. `Week` and `Month` show the whole week or month around it, and the arrows move on when it runs longer than a
 week. On a phone, and when you print the page, the parts are listed day by day instead.
 

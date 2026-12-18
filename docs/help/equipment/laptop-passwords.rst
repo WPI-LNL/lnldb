@@ -27,6 +27,6 @@ To look one up (active and alumni members):
 3. Select `Password` for the device you are using, or `Admin password` if you need that one
 
 .. tip::
-    Each laptop is labelled, on the laptop and on its road case. Pick the password for the one you're using.
+    Each laptop is labeled, on the laptop and on its road case. Pick the password for the one you're using.
 
 `Last Modified: December 9, 2026`

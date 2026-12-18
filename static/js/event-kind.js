@@ -1,21 +1,21 @@
 // The event form's Kind box, and what follows from it: sub-types of other kinds are hidden, "LNL's own event" is put away
 // for a kind that is never billed, and on a new event the kind's usual place and times are filled in (they come from the
-// admin; see EventKind). Boxes someone has already changed are left alone. SGA-funded is greyed out while the event is
+// admin; see EventKind). Boxes someone has already changed are left alone. SGA-funded is grayed out while the event is
 // LNL's own, when nobody is billed and it changes nothing.
 document.addEventListener('DOMContentLoaded', function () {
     const own = document.getElementById('id_lnl_own');
     const sga = document.getElementById('id_is_sga_funded');
     const sgaIsTheirs = sga && !sga.disabled;
 
-    function greyOutSga() {
+    function grayOutSga() {
         if (sgaIsTheirs) sga.disabled = Boolean(own && own.checked);
     }
 
     if (own) own.addEventListener('change', function () {
         own.dataset.touched = '1';
-        greyOutSga();
+        grayOutSga();
     });
-    greyOutSga();
+    grayOutSga();
 
     const kind = document.getElementById('id_kind');
     const subtype = document.getElementById('id_subtype');
@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded', function () {
             fill('id_datetime_end_1', mine.fill.end);
             if (own && !own.dataset.touched) own.checked = mine.fill.lnl_own;
         }
-        greyOutSga();
+        grayOutSga();
     }
 
     const place = document.getElementById('id_location');

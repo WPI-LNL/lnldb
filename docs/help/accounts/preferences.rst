@@ -12,7 +12,7 @@ Click your name in the top right corner and choose `Preferences`, or open your p
 top.
 
 **Notifications** is a table with one row for each kind of message and a column each for email and Slack. Tick the
-ways you want to hear about each one. Report reminders and event changes need email, Slack or both. A greyed-out tick
+ways you want to hear about each one. Report reminders and event changes need email, Slack or both. A grayed-out tick
 can't be changed here: crew chief requests, LNL News (managed in Outlook, or through the opt-out link) and notices
 about your account. Slack messages go to the Slack account that uses the same email address as your LNLDB profile.
 Turn on *Don't notify me about changes I make myself* to skip messages about your own edits.

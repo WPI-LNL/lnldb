@@ -25,7 +25,7 @@ from finance.checks import (RULES, Check, acknowledge, check_token, record_overr
 from finance.models import (FRLineItem, FundingKind, FundingRequest, ParsedTransaction,
                             RuleOverride)
 from finance.suggestions import suggest_all
-from finance.tests.test_budgets import DAY, YEAR, YY, BudgetWorld, charge, make_budget, workday
+from finance.tests.test_budgets import day, year, yy, BudgetWorld, charge, make_budget, workday
 from finance.tests.test_views import FinanceViewTestCase
 from finance.tests.util import category, fund, revenue_source
 
@@ -45,7 +45,7 @@ class CheckMechanismTests(TestCase):
         self.user = get_user_model().objects.create_user('treasurer', password='x')
 
     def odd_request(self, reference='FILM-FR'):
-        return FundingRequest(name='A24 Films', reference=reference, fiscal_year=YEAR)
+        return FundingRequest(name='A24 Films', reference=reference, fiscal_year=year())
 
     def test_an_odd_number_is_a_check_not_a_plain_refusal(self):
         with self.assertRaises(ValidationError) as caught:
@@ -101,7 +101,7 @@ class CheckMechanismTests(TestCase):
     def test_fixing_it_clears_the_override(self):
         request = self._saved_past()
         acknowledge([request], set())
-        request.reference = '?.%s.X' % YY
+        request.reference = '?.%s.X' % yy()
         request.full_clean()
         request.save()
         record_overrides([request], '', self.user)
@@ -111,7 +111,7 @@ class CheckMechanismTests(TestCase):
         self.assertFalse(stored_overrides(request).exists())
 
     def test_nothing_acknowledged_records_nothing(self):
-        request = FundingRequest(name='Truss', reference='F.%s.6' % YY, fiscal_year=YEAR)
+        request = FundingRequest(name='Truss', reference='F.%s.6' % yy(), fiscal_year=year())
         acknowledge([request], set())
         request.full_clean()
         request.save()
@@ -119,23 +119,23 @@ class CheckMechanismTests(TestCase):
 
     def test_the_year_in_the_number_is_a_check(self):
         with self.assertRaises(ValidationError) as caught:
-            FundingRequest(name='Truss', reference='F.20.6', fiscal_year=YEAR).full_clean()
+            FundingRequest(name='Truss', reference='F.20.6', fiscal_year=year()).full_clean()
         self.assertEqual([c.rule for c in checks_in(caught)], ['reference-year'])
 
     def test_the_budget_rules_are_checks(self):
         make_budget()
-        second = FundingRequest(kind=FundingKind.BUDGET, fiscal_year=YEAR, name='SGA Budget')
+        second = FundingRequest(kind=FundingKind.BUDGET, fiscal_year=year(), name='SGA Budget')
         with self.assertRaises(ValidationError) as caught:
             second.full_clean()
         self.assertEqual(sorted(c.rule for c in checks_in(caught)),
                          ['budget-name-year', 'one-budget-a-year'])
 
     def test_the_type_once_money_depends_on_it_stays_a_plain_refusal(self):
-        request = FundingRequest.objects.create(name='Truss', fiscal_year=YEAR)
+        request = FundingRequest.objects.create(name='Truss', fiscal_year=year())
         charge(FRLineItem.objects.create(funding_request=request, name='Truss',
                                          amount_awarded=Decimal('500.00')))
         request.kind = FundingKind.BUDGET
-        request.name = 'FY%s SGA Budget' % YY
+        request.name = 'FY%s SGA Budget' % yy()
         with self.assertRaises(ValidationError) as caught:
             request.full_clean()
         self.assertEqual(checks_in(caught), [])
@@ -144,7 +144,7 @@ class CheckMechanismTests(TestCase):
 def request_post(**overrides):
     """ What the page sends for a new funding request with one line. """
     data = {
-        'kind': 'request', 'name': 'A24 Films', 'reference': 'FILM-FR', 'fiscal_year': str(YEAR),
+        'kind': 'request', 'name': 'A24 Films', 'reference': 'FILM-FR', 'fiscal_year': str(year()),
         'date_submitted': '', 'date_approved': '', 'closed': '', 'notes': '',
         'owed_at_books_start': '',
         'line_items-TOTAL_FORMS': '1', 'line_items-INITIAL_FORMS': '0',
@@ -264,7 +264,7 @@ class SaveAnywayPageTests(FinanceViewTestCase):
         response = self.client.post(
             reverse('finance:fr-edit', args=[request.pk]),
             edit_post(request, [{'id': str(line.pk), 'name': line.name,
-                                 'amount_awarded': '3000.00'}], reference='?.%s.X' % YY))
+                                 'amount_awarded': '3000.00'}], reference='?.%s.X' % yy()))
         self.assertEqual(response.status_code, 302)
         self.assertFalse(RuleOverride.objects.get().in_effect)
         page = self.client.get(reverse('finance:fr-detail', args=[request.pk]))
@@ -272,11 +272,11 @@ class SaveAnywayPageTests(FinanceViewTestCase):
 
     def test_a_second_budget_for_the_year(self):
         existing = make_budget()
-        data = edit_post(FundingRequest(kind=FundingKind.BUDGET, name='FY%s SGA Budget 2' % YY,
-                                        fiscal_year=YEAR),
+        data = edit_post(FundingRequest(kind=FundingKind.BUDGET, name='FY%s SGA Budget 2' % yy(),
+                                        fiscal_year=year()),
                          [{'name': 'Gaff', 'number': '4521', 'amount_awarded': '10'}])
         first = self.client.post(reverse('finance:fr-new'), data)
-        self.assertContains(first, 'already a budget for FY%s' % YY)
+        self.assertContains(first, 'already a budget for FY%s' % yy())
         self.assertContains(first, reverse('finance:fr-edit', args=[existing.pk]))
         response = self.client.post(reverse('finance:fr-new'),
                                     dict(data, **self.anyway(first, reason='SGA split it')))
@@ -284,8 +284,8 @@ class SaveAnywayPageTests(FinanceViewTestCase):
         self.assertEqual(FundingRequest.objects.budgets().count(), 2)
 
     def test_approved_below_spent(self):
-        request = FundingRequest.objects.create(name='Truss', reference='F.%s.6' % YY,
-                                                fiscal_year=YEAR)
+        request = FundingRequest.objects.create(name='Truss', reference='F.%s.6' % yy(),
+                                                fiscal_year=year())
         line = FRLineItem.objects.create(funding_request=request, name='Truss',
                                          amount_awarded=Decimal('500.00'))
         charge(line, amount='-300.00')
@@ -304,8 +304,8 @@ class SaveAnywayPageTests(FinanceViewTestCase):
         self.assertContains(page, 'over by $100.00')
 
     def test_a_charged_line_put_back_to_pending(self):
-        request = FundingRequest.objects.create(name='Truss', reference='F.%s.6' % YY,
-                                                fiscal_year=YEAR)
+        request = FundingRequest.objects.create(name='Truss', reference='F.%s.6' % yy(),
+                                                fiscal_year=year())
         line = FRLineItem.objects.create(funding_request=request, name='Truss',
                                          amount_awarded=Decimal('500.00'))
         entry = charge(line, amount='-300.00')
@@ -341,8 +341,8 @@ class OverridesReportTests(FinanceViewTestCase):
     def setUp(self):
         super(OverridesReportTests, self).setUp()
         self.grant('view_subledger', 'view_fundingrequest', 'manage_fundingrequest')
-        request = FundingRequest.objects.create(name='A24 Films', reference='?.%s.X' % YY,
-                                                fiscal_year=YEAR)
+        request = FundingRequest.objects.create(name='A24 Films', reference='?.%s.X' % yy(),
+                                                fiscal_year=year())
         self.live = RuleOverride.objects.create(record=request, rule='reference-format',
                                                 message='Odd number', fingerprint='X',
                                                 reason='SGA never numbered it', created_by=self.user)
@@ -360,7 +360,7 @@ class OverridesReportTests(FinanceViewTestCase):
         content = response.content.decode()
         self.assertIn('SGA never numbered it', content)
         self.assertIn("Request number not in SGA&#x27;s format", content)
-        self.assertIn('Film rights, a line of FY%s' % YY, content)
+        self.assertIn('Film rights, a line of FY%s' % yy(), content)
         # In effect first, then the one a later save made unnecessary.
         self.assertLess(content.index('SGA never numbered it'), content.index('Overspent'))
 
@@ -400,7 +400,7 @@ class OddBudgetsInTheQueueTests(BudgetWorld, TestCase):
         self.assertIn(twin.name, found['warning'])
 
     def test_a_request_id_on_two_budgets_lines_fills_in_neither(self):
-        second = make_budget(name='FY%s SGA Budget (spring)' % YY)
+        second = make_budget(name='FY%s SGA Budget (spring)' % yy())
         FRLineItem.objects.create(funding_request=second, name='Spike tape', number='4521',
                                   amount_awarded=Decimal('50.00'))
         found = suggest_all(workday('Velcro restock, consumables, (4521)', '-40.00'))
@@ -408,21 +408,21 @@ class OddBudgetsInTheQueueTests(BudgetWorld, TestCase):
         self.assertIsNone(found['fr_request'])
 
     def test_a_request_id_only_one_of_two_budgets_has_still_fills_in(self):
-        make_budget(name='FY%s SGA Budget (spring)' % YY)
+        make_budget(name='FY%s SGA Budget (spring)' % yy())
         found = suggest_all(workday('Velcro restock, consumables, (4521)', '-40.00'))
         self.assertEqual(found['fr_line_target'].value, self.gaff.pk)
         self.assertEqual(found['fr_request'].value, self.budget.pk)
 
     def test_tracked_spending_in_a_year_with_two_budgets(self):
-        make_budget(name='FY%s SGA Budget (spring)' % YY)
+        make_budget(name='FY%s SGA Budget (spring)' % yy())
         found = suggest_all(workday('Gaff tape', '-40.00', tracking='SGA Budget'))
         self.assertIsNone(found['fr_request'])
         self.assertIn('2 budgets', found['warning'])
         self.assertIsNone(found['unknown_budget'])
 
     def test_a_deposit_in_a_year_with_two_budgets(self):
-        make_budget(name='FY%s SGA Budget (spring)' % YY)
-        found = suggest_all(workday('FY%s budget' % YY, '2300.00', journal=True,
+        make_budget(name='FY%s SGA Budget (spring)' % yy())
+        found = suggest_all(workday('FY%s budget' % yy(), '2300.00', journal=True,
                                     tracking='SGA Budget'))
         self.assertIsNone(found['funding_request'])
         self.assertIn("which one SGA's money is for", found['warning'])
@@ -465,15 +465,15 @@ class EntryWorld(object):
     """ This year's Truss request: one approved line, one still pending SGA approval. """
 
     def make_world(self):
-        self.request = FundingRequest.objects.create(name='Truss', reference='F.%s.6' % YY,
-                                                     fiscal_year=YEAR)
+        self.request = FundingRequest.objects.create(name='Truss', reference='F.%s.6' % yy(),
+                                                     fiscal_year=year())
         self.truss = FRLineItem.objects.create(funding_request=self.request, name='Truss',
                                                amount_awarded=Decimal('500.00'))
         self.pending = FRLineItem.objects.create(funding_request=self.request, name='Clamps')
 
     def entry(self, amount='-50.00', **kwargs):
         values = dict(parent_transaction=workday('Truss bolts', amount), amount=Decimal(amount),
-                      effective_date=DAY, fund_source=fund('sga_fr'),
+                      effective_date=day(), fund_source=fund('sga_fr'),
                       lnl_spend_category=category('consumables'))
         values.update(kwargs)
         return ParsedTransaction(**values)
@@ -549,7 +549,7 @@ class EntryRulesAreChecksTests(EntryWorld, TestCase):
     def test_the_partition_reason_is_recorded_as_an_override(self):
         parent = workday('Lamp', '-80.00', student_organization='315-AG')
         entry = ParsedTransaction(parent_transaction=parent, amount=Decimal('-80.00'),
-                                  effective_date=DAY, fund_source=fund('legacy'),
+                                  effective_date=day(), fund_source=fund('legacy'),
                                   lnl_spend_category=category('consumables'), is_projection=False,
                                   audit_explanation='Recharged to Event Production per SGA.')
         entry.full_clean()
@@ -625,7 +625,7 @@ class EntryPagesTests(EntryWorld, FinanceViewTestCase):
 
     def test_the_cross_year_tick_is_recorded_without_asking_again(self):
         last_year = FundingRequest.objects.create(
-            name='Old truss', reference='F.%s.6' % str(YEAR - 1)[-2:], fiscal_year=YEAR - 1)
+            name='Old truss', reference='F.%s.6' % str(year() - 1)[-2:], fiscal_year=year() - 1)
         old_line = FRLineItem.objects.create(funding_request=last_year, name='Truss',
                                              amount_awarded=Decimal('500.00'))
         response = self.reconcile(fund_source=fund('sga_fr').pk, fr_request=last_year.pk,

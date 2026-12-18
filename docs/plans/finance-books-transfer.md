@@ -256,7 +256,7 @@ What this changes:
 - 2026-12-16: the Treasurer's database looked at, on a copy ("What the Treasurer's database showed"). Phase 1 is next.
 - 2026-12-16: **Phase 1 built.** `finance/books/format.py` (every sheet, its columns and their fields, `LEFT_OUT`, `encode` and `decode`), `finance/books/export.py`, the `BooksTransfer` log with `transfer_books` (`finance.0016`, and `0017` giving it to Officer, split so MySQL can undo the table on its own; checked forward and back on SQLite, a copy and MariaDB 10.5), the admin's *Books transfers* list with *Export the books*, `manage.py finance_books export`, tests (`test_books_export.py`: nothing forgotten, links, totals, receipts, same books same CSVs, the permission), and the docs (reference "The books file", the Treasurer's settings help, `finance/CLAUDE.md`). On a migrated copy of the Treasurer's database it takes about a second. Decided while building, for review:
   - **Lists of links are files of their own** (`multibill_events.csv`, `bill_email_people.csv`, `bill_email_clients.csv` and the multi-bill emails' two), not lists inside a cell, so each is a plain table.
-  - **Reference data has no `id` column**: it is linked to and matched by its slug or code (a service colour by its category's name, a column alias by the alias), as the link table says.
+  - **Reference data has no `id` column**: it is linked to and matched by its slug or code (a service color by its category's name, a column alias by the alias), as the link table says.
   - **`event_billing.csv` has every event the books mention**, not only those billing changed, with its status and the last close's when and who from the status log, which replaced the old `closed` fields. **`event_frozen_prices.csv`** has one row per frozen line: kind, line id, name, quantity for an extra, and the frozen price or percentage.
   - **`totals.csv` takes this fiscal year's Balances**, as `balances.snapshot` reduces them (cash, unfiled and each fund, per account). If Balances cannot be worked out the export still runs, and the file says so.
   - **History is left for Phase 3**, as planned; the export option for it comes then.
@@ -266,7 +266,7 @@ What this changes:
   - **The figures are counted over the rows the import wrote**, not whole tables, since the target may keep rows of its own (overrides on its bills).
   - **Projects are matched by name under the same parent**, like reference data, since they are not part of "empty books".
   - **Suggestion rules are matched on what they match and suggest**; they have no slug.
-  - **A check honours *Replace the books* without the typed words**, since it writes nothing; only the import asks for them.
+  - **A check honors *Replace the books* without the typed words**, since it writes nothing; only the import asks for them.
   - **The upload page cannot state the web server's size limit**: Django sets none and the server's own is not recorded in the repository. It says what to do when an upload is refused (the command). Record the limit in `docs/develop/deploy.rst` when the development server is set up (`deploy.md`, Stage 2).
   - **A receipt the file left out** leaves its row with none, listed, unless the target already has that file and is not being replaced.
   - **Replacing deletes refunds before what they refund**: blanking `refund_of` first breaks the database's own check that a positive entry with a spend category is a refund.

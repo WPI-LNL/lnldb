@@ -45,7 +45,7 @@ The developer moved every public page to the static website repository (`website
 - **Onboarding screens** (`OnboardingScreen`, `OnboardingRecord`): screens written in the admin that Home showed to a new member's people or groups once each.
 - **The new member welcome page and profile wizard** (`/onboarding/`, `/onboarding/wizard/`): live. Home sends a new member there once, and the "finish your profile" banner links to the wizard.
 
-Separately, the login, maintenance, error and centred pages loaded files from `/assets/`, which is the public website's folder (its `main.css`, logos, icons and `api.js`). Production's web server shares that folder between the two sites, so it worked there. A dev server has no `/assets/`, and LNLDB should not depend on the public site at all. The developer chose to move those pages onto LNLDB's own look rather than copy the public site's files.
+Separately, the login, maintenance, error and centered pages loaded files from `/assets/`, which is the public website's folder (its `main.css`, logos, icons and `api.js`). Production's web server shares that folder between the two sites, so it worked there. A dev server has no `/assets/`, and LNLDB should not depend on the public site at all. The developer chose to move those pages onto LNLDB's own look rather than copy the public site's files.
 
 ### Decisions
 

@@ -290,7 +290,7 @@
             return boxes.filter(function (box) { return box.checked; }).map(function (box) { return box.value; }).join(',');
         }
 
-        // A menu's boxes are greyed while their chip (Events or Meetings) is unticked.
+        // A menu's boxes are grayed while their chip (Events or Meetings) is unticked.
         function follow() {
             chips.querySelectorAll('[data-lnl-calendar-under]').forEach(function (under) {
                 var chip = box(under.getAttribute('data-lnl-calendar-under'));

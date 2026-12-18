@@ -51,10 +51,10 @@ def show(name, start, client=None, model=Event2019Factory, **fields):
     return event
 
 
-class Catalogue(object):
+class Catalog(object):
     """ The events app's categories and a few services, priced in round numbers. """
 
-    def build_catalogue(self):
+    def build_catalog(self):
         self.lighting = CategoryFactory.create(name='Lighting')
         self.sound = CategoryFactory.create(name='Sound')
         self.projection = CategoryFactory.create(name='Projection', is_projection=True)
@@ -108,11 +108,11 @@ class AllocateTests(TestCase):
         self.assertEqual(_allocate(Decimal('5.00'), [Decimal('0')]), [Decimal('0')])
 
 
-class PricingTests(Catalogue, TestCase):
+class PricingTests(Catalog, TestCase):
     """ Every pricing path agrees with the events app's own arithmetic. """
 
     def setUp(self):
-        self.build_catalogue()
+        self.build_catalog()
 
     def assertAgrees(self, event):
         """ The bulk figure is the model's, and its lines add up to it exactly. """
@@ -223,7 +223,7 @@ class PricingTests(Catalogue, TestCase):
                               else Decimal('1650.00')))
 
 
-class EventPriceTests(Catalogue, TestCase):
+class EventPriceTests(Catalog, TestCase):
     """
     ``event_prices`` (what a multi-bill is shared out by) is the events
     app's ``cost_total`` on every pricing path, quirks included, and costs the
@@ -231,7 +231,7 @@ class EventPriceTests(Catalogue, TestCase):
     """
 
     def setUp(self):
-        self.build_catalogue()
+        self.build_catalog()
 
     def assertPricedLikeTheModel(self, *events):
         prices = event_prices([event.pk for event in events])
@@ -312,18 +312,18 @@ class EventPriceTests(Catalogue, TestCase):
         self.assertEqual(queries_for(2), queries_for(12))
 
 
-class LoadWorkTests(Catalogue, TestCase):
+class LoadWorkTests(Catalog, TestCase):
     """ Which shows count. """
 
     def setUp(self):
-        self.build_catalogue()
+        self.build_catalog()
         self.ran = show('Ran', when(2026, 3, 1), self.student)
 
     def names(self, **kwargs):
         return [work.event.event_name for work in load_work(today=TODAY, **kwargs)]
 
     def test_only_approved_shows_that_ran(self):
-        show('Cancelled', when(2026, 3, 2), cancelled=True)
+        show('Canceled', when(2026, 3, 2), cancelled=True)
         show('Test', when(2026, 3, 3), test_event=True)
         show('Not approved', when(2026, 3, 4), approved=False)
         show('Still to come', when(2026, 11, 1))
@@ -346,7 +346,7 @@ class LoadWorkTests(Catalogue, TestCase):
 # Student organizations and departments
 # ---------------------------------------------------------------------------
 
-class WorkSplitTests(Catalogue, TestCase):
+class WorkSplitTests(Catalog, TestCase):
     """
     FY26: Masque's show with lighting and sound ($595 after the 15% discount),
     the Music Department's sound-only show ($300, billed $300), and a show with
@@ -354,7 +354,7 @@ class WorkSplitTests(Catalogue, TestCase):
     """
 
     def setUp(self):
-        self.build_catalogue()
+        self.build_catalog()
         self.book(show('Masque Show', when(2026, 2, 1), self.student), self.l2, self.s2)
         concert = self.book(show('Concert', when(2026, 3, 1), self.department), self.s2)
         Billing.objects.create(event=concert, date_billed=datetime.date(2026, 3, 3),
@@ -432,7 +432,7 @@ def type_in_terms():
                             classes_end=datetime.date(year, *end))
 
 
-class ActivityTrendTests(Catalogue, TestCase):
+class ActivityTrendTests(Catalog, TestCase):
     """
     A25 (Sep 2025): Masque with L2 and S2, and two hazers.
     C26 (Feb 2026): the Music Department with S2, and a hired line array.
@@ -442,7 +442,7 @@ class ActivityTrendTests(Catalogue, TestCase):
     def setUp(self):
         type_in_terms()
         self.addCleanup(terms.forget)
-        self.build_catalogue()
+        self.build_catalog()
         self.book(show('Fall Show', when(2025, 9, 10), self.student), self.l2, self.s2, haze=2)
         concert = self.book(show('Concert', when(2026, 2, 10), self.department), self.s2)
         Rental.objects.create(event=concert, name='Line array', cost=Decimal('500.00'),
@@ -530,11 +530,11 @@ class ActivityTrendTests(Catalogue, TestCase):
 # The pages
 # ---------------------------------------------------------------------------
 
-class ActivityPageTests(Catalogue, FinanceViewTestCase):
+class ActivityPageTests(Catalog, FinanceViewTestCase):
 
     def setUp(self):
         super(ActivityPageTests, self).setUp()
-        self.build_catalogue()
+        self.build_catalog()
         self.grant('view_subledger')
         self.book(show('Fall Show', when(2025, 9, 10), self.student), self.l2)
 

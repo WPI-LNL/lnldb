@@ -34,7 +34,7 @@
             slotMaxTime: grid.to,
             events: grid.blocks,
             // A block says its times, its name, and where it is when that isn't the event's place, in words (a part
-            // left off the calendars says so too, not only by its grey).
+            // left off the calendars says so too, not only by its gray).
             eventContent: function (arg) {
                 if (arg.event.display === 'background') { return {domNodes: []}; }  // the line under the grid says what it is
                 if (arg.view.type === 'dayGridMonth') { return true; }

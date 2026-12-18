@@ -1,7 +1,7 @@
 """
 The settings that moved out of code and into the admin.
 
-Each test changes a row and asserts the behaviour follows, which is the whole
+Each test changes a row and asserts the behavior follows, which is the whole
 point of the exercise: a value nothing reads is not configuration.
 """
 import datetime
@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from django.test import TestCase
 
-from finance.importers import import_workday_export, normalise_header
+from finance.importers import import_workday_export, normalize_header
 from finance.models import (ColumnAlias, FinanceSettings, ServiceColor, WorkdayTransaction,
                             current_fiscal_year, fiscal_year_bounds, fiscal_year_choices,
                             fiscal_year_for, reset_finance_cache, student_org_workday_fund)
@@ -118,7 +118,7 @@ class ServiceColorTests(TestCase):
     def tearDown(self):
         reset_finance_cache()
 
-    def test_a_colour_can_be_assigned_to_any_category(self):
+    def test_a_color_can_be_assigned_to_any_category(self):
         from events.tests.generators import CategoryFactory
         from finance.models import service_colors
 
@@ -140,8 +140,8 @@ class ServiceColorTests(TestCase):
                                     color='#000000')
         self.assertEqual(service_colors()['Sound'], '#000000')
 
-    def test_renaming_a_category_keeps_its_colour(self):
-        """ The old dict was keyed by name, so a rename silently lost the colour. """
+    def test_renaming_a_category_keeps_its_color(self):
+        """ The old dict was keyed by name, so a rename silently lost the color. """
         from events.tests.generators import CategoryFactory
         from finance.models import service_colors
 
@@ -161,7 +161,7 @@ ROW = ('09/15/2025,1200.00,0.00,"(1,200.00)",OT-2001,B&H Photo,,JRN-88,Lighting 
 
 
 class ColumnAliasTests(TestCase):
-    """ Workday relabelling a column should be a row, not a release. """
+    """ Workday relabeling a column should be a row, not a release. """
 
     def tearDown(self):
         reset_finance_cache()
@@ -170,16 +170,16 @@ class ColumnAliasTests(TestCase):
         import io
         return io.BytesIO((HEADER + "\n" + ROW + "\n").encode('utf-8'))
 
-    def test_an_unknown_heading_is_not_recognised(self):
-        self.assertEqual(normalise_header('Student Org Code'), 'student_org_code')
+    def test_an_unknown_heading_is_not_recognized(self):
+        self.assertEqual(normalize_header('Student Org Code'), 'student_org_code')
 
     def test_an_alias_teaches_the_importer(self):
         ColumnAlias.objects.create(canonical='student_organization', alias='Student Org Code')
-        self.assertEqual(normalise_header('Student Org Code'), 'student_organization')
+        self.assertEqual(normalize_header('Student Org Code'), 'student_organization')
 
     def test_matching_ignores_case_and_punctuation(self):
         ColumnAlias.objects.create(canonical='student_organization', alias='Student Org Code')
-        self.assertEqual(normalise_header('  STUDENT-ORG_CODE '), 'student_organization')
+        self.assertEqual(normalize_header('  STUDENT-ORG_CODE '), 'student_organization')
 
     def test_the_partition_default_works_through_an_alias(self):
         """ End to end: the renamed column still places the line. """
@@ -195,4 +195,4 @@ class ColumnAliasTests(TestCase):
         self.assertEqual(txn.net_amount, Decimal('-1200.00'))
 
     def test_the_built_in_spellings_still_work(self):
-        self.assertEqual(normalise_header('Student Organization'), 'student_organization')
+        self.assertEqual(normalize_header('Student Organization'), 'student_organization')

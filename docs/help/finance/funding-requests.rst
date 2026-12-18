@@ -172,7 +172,7 @@ When SGA Pays LNL Back
 ----------------------
 
 SGA's reimbursement arrives as a journal entry with nobody's name on it and the request number in the memo, such as
-``F.26.86 Film Posters and Concessions``. The queue recognises it and fills in the source (`SGA Funding Request
+``F.26.86 Film Posters and Concessions``. The queue recognizes it and fills in the source (`SGA Funding Request
 Reimbursement`), the fund (`SGA Funding Request`) and the request it repays (`Reimburses request`). Check them and settle
 the line.
 
@@ -183,7 +183,7 @@ for every purchase. Click `Report form` on the request's page: it lists every pu
 anything missing, and downloads as the PDF to submit. See :doc:`reports`.
 
 **If SGA takes money back** (for instance, after paying the same request twice) it arrives as money going out, and
-the queue recognises that too. It fills in the fund `SGA Funding Request` and, under `More`, the request in `SGA took
+the queue recognizes that too. It fills in the fund `SGA Funding Request` and, under `More`, the request in `SGA took
 back money for`. It needs no spend category, because LNL didn't spend anything.
 
 

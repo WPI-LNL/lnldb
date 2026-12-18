@@ -20,7 +20,7 @@ from finance.models import (FiscalYearClose, FRLineItem, FundingRequest, ParsedT
 from finance.tests.test_balances import PROJECTION
 from finance.tests.test_bill_payments import filed
 from finance.tests.test_billing_page import bill, days_ago, show
-from finance.tests.test_budgets import DAY, YEAR, YY, make_budget, workday
+from finance.tests.test_budgets import day, year, yy, make_budget, workday
 from finance.tests.test_revenue_sources import CacheResetMixin
 from finance.tests.test_views import FinanceViewTestCase
 from finance.tests.util import category, encumbrance, fund
@@ -98,10 +98,10 @@ class RemoveALineTests(CacheResetMixin, FinanceViewTestCase):
         self.assertFalse(WorkdayTransaction.objects.filter(pk=self.txn.pk).exists())
 
     def test_an_entry_from_an_encumbrance_goes_back_on_it(self):
-        header = encumbrance('Gaff order', DAY)
+        header = encumbrance('Gaff order', day())
         line = ParsedTransaction.objects.create(
             encumbrance=header, amount=Decimal('-42.00'), status=TransactionStatus.PENDING,
-            effective_date=DAY, fund_source=fund('legacy'), lnl_spend_category=category('consumables'))
+            effective_date=day(), fund_source=fund('legacy'), lnl_spend_category=category('consumables'))
         self.client.post(reverse('finance:match-encumbrance', args=[self.txn.pk]), {'encumbrance': str(line.pk)})
         line.refresh_from_db()
         self.assertEqual(line.parent_transaction, self.txn)
@@ -137,14 +137,14 @@ class MoveToTheOtherSideTests(CacheResetMixin, FinanceViewTestCase):
         super(MoveToTheOtherSideTests, self).setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger', 'view_fundingrequest',
                    'manage_fundingrequest')
-        self.request = FundingRequest.objects.create(name='Film fest', reference='F.%s.4' % YY, fiscal_year=YEAR)
-        self.line = FRLineItem.objects.create(funding_request=self.request, name='Licence',
+        self.request = FundingRequest.objects.create(name='Film fest', reference='F.%s.4' % yy(), fiscal_year=year())
+        self.line = FRLineItem.objects.create(funding_request=self.request, name='License',
                                               amount_awarded=Decimal('500.00'))
-        self.bought = spend(workday('Licence', '-200.00'), fund_source=fund('sga_fr'), fr_line_target=self.line,
+        self.bought = spend(workday('License', '-200.00'), fund_source=fund('sga_fr'), fr_line_target=self.line,
                             status=TransactionStatus.SETTLED)
         self.paid_back = ParsedTransaction.objects.create(
             parent_transaction=workday('SGA reimbursement', '200.00', journal=True), amount=Decimal('200.00'),
-            effective_date=DAY, fund_source=fund('sga_fr'), funding_request=self.request)
+            effective_date=day(), fund_source=fund('sga_fr'), funding_request=self.request)
         self.url = reverse('finance:fr-move-side', args=[self.request.pk])
 
     def move(self, url=None, reason='SGA heard it as a Projection request'):

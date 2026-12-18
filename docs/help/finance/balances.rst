@@ -29,7 +29,7 @@ Every cell is one of three things:
 
 - **$0**: nothing. The figure is known, and it is zero.
 - **?**: not known yet. For example, an account's cash before you have recorded a Workday balance for it.
-- **—** (a grey dash): the figure doesn't apply to that row. For example, SGA's budget and funding request start
+- **—** (a gray dash): the figure doesn't apply to that row. For example, SGA's budget and funding request start
   each year empty, so their *Opening* is a dash, unless something was left over from last year, such as a reimbursement
   SGA still owes. Hover over the dash to see why.
 
@@ -56,7 +56,7 @@ A figure only shows when it applies. Underneath is a table with one row per fund
   owe.
 - **What it means**: for example, that a negative funding request balance is money SGA owes LNL.
 
-A fund with nothing in it and nothing moved this year is greyed out.
+A fund with nothing in it and nothing moved this year is grayed out.
 
 The **Not settled yet** row is every line still in the queue. With it, the funds always add up to the account's cash; once
 the queue is empty it is zero.

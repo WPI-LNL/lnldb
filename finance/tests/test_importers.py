@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from django.test import TestCase
 
-from finance.importers import (ImportError_, build_memo, import_workday_export, normalise_header,
+from finance.importers import (ImportError_, build_memo, import_workday_export, normalize_header,
                                parse_date, parse_decimal)
 from finance.models import WorkdayTransaction
 from finance.tests.util import category, fund
@@ -55,13 +55,13 @@ def upload(*rows, header=HEADER):
 
 
 class HelperTests(TestCase):
-    def test_header_normalisation(self):
-        self.assertEqual(normalise_header('  Credit Minus Debit '), 'credit_minus_debit')
-        self.assertEqual(normalise_header('Operational Transaction'), 'operational_transaction')
-        self.assertEqual(normalise_header('﻿Accounting Date'), 'accounting_date')
-        self.assertEqual(normalise_header('Cost Centre'), 'cost_center')
+    def test_header_normalization(self):
+        self.assertEqual(normalize_header('  Credit Minus Debit '), 'credit_minus_debit')
+        self.assertEqual(normalize_header('Operational Transaction'), 'operational_transaction')
+        self.assertEqual(normalize_header('﻿Accounting Date'), 'accounting_date')
+        self.assertEqual(normalize_header('Cost Center'), 'cost_center')
 
-    def test_parenthesised_negatives(self):
+    def test_parenthesized_negatives(self):
         self.assertEqual(parse_decimal('(1,200.00)'), Decimal('-1200.00'))
 
     def test_currency_symbols_and_separators(self):
@@ -353,7 +353,7 @@ class SuggestionTests(TestCase):
         whether the money was the SGA budget, an award or legacy funds, and
         the suggestion does not pretend it did. An answer still
         arrives, because a Treasurer nominated a fallback in the admin, but it
-        is labelled 'default' and the reason never quotes the worktag.
+        is labeled 'default' and the reason never quotes the worktag.
         """
         from finance.suggestions import DEFAULT, suggest_fund_source
         txn = WorkdayTransaction.objects.get(operational_transaction='OT-1002')
@@ -373,11 +373,11 @@ class SuggestionTests(TestCase):
         self.assertEqual(suggestion.confidence, 'high')
         self.assertTrue(suggestion.is_lookup)
 
-    def test_an_unrecognised_fund_falls_to_the_default_not_to_a_guess(self):
+    def test_an_unrecognized_fund_falls_to_the_default_not_to_a_guess(self):
         """
         No code on the line matches any fund's configured list, so nothing is
         read off it. What fills the box is the account's own money (the line
-        is on 226-AG, so Legacy) at medium confidence, labelled as a stated
+        is on 226-AG, so Legacy) at medium confidence, labeled as a stated
         default rather than as anything the export said.
         """
         from finance.suggestions import DEFAULT, MEDIUM, suggest_fund_source
@@ -599,7 +599,7 @@ class XlsxImportTests(TestCase):
         self.assertIn('not a valid Excel workbook', str(ctx.exception))
 
     def test_a_workbook_named_csv_is_still_read(self):
-        """ Dispatch is on the bytes, so a mislabelled upload still works. """
+        """ Dispatch is on the bytes, so a mislabeled upload still works. """
         result = import_workday_export(workbook([HEADER_CELLS, TYPED_EXPENSE]),
                                        filename='journal.csv')
         self.assertEqual(result.created_count, 1)

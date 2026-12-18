@@ -13,7 +13,7 @@ from django.test import SimpleTestCase
 
 TEMPLATES = os.path.join(str(settings.TEMPLATES[0]['DIRS'][0]), 'finance')
 
-#: A tag coloured as Projection, whatever else is in its class, and its words.
+#: A tag colored as Projection, whatever else is in its class, and its words.
 A_PROJECTION_TAG = re.compile(
     r'class="[^"]*\blnl-tag-projection\b[^"]*"[^>]*>([^<]*)<')
 
@@ -62,14 +62,14 @@ class SharedPiecesTests(SimpleTestCase):
                              'use card, lnl-stat, lnl-table, lnl-tag and Bootstrap\'s utilities')
 
 
-class ColourTests(SimpleTestCase):
-    """ A burndown takes the charts' colours from finance.css, not Bootstrap's. """
+class ColorTests(SimpleTestCase):
+    """ A burndown takes the charts' colors from finance.css, not Bootstrap's. """
 
     #: The queue's tag names the account a line was paid from, 226-AG or
-    #: 315-AG, and is coloured for the side that account starts it on.
+    #: 315-AG, and is colored for the side that account starts it on.
     ACCOUNT_TAGS = {('queue.html', '{{ row.txn.partition_code_label }}')}
 
-    def test_no_page_asks_for_bootstraps_bar_colours(self):
+    def test_no_page_asks_for_bootstraps_bar_colors(self):
         for path, text in templates():
             self.assertNotIn('progress-bar-danger', text, path)
             self.assertNotIn('progress-bar-success', text, path)

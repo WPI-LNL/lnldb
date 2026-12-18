@@ -11,7 +11,7 @@ Four layers, tested from the bottom up:
   numbered in the order the breakdown reaches them.
 * **The report**, which warns about everything SGA would refuse or that would
   be missing from the form.
-* **The PDF**: the breakdown, then each receipt on its own labelled pages, and
+* **The PDF**: the breakdown, then each receipt on its own labeled pages, and
   a page in place of any receipt that cannot be read.
 * **The pages**: the report with its request picker, the PDF's permission, and
   the link from a request's own page.

@@ -78,7 +78,7 @@ def join(event, group, user, keep_place=False):
 
 def apply(group, user, old_location=None):
     """Copy a changed Group onto its events: the payer and LNL's own always, and the place to those still at
-    ``old_location``, when that is given. Closed, cancelled and declined ones keep what they had, all but the program.
+    ``old_location``, when that is given. Closed, canceled and declined ones keep what they had, all but the program.
     Returns how many those are."""
     from finance.billing import sync_lnl_own
 
@@ -113,7 +113,7 @@ def to_review(group):
 
 def review(group, user, note=''):
     """Review a Group for billing, in one step with its events. Events still to come are reviewed early and billed with
-    the rest; cancelled and declined ones are left out. If it all comes to $0, each event needs no bill."""
+    the rest; canceled and declined ones are left out. If it all comes to $0, each event needs no bill."""
     from finance.billing import record_free_event
 
     events, waiting = to_review(group)

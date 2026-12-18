@@ -106,7 +106,7 @@ SHEETS = [
     ], "Kinds of income that is not for an event.", key='slug', order=('slug',)),
     Sheet('service_colours.csv', finance.ServiceColor, [
         Col('category', how='category', about="The events app's service category, by name."), Col('color'), _old_id(),
-    ], "The colour each service category has on finance's charts.", key='category', order=('category__name',)),
+    ], "The color each service category has on finance's charts.", key='category', order=('category__name',)),
     Sheet('column_aliases.csv', finance.ColumnAlias, [
         Col('alias'), Col('canonical'), Col('notes'), _old_id(),
     ], "Other names a Workday export's columns go by.", key='alias', order=('alias',)),

@@ -33,7 +33,7 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
    * - ``meetings``
      - Meetings, attendance, minutes, attachments, meeting notices and crew lists.
    * - ``projection``
-     - Projectionists, their licences and PIT levels, and adding a term's film showings at once.
+     - Projectionists, their licenses and PIT levels, and adding a term's film showings at once.
    * - ``data``
      - What the whole site shares: navigation (``navigation.py``), search (``search.py``), Home's quick links and
        sections, template tags, the permission shim, redirects.

@@ -1,7 +1,7 @@
 """
 Every form the finance pages put in front of a Treasurer.
 
-The organising idea is Poka-Yoke: wherever a rule can be enforced by the
+The organizing idea is Poka-Yoke: wherever a rule can be enforced by the
 form not *having* a field, it is enforced that way rather than by
 validating one. :class:`BaseAllocationForm` removes expense routing from a
 revenue form outright, so a revenue entry cannot carry a spend category even
@@ -10,7 +10,7 @@ has a constraint saying the same thing and a stray value would surface as
 an IntegrityError rather than a field error.
 
 The custom fields at the top exist for a related reason. A dropdown is a
-place to make a quiet mistake, so each one is labelled with whatever makes
+place to make a quiet mistake, so each one is labeled with whatever makes
 the wrong option obviously wrong: the year a funding request belongs to,
 how much of a line is left, which purchase a refund is against.
 """
@@ -90,7 +90,7 @@ class ProjectTagChoiceField(TreeNodeChoiceField):
     """
 
     def __init__(self, *args, **kwargs):
-        """ Default to the live tags, optional, labelled "Project". """
+        """ Default to the live tags, optional, labeled "Project". """
         kwargs.setdefault('queryset', ProjectTag.objects.filter(archived=False))
         kwargs.setdefault('required', False)
         kwargs.setdefault('label', "Project")
@@ -174,7 +174,7 @@ class FRLineChoiceField(forms.ModelChoiceField):
     """
     Funding request lines, each indented under its request.
 
-    Labelled with the two things you can silently get wrong: the fiscal year
+    Labeled with the two things you can silently get wrong: the fiscal year
     the request belongs to, which is on the request's heading, and how much of
     the line is left, which is on the line. See
     :attr:`finance.models.FRLineItem.nested_label`.
@@ -351,7 +351,7 @@ class RefundTargetChoiceField(forms.ModelChoiceField):
 
 class FundingRequestChoiceField(forms.ModelChoiceField):
     """
-    The request an SGA payment is for, labelled with what SGA still owes on it.
+    The request an SGA payment is for, labeled with what SGA still owes on it.
 
     Every request is offered, open or closed, because a reimbursement routinely
     arrives after a request is closed for spending. See
@@ -376,7 +376,7 @@ class FundingRequestChoiceField(forms.ModelChoiceField):
 
 class MultiBillChoiceField(forms.ModelChoiceField):
     """
-    The multi-bill a payment is for, labelled with its name, when it was sent
+    The multi-bill a payment is for, labeled with its name, when it was sent
     and what it came to: the three things a Treasurer matches a payment by.
     """
 
@@ -515,7 +515,7 @@ class WorkdayCSVUploadForm(forms.Form):
 
 class BaseAllocationForm(forms.ModelForm):
     """
-    Shared behaviour for editing a :class:`ParsedTransaction`.
+    Shared behavior for editing a :class:`ParsedTransaction`.
 
     The Poka-Yoke rule (revenue routing and expense routing are mutually
     exclusive) is enforced by *removing* the irrelevant fields from the form
@@ -988,7 +988,7 @@ class BaseAllocationForm(forms.ModelForm):
         class docstring: a revenue form does not validate away a spend
         category, it has no spend category field at all. The shared fields
         (``linked_event``, ``fund_source`` and ``funding_request``) survive on
-        both sides, and each is relabelled on the side where it means something
+        both sides, and each is relabeled on the side where it means something
         different.
         """
         direction = self._direction()
@@ -1173,7 +1173,7 @@ class BaseAllocationForm(forms.ModelForm):
 
         # Money SGA took back names the request or budget instead of a line.
         # Checks the Treasurer can save past, with the model's codes and values,
-        # so one acknowledgement covers the model's copy of each too.
+        # so one acknowledgment covers the model's copy of each too.
         problem = line_charge_problem(fund, line,
                                       paying_back=bool(cleaned.get('funding_request')))
         if problem and line is None:
@@ -1354,7 +1354,7 @@ class ReconcileForm(BaseAllocationForm):
         Strip the queue row down to the one question each kind of line asks.
 
         Two subtractions on top of the base rules, both of which exist so that
-        no row ever renders a box it cannot honour:
+        no row ever renders a box it cannot honor:
 
         * A **debit** line loses the refund picker. Money going out is not a
           credit against anything, and the database says so (a refund must be
@@ -1525,12 +1525,12 @@ class EncumbranceLineForm(BaseAllocationForm):
         return 'expense'
 
     def clean_amount(self):
-        """ Reject zero, and normalise whatever sign was typed to negative. """
+        """ Reject zero, and normalize whatever sign was typed to negative. """
         amount = self.cleaned_data['amount']
         if amount == 0:
             raise ValidationError("Enter a non-zero amount.")
         # Encumbrances are always outgoing money; accept either sign from the
-        # user and normalise, rather than making them remember the convention.
+        # user and normalize, rather than making them remember the convention.
         return -abs(amount)
 
     def clean(self):
@@ -1882,7 +1882,7 @@ def bulk_refusal(exc):
 
 class BulkSelectionForm(forms.Form):
     """
-    Shared behaviour for the three forms that act on a ticked set of rows.
+    Shared behavior for the three forms that act on a ticked set of rows.
 
     All three (the ledger's bulk bar, the queue's bulk reconcile and its
     bulk encumbrance draw) are the same shape: a hidden field that
@@ -1928,7 +1928,7 @@ class BulkSelectionForm(forms.Form):
         select) on every visible widget but a tick box.
 
         The bar these render into is dark and sets ``color: #fff``. A bare
-        ``<select>`` inherits that colour while keeping the browser's own white
+        ``<select>`` inherits that color while keeping the browser's own white
         background, so the value picker came out white-on-white: present,
         focusable, and completely unreadable. ``form-control`` states both.
 
@@ -1939,7 +1939,7 @@ class BulkSelectionForm(forms.Form):
         for field in self.fields.values():
             # A tick box is skipped for the reason BaseAllocationForm._style_widgets
             # skips one: ``form-control`` is a full-width block, which turns a
-            # checkbox into a stretched grey slab with its label adrift.
+            # checkbox into a stretched gray slab with its label adrift.
             if isinstance(field.widget, (forms.HiddenInput, forms.CheckboxInput)):
                 continue
             existing = field.widget.attrs.get('class', '')
@@ -2095,7 +2095,7 @@ class BulkReconcileForm(BulkSelectionForm):
 
 
 class OpenEncumbranceChoiceField(forms.ModelChoiceField):
-    """ Open reservations, labelled with what is left rather than what was asked for. """
+    """ Open reservations, labeled with what is left rather than what was asked for. """
 
     def label_from_instance(self, obj):
         """ ``Spring gear order · Lights — $296.45 still encumbered · Aug 20, 2025``. """
@@ -2258,10 +2258,10 @@ class FRLineItemForm(forms.ModelForm):
         widgets = {
             'description': forms.Textarea(attrs={
                 'rows': 2, 'placeholder': 'What this line covers'}),
-            # No placeholder: a grey 4521 in an empty box reads as the line's own.
+            # No placeholder: a gray 4521 in an empty box reads as the line's own.
             'number': forms.TextInput(attrs={'inputmode': 'numeric', 'maxlength': '4',
                                              'size': '5'}),
-            # No placeholder either: grey words in an empty box read as a
+            # No placeholder either: gray words in an empty box read as a
             # dropdown's prompt. Blank is pending SGA approval, which the tag
             # under the box says (approval_state), so it is never read as $0.
             'amount_requested': forms.NumberInput(attrs={'title': 'Amount asked of SGA, in dollars'}),

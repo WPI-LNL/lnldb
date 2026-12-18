@@ -9,12 +9,12 @@ Nothing is loaded from a CDN.
 Libraries
 =========
 
-All of them live in ``static/vendor/``, one folder per library with its version in the name and its licence beside it:
+All of them live in ``static/vendor/``, one folder per library with its version in the name and its license beside it:
 
 =============================  =====================================================================================
 Folder                         What it is for
 =============================  =====================================================================================
-``bootstrap-5.3.9``            Layout, components and colour modes. ``bootstrap.bundle.min.js`` includes Popper.
+``bootstrap-5.3.9``            Layout, components and color modes. ``bootstrap.bundle.min.js`` includes Popper.
 ``bootstrap-icons-1.13.2``     Every icon: ``<i class="bi bi-NAME" aria-hidden="true"></i>``.
 ``jquery-3.8.0``               The app's own scripts and django-ajax-selects are written for jQuery.
 ``jquery-ui-1.14.2``           The autocomplete boxes of django-ajax-selects (adding crew, picking an organization).
@@ -47,7 +47,7 @@ Icons instead. A new toolbar button needs a rule there, or it has no icon.
 
 ``500.html`` is the one exception: Django renders it with no context while the site is failing, so it stands alone and
 loads only static files: ``bootstrap.min.css``, ``lnl-theme.css`` and ``centered.css``. It uses the other error pages'
-classes (``lnl-centered-box``: LNL's mark, the message centred, the status under it), and stays light in dark mode
+classes (``lnl-centered-box``: LNL's mark, the message centered, the status under it), and stays light in dark mode
 because it runs no script.
 
 Chart.js 2.4 (``static/js/Chart.bundle.min.js``) is loaded by ``base.html`` for the finance dashboard.
@@ -56,7 +56,7 @@ Chart.js 2.4 (``static/js/Chart.bundle.min.js``) is loaded by ``base.html`` for 
 Design rules
 ============
 
-``DESIGN.md`` at the top of the repository says what a page should look like and why: what each colour means, the type
+``DESIGN.md`` at the top of the repository says what a page should look like and why: what each color means, the type
 scale, and what not to do. Read it before changing a page. This document says which class, tag or partial draws each
 piece.
 
@@ -65,25 +65,25 @@ Our own styles and scripts
 ==========================
 
 ``static/css/lnl-theme.css``
-    Adjusts Bootstrap through its CSS variables rather than a Sass build. Its top holds the site's look: the colour tokens (``--lnl-*``, once per mode, with Bootstrap's own variables pointed at them), the type
+    Adjusts Bootstrap through its CSS variables rather than a Sass build. Its top holds the site's look: the color tokens (``--lnl-*``, once per mode, with Bootstrap's own variables pointed at them), the type
     scale (``--lnl-fs-label`` 11px, ``-caption`` 12, ``-body`` 13, ``-panel`` 14, ``-section`` 16, ``-title`` 20, ``-record`` 26 for an event's name),
     buttons sized by where they sit (30px, or 24px in a table row, a list row, a card heading or an alert, so
     ``btn-sm`` and ``btn-lg`` change nothing), flat alerts, dense tables with column names in small capitals, and quiet
-    panels. Then LNL's navbar colours, the app shell, and small classes Bootstrap 5 no longer has:
+    panels. Then LNL's navbar colors, the app shell, and small classes Bootstrap 5 no longer has:
     ``lnl-form-inline``, ``lnl-check``, ``lnl-tick-tiles`` (a crispy field's ``wrapper_class``: its tick boxes as tiles
     to tap on a phone), ``lnl-has-error``, ``lnl-accordion`` and ``lnl-icon-2x`` to ``lnl-icon-7x``.
-    It also gives third-party widgets (jQuery UI, the Markdown editor, the calendar) their dark-mode colours.
+    It also gives third-party widgets (jQuery UI, the Markdown editor, the calendar) their dark-mode colors.
 
 ``static/css/local_styles.css``, ``static/css/finance.css``, ``static/css/centered.css``
     Page styles for the app, for finance and for ``base_centered.html``. ``finance.css`` holds only what no other page
     has (the queue's rows, the burndown bars, the bulk bar); its panels, tiles, tables and tags are the shared ones.
 
 ``static/js/lnl.js``
-    The colour-mode switch, keeping the open tab in the URL, tooltips and popovers, and ``lnlThemeCharts()``, which
-    gives Chart.js the mode's colours.
+    The color-mode switch, keeping the open tab in the URL, tooltips and popovers, and ``lnlThemeCharts()``, which
+    gives Chart.js the mode's colors.
 
 
-Colour modes
+Color modes
 ============
 
 Bootstrap 5.3 draws light or dark from the ``data-bs-theme`` attribute on ``<html>``. A short script at the top of
@@ -93,9 +93,9 @@ Bootstrap 5.3 draws light or dark from the ``data-bs-theme`` attribute on ``<htm
 To keep a page working in both modes:
 
 - Use Bootstrap's variables and utilities (``var(--bs-body-bg)``, ``text-body-secondary``, ``bg-body-tertiary``) instead
-  of written colours such as ``#fff`` or ``#333``.
-- Our own colours are the ``--lnl-*`` tokens at the top of ``lnl-theme.css``, defined once for each mode. If no token
-  fits, add one there with a value for both modes. A colour written anywhere else fails the tests.
+  of written colors such as ``#fff`` or ``#333``.
+- Our own colors are the ``--lnl-*`` tokens at the top of ``lnl-theme.css``, defined once for each mode. If no token
+  fits, add one there with a value for both modes. A color written anywhere else fails the tests.
 - A canvas or plugin that can't read CSS can ask for a token with ``lnlCssVar('--lnl-...')``, and listen for the
   ``lnl:theme`` event, which ``lnl.js`` sends on ``document`` whenever the mode changes.
 
@@ -103,9 +103,9 @@ To keep a page working in both modes:
 Printing
 ========
 
-A printed page looks like the desktop page, in its colours:
+A printed page looks like the desktop page, in its colors:
 
-- ``local_styles.css`` prints backgrounds and colours without the browser's "Background graphics" box, lays the page
+- ``local_styles.css`` prints backgrounds and colors without the browser's "Background graphics" box, lays the page
   out about 985px wide and shrinks it to the paper (``zoom: .75``), so wide tables fit. The app's bars, page actions
   and buttons stay off the paper; ``d-print-none`` hides anything else.
 - A Letter page is about 740px wide, under Bootstrap's md breakpoint, so Bootstrap alone would print the narrow layout.
@@ -137,7 +137,7 @@ One way of writing each, everywhere but emails and client PDFs:
   pages, client documents, the authorized list WPI dispatch reads and names copied out to Workday use
   ``get_full_name`` (``First Last``), so a nickname stays in the club. Never build ``Last, First`` or ``first last``
   in a template.
-- Nothing there: ``{{ value|or_dash }}`` gives the grey dash (``.lnl-na``).
+- Nothing there: ``{{ value|or_dash }}`` gives the gray dash (``.lnl-na``).
   Only ``None`` and an empty string count; ``0`` is a value. Never print ``None``, ``N/A``, ``True`` or ``False``: a
   yes/no is ``|yesno:"Yes,No"``. A list with nothing in it says so in a plain line ("No files yet.").
 - Labels, headings, column names, tabs and buttons are in sentence case ("Internal notes", "Save changes"), keeping
@@ -183,7 +183,7 @@ its own ``help_text`` only when it says more than that, with ``show_help_text=Fa
 (``data/tests/test_pickers.py`` fails on a picker without it). The
 list of matches under the box is jQuery UI's menu, drawn in the "Third-party widgets" part of ``lnl-theme.css`` like
 the site's other floating menus; a lookup's ``format_match`` can put the quieter part of a row (a person's groups, an
-event's date) in ``<i>`` or ``text-muted``, and it is drawn in the secondary text colour.
+event's date) in ``<i>`` or ``text-muted``, and it is drawn in the secondary text color.
 
 
 The app shell
@@ -262,7 +262,7 @@ something a class can say; the exceptions are a table column's width and what a 
 - **Striped rows:** every second row of every ``table`` is lightly tinted, and so are the row lists (``lnl-rows``,
   ``lnl-tally``, ``lnl-links``, ``list-group``). It needs no class, so don't add Bootstrap's ``table-striped``. The
   tint is ``--lnl-row-alt`` in ``lnl-theme.css``, and ``--lnl-row-hover`` is the row under the pointer. Both are
-  see-through, so a row with a colour of its own keeps it. Give a heading, total or divider row in a ``tbody``
+  see-through, so a row with a color of its own keeps it. Give a heading, total or divider row in a ``tbody``
   ``lnl-row-apart``, so it is not counted, and a second row about the same record ``lnl-row-detail``, so the two share
   a tint.
 - **Stat tiles:** ``lnl-stats`` holding ``lnl-stat``\ s, each an ``lnl-stat-label``, an ``lnl-stat-value`` (add
@@ -274,7 +274,7 @@ something a class can say; the exceptions are a table column's width and what a 
   position title as a small-capitals ``p.lnl-role-title``. Only Home uses it.
 - **Tags:** ``lnl-tag`` (``-danger``, ``-warn``, ``-ok``, ``-info``) and the event status ``lnl-status``; same shape.
   The status takes its tone from ``events.progress.next_step``: ``-attention``, ``-waiting``, ``-done``, or ``-off`` for
-  an event called off (cancelled or declined), hollow and dashed with the slashed circle. A list that prints an event's
+  an event called off (canceled or declined), hollow and dashed with the slashed circle. A list that prints an event's
   status puts ``{{ event|off_mark }}`` before it (``{% load status_marks %}``), and the calendars draw one called off as
   a dashed outline struck through (``.cal-status-cancelled``, ``.cal-status-declined``).
 - **Event Production and Projection:** blue and purple, with the same marks everywhere (``DESIGN.md``, "The two
@@ -290,15 +290,15 @@ something a class can say; the exceptions are a table column's width and what a 
               <td>{{ event.event_name }}{{ event|projection_word:films }}</td>
 
   ``projection_word`` adds the word *Projection* for screen readers. Rows can also be crew chief records, hours,
-  reports, dicts with an ``event``, or finance's billing items. Colours: ``--lnl-production``, ``--lnl-projection``
-  (each with ``-bg`` and ``-border``) and ``--lnl-on-partition`` for words on the solid colour. A calendar event gets
+  reports, dicts with an ``event``, or finance's billing items. Colors: ``--lnl-production``, ``--lnl-projection``
+  (each with ``-bg`` and ``-border``) and ``--lnl-on-partition`` for words on the solid color. A calendar event gets
   ``cal-projection`` from ``events/cal.py``.
 - **Buttons:** blue (``btn-primary``) for the one main action of a group, ``btn-outline-primary`` (a soft blue, from the
   ``--lnl-edit`` tokens) for changing what is on the page, as on the event page, ``btn-outline-secondary`` for any other
-  (the theme gives it a soft grey fill, from the ``--lnl-button-*`` tokens, so it isn't an empty outline),
+  (the theme gives it a soft gray fill, from the ``--lnl-button-*`` tokens, so it isn't an empty outline),
   ``btn-link`` for quiet ones, ``btn-link text-danger`` for removing, and solid ``btn-danger`` only on the last step of
   a delete. No green or amber buttons. Size comes from where a button sits, so no ``btn-sm`` or ``btn-lg``. Cancel is
-  a grey button beside Save.
+  a gray button beside Save.
 - **Tables of lines:** a formset is drawn with ``{% formset_table formset add_label="Add a rental" name="Name"
   cost="Cost" %}`` (``lnldb_tags``), which names the fields to draw and their headings. Each row ends in an X that
   removes it, and a button under the table adds one; never draw a ``DELETE`` box to tick. Django still needs that box
@@ -341,12 +341,12 @@ something a class can say; the exceptions are a table column's width and what a 
 - **Labels and values in a panel:** an ``lnl-facts-table`` straight inside the ``card``, with no ``card-body``.
 - **Calendars:** every calendar drawn from a feed is one piece, ``static/js/lnl-calendar.js``. Its page puts
   ``partials/_calendar_show.html`` (the Show filter, the one control: a chip per kind, and the Events chip's menu, one
-  list of tick boxes: with ``has_stages=True`` the stages in their colours, then occurrences and *Only ones that need a
+  list of tick boxes: with ``has_stages=True`` the stages in their colors, then occurrences and *Only ones that need a
   chief*, ``partition=True`` for the switch and ``events_note`` for what the chip says it is narrowed to; each ``Chip``
   says its ``place``) in a
   ``div.lnl-filters`` straight after the header;
   ``{% include 'partials/_calendar.html' with feed=... %}`` where the calendar goes, which loads FullCalendar and draws
-  the box and, when the view passes ``calendar_key`` (``events.cal.colour_key``), the key under it (the members'
+  the box and, when the view passes ``calendar_key`` (``events.cal.color_key``), the key under it (the members'
   calendar passes none: its Events menu is the key); and ``partials/_calendar_subscribe.html`` in the modals block. The view gives the page
   ``calendar_show`` from ``events.cal.chips(request, which)``, where ``which`` names an entry of ``events.cal.CALENDARS``
   (the kinds that calendar offers and the ones on at first), and its feed reads ``cal.shown(request, which)``: a new
@@ -355,18 +355,18 @@ something a class can say; the exceptions are a table column's width and what a 
   the marks the script narrows by (``kind``, and ``projection``, ``stage`` and ``needsChief`` on events and parts). A calendar that isn't drawn from a feed (the Schedule tab) builds on
   ``lnlCalendar.options``, so every calendar has the same week, button words and clock. ``data/tests/test_front_end.py``
   fails on a calendar built any other way, and on a page with a calendar and no Show filter. Each entry is drawn as
-  its kind: a ``cal-kind-*`` class from the feed, the status colours as ``--cal-colour`` (``lnl-theme.css``), and the
+  its kind: a ``cal-kind-*`` class from the feed, the status colors as ``--cal-color`` (``lnl-theme.css``), and the
   kind's icon in ``ICONS`` in ``lnl-calendar.js``, which also puts it in the Show chip's sample. A new kind is an entry
   in ``cal.KINDS``, a ``cal_kind`` on what goes on the calendar, a class, and an icon if it isn't an event.
 
 ``data/tests/test_front_end.py`` fails on what a scan can catch:
 
 - ``PageHeaderTests``: a page that overrides ``content``, writes its own header, or has a second ``h1``.
-- ``ColourTests``: a colour written in a template, a script or a page's stylesheet, or in ``lnl-theme.css`` anywhere but
+- ``ColorTests``: a color written in a template, a script or a page's stylesheet, or in ``lnl-theme.css`` anywhere but
   as a token.
 - ``DesignRuleTests``: a size class (``btn-sm``, ``form-control-sm``), a green or amber button outside the public pages, a
   Bootstrap badge instead of a tag, Projection's purple written anywhere but ``lnl-theme.css``, a Projection row filled
-  with colour, a ``<style>`` block in a page template, a font size in points or pixels, and a literal ``None``, ``True``,
+  with color, a ``<style>`` block in a page template, a font size in points or pixels, and a literal ``None``, ``True``,
   ``False`` or ``N/A`` in a table cell.
 - ``RemovingARowTests``: a ``DELETE`` box drawn outside the shared X.
 - ``FrontEndTests``: Bootstrap 3 or 4 markup, and a library loaded from a CDN.
@@ -395,7 +395,7 @@ Tables on a phone
 -----------------
 
 A table wider than the phone scrolls inside its ``lnl-table-wrap`` (or ``table-responsive``), and the page stays still.
-For a list of events or the like, add ``lnl-stack-table``: below 768px wide each row becomes a stack of labelled lines,
+For a list of events or the like, add ``lnl-stack-table``: below 768px wide each row becomes a stack of labeled lines,
 so nothing scrolls sideways. Every cell then says what it is:
 
 - ``data-label="Location"`` draws that name in front of the value.
@@ -432,7 +432,7 @@ screen is untouched.
 - The event lists fold their filters behind a Filters button below 768px, which says how many are set ("Filters · 2",
   ``filters_on`` from ``events.views.list``). The form is a Bootstrap collapse with ``d-md-flex`` and
   ``lnl-filters-fold``, so from 768px up, and on paper, it is the usual open bar joined to the header.
-- The open menu lines up on the brand's left edge, with search, colour mode and the account menu below a rule.
+- The open menu lines up on the brand's left edge, with search, color mode and the account menu below a rule.
 - Finance's queue puts a line's amount and tags first and its payee and memo on a line of their own, and every box takes
   the full width.
 
@@ -491,7 +491,7 @@ clients, meetings, CC reports) is a ``Kind`` with its own permission check, the 
 and its filters. Names and titles are matched word by word in memory with RapidFuzz, allowing one typo from four
 letters and two from seven (numbers and short words must be exact). Long text is matched exactly by the database:
 each kind lists it in ``text_fields(user)`` as ``(lookup, label, tab)``, and leaves out what that person's page would
-hide (closed minutes need ``meetings.view_mtg_closed``, an event's internal notes and reason for cancelling need
+hide (closed minutes need ``meetings.view_mtg_closed``, an event's internal notes and reason for canceling need
 ``events.event_view_sensitive``, a client's notes need ``events.view_org_notes``, CC reports need
 ``events.view_event_reports``). A record found in its long text shows a short excerpt with the words marked, says
 which part it was found in, and links to that tab (``#closed``, ``#reports``). To make more text searchable, add it
@@ -505,10 +505,10 @@ Upgrading a library
 ===================
 
 1. Download the release and put it in a new folder under ``static/vendor/``, named with the new version, with its
-   licence file.
+   license file.
 2. Change the paths in ``site_tmpl/partials/_vendor_assets.html`` (and, for Bootstrap, in ``500.html``), and the version named in ``data/tests/test_front_end.py``.
 3. Read the library's migration notes. For Bootstrap, check ``lnl-theme.css`` against any renamed CSS variables.
-4. Run the full test suite, then open the pages that use the library in both colour modes.
+4. Run the full test suite, then open the pages that use the library in both color modes.
 5. Delete the old folder.
 
 **Before upgrading jQuery**, download the matching jQuery Migrate and load it in ``_vendor_assets.html`` straight after

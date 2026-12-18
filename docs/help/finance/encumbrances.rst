@@ -58,7 +58,7 @@ include each line's share of the order's freight, and the boxes are filled in fr
 fills them in.
 
 #. In Workday, run the **Purchase Order Status - CR V2** report for 226-AG for the whole fiscal year, and export it to
-   Excel. Run it for the whole year every time: what is already encumbered or charged is recognised and skipped.
+   Excel. Run it for the whole year every time: what is already encumbered or charged is recognized and skipped.
 #. On the `Queue` tab, click `Import an export` and drop the file onto the box. You can drop the journal export with it;
    the journal is imported first. Uploading the report needs permission to edit the subledger as well as to import,
    since it encumbers money. Without it, the queue says so and nothing is imported, not even a journal export dropped
@@ -103,7 +103,7 @@ fills them in.
        line. Pick the SGA line yourself. If it really is last year's line, tick `Other year` under the box first.
      * **The SGA line's request is closed**, or SGA approved nothing on that line. Pick another line.
    - **Charged, then credited back**: lines Workday charged and then credited back, but still holds open. That
-     happens when an order is cancelled, and also when the supplier will bill again, for example once the delivery is
+     happens when an order is canceled, and also when the supplier will bill again, for example once the delivery is
      received in Workday. They are not ticked: tick them if you expect to pay, or ask procurement to close the
      purchase orders the section lists.
 
@@ -125,7 +125,7 @@ fills them in.
 #. Change any box you need to, untick anything you don't want, and click the button. It says what it will do, for
    example `Encumber $1,100.00 and apply 2 changes`. Nothing is saved until you click it.
 
-   Click it once. It greys out while the page works, which can take a few seconds for a long report. If you click
+   Click it once. It grays out while the page works, which can take a few seconds for a long report. If you click
    twice anyway, or apply the same report in two tabs, each line is still encumbered only once: the second click
    finds the lines already encumbered, leaves them alone, and names them in a warning.
 

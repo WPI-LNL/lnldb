@@ -66,7 +66,7 @@ what they cover rather than alphabetically.
 ``test_frrf``
     The Funding Request Report Form: which purchases are on it, which receipt
     backs each and how they are numbered, the report's warnings, the PDF with
-    each receipt on its own labelled pages, and the page and its permission.
+    each receipt on its own labeled pages, and the page and its permission.
 ``test_budgets``
     SGA budgets: one a year, named for it, with Request IDs, categories and
     requested and approved amounts; charging budget lines, the pickers, the

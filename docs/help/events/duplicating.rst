@@ -32,5 +32,5 @@ one doesn't change the others.
 An event that was called off
 ----------------------------
 
-Duplicate the cancelled event and leave `It replaces this cancelled event` ticked. Each event then links to the other. In a
+Duplicate the canceled event and leave `It replaces this cancelled event` ticked. Each event then links to the other. In a
 series, only the first one does.

@@ -1,4 +1,4 @@
-"""The mark an event called off carries wherever a list says its status: the slashed circle, so a cancelled or declined
+"""The mark an event called off carries wherever a list says its status: the slashed circle, so a canceled or declined
 event never reads as one that was closed. Put it before the word::
 
     {% load status_marks %}
@@ -16,7 +16,7 @@ register = template.Library()
 
 @register.filter
 def off_mark(event):
-    """The slashed circle, held to the word after it, when the event was cancelled or declined; nothing otherwise."""
+    """The slashed circle, held to the word after it, when the event was canceled or declined; nothing otherwise."""
     if getattr(event, 'state', None) in OFF:
         return mark_safe('<span class="bi bi-slash-circle lnl-off-mark" aria-hidden="true"></span>&nbsp;')
     return ''

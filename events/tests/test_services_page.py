@@ -80,10 +80,10 @@ class ServicesPageTests(ServicesPage):
         for name in ('FY24', 'FY25'):
             ServicePrice.objects.create(pricelist=Pricelist.objects.create(name=name), service=self.lights, cost=90)
         lights = self.lines[self.lights.pk]
-        self.assertRedirects(self.client.post(self.url, self.data(**{'line_%d_detail' % lights.pk: 'Warm colours'})),
+        self.assertRedirects(self.client.post(self.url, self.data(**{'line_%d_detail' % lights.pk: 'Warm colors'})),
                              reverse('events:detail', args=[self.event.pk]) + '#services', fetch_redirect_response=False)
         lights.refresh_from_db()
-        self.assertEqual(lights.detail, 'Warm colours')
+        self.assertEqual(lights.detail, 'Warm colors')
         added = ServiceFactory.create(category=self.lighting)
         for pricelist in Pricelist.objects.all():
             ServicePrice.objects.create(pricelist=pricelist, service=added, cost=40)

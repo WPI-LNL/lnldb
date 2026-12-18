@@ -3,17 +3,17 @@ The calendar
 ============
 
 `Events` > `Calendar` has LNL's events, meetings and academic days together. It is LNL's one calendar; the event lists
-are lists only. An event that was called off stays, marked *Cancelled*: an outline with dashes, its name struck through, where every other event is filled with the colour of its
-status. One LNL isn't doing is there too if an officer kept it on the calendar, as a grey outline.
+are lists only. An event that was called off stays, marked *Canceled*: an outline with dashes, its name struck through, where every other event is filled with the color of its
+status. One LNL isn't doing is there too if an officer kept it on the calendar, as a gray outline.
 
 `Show`, under the title, picks what the calendar has: `Events`, `Meetings`, `Office hours` and `Academic dates` (WPI's
 terms and breaks, and the notes below). Office hours are off at first: tick them to see which officers are in when.
 
 The arrow beside `Events` opens one list of tick boxes for events:
 
-- Where they stand, each in its colour, so the list is also the key to the colours: `Not confirmed yet` (only for
-  officers who decide events; the public calendar's key shows only the colours its events can have), `Confirmed`, `Waiting for billing review`, `Billed, paid or closed`,
-  `Cancelled or declined` and `Not LNL's`. Untick the ones you don't want, for example everything but `Confirmed` to
+- Where they stand, each in its color, so the list is also the key to the colors: `Not confirmed yet` (only for
+  officers who decide events; the public calendar's key shows only the colors its events can have), `Confirmed`, `Waiting for billing review`, `Billed, paid or closed`,
+  `Canceled or declined` and `Not LNL's`. Untick the ones you don't want, for example everything but `Confirmed` to
   see only what is happening.
 - `Occurrences`: each event's load in, rehearsals and the like, at their own times.
 - `Only ones that need a chief`: the events still missing a crew chief, as on the event list's `Needs a chief`.
@@ -37,10 +37,10 @@ The public calendar has the same `Show`, with meetings from today on. Every kind
 unticks *On the public calendar* for that kind in the admin (`Meetings` > `Meeting types`); a meeting there shows its
 kind, time and room, and opens nothing.
 
-Each chip in `Show` has a sample of how its kind looks. An event is filled with the colour of its status (the `Events`
+Each chip in `Show` has a sample of how its kind looks. An event is filled with the color of its status (the `Events`
 menu says which; on the public calendar, the key under it). An occurrence, such as a load in or a rehearsal, is a
-lighter shade of its event's colour and says the event's name after its own, and the event itself is a band across its
-days, at the top of each day. Meetings have a grey outline; office hours and academic dates are quiet words with their
+lighter shade of its event's color and says the event's name after its own, and the event itself is a band across its
+days, at the top of each day. Meetings have a gray outline; office hours and academic dates are quiet words with their
 icon. Things at the same time sit side by side on `Week`.
 
 A break of several days, such as Winter break, shades its days with fine lines and says its name on the first day of
