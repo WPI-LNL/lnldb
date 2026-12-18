@@ -141,3 +141,4 @@ Nothing.
 - 2026-12-18: Temp ID form changes committed (5c4c09f2).
 - 2026-12-18: **Add access after review** (maintainer): reasons stay, and the form is now whose first, then a row per level with a tick, several reasons and an end date, with a button under each date for each reason that suggests one for that person (reusing `lnl.js` `data-fill-dates`); *also adds* (`AccessLevel.also_adds`, `also_reason`) is dropped (`0017`). Changing a row keeps its own form.
 - 2026-12-18: Add access committed (7db31370). After review (maintainer): Add access leaves out the temp ID level, which should only go through the Temp IDs workflow.
+- 2026-12-18: After review (maintainer): the bulk request file copies the look of the SAO's form (widths, gray and blue heading row, red required marks, `mm-dd-yy` dates, the WPI ID as a number), since the SAO would query a file that looks different.

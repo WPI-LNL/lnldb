@@ -5,14 +5,17 @@ spreadsheet layout, and settling each line as WPI answers.
 The SAO's form has a row per person: WPI ID, names, end date, time period, the access level, then building, floor,
 room and reader columns, and Notes. LNL's levels are set up in WPI's system, so only the level is given; the building
 columns and the time period stay empty. A removal has no column of its own, so it is the same row with "Please remove
-this access level" in red in Notes.
+this access level" in red in Notes. The file copies the form's look (column widths, the bold gray heading row, the
+narrow italic OR column, its date format), so it reads as the SAO's own.
 """
 import io
 
 import openpyxl
 from django.core.files.base import ContentFile
 from django.db import transaction
-from openpyxl.styles import Font
+from openpyxl.cell.rich_text import CellRichText, TextBlock
+from openpyxl.cell.text import InlineFont
+from openpyxl.styles import Alignment, Font, PatternFill
 
 from .models import Access, AccessRequest, RequestLine
 
@@ -31,9 +34,15 @@ def waiting():
         'level', 'person__last_name', 'person__first_name')
 
 
-def wpi_id(person):
-    """The 9-digit WPI ID as the SAO wants it, or '' when the person has none on record."""
-    return '%09d' % person.student_id if person.student_id else ''
+def red_stars(text):
+    """``text`` with each * bold and red, as the form marks a required column."""
+    pieces = []
+    for n, part in enumerate(text.split('*')):
+        if n:
+            pieces.append(TextBlock(InlineFont(b=True, color='FFFF0000'), '*'))
+        if part:
+            pieces.append(part)
+    return CellRichText(*pieces)
 
 
 def spreadsheet(lines):
@@ -42,12 +51,28 @@ def spreadsheet(lines):
     sheet = book.active
     sheet.append(('Columns marked with * are required.',))
     sheet.append(HEADERS)
+    sheet['A1'].font = Font(bold=True)
+    for cell in (sheet['A1'],) + sheet[2]:
+        if '*' in cell.value:
+            cell.value = red_stars(cell.value)
+    sheet.row_dimensions[2].height = 45
+    # The form's theme colours as it shows them (white 25% darker, and blue accent 1 60% lighter for the columns saying
+    # where), written out since openpyxl's own theme has a different blue.
+    gray, blue = PatternFill('solid', fgColor='FFBFBFBF'), PatternFill('solid', fgColor='FFB4C6E7')
+    for cell in sheet[2]:
+        letter = cell.column_letter
+        cell.fill = blue if letter in 'FHIJKLM' else gray
+        cell.font = Font(bold=True, italic=letter == 'G')
+        cell.alignment = Alignment(wrap_text=letter in 'DEFGKLM', horizontal='center' if letter == 'G' else None)
+        sheet.column_dimensions[letter].width = 3.86 if letter == 'G' else 20.43
     for line in lines:
         person = line.access.person
-        sheet.append((wpi_id(person), person.first_name, person.last_name, line.ends, None, line.access.level.name)
+        sheet.append((person.student_id, person.first_name, person.last_name, line.ends, None, line.access.level.name)
                      + (None,) * 7 + (REMOVE if line.removal else None,))
+        # A number, as people type it, kept to 9 digits so a leading 0 shows; text would get Excel's warning mark.
+        sheet.cell(row=sheet.max_row, column=1).number_format = '000000000'
         if line.ends:
-            sheet.cell(row=sheet.max_row, column=4).number_format = 'mm/dd/yyyy'
+            sheet.cell(row=sheet.max_row, column=4).number_format = 'mm-dd-yy'
         if line.removal:
             sheet.cell(row=sheet.max_row, column=len(HEADERS)).font = Font(color='FFFF0000')
     data = io.BytesIO()

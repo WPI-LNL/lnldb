@@ -239,7 +239,13 @@ class BulkRequestTests(ViewTestCase):
         self.assertEqual(rows[1], bulk.HEADERS)
         pat = next(row for row in rows if row[1] == 'Pat')
         self.assertEqual((pat[0], pat[2], pat[3].date(), pat[4], pat[5], pat[7], pat[13]),
-                         ('012345678', 'Example', datetime.date(2031, 2, 28), None, self.board.name, None, None))
+                         (12345678, 'Example', datetime.date(2031, 2, 28), None, self.board.name, None, None))
+        pat_row = rows.index(pat) + 1
+        self.assertEqual([sheet.cell(row=pat_row, column=n).number_format for n in (1, 4)], ['000000000', 'mm-dd-yy'])
+        self.assertTrue(sheet['A2'].font.b and sheet['G2'].font.i and sheet['A2'].fill.fill_type == 'solid')
+        self.assertEqual((sheet.column_dimensions['G'].width, sheet.row_dimensions[2].height), (3.86, 45))
+        self.assertEqual([str(part) for part in bulk.red_stars('Building *')], ['Building ', '*'])
+        self.assertEqual(bulk.red_stars('Building *')[1].font.color.rgb, 'FFFF0000')
         sam_row = next(n for n, row in enumerate(rows, 1) if row[1] == 'Sam')
         self.assertEqual(sheet.cell(row=sam_row, column=14).value, bulk.REMOVE)
         self.assertEqual(sheet.cell(row=sam_row, column=14).font.color.rgb, 'FFFF0000')

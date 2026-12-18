@@ -61,7 +61,10 @@ The Student Activities Office sends changes to WPI on its bulk request form. *Re
 the access waiting to go: every row *to request* or *to remove*. Tick the ones to send and *Make the request file*
 (``bulk.make``) writes the SAO's form, one row each: the WPI ID as nine digits, first and last name, the end date and
 the level's full name. The time period and the building, floor, room and reader columns stay empty, since LNL's levels
-are set up in WPI's system. A removal is the same row with "Please remove this access level" in red in Notes.
+are set up in WPI's system. A removal is the same row with "Please remove this access level" in red in Notes. The
+file copies the look of the SAO's own form, so it doesn't stand out: its column widths, the bold heading row in gray
+with the where-it-is columns in blue, each required column's * in red, and its date format. The WPI ID is a number
+shown as nine digits, as people type it, rather than text, which Excel marks with a warning.
 
 Making it moves each ticked row on to *requested* or *removal requested*, and keeps the file (``AccessRequest``, in
 the private store since it holds WPI IDs) with who made it and when, and a line per row (``RequestLine``) with the end
