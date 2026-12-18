@@ -18,7 +18,9 @@ PLACEHOLDER = re.compile(r'\{(\w+)\}')
 @dataclass
 class Kind:
     """One letter: its key, what it is, the permission that edits it, the placeholders it offers (name to what it
-    holds), those it should have, and the words a new install starts from."""
+    holds), those it should have, and the words a new install starts from. A ``part`` is drawn inside an email's own
+    template with ``{% letter %}`` (``emails/templatetags/letters.py``), and has no subject when ``subject`` is None. One
+    with ``plain`` is a draft an officer finishes before sending, in plain text."""
     key: str
     label: str
     perm: str
@@ -28,6 +30,8 @@ class Kind:
     body: str = ''
     note: str = ''
     sample: dict = field(default_factory=dict)
+    plain: bool = False
+    part: bool = False
 
 
 WELCOME_BODY = """Hi {first_name},
@@ -65,6 +69,50 @@ The next {meeting_type} meeting is {date} at {time} in {place}. Everyone is welc
 
 See you there!"""
 
+CREW_CHIEF_BODY = """Congratulations on your first event as a crew chief. Where to get help:
+- Tech Bible: https://lnl.wpi.edu/bible
+- Technical Director: lnl-td@wpi.edu
+- Vice President: lnl-vp@wpi.edu
+- Head Projectionist, for a film: lnl-hp@wpi.edu
+- Events Office: 2nd floor of the Campus Center, next to the bookstore
+- 25Live: https://scheduling.wpi.edu (ask an officer if you need to book something in 25Live)"""
+
+SURVEY_BODY = "Thanks for working with WPI Lens and Lights on {event}. How did it go? The survey takes about five minutes."
+
+REPORT_BODY = """You still owe a crew chief report for **{event}**. It saves itself as you type, and a paragraph or two is plenty.
+
+Reports tell next year's crew chiefs what worked and what to watch for, and tell billing what was used. Write it while you still remember."""
+
+BILL_BODY = """Dear {client},
+
+Attached is the invoice for {event}. Pay through Workday with the button below, or at {pay_link}. We can't take cash, checks or cards.
+
+Questions? Reply to this email.
+
+Thanks for having us.
+
+{treasurer}
+WPI Lens & Lights Treasurer"""
+
+MULTIBILL_BODY = """Dear {client},
+
+Attached is one invoice for {what}, for a total of {total}:
+{events}
+
+{itemized}
+
+To pay through Workday, reply with the funding source and the worktag to charge (it looks like 1234-CC or 123-AG). We'll then send an Internal Service Delivery for you to approve in Workday. We can't take cash, checks or cards.
+
+Questions? Reply to this email.
+
+Thanks for having us.
+
+{treasurer}
+WPI Lens & Lights Treasurer"""
+
+VP, TREASURER = 'events.approve_event', 'events.bill_event'
+_TREASURER = {'treasurer': "Your name, as the Treasurer sending it"}
+
 KINDS = {kind.key: kind for kind in (
     Kind('welcome', 'Welcome to a new member', 'accounts.change_membership',
          {'first_name': "Their nickname, or their first name if they have none",
@@ -80,15 +128,43 @@ KINDS = {kind.key: kind for kind in (
          subject='{meeting_type} meeting on {date}', body=NOTICE_BODY,
          note="What a new meeting notice's subject and message start as. The Secretary changes them before sending.",
          sample={'meeting_type': 'General', 'date': 'Wednesday, January 14', 'time': '5 PM', 'place': 'Campus Center 219'}),
+    Kind('crew-chief', 'Crew chief added, first time', VP, {}, subject=None, body=CREW_CHIEF_BODY, part=True,
+         note="Where to get help, in the email to someone made a crew chief for the first time. The rest of the email is "
+              "written from the event.", sample={}),
+    Kind('survey', 'Post-event survey', VP, {'event': "The event's name"}, subject='Post-event survey for {event}',
+         body=SURVEY_BODY, part=True, note="Sent to the event's contact once the event has happened, above the button to the survey.",
+         sample={'event': 'Spring Fling & Battle of the Bands'}),
+    Kind('report-reminder', 'Crew chief report reminder', VP, {'event': "The event's name, or its group's"},
+         subject=None, body=REPORT_BODY, part=True, note="To a crew chief who owes a report, around the button to write it. What "
+                                              "it says about missing hours is written from the event.",
+         sample={'event': 'Spring Fling & Battle of the Bands'}),
+    Kind('bill', 'Bill', TREASURER,
+         dict({'client': "Who the event is billed to", 'event': "The event's name",
+               'pay_link': "The link to pay through Workday"}, **_TREASURER),
+         expected=('pay_link',), subject='Invoice for LNL Services for {event}', body=BILL_BODY, plain=True,
+         note="What a bill's subject and message start as. The Treasurer changes them before sending.",
+         sample={'client': "Students' Activities Board", 'event': 'Spring Fling & Battle of the Bands',
+                 'pay_link': 'https://lnl.wpi.edu/db/events/1234/worktag/?verification=preview', 'treasurer': 'Riley Moss'}),
+    Kind('multibill', 'Bill for several events', TREASURER,
+         dict({'client': "Who the bill is to", 'what': '"your event", or "these 3 events"', 'total': "The bill's total",
+               'events': "Each event and its date, one to a line", 'bill': "The bill's name",
+               'itemized': "A line saying each event's itemized invoice follows it, when they are attached"}, **_TREASURER),
+         expected=('events', 'total'), subject='Invoice for LNL Services: {bill}', body=MULTIBILL_BODY, plain=True,
+         note="What a bill for several events starts as. The Treasurer changes it before sending.",
+         sample={'client': "Students' Activities Board", 'what': 'these 2 events', 'total': '$1,250.00',
+                 'events': ['Spring Fling (Apr 4, 2027)', 'Battle of the Bands (Apr 11, 2027)'], 'bill': 'SAB spring',
+                 'itemized': '', 'treasurer': 'Riley Moss'}),
 )}
 
 
 def words(key):
-    """A letter's subject and body: the saved ones, or the starting wording if it was never saved, so it always goes."""
+    """A letter's subject and body: the saved ones, or the starting wording if it was never saved, so it always goes.
+    A letter that is only a part has the subject None."""
     from .models import Letter
     letter = Letter.objects.filter(key=key).first()
     kind = KINDS[key]
-    return (letter.subject, letter.body) if letter else (kind.subject, kind.body)
+    words = (letter.subject, letter.body) if letter else (kind.subject, kind.body)
+    return (None if kind.subject is None else words[0]), words[1]
 
 
 def fill(text, values):
@@ -99,13 +175,14 @@ def fill(text, values):
             return match.group(0)
         value = values[match.group(1)]
         return '\n'.join('- %s' % item for item in value) if isinstance(value, (list, tuple)) else str(value)
-    return PLACEHOLDER.sub(one, text)
+    # A placeholder filled with nothing on a line of its own leaves no gap.
+    return re.sub(r'\n{3,}', '\n\n', PLACEHOLDER.sub(one, text.replace('\r\n', '\n')))
 
 
 def problems(key, subject, body):
     """What looks wrong with a letter's words: placeholders it doesn't offer, and ones it should have but doesn't."""
     kind = KINDS[key]
-    used = set(PLACEHOLDER.findall(subject + '\n' + body))
+    used = set(PLACEHOLDER.findall((subject or '') + '\n' + body))
     found = ['{%s} is not a placeholder this letter has, so it is sent as typed.' % name
              for name in sorted(used - set(kind.placeholders))]
     found += ['{%s} is missing: %s.' % (name, kind.placeholders[name][0].lower() + kind.placeholders[name][1:])

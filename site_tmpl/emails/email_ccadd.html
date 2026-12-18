@@ -1,5 +1,5 @@
 {% extends "emails/email_base.html" %}
-{% load lnldb_tags %}
+{% load lnldb_tags letters %}
 {# "You're on the crew": to a new crew chief or crew member, with the workorder and a calendar invite attached. #}
 {% block content %}
 {% get_base_url as base %}
@@ -11,15 +11,7 @@
 <p style="margin:0 0 16px;"><a href="{{ base }}{% url 'events:crew-tracker' %}">Check in</a> when you arrive.</p>
 {% endif %}
 {% if is_new_cc %}
-<p style="margin:0 0 8px;">Congratulations on your first event as a crew chief. Where to get help:</p>
-<ul style="margin:0 0 16px; padding-left:22px;">
-    <li>Tech Bible: <a href="https://lnl.wpi.edu/bible">lnl.wpi.edu/bible</a></li>
-    <li>Technical Director: <a href="mailto:lnl-td@wpi.edu">lnl-td@wpi.edu</a></li>
-    <li>Vice President: <a href="mailto:lnl-vp@wpi.edu">lnl-vp@wpi.edu</a></li>
-    <li>Head Projectionist, for a film: <a href="mailto:lnl-hp@wpi.edu">lnl-hp@wpi.edu</a></li>
-    <li>Events Office: 2nd floor of the Campus Center, next to the bookstore</li>
-    <li>25Live: <a href="https://scheduling.wpi.edu">scheduling.wpi.edu</a> (ask an officer if you need to book something in 25Live)</li>
-</ul>
+{% letter "crew-chief" "html" %}
 {% else %}
 <p style="margin:0 0 16px;">Questions? Write to the Vice President at <a href="mailto:lnl-vp@wpi.edu">lnl-vp@wpi.edu</a>.</p>
 {% endif %}

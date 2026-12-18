@@ -1,6 +1,6 @@
-{% load lnldb_tags %}{% autoescape off %}{{ subject }}
+{% load lnldb_tags letters %}{% autoescape off %}{{ subject }}
 
-Thanks for working with WPI Lens and Lights on {{ event.event_name }}. How did it go? The survey takes about five minutes.
+{% letter "survey" "text" event=event.event_name %}
 
 Take the survey: {% get_base_url %}{% url 'my:post-event-survey' event.pk %}?key={{ survey_key }}
 

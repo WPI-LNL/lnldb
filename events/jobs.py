@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from data.dates import midnight
 from data.jobs import daily, each, every, weekly
+from emails import letters
 from emails.generators import SurveyEmailGenerator
 from events import checkin, office_hours as officehours, reports, surveys
 from events.live25 import LookupFailed, find_event_id
@@ -55,7 +56,7 @@ def send_surveys():
         if not Event2019.objects.filter(pk=event.pk, survey_sent=False).update(survey_sent=True):
             return False
         try:
-            SurveyEmailGenerator(event=event, subject='Post-event survey for {}'.format(event.event_name),
+            SurveyEmailGenerator(event=event, subject=letters.fill(letters.words('survey')[0], {'event': event.event_name}),
                                  to_emails=event.contact.email).send()
         except Exception:
             Event2019.objects.filter(pk=event.pk).update(survey_sent=False)

@@ -185,7 +185,7 @@ def _warn_about_client(request, event):
 
 @login_required
 def denial(request, id):
-    """Decline a request: LNL says no, before it has said yes. Can email the reason to the contact."""
+    """Decline a request: LNL says no, before it has said yes. The client is told by a person, not the site."""
     event = get_object_or_404(BaseEvent, pk=id)
     refused = _check(request, event, State.DECLINED, workflow.DECLINE)
     if refused:
@@ -194,13 +194,8 @@ def denial(request, id):
     if request.method == 'POST' and form.is_valid():
         set_revision_comment("Denied", form)
         reason = form.cleaned_data['cancelled_reason'] or ''
-        if _move(request, event, State.DECLINED, note=reason, tell_contact=form.cleaned_data['send_email']):
-            if event.contact and event.contact.email and form.cleaned_data['send_email']:
-                messages.info(request, 'Declined. The contact has been emailed.')
-            elif not event.contact or not event.contact.email:
-                messages.info(request, "Declined. There's no contact on file, so tell the client yourself.")
-            else:
-                messages.info(request, 'Declined. No email sent.')
+        if _move(request, event, State.DECLINED, note=reason):
+            messages.info(request, 'Declined. Let the client know yourself.')
         return _detail(event)
     return render(request, 'form_crispy.html', {'msg': "Decline event", 'form': form})
 
@@ -258,15 +253,10 @@ def cancel(request, id):
         set_revision_comment("Cancelled", None)
         reason = form.cleaned_data['note']
         who = form.cleaned_data['called_off_by'] if officer else StatusChange.CLIENT
-        tell = officer and form.cleaned_data['notify']
-        if not _move(request, event, State.CANCELLED, note=reason, called_off_by=who, tell_contact=tell):
+        if not _move(request, event, State.CANCELLED, note=reason, called_off_by=who):
             return _detail(event)
-        if tell and event.contact and event.contact.email:
-            messages.info(request, 'Event cancelled and the contact emailed.')
-        elif tell:
-            messages.info(request, 'Event cancelled. No email address for the contact, so please tell them.')
-        else:
-            messages.info(request, 'Event cancelled.')
+        messages.info(request, 'Event cancelled. Let the client know yourself.' if officer and who == StatusChange.LNL
+                      else 'Event cancelled.')
         return _detail(event)
     return render(request, 'event_step.html', {
         'title': "Cancel event", 'event': event, 'form': form, 'danger': True, 'button': "Cancel event",

@@ -1,8 +1,8 @@
 {% extends "emails/email_base.html" %}
-{% load lnldb_tags %}
+{% load lnldb_tags letters %}
 {# The post-event survey, sent to the event's contact. #}
 {% block content %}
-<p style="margin:0 0 16px;">Thanks for working with WPI Lens and Lights on {{ event.event_name }}. How did it go? The survey takes about five minutes.</p>
+{% letter "survey" "html" event=event.event_name %}
 {% get_base_url as base %}{% url 'my:post-event-survey' event.pk as survey %}
 {% include "emails/parts/button.html" with href=base|add:survey|add:"?key="|add:survey_key label="Take the survey" %}
 {% include "emails/parts/event.html" with client=True %}

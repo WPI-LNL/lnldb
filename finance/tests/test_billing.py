@@ -234,6 +234,11 @@ class BillingViewTests(ViewTestCase):
         response = self.client.post(reverse("finance:multibill-new"), dict(data, **{"save-and-email": "1"}))
         bill = MultiBilling.objects.get()
         self.assertRedirects(response, reverse("finance:multibill-email", args=[bill.pk]))
+        # The draft comes from the Treasurer's letter (emails/letters.py), filled in for this bill
+        draft = self.client.get(reverse("finance:multibill-email", args=[bill.pk])).context['form'].initial
+        self.assertEqual(draft['subject'], "Invoice for LNL Services: %s" % bill.display_name)
+        self.assertIn("these 2 events, for a total of", draft['message'])
+        self.assertIn("- %s (" % self.e.event_name, draft['message'])
         self.assertEqual(bill.name, "Fall films")
         self.assertEqual(bill.org, other)
         self.assertEqual(bill.amount, money(self.e.cost_total) + money(self.e2.cost_total))

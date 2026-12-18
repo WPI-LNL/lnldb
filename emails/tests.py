@@ -34,8 +34,11 @@ class BodyTests(ViewTestCase):
     def test_every_pay_link_in_a_bill_email_carries_its_key(self):
         event = Event2019Factory.create(event_name='Show')
         link = '%s?verification=%s' % (reverse('events:worktag-form', args=[event.pk]), event.workday_form_hash)
-        message = render_to_string('emails/email_billing_message.txt', {'billing': Billing(event=event)})
-        self.assertIn(link, message)
+        self.user.user_permissions.add(Permission.objects.get(codename='bill_event'))
+        billing = Billing.objects.create(event=event, date_billed=timezone.now().date(), amount=10)
+        response = self.client.get(reverse('finance:bill-email', args=[event.pk, billing.pk]))
+        self.assertIn(link, response.context['form'].initial['message'])
+        self.assertEqual(response.context['form'].initial['subject'], 'Invoice for LNL Services for Show')
         email = generators.BillingEmailGenerator(event=event, body='Thanks').email
         self.assertIn(link, email.body)
         self.assertIn(link, email.alternatives[0][0])
@@ -209,7 +212,8 @@ class LetterEditorTests(ViewTestCase):
         self.assertOk(self.client.get(self.url))
         self.assertContains(self.client.get(reverse('emails:preview-list')), self.url)
         self.assertEqual(self.client.get(reverse('emails:letter-edit', args=['meeting-notice'])).status_code, 403)
-        self.assertEqual(self.client.get(reverse('emails:letter-edit', args=['bill'])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('emails:letter-edit', args=['bill'])).status_code, 403)
+        self.assertEqual(self.client.get(reverse('emails:letter-edit', args=['nothing'])).status_code, 404)
 
     def test_the_list_shows_a_letters_saved_subject(self):
         from emails.models import Letter
@@ -279,3 +283,51 @@ class LetterEditorTests(ViewTestCase):
         form = AnnounceSendForm(meeting)
         self.assertTrue(form.fields['subject'].initial.startswith('Exec at '))
         self.assertEqual(form.fields['message'].initial, 'In a room to be announced.')
+
+
+class PartLettersTests(ViewTestCase):
+    """Phase 3: the crew chief's resources, the survey and the report reminder are parts of their emails, and the bills
+    start from the Treasurer's letters."""
+
+    def setUp(self):
+        super().setUp()
+        from emails.models import Letter
+        self.letter = Letter.objects
+
+    def render(self, key):
+        _, _, template, _, context = next(sample for sample in previews.SAMPLES if sample[0] == key)
+        context = dict(context(), subject='x')
+        return render_to_string(template + '.html', context), render_to_string(template + '.txt', context)
+
+    def test_the_saved_words_are_what_is_sent(self):
+        self.letter.filter(key='crew-chief').update(body='Ask **Sam** for help: lnl-td@wpi.edu')
+        self.letter.filter(key='survey').update(body='How was {event}?')
+        self.letter.filter(key='report-reminder').update(body='Report on {event}, please.')
+        html, text = self.render('crew-chief')
+        self.assertIn('<strong>Sam</strong>', html)
+        self.assertIn('href="mailto:lnl-td@wpi.edu"', html)
+        self.assertIn('Ask Sam for help: lnl-td@wpi.edu', text)
+        self.assertIn('How was Spring Fling & Battle of the Bands?', self.render('survey')[1])
+        self.assertIn('Report on Spring Fling & Battle of the Bands, please.', self.render('report-reminder')[1])
+
+    def test_a_crew_member_gets_no_resources(self):
+        self.assertNotIn('first event as a crew chief', self.render('crew')[1])
+
+    def test_the_survey_subject_comes_from_its_letter(self):
+        self.letter.filter(key='survey').update(subject='Tell us about {event}')
+        self.assertEqual(letters.fill(letters.words('survey')[0], {'event': 'Gala'}), 'Tell us about Gala')
+
+    def test_a_part_has_no_subject_to_edit(self):
+        from django.contrib.auth.models import Group
+        self.user.groups.add(Group.objects.get_or_create(name='Officer')[0])
+        self.user.user_permissions.add(Permission.objects.get(codename='approve_event'))
+        url = reverse('emails:letter-edit', args=['crew-chief'])
+        response = self.client.get(url)
+        self.assertNotContains(response, 'name="subject"')
+        self.client.post(url, {'body': 'New help list', 'save': ''})
+        self.assertEqual(self.letter.get(key='crew-chief').body, 'New help list')
+
+    def test_every_letter_has_a_preview_and_is_seeded(self):
+        keys = {sample[0] for sample in previews.SAMPLES}
+        self.assertEqual(set(letters.KINDS) - keys, set())
+        self.assertEqual(set(self.letter.values_list('key', flat=True)), set(letters.KINDS))

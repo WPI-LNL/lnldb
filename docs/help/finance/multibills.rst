@@ -102,7 +102,8 @@ Email the Client
 
 Click `Email client` on the bill's page or the multi-bills list, at any time. The subject and message are written out
 for you (the events, the total, and a request to reply with the worktag to charge) and you can edit them before
-sending. The invoice is attached, named after the bill (such as *fall-films-bill.pdf*). Every email sent is listed on
+sending. To change what they start as, edit the letter under `People`, `Emails` (see
+:doc:`/help/accounts/edit-emails`). The invoice is attached, named after the bill (such as *fall-films-bill.pdf*). Every email sent is listed on
 the bill's page.
 
 If the client got the bill some other way, such as by hand, click `Mark sent...` on the bill's page instead. It waits

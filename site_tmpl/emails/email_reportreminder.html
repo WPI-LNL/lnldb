@@ -1,12 +1,11 @@
 {% extends "emails/email_base.html" %}
-{% load lnldb_tags %}
+{% load lnldb_tags letters %}
 {# A reminder to write a crew chief report or enter hours, for an event or a group (`about`). #}
 {% block content %}
 {% get_base_url as base %}
 {% if report %}
-<p style="margin:0 0 16px;">You still owe a crew chief report for <strong>{{ about }}</strong>. It saves itself as you type, and a paragraph or two is plenty.</p>
+{% letter "report-reminder" "html" event=about %}
 {% include "emails/parts/button.html" with href=base|add:write_url label="Write the report" %}
-<p style="margin:0 0 16px;">Reports tell next year's crew chiefs what worked and what to watch for, and tell billing what was used. Write it while you still remember.</p>
 {% endif %}
 {% if hours %}
 <p style="margin:0 0 16px;">{% if report %}Nobody's hours are in yet either.{% else %}Nobody's hours are in yet for <strong>{{ about }}</strong>.{% endif %} <a href="{{ base }}{% url 'my:hours-list' event.id %}">Enter your crew's hours</a>. They count towards being an active member.</p>

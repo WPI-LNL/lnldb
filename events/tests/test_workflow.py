@@ -362,14 +362,14 @@ class StepPageTests(ViewTestCase):
         self.assertEqual((event.state, event.visibility), (S.CONFIRMED, 'officers'))
         self.assertTrue(event.status_changes.get().note.startswith('Client signs up tomorrow\nWarned: It has no payer and no client'))
 
-    def test_decline_can_email_the_reason(self):
+    def test_decline_keeps_the_reason_and_emails_nobody_outside(self):
         self.allow('decline_event')
         event = event_at(S.REQUESTED, contact=UserFactory.create(email='client@example.com'))
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(self.page('deny', event), {'cancelled_reason': 'Fully booked', 'send_email': 'on'})
         self.assertEqual(self.state(event), S.DECLINED)
-        self.assertEqual(mail.outbox[0].to, ['client@example.com'])
-        self.assertIn('Fully booked', mail.outbox[0].body)
+        self.assertEqual(event.status_changes.get().note, 'Fully booked')
+        self.assertNotIn(['client@example.com'], [m.to for m in mail.outbox])
 
     def test_officer_cancels(self):
         self.allow('cancel_event')
@@ -379,12 +379,12 @@ class StepPageTests(ViewTestCase):
         mail.outbox = []
         self.assertContains(self.client.post(self.page('cancel', event)), 'required')
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(self.page('cancel', event), {'called_off_by': 'lnl', 'note': 'No crew', 'notify': 'on'})
+            self.client.post(self.page('cancel', event), {'called_off_by': 'lnl', 'note': 'No crew'})
         event = BaseEvent.objects.get(pk=event.pk)
         self.assertEqual((event.state, event.cancelled_reason), (S.CANCELLED, 'No crew'))
         self.assertEqual(event.status_changes.first().called_off_by, 'lnl')
         self.assertEqual([m.bcc or m.to for m in mail.outbox][0], ['chief@example.com'])
-        self.assertIn(['client@example.com'], [m.to for m in mail.outbox])
+        self.assertNotIn(['client@example.com'], [m.to for m in mail.outbox])
 
     def test_a_client_cancels_their_own_before_it_happens(self):
         event = event_at(S.CONFIRMED, contact=self.user)

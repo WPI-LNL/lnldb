@@ -13,7 +13,7 @@
     <div class="col-lg-6">
         <form method="post" id="letter-form" data-draft="{% url 'emails:letter-draft' kind.key %}">{% csrf_token %}
             {{ form.non_field_errors }}
-            {{ form.subject|as_crispy_field }}
+            {% if form.subject %}{{ form.subject|as_crispy_field }}{% endif %}
             {{ form.body|as_crispy_field }}
             {% if show_anyway %}{{ form.anyway|as_crispy_field }}{% endif %}
             <div class="d-flex gap-2">
@@ -21,10 +21,12 @@
                 <button class="btn btn-outline-secondary" type="submit" name="test">Send me a test</button>
             </div>
         </form>
+        {% if placeholders %}
         <h2 class="lnl-section-title mt-4">Placeholders</h2>
         <table class="table lnl-facts-table">
             {% for name, what in placeholders %}<tr><th scope="row"><code>{{ "{" }}{{ name }}{{ "}" }}</code></th><td>{{ what }}</td></tr>{% endfor %}
         </table>
+        {% endif %}
     </div>
     <div class="col-lg-6">
         <h2 class="lnl-section-title">As it would be sent, with invented names</h2>

@@ -80,9 +80,8 @@ SAMPLES = [
     ('survey', 'Post-event survey', 'emails/email_survey', 'Post-event survey for your recent event',
      lambda: {'event': _event(), 'survey_key': 'preview'}),
     ('bill', 'Bill', 'emails/email_billing', "Invoice for LNL Services for Spring Fling & Battle of the Bands",
-     lambda: {'event': _event(), 'body': "Dear Students' Activities Board,\n\nAttached is the invoice for Spring "
-                                         "Fling & Battle of the Bands. Pay through Workday with the button below.\n\n"
-                                         "Questions? Reply to this email.\n\nTreasurer"}),
+     lambda: {'event': _event()}),
+    ('multibill', 'Bill for several events', 'emails/email_generic', 'Invoice for LNL Services: SAB spring', dict),
     ('event-notice', 'A notice about an event (edited, attachments, Workday)', 'emails/email_event',
      'Event edited: Spring Fling & Battle of the Bands',
      lambda: {'event': _event(), 'body': 'Riley Moss edited this event.'}),
@@ -115,11 +114,16 @@ def build(key, words=None):
     context = context()
     kind = letters.KINDS.get(key)
     if kind:
-        subject, body = words or (kind.subject, kind.body)
-        subject = letters.fill(subject, kind.sample)
+        saved_subject, body = words or (kind.subject, kind.body)
+        if kind.subject is not None:
+            subject = letters.fill(saved_subject or '', kind.sample)
         if template == 'emails/email_letter':
             context.update(letters.context(body, kind.sample))
-        else:
+        elif kind.part:
+            context['letter_words'] = {key: (saved_subject, body)}  # drawn by {% letter %} in the template
+        elif 'object' in context:
             context['object'].subject, context['object'].message = subject, letters.fill(body, kind.sample)
+        else:
+            context['body'] = letters.fill(body, kind.sample)
     context = dict(context, subject=subject)
     return subject, render_to_string(template + '.html', context), render_text(template + '.txt', context)

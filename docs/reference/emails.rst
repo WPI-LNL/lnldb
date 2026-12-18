@@ -15,8 +15,11 @@ How it works
   linked from the emails.
 - **The post-event survey** is emailed by the ``send-surveys`` scheduled job once an event has happened. The rules are
   in ``events/surveys.py``; see "Survey" in :doc:`events`.
-- **Letters** (``letters.py``) are the emails whose words officers change on the site: the welcome email, and the words
-  a new meeting notice starts with (``meetings.forms``). Each kind is listed in code with its label, the permission that
+- **Letters** (``letters.py``) are the emails whose words officers change on the site: the welcome email; the words a
+  new meeting notice starts with (``meetings.forms``); the first-time crew chief's resources, the survey's subject and
+  opening line and the report reminder's paragraphs, which are *parts* drawn inside their own templates with
+  ``{% letter %}`` (``templatetags/letters.py``); and the plain-text drafts a bill starts from, for one event and for
+  several (``finance.views.billing``). Each kind is listed in code with its label, the permission that
   edits it, its placeholders and the wording a new install starts from; the words are a ``Letter`` row, kept by
   django-reversion. ``letters.words`` reads the row, or the starting wording if there is none, so a letter always goes.
   A body is Markdown with placeholders such as ``{first_name}``, filled by ``letters.fill`` and never by Django's

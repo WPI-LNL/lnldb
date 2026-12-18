@@ -561,17 +561,15 @@ class EventLocationFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
 
 
 class CancelForm(StepForm):
-    """Cancel an event: who called it off, why, and whether to email the contact. Someone cancelling their own event is
-    only asked why."""
+    """Cancel an event: who called it off and why. Someone cancelling their own event is only asked why."""
     called_off_by = forms.ChoiceField(label="Who called it off?", widget=forms.RadioSelect,
                                       choices=((StatusChange.CLIENT, "The client"), (StatusChange.LNL, "LNL")))
-    notify = forms.BooleanField(required=False, label="Email the event's contact")
-    field_order = ['called_off_by', 'note', 'notify']
+    field_order = ['called_off_by', 'note']
 
     def __init__(self, *args, officer, **kwargs):
         super().__init__(*args, **kwargs)
         if not officer:
-            del self.fields['called_off_by'], self.fields['notify']
+            del self.fields['called_off_by']
 
 
 class ReopenForm(StepForm):
@@ -586,26 +584,22 @@ class ReopenForm(StepForm):
 
 
 class EventDenialForm(forms.ModelForm):
-    """Decline a request: an optional reason, and whether to email it to the contact."""
+    """Decline a request, with an optional reason for the record. The client is told by a person."""
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
         self.helper.layout = Layout(
             Field('cancelled_reason', css_class="col-md-6"),
-            Field('send_email', css_class=""),
-            HTML('The reason goes in the email to the event contact. <p />'),
             FormActions(
                 Submit('save', 'Decline event'),
             ),
         )
         super(EventDenialForm, self).__init__(*args, **kwargs)
 
-    send_email = forms.BooleanField(required=False, label="Email the event contact")
-
     class Meta:
         model = BaseEvent
-        fields = ['cancelled_reason', 'send_email']
+        fields = ['cancelled_reason']
         labels = {'cancelled_reason': "Reason (optional)"}
         widgets = {
             'cancelled_reason': EasyMDEEditor()

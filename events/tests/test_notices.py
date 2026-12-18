@@ -54,11 +54,9 @@ class NoticeTests(TestCase):
         self.assertEqual(self.told(event, S.CANCELLED), [(address, 'Event cancelled: Gala') for address in crew])
         self.assertEqual(self.told(event, S.CONFIRMED), [(address, 'Event back on: Gala') for address in crew])
 
-    def test_the_client_hears_only_when_asked_to(self):
-        self.assertEqual(self.told(self.event(), S.DECLINED), [])
-        self.assertEqual(self.told(self.event(), S.DECLINED, tell_contact=True, note='Fully booked'),
-                         [('client@example.com', "We can't do Gala")])
-        self.assertIn('Fully booked', mail.outbox[0].body)
+    def test_the_client_is_never_emailed(self):
+        self.assertEqual(self.told(self.event(), S.DECLINED, note='Fully booked'), [])
+        self.assertNotIn('client@example.com', [address for address, _ in self.told(self.event(S.CONFIRMED), S.CANCELLED)])
 
     def test_slack_for_those_who_prefer_it(self):
         self.prefer(self.chief, cc_add_subscriptions=['slack'])

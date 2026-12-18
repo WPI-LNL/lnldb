@@ -1,1 +1,0 @@
-{% autoescape off %}Invoice for LNL Services for {{ billing.event.event_name }}{% endautoescape %}

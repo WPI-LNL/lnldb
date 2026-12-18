@@ -32,8 +32,8 @@ Who is told
 
 - The VP list hears when an event is confirmed, and when a client cancels their own.
 - Everyone on the crew or signed up hears when an event is cancelled, and if it's back on.
-- The client hears about a cancellation or a decline only if you tick the box. They are never told about a confirmation, so
-  give them the good news yourself.
+- The client is never emailed by the site about a confirmation, a decline or a cancellation. Tell them yourself, so they
+  hear it from a person.
 - If you're on an event's crew and want to hear about every change of status, tick `Status` under event changes in your
   preferences.
 

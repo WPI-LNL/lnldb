@@ -41,6 +41,7 @@ from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, UpdateView
 from pypdf import PdfWriter
 
+from emails import letters
 from emails.generators import BillingEmailGenerator, DefaultLNLEmailGenerator as DLEG
 from data.views import serve_file
 from events.documents import keep
@@ -341,10 +342,15 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
         # pass "user" keyword argument with the current user to your form
         kwargs = super(BillingEmailCreate, self).get_form_kwargs()
         kwargs['billing'] = self.billing
-        kwargs['initial'] = {'subject': render_to_string('emails/email_billing_subject.txt', {'billing': self.billing},
-                                                         request=self.request),
-                             'message': render_to_string('emails/email_billing_message.txt', {'billing': self.billing},
-                                                         request=self.request)}
+        # The Treasurer's usual words (emails/letters.py), filled in for this bill, as a draft to change.
+        event = self.billing.event
+        key = getattr(event, 'workday_form_hash', None)  # an event from before 2019 has none
+        pay = self.request.build_absolute_uri(reverse('events:worktag-form', args=[event.pk])) + (
+            '?verification=%s' % key if key else '')
+        values = {'client': event.org_to_be_billed, 'event': event.event_name, 'pay_link': pay,
+                  'treasurer': self.request.user.get_full_name()}
+        subject, body = letters.words('bill')
+        kwargs['initial'] = {'subject': letters.fill(subject, values), 'message': letters.fill(body, values)}
         return kwargs
 
     def form_valid(self, form):
@@ -393,13 +399,16 @@ class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, L
         # Written out as for a single bill, so the Treasurer edits a draft
         # rather than starting from nothing every time it is sent.
         breakdown = self.multibilling.breakdown()
-        context = {'bill': self.multibilling, 'breakdown': breakdown,
-                   'total': invoice_total(self.multibilling, breakdown)}
-        kwargs['initial'] = {
-            'subject': render_to_string('finance/emails/multibill_subject.txt', context,
-                                        request=self.request).strip(),
-            'message': render_to_string('finance/emails/multibill_message.txt', context, request=self.request),
-        }
+        bill, rows = self.multibilling, breakdown['events']
+        values = {'client': bill.org or 'client', 'bill': bill.display_name,
+                  'what': 'your event' if len(rows) == 1 else 'these %d events' % len(rows),
+                  'total': dollars(invoice_total(bill, breakdown)),
+                  'events': ['%s (%s)' % (row['event'].event_name, date_format(timezone.localtime(row['event'].datetime_start), 'M j, Y'))
+                             for row in rows],
+                  'itemized': "Each event's itemized invoice follows it in the same file." if bill.attach_event_invoices
+                  else '', 'treasurer': self.request.user.get_full_name()}
+        subject, body = letters.words('multibill')
+        kwargs['initial'] = {'subject': letters.fill(subject, values), 'message': letters.fill(body, values)}
         return kwargs
 
     def form_valid(self, form):

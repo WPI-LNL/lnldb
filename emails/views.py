@@ -49,8 +49,9 @@ def preview_list(request):
     _officers_only(request)
     editable = {key for key, kind in letters.KINDS.items() if request.user.has_perm(kind.perm)}
     # A letter's subject as it is saved now, filled in with the invented names; the rest are fixed in code.
-    samples = [(key, label, letters.fill(letters.words(key)[0], letters.KINDS[key].sample) if key in letters.KINDS
-                else subject) for key, label, _, subject, _ in previews.SAMPLES]
+    samples = [(key, label, letters.fill(letters.words(key)[0], letters.KINDS[key].sample)
+                if key in letters.KINDS and letters.KINDS[key].subject is not None else subject)
+               for key, label, _, subject, _ in previews.SAMPLES]
     return render(request, 'emails/preview_list.html', {'samples': samples, 'editable': editable})
 
 
@@ -100,11 +101,16 @@ class LetterForm(forms.Form):
     def __init__(self, kind, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.kind = kind
+        if kind.subject is None:
+            del self.fields['subject']  # a part of an email whose subject is written in code
+        if kind.plain:
+            self.fields['body'].widget = forms.Textarea(attrs={'rows': 18})
+            self.fields['body'].help_text = "Plain text, as the email starts before it is sent."
 
     def clean(self):
         data = super().clean()
-        if 'subject' in data and 'body' in data:
-            self.warnings = letters.problems(self.kind.key, data['subject'], data['body'])
+        if 'body' in data and ('subject' in data or 'subject' not in self.fields):
+            self.warnings = letters.problems(self.kind.key, data.get('subject', ''), data['body'])
             if self.warnings and not data.get('anyway') and 'test' not in self.data:
                 raise forms.ValidationError(self.warnings)
         return data
@@ -147,7 +153,7 @@ def letter_edit(request, key):
     if request.method == 'POST':
         form = LetterForm(kind, request.POST)
         if form.is_valid():
-            words = form.cleaned_data['subject'], form.cleaned_data['body']
+            words = form.cleaned_data.get('subject', ''), form.cleaned_data['body']
             if 'test' in request.POST:
                 subject, html, text = previews.build(key, words)
                 email = EmailMultiAlternatives('[Test] ' + subject, text, to=[request.user.email])

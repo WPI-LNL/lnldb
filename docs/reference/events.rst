@@ -121,7 +121,7 @@ An event's life
    (``steps.approval``), which shows it to whoever its kind says (see "Who can see an event") unless the officer keeps
    it hidden. Confirming can change the times and clients and lists the services, with a link to their own page. It
    warns about the client's unpaid bills and delinquent clients, and emails the VP list. It never adds the contact to the client; if the client changed, it asks afterwards.
-   Declining can email the reason to the contact.
+   The client is never emailed about a decline or a cancellation; a person tells them (``events/notices.py``).
 3. **Crewed.** Crew rows are filled, members sign up, and crew check in and out on the day. See "Crew" below.
 4. **Reported.** Each crew chief writes a report. See "Reports" below.
 5. **Happened.** A scheduled job sets this once the end has passed (``events/jobs.py``).

@@ -156,14 +156,14 @@ def logged(note, cautions):
                      if part)
 
 
-def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, tell_contact=False, quiet=False,
+def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, quiet=False,
          cautions=()):
     """Give ``event`` the status ``to`` and log it. ``user`` is None for a scheduled job. Saves the event, with any
     other change already made to it. Raises ``Refused`` if the event can't go there from where it is.
 
     ``called_off_by`` is ``client`` or ``lnl``, for a cancelled event. ``keep_hidden`` confirms an event but leaves it
     for officers only. ``cautions`` are the warnings the person went past. Whoever should hear about it is told
-    (``events/notices.py``), the client only with ``tell_contact``. ``quiet`` tells nobody, for one person making many
+    (``events/notices.py``); the client never is. ``quiet`` tells nobody, for one person making many
     events at once."""
     from events import notices
     to = State(to)
@@ -198,7 +198,7 @@ def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, tel
         elif before == State.REVIEWED and to != State.CLOSED:
             _undo_review(event)
         if not quiet:
-            notices.announce(notices.Change(event, before, to, user, note, called_off_by, tell_contact))
+            notices.announce(notices.Change(event, before, to, user, note, called_off_by))
     return event
 
 

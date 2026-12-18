@@ -4,12 +4,11 @@ there, never in a view.
 ``workflow.move`` hands every change to ``announce``, which sends once the change is saved for good. A message that can't be
 sent is logged and never undoes the change. A test tells nobody.
 
-The crew and anyone following an event hear by email, Slack or both, as their preferences say. The client hears only when
-the officer ticked the box for it.
+The crew and anyone following an event hear by email, Slack or both, as their preferences say. The client is never emailed
+from here: a decline or a cancellation is told to them by a person (maintainer's choice, 2026-12-17).
 """
 from collections import namedtuple
 
-from django.conf import settings
 from django.utils import timezone
 
 from events.models import StatusChange
@@ -17,14 +16,13 @@ from events.states import OFF, PATH, UNDECIDED, State
 from events.tell import later, link_to, tell, tell_exec_now, tell_now
 
 #: Who a notice goes to.
-EXEC, CONTACT, CREW, FOLLOWERS = 'exec', 'contact', 'crew', 'followers'
+EXEC, CREW, FOLLOWERS = 'exec', 'crew', 'followers'
 
-#: One change of status: the event, the statuses, who made it (None for a scheduled job), why, which side called it off,
-#: and whether the client should be told.
-Change = namedtuple('Change', 'event before to by reason called_off_by tell_contact')
+#: One change of status: the event, the statuses, who made it (None for a scheduled job), why, and which side called it off.
+Change = namedtuple('Change', 'event before to by reason called_off_by')
 
-#: ``to``: one of the four above. ``when``: for which changes. ``subject`` and ``body`` can use {event}, {when}, {by},
-#: {reason}, {status} and {reply}.
+#: ``to``: one of the three above. ``when``: for which changes. ``subject`` and ``body`` can use {event}, {when}, {by},
+#: {reason} and {status}.
 Notice = namedtuple('Notice', 'to when subject body')
 
 
@@ -49,13 +47,9 @@ def _by_the_client(change):
 
 NOTICES = [
     Notice(EXEC, _confirmed, 'Event confirmed: {event}', '"{event}", on {when}, has been confirmed.'),
-    Notice(CONTACT, lambda change: change.to == State.DECLINED and change.tell_contact, 'We can\'t do {event}',
-           'Sorry, but we can\'t do your event "{event}".\n{reason}\nQuestions? Reply to this email.'),
     Notice(CREW, _called_off, 'Event cancelled: {event}',
            '"{event}", on {when}, has been cancelled. You are still listed on it in case it is reopened.'),
     Notice(EXEC, _by_the_client, 'Event cancelled by the client: {event}', '{by} cancelled "{event}", on {when}.\n{reason}'),
-    Notice(CONTACT, lambda change: change.to == State.CANCELLED and change.tell_contact, 'Event cancelled: {event}',
-           'The event "{event}" has been cancelled by {by}. If that isn\'t right, reply to this email{reply}.'),
     Notice(CREW, _back_on, 'Event back on: {event}',
            '"{event}", on {when}, is back on. You are still assigned to it.'),
     # Everyone in a position who asked in their preferences to hear about the status. The crew hear of these two anyway.
@@ -78,21 +72,16 @@ def _send(notice, change):
     words = {
         'event': event.event_name, 'when': timezone.localtime(event.datetime_start).strftime('%A, %B %d, %Y').replace(' 0', ' '),
         'by': change.by or 'The site', 'reason': 'Reason: %s' % change.reason if change.reason else '',
-        'status': State(change.to).label.lower(),
-        'reply': ' or write to them at %s' % change.by.email if change.by and change.by.email else ''}
+        'status': State(change.to).label.lower()}
     subject, body = notice.subject.format(**words), notice.body.format(**words)
     linked = '%s\n\n%s' % (body, link_to(event))
     if notice.to == EXEC:
         tell_exec_now(subject, linked)
     elif notice.to == CREW:
         tell_now(crew_of(event), subject, linked)
-    elif notice.to == FOLLOWERS:
+    else:
         tell_now({position.person: following(position.person, change.by)
                   for position in event.positions.filter(person__isnull=False).select_related('person')}, subject, linked)
-    elif event.contact and event.contact.email:
-        from emails.generators import DefaultLNLEmailGenerator
-        DefaultLNLEmailGenerator(subject=subject, to_emails=[event.contact.email], body=body,
-                                 bcc=[settings.EMAIL_TARGET_VP_DB], reply_to=[settings.EMAIL_TARGET_VP]).send()
 
 
 def following(person, by):
