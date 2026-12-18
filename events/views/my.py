@@ -153,7 +153,7 @@ def hours_mk(request, eventid):
     user = request.user
     event = chief_event(user, eventid)
     if event is None:
-        return HttpResponse("You aren't a crew chief of this event, or it's closed.")
+        raise PermissionDenied("You aren't a crew chief of this event, or it's closed.")
 
     if not isinstance(event, Event):
         return HttpResponseRedirect(reverse("my:hours-bulk", args=(event.id,)))

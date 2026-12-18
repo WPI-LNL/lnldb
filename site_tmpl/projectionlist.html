@@ -1,6 +1,6 @@
 
 {% extends 'base_admin.html' %}
-{% load permissionif %}
+{% load permissionif lnldb_tags %}
 {% block title %}{{h2}} | Lens and Lights at WPI{% endblock %}
 {% block page_actions %}<a class="btn btn-outline-secondary" href="{% url "projection:pdf" %}"><i class="bi bi-printer" aria-hidden="true"></i> PDF</a>{% endblock %}
 
@@ -38,7 +38,7 @@
                     {% endpermission %}
                 </td>
                 <td>
-                    {{ user.level.pit_level }}
+                    {{ user.level.pit_level|or_dash }}
                 </td>
             </tr>
     {% endfor %}

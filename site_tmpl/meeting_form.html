@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load crispy_forms_tags %}
+{% load crispy_forms_tags lnldb_tags %}
 {% comment %}
     New meeting and Edit meeting, one page, no tabs. When and where come first,
     as a calendar asks them (a date, a start, an end), then the agenda. A new
@@ -11,7 +11,7 @@
 {% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}
     {% if meeting %}
-        <a class="lnl-page-back" href="{{ back_url }}">&larr; {{ meeting.name }}</a>
+        <a class="lnl-page-back" href="{{ back_url }}">&larr; {{ meeting.meeting_type.name }} meeting, {{ meeting.datetime|day }}</a>
     {% else %}
         <a class="lnl-page-back" href="{{ back_url }}">&larr; Meetings</a>
     {% endif %}
@@ -80,7 +80,6 @@
                 <h2 class="lnl-section-title" id="minutes-title">Minutes</h2>
                 {% if form.minutes %}{{ form.minutes|as_crispy_field }}{% endif %}
                 {% if form.minutes_private %}
-                    <p class="lnl-empty">Closed minutes are seen only by those allowed to read them.</p>
                     {{ form.minutes_private|as_crispy_field }}
                 {% endif %}
                 <p class="form-text">Type a Slack channel as #name (like #general) and it becomes a link.</p>

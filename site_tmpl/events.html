@@ -105,6 +105,8 @@
                             <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-orgs">
                                 {% for org in event.org.all %}
                                     <a href="{% url "orgs:detail" org.id %}">{{ org.name }}</a>
+                                {% empty %}
+                                    {{ None|or_dash }}
                                 {% endfor %}
                             </td>
 
@@ -168,7 +170,7 @@
                                 {% endif %}
                             </td>
                         {% else %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="{{ field.name }}">{{ event|getattribute:field.name|when }}</td>
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="{{ field.name }}">{{ event|getattribute:field.name|when|or_dash }}</td>
                         {% endif %}
                     {% endfor %}
 

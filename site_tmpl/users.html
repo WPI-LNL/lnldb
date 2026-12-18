@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load permissionif %}
+{% load permissionif lnldb_tags %}
 {% comment %}
     A list of members. Which list (Active, Officers, Alumni...) is chosen in the
     views row above (data/navigation.py). The find box narrows the rows as you
@@ -37,11 +37,11 @@
                             <td><a href="{% url "accounts:detail" user.id %}">{{ user }}</a></td>
                             {% if positions_column %}<td>{{ user.exec_position.title }}</td>{% endif %}
                             <td class="text-body-secondary">{{ user.username }}</td>
-                            <td>{% if user.email %}<a href="mailto:{{ user.email }}">{{ user.email }}</a>{% endif %}</td>
-                            <td>{{ user.class_year|default_if_none:"" }}</td>
+                            <td>{% if user.email %}<a href="mailto:{{ user.email }}">{{ user.email }}</a>{% else %}{{ None|or_dash }}{% endif %}</td>
+                            <td>{% if user.class_year %}{{ user.class_year }}{% else %}{{ None|or_dash }}{% endif %}</td>
                             {% permission request.user has 'accounts.view_user' %}
                                 {% if accounts_disabled_column %}
-                                    <td>{% if not user.is_active %}Disabled{% endif %}</td>
+                                    <td>{% if not user.is_active %}Disabled{% else %}{{ None|or_dash }}{% endif %}</td>
                                 {% endif %}
                             {% endpermission %}
                         </tr>

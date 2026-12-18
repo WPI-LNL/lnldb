@@ -1,6 +1,6 @@
 {# One multi-bill: what it covers, what it comes to and why, who it went to, and what can be done next. #}
 {% extends 'finance/base_finance.html' %}
-{% load finance_extras %}
+{% load finance_extras projection_marks %}
 
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:multibill-list' %}">&larr; All multi-bills</a>{% endblock %}
 {% block page_title %}
@@ -138,9 +138,10 @@
                 </tr>
                 </thead>
                 <tbody>
+                {% projection_rows breakdown.events as films %}
                 {% for row in breakdown.events %}
-                    <tr>
-                        <td><a href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a></td>
+                    <tr class="{{ row|projection_class:films }}">
+                        <td><a href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>{{ row|projection_word:films }}</td>
                         <td class="text-body-secondary">
                             {{ row.event.datetime_start|date:"M j, Y" }}
                             {% if row.client %}&middot; {{ row.client.retname }}{% endif %}
@@ -218,7 +219,7 @@
                     <tbody>
                     {% for email in emails %}
                         <tr>
-                            <td>{% if email.sent_at %}{{ email.sent_at|date:"M j, Y · g:i A" }}{% else %}<span class="text-warning">Not sent</span>{% endif %}</td>
+                            <td>{% if email.sent_at %}{{ email.sent_at|date:"DATETIME_FORMAT" }}{% else %}<span class="text-warning">Not sent</span>{% endif %}</td>
                             <td>{{ email.subject }}</td>
                             <td>
                                 {% for user in email.email_to_users.all %}{{ user.get_full_name|default:user.email }}{% if not forloop.last or email.email_to_orgs.all %}, {% endif %}{% endfor %}

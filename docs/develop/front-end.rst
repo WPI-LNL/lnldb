@@ -46,8 +46,9 @@ toolbar. ``autoDownloadFontAwesome`` is off, and ``lnl-theme.css`` draws the too
 Icons instead. A new toolbar button needs a rule there, or it has no icon.
 
 ``500.html`` is the one exception: Django renders it with no context while the site is failing, so it stands alone and
-loads only ``bootstrap.min.css``. It copies the other error pages' look (LNL's mark, the message centred, the status
-under it) with Bootstrap's own classes, and stays light in dark mode because it runs no script.
+loads only static files: ``bootstrap.min.css``, ``lnl-theme.css`` and ``centered.css``. It uses the other error pages'
+classes (``lnl-centered-box``: LNL's mark, the message centred, the status under it), and stays light in dark mode
+because it runs no script.
 
 Chart.js 2.4 (``static/js/Chart.bundle.min.js``) is loaded by ``base.html`` for the finance dashboard.
 
@@ -125,6 +126,9 @@ One way of writing each, everywhere but emails and client PDFs:
 - When something is on (events, meetings, schedules), with the day of the week: ``{{ value|when }}`` gives
   ``Sun, Jun 9, 2019 · 1:00 PM`` and ``{{ value|day }}`` gives ``Sun, Jun 9, 2019``. A span is
   ``{{ start|daterange:end }}``: ``Sun, Jun 9, 2019 · 1:00 PM – 2:00 PM``, both days in full when it runs overnight.
+- The space before AM or PM is a non-breaking one in every format above, so a narrow cell never leaves "PM" alone on a
+  line. A template that wants a time alone uses the named format (``|date:"TIME_FORMAT"``, ``{% now "DATETIME_FORMAT" %}``),
+  never ``"g:i A"`` spelled out, and a test that reads a time writes the space as ``\u00a0``.
   These are in ``lnldb_tags``; Python code uses ``lnldb_tags.format_range``. Under a heading that already names the
   day, ``{{ start|timerange:end }}`` gives the times alone, ``1:00 PM – 2:00 PM``, with the end's day when it is another.
 - A person: ``{{ person }}``, which is ``User.__str__``: ``First "Nickname" Last``, the nickname left out when it only
@@ -249,7 +253,9 @@ something a class can say; the exceptions are a table column's width and what a 
   a second thing in it goes to the right: a link, a button, or a quiet note of class ``lnl-card-note``.
 - **Tables:** ``table`` (add ``table-hover lnl-table`` for a list of records, inside a ``lnl-table-wrap`` that scrolls
   sideways on a narrow screen). Column names go in a ``<thead>``, which draws them in small capitals on a quiet band; no
-  cell borders. A column of figures has the class ``lnl-num`` on its heading and its cells, which sets it at the right. A
+  cell borders. A column of figures has the class ``lnl-num`` on its heading and its cells, which sets it at the right.
+  A long list of people or records that is read by scanning (members, clients, meetings, projectionists, *My events*)
+  adds ``table-sm`` for tighter rows; every other table keeps the normal height. A
   table of labels and values (one ``th`` then ``td`` per row) is ``table lnl-facts-table``: quiet labels in a steady
   column.
 - **Striped rows:** every second row of every ``table`` is lightly tinted, and so are the row lists (``lnl-rows``,
@@ -303,8 +309,11 @@ something a class can say; the exceptions are a table column's width and what a 
   size, named by its column for screen readers and red when it has an error; a yes or no is a switch, and several boxes
   to tick fold into one line that says what is ticked (*3 of 7*, or a field's own ``none_text`` and ``all_text``) and
   opens a Bootstrap dropdown of them (``lnl-choices``), drawn like the Columns menu. Its Popper strategy is ``fixed``, so
-  the menu escapes the table's scrolling box and never resizes the table. The
-  table (``lnl-lines``) has no stripes, since its boxes already mark each row. A formset of saved lines uses
+  the menu escapes the table's scrolling box and never resizes the table. A file already kept is a link above the box
+  for a new one, with a *Remove* tick when the field may be empty (``lnl-file-kept``), never Django's "Currently: ...
+  Clear ... Change:". The
+  table (``lnl-lines``) has no stripes, since its boxes already mark each row. On a phone each row stacks: every box
+  under its column's name (the cell's ``data-label``), the X at the row's top right. A formset of saved lines uses
   ``data.forms.LinesInlineFormSet`` or ``LinesModelFormSet`` (or mixes in ``SavedLinesFirst``), so it opens with its
   saved lines and no blank ones, or one blank line when nothing is saved. A page of them has Cancel beside Save.
 - **List filters:** a ``form.lnl-filters`` straight after the page header, each filter an ``lnl-filter`` holding a
@@ -411,7 +420,8 @@ screen is untouched.
 - An area's actions in the tab row keep only their icons, with the name for screen readers and as a tooltip, so the tabs
   stay readable. Give every area action an ``icon`` in ``data/navigation.py``.
 - On a touch screen a tab or view row hides its scrollbar and fades at its right edge, and ``lnl.js`` scrolls it to the
-  open tab. Finance's billing stages scroll on one line the same way.
+  open tab, clear of the fade. A record's tabs (``lnl-scroll-tabs``), search's kinds of result (``lnl-scopes``) and
+  finance's billing stages scroll on one line the same way.
 - A page header's actions start at the left, under the title. A card header wraps, so a long title keeps its line.
 - The event lists fold their filters behind a Filters button below 768px, which says how many are set ("Filters · 2",
   ``filters_on`` from ``events.views.list``). The form is a Bootstrap collapse with ``d-md-flex`` and
@@ -451,9 +461,12 @@ Leaving a form
 --------------
 
 Every form page offers a way out without saving: ``partials/_form_cancel.html`` draws a Cancel link, and ``lnl.js``
-moves it beside the form's Save button. It goes to the ``back_url`` the view puts in the context, else the page of the
-record being edited (``lnldb_tags.form_back``); a brand-new record has no page yet, so no Cancel is drawn. The shared
-form pages above include it already.
+moves it beside the form's Save button (a Delete that posts elsewhere with ``formaction`` stays last). It goes to the
+``back_url`` the view puts in the context, else the page of the record being edited, else the list the open tab shows
+(``lnldb_tags.form_back``). The shared form pages above include it already. ``form_crispy.html`` also puts the same
+place above the title as its way back (``form_back_link``), named by the view's ``back_label``, else the record, else
+the tab. A delete page (``form_delete_cbv.html``) asks its question as the title ("Delete this meeting?") and has a
+red Delete with Cancel beside it.
 
 Pages of a long list
 --------------------

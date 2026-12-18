@@ -48,7 +48,7 @@ class UserAddView(mixins.SetFormMsgMixin, mixins.HasPermMixin, generic.CreateVie
     model = get_user_model()
     perms = 'accounts.add_user'
     template_name = 'form_crispy.html'
-    msg = "Add User Manually"
+    msg = "Add user manually"
 
     def get_success_url(self):
         return reverse('accounts:detail', args=(self.object.id,))
@@ -548,7 +548,7 @@ class PasswordSetView(mixins.SetFormMsgMixin, generic.FormView):
     model = get_user_model()
     user = None
     template_name = 'form_crispy.html'
-    msg = "Set Non-SSO Login Password"
+    msg = "Set non-SSO login password"
 
     def form_valid(self, form):
         form.save()
@@ -564,7 +564,7 @@ class PasswordSetView(mixins.SetFormMsgMixin, generic.FormView):
         form = self.get_form()
         context['form'] = form
         form.helper = FormHelper(form)
-        form.helper.layout.fields.append(form_footer("Set Password"))
+        form.helper.layout.fields.append(form_footer("Set password"))
         return context
 
     def get_form_class(self):
@@ -620,6 +620,8 @@ def officer_photos(request, pk=None):
         return HttpResponseRedirect(reverse("home"))
 
     context['officer'] = officer
+    # The header links back to their profile, which says whose photo it is.
+    context.update(back_url=reverse("accounts:detail", args=[officer.pk]), back_label=officer.get_full_name())
     img = ProfilePhoto.objects.filter(officer=officer).first()
     form = forms.OfficerPhotoForm(instance=img)
 

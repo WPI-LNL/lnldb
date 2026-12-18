@@ -431,7 +431,7 @@ class MeetingFormTest(ViewTestCase):
         self.client.post(reverse("meetings:new"), data)
         self.assertEqual(models.Meeting.objects.count(), 3)
         response = self.client.post(reverse("meetings:new"), data)
-        self.assertContains(response, "There are already GBM meetings at 8:00 PM on Jan 13, Jan 20 and Jan 27")
+        self.assertContains(response, "There are already GBM meetings at 8:00\u00a0PM on Jan 13, Jan 20 and Jan 27")
         self.assertContains(response, 'name="add_anyway"')
         self.assertEqual(models.Meeting.objects.count(), 3)
         self.client.post(reverse("meetings:new"), dict(data, add_anyway="1"))

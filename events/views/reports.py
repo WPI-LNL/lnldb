@@ -116,7 +116,7 @@ class CCRDelete(SetFormMsgMixin, HasPermOrTestMixin, LoginRequiredMixin, DeleteV
     """ Delete a report, while its event is open """
     model = CCReport
     template_name = "form_delete_cbv.html"
-    msg = "Delete crew chief report"
+    msg = "Delete this crew chief report?"
     perms = 'events.delete_ccreport'
 
     def dispatch(self, request, *args, **kwargs):

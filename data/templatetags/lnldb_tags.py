@@ -1,6 +1,7 @@
 """Template tags used across the site: dates and date ranges, the pager, button colours, the current tab, and
 small formatting helpers. Load with ``{% load lnldb_tags %}``."""
 import datetime
+import os
 import re
 
 from django import template
@@ -13,7 +14,8 @@ register = template.Library()
 
 
 #: The site's date formats (lnldb/formats/en/formats.py), with the day of the week where it matters.
-WHEN_FORMAT = 'D, M j, Y · g:i A'
+WHEN_FORMAT = 'D, M j, Y · g:i\u00a0A'
+TIME_FORMAT = 'g:i\u00a0A'  # the space before AM or PM never breaks
 DAY_FORMAT = 'D, M j, Y'
 
 
@@ -52,7 +54,7 @@ def format_range(start, end):
         return date_format(start, WHEN_FORMAT)
     end = _local(end)
     if start.date() == end.date():
-        return '%s – %s' % (date_format(start, WHEN_FORMAT), time_format(end, 'g:i A'))
+        return '%s – %s' % (date_format(start, WHEN_FORMAT), time_format(end, TIME_FORMAT))
     return '%s – %s' % (date_format(start, WHEN_FORMAT), date_format(end, WHEN_FORMAT))
 
 
@@ -70,10 +72,10 @@ def timerange(datetime_start, datetime_end):
         return ''
     start = _local(datetime_start)
     if not datetime_end:
-        return time_format(start, 'g:i A')
+        return time_format(start, TIME_FORMAT)
     end = _local(datetime_end)
-    shown = time_format(end, 'g:i A') if end.date() == start.date() else date_format(end, WHEN_FORMAT)
-    return '%s – %s' % (time_format(start, 'g:i A'), shown)
+    shown = time_format(end, TIME_FORMAT) if end.date() == start.date() else date_format(end, WHEN_FORMAT)
+    return '%s – %s' % (time_format(start, TIME_FORMAT), shown)
 
 
 @register.filter()
@@ -212,6 +214,20 @@ def line_cell(bound, label):
                            '<span class="lnl-choices-sum">{}</span></button>'
                            '<div class="dropdown-menu lnl-choices-menu">{}</div></div>',
                            none, everything, ' is-invalid' if bound.errors else '', label, summary, ticks)
+    if isinstance(widget, forms.ClearableFileInput):
+        # Django's own says "Currently: ... Clear ... Change:"; here the file kept is a link above the box, with its
+        # Remove tick (the names Django reads) when the field may be left empty.
+        box = forms.FileInput().render(bound.html_name, None, attrs={**attrs, 'id': bound.auto_id})
+        kept = bound.value()
+        if not kept or not getattr(kept, 'url', None):
+            return box
+        clear = ''
+        if not bound.field.required:
+            name = widget.clear_checkbox_name(bound.html_name)
+            clear = format_html('<label class="lnl-file-clear"><input type="checkbox" class="form-check-input" '
+                                'name="{}" id="{}"> Remove</label>', name, widget.clear_checkbox_id(name))
+        return format_html('<div class="lnl-file-kept"><a href="{}">{}</a>{}</div>{}',
+                           kept.url, os.path.basename(kept.name), clear, box)
     return bound.as_widget(attrs=attrs)
 
 
@@ -232,13 +248,17 @@ def formset_table(formset, add_label='Add a line', **columns):
         errors = [('', error) for error in form.non_field_errors()]
         errors += [(columns[name], error) for name in columns for error in form[name].errors]
         errors += [(field.label, error) for field in form.hidden_fields() for error in field.errors]
-        return {'form': form, 'cells': [line_cell(form[name], columns[name]) for name in columns], 'errors': errors}
+        return {'form': form, 'cells': cells(form), 'errors': errors}
+
+    def cells(form):
+        # Each box with its column's name, which a phone shows over the box in place of the table's head.
+        return [(columns[name], line_cell(form[name], columns[name])) for name in columns]
 
     return {
         'formset': formset,
         'labels': list(columns.values()),
         'rows': [row(form) for form in formset],
-        'empty_row': {'form': empty, 'cells': [line_cell(empty[name], columns[name]) for name in columns], 'errors': []},
+        'empty_row': {'form': empty, 'cells': cells(empty), 'errors': []},
         'rows_selector': '#%s-rows' % formset.prefix,
         'empty_selector': '#%s-empty' % formset.prefix,
         'add_label': add_label,
@@ -306,6 +326,26 @@ def form_back(context, form=None):
     # A new record has no page yet: back to the list it belongs to (the open tab).
     tab = current_tab(context)
     return tab.url if tab else ''
+
+
+@register.simple_tag(takes_context=True)
+def form_back_link(context):
+    """
+    The header's way back on a form page, as ``(url, label)``: where Cancel goes (``form_back``), named by the view's
+    ``back_label``, else the record it is the page of, else the open tab. None when it can't be named.
+    """
+    url = form_back(context)
+    if not url:
+        return None
+    label = context.get('back_label')
+    if not label:
+        form = context.get('form')
+        records = [context.get(name) for name in ('event', 'object', 'instance')] + [getattr(form, 'instance', None)]
+        label = next((str(r) for r in records if r is not None and record_url(r) == url), None)
+    if not label:
+        tab = current_tab(context)
+        label = tab.label if tab and tab.url == url else None
+    return (url, label) if label else None
 
 
 def current_tab(context):

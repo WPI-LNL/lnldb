@@ -85,13 +85,13 @@
         {% endblock %}
         </div>
 
+      {% if not NO_FOOT %}
       <footer class="lnl-footer d-print-none">
-          {% if not NO_FOOT %}
           <p>&copy; WPI Lens and Lights &middot; <a href="https://lnldb.readthedocs.io/en/latest/{% if HELP_PATH %}{{ HELP_PATH }}{% endif %}">Help</a>
              &middot; <a href="mailto:lnl-w@wpi.edu">Report a problem</a></p>
-          <p>Version {{ GIT_RELEASE }} &middot; generated {% now "M j, Y · g:i A" %}</p>
-          {% endif %}
+          <p>Version {{ GIT_RELEASE }} &middot; generated {% now "DATETIME_FORMAT" %}</p>
       </footer>
+      {% endif %}
 
     </div><!--/.fluid-container-->
     {% block finalsay %}

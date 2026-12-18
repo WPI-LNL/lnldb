@@ -19,7 +19,7 @@
         {% crispy form %}
         <div class="mb-3">
             <button type="submit" class="btn {% if danger %}btn-danger{% else %}btn-primary{% endif %}">{{ button }}</button>
-            <a class="btn btn-outline-secondary" href="{% if skip_url %}{{ skip_url }}{% else %}{% url 'events:detail' event.id %}{% endif %}">{{ skip|default:"Go back" }}</a>
+            <a class="btn btn-outline-secondary" href="{% if skip_url %}{{ skip_url }}{% else %}{% url 'events:detail' event.id %}{% endif %}">{{ skip|default:"Cancel" }}</a>
         </div>
     </form>
 {% endblock %}

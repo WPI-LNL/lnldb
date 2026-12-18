@@ -60,7 +60,7 @@
 
                         <dt>Imported</dt>
                         <dd>
-                            {{ txn.imported_on|date:"M j, Y · g:i A" }}
+                            {{ txn.imported_on|date:"DATETIME_FORMAT" }}
                             {% if txn.imported_by %}by {{ txn.imported_by }}{% endif %}
                             {% if txn.source_file %}<br><span class="text-body-secondary">{{ txn.source_file }}</span>{% endif %}
                         </dd>

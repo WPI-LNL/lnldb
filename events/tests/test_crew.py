@@ -396,16 +396,16 @@ class PositionPageTests(Categories, ViewTestCase):
                             "before you get there")
         self.client.post(url, {'plan': 'both', 'arrive_time': '20:00', 'leave_time': '22:30'})
         signup = CrewSignup.objects.get()
-        self.assertEqual(signup.hours_text, '8:00 PM to 10:30 PM')
+        self.assertEqual(signup.hours_text, '8:00\u00a0PM to 10:30\u00a0PM')
         self.assertEqual(timezone.localtime(signup.arrives).date(), timezone.localdate(event.datetime_start))
-        self.assertContains(self.client.get(reverse('events:detail', args=[event.pk])), '8:00 PM to 10:30 PM')
+        self.assertContains(self.client.get(reverse('events:detail', args=[event.pk])), '8:00\u00a0PM to 10:30\u00a0PM')
         call = crew.calls_of(self.user, timezone.now())[0]
         self.assertEqual((call.start, call.end, call.called, call.leaves_early),
                          (signup.arrives, signup.leaves, True, True))
         self.assertEqual(self.client.get(url).context['form'].initial['plan'], 'both')
         self.client.post(url, {'plan': 'early', 'arrive_time': '20:00', 'leave_time': '22:00'})  # the arrival is ignored
         signup.refresh_from_db()
-        self.assertEqual((signup.arrives, signup.hours_text), (None, 'until 10:00 PM'))
+        self.assertEqual((signup.arrives, signup.hours_text), (None, 'until 10:00\u00a0PM'))
         self.client.post(url, {'plan': 'whole', 'leave_time': '22:00'})
         signup.refresh_from_db()
         self.assertEqual((signup.arrives, signup.leaves, signup.hours_text), (None, None, ''))
@@ -417,7 +417,7 @@ class PositionPageTests(Categories, ViewTestCase):
         url = reverse('events:sign-up', args=[event.pk])
         page = self.client.post(url, {'plan': 'late', 'arrive_time': '18:00'}, follow=True)
         self.assertContains(page, 'outside the event')
-        self.assertEqual(CrewSignup.objects.get().hours_text, 'from 6:00 PM')
+        self.assertEqual(CrewSignup.objects.get().hours_text, 'from 6:00\u00a0PM')
 
     def test_signing_up_opens_before_the_event_is_confirmed(self):
         start = timezone.now() + 24 * HOUR

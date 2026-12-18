@@ -96,7 +96,7 @@ def plist_detail(request):
 def projection_update(request, id):
     """ Update a projectionist's license and / or PIT records """
     projectionist = get_object_or_404(Projectionist, pk=id)
-    context = {'msg': "Updating projectionist %s" % projectionist}
+    context = {'msg': "Edit %s" % projectionist}
 
     if request.method == "POST":
         form = ProjectionistUpdateForm(request.POST, instance=projectionist, prefix="main")
@@ -151,7 +151,7 @@ class ProjectionCreate(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, Create
 
     model = Projectionist
     template_name = "form_crispy.html"
-    msg = "Add Projectionist"
+    msg = "Add projectionist"
     form_class = ProjectionistForm
 
     @property
@@ -179,7 +179,7 @@ class ProjectionistDelete(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, Del
     """ Remove a projectionist (does not remove the associated user) """
     model = Projectionist
     template_name = "form_delete_cbv.html"
-    msg = "Delete Projectionist"
+    msg = "Delete this projectionist?"
     perms = 'projection.edit_pits'
 
     def get_success_url(self):

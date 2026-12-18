@@ -427,20 +427,37 @@ code {
 .table-hover > tbody > tr.lnl-row-apart:hover > * { --bs-table-bg-state: initial; --bs-table-color-state: initial; }
 
 /* Bootstrap's link blue, red and green only just clear 4.5:1 on white, and fall under it on a
-   tinted row or tile, further in dark mode. In a table, a row list or a tile they are Bootstrap's next
-   shade, on every row alike. */
-.table, .lnl-rows, .lnl-links, .lnl-stats {
+   tinted row, tile or alert, further in dark mode. In a table, a row list, a tile or an alert they are
+   Bootstrap's next shade, on every row alike; a link drawn as a button (btn-link) too. */
+.table, .lnl-rows, .lnl-links, .lnl-stats, .alert {
     --lnl-row-red: #b02a37;
     --lnl-row-green: #146c43;
     --bs-link-color-rgb: 11, 94, 215;
     --bs-link-hover-color-rgb: 10, 88, 202;
+    --bs-link-color: rgb(var(--bs-link-color-rgb));
+    --bs-link-hover-color: rgb(var(--bs-link-hover-color-rgb));
 }
-[data-bs-theme="dark"] :is(.table, .lnl-rows, .lnl-links, .lnl-stats) {
+[data-bs-theme="dark"] :is(.table, .lnl-rows, .lnl-links, .lnl-stats, .alert) {
     --lnl-row-red: #ea868f;
     --lnl-row-green: #75b798;
     --bs-link-color-rgb: 110, 168, 254;
     --bs-link-hover-color-rgb: 139, 185, 254;
 }
+/* Bootstrap's coloured rows (an expired PIT, a purchase with no receipt) keep their light tints in dark mode, under
+   dark-mode text. There they take the tokens' dark tints. */
+[data-bs-theme="dark"] :is(.table-danger, .table-warning, .table-success, .table-info) {
+    --bs-table-color: var(--bs-body-color);
+    --bs-table-striped-color: var(--bs-body-color);
+    --bs-table-hover-color: var(--bs-body-color);
+    --bs-table-active-color: var(--bs-body-color);
+}
+[data-bs-theme="dark"] .table-danger { --bs-table-bg: var(--lnl-alert-bg); --bs-table-border-color: var(--lnl-alert-border); }
+[data-bs-theme="dark"] .table-warning { --bs-table-bg: var(--lnl-warn-bg); --bs-table-border-color: var(--lnl-warn-border); }
+[data-bs-theme="dark"] .table-success { --bs-table-bg: var(--lnl-ok-bg); --bs-table-border-color: var(--lnl-ok-border); }
+[data-bs-theme="dark"] .table-info { --bs-table-bg: var(--lnl-accent-soft); --bs-table-border-color: var(--lnl-accent-border); }
+/* Outside them Bootstrap's red and green stay their light-mode shades in dark mode, about 3.4:1 there. */
+[data-bs-theme="dark"] .text-danger { color: var(--lnl-alert) !important; }
+[data-bs-theme="dark"] .text-success { color: var(--lnl-ok) !important; }
 :is(.table, .lnl-rows, .lnl-links, .lnl-stats) .text-danger { color: var(--lnl-row-red) !important; }
 :is(.table, .lnl-rows, .lnl-links, .lnl-stats) .text-success { color: var(--lnl-row-green) !important; }
 
@@ -573,11 +590,12 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 /* A touch screen draws its scrollbar over the row, on top of the open tab's underline, so there the bar is hidden
    and the row fades out at its right edge to show it scrolls. The end padding lets the last tab clear the fade. */
 @media (pointer: coarse) {
-    .lnl-tabs-wrap, .lnl-views-wrap {
+    /* A record's tabs, search's kinds of result and finance's billing stages scroll the same way. */
+    .lnl-tabs-wrap, .lnl-views-wrap, .lnl-scopes, .fin-subnav, .lnl-scroll-tabs {
         scrollbar-width: none;
         mask-image: linear-gradient(to right, currentcolor calc(100% - 1.5rem), transparent);  /* only its opacity counts */
     }
-    .lnl-tabs, .lnl-views { padding-right: 1.5rem; }
+    .lnl-tabs, .lnl-views, .fin-subnav, .lnl-scroll-tabs { padding-right: 1.5rem; }
 }
 .lnl-area-actions { flex: 0 0 auto; display: flex; gap: .4rem; }
 
@@ -676,6 +694,8 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     padding: 0;
     border-top: 1px solid var(--bs-border-color);
 }
+/* Straight under the page header, whose own line is the list's top: two lines a few pixels apart read as a mistake. */
+.lnl-page-head + .lnl-rows { border-top: 0; }
 .lnl-row {
     display: flex;
     align-items: center;
@@ -905,6 +925,13 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-empty-state:not(td) { padding: 2rem 1rem; border: 1px dashed var(--bs-border-color); border-radius: var(--bs-border-radius); }
 .card .lnl-empty-state:not(td) { margin-bottom: 0; padding: 24px 20px; border: 0; }
 .lnl-empty-state > .bi { display: block; margin-bottom: 8px; font-size: 1.7143rem; opacity: .5; }
+/* In a table that scrolls sideways on a phone, the empty line stays as wide as the screen and at its left, so it can be
+   read without scrolling, rather than centred across columns that are off the side. */
+@media screen and (max-width: 767.98px) {
+    :is(.table-responsive, .lnl-table-wrap) td[colspan] > .lnl-empty-state {
+        position: sticky; left: 0; max-width: calc(100vw - 2.5rem);
+    }
+}
 /* ---- Pager: the same under every long list (site_tmpl/partials/_pager.html) ------
    Pages on the left, "Go to page __ of N" on the right, so the far end of a long
    list is one step away, not a hundred. */
@@ -1614,7 +1641,7 @@ span.flatpickr-weekday {
 .lnl-scopes { margin-bottom: .75rem; overflow-x: auto; scrollbar-width: thin; }
 .lnl-scopes .lnl-views { flex-wrap: nowrap; white-space: nowrap; }
 .lnl-scope-n { margin-left: .25rem; font-variant-numeric: tabular-nums; font-weight: 600; opacity: .8; }
-.lnl-scope-n.is-zero { font-weight: 400; opacity: .55; }
+.lnl-scope-n.is-zero { font-weight: 400; opacity: .75; }  /* fainter than a count, still 4.5:1 */
 .lnl-goto {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
@@ -1738,6 +1765,7 @@ span.flatpickr-weekday {
     .lnl-stack-table > tbody > tr > td[data-col="actions"] {
         display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; white-space: normal;
     }
+    .lnl-stack-table > tbody > tr > td[data-col="actions"]:not(:has(*)) { display: none; }  /* a row with nothing to do */
     /* A row's tick box sits at the card's top right, beside its title. */
     .lnl-stack-table > tbody > tr { position: relative; }
     .lnl-stack-table > tbody > tr > td[data-col="tick"] {
@@ -2066,6 +2094,31 @@ div > .lnl-more:last-child { margin-bottom: 1rem; }
 .lnl-lines .lnl-split-datetime > :is(.lnl-when-time, input[type="time"]) { width: 7.25rem; min-width: 0; }
 .lnl-lines .form-switch { min-height: 0; margin: 3px 0 0; }
 .lnl-lines .form-check-input { margin-top: 0; }
+/* A file already kept (line_cell): its name as a link, and the Remove tick, above the box for a new one. */
+.lnl-file-kept { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin-bottom: .25rem;
+    font-size: var(--lnl-fs-caption); }
+.lnl-file-kept a { overflow-wrap: anywhere; }
+.lnl-file-clear { display: inline-flex; align-items: center; gap: .35rem; color: var(--bs-secondary-color); }
+/* On a phone each line is a stack, every box under its column's name and the X at the top right, so nothing hides off
+   the side of the screen. The services page's new lines have their own stack (.lnl-new-services). */
+@media screen and (max-width: 767.98px) {
+    .lnl-lines:not(.lnl-new-services *) > thead { display: none; }
+    .lnl-lines:not(.lnl-new-services *),
+    .lnl-lines:not(.lnl-new-services *) > tbody,
+    .lnl-lines:not(.lnl-new-services *) > tbody > tr,
+    .lnl-lines:not(.lnl-new-services *) > tbody > tr > td { display: block; width: 100%; }
+    .lnl-lines:not(.lnl-new-services *) > tbody > tr { position: relative; padding: .5rem 2.5rem .75rem 0; border-bottom: 1px solid var(--bs-border-color); }
+    .lnl-lines:not(.lnl-new-services *) > tbody > tr.lnl-row-errors { padding-top: 0; }
+    .lnl-lines:not(.lnl-new-services *) > tbody > tr > td { padding: .2rem 0; border: 0; background: none; }
+    .lnl-lines:not(.lnl-new-services *) > tbody > tr > td[data-label]::before {
+        content: attr(data-label); display: block; margin-bottom: .15rem; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption);
+    }
+    .lnl-lines:not(.lnl-new-services *) > tbody > tr > td.lnl-row-remove { position: absolute; top: 1.6rem; right: 0; width: auto; }
+    /* The switch floats, so its box would have no height and the next column's name would run into it. */
+    .lnl-lines:not(.lnl-new-services *) .form-switch { display: flow-root; }
+    /* Out of a table row, a box is the usual height (4px padding, as everywhere else), easier to tap. */
+    .lnl-lines:not(.lnl-new-services *) :is(.form-control, .form-select) { padding-top: 4px; padding-bottom: 4px; }
+}
 /* Several boxes to tick, folded to one line that opens a menu of them, drawn like the Columns menu. */
 .lnl-choices { min-width: 9rem; }
 .lnl-choices > .form-select { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -280,7 +280,11 @@ class MultiBillingDelete(ReleaseISDMixin, BillingPageMixin, SetFormMsgMixin, Has
     template_name = "finance/bill_confirm_delete.html"
     msg = "Delete multi-bill"
     perms = 'events.bill_event'
-    back_label = "Back to the multi-bill"
+
+    @property
+    def back_label(self):
+        """ The multi-bill's name, as its own page is titled. """
+        return self.object.display_name
 
     def get_back_url(self):
         return reverse('finance:multibill-detail', args=(self.kwargs['pk'],))
@@ -382,7 +386,11 @@ class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, L
     template_name = "finance/bill_form.html"
     msg = "New billing email"
     perms = 'events.bill_event'
-    back_label = "Back to the multi-bill"
+
+    @property
+    def back_label(self):
+        """ The multi-bill's name, as its own page is titled. """
+        return self.multibilling.display_name
 
     def get_back_url(self):
         return reverse('finance:multibill-detail', args=(self.kwargs['multibilling'],))

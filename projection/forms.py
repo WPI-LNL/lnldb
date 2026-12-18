@@ -36,8 +36,9 @@ class ProjectionistUpdateForm(forms.ModelForm):
 
             # 'pit_level',
             'license_number',
-            HTML('<div class="float-end"><a id="resetdate" class="btn btn-outline-secondary">Reset date</a></div>'),
             Field('license_expiry', css_class="datepick"),
+            # Empties the expiry (form_crispy_projection.html); under the box, where it can't crowd it.
+            HTML('<button type="button" id="resetdate" class="btn btn-outline-secondary mb-3">Reset date</button>'),
         )
         super(ProjectionistUpdateForm, self).__init__(*args, **kwargs)
 
@@ -59,7 +60,7 @@ class ProjectionistForm(forms.ModelForm):
             'license_number',
             Field('license_expiry', css_class="datepick"),
             FormActions(
-                Submit('save', 'Save changes'),
+                Submit('save', 'Add projectionist'),
             )
         )
         super(ProjectionistForm, self).__init__(*args, **kwargs)
@@ -112,7 +113,7 @@ class BulkUpdateForm(forms.Form):
     users = AutoCompleteSelectMultipleField('Users', required=True, plugin_options={
         'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
     date = forms.DateField()
-    pit_level = forms.ModelChoiceField(queryset=PITLevel.objects.all(), empty_label=None)
+    pit_level = forms.ModelChoiceField(queryset=PITLevel.objects.all(), empty_label=None, label="PIT level")
 
     def create_updates(self):
         """Record the PIT for each person picked."""

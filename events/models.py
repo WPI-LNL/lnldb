@@ -2146,7 +2146,7 @@ class CrewSignup(models.Model):
         """Their times in a few words: "from 7:00 PM", "until 9:30 PM", "7:00 PM to 9:30 PM", or "" for the whole
         time."""
         def at(moment):
-            return time_format(timezone.localtime(moment), 'g:i A')
+            return time_format(timezone.localtime(moment), 'TIME_FORMAT')
         if self.arrives and self.leaves:
             return '%s to %s' % (at(self.arrives), at(self.leaves))
         if self.arrives:

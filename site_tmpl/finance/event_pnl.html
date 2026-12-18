@@ -67,7 +67,7 @@
             </form>
         </div>
         <div class="lnl-table-wrap">
-            <table class="table table-hover lnl-table">
+            <table class="table table-hover lnl-table lnl-stack-table">
                 <thead>
                     <tr>
                         <th>Event</th>
@@ -85,15 +85,15 @@
                     {% projection_rows rows as films %}
                     {% for row in rows %}
                         <tr class="{{ row|projection_class:films }}">
-                            <td>
+                            <td data-col="title">
                                 <a href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>{{ row|projection_word:films }}
                                 <div class="text-body-secondary">{{ row.event.datetime_start|date:"M j, Y" }}</div>
                             </td>
-                            <td>
+                            <td data-label="Client">
                                 {{ row.client|or_dash }}
                                 <div class="text-body-secondary">{{ row.client_type }}</div>
                             </td>
-                            <td class="lnl-num">
+                            <td class="lnl-num" data-label="Billed">
                                 {% if row.billed is not None %}
                                     {{ row.billed|money }}
                                     {% if row.billed_source == 'multibill' %}
@@ -107,7 +107,7 @@
                                     <span class="text-body-secondary">not billed</span>
                                 {% endif %}
                             </td>
-                            <td class="lnl-num">
+                            <td class="lnl-num" data-label="Received">
                                 {{ row.received|money }}
                                 {% if row.owed %}
                                     <div class="text-body-secondary" title="Billed and not yet received{% if row.days_owed is not None %}, {{ row.days_owed }} days since the bill went out{% endif %}">
@@ -117,7 +117,7 @@
                                     <div class="text-body-secondary" title="The date lnldb has the bill marked paid">paid {{ row.bill_paid_on|date:"M j" }}</div>
                                 {% endif %}
                             </td>
-                            <td class="lnl-num">
+                            <td class="lnl-num" data-label="Direct costs">
                                 {{ row.costs|negate|money }}
                                 {% if row.sga_funded %}
                                     <div class="text-body-secondary" title="Charged to a funding request or the SGA budget, so SGA pays for it and it does not count against the margin">{{ row.sga_funded|money }} paid by SGA</div>
@@ -126,20 +126,20 @@
                                     <div class="text-body-secondary" title="Encumbered for this event and not yet charged. Not counted in the cost or the margin.">+ {{ row.reserved|money }} encumbered</div>
                                 {% endif %}
                             </td>
-                            <td class="lnl-num {{ row.margin|money_class }}">
+                            <td class="lnl-num {{ row.margin|money_class }}" data-label="Margin">
                                 {{ row.margin|money }}
                                 {% if row.margin_percent is not None %}
                                     <div class="text-body-secondary">{{ row.margin_percent }}%</div>
                                 {% endif %}
                             </td>
-                            <td class="lnl-num">
+                            <td class="lnl-num" data-label="Rentals billed / cost">
                                 {% if row.rentals_billed or row.passthrough_cost %}
                                     {{ row.rentals_recovered|money }} / {{ row.passthrough_cost|negate|money }}
                                 {% else %}
                                     <span class="lnl-na" title="No gear was hired in for this event">—</span>
                                 {% endif %}
                             </td>
-                            <td>
+                            <td data-col="actions">
                                 {% for key, label in row.flags %}
                                     <span class="lnl-tag {% if key == 'loss' or key == 'rental_under_billed' %}lnl-tag-danger{% else %}lnl-tag-warn{% endif %}">{{ label }}</span>
                                 {% endfor %}
@@ -156,7 +156,7 @@
                                        title="Mark the bill paid on the day the last of its payment reached Workday">Mark paid…</a>
                                 {% endif %}
                             </td>
-                            <td>
+                            <td class="text-nowrap" data-col="actions">
                                 {% if row.entries %}
                                     <a href="{% url 'finance:ledger' %}?event={{ row.event.pk }}"
                                        class="btn btn-outline-secondary"

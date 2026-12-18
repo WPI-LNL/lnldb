@@ -6,28 +6,27 @@
 {% block page_sub %}Clients rate each event from 0 to 4, like a GPA.{% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-6">
-            <h2 class="lnl-section-title">Response rate</h2>
-            <p>Of the {{ num_eligible_events }} events in the past year, {{ num_events }} ({{ response_rate|floatformat }}%) have at least one survey response.</p>
-            {% if num_events %}
+    {# The averages come first and side by side, so all four read together on a computer and lead on a phone. #}
+    <h2 class="lnl-section-title">Response rate</h2>
+    <p>Of the {{ num_eligible_events }} events in the past year, {{ num_events }} ({{ response_rate|floatformat }}%) have at least one survey response.</p>
+    {% if num_events %}
+        <h2 class="lnl-section-title">Average scores <span class="text-body-secondary fw-normal">(out of 4)</span></h2>
+        <div class="lnl-stats">
+            {% for area in areas %}
+                <div class="lnl-stat"><div class="lnl-stat-label">{{ area.label }}</div><div class="lnl-stat-value {{ area.average|gpa_scale_class }}">{{ area.average|gpa_scale_clean }}</div></div>
+            {% endfor %}
+        </div>
+        <div class="row">
+            <div class="col-md-6">
                 {% for area in areas %}
                     <h2 class="lnl-section-title">{{ area.label }}</h2>
                     <div class="mb-4">{{ area.chart.as_html }}</div>
                 {% endfor %}
-            {% endif %}
-        </div>
-        {% if num_events %}
+            </div>
             <div class="col-md-6">
-                <h2 class="lnl-section-title">Average scores <span class="text-body-secondary fw-normal">(out of 4)</span></h2>
-                <div class="lnl-stats">
-                    {% for area in areas %}
-                        <div class="lnl-stat"><div class="lnl-stat-label">{{ area.label }}</div><div class="lnl-stat-value {{ area.average|gpa_scale_class }}">{{ area.average|gpa_scale_clean }}</div></div>
-                    {% endfor %}
-                </div>
                 <h2 class="lnl-section-title">Events in the past year</h2>
                 <div class="lnl-table-wrap">
-                <table class="table lnl-table">
+                <table class="table lnl-table lnl-stack-table">
                     <thead>
                         <tr>
                             <th scope="col">Event</th>
@@ -38,18 +37,18 @@
                     <tbody>
                         {% for event, composites in survey_composites %}
                             <tr>
-                                <td><a href="{% url 'events:detail' event.id %}#survey">{{ event.event_name }}</a></td>
-                                <td class="text-nowrap">{{ event.datetime_start|date:"M j, Y" }}</td>
-                                <td class="lnl-num">{{ composites.vp|gpa_scale_clean }}</td>
-                                <td class="lnl-num">{{ composites.crew|gpa_scale_clean }}</td>
-                                <td class="lnl-num">{{ composites.pricelist|gpa_scale_clean }}</td>
-                                <td class="lnl-num">{{ composites.overall|gpa_scale_clean }}</td>
+                                <td data-col="title"><a href="{% url 'events:detail' event.id %}#survey">{{ event.event_name }}</a></td>
+                                <td class="text-nowrap" data-label="Start">{{ event.datetime_start|date:"M j, Y" }}</td>
+                                <td class="lnl-num" data-label="VP">{{ composites.vp|gpa_scale_clean }}</td>
+                                <td class="lnl-num" data-label="Crew">{{ composites.crew|gpa_scale_clean }}</td>
+                                <td class="lnl-num" data-label="Price list">{{ composites.pricelist|gpa_scale_clean }}</td>
+                                <td class="lnl-num" data-label="LNL">{{ composites.overall|gpa_scale_clean }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>
                 </table>
                 </div>
             </div>
-        {% endif %}
-    </div>
+        </div>
+    {% endif %}
 {% endblock %}

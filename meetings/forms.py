@@ -91,7 +91,8 @@ class MeetingAdditionForm(FieldAccessForm):
                                          required=False)
     minutes = forms.CharField(widget=EasyMDEEditor(), required=False, label="Open minutes")
     agenda = forms.CharField(widget=EasyMDEEditor(), required=False)
-    minutes_private = forms.CharField(widget=EasyMDEEditor(), label="Closed minutes", required=False)
+    minutes_private = forms.CharField(widget=EasyMDEEditor(), label="Closed minutes", required=False,
+                                      help_text="Seen only by those allowed to read closed minutes.")
 
     class Meta:
         model = Meeting
@@ -291,6 +292,7 @@ class AnnounceCCSendForm(_SentNowOrLater):
     class Meta:
         model = CCNoticeSend
         fields = ('events', 'addtl_message', 'email_to')
+        labels = {'addtl_message': "Additional message"}  # the model's name is in Title Case
         widgets = {
             'addtl_message': EasyMDEEditor(),
             'events': forms.CheckboxSelectMultiple,

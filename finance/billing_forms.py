@@ -16,13 +16,12 @@ from collections import Counter
 from ajax_select.fields import AutoCompleteSelectField, AutoCompleteSelectMultipleField
 from crispy_forms.bootstrap import FormActions, PrependedText
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import HTML, Layout, Reset, Submit
+from crispy_forms.layout import HTML, Layout, Submit
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.formats import date_format
-from django.utils.safestring import mark_safe
 
 from events.models import BaseEvent, Event2019, Organization
 from events.states import State
@@ -38,8 +37,9 @@ class CustomOrganizationEmailModelMultipleChoiceField(forms.ModelMultipleChoiceF
         return '%s (%s)' % (org.name, org.exec_email)
 
 
-# crispy escapes an add-on's text, so markup has to say it is safe.
-CALENDAR_ADDON = mark_safe('<i class="bi bi-calendar" aria-hidden="true"></i>')
+class SecondarySubmit(Submit):
+    """A second way to save, drawn as the site's grey button: a group of buttons has one blue one."""
+    field_classes = 'btn btn-outline-secondary'
 
 
 class BillingForm(forms.ModelForm):
@@ -49,12 +49,11 @@ class BillingForm(forms.ModelForm):
         self.helper.form_action = ""
         self.event = event
         self.helper.layout = Layout(
-            PrependedText('date_billed', CALENDAR_ADDON, css_class="datepick"),
+            'date_billed',
             PrependedText('amount', '$'),
             FormActions(
                 Submit('save-and-return', 'Save and return'),
-                Submit('save-and-make-email', 'Save and make email'),
-                Reset('reset', 'Reset form', css_class='btn-outline-secondary'),
+                SecondarySubmit('save-and-make-email', 'Save and make email'),
             )
         )
         super(BillingForm, self).__init__(*args, **kwargs)
@@ -90,7 +89,6 @@ class BillingUpdateForm(forms.ModelForm):
             PrependedText('amount', '$'),
             FormActions(
                 Submit('save', 'Save changes'),
-                Reset('reset', 'Reset form', css_class='btn-outline-secondary'),
             )
         )
         super(BillingUpdateForm, self).__init__(*args, **kwargs)
@@ -724,7 +722,8 @@ class MultiBillingEmailForm(forms.ModelForm):
         super(MultiBillingEmailForm, self).__init__(*args, **kwargs)
         self.multibilling = multibilling
         orgs = client_recipients(multibilling.events.all(), payer=multibilling.org)
-        contacts = map(lambda event: event.contact.pk, multibilling.events.filter(contact__isnull=False))
+        # One person can be the contact for several of the events; they get the email once.
+        contacts = list(dict.fromkeys(event.contact_id for event in multibilling.events.filter(contact__isnull=False)))
         self.fields["email_to_orgs"].queryset = orgs
         self.fields["email_to_orgs"].initial = multibilling.org
         self.fields["email_to_users"].initial = contacts

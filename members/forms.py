@@ -41,7 +41,6 @@ class TrainerCheckMixin(forms.Form):
     def build_helper(self, submit='Save'):
         """The form's layout; Record anyway is added once it has been offered."""
         self.helper = FormHelper()
-        self.helper.help_text_inline = True
         self.submit_label = submit
         self.offer_override = self.is_bound and bool(self.data.get(self.add_prefix('record_anyway')))
         self.helper.layout = self._layout()

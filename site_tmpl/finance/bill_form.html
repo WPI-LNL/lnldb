@@ -15,6 +15,7 @@
             <div class="card">
                 <div class="card-body">
                     {% crispy form %}
+                    {% if cancel_url %}<a class="btn btn-outline-secondary lnl-form-cancel" href="{{ cancel_url }}">Cancel</a>{% endif %}
                 </div>
             </div>
         </div>

@@ -56,7 +56,7 @@
                                 {% if org.delinquent %}<span class="lnl-tag lnl-tag-danger" title="This client owes LNL money">Delinquent</span>{% endif %}
                             </td>
                             <td>{{ org.category|or_dash }}</td>
-                            <td>{% if org.exec_email %}<a href="mailto:{{ org.exec_email }}">{{ org.exec_email }}</a>{% endif %}</td>
+                            <td>{% if org.exec_email %}<a href="mailto:{{ org.exec_email }}">{{ org.exec_email }}</a>{% else %}{{ None|or_dash }}{% endif %}</td>
                             <td>{{ org.user_in_charge }}</td>
                         </tr>
                     {% endfor %}

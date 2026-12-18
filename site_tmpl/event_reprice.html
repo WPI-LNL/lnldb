@@ -17,6 +17,6 @@
         {% csrf_token %}
         {% crispy form %}
         <button type="submit" class="btn btn-primary">Reprice</button>
-        <a class="btn btn-outline-secondary" href="{% url 'events:detail' event.pk %}#billing">Go back</a>
+        <a class="btn btn-outline-secondary" href="{% url 'events:detail' event.pk %}#billing">Cancel</a>
     </form>
 {% endblock %}

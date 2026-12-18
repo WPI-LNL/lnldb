@@ -397,7 +397,8 @@
     padding-left: 12px;
 }
 .fin-bulk-bar .form-control, .fin-bulk-bar .form-select { display: inline-block; width: auto; }
-.fin-bulk-bar .btn-link { color: var(--lnl-border-strong); }
+/* The bar's own words colour, which reads on it in both modes (a border colour went dark-on-dark in dark mode). */
+.fin-bulk-bar .btn-link { color: var(--lnl-on-inverse); }
 
 /* The funding request and line pickers and their "other year" tick box, which
    routing.js shows only once a fund that draws on a request is chosen. The
@@ -878,8 +879,10 @@ input.hidden-file-input { display: none; }
 
 /* ---- Doughnut + legend ---------------------------------------------------- */
 .fin-chart-wrap { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
-/* The month chart keeps its desktop height from its canvas; a phone gives it room for twelve months of bars. */
-@media screen and (max-width: 575.98px) { .fin-cashflow-box { position: relative; height: 220px; } }
+/* The month chart's box sets its height: the legend and the axes take about 55px, so the bars need the rest. A phone
+   gives it more, for twelve months of narrow bars. */
+.fin-cashflow-box { position: relative; height: 180px; }
+@media screen and (max-width: 575.98px) { .fin-cashflow-box { height: 220px; } }
 .fin-chart-canvas { flex: 0 0 150px; max-width: 150px; }
 
 /* Chart tooltips live on <body>, not inside the canvas.

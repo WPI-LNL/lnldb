@@ -410,7 +410,11 @@
             form = prev;
         }
         if (!form) { return; }
-        var buttons = form.querySelectorAll('button[type=submit], input[type=submit]');
+        // Beside the last way to save: a red Delete or Remove, or one that posts elsewhere, stays after Cancel.
+        var buttons = Array.prototype.filter.call(form.querySelectorAll('button[type=submit], input[type=submit]'),
+            function (b) {
+                return !b.hasAttribute('formaction') && !b.matches('.text-danger, .btn-danger, .btn-outline-danger');
+            });
         var last = buttons[buttons.length - 1];
         if (last && last !== link.previousElementSibling) {
             last.insertAdjacentElement('afterend', link);
@@ -802,11 +806,25 @@
     /* ---- A row of tabs that scrolls sideways ----------------------------------
        On a narrow screen the shell's tab and view rows scroll (lnl-theme.css), and
        the open one may start out of sight. Scroll the row, not the page, to it. */
+    /* An email's preview (emails/preview.html, letter_edit.html) grows to the email's height each time it loads, so
+       the page scrolls once rather than a box inside it. The preview is this site's own page, so it can be measured. */
+    function fitFrame(frame) {
+        function fit() {
+            try {
+                frame.style.height = frame.contentDocument.documentElement.scrollHeight + 2 + 'px';
+            } catch (e) { /* not ours to measure: it keeps its CSS height */ }
+        }
+        frame.addEventListener('load', fit);
+        if (frame.contentDocument && frame.contentDocument.readyState === 'complete') { fit(); }
+    }
+
     function showOpenTab(row) {
         var open = row.querySelector('.active');
         if (!open || row.scrollWidth <= row.clientWidth) { return; }
         var r = row.getBoundingClientRect(), o = open.getBoundingClientRect();
-        if (o.left < r.left || o.right > r.right) {
+        // On a touch screen the row's last 1.5rem fades out (lnl-theme.css), so a tab under the fade is half hidden.
+        var fade = 1.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+        if (o.left < r.left || o.right > r.right - fade) {
             row.scrollLeft += o.left - r.left - (r.width - o.width) / 2;
         }
     }
@@ -840,7 +858,9 @@
         document.querySelectorAll('[data-fill-dates]').forEach(fillDates);
         document.querySelectorAll('[data-shown-for]').forEach(shownFor);
         document.querySelectorAll('.lnl-form-nav').forEach(markSections);
-        document.querySelectorAll('.lnl-tabs-wrap, .lnl-views-wrap, .fin-subnav').forEach(showOpenTab);
+        document.querySelectorAll('.lnl-tabs-wrap, .lnl-views-wrap, .fin-subnav, .lnl-scopes, .lnl-scroll-tabs')
+            .forEach(showOpenTab);
+        document.querySelectorAll('.lnl-email-frame').forEach(fitFrame);
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             bootstrap.Tooltip.getOrCreateInstance(el);
         });

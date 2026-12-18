@@ -83,7 +83,6 @@ class CrewAssign(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
         self.helper.layout = Layout(
             Field('crew'),
             FormActions(
@@ -144,7 +143,9 @@ class IOrgForm(FieldAccessForm):
         ])
         self.helper.layout = Layout(
             *tabs,
-            FormActions(Submit('save', 'Save changes'), css_class='lnl-form-actions lnl-form-actions-sticky'),
+            # One form adds a client and edits one; its button says which.
+            FormActions(Submit('save', 'Save changes' if getattr(kwargs.get('instance'), 'pk', None) else 'Add client'),
+                        css_class='lnl-form-actions lnl-form-actions-sticky'),
         )
         super(IOrgForm, self).__init__(request_user, *args, **kwargs)
 
@@ -218,7 +219,6 @@ class IOrgVerificationForm(forms.ModelForm):
     """Records that someone checked a client's billing details on a date (``OrgBillingVerificationEvent``)."""
     def __init__(self, org, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
         self.org = org
         self.helper.layout = Layout(
             Field('date', css_class="datepick"),
@@ -588,7 +588,6 @@ class EventDenialForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
         self.helper.layout = Layout(
             Field('cancelled_reason', css_class="col-md-6"),
             FormActions(
@@ -1159,7 +1158,6 @@ class ExternalOrgUpdateForm(forms.ModelForm):
     """The client form a client's own people use: contact details, who is associated, and the fund and worktag."""
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
         self.helper.form_method = 'post'
         self.helper.form_action = ''
         self.helper.layout = Layout(
@@ -1198,7 +1196,6 @@ class OrgXFerForm(forms.ModelForm):
         self.user = user
         self.org = org
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
         self.helper.form_method = 'post'
         self.helper.form_action = ''
         self.helper.layout = Layout(
@@ -1237,12 +1234,10 @@ class SelfServiceOrgRequestForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
         self.helper.form_method = 'post'
         self.helper.form_action = ''
-        self.helper.help_text_inline = True
         self.helper.layout = Layout(
-            Field('client_name', help_text_inline=True),
+            'client_name',
             'email',
             'address',
             Field('phone', data_lnl_phone="true"),
@@ -1297,7 +1292,6 @@ class MKHoursForm(forms.ModelForm):
         from events.crew import categories_on
         self.event, self.typed_by = event, typed_by
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
         self.helper.form_method = "post"
         self.helper.form_action = ""
         self.helper.layout = Layout(
@@ -1378,7 +1372,6 @@ class EditHoursForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
         self.helper.form_method = "post"
         self.helper.form_action = ""
         self.helper.layout = Layout(
@@ -2085,7 +2078,6 @@ class OfficeHoursForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
         self.helper.form_method = "post"
         self.helper.form_action = ""
         self.helper.form_show_labels = False
@@ -2104,6 +2096,7 @@ class OfficeHoursForm(forms.ModelForm):
     class Meta:
         model = OfficeHour
         fields = ('day', 'location', 'hour_start', 'hour_end')
+        labels = {'hour_start': "Start time", 'hour_end': "End time"}  # the model's names are in Title Case
 
 
 class CrewCheckinForm(forms.Form):

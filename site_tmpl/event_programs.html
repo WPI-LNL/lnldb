@@ -5,13 +5,17 @@
 
 {% block page %}
     {% for title, items in sections %}
-        <h2 class="lnl-section-title">{{ title }} <span class="lnl-count">{{ items|length }}</span></h2>
-        <ul class="lnl-links">
-            {% for item, events in items %}
-                <li><a href="{{ item.get_absolute_url }}">{{ item }}</a> <span class="text-body-secondary">{{ events|length }} event{{ events|length|pluralize }}</span></li>
-            {% empty %}
-                <li class="text-body-secondary">None yet.</li>
-            {% endfor %}
-        </ul>
+        <section class="lnl-section">
+            <h2 class="lnl-section-title">{{ title }} <span class="lnl-count">{{ items|length }}</span></h2>
+            {% if items %}
+                <ul class="lnl-links">
+                    {% for item, events in items %}
+                        <li><a href="{{ item.get_absolute_url }}">{{ item }}</a> <span class="text-body-secondary">{{ events|length }} event{{ events|length|pluralize }}</span></li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="lnl-empty">None yet</p>
+            {% endif %}
+        </section>
     {% endfor %}
 {% endblock %}

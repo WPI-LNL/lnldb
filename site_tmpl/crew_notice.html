@@ -1,16 +1,14 @@
 {% extends 'base_admin.html' %}
 {% comment %}
-    Why a check-in step can't go on (events.views.crew._notice): the step's name as the title, the reason under it,
-    maybe a sentence more, and the way back.
+    Why a check-in step can't go on (events.views.crew._notice): the step's name as the title, the reason in the line
+    under it, maybe a sentence more, and the way back above the title, as on the steps themselves (crew_form.html).
 {% endcomment %}
 
 {% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ back_url }}">&larr; {{ back_label }}</a>{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
+{% block page_sub %}{{ why }}{% endblock %}
 
 {% block page %}
-    <div class="lnl-checkin-form">
-        <p class="lnl-empty mb-3">{{ why }}</p>
-        {% if body %}<p>{{ body }}</p>{% endif %}
-        <a class="btn btn-primary w-100" href="{{ back_url }}">{{ back_label }}</a>
-    </div>
+    {% if body %}<div class="lnl-checkin-form"><p>{{ body }}</p></div>{% endif %}
 {% endblock %}

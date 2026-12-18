@@ -22,9 +22,9 @@ def at(day, hour, minute=0):
 class TimerangeTests(SimpleTestCase):
 
     def test_times_of_one_day_and_an_end_on_the_next(self):
-        self.assertEqual(timerange(at(12, 10), at(12, 14)), '10:00 AM – 2:00 PM')
-        self.assertEqual(timerange(at(14, 21), at(15, 2)), '9:00 PM – Sat, Aug 15, 2026 · 2:00 AM')
-        self.assertEqual(timerange(at(12, 10), None), '10:00 AM')
+        self.assertEqual(timerange(at(12, 10), at(12, 14)), '10:00\u00a0AM – 2:00\u00a0PM')
+        self.assertEqual(timerange(at(14, 21), at(15, 2)), '9:00\u00a0PM – Sat, Aug 15, 2026 · 2:00\u00a0AM')
+        self.assertEqual(timerange(at(12, 10), None), '10:00\u00a0AM')
 
 
 class ScheduleTabTests(ViewTestCase):
@@ -95,4 +95,4 @@ class ScheduleTabTests(ViewTestCase):
         # Day by day for a phone and a printout.
         self.assertContains(page, '<div class="lnl-schedule-days lnl-schedule-days-narrow">')
         self.assertContains(page, '<h3 class="lnl-subsection-title">Wed, Aug 12, 2026</h3>', html=True)
-        self.assertContains(page, '<th>10:00 AM – 2:00 PM</th>', html=True)
+        self.assertContains(page, '<th>10:00\u00a0AM – 2:00\u00a0PM</th>', html=True)

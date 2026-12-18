@@ -1,8 +1,9 @@
 {% load static %}<!DOCTYPE html>
 {% comment %}
-    Shown when the site itself has failed. Django renders it with no context, so it uses no variables,
-    no context processors and no base template: only the local Bootstrap file. It takes the other error pages' look
-    (base_error.html: LNL's mark, the message centred, the status under it) from Bootstrap's own classes.
+    Shown when the site itself has failed. Django renders it with no context, so it uses no variables, no context
+    processors and no base template, only static files. It copies base_error.html's look (LNL's mark, the message
+    centred, the status under it) through the site's own stylesheets. With no script it can't read the reader's
+    colour mode, so it is always light.
 {% endcomment %}
 <html lang="en">
 <head>
@@ -10,20 +11,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Something went wrong | WPI Lens and Lights</title>
     <link rel="stylesheet" href="{% static 'vendor/bootstrap-5.3.9/css/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/lnl-theme.css' %}">
+    <link rel="stylesheet" href="{% static 'css/centered.css' %}">
     <link rel="shortcut icon" href="{% static 'ico/favicon.ico' %}">
+    <meta name="robots" content="noindex">
 </head>
-<body class="min-vh-100 d-flex align-items-center">
-    <main class="container py-5">
-        <div class="row justify-content-center">
-            <div class="col-sm-10 col-md-8 col-lg-6 col-xl-5 text-center">
-                <img class="mb-4" src="{% static 'img/lnl-mark.svg' %}" alt="Lens and Lights" width="72" height="72" draggable="false">
-                <h1 class="h3">I don't know what went wrong!</h1>
-                <p>Our web code has goofed. Rest assured, our Webmaster has been informed. In the meantime, some of your
-                    data may have gotten through, so please go back and check again. If the problem persists, please write to
-                    our Webmaster at <a href="mailto:lnl-w@wpi.edu">lnl-w@wpi.edu</a>.</p>
-                <a class="btn btn-primary" href="javascript:window.history.back();">Back</a>
-                <p class="small text-body-secondary mt-4 mb-0">500 &middot; Server Error</p>
-            </div>
+<body class="lnl-centered min-vh-100 bg-body">
+    <main class="lnl-centered-box">
+        <div class="lnl-centered-box-inner text-center">
+            <img class="lnl-centered-mark" src="{% static 'img/lnl-mark.svg' %}" alt="Lens and Lights" draggable="false">
+            <h1 class="h3">I don't know what went wrong!</h1>
+            <p>Our web code has goofed. Rest assured, our Webmaster has been informed. In the meantime, some of your
+                data may have gotten through, so please go back and check again. If the problem persists, please write to
+                our <a href="mailto:lnl-w@wpi.edu">Webmaster</a>.</p>
+            <a class="btn btn-primary" href="javascript:window.history.back();">Back</a>
+            <p class="small text-body-secondary mt-4 mb-0">500 &middot; Server Error</p>
         </div>
     </main>
 </body>

@@ -244,7 +244,7 @@ def _days(meetings):
 
 
 def _clash_message(kind, clashes):
-    when = date_format(timezone.localtime(clashes[0].datetime), 'g:i A')
+    when = date_format(timezone.localtime(clashes[0].datetime), 'TIME_FORMAT')
     if len(clashes) == 1:
         return ("There's already a %s meeting at %s on %s, so it may have been added already. Leave that date "
                 "out, or tick Add anyway." % (kind, when, _days(clashes)))
@@ -262,12 +262,19 @@ class DeleteMeeting(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteVie
     """ Delete a meeting """
     model = Meeting
     template_name = "form_delete_cbv.html"
-    msg = "Delete Meeting"
+    msg = "Delete this meeting?"
     perms = 'meetings.edit_mtg'
     pk_url_kwarg = "mtg_id"
 
     def get_success_url(self):
         return reverse("meetings:list")
+
+    def get_context_data(self, **kwargs):
+        from data.templatetags.lnldb_tags import day
+        context = super(DeleteMeeting, self).get_context_data(**kwargs)
+        # Named as its own page is ("General meeting, Sun, Dec 7, 2026"), not by Meeting.__str__'s ISO date.
+        context['label'] = "%s meeting, %s" % (self.object.meeting_type.name, day(self.object.datetime))
+        return context
 
     def form_valid(self, form):
         # DeleteView confirms through a form, so the cancellation goes out here, just

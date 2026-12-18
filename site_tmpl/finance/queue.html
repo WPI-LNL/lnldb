@@ -1,7 +1,6 @@
 {# Page 3; ingestion queue: upload, reconcile one line, or reconcile a batch. #}
 {% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
-{% load permissionif %}
 {% load static %}
 
 {% block page_title %}Queue{% endblock %}
@@ -20,11 +19,7 @@
             <span class="bi bi-arrow-clockwise"></span> Re-run suggestions
         </a>
     {% endif %}
-    {% permission request.user has 'finance.edit_subledger' %}
-        <a href="{% url 'finance:encumbrance-new' %}" class="btn btn-outline-secondary">
-            <span class="bi bi-plus-lg"></span> Add encumbrance
-        </a>
-    {% endpermission %}
+    {# Add encumbrance is in the tab row's actions, on every finance page. #}
     {% if can_import %}
         <button type="button" class="btn {% if import_open %}btn-primary{% else %}btn-outline-secondary{% endif %}" id="fin-import-toggle"
                 aria-expanded="{% if import_open %}true{% else %}false{% endif %}" aria-controls="fin-import-panel">

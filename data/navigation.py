@@ -203,7 +203,7 @@ AREAS = [
         Tab('Open positions', 'events:open-positions', 'events.view_events', paths=('/db/events/open-positions/',)),
         Tab('Programs', 'events:programs', 'events.view_events',
             paths=('/db/events/programs/', '/db/events/groups/'), actions=[
-                Link('New program', 'events:program-new', 'events.edit_event_groups', icon='plus-lg'),
+                Link('New program', 'events:program-new', 'events.edit_event_groups', icon='folder-plus'),
                 Link('New group', 'events:group-new', 'events.edit_event_groups', icon='plus-lg'),
             ]),
         Tab('Clients', 'orgs:list', 'events.view_org', paths=('/db/clients/',), actions=[
@@ -251,7 +251,8 @@ AREAS = [
                             'accounts:secretary-make-meetings')),
             ]),
         # Every email with invented data, for any officer or admin (emails.views.preview_list).
-        Tab('Emails', 'emails:preview-list', is_officer_or_superuser, names=('emails:preview*',)),
+        Tab('Emails', 'emails:preview-list', is_officer_or_superuser,
+            names=('emails:preview*', 'emails:letter-*')),
     ]),
     Area('meetings', 'Meetings', paths=('/db/meetings/',), tabs=[
         Tab('Meetings', 'meetings:list', 'meetings.list_mtgs', names=('meetings:*',)),
@@ -272,7 +273,7 @@ AREAS = [
             Link('Past', 'projection:films', 'events.view_events', query={'when': 'past'}),
             Link('Showings', 'projection:film-showings', 'projection.view_filmshowing'),
         ], actions=[
-            Link('Bulk add films', 'projection:add-films', 'projection.add_bulk_events', icon='plus-lg'),
+            Link('Bulk add films', 'projection:add-films', 'projection.add_bulk_events', icon='collection-play'),
             Link('New film showing', 'projection:film-showing-new', 'projection.add_filmshowing', icon='plus-lg')]),
         Tab('Projectionists', views=[
             Link('By PIT', 'projection:grid', 'projection.view_pits', group='list'),

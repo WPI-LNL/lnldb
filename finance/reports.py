@@ -111,15 +111,17 @@ class Row(object):
     figure that does not apply to the row, drawn as a grey dash rather than a
     zero; a figure not known yet is :data:`UNKNOWN`. ``url`` links one cell (the first, or the column
     ``link`` names) and ``note`` is a muted line beneath it; neither reaches
-    the CSV, which carries figures only.
+    the CSV, which carries figures only. ``event_id`` names the event a row is
+    about, so a film's row gets the site's purple bar (``projection_marks``).
     """
 
-    def __init__(self, cells, url=None, note='', tone='', link=None):
+    def __init__(self, cells, url=None, note='', tone='', link=None, event_id=None):
         self.cells = cells
         self.url = url
         self.note = note
         self.tone = tone
         self.link = link
+        self.event_id = event_id
 
     def values(self, columns):
         """ The row's cells in column order. """
@@ -689,7 +691,7 @@ def fund_balances(fiscal_year, today=None):
         Column('billed', 'Billed, not paid', Column.MONEY,
                title="What events billed and not yet paid for still owe. Not cash yet: it "
                      "lands in this fund when each is paid"),
-        Column('status', 'What it means'),
+        Column('status', 'What it means', wraps=True),
     ]
 
     sections, stats, notes, warnings = [], [], [], []
@@ -919,7 +921,7 @@ def event_report(period, is_projection=None, today=None):
             })
             table.append(Row(cells, url=reverse('events:detail', args=[event.pk]),
                              note='share of a multi-bill' if row['billed_source'] == 'multibill'
-                             else ''))
+                             else '', event_id=event.pk))
         totals = event_pnl_totals(members)
         count = totals['events']
         total = {'event': 'Total, %s event%s' % (count, '' if count == 1 else 's'),
@@ -1048,7 +1050,7 @@ def owed_to_lnl(is_projection=None, today=None):
             'age': known(age_band(row['days_owed'])),
             'stage': STAGES[stage] if stage else ('Closed' if event.closed else ''),
         }, url=reverse('events:detail', args=[event.pk]), link='what',
-            note=row['client_type']))
+            note=row['client_type'], event_id=event.pk))
 
     def total(rows, label):
         return Row({'who': label, 'owed': sum((r.cells['owed'] for r in rows), ZERO)})

@@ -35,13 +35,13 @@
                             <td data-label="Events" class="lnl-clamp-phone">
                                 {% for event in bill.events.all %}{{ event.event_name }}{% if not forloop.last %}, {% endif %}{% endfor %}
                             </td>
-                            <td data-label="Billed">{{ bill.date_billed|date:"M j, Y" }}</td>
+                            <td data-label="Billed" class="text-nowrap">{{ bill.date_billed|date:"M j, Y" }}</td>
                             <td data-label="Total" class="lnl-num">{{ bill.amount|money }}</td>
-                            <td data-label="Last sent">
+                            <td data-label="Last sent" class="text-nowrap">
                                 {% if bill.last_sent %}{{ bill.last_sent|date:"M j, Y" }}{% if bill.sent_by_hand %} <small class="text-body-secondary">not by email</small>{% endif %}
                                 {% else %}<span class="text-warning">Never</span>{% endif %}
                             </td>
-                            <td data-label="Paid">
+                            <td data-label="Paid" class="text-nowrap">
                                 {% if bill.date_paid %}{{ bill.date_paid|date:"M j, Y" }}
                                 {% else %}<span class="text-body-secondary">Unpaid</span>{% endif %}
                             </td>

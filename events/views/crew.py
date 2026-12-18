@@ -29,12 +29,12 @@ KEEP_TIMES = timedelta(minutes=30)
 EPOCH = '1970-01-01T00:00:00+00:00'
 
 
-def _notice(request, title, why, body=''):
-    """A page saying why a check-in step can't go on, with a way back to the check-in menu. ``title`` names the step,
-    as its own page would; ``why`` is the short line under it."""
+def _notice(request, title, why, body='', back_url=None, back_label='Check in or out'):
+    """A page saying why a check-in step can't go on, with a way back: to the check-in menu unless ``back_url`` says
+    otherwise. ``title`` names the step, as its own page would; ``why`` is the short line under it."""
     return render(request, 'crew_notice.html', {'msg': title, 'why': why, 'body': body,
-                                                'back_url': reverse('events:crew-tracker'),
-                                                'back_label': 'Back to check in or out'})
+                                                'back_url': back_url or reverse('events:crew-tracker'),
+                                                'back_label': back_label})
 
 
 def _step(request, form, title, back_url=None, back_label='Check in or out', sub=''):
@@ -229,14 +229,16 @@ def share_hours(request, id):
     event = get_object_or_404(BaseEvent, pk=id)
     now = crew.split_of(request.user, event)
     if not now:
-        return _notice(request, "Your hours", "You have no hours on this event")
+        return _notice(request, "Your hours", "You have no hours on this event", back_url=reverse('my:events') + '#worked',
+                       back_label="My events")
     form = CheckoutHoursForm(request.POST or None, categories=crew.categories_to_share(request.user, event),
                              total_hrs=sum(now.values()), split=now)
     if request.method == 'POST' and form.is_valid():
         try:
             crew.share_out(event, request.user, form.split())
         except Refused as refusal:  # a crew chief changed them while this page was open
-            return _notice(request, "Your hours", str(refusal))
+            return _notice(request, "Your hours", str(refusal), back_url=reverse('my:events') + '#worked',
+                           back_label="My events")
         messages.success(request, "Thanks, that's changed.")
         return HttpResponseRedirect(reverse('my:events') + '#worked')
     return _step(request, form, "Your hours", reverse('my:events') + '#worked', "My events", sub=event)

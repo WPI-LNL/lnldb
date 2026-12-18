@@ -1,7 +1,7 @@
 """Forms for people: login, the profile form, adding an account, Preferences and officer photos."""
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import HTML, Div, Field, Fieldset, Layout, Row, Submit
+from crispy_forms.layout import HTML, Div, Field, Layout, Row, Submit
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.conf import settings
@@ -184,7 +184,7 @@ class UserAddForm(UserCreationForm):
                 Div('password2', css_class='col-md-6')),
 
             FormActions(
-                Submit('save', 'Save changes'),
+                Submit('save', 'Add user'),
             )
         )
         super(UserAddForm, self).__init__(*args, **kwargs)
@@ -297,7 +297,7 @@ class OfficerPhotoForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.layout = Layout(
-            Fieldset('Officer photo for {{ officer.get_full_name }}', 'img'),
+            'img',
             FormActions(
                 Submit('save', 'Save changes'),
                 HTML('<input type="submit" name="save" value="Remove" class="btn btn-link text-danger">'))

@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load crispy_forms_tags %}
+{% load crispy_forms_tags lnldb_tags %}
 
 {% block extras %}
 <script type="text/javascript">
@@ -18,10 +18,12 @@
 {% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% if back_url %}<a class="lnl-page-back" href="{{ back_url }}">&larr; {{ back_label }}</a>{% endif %}{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
+{% block page_sub %}{{ extra_text }}{% endblock %}
 
+{# Laid out as form_crispy.html is, so these forms look like every other form: no panel, and Cancel beside Save. #}
 {% block page %}
-    <div class="card card-body bg-body-tertiary p-4">
-{% if extra_text %}<p class="text-body-secondary mb-4">{{ extra_text }}</p>{% endif %}
-{% crispy formset %}
-</div>
+    <div class="lnl-form-page">
+        {% crispy formset %}
+        {% form_back formset as back %}{% if back %}<a class="btn btn-outline-secondary lnl-form-cancel" href="{{ back }}">Cancel</a>{% endif %}
+    </div>
 {% endblock %}

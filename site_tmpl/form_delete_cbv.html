@@ -1,15 +1,24 @@
 {% extends 'base_admin.html' %}
+{% comment %}
+    A DeleteView's page: the question as the title (the view's msg), what goes, and the two buttons, laid out as the
+    other delete pages are (training_session_delete.html). Cancel and the back link go to the record when it has a page.
+    The record is named by the view's ``label``, else its own name.
+{% endcomment %}
 
-{% block title %}{{msg}} | Lens and Lights at WPI{% endblock %}
+{% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% if object.get_absolute_url %}<a class="lnl-page-back" href="{{ object.get_absolute_url }}">&larr; {% firstof label object %}</a>{% endif %}{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
 
 {% block page %}
-<p>Delete <strong>{{ object }}</strong>? This cannot be undone.</p>
-<form action="" method="post">{% csrf_token %}
-<button class="btn btn-danger" type="submit">Delete</button> <button class="btn btn-outline-secondary" type="button" onclick="window.history.go(-1);">Keep it</button>
-</form>
-{% endblock %}
-
-{% block finalsay %}
-
+<div class="lnl-form-page">
+    <p><strong>{% firstof label object %}</strong> will be deleted. This cannot be undone.</p>
+    <form action="" method="post">{% csrf_token %}
+        <button class="btn btn-danger" type="submit">Delete</button>
+        {% if object.get_absolute_url %}
+            <a class="btn btn-outline-secondary" href="{{ object.get_absolute_url }}">Cancel</a>
+        {% else %}
+            <button class="btn btn-outline-secondary" type="button" onclick="window.history.go(-1);">Cancel</button>
+        {% endif %}
+    </form>
+</div>
 {% endblock %}

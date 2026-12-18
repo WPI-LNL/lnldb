@@ -18,7 +18,7 @@
                         <div class="lnl-row-when"><span class="lnl-day">{{ m.datetime|date:"D" }}</span><span class="lnl-date">{{ m.datetime|date:"M j" }}</span></div>
                         <div class="lnl-row-main">
                             <a class="lnl-row-title" href="{% url "meetings:detail" m.id %}">{{ m.meeting_type }}</a>
-                            <div class="lnl-row-meta">{{ m.datetime|date:"g:i A" }}{% if m.location %} · {{ m.location }}{% endif %}</div>
+                            <div class="lnl-row-meta">{{ m.datetime|date:"TIME_FORMAT" }}{% if m.location %} · {{ m.location }}{% endif %}</div>
                         </div>
                     </li>
                 {% endfor %}

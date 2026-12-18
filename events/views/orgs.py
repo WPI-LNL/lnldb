@@ -268,7 +268,7 @@ class OrgVerificationCreate(SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, C
     model = OrgBillingVerificationEvent
     form_class = IOrgVerificationForm
     template_name = "form_crispy.html"
-    msg = "Mark Client billing as valid"
+    msg = "Mark client billing as valid"
     perms = ('events.create_verifications',)
 
     def get_form_kwargs(self):
@@ -276,6 +276,12 @@ class OrgVerificationCreate(SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, C
         org = get_object_or_404(Organization, pk=self.kwargs['org_id'])
         kwargs['org'] = org
         return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        org = get_object_or_404(Organization, pk=self.kwargs['org_id'])
+        context.update(back_url=reverse("orgs:detail", args=(org.pk,)), back_label=org.name)
+        return context
 
     def form_valid(self, form):
         messages.success(self.request, "Client billing marked as valid.", extra_tags='success')
