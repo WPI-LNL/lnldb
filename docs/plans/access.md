@@ -1,0 +1,122 @@
+# Access: card access, temp IDs and keys
+
+Status: **plan only**, written 2026-12-18 from the maintainer's draft. Phase 1 is next.
+
+## Goal
+
+The club's card access policy (the constitution's card access chapter) has three access levels in WPI's card access
+system: Current Executive Board, Event Card (Loaner) and Office Group. Today one officer keeps who has which in a
+spreadsheet by hand, and fills in the Student Activities Office's bulk request form to change it. Key rings in the
+lockbox are signed out on paper.
+
+The site should:
+
+- keep who is on each access level, why, and until when, and the card readers each level opens
+- write the SAO's bulk request form for the changes waiting to go in, and track them until they are done
+- take temp ID requests from crew chiefs, have exec approve them and the advisor put them in, and remind a chief who
+  will need one
+- keep the physical temp cards, which are still used now and then
+- sign key rings out of the lockbox and back, with the box audited each time and the ring's officer told
+
+## Decisions
+
+| # | Decision | Date |
+|---|---|---|
+| A1 | **Nothing real is seeded.** Levels, readers, reasons, rings, keys and cards are entered in the admin (readers also by uploading the card access report). No migration or fixture holds them; the development data gets invented ones. | 2026-12-18 |
+| A2 | **A new app, `access`,** with a tab under Members and a page for each part: Card access, Temp IDs, Keys. | 2026-12-18 |
+| A3 | **The control card level is not tracked.** The report lists a fourth level (configuration and special cards); it is left out. | 2026-12-18 |
+| A4 | **End dates.** A student's access ends May 31 of their graduation year (their class year), which is also what "no expiration" in the policy means for students, since the SAO requires an end date for them. The advisor's is blank and never ends. Alumni lose their badge at graduation, so they hold no access. Each **reason** (Current Exec, Interim, Facilities Liaison, Advisor, Former Exec, Passed Practical Projectionist, Repeater Manager, Appointed Position, entered in the admin) says how its end date is suggested: graduation, a fixed day the next year (for Current Exec, the last day of February), none, or typed in. The suggestion can always be changed. | 2026-12-18 |
+| A5 | **The site doesn't know election dates.** Interim and special elections make any rule wrong, so it only suggests an end date and lists access ending soon. | 2026-12-18 |
+| A6 | **Who is told about temp ID requests is set by position**, not by person: an admin settings row lists the positions told of new requests (the President, sometimes the Vice President too) and the positions told of approved ones to put in (the Advisor). Positions move with elections, and an interim officer's position (made in the admin as today, *stands in for* the regular one) is told in its place (`Officer.acting`), with nothing to change in the settings. Anyone on exec may approve, and any officer may mark one done, so no new group is needed; the advisor is in the Officer group with the title Advisor. | 2026-12-18 |
+| A7 | **Temp ID dates are suggested wide and never limited**: from a week before the first occurrence of the events it is for (for setup, and the advisor puts requests in twice a week) to two days after the last, which the chief can change. A person reviews every request, so there is no limit, and extending one again and again is fine. A request can cover several events. | 2026-12-18 |
+| A8 | **New or extension is the site's call**: a request for someone whose temp ID is already active, or already asked for, and ends before the new end date is an extension of it; anything else is new. | 2026-12-18 |
+| A9 | **A physical card is a choice on the request**, for alumni without a working badge or access that didn't go through in time. Once approved, the approver hands a card over from where they are stored and records which. | 2026-12-18 |
+| A10 | **Keys are rows on a ring**: key code, key issue number and what it opens. A sealed ring's seal serial number is on the ring, not the keys, and checking a sealed ring in ticks that the seal is there. | 2026-12-18 |
+| A13 | **A ring missing from the box is told to exec**, not only to its officer. | 2026-12-18 |
+| A14 | **Any Active member or alumnus may ask for a temp ID; only crew chiefs are reminded to.** An alumnus has no working badge, so theirs is always a physical card. | 2026-12-18 |
+| A15 | **Current Executive Board and Office Group are added together**: adding someone to Current Executive Board adds Office Group in the same step, each with its own end date (the last day of February next year, and graduation). | 2026-12-18 |
+| A16 | **Reminders for things not brought back are set, not written in code.** Each ring has *remind after N days* (blank for never), set by its officer, since each has their own preference: the holder is reminded after that many days out, and again every that many days until it's back. A ring out with its own officer is never reminded about, since officers often carry their own ring, and they aren't told when they take it themselves. Physical cards share one setting in the settings row: days after the request's end date. | 2026-12-18 |
+| A11 | **The lockbox has no approval step.** Any Active member can take a ring; they ask exec first, often in person, so the site tells the ring's officer instead of asking them. Each check out, check in and hand-off ticks the rings in the box. Everything goes in a log that can't be edited. | 2026-12-18 |
+| A12 | **Dillan's spreadsheet is typed back in by hand**, not imported. | 2026-12-18 |
+
+## How it works
+
+### Card access
+
+- **Level** (`AccessLevel`): its name as WPI's system shows it, and the readers it opens.
+- **Reader** (`Reader`): its code, building and schedule, and its levels. Filled in by uploading the card access report
+  (one row per reader and level) or in the admin.
+- **Reason** (`AccessReason`): why someone holds a level, and how its end date is suggested (A4).
+- **Access** (`Access`): one person, one level, a reason, an end date (blank only where the reason allows) and a status:
+  - *to request*, *requested*, *active*
+  - *to remove*, *removal requested*, *removed*
+  - *ended*, when the end date passes
+
+  Someone can hold a level for two reasons (a former exec member who is also a Passed Practical Projectionist); that is
+  one row with both reasons, ending at the later date. Every change is kept in its history (django-reversion).
+- The page lists everyone by level and status, filters by reason, and shows what ends in the next two months. The WPI
+  ID shows only to those who may manage access.
+
+### The bulk request
+
+The page lists every row *to request* or *to remove*. Tick the ones to send and it writes the SAO's spreadsheet: WPI ID,
+first and last name, end date, the level, nothing in the building, floor, room, reader or time period columns, and for a
+removal "Please remove this access level" in red in Notes. The ticked rows become *requested* or *removal requested*,
+and the file is kept with who made it and when (private storage, since it has WPI IDs). When the SAO says it's done,
+*Mark done* makes them *active* or *removed*; a row they refused goes back to *to request* with a note.
+
+### Temp IDs
+
+1. An Active member or alumnus (usually a crew chief), or an officer for them, asks: dates (suggested from the events' occurrences, A7), the events, why, and *I need a physical card*.
+2. The positions in the settings (A6) are told. Someone on exec approves or declines, with a reason the chief sees.
+3. **Virtual:** the Advisor's position is told, and the Temp IDs page lists approved requests waiting, each marked
+   *new* or *extend to <date>* (A8). Whoever puts it in marks it done, which makes or extends the person's Event Card
+   access row.
+4. **Physical:** the approver hands over a card and records which (below).
+
+### Reminders
+
+When someone is made crew chief of an event, the site checks whether they hold Current Executive Board through the
+event, or a temp ID (active, waiting or asked for) covering it. If not, they are told to request one, with the dates
+filled in, and whether it would be new or an extension. If they hold Office Group, the message says so, since some
+events only need the office.
+
+The Temp IDs page lists the chiefs of coming events with no cover, whether each has Office Group, and *Request for
+them*, which fills in the form for an officer.
+
+### Physical temp cards
+
+**Card** (`TempCard`): a label and its state, *stored*, *out* (to whom, since when, for which request) or *lost*. Marking
+one lost says to email campus card access to deactivate it, and marking it found again to ask for it back. Each change is
+logged.
+
+### Keys
+
+- **Ring** (`KeyRing`): a label, the officer position it belongs to, whether it is sealed and its seal's serial number, and its keys (`Key`: key code,
+  issue number, what it opens).
+- **Box log** (`BoxEvent`): check out, check in, or hand off one ring, who, to whom and when, with the rings ticked as
+  in the box at that moment, and for a sealed ring checked in, that its seal is there. A ring that should be in the box and wasn't ticked is flagged on the page, and exec is told (`events.tell.tell_exec`).
+- The holder of the ring's position is told when it is checked out or handed off, by email or Slack as they prefer
+  (`events.tell`).
+- The page shows each ring, where it is now (in the box, or with whom), and its keys; the log is filtered by ring and
+  person.
+
+## Phases
+
+1. **Card access.** The app and its tab, levels, readers and the report upload, reasons, access rows with their
+   statuses, end date suggestions, the list and *ending soon*, permissions, history, reference and help docs.
+2. **The bulk request.** The file in the SAO's format, kept files, *Mark done* and refusals.
+3. **Temp IDs.** Request, approve, the settings row and who is told, the advisor's queue, new or extension, done makes
+   the access row.
+4. **Reminders.** The check when a chief is assigned, and the list of chiefs with no cover.
+5. **Physical temp cards**, with the reminder for cards not returned in the scheduled jobs.
+6. **Keys and the lockbox**, with each ring's reminder in the scheduled jobs.
+
+## Open
+
+Nothing.
+
+## Progress
+
+- 2026-12-18: plan written from the maintainer's draft, the card access policy, the SAO's bulk request form, the card
+  access report and the current spreadsheet (looked at, not kept; none of it is in the repository). Phase 1 is next.
