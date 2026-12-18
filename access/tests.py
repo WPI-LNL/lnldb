@@ -323,6 +323,13 @@ class BulkRequestTests(ViewTestCase):
         self.assertEqual(sheet.cell(row=sam_row, column=4).value.date(), datetime.date.today())  # ends the day it's made
         self.assertEqual(sheet.cell(row=sam_row, column=14).font.color.rgb, 'FFFF0000')
 
+    def test_a_name_is_written_as_text_never_a_formula(self):
+        self.pat.first_name = '=1+1'
+        self.pat.save()
+        self.send(self.add)
+        sheet = openpyxl.load_workbook(io.BytesIO(AccessRequest.objects.get().file.read())).active
+        self.assertEqual((sheet['B3'].value, sheet['B3'].data_type), ('=1+1', 's'))
+
     def test_only_ticked_rows_with_a_wpi_id_still_waiting_go(self):
         nobody = Access.objects.create(person=UserFactory.create(is_superuser=False), level=self.office,
                                        ends=TODAY)

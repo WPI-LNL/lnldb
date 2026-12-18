@@ -72,6 +72,9 @@ def spreadsheet(lines):
                      + (None,) * 7 + (REMOVE if line.removal else None,))
         # A number, as people type it, kept to 9 digits so a leading 0 shows; text would get Excel's warning mark.
         sheet.cell(row=sheet.max_row, column=1).number_format = '000000000'
+        # People type their own names, and openpyxl writes text starting with = as a formula: keep names as text.
+        for column in (2, 3, 6):
+            sheet.cell(row=sheet.max_row, column=column).data_type = 's'
         if line.ends:
             sheet.cell(row=sheet.max_row, column=4).number_format = 'mm-dd-yy'
         if line.removal:
