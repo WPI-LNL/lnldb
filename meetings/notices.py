@@ -1,10 +1,9 @@
-"""Meeting notices and crew lists: the events each offers, sending one now or at a time set ahead, and bringing a
-scheduled one's events up to date when it goes. The views and the jobs in ``meetings/jobs.py`` share them."""
+"""Meeting notices and crew lists: the events each offers, and sending one now or at a time set ahead. The views and
+the jobs in ``meetings/jobs.py`` share them. A scheduled notice goes with the events that were ticked."""
 import datetime
 from email.encoders import encode_base64
 from email.mime.base import MIMEBase
 
-from django.db.models import Q
 from django.utils import timezone
 
 from emails.generators import generate_notice_cc_email, generate_notice_email
@@ -41,15 +40,6 @@ def is_late(meeting, when):
     """Whether a notice going out at ``when`` misses the 24 hours the bylaws ask for, for a type of meeting that needs
     them (General and Exec)."""
     return meeting.meeting_type.notice_required and meeting.datetime - when < BYLAWS_NOTICE
-
-
-def bring_up_to_date(notice, days_after, saved):
-    """A scheduled notice's events as they should be when it goes: the picked ones still offered, and any confirmed
-    since it was last saved (``saved``), which the writer couldn't have picked."""
-    events = offered(notice.meeting, days_after)
-    notice.events.set(events.filter(
-        Q(pk__in=notice.events.values('pk')) |
-        Q(status_changes__to_state=State.CONFIRMED, status_changes__at__gt=saved)).distinct())
 
 
 def send_notice(notice):

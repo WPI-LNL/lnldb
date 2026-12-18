@@ -5,16 +5,17 @@
 {% endcomment %}
 {% block title %}Emails | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Emails{% endblock %}
-{% block page_sub %}Every email the site sends, with invented names. Nothing is sent from here.{% endblock %}
+{% block page_sub %}Every email the site sends, with invented names. Nothing is sent from here. The ones with Edit are letters whose words you can change.{% endblock %}
 {% block page %}
 <div class="lnl-table-wrap">
     <table class="table lnl-table lnl-stack-table">
-        <thead><tr><th scope="col">Email</th><th scope="col">Subject</th></tr></thead>
+        <thead><tr><th scope="col">Email</th><th scope="col">Subject</th><th scope="col"><span class="visually-hidden">Edit</span></th></tr></thead>
         <tbody>
-        {% for key, label, template, subject, context in samples %}
+        {% for key, label, subject in samples %}
             <tr>
                 <td data-label="Email"><a href="{% url 'emails:preview' key %}">{{ label }}</a></td>
                 <td data-label="Subject">{{ subject }}</td>
+                <td>{% if key in editable %}<a class="btn btn-outline-secondary" href="{% url 'emails:letter-edit' key %}">Edit</a>{% endif %}</td>
             </tr>
         {% endfor %}
         </tbody>

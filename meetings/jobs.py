@@ -24,16 +24,15 @@ def _claim(model, notice):
 
 @every('send-meeting-notices', minutes=15)
 def send_meeting_notices():
-    """Meeting notices and crew lists scheduled for a time that has come are sent, their events brought up to date."""
+    """Meeting notices and crew lists scheduled for a time that has come are sent, with the events that were ticked."""
     now = timezone.now()
 
-    def send(model, days, saved, sender):
+    def send(model, sender):
         def one(notice):
             when = notice.send_at
             if not _claim(model, notice):
                 return False
             try:
-                notices.bring_up_to_date(notice, days, saved(notice))
                 return sender(notice)
             except Exception:
                 # Back on the list, so the next run tries again.
@@ -42,9 +41,9 @@ def send_meeting_notices():
         return one
 
     sent = each(MeetingAnnounce.objects.filter(send_at__lte=now),
-                send(MeetingAnnounce, notices.NOTICE_DAYS, lambda n: n.added, notices.send_notice))
+                send(MeetingAnnounce, notices.send_notice))
     sent += each(CCNoticeSend.objects.filter(send_at__lte=now),
-                 send(CCNoticeSend, notices.CREW_LIST_DAYS, lambda n: n.sent_at, notices.send_crew_list))
+                 send(CCNoticeSend, notices.send_crew_list))
     return '%d notice%s sent.' % (sent, '' if sent == 1 else 's') if sent else ''
 
 
@@ -61,7 +60,7 @@ def nudge_meeting_notices():
             return False
         try:
             local = timezone.localtime(meeting.datetime)
-            when = '%s at %s' % (date_format(local, 'l j F'), _clock(local))
+            when = '%s at %s' % (date_format(local, 'l, F j'), _clock(local))
             link = get_host() + reverse('meetings:email', args=[meeting.pk])
             DefaultLNLEmailGenerator(
                 subject='No notice yet for %s' % meeting.name, to_emails=[settings.EMAIL_TARGET_S],

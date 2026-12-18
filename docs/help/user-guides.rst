@@ -38,6 +38,7 @@ Accounts
     accounts/local-login
     accounts/member-roles
     accounts/add-pronouns
+    accounts/edit-emails
 
 Events
 ^^^^^^

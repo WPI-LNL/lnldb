@@ -45,8 +45,12 @@ class MeetingsModelTest(TestCase):
         self.assertEqual(guid, self.meeting.cal_guid())
 
     def test_get_default_email(self):
-        # Just returns the primary key of the default email which seems to always be 1...
-        self.assertEqual(1, get_default_email())
+        """The list ticked Default, or none; never a list made up by code."""
+        self.assertIsNone(get_default_email())
+        models.TargetEmailList.objects.create(name='Execs', email='execs@example.com')
+        news = models.TargetEmailList.objects.create(name='General Body', email='news@example.com', is_default=True)
+        self.assertEqual(get_default_email(), news.pk)
+        self.assertEqual(models.TargetEmailList.objects.count(), 2)
 
     def test_mtg_attachment_file_name(self):
         f = "someFileName.png"
@@ -686,20 +690,17 @@ class ScheduledNoticeTest(ViewTestCase):
         self.assertTrue(models.AnnounceSend.objects.get(announce=notice).sent_success)
         self.assertIsNone(models.MeetingAnnounce.objects.get().send_at)
 
-    def test_its_events_are_brought_up_to_date_when_it_goes(self):
-        from events.models import StatusChange
-        from events.states import State
+    def test_it_goes_with_the_events_that_were_ticked(self):
         from events.tests.generators import Event2019Factory
         self.post()
-        models.MeetingAnnounce.objects.update(added=timezone.now() - timezone.timedelta(hours=1),
-                                              send_at=timezone.now() - timezone.timedelta(minutes=1))
-        later = Event2019Factory.create(event_name="Late Addition", approved=True,
-                                        datetime_start=self.meeting.datetime + timezone.timedelta(days=2),
-                                        datetime_end=self.meeting.datetime + timezone.timedelta(days=2, hours=1))
-        StatusChange.objects.create(event=later, to_state=State.CONFIRMED)
-        type(self.kept).objects.filter(pk=self.kept.pk).update(state=State.CANCELLED)
+        models.MeetingAnnounce.objects.update(send_at=timezone.now() - timezone.timedelta(minutes=1))
+        Event2019Factory.create(event_name="Late Addition", approved=True,
+                                datetime_start=self.meeting.datetime + timezone.timedelta(days=2),
+                                datetime_end=self.meeting.datetime + timezone.timedelta(days=2, hours=1))
         self.run_jobs()
-        self.assertEqual(list(models.MeetingAnnounce.objects.get().events.all()), [later])
+        self.assertEqual(list(models.MeetingAnnounce.objects.get().events.all()), [self.kept])
+        self.assertIn('Spring Show', mail.outbox[0].body)
+        self.assertNotIn('Late Addition', mail.outbox[0].body)
 
     def test_a_crew_list_can_wait_too(self):
         self.client.post(reverse('meetings:cc-email', args=[self.meeting.pk]), {
@@ -760,3 +761,24 @@ class ScheduledNoticeTest(ViewTestCase):
         self.run_jobs()
         self.assertEqual(mail.outbox, [])
         self.assertFalse(models.Meeting.objects.get(pk=far.pk).notice_nudged)
+
+
+class NoticeFormDefaultsTest(ViewTestCase):
+    """A new notice starts on the default list, with the events from the meeting on ticked."""
+
+    def test_defaults(self):
+        from meetings.forms import AnnounceCCSendForm, AnnounceSendForm
+        meeting = models.Meeting.objects.create(datetime=timezone.now() + timezone.timedelta(days=1),
+                                                meeting_type=models.MeetingType.objects.create(name='GBM'))
+        news = models.TargetEmailList.objects.create(name='General Body', email='news@example.com', is_default=True)
+        before = Event2019Factory.create(event_name="Before", approved=True,
+                                         datetime_start=meeting.datetime - timezone.timedelta(days=2),
+                                         datetime_end=meeting.datetime - timezone.timedelta(days=2, hours=-1))
+        after = Event2019Factory.create(event_name="After", approved=True,
+                                        datetime_start=meeting.datetime + timezone.timedelta(days=2),
+                                        datetime_end=meeting.datetime + timezone.timedelta(days=2, hours=1))
+        for form_class in (AnnounceSendForm, AnnounceCCSendForm):
+            form = form_class(meeting)
+            self.assertEqual(form.fields['email_to'].initial, news.pk)
+            self.assertEqual(form.fields['events'].initial, [after.pk])
+            self.assertIn(before, form.fields['events'].queryset)

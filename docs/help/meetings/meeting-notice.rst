@@ -20,20 +20,21 @@ club. The Secretary usually does.
 .. image:: ../../_static/img/meetings/email-list.png
     :align: center
 
-4. Click `Send meeting email` and fill in the form.
+4. Click `Send meeting email` and fill in the form. The subject and message start from the club's usual words,
+   with this meeting's day, time and room filled in; change them as you like. The Secretary changes the usual words
+   under `People`, `Emails` (see :doc:`/help/accounts/edit-emails`).
 
    - **Subject:** such as `LNL General Body Meeting`.
    - **Message:** the email's body. Say when the meeting is and how to get there.
-   - **Email to:** the list to send it to.
-   - **Events:** Tick any events the notice should list, or none.
+   - **Email to:** the list to send it to. It starts on LNL General Body.
+   - **Events:** the events the notice lists. Those from the meeting on start ticked; untick any to leave out.
    - **Send at:** for `Schedule`, when it goes. It starts at 32 hours before the meeting.
 
 .. image:: ../../_static/img/meetings/email-form.png
     :align: center
 
 5. Click `Send now`, or `Schedule` to send it at that time. A scheduled notice shows on the `Emails` tab as
-   `Scheduled`, with `Edit` and `Cancel`, until it goes. Events confirmed after you schedule it are added when it goes,
-   and events cancelled meanwhile are left out.
+   `Scheduled`, with `Edit` and `Cancel`, until it goes. It lists the events you ticked; to change them, click `Edit`.
 
 .. note::
     The bylaws ask for a notice at least 24 hours before General and Exec meetings. If a meeting of either has no

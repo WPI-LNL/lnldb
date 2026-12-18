@@ -1,0 +1,172 @@
+"""Letters: the emails whose words officers edit on the site (``emails.Letter``), and what code keeps for each.
+
+Code decides when a letter is sent, what it knows and who may edit it, so each kind is listed here with its
+placeholders and the wording a new install starts from. The words are data. A body is Markdown with placeholders such as
+``{first_name}``, filled by ``fill`` and never by Django's template engine, so an officer can't break an email or reach
+data through it. A placeholder that fills a list puts one item on each line. Plan: ``docs/plans/emails.md`` (E6 to E8).
+"""
+import re
+from dataclasses import dataclass, field
+
+from django.utils import timezone
+from django.utils.formats import date_format
+from markdown_deux import markdown
+
+PLACEHOLDER = re.compile(r'\{(\w+)\}')
+
+
+@dataclass
+class Kind:
+    """One letter: its key, what it is, the permission that edits it, the placeholders it offers (name to what it
+    holds), those it should have, and the words a new install starts from."""
+    key: str
+    label: str
+    perm: str
+    placeholders: dict
+    expected: tuple = ()
+    subject: str = ''
+    body: str = ''
+    note: str = ''
+    sample: dict = field(default_factory=dict)
+
+
+WELCOME_BODY = """Hi {first_name},
+
+Thanks for coming to your first LNL event or meeting. Here's how to find your way around.
+
+**Slack**: join our Slack at https://lnl.wpi.edu/join-slack. It's where we announce events and chat.
+
+**Meetings**:
+{meetings}
+
+**Events calendar**: our calendar, with setup times and places, is at https://lnl.wpi.edu/list. Add it to Outlook with the Subscribe button at the top of the page.
+
+**Work announcements**: before each event, the person in charge of setup (the crew chief, or CC) sends an email or a Slack message in [#work-announcements](https://lnl.wpi.edu/work-announcements/) with the details. Come help at any event.
+
+**LNLDB**: our member website and database, https://lnl.wpi.edu/db, has every event's details and the meetings.
+
+**Active membership**: active members can be crew chiefs and vote at meetings. To become one, attend 3 meetings and work 5 events, with at least one sound, one lighting and one projection event among them. Before your first projection event, write to our Head Projectionist at lnl-hp@wpi.edu to book a projection booth training (PIT1).
+
+**Event sign-in**: sign in and out of events at https://lnl.wpi.edu/crew so they count towards becoming active.
+
+**Where we are**:
+- **CC Office**: third floor of the Campus Center. Walk all the way past the Odeum and turn right at the elevator. Our sound equipment is kept there, and it's where we hang out.
+- **Alden Sub(basement)**: take the elevator in Alden down to the SB floor. Our lighting equipment is stored there.
+- **Fuller Projection Booth**: in Fuller Labs, right next to the Upper Perreault Hall door. We run the film projectors here.
+
+Questions? Write to our Secretary at lnl-s@wpi.edu. See you soon!
+
+Secretary
+WPI Lens and Lights"""
+
+NOTICE_BODY = """Hi all,
+
+The next {meeting_type} meeting is {date} at {time} in {place}. Everyone is welcome.
+
+See you there!"""
+
+KINDS = {kind.key: kind for kind in (
+    Kind('welcome', 'Welcome to a new member', 'accounts.change_membership',
+         {'first_name': "Their nickname, or their first name if they have none",
+          'meetings': "This term's meetings with a public name, each with its day, time and room, one to a line"},
+         expected=('first_name', 'meetings'), subject='Welcome to LNL!', body=WELCOME_BODY,
+         note="Sent when someone becomes an associate member, with a copy to the Secretary.",
+         sample={'first_name': 'Jordan', 'meetings': ['**General Body Meetings (GBMs)**: Wednesdays, 5 to 6 PM in Campus '
+                                                      'Center 219', '**Exec meetings**: Mondays, 6 to 7 PM, room to be '
+                                                                     'announced']}),
+    Kind('meeting-notice', 'Meeting notice, the words it starts with', 'meetings.send_mtg_notice',
+         {'meeting_type': "The meeting's type, such as General", 'date': "Its day, such as Wednesday, January 14",
+          'time': "When it starts, such as 5 PM", 'place': "Its room, or a room to be announced"},
+         subject='{meeting_type} meeting on {date}', body=NOTICE_BODY,
+         note="What a new meeting notice's subject and message start as. The Secretary changes them before sending.",
+         sample={'meeting_type': 'General', 'date': 'Wednesday, January 14', 'time': '5 PM', 'place': 'Campus Center 219'}),
+)}
+
+
+def words(key):
+    """A letter's subject and body: the saved ones, or the starting wording if it was never saved, so it always goes."""
+    from .models import Letter
+    letter = Letter.objects.filter(key=key).first()
+    kind = KINDS[key]
+    return (letter.subject, letter.body) if letter else (kind.subject, kind.body)
+
+
+def fill(text, values):
+    """``text`` with each placeholder it knows filled in. A list becomes one ``- item`` line each, so it should stand on
+    a line of its own. One it doesn't know is left as typed."""
+    def one(match):
+        if match.group(1) not in values:
+            return match.group(0)
+        value = values[match.group(1)]
+        return '\n'.join('- %s' % item for item in value) if isinstance(value, (list, tuple)) else str(value)
+    return PLACEHOLDER.sub(one, text)
+
+
+def problems(key, subject, body):
+    """What looks wrong with a letter's words: placeholders it doesn't offer, and ones it should have but doesn't."""
+    kind = KINDS[key]
+    used = set(PLACEHOLDER.findall(subject + '\n' + body))
+    found = ['{%s} is not a placeholder this letter has, so it is sent as typed.' % name
+             for name in sorted(used - set(kind.placeholders))]
+    found += ['{%s} is missing: %s.' % (name, kind.placeholders[name][0].lower() + kind.placeholders[name][1:])
+              for name in kind.expected if name not in used]
+    return found
+
+
+_STYLES = {
+    'p': 'margin:0 0 16px;',
+    'ul': 'margin:0 0 16px; padding-left:22px;',
+    'ol': 'margin:0 0 16px; padding-left:22px;',
+    'h1': 'margin:28px 0 8px; font-size:16px; line-height:1.3; font-weight:bold; color:#1a1a1a;',
+    'h2': 'margin:28px 0 8px; font-size:16px; line-height:1.3; font-weight:bold; color:#1a1a1a;',
+    'h3': 'margin:28px 0 8px; font-size:16px; line-height:1.3; font-weight:bold; color:#1a1a1a;',
+    'a': 'color:#0b57d0;',
+}
+
+
+def to_html(text):
+    """Markdown to an email's HTML: what was typed as HTML is shown as text, bare links and addresses are links, and each
+    block has its style written on it (E2)."""
+    html = markdown(text, 'email')
+    return re.sub(r'<(%s)\b' % '|'.join(_STYLES), lambda m: '<%s style="%s"' % (m.group(1), _STYLES[m.group(1)]), html)
+
+
+def to_text(text):
+    """Markdown to an email's plain-text part: links written out, no stars or hashes."""
+    def link(match):
+        label, url = match.group(1), match.group(2)
+        return url if label in url else '%s (%s)' % (label, url)
+    text = re.sub(r'\[([^\]]+)\]\(([^)\s]+)\)', link, text)
+    text = re.sub(r'(\*\*|__)(.+?)\1', r'\2', text)
+    return re.sub(r'^#+\s*', '', text, flags=re.M).replace('\r\n', '\n')
+
+
+def welcome_values(person, meetings):
+    """The welcome letter's placeholders for ``person``, with ``meetings`` from ``meetings.terms.public_meetings``."""
+    lines = ['**%s**: %s%s' % (m.meeting_type.public_name, m.when, ' in %s' % m.where if m.where else
+                               ', room to be announced') for m in meetings]
+    return {'first_name': person.nickname or person.first_name,
+            'meetings': lines or "The days, times and rooms are on our website at https://lnl.wpi.edu/contact."}
+
+
+def notice_values(meeting):
+    """The meeting notice's placeholders for ``meeting``."""
+    from meetings.models import _clock
+    start = timezone.localtime(meeting.datetime)
+    return {'meeting_type': meeting.meeting_type.name, 'date': date_format(start, 'l, F j'), 'time': _clock(start),
+            'place': str(meeting.location) if meeting.location_id else 'a room to be announced'}
+
+
+def email(key, values, to_emails, **kwargs):
+    """A letter as an email ready to send (``.send()``), with ``values`` filling its placeholders."""
+    from .generators import DefaultLNLEmailGenerator
+    subject, body = words(key)
+    return DefaultLNLEmailGenerator(subject=fill(subject, values), to_emails=to_emails,
+                                    template_basename='emails/email_letter', context=context(body, values), **kwargs)
+
+
+def context(body, values):
+    """What ``emails/email_letter`` needs to draw a body."""
+    filled = fill(body, values)
+    return {'letter_html': to_html(filled), 'letter_text': to_text(filled)}
+

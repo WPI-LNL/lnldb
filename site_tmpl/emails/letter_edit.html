@@ -1,0 +1,59 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    A letter's words (emails.views.letter_edit): the form, the email as it would go with invented names (refreshed as
+    you type by js/letter-editor.js), the placeholders it offers and its history.
+{% endcomment %}
+{% load crispy_forms_tags static %}
+{% block title %}Edit: {{ kind.label }} | Emails | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'emails:preview' kind.key %}">&larr; {{ kind.label }}</a>{% endblock %}
+{% block page_title %}Edit: {{ kind.label }}{% endblock %}
+{% block page_sub %}{{ kind.note }}{% endblock %}
+{% block page %}
+<div class="row g-4">
+    <div class="col-lg-6">
+        <form method="post" id="letter-form" data-draft="{% url 'emails:letter-draft' kind.key %}">{% csrf_token %}
+            {{ form.non_field_errors }}
+            {{ form.subject|as_crispy_field }}
+            {{ form.body|as_crispy_field }}
+            {% if show_anyway %}{{ form.anyway|as_crispy_field }}{% endif %}
+            <div class="d-flex gap-2">
+                <button class="btn btn-primary" type="submit" name="save">Save</button>
+                <button class="btn btn-outline-secondary" type="submit" name="test">Send me a test</button>
+            </div>
+        </form>
+        <h2 class="lnl-section-title mt-4">Placeholders</h2>
+        <table class="table lnl-facts-table">
+            {% for name, what in placeholders %}<tr><th scope="row"><code>{{ "{" }}{{ name }}{{ "}" }}</code></th><td>{{ what }}</td></tr>{% endfor %}
+        </table>
+    </div>
+    <div class="col-lg-6">
+        <h2 class="lnl-section-title">As it would be sent, with invented names</h2>
+        <iframe class="lnl-email-frame" id="letter-preview" name="letter-preview" src="{% url 'emails:preview-html' kind.key %}" title="Preview"></iframe>
+    </div>
+</div>
+
+<h2 class="lnl-section-title">History</h2>
+{% if history %}
+<div class="lnl-table-wrap">
+    <table class="table lnl-table lnl-stack-table">
+        <thead><tr><th scope="col">Saved</th><th scope="col">By</th><th scope="col">Subject</th><th scope="col"><span class="visually-hidden">Put back</span></th></tr></thead>
+        <tbody>
+        {% for version, words in history %}
+            <tr>
+                <td data-label="Saved">{{ version.revision.date_created }}</td>
+                <td data-label="By">{{ version.revision.user|default:"" }}</td>
+                <td data-label="Subject">{% if words %}{{ words.subject }}{% else %}<span class="text-body-secondary">Can't be read</span>{% endif %}</td>
+                <td>{% if words and not forloop.first %}<form method="post">{% csrf_token %}<button class="btn btn-link" type="submit" name="put_back" value="{{ version.pk }}" data-confirm="Put this wording back? The one now is kept in the history.">Put this one back</button></form>{% elif forloop.first %}<span class="lnl-tag lnl-tag-ok">Now</span>{% endif %}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p class="lnl-empty-state">Not changed on the site yet. It is as it was first written.</p>
+{% endif %}
+{% endblock %}
+{% block extras %}
+    {{ form.media }}
+    <script defer src="{% static 'js/letter-editor.js' %}"></script>
+{% endblock %}

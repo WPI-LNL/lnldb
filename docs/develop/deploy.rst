@@ -103,7 +103,7 @@ job that fails is marked there, the others still run, and cron mails the output 
      - When
      - App
    * - ``send-meeting-notices``
-     - Sends meeting notices and crew lists scheduled for a time that has come, with their events brought up to date
+     - Sends meeting notices and crew lists scheduled for a time that has come, with the events that were ticked
      - Every 15 minutes
      - ``meetings/jobs.py``
    * - ``nudge-meeting-notices``

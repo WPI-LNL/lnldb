@@ -233,10 +233,11 @@ class WelcomeEmailTests(TestCase):
         self.room = LocationFactory(name='Room 219', available_for_meetings=True)
 
     def render(self):
-        from django.template.loader import render_to_string
-        context = {'new_member': 'Sam', 'meetings': terms.public_meetings()}
-        return (render_to_string('emails/email_welcome.txt', context),
-                render_to_string('emails/email_welcome.html', context))
+        from types import SimpleNamespace
+        from emails import letters
+        email = letters.email('welcome', letters.welcome_values(
+            SimpleNamespace(first_name='Sam', nickname=None), terms.public_meetings()), ['sam@example.com']).email
+        return email.body, email.alternatives[0][0]
 
     def test_it_lists_the_terms_meetings(self):
         TermMeeting.objects.create(term=self.term, meeting_type=self.gbm, day=3, start=T(17), end=T(18),
@@ -252,6 +253,6 @@ class WelcomeEmailTests(TestCase):
 
     def test_with_nothing_set_it_points_to_the_website(self):
         text, html = self.render()
-        self.assertIn('Meetings: the days, times and rooms are on our website at https://lnl.wpi.edu/contact', text)
+        self.assertIn('Meetings:\nThe days, times and rooms are on our website at https://lnl.wpi.edu/contact', text)
         self.assertIn('lnl.wpi.edu/contact', html)
         self.assertNotIn('AK 219', text)

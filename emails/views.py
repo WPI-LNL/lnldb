@@ -1,16 +1,25 @@
 """Web versions of meeting notices and crew lists, found by their notice's UUID (no login: the link is in the
-email, which goes to a mailing list), and the officers' preview of every email with invented data."""
+email, which goes to a mailing list), the officers' preview of every email with invented data, and the editor of
+the letters (``emails/letters.py``): their words, a live preview, a test send to the editor and their history."""
 import re
 
+from django import forms
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, HttpResponse
+from django.core.mail import EmailMultiAlternatives
+from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+from easymde.widgets import EasyMDEEditor
+from reversion.models import Version
 from django.views.generic.detail import DetailView
 
 from helpers.challenges import is_officer_or_superuser
 
-from . import previews
+from . import letters, previews
+from .models import Letter
 
 from meetings.models import CCNoticeSend, MeetingAnnounce
 
@@ -38,7 +47,11 @@ def _officers_only(request):
 def preview_list(request):
     """Every email the site sends, each opened with invented data. Nothing is sent."""
     _officers_only(request)
-    return render(request, 'emails/preview_list.html', {'samples': previews.SAMPLES})
+    editable = {key for key, kind in letters.KINDS.items() if request.user.has_perm(kind.perm)}
+    # A letter's subject as it is saved now, filled in with the invented names; the rest are fixed in code.
+    samples = [(key, label, letters.fill(letters.words(key)[0], letters.KINDS[key].sample) if key in letters.KINDS
+                else subject) for key, label, _, subject, _ in previews.SAMPLES]
+    return render(request, 'emails/preview_list.html', {'samples': samples, 'editable': editable})
 
 
 @login_required
@@ -46,11 +59,13 @@ def preview(request, key):
     """One email: its subject, the HTML as a mail client shows it, and the plain-text part."""
     _officers_only(request)
     try:
-        subject, _, text = previews.build(key)
+        subject, _, text = previews.build(key, _saved(key))
     except StopIteration:
         raise Http404
     label = next(sample[1] for sample in previews.SAMPLES if sample[0] == key)
-    return render(request, 'emails/preview.html', {'key': key, 'label': label, 'subject': subject, 'text': text})
+    kind = letters.KINDS.get(key)
+    return render(request, 'emails/preview.html', {'key': key, 'label': label, 'subject': subject, 'text': text,
+                                                   'may_edit': kind and request.user.has_perm(kind.perm)})
 
 
 @login_required
@@ -59,11 +74,107 @@ def preview_html(request, key):
     and Gmail do, to show what the inline styles hold up on their own."""
     _officers_only(request)
     try:
-        _, html, _ = previews.build(key)
+        _, html, _ = previews.build(key, _saved(key))
     except StopIteration:
         raise Http404
     if request.GET.get('nostyle'):
         html = re.sub(r'<style>.*?</style>', '', html, flags=re.S)
+    response = HttpResponse(html)
+    response['X-Frame-Options'] = 'SAMEORIGIN'
+    return response
+
+
+def _saved(key):
+    """A letter's saved words, for drawing it in the preview; None for an email that isn't a letter."""
+    return letters.words(key) if key in letters.KINDS else None
+
+
+class LetterForm(forms.Form):
+    """A letter's words. Placeholders it doesn't offer, or one it should have and lacks, stop the save until *Save
+    anyway* is ticked (hard to get wrong, never impossible)."""
+    subject = forms.CharField(max_length=200)
+    body = forms.CharField(widget=EasyMDEEditor(), help_text="Markdown. A placeholder that fills a list goes on a line of "
+                                                             "its own. A new line shows as one.")
+    anyway = forms.BooleanField(required=False, label="Save anyway")
+
+    def __init__(self, kind, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.kind = kind
+
+    def clean(self):
+        data = super().clean()
+        if 'subject' in data and 'body' in data:
+            self.warnings = letters.problems(self.kind.key, data['subject'], data['body'])
+            if self.warnings and not data.get('anyway') and 'test' not in self.data:
+                raise forms.ValidationError(self.warnings)
+        return data
+
+
+def _letter_kind(request, key):
+    kind = letters.KINDS.get(key)
+    if not kind:
+        raise Http404
+    if not request.user.has_perm(kind.perm):
+        raise PermissionDenied
+    return kind
+
+
+def _readable(version):
+    """A version's words, or None if it was saved in a shape that can't be read any more."""
+    from django.core.serializers.base import DeserializationError
+    from reversion.errors import RevertError
+    try:
+        return version.field_dict
+    except (RevertError, DeserializationError):
+        return None
+
+
+@login_required
+def letter_edit(request, key):
+    """Change a letter's words, with a live preview, a test send to yourself and its history to put back."""
+    kind = _letter_kind(request, key)
+    letter = Letter.objects.filter(key=key).first()
+    history = [(version, _readable(version)) for version in Version.objects.get_for_object(letter)[:30]] if letter else []
+    here = reverse('emails:letter-edit', args=[key])
+    if request.method == 'POST' and 'put_back' in request.POST:
+        old = next((words for version, words in history if str(version.pk) == request.POST['put_back'] and words), None)
+        if not old:
+            raise Http404
+        letter.subject, letter.body, letter.changed_by = old['subject'], old['body'], request.user
+        letter.save()
+        messages.success(request, "That wording is back.")
+        return HttpResponseRedirect(here)
+    if request.method == 'POST':
+        form = LetterForm(kind, request.POST)
+        if form.is_valid():
+            words = form.cleaned_data['subject'], form.cleaned_data['body']
+            if 'test' in request.POST:
+                subject, html, text = previews.build(key, words)
+                email = EmailMultiAlternatives('[Test] ' + subject, text, to=[request.user.email])
+                email.attach_alternative(html, 'text/html')
+                email.send()
+                messages.success(request, "A test went to %s, with invented names. Nothing is saved yet." % request.user.email)
+            else:
+                letter = letter or Letter(key=key)
+                letter.subject, letter.body, letter.changed_by = words + (request.user,)
+                letter.save()
+                messages.success(request, "Saved. Everything sent from now on uses it.")
+                return HttpResponseRedirect(here)
+    else:
+        subject, body = letters.words(key)
+        form = LetterForm(kind, initial={'subject': subject, 'body': body})
+    return render(request, 'emails/letter_edit.html', {
+        'kind': kind, 'form': form, 'history': history, 'letter': letter,
+        'placeholders': sorted(kind.placeholders.items()),
+        'show_anyway': bool(getattr(form, 'warnings', None)) and form.is_bound})
+
+
+@login_required
+@require_POST
+def letter_draft(request, key):
+    """The editor's live preview: the email as it would be with the words in the form, not saved."""
+    kind = _letter_kind(request, key)
+    _, html, _ = previews.build(kind.key, (request.POST.get('subject', ''), request.POST.get('body', '')))
     response = HttpResponse(html)
     response['X-Frame-Options'] = 'SAMEORIGIN'
     return response

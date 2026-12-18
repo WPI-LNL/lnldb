@@ -8,6 +8,7 @@
 {% block page_title %}{{ label }}{% endblock %}
 {% block page_sub %}Subject: {{ subject }}{% endblock %}
 {% block page_actions %}
+    {% if may_edit %}<a class="btn btn-primary" href="{% url 'emails:letter-edit' key %}">Edit the words</a>{% endif %}
     <a class="btn btn-outline-secondary" href="{% url 'emails:preview-html' key %}?nostyle=1" target="_blank" rel="noopener">Without its style block</a>
     <a class="btn btn-outline-secondary" href="{% url 'emails:preview-html' key %}" target="_blank" rel="noopener">Open on its own</a>
 {% endblock %}

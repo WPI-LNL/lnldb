@@ -34,7 +34,7 @@ from accounts.models import UserPreferences
 from .forms import (AnnounceCCSendForm, AnnounceSendForm, MeetingAdditionForm,
                     MtgAttachmentEditForm, meeting_defaults)
 from . import notices
-from .models import CCNoticeSend, Meeting, MeetingAnnounce, MtgAttachment
+from .models import CCNoticeSend, Meeting, MeetingAnnounce, MtgAttachment, _clock
 
 logger = logging.getLogger(__name__)
 
@@ -292,14 +292,11 @@ def _notice_page(request, mtg_id, notice_id, model, form_class, send, title):
     if request.method == 'POST':
         form = form_class(meeting, request.POST, instance=notice)
         if form.is_valid():
-            notice = form.save(commit=False)
-            # When it was last saved, so the job can add events confirmed after it (notices.bring_up_to_date).
-            setattr(notice, 'added' if model is MeetingAnnounce else 'sent_at', timezone.now())
-            notice.save()
-            form.save_m2m()
+            notice = form.save()
             when = notice.send_at or timezone.now()
             if notice.send_at:
-                messages.success(request, "Scheduled for %s." % date_format(timezone.localtime(when), 'l j F, P'))
+                local = timezone.localtime(when)
+                messages.success(request, "Scheduled for %s at %s." % (date_format(local, 'l, F j'), _clock(local)))
             else:
                 send(notice)
             if notices.is_late(meeting, when):

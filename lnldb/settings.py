@@ -554,6 +554,15 @@ MARKDOWN_DEUX_STYLES["notes"] = dict(
         (_BARE_LINK, lambda m: m.group(0) if m.group(0).startswith("http") else "https://" + m.group(0))],
     extras=dict(MARKDOWN_DEUX_STYLES["default"]["extras"], breaks={"on_newline": True}),
 )
+# A letter's body in an email (emails/letters.py): no @ links, which point into the site, but bare links and email
+# addresses become links, and a new line shows as one.
+_BARE_ADDRESS = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
+MARKDOWN_DEUX_STYLES["email"] = dict(
+    MARKDOWN_DEUX_STYLES["default"],
+    link_patterns=[(_BARE_LINK, lambda m: m.group(0) if m.group(0).startswith("http") else "https://" + m.group(0)),
+                   (_BARE_ADDRESS, lambda m: "mailto:" + m.group(0))],
+    extras=dict(MARKDOWN_DEUX_STYLES["default"]["extras"], breaks={"on_newline": True}),
+)
 
 EASYMDE_OPTIONS = {
     'status': False,

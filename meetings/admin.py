@@ -32,7 +32,11 @@ admin.site.register(models.Meeting)
 admin.site.register(models.MeetingType, MeetingTypeAdmin)
 admin.site.register(models.TermMeeting, TermMeetingAdmin)
 admin.site.register(models.MeetingAnnounce, MAAdmin)
-admin.site.register(models.TargetEmailList)
+@admin.register(models.TargetEmailList)
+class TargetEmailListAdmin(admin.ModelAdmin):
+    """The mailing lists notices go to. The one ticked Default is where new ones start."""
+    list_display = ('name', 'email', 'is_default')
+    list_editable = ('is_default',)
 admin.site.register(models.AnnounceSend)
 admin.site.register(models.CCNoticeSend, CCAdmin)
 admin.site.register(models.MtgAttachment)

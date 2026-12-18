@@ -1,0 +1,2 @@
+{% autoescape off %}{{ letter_text }}
+{% endautoescape %}

@@ -13,10 +13,12 @@ from multiupload.fields import MultiFileField
 from easymde.widgets import EasyMDEEditor
 
 from data.forms import FieldAccessForm, FieldAccessLevel
+from emails import letters
 from helpers.widgets import NativeDateTimeInput
 from events.models import Event2019, Location
 from meetings import notices
-from meetings.models import CCNoticeSend, Meeting, MeetingAnnounce, MeetingType, MtgAttachment, TermMeeting
+from meetings.models import (CCNoticeSend, Meeting, MeetingAnnounce, MeetingType, MtgAttachment, TermMeeting,
+                             get_default_email)
 
 
 #: The most meetings one "repeat" may make, so a wrong "until" date cannot fill a year.
@@ -227,6 +229,17 @@ class _SentNowOrLater(forms.ModelForm):
         self.meeting = meeting
         self.fields['events'].queryset = notices.offered(meeting, self.days_after)
         self.fields['send_at'].initial = self.instance.send_at or notices.default_send_at(meeting)
+        if not self.instance.pk:
+            self.fields['email_to'].initial = get_default_email()
+            # The Secretary rarely lists events from before the meeting, so only those from it on start ticked.
+            self.fields['events'].initial = list(self.fields['events'].queryset.filter(
+                datetime_start__gte=meeting.datetime).values_list('pk', flat=True))
+        if 'subject' in self.fields and not self.instance.pk:
+            # A new notice starts from the Secretary's words (emails/letters.py), filled in for this meeting.
+            values = letters.notice_values(meeting)
+            subject, body = letters.words('meeting-notice')
+            self.fields['subject'].initial = letters.fill(subject, values)[:128]
+            self.fields['message'].initial = letters.fill(body, values)
         self.helper = FormHelper()
         self.helper.layout = Layout(*self.Meta.fields, 'send_at', FormActions(
             Submit('save', 'Send now'),

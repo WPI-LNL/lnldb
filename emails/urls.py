@@ -1,4 +1,4 @@
-"""Web versions of meeting notices, under ``/email/``, linked from the emails, and the preview of every email."""
+"""Web versions of meeting notices, under ``/email/``, linked from the emails, the preview of every email, and the letters' editor."""
 from django.urls import path, re_path
 
 from . import views
@@ -13,4 +13,6 @@ urlpatterns = [
     path('preview/', views.preview_list, name="preview-list"),
     path('preview/<slug:key>/', views.preview, name="preview"),
     path('preview/<slug:key>/html/', views.preview_html, name="preview-html"),
+    path('preview/<slug:key>/edit/', views.letter_edit, name="letter-edit"),
+    path('preview/<slug:key>/draft/', views.letter_draft, name="letter-draft"),
 ]

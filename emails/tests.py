@@ -5,6 +5,7 @@ from django.contrib.auth.models import Permission
 from django.core import mail
 from django.template.loader import render_to_string
 from django.test import SimpleTestCase
+from django.utils import timezone
 from django.urls import reverse
 from . import generators
 from events.tests.generators import Event2019Factory
@@ -14,7 +15,7 @@ import pathlib
 import re
 from unittest import mock
 
-from . import previews
+from . import letters, previews
 
 
 logging.disable(logging.WARNING)
@@ -128,9 +129,44 @@ class EmailLookTests(SimpleTestCase):
     def test_the_welcome_greets_by_nickname_or_first_name(self):
         _, html, text = previews.build('welcome')
         self.assertIn('Hi Jordan,', text)
-        context = {'new_member': previews.Person(first_name='Jordan', last_name='Lee', nickname='Jo'), 'meetings': []}
-        self.assertIn('Hi Jo,', render_to_string('emails/email_welcome.txt', context))
+        values = letters.welcome_values(previews.Person(first_name='Jordan', last_name='Lee', nickname='Jo'), [])
+        self.assertEqual(values['first_name'], 'Jo')
+        self.assertIn('lnl.wpi.edu/contact', values['meetings'])
         self.assertNotIn('outlook.office.com', html)
+
+
+class LetterTests(SimpleTestCase):
+    """Placeholders, the warnings, and how a letter's Markdown becomes the two parts of an email."""
+
+    def test_placeholders_are_filled_and_lists_go_one_to_a_line(self):
+        self.assertEqual(letters.fill('Hi {first_name}, {nope}\n{meetings}', {'first_name': 'Jo', 'meetings': ['A', 'B']}),
+                         'Hi Jo, {nope}\n- A\n- B')
+
+    def test_unknown_and_missing_placeholders_are_warned_about(self):
+        found = letters.problems('welcome', 'Hi', 'Hi {first_name} {firstname}')
+        self.assertEqual(len(found), 2)
+        self.assertIn('{firstname}', found[0])
+        self.assertIn('{meetings} is missing', found[1])
+        self.assertEqual(letters.problems('welcome', 'Hi', 'Hi {first_name}\n{meetings}'), [])
+
+    def test_what_is_typed_as_html_stays_text(self):
+        html = letters.to_html('<b>bold</b> & <script>x</script> [a](javascript:alert(1))')
+        self.assertIn('&lt;b&gt;bold&lt;/b&gt;', html)
+        self.assertNotIn('<script', html)
+        self.assertNotIn('javascript:', html)
+
+    def test_links_and_addresses(self):
+        html = letters.to_html('See https://lnl.wpi.edu/list. Write to lnl-s@wpi.edu or [us](https://lnl.wpi.edu/contact).')
+        self.assertIn('<p style="margin:0 0 16px;">', html)
+        self.assertIn('<a style="color:#0b57d0;" href="https://lnl.wpi.edu/list">', html)
+        self.assertIn('href="mailto:lnl-s@wpi.edu"', html)
+        self.assertEqual(letters.to_text('**Slack**: [us](https://x.test/) and [https://y.test](https://y.test)'),
+                         'Slack: us (https://x.test/) and https://y.test')
+
+    def test_the_meeting_notice_preview_uses_the_letter(self):
+        subject, html, text = previews.build('meeting-notice', ('{meeting_type} soon', 'Come on {date}.'))
+        self.assertEqual(subject, 'General soon')
+        self.assertIn('Come on Wednesday, January 14.', text)
 
 
 class EmailPreviewPageTests(ViewTestCase):
@@ -152,3 +188,94 @@ class EmailPreviewPageTests(ViewTestCase):
     def test_others_are_refused(self):
         self.assertEqual(self.client.get(reverse('emails:preview-list')).status_code, 403)
         self.assertEqual(self.client.get(reverse('emails:preview-html', args=['welcome'])).status_code, 403)
+
+
+class LetterEditorTests(ViewTestCase):
+    """Editing a letter on the site: who may, the warnings, the test send, the history, and that what is sent follows."""
+
+    def setUp(self):
+        super().setUp()
+        from django.contrib.auth.models import Group
+        self.user.groups.add(Group.objects.get_or_create(name='Officer')[0])
+        self.url = reverse('emails:letter-edit', args=['welcome'])
+
+    def may_edit(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='change_membership'))
+
+    def test_only_its_owner_may_edit_it(self):
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertNotContains(self.client.get(reverse('emails:preview-list')), self.url)
+        self.may_edit()
+        self.assertOk(self.client.get(self.url))
+        self.assertContains(self.client.get(reverse('emails:preview-list')), self.url)
+        self.assertEqual(self.client.get(reverse('emails:letter-edit', args=['meeting-notice'])).status_code, 403)
+        self.assertEqual(self.client.get(reverse('emails:letter-edit', args=['bill'])).status_code, 404)
+
+    def test_the_list_shows_a_letters_saved_subject(self):
+        from emails.models import Letter
+        Letter.objects.filter(key='welcome').update(subject='Hello {first_name}')
+        response = self.client.get(reverse('emails:preview-list'))
+        self.assertContains(response, 'Hello Jordan')
+        self.assertContains(response, 'General meeting on Wednesday, January 14')
+
+    def test_a_wrong_placeholder_needs_save_anyway(self):
+        from emails.models import Letter
+        self.may_edit()
+        data = {'subject': 'Welcome!', 'body': 'Hi {firstname}', 'save': ''}
+        response = self.client.post(self.url, data)
+        self.assertContains(response, '{firstname} is not a placeholder')
+        self.assertContains(response, 'Save anyway')
+        self.assertEqual(Letter.objects.get(key='welcome').subject, 'Welcome to LNL!')
+        self.client.post(self.url, dict(data, anyway='on'))
+        self.assertEqual(Letter.objects.get(key='welcome').body, 'Hi {firstname}')
+
+    def test_a_test_goes_to_the_editor_and_saves_nothing(self):
+        from emails.models import Letter
+        self.may_edit()
+        self.user.email = 'secretary@example.com'
+        self.user.save()
+        self.client.post(self.url, {'subject': 'Hello {first_name}', 'body': 'Hi {first_name}\n{meetings}', 'test': ''})
+        self.assertEqual([(m.subject, m.to) for m in mail.outbox], [('[Test] Hello Jordan', ['secretary@example.com'])])
+        self.assertEqual(Letter.objects.get(key='welcome').subject, 'Welcome to LNL!')
+
+    def test_the_draft_preview_draws_what_is_typed(self):
+        self.may_edit()
+        response = self.client.post(reverse('emails:letter-draft', args=['welcome']),
+                                    {'subject': 'x', 'body': 'Hiya {first_name}'})
+        self.assertContains(response, 'Hiya Jordan')
+
+    def test_an_older_wording_can_be_put_back(self):
+        import reversion
+        from emails.models import Letter
+        from reversion.models import Version
+        self.may_edit()
+        letter = Letter.objects.get(key='welcome')
+        with reversion.create_revision():
+            letter.save()
+        for body in ('First {first_name}\n{meetings}', 'Second {first_name}\n{meetings}'):
+            self.client.post(self.url, {'subject': 'Welcome!', 'body': body, 'save': ''})
+        older = Version.objects.get_for_object(letter)[1]
+        self.assertEqual(older.field_dict['body'], 'First {first_name}\n{meetings}')
+        self.client.post(self.url, {'put_back': older.pk})
+        self.assertEqual(Letter.objects.get(key='welcome').body, 'First {first_name}\n{meetings}')
+
+    def test_the_welcome_sent_uses_the_saved_words_and_falls_back_without_them(self):
+        from emails.models import Letter
+        person = previews.Person(first_name='Sam', last_name='Diaz', nickname=None)
+        Letter.objects.filter(key='welcome').update(subject='Hey {first_name}', body='Hello {first_name}!')
+        letters.email('welcome', letters.welcome_values(person, []), ['sam@example.com']).send()
+        Letter.objects.filter(key='welcome').delete()
+        letters.email('welcome', letters.welcome_values(person, []), ['sam@example.com']).send()
+        self.assertEqual([m.subject for m in mail.outbox], ['Hey Sam', 'Welcome to LNL!'])
+        self.assertIn('Hello Sam!', mail.outbox[0].body)
+
+    def test_a_new_meeting_notice_starts_from_its_letter(self):
+        from emails.models import Letter
+        from meetings.forms import AnnounceSendForm
+        from meetings.models import Meeting, MeetingType
+        meeting = Meeting.objects.create(datetime=timezone.now() + timezone.timedelta(days=2),
+                                         meeting_type=MeetingType.objects.create(name='Exec'))
+        Letter.objects.filter(key='meeting-notice').update(subject='{meeting_type} at {time}', body='In {place}.')
+        form = AnnounceSendForm(meeting)
+        self.assertTrue(form.fields['subject'].initial.startswith('Exec at '))
+        self.assertEqual(form.fields['message'].initial, 'In a room to be announced.')

@@ -15,6 +15,19 @@ How it works
   linked from the emails.
 - **The post-event survey** is emailed by the ``send-surveys`` scheduled job once an event has happened. The rules are
   in ``events/surveys.py``; see "Survey" in :doc:`events`.
+- **Letters** (``letters.py``) are the emails whose words officers change on the site: the welcome email, and the words
+  a new meeting notice starts with (``meetings.forms``). Each kind is listed in code with its label, the permission that
+  edits it, its placeholders and the wording a new install starts from; the words are a ``Letter`` row, kept by
+  django-reversion. ``letters.words`` reads the row, or the starting wording if there is none, so a letter always goes.
+  A body is Markdown with placeholders such as ``{first_name}``, filled by ``letters.fill`` and never by Django's
+  templates; a list fills one ``- item`` line each. The Markdown style ``email`` (settings) shows typed HTML as text,
+  makes bare links and addresses into links and keeps new lines; ``letters.to_html`` writes the inline styles on each
+  block, and ``letters.to_text`` writes out links for the text part. Both go into ``emails/email_letter``.
+- **The Emails page** (People, *Emails*, ``views.preview_list``) previews every email with invented data for officers.
+  A letter has *Edit* for whoever has its permission (``views.letter_edit``): the subject and body, a preview that
+  redraws as you type (``views.letter_draft``, ``static/js/letter-editor.js``), *Send me a test* to your own address,
+  and the history with *Put this one back*. Placeholders a letter doesn't have, or ones it should have and lacks, stop
+  the save until *Save anyway* is ticked. Help: :doc:`/help/accounts/edit-emails`.
 
 Email layout
 ------------

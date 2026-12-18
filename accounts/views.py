@@ -25,7 +25,7 @@ from django.views import generic
 from django_saml2_auth.views import signin as saml_login
 
 from data.forms import LinesModelFormSet, form_footer
-from emails.generators import DefaultLNLEmailGenerator
+from emails import letters
 from events import office_hours, reports
 from events.crew import chiefs_of
 from events.models import Category, Event2019, Hours, events_with_projection
@@ -77,15 +77,10 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
             oldgroups = form.initial['groups']
             newgroups = form.cleaned_data['groups']
             if not oldgroups and Group.objects.get(name='Associate') in newgroups:
-                email = DefaultLNLEmailGenerator(
-                    subject="Welcome to LNL!",
-                    to_emails=[self.object.email],
-                    bcc=[settings.EMAIL_TARGET_S],
-                    reply_to=[settings.EMAIL_TARGET_S],
-                    # The term's meeting days, times and rooms, as the Secretary set them (meetings/terms.py).
-                    context={'new_member': self.object, 'meetings': meeting_terms.public_meetings()},
-                    template_basename='emails/email_welcome'
-                )
+                # The Secretary's words (emails/letters.py), with the term's meetings as the Secretary set them.
+                email = letters.email('welcome', letters.welcome_values(self.object, meeting_terms.public_meetings()),
+                                      [self.object.email], bcc=[settings.EMAIL_TARGET_S],
+                                      reply_to=[settings.EMAIL_TARGET_S])
                 try:
                     email.send()
                 except OSError:

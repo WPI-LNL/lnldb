@@ -11,6 +11,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 
 from data.templatetags.lnldb_tags import format_range
+from emails import letters
 from emails.generators import render_text
 
 
@@ -40,12 +41,6 @@ def _member():
     return Person(first_name='Jordan', last_name='Lee', nickname=None, email='jlee@example.com')
 
 
-def _meetings():
-    room = 'Campus Center 219'
-    return [NS(meeting_type=NS(public_name='General Body Meetings (GBMs)'), when='Wednesdays, 5 to 6 PM', where=room),
-            NS(meeting_type=NS(public_name='Exec meetings'), when='Mondays, 6 to 7 PM', where=None)]
-
-
 def _notice():
     event = _event()
     return NS(uuid=uuid.UUID(int=1), meeting=NS(pk=1, datetime=event.datetime_start - datetime.timedelta(days=2),
@@ -72,8 +67,7 @@ def _digest():
 
 #: (key, what it is, template without its extension, subject, context). ``build`` fills each context fresh.
 SAMPLES = [
-    ('welcome', 'Welcome to a new member', 'emails/email_welcome', 'Welcome to LNL!',
-     lambda: {'new_member': _member(), 'meetings': _meetings()}),
+    ('welcome', 'Welcome to a new member', 'emails/email_letter', 'Welcome to LNL!', dict),
     ('crew-chief', 'Crew chief added, first time', 'emails/email_ccadd', "You're a crew chief",
      lambda: {'event': _event(), 'is_new_cc': True,
               'position': NS(is_chief=True, departments='Lighting', job='Crew chief', call_time='5:00 PM')}),
@@ -112,8 +106,20 @@ SAMPLES = [
 ]
 
 
-def build(key):
-    """One sample's subject, HTML and text, as ``(subject, html, text)``. StopIteration if there is no such sample."""
+def build(key, words=None):
+    """One sample's subject, HTML and text, as ``(subject, html, text)``. StopIteration if there is no such sample.
+
+    A letter (``emails/letters.py``) is drawn with ``words``, its ``(subject, body)``, or the wording it starts with,
+    and its placeholders filled with invented values."""
     _, _, template, subject, context = next(sample for sample in SAMPLES if sample[0] == key)
-    context = dict(context(), subject=subject)
+    context = context()
+    kind = letters.KINDS.get(key)
+    if kind:
+        subject, body = words or (kind.subject, kind.body)
+        subject = letters.fill(subject, kind.sample)
+        if template == 'emails/email_letter':
+            context.update(letters.context(body, kind.sample))
+        else:
+            context['object'].subject, context['object'].message = subject, letters.fill(body, kind.sample)
+    context = dict(context, subject=subject)
     return subject, render_to_string(template + '.html', context), render_text(template + '.txt', context)

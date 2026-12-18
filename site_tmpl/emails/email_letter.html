@@ -1,0 +1,5 @@
+{% extends "emails/email_base.html" %}
+{# A letter officers edit on the site (emails/letters.py): its body, already Markdown made into styled HTML. #}
+{% block content %}
+{{ letter_html|safe }}
+{% endblock %}

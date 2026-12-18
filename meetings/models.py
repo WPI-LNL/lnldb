@@ -18,14 +18,9 @@ from events.visibility import public
 
 
 def get_default_email():
-    """The LNL News list, made if it doesn't exist yet: where a crew list notice goes unless told otherwise."""
-    qs = TargetEmailList.objects.filter(email="lnlnews@wpi.edu")
-    if not qs.exists():
-        email = TargetEmailList(name="LNL News", email="lnlnews@wpi.edu")
-        email.save()
-    else:
-        email = qs.first()
-    return email.pk
+    """The mailing list ticked *Default* in the admin, where a new meeting notice or crew list goes unless changed,
+    or None if no list is ticked."""
+    return TargetEmailList.objects.filter(is_default=True).order_by('pk').values_list('pk', flat=True).first()
 
 
 # An idea never built: a through model on Meeting.attendance, to let chosen attendees see closed minutes.
@@ -192,9 +187,12 @@ class MeetingAnnounce(models.Model):
 
 
 class TargetEmailList(models.Model):
-    """A mailing list a notice can go to, such as LNL News."""
+    """A mailing list a notice can go to, such as LNL General Body."""
     name = models.CharField(max_length=16)
     email = models.EmailField()
+    is_default = models.BooleanField(
+        default=False, verbose_name="Default",
+        help_text="New meeting notices and crew lists go to this list unless changed. Tick only one.")
 
     def __str__(self):
         return "%s (%s)" % (self.name, self.email)
