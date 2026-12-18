@@ -1,6 +1,6 @@
 # Deploy: from `claudes-plan` to production
 
-Branch: `claudes-plan`. Status: **the road map, written 2026-12-16. Stage 1 is done but for one question: built work is reviewed (Films, the emails' new look and the bug sweep on 2026-12-17), the first permission pass is done, the past terms are loaded, and every migration since `master` runs on MariaDB. Open: which side's bills are right for the books move (`finance-books-transfer.md`), waiting for the maintainer to talk to Dillan.** Each item that grows into real work gets its own plan and is linked from here.
+Branch: `claudes-plan`. Status: **the road map, written 2026-12-16. Stage 1 is done: built work is reviewed (Films, the emails' new look and the bug sweep on 2026-12-17), the first permission pass is done, the past terms are loaded, and every migration since `master` runs on MariaDB. The books move's question is settled (2026-12-17: production keeps its bills, `finance-books-transfer.md`).** Each item that grows into real work gets its own plan and is linked from here.
 
 ## The goal
 Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term meetings, finance and the rest) reaches production in one deploy, tested first on a server like production's, with a written list of what has to be done by hand on the day.
