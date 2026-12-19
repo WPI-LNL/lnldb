@@ -573,6 +573,17 @@ class MeetingEmailTest(ViewTestCase):
             # #602: the link to the meeting is in the description, which calendars show.
             self.assertIn(reverse('meetings:detail', args=[self.meeting.pk]), ics.split('DESCRIPTION')[1])
 
+    def test_every_kind_takes_in_a_kind_made_later(self):
+        from meetings.views import send_invite
+        prefs, _ = UserPreferences.objects.get_or_create(user=self.ann)
+        prefs.meeting_invites = prefs.meeting_invites_all = True
+        prefs.save()
+        UserPreferences.objects.get_or_create(user=self.bob)  # off, as everyone starts
+        later = models.Meeting.objects.create(meeting_type=models.MeetingType.objects.create(name='Retreat'),
+                                              datetime=timezone.now())
+        self.assertEqual(send_invite(later), 1)
+        self.assertEqual(self.mail.outbox[0].to, ['ann@wpi.edu'])
+
     def test_a_mail_server_that_is_down_stops_no_change(self):
         from unittest import mock
         self.subscribe(self.ann)

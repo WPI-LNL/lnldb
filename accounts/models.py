@@ -324,3 +324,7 @@ class UserPreferences(Model):
     )
 
     meeting_invite_subscriptions = ManyToManyField(MeetingType, blank=True, related_name="invite_subscriptions")
+
+    meeting_invites_all = BooleanField(
+        default=False, help_text='Calendar invites for every kind of meeting, new kinds too, whatever is ticked.'
+    )

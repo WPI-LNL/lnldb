@@ -21,7 +21,8 @@ Turn on *Don't notify me about changes I make myself* to skip messages about you
 Location, setup time, start time and end time always do.
 
 **Calendar invites** lists the kinds of meeting. Tick the ones you want a calendar invite for, besides the meeting
-notice. Untick them all to stop invites.
+notice. Untick them all to stop invites. Tick `Every kind of meeting, new kinds too` to get invites for every kind,
+including kinds added later; the kinds you ticked are kept for when you untick it.
 
 Click `Save preferences`. You stay on the page, with a message to say they were saved.
 

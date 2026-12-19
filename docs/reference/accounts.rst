@@ -15,8 +15,12 @@ Preferences
   rows refuse to save with neither box ticked.
 - ``event_edited_field_subscriptions`` always includes location, setup time, start time and end time
   (``EVENT_FIELDS_ALWAYS``); the page shows them as fixed ticks. ``services`` is any save of the event's services page.
-- ``meeting_invites`` is set on save from whether any ``meeting_invite_subscriptions`` are ticked, so there is no
-  separate switch. ``meetings.views.send_invite`` needs both.
+- ``meeting_invites`` is set on save from whether any ``meeting_invite_subscriptions`` are ticked, or
+  ``meeting_invites_all``, so there is no separate switch. ``meeting_invites_all`` (*Every kind of meeting, new kinds
+  too*, off at first) sends invites for every kind, kinds made later included. While it is ticked the page shows every
+  kind ticked and locked (``static/js/meeting-invites.js``), and the form keeps the kinds already saved, so unticking it
+  brings back the person's own picks. ``meetings.views.send_invite`` sends to anyone with ``meeting_invites_all``, or with ``meeting_invites`` and
+  the meeting's kind ticked.
 
 Crew chief requests, LNL News and account notices are shown as fixed ticks: they are not stored here. ``theme`` is
 no longer on the page (light and dark mode are the top bar's switch, kept in the browser); the column stays.

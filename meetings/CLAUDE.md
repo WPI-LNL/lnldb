@@ -6,7 +6,7 @@ Meetings, attendance, minutes (open and closed), attachments, meeting notices an
 
 - **Events in notices always pass through `models.notice_events`**, which keeps only Public events and drops tests. Notices go to mailing lists and have public web versions (`/email/...`, no login), so this applies to old notices drawn again too.
 - **Closed minutes and closed attachments** need `meetings.view_mtg_closed`, on the page, in search and in downloads.
-- **Invites go one per person** (`views.send_invite`), so no one sees the other recipients. Only people who ticked that meeting type in Preferences get one. Deleting a meeting sends the cancellation from `DeleteMeeting.form_valid`.
+- **Invites go one per person** (`views.send_invite`), so no one sees the other recipients. Only people who ticked that meeting type in Preferences get one, or who ticked *Every kind of meeting* (`meeting_invites_all`), which takes in types made later. Deleting a meeting sends the cancellation from `DeleteMeeting.form_valid`.
 - **Invites are sent after the meetings are saved** (`views.send_invites`, one mail connection for the lot). A send that fails is a warning naming the meetings, never an error page, because the meetings already exist.
 - **New refuses a clash:** a meeting of the same type at one of the same times is refused unless *Add anyway* is ticked, so sending the form twice doesn't make every meeting twice.
 - **New and Edit are one form** (`forms.MeetingAdditionForm`). The stored `datetime` and `duration` are worked out from the date, start and end. Repeats make at most `REPEAT_LIMIT` (30) meetings in one transaction.

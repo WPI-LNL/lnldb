@@ -18,8 +18,9 @@ How it works
 - **Clashes:** New refuses a meeting of the same type at one of the same times, unless *Add anyway* is ticked, so
   sending the form twice doesn't make every meeting twice.
 - **Invites** (``meetings.views.send_invite``) go to each subscriber as a separate message that names only them, so no
-  one sees the other recipients (Outlook showed every ``ATTENDEE`` in a shared invite). Nothing is sent when nobody is
-  subscribed. New sends them after the meetings are saved, over one mail connection (``meetings.views.send_invites``);
+  one sees the other recipients (Outlook showed every ``ATTENDEE`` in a shared invite). A subscriber has the meeting's
+  kind ticked in Preferences, or *Every kind of meeting* (``UserPreferences.meeting_invites_all``), which takes in kinds
+  made later. Nothing is sent when nobody is subscribed. New sends them after the meetings are saved, over one mail connection (``meetings.views.send_invites``);
   if a send fails, the meetings stay and the page warns which ones got no invite. ``DeleteMeeting.form_valid`` sends the cancellation. Calendar files carry a link back to the page
   (``events.cal.generate_ics``, shared with events).
 - **Events in notices** always pass through ``meetings.models.notice_events``, which keeps only Public events and drops tests.

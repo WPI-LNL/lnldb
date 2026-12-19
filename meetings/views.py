@@ -400,9 +400,8 @@ def send_invite(meeting, is_update=False, is_cancellation=False, connection=None
     """
     from django.core.mail import get_connection
 
-    subscribers = [record.user for record in
-                   UserPreferences.objects.filter(meeting_invite_subscriptions__in=[meeting.meeting_type],
-                                                  meeting_invites=True).select_related('user').distinct()
+    wanted = Q(meeting_invites_all=True) | Q(meeting_invite_subscriptions=meeting.meeting_type, meeting_invites=True)
+    subscribers = [record.user for record in UserPreferences.objects.filter(wanted).select_related('user').distinct()
                    if record.user.email]
     if not subscribers:
         return 0

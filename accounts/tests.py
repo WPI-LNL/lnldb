@@ -555,6 +555,33 @@ class AccountsTestCase(ViewTestCase):
         self.assertFalse(prefs.meeting_invites)
         self.assertEqual(prefs.meeting_invite_subscriptions.count(), 0)
 
+    def test_every_kind_of_meeting_is_off_at_first_and_keeps_the_ticked_kinds(self):
+        from meetings.models import MeetingType
+        self.setup()
+        general = MeetingType.objects.get_or_create(name='General')[0]
+        page = self.client.get(reverse("accounts:preferences"))
+        self.assertContains(page, 'Every kind of meeting, new kinds too')
+        self.assertNotContains(page, 'id="id_meeting_invites_all" checked')
+        data = {'cc_report_email': 'on', 'event_edit_email': 'on', 'meeting_invites_all': 'on',
+                'meeting_invite_subscriptions': [general.pk]}
+        del data['meeting_invites_all']
+        self.client.post(reverse("accounts:preferences"), data)  # General picked first
+        data['meeting_invites_all'] = 'on'
+        del data['meeting_invite_subscriptions']  # the page locks the kinds, so none are sent
+        self.client.post(reverse("accounts:preferences"), data)
+        prefs = models.UserPreferences.objects.get(user=self.user)
+        self.assertTrue(prefs.meeting_invites and prefs.meeting_invites_all)
+        self.assertEqual(list(prefs.meeting_invite_subscriptions.all()), [general])  # kept for when it is unticked
+        page = self.client.get(reverse("accounts:preferences"))
+        self.assertContains(page, 'id="id_meeting_invites_all" checked')
+        self.assertContains(page, 'js/meeting-invites.js')
+        del data['meeting_invites_all']
+        data['meeting_invite_subscriptions'] = [general.pk]
+        self.client.post(reverse("accounts:preferences"), data)
+        prefs.refresh_from_db()
+        self.assertFalse(prefs.meeting_invites_all)
+        self.assertEqual(list(prefs.meeting_invite_subscriptions.all()), [general])
+
     def test_user_lookup(self):
         self.setup()
         self.officer.user_set.add(self.user)

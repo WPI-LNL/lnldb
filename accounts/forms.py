@@ -222,7 +222,8 @@ class UserPreferencesForm(forms.ModelForm):
     they hear about; and which meetings send them a calendar invite. Drawn by preferences.html as one table.
 
     Report reminders and event changes are stored as one value (email, slack or all), so at least one of their two
-    boxes must be ticked. Calendar invites are on while any meeting type is ticked.
+    boxes must be ticked. Calendar invites are on while any meeting type is ticked, or *Every kind of meeting*, which
+    takes in kinds made later and keeps the ticked kinds for when it is unticked.
     """
     cc_add_email = forms.BooleanField(required=False)
     cc_add_slack = forms.BooleanField(required=False)
@@ -237,11 +238,16 @@ class UserPreferencesForm(forms.ModelForm):
     meeting_invite_subscriptions = forms.ModelMultipleChoiceField(
         queryset=MeetingType.objects.filter(archived=False).order_by('name'), required=False,
         widget=forms.CheckboxSelectMultiple)
+    meeting_invites_all = forms.BooleanField(required=False, label='Every kind of meeting, new kinds too')
     ignore_user_action = forms.BooleanField(required=False)
+
+    class Media:
+        js = ('js/meeting-invites.js',)
 
     class Meta:
         model = UserPreferences
-        fields = ('event_edited_field_subscriptions', 'meeting_invite_subscriptions', 'ignore_user_action')
+        fields = ('event_edited_field_subscriptions', 'meeting_invite_subscriptions', 'meeting_invites_all',
+                  'ignore_user_action')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -260,8 +266,12 @@ class UserPreferencesForm(forms.ModelForm):
             self.initial['meeting_invite_subscriptions'] = []
 
     def clean(self):
-        """Report reminders and event changes have no "off", so each needs email, Slack or both."""
+        """Report reminders and event changes have no "off", so each needs email, Slack or both. With every kind of
+        meeting ticked, the kinds already saved are kept, since the page locks those boxes (``meeting-invites.js``)."""
         data = super().clean()
+        if data.get('meeting_invites_all'):
+            data['meeting_invite_subscriptions'] = (list(self.instance.meeting_invite_subscriptions.all())
+                                                    if self.instance.pk and self.instance.meeting_invites else [])
         for key, what in (('cc_report', 'Report reminders'), ('event_edit', 'Event changes')):
             if not data.get(key + '_email') and not data.get(key + '_slack'):
                 self.add_error(key + '_email', '%s need email, Slack or both.' % what)
@@ -280,7 +290,7 @@ class UserPreferencesForm(forms.ModelForm):
         prefs.cc_report_reminders = self._method(data['cc_report_email'], data['cc_report_slack'])
         prefs.event_edited_notification_methods = self._method(data['event_edit_email'], data['event_edit_slack'])
         prefs.event_edited_field_subscriptions = list(data['event_edited_field_subscriptions']) + EVENT_FIELDS_ALWAYS
-        prefs.meeting_invites = bool(data['meeting_invite_subscriptions'])
+        prefs.meeting_invites = bool(data['meeting_invite_subscriptions']) or data['meeting_invites_all']
         if commit:
             prefs.save()
             self.save_m2m()
