@@ -82,6 +82,31 @@ Each has the choice I'd make first.
 7. **One seeded description is still British:** the Software spend category is seeded as "Licences and anything billed on a recurring basis." (`finance/migrations/0002_seed_reference_data.py:61`), which the spelling test can't see inside a migration. I didn't check which pages show it. **I'd** add a data migration that changes it where it still reads as seeded, with the next finance migration.
    - **Decided 2026-12-18:** changed in the admin after the deploy (on `deploy.md`'s list); the seed is put right when the hardcoded seeds come out of the migrations.
 
+## Third pass, 2026-12-18: forms whose parts don't follow each other
+
+Asked for by the maintainer after the temp ID form was found offering one person's events for another. Three helpers read the whole site, not only the 58 commits: every picker against what the server accepts, every form where one field depends on another or on the address, and every help page outside Access against the code. Security findings are in the private file (S3 to S6).
+
+### Fixed
+
+| Commit | What |
+|---|---|
+| `9740e545`, `ab78431d` | The temp ID form's person picker lists only who may have one, and picking someone opens the form again with their events. |
+| `ccec1166` | A date or time a script fills in shows on the page: New meeting's type defaults, the projectionist form's *Reset date*, the 2012 event form's copy-the-start button. Proved in a headless browser on New meeting only: picking a type sent a start and end while both boxes looked empty. No automated test. |
+| `d02567eb` | The key ring hand-off picker lists only who the form accepts. A line that never filtered the projectionist picker is gone. |
+| `68f8e714` | Thirteen wrong statements in the help pages: who gets a client handover's link and for how long, who a copied event leaves out (no training check exists), a *Reset form* button that doesn't exist, who hears of a changed or deleted meeting (those subscribed to that type's invites, not attendees), four button and tab names, a finance check described as a refusal, the permission to mark a bill paid, and when the billing digest is sent. |
+
+### Questions
+
+8. **A new event started from a program keeps that program's payer when the program is changed on the form** (medium). *Add an event* on a program's page opens the form with its usual payer and LNL contact filled in (`events/views/mkedrm.py:101`). Change or clear Program and save: `making.prepare` fills them only when empty, so the event is billed to the first program's payer. Read, not run. **I'd** stop filling the two in on opening: `prepare` already fills both on saving from the program finally chosen, and the form already says "Payer from its program or kind" for an empty payer. The cost is that the payer isn't shown until saved. Or have the Program box refill them with a script.
+9. **A paid bill can be changed without *Mark unpaid* first** (medium). The help says to mark it unpaid first, and deleting does refuse (`finance/views/billing.py:252`), but `BillingUpdate` (line 144) never checks, and the event page offers *Update*. **I'd** have it refuse as deleting does (`_refuse_paid`); it is a finance rule, so it waits for a yes.
+10. **The Preferences row "You're made crew chief" decides every crew notice** (`site_tmpl/preferences.html:30`, `events/tell.py:22`): canceled, back on, rain plan, a position given, "you didn't check out". The help says everyone on the crew hears of a cancellation (`docs/help/events/statuses.rst:35`), which is true only with a box ticked. **I'd** rename the row to say it covers all notices about events you crew. Whether a cancellation should reach people who unticked both is yours to decide; access messages now do (question 2).
+11. **Fees and discounts aren't checked against the price list on the server** (low). Only `refresh-event-pricelist.js` unticks a fee the chosen list has no rate for; if its fetch fails the fee is saved. I didn't trace what such a row charges. **I'd** add a `clean` check on the event form, as sub-type against kind has.
+12. **The worktag box says "Ends in -AG, -CC, -GF, -GR, or -DE"** (`events/forms.py:1285`, `docs/help/clients/pay-bill.rst:20`) and accepts any two capital letters. **I'd** leave the check loose and reword the help to "such as", unless those five are the only ones Workday has.
+13. **Who can see a laptop's administrator password.** The help says active members; the seed (`fixtures/groups.json`) gives it to Officer only; the local copy's Active group has it. **I'd** check production's groups and make the seed and the help say the same.
+14. Smaller, words only, left for a yes: quotes' "Exec are told" means the VP's list; the meeting help names a permission "Modify Meeting Details" and ties sending notices to the *New meeting* button, where the code checks `create_mtg` and `send_mtg_notice`; finance's Queue tab needs view and edit in the menu while its page checks only view.
+
+Not checked in this pass: members, inventory, devices and emails forms beyond a search; views that read ids from a POST without a form; the crew and hours formsets; finance's ledger forms were sampled. About 300 help claims were checked and the helpers listed what they couldn't verify: search behavior, calendar display, term-meeting room warnings, the queue's suggestions and the reports' contents.
+
 ---
 
 ## Left alone
