@@ -155,6 +155,9 @@ class BillingUpdate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
         if self.event.closed:
             messages.add_message(request, messages.ERROR, 'Event is closed.')
             return HttpResponseRedirect(reverse('events:detail', args=(self.kwargs['event'],)))
+        bill = self.get_queryset().filter(pk=self.kwargs['pk']).first()
+        if bill is not None and bill.date_paid:
+            return _refuse_paid(request, bill, "changed")
         return super(BillingUpdate, self).dispatch(request, *args, **kwargs)
 
     def get_queryset(self):

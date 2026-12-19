@@ -136,6 +136,17 @@ class BillingViewTests(ViewTestCase):
         # Raise permission denied if for some reason event and bill pks do not match
         self.assertOk(self.client.get(reverse("finance:bill-edit", args=[self.e.pk, another_bill.pk])), 404)
 
+        # A paid bill is sent back, saying to mark it unpaid first, and a hand-made POST changes nothing.
+        bill.date_paid = timezone.localdate()
+        bill.save()
+        response = self.client.get(reverse("finance:bill-edit", args=[self.e.pk, bill.pk]), follow=True)
+        self.assertContains(response, "be changed. Mark it unpaid first.")
+        self.client.post(reverse("finance:bill-edit", args=[self.e.pk, bill.pk]),
+                         {"date_billed": timezone.localdate(), "amount": 1.00, "save": "Save Changes"})
+        self.assertNotEqual(Billing.objects.get(pk=bill.pk).amount, 1)
+        bill.date_paid = None
+        bill.save()
+
         # Test valid input
         valid_data = {
             "date_billed": timezone.localdate(),
