@@ -167,7 +167,7 @@ class IOrgForm(FieldAccessForm):
     user_in_charge = AutoCompleteSelectField('Users')
     associated_orgs = AutoCompleteSelectMultipleField('Orgs', required=False)
     associated_users = AutoCompleteSelectMultipleField('Users', required=False)
-    worktag = forms.CharField(required=False, help_text='Ends in -AG, -CC, -GF, -GR, or -DE')
+    worktag = forms.CharField(required=False, help_text='Ends in two letters, such as -AG, -CC, -GF, -GR or -DE')
     notes = forms.CharField(widget=EasyMDEEditor(), label="Internal notes", required=False)
 
     class FieldAccess:
@@ -1174,7 +1174,7 @@ class ExternalOrgUpdateForm(forms.ModelForm):
         super(ExternalOrgUpdateForm, self).__init__(*args, **kwargs)
 
     associated_users = AutoCompleteSelectMultipleField('Users', required=True)
-    worktag = forms.CharField(required=False, help_text='Ends in -AG, -CC, -GF, -GR, or -DE')
+    worktag = forms.CharField(required=False, help_text='Ends in two letters, such as -AG, -CC, -GF, -GR or -DE')
 
     def clean_worktag(self):
         """Same rule as ``IOrgForm.clean_worktag``."""
@@ -1282,7 +1282,7 @@ class WorkdayForm(forms.ModelForm):
         model = Event2019
         fields = 'workday_fund', 'worktag', 'workday_form_comments'
 
-    worktag = forms.CharField(required=True, help_text='Ends in -AG, -CC, -GF, -GR, or -DE')
+    worktag = forms.CharField(required=True, help_text='Ends in two letters, such as -AG, -CC, -GF, -GR or -DE')
 
 
 class MKHoursForm(forms.ModelForm):
