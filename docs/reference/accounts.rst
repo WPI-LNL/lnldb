@@ -9,7 +9,8 @@ Preferences
 ``/my/preferences/`` (``accounts.views.user_preferences``, ``accounts.forms.UserPreferencesForm``, template
 ``preferences.html``) edits the person's own ``UserPreferences``. The form shows each stored setting as tick boxes:
 
-- ``cc_add_subscriptions`` is the *You're made crew chief* row's two boxes.
+- ``cc_add_subscriptions`` is the *News about events you crew* row's two boxes. It decides every crew notice
+  (``events.tell.ways``); card access messages fall back to email when both are off (``tell_always``).
 - ``cc_report_reminders`` and ``event_edited_notification_methods`` store ``email``, ``slack`` or ``all``, so their
   rows refuse to save with neither box ticked.
 - ``event_edited_field_subscriptions`` always includes location, setup time, start time and end time

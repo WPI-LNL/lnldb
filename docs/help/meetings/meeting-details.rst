@@ -6,9 +6,9 @@ The LNLDB keeps LNL's meetings, past and coming (General Body, Exec, committees 
 agendas, attendance and files.
 
 .. caution::
-    **Permission Required:** Modify Meeting Details
+    **Permission Required:** Create a meeting, and Edit all meeting info to change one
 
-    No `New meeting` button on the `Meetings` page? Your role doesn't let you add meetings or send notices.
+    No `New meeting` button on the `Meetings` page? Your role doesn't let you add meetings.
 
 
 **To create a new meeting:**

@@ -6,9 +6,9 @@ Once a meeting exists (see :doc:`Create or Edit a Meeting <meeting-details>`), y
 club. The Secretary usually does.
 
 .. caution::
-    **Permission Required:** Modify Meeting Details
+    **Permission Required:** Send meeting notices manually
 
-    No `New meeting` button on the `Meetings` page? Your role doesn't let you add meetings or send notices.
+    No `Send meeting email` button on the meeting's `Emails` tab? Your role doesn't let you send notices.
 
 
 **To send a meeting notice:**
