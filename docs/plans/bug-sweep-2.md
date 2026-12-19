@@ -31,6 +31,11 @@ The table counts the two fixed security findings (one medium, one low). Severity
 
 ### Not covered
 
+**TODO (the maintainer, in a separate session): finish the first pass.** Two parts are still owed, both over the commits from 2dc01242 to c45f89df. Nothing in the third pass covers them.
+
+1. Photograph the 28 addresses again with `tools/checks/check_page.py` (the four accounts, light and dark, desktop and phone) and look at every picture, not only the check's report. Delete them afterward with `--clean`.
+2. Read in full what was only skimmed: finance's changes, the payer and requester becoming officers-only (559414be), the projection addresses and their redirects, the phone number format, the projection cleanup command, and every rule of the letters' editor and the scheduled meeting notices.
+
 - **The pictures were not all looked at.** The check's own report was read for all of them; I opened 8 (Card access, Temp IDs, Keys, a request, Temp cards, Add access, and Home as the President and as an Active member). The rest were deleted unseen.
 - **Nothing was clicked in a browser.** Forms were read and covered by tests, not submitted in a page.
 - **MariaDB with rows in it.** There is no MySQL copy of real rows on this machine, so the migrations ran there on an empty database only. The whole test suite ran on SQLite only.
