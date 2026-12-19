@@ -40,6 +40,7 @@ These need working out; each may become a plan of its own.
 - **CI on MariaDB 10.5** (decided 2026-12-17): run the test suite on what production runs, beside SQLite. `.github/workflows/django-ci.yml` has the other checks.
 - **The projection cleanup command**: written 2026-12-17 (`manage.py projection_cleanup`, `projection-by-kind.md`). It lists the events that aren't films but book a projection service, and moves only the ones the Head Projectionist marks. Run on production after the deploy (below).
 - **Decide the calendar feeds with the officers and members** (`calendar-feed.md`, parked 2026-12-18): one feed or personal ones, public or members' events on it, and which visibility each event kind and subtype should have (*Setup* and *Strike* default to public). Production's `feed.ics` changes at the deploy either way, so tell its subscribers what they will get.
+- **Check what each group may do, on the dev server** (bug sweep 2, decided 2026-12-18): list every group in the admin with its permissions and members, and compare with what each should hold. The membership groups and Officer are the base; each role group (AVP, AHP, ATD and the like) should hold less than Officer, and a group left from testing goes. The profile page lets anyone who changes memberships tick any group, so a group that holds too much is one tick away.
 - More, still to be listed.
 
 ## The day of the deploy (checked by hand)
