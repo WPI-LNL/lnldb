@@ -257,7 +257,7 @@ class HandOverForm(forms.Form):
 class MoveForm(forms.Form):
     """Checking a key ring out or in, with the other rings in the box, which start unticked so each is looked for; or
     handing it off, to whom."""
-    to = AutoCompleteSelectField('Users', label="Hand it to")
+    to = AutoCompleteSelectField('Members', label="Hand it to")
     in_box = forms.ModelMultipleChoiceField(
         KeyRing.objects.none(), required=False, widget=forms.CheckboxSelectMultiple,
         label="Tick each ring you can see in the box", help_text="Exec are told of any that aren't there.")
