@@ -433,6 +433,12 @@ class AccountsTestCase(ViewTestCase):
             'save': 'Set Password'
         }
 
+        # A password that is too short, all numbers or a common one is refused
+        for weak in ('a', '8675309123', 'password123'):
+            page = self.client.post(reverse("accounts:password", args=[1]),
+                                    {'new_password1': weak, 'new_password2': weak, 'save': 'Set Password'})
+            self.assertTrue(page.context['form'].errors, weak)
+
         # Should send to login page on success (rendered as view - status should be 200)
         self.assertOk(self.client.post(reverse("accounts:password", args=[1]), data))
 

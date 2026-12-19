@@ -10,12 +10,8 @@ Set the password yourself
 -------------------------
 
 Log in with your WPI Microsoft account, click your name at the top right, then `Edit profile`. In the `Name and login`
-part, click `Set a password for non-SSO login` and enter the password. It needs at least 8 characters, with at least one
-of each:
-
-- a capital letter
-- a number
-- a non-alphanumeric character or symbol
+part, click `Set a password for non-SSO login` and enter the password. It needs at least 8 characters, and can't be
+only numbers, a common password such as "password123", or close to your name, username or email address.
 
 .. seealso::
     `Update my profile <https://lnl.wpi.edu/me>`_

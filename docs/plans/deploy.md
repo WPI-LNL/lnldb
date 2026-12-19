@@ -47,6 +47,7 @@ Filled in during Stage 2. From the Django upgrade plan: log in and out through M
 
 ## After the deploy
 - **Set the card reminder** (bug sweep 2, decided 2026-12-18): *Remind about cards after (days)* in Temp ID settings starts blank, which means never, so nobody is reminded to bring a physical temp card back until it is set. Set it when the cards are entered.
+- **Delete the leftover `test` group** in the admin, *Groups*, if production has one (bug sweep 2, decided 2026-12-18). Nobody should be in it.
 - **Fix one seeded word in the admin** (bug sweep 2, decided 2026-12-18): the Software spend category's description still reads "Licences"; change it to "Licenses". The seed itself is put right when the hardcoded seeds come out of the migrations.
 - Close the GitHub issues the work fixed (the list is in `ui-overhaul-2.md`, with #968 and #805 added 2026-12-16; check #1033 on production first). #808 stays open.
 - **Email through a WPI Exchange SMTP relay** (#1046, decided 2026-12-16; after the deploy so it holds nothing up). Microsoft is retiring the username and password login production sends with (`smtp.office365.com`). Ask ITS's IAM team for an Exchange SMTP relay for the server's static IP; LNLDB then needs no code change, only `EMAIL_URL` pointed at the relay (`lnldb/settings.py` already reads it). Snipe and Vaultwarden on the same server use the same login and can move to the relay too. Record the setting in `docs/develop/deploy.rst`.

@@ -450,6 +450,14 @@ AJAX_LOOKUP_CHANNELS = {
     'ProjectTags': ('finance.lookups', 'ProjectTagLookup')
 }
 
+# For a local password (people without a WPI login); most sign in through Microsoft. docs/help/accounts/local-login.rst
+# tells people these rules.
+AUTH_PASSWORD_VALIDATORS = [
+    {'NAME': 'django.contrib.auth.password_validation.' + name} for name in (
+        'UserAttributeSimilarityValidator', 'MinimumLengthValidator', 'CommonPasswordValidator',
+        'NumericPasswordValidator')
+]
+
 AUTHENTICATION_BACKENDS = (
     'django.contrib.auth.backends.ModelBackend',  # default
     'data.backends.PermissionShimBackend',
