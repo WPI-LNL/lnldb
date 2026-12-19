@@ -80,7 +80,7 @@ Each has the choice I'd make first.
 6. **The help page promises a card reminder that is off until it is set.** It says "You're reminded to give it back a few days after your dates end", but *Remind about cards after (days)* in Temp ID settings starts blank, which means never (`access/models.py:225`). **I'd** set it on production when the cards are entered, and add it to `deploy.md`'s list; or give the setting a starting value.
    - **Decided 2026-12-18:** set it on production; it is on `deploy.md`'s list for after the deploy.
 7. **One seeded description is still British:** the Software spend category is seeded as "Licences and anything billed on a recurring basis." (`finance/migrations/0002_seed_reference_data.py:61`), which the spelling test can't see inside a migration. I didn't check which pages show it. **I'd** add a data migration that changes it where it still reads as seeded, with the next finance migration.
-   - **Proposed 2026-12-18, not yet agreed:** changed in the admin after the deploy (on `deploy.md`'s list); the seed is put right when the hardcoded seeds come out of the migrations.
+   - **Decided 2026-12-18:** changed in the admin after the deploy (on `deploy.md`'s list); the seed is put right when the hardcoded seeds come out of the migrations.
 
 ---
 
