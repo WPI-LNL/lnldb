@@ -152,6 +152,8 @@ def editattendance(request, mtg_id):
             # Attendees' calendars need to know when the meeting moved, in time or place.
             if set(form.changed_data) & {'location', 'date', 'start', 'end'} and send_invites([m], is_update=True):
                 messages.warning(request, "The meeting is saved, but the updated calendar invites could not be sent.")
+            if set(form.changed_data) & {'location', 'date', 'start'}:
+                notices.warn_if_waiting(request, [m])
             url = reverse('meetings:detail', args=(m.id,)) + "#attendance"
             return HttpResponseRedirect(url)
     else:

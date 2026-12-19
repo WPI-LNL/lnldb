@@ -1312,6 +1312,9 @@ class ReconcileForm(BaseAllocationForm):
         """ Compact styling: this form is rendered many times down one page. """
         super(ReconcileForm, self).__init__(*args, **kwargs)
         self.helper = finance_form_helper()
+        for field in self.fields.values():
+            if getattr(field, 'empty_label', None) == '---------':
+                field.empty_label = ''  # nothing chosen shows as an empty box, not Django's dashes
         if 'audit_explanation' in self.fields:
             self.fields['audit_explanation'].widget.attrs['rows'] = 2
 

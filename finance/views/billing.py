@@ -354,10 +354,10 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
         key = getattr(event, 'workday_form_hash', None)  # an event from before 2019 has none
         pay = self.request.build_absolute_uri(reverse('events:worktag-form', args=[event.pk])) + (
             '?verification=%s' % key if key else '')
-        values = {'client': event.org_to_be_billed, 'event': event.event_name, 'pay_link': pay,
+        values = {'client': event.org_to_be_billed or 'client', 'event': event.event_name, 'pay_link': pay,
                   'treasurer': self.request.user.get_full_name()}
         subject, body = letters.words('bill')
-        kwargs['initial'] = {'subject': letters.fill(subject, values), 'message': letters.fill(body, values)}
+        kwargs['initial'] = {'subject': letters.fill_subject(subject, values), 'message': letters.fill(body, values)}
         return kwargs
 
     def form_valid(self, form):
@@ -419,7 +419,7 @@ class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, L
                   'itemized': "Each event's itemized invoice follows it in the same file." if bill.attach_event_invoices
                   else '', 'treasurer': self.request.user.get_full_name()}
         subject, body = letters.words('multibill')
-        kwargs['initial'] = {'subject': letters.fill(subject, values), 'message': letters.fill(body, values)}
+        kwargs['initial'] = {'subject': letters.fill_subject(subject, values), 'message': letters.fill(body, values)}
         return kwargs
 
     def form_valid(self, form):

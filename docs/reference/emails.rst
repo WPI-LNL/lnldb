@@ -25,7 +25,10 @@ How it works
   A body is Markdown with placeholders such as ``{first_name}``, filled by ``letters.fill`` and never by Django's
   templates; a list fills one ``- item`` line each. The Markdown style ``email`` (settings) shows typed HTML as text,
   makes bare links and addresses into links and keeps new lines; ``letters.to_html`` writes the inline styles on each
-  block, and ``letters.to_text`` writes out links for the text part. Both go into ``emails/email_letter``.
+  block, and ``letters.to_text`` writes out links for the text part. Both go into ``emails/email_letter``. A subject is
+  filled by ``letters.fill_subject``, which keeps it to one line, since a list placeholder there would break the
+  email's header. ``{% letter %}`` fills its HTML with the values escaped (``letters.escape_markdown``), since they are
+  what people typed, such as an event's name, and must not make a link in an LNL email.
 - **The Emails page** (People, *Emails*, ``views.preview_list``) previews every email with invented data for officers.
   A letter has *Edit* for whoever has its permission (``views.letter_edit``): the subject and body, a preview that
   redraws as you type (``views.letter_draft``, ``static/js/letter-editor.js``), *Send me a test* to your own address,

@@ -116,7 +116,7 @@ def build(key, words=None):
     if kind:
         saved_subject, body = words or (kind.subject, kind.body)
         if kind.subject is not None:
-            subject = letters.fill(saved_subject or '', kind.sample)
+            subject = letters.fill_subject(saved_subject or '', kind.sample)
         if template == 'emails/email_letter':
             context.update(letters.context(body, kind.sample))
         elif kind.part:

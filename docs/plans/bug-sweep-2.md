@@ -31,10 +31,7 @@ The table counts the two fixed security findings (one medium, one low). Severity
 
 ### Not covered
 
-**TODO (the maintainer, in a separate session): finish the first pass.** Two parts are still owed, both over the commits from 2dc01242 to c45f89df. Nothing in the third pass covers them.
-
-1. Photograph the 28 addresses again with `tools/checks/check_page.py` (the four accounts, light and dark, desktop and phone) and look at every picture, not only the check's report. Delete them afterward with `--clean`.
-2. Read in full what was only skimmed: finance's changes, the payer and requester becoming officers-only (559414be), the projection addresses and their redirects, the phone number format, the projection cleanup command, and every rule of the letters' editor and the scheduled meeting notices.
+**Done 2026-12-18 in a second session:** the pictures were taken again and every one was looked at, and what was skimmed was read in full. See "Fourth pass" below. The notes that follow are about the first pass as it was run.
 
 - **The pictures were not all looked at.** The check's own report was read for all of them; I opened 8 (Card access, Temp IDs, Keys, a request, Temp cards, Add access, and Home as the President and as an Active member). The rest were deleted unseen.
 - **Nothing was clicked in a browser.** Forms were read and covered by tests, not submitted in a page.
@@ -123,6 +120,59 @@ Asked for by the maintainer after the temp ID form was found offering one person
 Not checked in this pass: members, inventory, devices and emails forms beyond a search; views that read ids from a POST without a form; the crew and hours formsets; finance's ledger forms were sampled. About 300 help claims were checked and the helpers listed what they couldn't verify: search behavior, calendar display, term-meeting room warnings, the queue's suggestions and the reports' contents.
 
 ---
+
+## Fourth pass, 2026-12-18: the first pass finished
+
+The two parts the first pass left (above, "Not covered"), over 2dc01242 to c45f89df, in a second session.
+
+- **Pictures:** 28 addresses again (the first pass didn't list its 28, so these are chosen afresh from the templates the range changed: Access, Home, the event list, calendar and an event, programs, open positions, meetings and a meeting, the Secretary's pages, finance's dashboard, billing, queue and reports, films and Preferences), as a non-superuser officer (the President), an Active member, an account in no group and a superuser, light and dark, desktop and phone: 448 pictures. Every one was opened by a helper, except the refusal pages, which are all the same page (one was looked at). No page crashed or scrolled sideways. Every refusal was one that should refuse: the Active member is kept out of finance, the officers' Access pages, someone else's temp ID and the Secretary's pages, and the account in no group sees only Home and Preferences.
+- **Read in full** by three helpers, each finding proved by a throwaway test: finance's changes; the payer and requester becoming officers-only (559414be), the projection addresses and their redirects, the phone number format and the projection cleanup command; and every rule of the letters' editor and the scheduled meeting notices. One security finding is in the private file (S7).
+- **The whole suite:** 3,568 tests pass with the fixes, each new test failing without its fix.
+
+### Fixed
+
+| Severity | What went wrong | Where |
+|---|---|---|
+| Medium | A list placeholder in a subject (`{meetings}` in the welcome letter's) put a line break in the email's header, so making someone a member gave an error page and their groups weren't saved. A filled subject is now kept to one line everywhere one is made (`letters.fill_subject`) | `emails/letters.py` and the six places that fill a subject |
+| Medium | Four production addresses gave "page not found": `training/<id>/update/` (the *Reschedule* link in PIT approval emails already sent), `update/<id>/`, `rm/<id>/` and `list/detail/pdf/`. Each now sends you on, like the others | `projection/urls.py`, `data/tests/test_old_addresses.py` |
+| Medium | Onboarding's phone box was a number box, which empties the "(508) 555-0100" form the site writes into it, so the number was saved blank. It is a text box now, as on the profile | `accounts/onboarding.py` |
+| Low | The projection cleanup command left a moved event with its old kind's sub-type, so the next edit was refused | `events/management/commands/projection_cleanup.py` |
+| Low | The cleanup command refused a list saved by Excel as "CSV UTF-8" (the byte order mark at its start) | the same |
+| Low | A bill's email for an event with no client began "Dear None," | `finance/views/billing.py` |
+| Low | The multi-bill list had no purple bar for films | `site_tmpl/finance/multibillings.html`, `events/templatetags/projection_marks.py` |
+| Low | A comment named `FundBehavior`, a class that is `FundBehaviour` | `finance/models.py` |
+| Low | On a phone, an event list's range of days with no times ran off the screen: dates may wrap once stacked | `static/css/local_styles.css` |
+| Low | *Remove access* was a tinted red button; removing is a red link (`DESIGN.md`, Buttons) | `site_tmpl/access/access_edit.html` |
+
+### Questions
+
+15. **A scheduled meeting notice still goes out after its meeting was moved, with the old date in its words** (medium). Moving a meeting (Edit, or a term's meetings) leaves its waiting notice's subject, message and `send_at` as they were, so the email can name the old day under a header with the new one, or go out after the meeting. **I'd** warn on Edit and on moving a term's meetings when a notice waits, with a link to it. Or have the job hold back a notice whose meeting has moved or passed and tell the Secretary.
+16. **The notice job sends a notice whose meeting has already happened, and retries a failing one every 15 minutes without end** (`meetings/jobs.py`). **I'd** have it skip a notice once its meeting has started, keep it as not sent, and tell the Secretary.
+17. **Small things seen in the pictures**, each a choice of words or looks:
+    - The temp card buttons say *Returned*, *Lost* and *Found*, which read like statuses next to the status tag; *Mark returned* and the like would say what they do.
+    - Billing shows a zero bill as "$0" among "$103.00"-style amounts; finance's rule is that `$0` means zero, so this may be meant.
+    - The queue's empty drop-downs show Django's "---------".
+    - *Programs* repeats the page title as its first heading.
+    - The meeting page's *Edit* is soft gray; `DESIGN.md` says soft blue, as on the event page.
+    - On Preferences in dark mode the gray "always" and the locked boxes are faint, and on a phone the tick boxes are small.
+    - Someone in no group gets every crew preference (chief reminders, every meeting type's invites).
+    - On a phone, Card access's level filter wraps with its last choice alone on a second line.
+    - Two quick links on Home have purple tiles. Purple is Projection's alone; their colors are set in the admin.
+
+**Decided 2026-12-18:**
+
+- 15: moving a meeting warns about a notice still waiting, with a link to it (`notices.warn_if_waiting`, on *Edit* and on moving a term's meetings). Nothing changes by itself. Done.
+- 16: once the meeting has started the job stops trying, records the notice as not sent and emails the Secretary. Done.
+- 17: the temp card buttons say *Mark returned*, *Mark lost* and *Mark found*; the meeting page's *Edit* is soft blue; the queue's empty drop-downs are blank; *Programs* gives its count under the title instead of a heading that repeats it; Preferences reads clearly in dark mode and its boxes are bigger on a phone; Card access's level filter stays on one line and scrolls on a phone. Done. "$0" stays (finance's rule). The no-group account's crew preferences are left. The two purple quick link tiles are changed in the admin after the deploy (`deploy.md`).
+- S7 (private file): typed values are escaped in letters' HTML (`letters.escape_markdown`). Done.
+
+### Left alone
+
+- A notice edited and saved in the same instant the job sends it can go twice. The edit page loads the notice again when it is sent and refuses one already gone, so a page left open can't; only two requests at once can.
+- A notice whose email went but whose record then failed to save is sent again on the next run. Rare, and the opposite would lose a notice.
+- Finance's bulk bar showing over the queue in the pictures: it is fixed to the bottom of the screen and pushed below it until something is ticked, and a full-page picture draws past the bottom. Not on a real screen.
+- The past meetings table scrolls sideways inside its box on a phone, which the rules allow.
+- A Placeholder that isn't confirmed shows to members: on purpose (`BaseEvent.follow_kind`, an event LNL isn't doing shows to whoever its kind says). The event page's contact card shows to whoever can see the event, as on production.
 
 ## Left alone
 

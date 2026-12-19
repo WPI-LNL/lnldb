@@ -56,7 +56,7 @@ def send_surveys():
         if not Event2019.objects.filter(pk=event.pk, survey_sent=False).update(survey_sent=True):
             return False
         try:
-            SurveyEmailGenerator(event=event, subject=letters.fill(letters.words('survey')[0], {'event': event.event_name}),
+            SurveyEmailGenerator(event=event, subject=letters.fill_subject(letters.words('survey')[0], {'event': event.event_name}),
                                  to_emails=event.contact.email).send()
         except Exception:
             Event2019.objects.filter(pk=event.pk).update(survey_sent=False)

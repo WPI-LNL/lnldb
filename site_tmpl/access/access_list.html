@@ -20,7 +20,7 @@
     </div>
     <div class="lnl-filter">
         <span class="lnl-filter-label" id="f-level">Level</span>
-        <div class="btn-group flex-wrap" role="group" aria-labelledby="f-level">
+        <div class="btn-group lnl-scroll-tabs mw-100" role="group" aria-labelledby="f-level">
             <a class="btn btn-outline-secondary{% if not level %} active" aria-current="true{% endif %}" href="?show={{ show }}">All levels</a>
             {% for each in levels %}
                 <a class="btn btn-outline-secondary{% if each == level %} active" aria-current="true{% endif %}" href="?show={{ show }}&amp;level={{ each.pk }}">{{ each }}</a>

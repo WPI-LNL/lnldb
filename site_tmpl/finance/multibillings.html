@@ -1,6 +1,6 @@
 {# Every multi-bill, newest first: what each covers, what it comes to, and where it stands. #}
 {% extends 'finance/base_finance.html' %}
-{% load finance_extras %}
+{% load finance_extras projection_marks %}
 
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:billing' %}">&larr; Billing</a>{% endblock %}
 {% block page_title %}Multi-bills{% endblock %}
@@ -28,9 +28,10 @@
                     </tr>
                     </thead>
                     <tbody>
+                    {% projection_rows page.object_list as films %}
                     {% for bill in page.object_list %}
-                        <tr>
-                            <td data-col="title"><a href="{% url 'finance:multibill-detail' bill.pk %}">{{ bill.display_name }}</a></td>
+                        <tr class="{{ bill|projection_class:films }}">
+                            <td data-col="title"><a href="{% url 'finance:multibill-detail' bill.pk %}">{{ bill.display_name }}</a>{{ bill|projection_word:films }}</td>
                             <td data-label="Bill to">{% if bill.org %}{{ bill.org.retname }}{% else %}<span class="text-body-secondary">not set</span>{% endif %}</td>
                             <td data-label="Events" class="lnl-clamp-phone">
                                 {% for event in bill.events.all %}{{ event.event_name }}{% if not forloop.last %}, {% endif %}{% endfor %}

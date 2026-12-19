@@ -74,7 +74,7 @@ class Command(BaseCommand):
         film = EventKind.for_purpose(EventKind.Purpose.FILM)
         if film is None:
             raise CommandError("No kind is marked Film in the admin.")
-        with open(file, newline='') as given:
+        with open(file, newline='', encoding='utf-8-sig') as given:  # utf-8-sig also reads Excel's "CSV UTF-8"
             rows = list(csv.DictReader(given))
         if not rows or set(COLUMNS) - set(rows[0]):
             raise CommandError("That isn't a list this command made: it needs the columns %s." % ', '.join(COLUMNS))
@@ -103,6 +103,8 @@ class Command(BaseCommand):
         with transaction.atomic(), reversion.create_revision():
             for event in moving:
                 event.kind = film
-                event.save(update_fields=['kind'])
+                if event.subtype_id and event.subtype.kind_id != film.pk:
+                    event.subtype = None  # a sub-type of the old kind isn't one of Film's
+                event.save(update_fields=['kind', 'subtype'])
             reversion.set_comment("Kind changed to %s: it is a film (projection cleanup)" % film)
         self.stdout.write("Moved %d events to %s." % (len(moving), film))

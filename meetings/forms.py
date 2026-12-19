@@ -239,7 +239,7 @@ class _SentNowOrLater(forms.ModelForm):
             # A new notice starts from the Secretary's words (emails/letters.py), filled in for this meeting.
             values = letters.notice_values(meeting)
             subject, body = letters.words('meeting-notice')
-            self.fields['subject'].initial = letters.fill(subject, values)[:128]
+            self.fields['subject'].initial = letters.fill_subject(subject, values)[:128]
             self.fields['message'].initial = letters.fill(body, values)
         self.helper = FormHelper()
         self.helper.layout = Layout(*self.Meta.fields, 'send_at', FormActions(

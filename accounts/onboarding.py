@@ -93,8 +93,9 @@ class OnboardingContactInfoForm(forms.Form):
     }))
     city = forms.CharField(max_length=32, required=False, widget=forms.TextInput(attrs={'placeholder': 'City'}))
     state = forms.CharField(max_length=32, required=False, widget=forms.TextInput(attrs={'placeholder': 'State'}))
-    phone = forms.CharField(required=False, widget=forms.NumberInput(attrs={'placeholder': '10-digit phone number'}),
-                            validators=[MinLengthValidator(10), MaxLengthValidator(10)])
+    # A text box, as on the profile: lnl.js writes the number as (508) 555-0100, which a number box would empty
+    phone = forms.CharField(max_length=24, required=False, widget=forms.TextInput(attrs={
+        'placeholder': 'Phone number', 'inputmode': 'tel', 'autocomplete': 'tel'}))
 
     def __init__(self, has_address, *args, **kwargs):
         super(OnboardingContactInfoForm, self).__init__(*args, **kwargs)

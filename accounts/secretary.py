@@ -23,7 +23,7 @@ from events import terms
 from events.forms import TermForm, TermYearForm
 from events.models import Term
 from helpers.revision import set_revision_comment
-from meetings import terms as meeting_terms
+from meetings import notices as meeting_notices, terms as meeting_terms
 from meetings.forms import BaseTermMeetingFormSet, TermMeetingForm
 from meetings.models import TermMeeting
 from meetings.views import invite_failure_message, send_invites
@@ -199,6 +199,7 @@ def move_meetings(request, pk):
                 messages.warning(request, "The calendar updates for %d meeting%s could not be sent. The meetings are "
                                           "moved." % (len(failed), '' if len(failed) == 1 else 's'))
             messages.success(request, "Moved %d meeting%s." % (len(done), '' if len(done) == 1 else 's'))
+            meeting_notices.warn_if_waiting(request, done)
         return HttpResponseRedirect(back)
     return render(request, 'secretary_move_meetings.html', {'term': term, 'found': found, 'back': back})
 

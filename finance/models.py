@@ -480,7 +480,7 @@ def fiscal_year_choices(back=None, forward=None):
 #   from the admin would change nothing without code to go with it.
 # * ClientType is *derived* from the linked event's billing fund. It is never
 #   stored or chosen, so there is nothing to configure.
-# * FundBehavior is what the year-end close and the balance page branch on.
+# * FundBehaviour is what the year-end close and the balance page branch on.
 #   The funds themselves are rows anyone can add; how money in one behaves at
 #   June 30 is one of three things SGA does, and a fourth would need code.
 #

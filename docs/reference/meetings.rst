@@ -28,9 +28,12 @@ How it works
   the time set to 32 hours before the meeting. A scheduled notice keeps its time in ``send_at`` and shows on the meeting
   page as *Scheduled*, with *Edit* and *Cancel*, until the ``send-meeting-notices`` job sends it (within 15 minutes of
   its time). The job first takes it off the list (``send_at`` emptied), so a run cut short can't send it twice, and puts
-  it back if sending fails. It goes with the events that were ticked, as they are when it sends; to change which, edit
-  it. A crew list's ``sent_at`` is when it went, and a meeting notice's sends are in ``AnnounceSend``. The time starts
-  blank when 32 hours before the meeting has passed.
+  it back if sending fails. Once the meeting has started it stops trying: the notice is recorded as not sent and the
+  Secretary's list is emailed. It goes with the events that were ticked, as they are when it sends; to change which,
+  edit it. A crew list's ``sent_at`` is when it went, and a meeting notice's sends are in ``AnnounceSend``. The time
+  starts blank when 32 hours before the meeting has passed. Moving a meeting (*Edit*, or moving a term's meetings)
+  doesn't change a waiting notice, which was written with the old day and time, so it warns with a link to the notice
+  (``notices.warn_if_waiting``).
 - **A new notice's defaults:** it goes to the mailing list ticked *Default* in the admin (``TargetEmailList.is_default``,
   LNL General Body); the events from the meeting on start ticked and those before it don't; and a meeting notice's subject and message start from its letter (:doc:`emails`). Code
   never makes a list: until 2026 it made "LNL News" at a wrong address, ``lnlnews@wpi.edu``, which notices from 2022 to

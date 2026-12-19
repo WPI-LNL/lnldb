@@ -45,4 +45,10 @@ urlpatterns = [
     path('mk/', RedirectView.as_view(pattern_name='projection:new', permanent=True, query_string=True)),
     path('bulk/', RedirectView.as_view(pattern_name='projection:bulk-edit', permanent=True, query_string=True)),
     path('bulkevents/', RedirectView.as_view(pattern_name='projection:add-films', permanent=True, query_string=True)),
+    path('list/detail/pdf/', RedirectView.as_view(pattern_name='projection:pdf', permanent=True, query_string=True)),
+    path('update/<int:id>/', RedirectView.as_view(pattern_name='projection:edit', permanent=True, query_string=True)),
+    path('rm/<int:pk>/', RedirectView.as_view(pattern_name='projection:remove', permanent=True, query_string=True)),
+    # The Reschedule link in PIT request emails already sent
+    path('training/<int:id>/update/', RedirectView.as_view(pattern_name='projection:edit-request', permanent=True,
+                                                           query_string=True)),
 ]

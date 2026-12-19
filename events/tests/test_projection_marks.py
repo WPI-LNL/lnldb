@@ -61,6 +61,16 @@ class ProjectionMarksTests(ViewTestCase):
             drawn = template.render(Context({'rows': rows}))
         self.assertEqual(drawn, '[%s][][][%s][%s][]' % (BAR, BAR, BAR))
 
+    def test_a_multibill_is_marked_by_its_events(self):
+        from finance.models import MultiBilling
+        template = Template('{% load projection_marks %}{% projection_rows rows as films %}'
+                            '{% for row in rows %}[{{ row|projection_class:films }}]{% endfor %}')
+        films, concerts = (MultiBilling.objects.create(date_billed=timezone.localdate(), amount=1) for _ in range(2))
+        films.events.add(self.film, self.concert)
+        concerts.events.add(self.concert)
+        rows = list(MultiBilling.objects.filter(pk__in=[films.pk, concerts.pk]).order_by('pk').prefetch_related('events'))
+        self.assertEqual(template.render(Context({'rows': rows})), '[%s][]' % BAR)
+
     def test_the_list_marks_events_with_projection(self):
         response = self.client.get('/db/events/?status=upcoming&projection=show', follow=True)
         self.assertContains(response, 'Invented Concert')

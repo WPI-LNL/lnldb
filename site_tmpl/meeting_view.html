@@ -10,7 +10,7 @@
 {% block page_sub %}{{ m.datetime | daterange:m.endtime }}{% if m.location %} · {{ m.location }}{% endif %}{% endblock %}
 {% block page_actions %}
     {% permission user has 'meetings.edit_mtg' of m %}
-        <a class="btn btn-outline-secondary" href="{% url "meetings:edit" m.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+        <a class="btn btn-outline-primary" href="{% url "meetings:edit" m.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
         <div class="dropdown">
             <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More</button>
             <ul class="dropdown-menu dropdown-menu-end">

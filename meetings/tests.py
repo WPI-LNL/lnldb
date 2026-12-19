@@ -690,6 +690,32 @@ class ScheduledNoticeTest(ViewTestCase):
         self.assertTrue(models.AnnounceSend.objects.get(announce=notice).sent_success)
         self.assertIsNone(models.MeetingAnnounce.objects.get().send_at)
 
+    def test_a_notice_whose_meeting_has_started_is_not_sent_and_the_secretary_is_told(self):
+        self.post()
+        notice = models.MeetingAnnounce.objects.get()
+        past = timezone.now() - timezone.timedelta(hours=1)
+        models.Meeting.objects.filter(pk=self.meeting.pk).update(datetime=past)
+        models.MeetingAnnounce.objects.update(send_at=past - timezone.timedelta(days=1))
+        self.assertEqual(self.run_jobs()[0], '')
+        self.meeting.refresh_from_db()
+        self.assertEqual([m.subject for m in mail.outbox], ['Not sent: a notice for %s' % self.meeting.name])
+        self.assertFalse(models.AnnounceSend.objects.get(announce=notice).sent_success)
+        self.assertIsNone(models.MeetingAnnounce.objects.get().send_at)
+        self.run_jobs()
+        self.assertEqual(len(mail.outbox), 1)  # given up on, not tried again
+
+    def test_moving_a_meeting_warns_of_a_notice_still_waiting(self):
+        self.post()
+        notice = models.MeetingAnnounce.objects.get()
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_mtg'))
+        page = self.client.get(reverse('meetings:edit', args=[self.meeting.pk]))
+        data = {name: value for name, value in page.context['form'].initial.items() if value is not None}
+        moved = timezone.localtime(self.meeting.datetime + timezone.timedelta(days=1))
+        data.update(meeting_type=self.gbm.pk, date=moved.strftime('%Y-%m-%d'))
+        response = self.client.post(reverse('meetings:edit', args=[self.meeting.pk]), data, follow=True)
+        self.assertContains(response, 'still scheduled, written for the old day and time. <a href="%s">'
+                            % reverse('meetings:email-edit', args=[self.meeting.pk, notice.pk]))
+
     def test_it_goes_with_the_events_that_were_ticked(self):
         from events.tests.generators import Event2019Factory
         self.post()

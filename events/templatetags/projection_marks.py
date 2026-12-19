@@ -30,7 +30,9 @@ def _event_ids(row):
         return {event.pk} if event else set()
     if getattr(row, 'event_id', None):
         return {row.event_id}
-    events = getattr(row, 'events', None)       # a billing item
+    events = getattr(row, 'events', None)       # a billing item, or a multi-bill's events (prefetch them)
+    if hasattr(events, 'all'):
+        events = list(events.all())
     if isinstance(events, (list, tuple)):
         return {event.pk for event in events}
     return set()

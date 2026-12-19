@@ -145,6 +145,12 @@ class LetterTests(SimpleTestCase):
         self.assertEqual(letters.fill('Hi {first_name}, {nope}\n{meetings}', {'first_name': 'Jo', 'meetings': ['A', 'B']}),
                          'Hi Jo, {nope}\n- A\n- B')
 
+    def test_a_list_in_a_subject_stays_on_one_line(self):
+        # A newline in a subject raises BadHeaderError when sent, which the welcome email's send didn't catch
+        with mock.patch.object(letters, 'words', return_value=('Welcome {meetings}', 'Hi')):
+            message = letters.email('welcome', {'first_name': 'Jo', 'meetings': ['A', 'B']}, ['jo@example.com'])
+        self.assertEqual(message.email.subject, 'Welcome - A - B')
+
     def test_unknown_and_missing_placeholders_are_warned_about(self):
         found = letters.problems('welcome', 'Hi', 'Hi {first_name} {firstname}')
         self.assertEqual(len(found), 2)
@@ -309,6 +315,15 @@ class PartLettersTests(ViewTestCase):
         self.assertIn('Ask Sam for help: lnl-td@wpi.edu', text)
         self.assertIn('How was Spring Fling & Battle of the Bands?', self.render('survey')[1])
         self.assertIn('Report on Spring Fling & Battle of the Bands, please.', self.render('report-reminder')[1])
+
+    def test_a_typed_name_cant_make_a_link(self):
+        from django.template import Context, Template
+        self.letter.filter(key='survey').update(body='How was {event}?')
+        name = '[Pay your bill here](https://evil.example/pay) *now*'
+        html = Template('{% load letters %}{% letter "survey" "html" event=name %}').render(Context({'name': name}))
+        self.assertNotIn('<a ', html)
+        self.assertNotIn('<em>', html)
+        self.assertIn('[Pay your bill here](https://evil.example/pay) *now*', html)
 
     def test_a_crew_member_gets_no_resources(self):
         self.assertNotIn('first event as a crew chief', self.render('crew')[1])

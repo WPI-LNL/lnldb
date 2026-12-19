@@ -10,7 +10,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from reversion.models import Version
 
-from events.models import Category, EventKind, ServiceInstance
+from events.models import Category, EventKind, EventSubtype, ServiceInstance
 
 from .generators import Event2019Factory, ServiceFactory
 
@@ -75,3 +75,21 @@ class ProjectionCleanupTests(TestCase):
             self.assertIn('Nothing moved.', self.run_command('move', self.file))
         self.talk.refresh_from_db()
         self.assertNotEqual(self.talk.kind, self.film)
+
+    def test_a_moved_event_drops_its_old_kinds_sub_type(self):
+        self.talk.subtype = EventSubtype.objects.create(kind=self.talk.kind, name='Lecture')
+        self.talk.save()
+        self.run_command('list', self.file)
+        self.mark('Talk')
+        self.run_command('move', self.file, '--yes')
+        self.talk.refresh_from_db()
+        self.assertEqual((self.talk.kind, self.talk.subtype), (self.film, None))
+
+    def test_a_list_saved_by_excel_is_read(self):
+        self.run_command('list', self.file)
+        self.mark('Talk')
+        text = Path(self.file).read_text()
+        Path(self.file).write_text(text, encoding='utf-8-sig')  # Excel's "CSV UTF-8" starts with a byte order mark
+        self.run_command('move', self.file, '--yes')
+        self.talk.refresh_from_db()
+        self.assertEqual(self.talk.kind, self.film)

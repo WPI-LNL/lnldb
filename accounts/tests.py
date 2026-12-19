@@ -1018,6 +1018,11 @@ class OnboardingTestCase(ViewTestCase):
         self.assertTrue(user_info.is_valid())
         self.assertTrue(contact_form.is_valid())
 
+        # The phone is written as lnl.js tidies it, so the box is text, not a number box that would empty it
+        tidied = onboarding.OnboardingContactInfoForm(data=dict(contact_info, phone='(508) 555-0100'), has_address=False)
+        self.assertTrue(tidied.is_valid())
+        self.assertNotIn('type="number"', str(tidied['phone']))
+
         # Class year is optional
         no_year = onboarding.OnboardingUserInfoForm(data=dict(valid_user_info, class_year=''), instance=self.user)
         self.assertTrue(no_year.is_valid())

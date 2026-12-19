@@ -341,6 +341,10 @@ class NearMissReferenceTests(TestCase):
         form = ReconcileForm(parent_transaction=self.txn, prefix='t%s' % self.txn.pk)
         self.assertNotIn('fr_line_target', form.autofilled)
 
+    def test_an_empty_choice_on_the_queue_is_blank(self):
+        form = ReconcileForm(parent_transaction=self.txn, prefix='t%s' % self.txn.pk)
+        self.assertNotIn('---------', form.as_p())
+
     def test_the_fund_is_still_filled_in(self):
         """ Every SGA number is a funding request, whichever one it turns out to be. """
         found = suggest_all(self.txn)

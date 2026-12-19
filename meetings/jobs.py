@@ -12,7 +12,7 @@ from emails.generators import DefaultLNLEmailGenerator
 from events.models import get_host
 
 from . import notices
-from .models import CCNoticeSend, Meeting, MeetingAnnounce, _clock
+from .models import AnnounceSend, CCNoticeSend, Meeting, MeetingAnnounce, _clock
 
 NUDGE_BEFORE = datetime.timedelta(hours=48)
 
@@ -20,6 +20,21 @@ NUDGE_BEFORE = datetime.timedelta(hours=48)
 def _claim(model, notice):
     """Take a due notice off the waiting list, so a run cut short can't send it twice. False if another run has it."""
     return bool(model.objects.filter(pk=notice.pk, send_at=notice.send_at).update(send_at=None))
+
+
+def _too_late(model, notice):
+    """A claimed notice whose meeting has started: recorded as not sent, and the Secretary told, instead of sending
+    it late or trying again for ever."""
+    if model is MeetingAnnounce:
+        AnnounceSend.objects.create(announce=notice, sent_success=False)
+        what = 'The meeting notice "%s"' % notice.subject
+    else:
+        model.objects.filter(pk=notice.pk).update(sent_success=False, sent_at=timezone.now())
+        what = 'The crew list'
+    DefaultLNLEmailGenerator(
+        subject='Not sent: a notice for %s' % notice.meeting.name, to_emails=[settings.EMAIL_TARGET_S],
+        body="%s for %s wasn't sent before the meeting started, so it wasn't sent at all.\n\n%s" % (
+            what, notice.meeting.name, get_host() + reverse('meetings:detail', args=[notice.meeting_id]))).send()
 
 
 @every('send-meeting-notices', minutes=15)
@@ -32,6 +47,9 @@ def send_meeting_notices():
             when = notice.send_at
             if not _claim(model, notice):
                 return False
+            if notice.meeting.datetime <= now:
+                _too_late(model, notice)
+                return False
             try:
                 return sender(notice)
             except Exception:
@@ -40,9 +58,9 @@ def send_meeting_notices():
                 raise
         return one
 
-    sent = each(MeetingAnnounce.objects.filter(send_at__lte=now),
+    sent = each(MeetingAnnounce.objects.filter(send_at__lte=now).select_related('meeting'),
                 send(MeetingAnnounce, notices.send_notice))
-    sent += each(CCNoticeSend.objects.filter(send_at__lte=now),
+    sent += each(CCNoticeSend.objects.filter(send_at__lte=now).select_related('meeting'),
                  send(CCNoticeSend, notices.send_crew_list))
     return '%d notice%s sent.' % (sent, '' if sent == 1 else 's') if sent else ''
 

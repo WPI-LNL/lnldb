@@ -145,8 +145,8 @@ the approved ones to put in. *Hand over a card* picks a stored card (``TempCard`
 finishes the request; it makes no access row, since the card is the access (``tempids.hand_over``).
 
 The **Temp cards** page lists every card, *stored*, *out* (with whom, since when, and the request's end date) or
-*lost*, with its last few changes (``TempCardLog``). *Returned* puts it back in storage, *Lost* says to email campus
-card access to have it deactivated, and *Found* puts it back and says to have it turned back on
+*lost*, with its last few changes (``TempCardLog``). *Mark returned* puts it back in storage, *Mark lost* says to email campus
+card access to have it deactivated, and *Mark found* puts it back and says to have it turned back on
 (``tempids.change_card``), with the card's number and WPI ID in the message. Cards are added in the admin, with a
 label, their 5-digit **card number** and their 9-digit **WPI ID**, which only officers see: they are on the Temp cards
 page, not on a request's page. The admin

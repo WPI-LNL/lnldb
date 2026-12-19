@@ -49,6 +49,15 @@ class BillingViewTests(ViewTestCase):
         self.e3 = Event2019Factory.create(event_name="2019 Test Event")
         self.org = OrgFactory.create(name="Test Org")
 
+    def test_a_bill_with_no_client_is_not_to_none(self):
+        event = Event2019Factory.create(event_name="No Client Event")
+        self.assertIsNone(event.org_to_be_billed)
+        bill = Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=10)
+        for codename in ("bill_event", "view_events"):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        draft = self.client.get(reverse("finance:bill-email", args=[event.pk, bill.pk])).context['form'].initial
+        self.assertTrue(draft['message'].startswith("Dear client,"), draft['message'][:20])
+
     def test_bill_add(self):
         self.setup()
 

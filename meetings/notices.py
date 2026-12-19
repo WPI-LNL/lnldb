@@ -30,6 +30,21 @@ def offered(meeting, days_after):
         state__in=(State.CONFIRMED, State.HAPPENED, State.REVIEWED), costs_billed=False))
 
 
+def warn_if_waiting(request, meetings):
+    """After meetings moved: a warning for each scheduled notice still waiting on one, since its words were written
+    with the old day and time and it still goes at the time it was set for."""
+    from django.contrib import messages
+    from django.urls import reverse
+    from django.utils.html import format_html
+
+    from .models import MeetingAnnounce
+    for notice in MeetingAnnounce.objects.filter(meeting__in=meetings, send_at__isnull=False).select_related('meeting'):
+        messages.warning(request, format_html(
+            'A notice for {} is still scheduled, written for the old day and time. '
+            '<a href="{}">Check its words and when it goes</a>.', notice.meeting.name,
+            reverse('meetings:email-edit', args=[notice.meeting_id, notice.pk])))
+
+
 def default_send_at(meeting):
     """When a new notice is scheduled for unless changed: 32 hours before the meeting, or nothing if that has passed."""
     when = meeting.datetime - SCHEDULE_BEFORE

@@ -49,7 +49,7 @@ def preview_list(request):
     _officers_only(request)
     editable = {key for key, kind in letters.KINDS.items() if request.user.has_perm(kind.perm)}
     # A letter's subject as it is saved now, filled in with the invented names; the rest are fixed in code.
-    samples = [(key, label, letters.fill(letters.words(key)[0], letters.KINDS[key].sample)
+    samples = [(key, label, letters.fill_subject(letters.words(key)[0], letters.KINDS[key].sample)
                 if key in letters.KINDS and letters.KINDS[key].subject is not None else subject)
                for key, label, _, subject, _ in previews.SAMPLES]
     return render(request, 'emails/preview_list.html', {'samples': samples, 'editable': editable})

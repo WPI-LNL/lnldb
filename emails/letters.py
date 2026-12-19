@@ -179,6 +179,17 @@ def fill(text, values):
     return re.sub(r'\n{3,}', '\n\n', PLACEHOLDER.sub(one, text.replace('\r\n', '\n')))
 
 
+def escape_markdown(value):
+    """Text someone typed (an event's name), put into a letter's HTML as it reads: its stars, brackets and the like
+    are escaped so they can't make a link or bold text in an LNL email."""
+    return re.sub(r'([\\`*_\[\]()#+!<>|-])', r'\\\1', str(value))
+
+
+def fill_subject(text, values):
+    """``fill`` for a subject, kept to one line: a list placeholder in a subject would otherwise break the email's header."""
+    return ' '.join(fill(text, values).split())
+
+
 def problems(key, subject, body):
     """What looks wrong with a letter's words: placeholders it doesn't offer, and ones it should have but doesn't."""
     kind = KINDS[key]
@@ -238,7 +249,7 @@ def email(key, values, to_emails, **kwargs):
     """A letter as an email ready to send (``.send()``), with ``values`` filling its placeholders."""
     from .generators import DefaultLNLEmailGenerator
     subject, body = words(key)
-    return DefaultLNLEmailGenerator(subject=fill(subject, values), to_emails=to_emails,
+    return DefaultLNLEmailGenerator(subject=fill_subject(subject, values), to_emails=to_emails,
                                     template_basename='emails/email_letter', context=context(body, values), **kwargs)
 
 
