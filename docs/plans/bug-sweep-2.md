@@ -105,6 +105,16 @@ Asked for by the maintainer after the temp ID form was found offering one person
 13. **Who can see a laptop's administrator password.** The help says active members; the seed (`fixtures/groups.json`) gives it to Officer only; the local copy's Active group has it. **I'd** check production's groups and make the seed and the help say the same.
 14. Smaller, words only, left for a yes: quotes' "Exec are told" means the VP's list; the meeting help names a permission "Modify Meeting Details" and ties sending notices to the *New meeting* button, where the code checks `create_mtg` and `send_mtg_notice`; finance's Queue tab needs view and edit in the menu while its page checks only view.
 
+**Decided 2026-12-18:**
+
+- 8: the Program box refills the payer and contact with a script, and leaves alone one someone chose. Done (`1290ae3e`), clicked through in a headless browser.
+- 9: a paid bill can't be updated until it is marked unpaid, and its *Update* link is hidden while paid. Done (`76a8273e`).
+- 10: the row is renamed *News about events you crew* and says what it covers; cancellations keep following it. Done (`39b95524`).
+- 11: traced, and nothing to fix. A fee or discount the price list has no percentage for counts for nothing (`Event2019._percentages_of`), and the event says so until it is put right (`pricing.problems`: "has no percentage for ..., so it counts for nothing"), so no wrong amount reaches a client.
+- 12: waits for the Treasurer to say which endings Workday uses.
+- 13: Active members may see it, so the help is right. The seed (`fixtures/groups.json`) still gives it to Officer only; it is left for the later work on moving away from seeded data.
+- 14: the meeting help names the permissions the pages check (`39b95524`). The Queue tab's stricter menu is on purpose (the comment in `data/navigation.py` says so). "Exec are told" is left: every page that calls `tell_exec` says it that way, and whether the VP's list is all of exec is the club's to say.
+
 Not checked in this pass: members, inventory, devices and emails forms beyond a search; views that read ids from a POST without a form; the crew and hours formsets; finance's ledger forms were sampled. About 300 help claims were checked and the helpers listed what they couldn't verify: search behavior, calendar display, term-meeting room warnings, the queue's suggestions and the reports' contents.
 
 ---
