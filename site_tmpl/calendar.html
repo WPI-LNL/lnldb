@@ -1,6 +1,6 @@
 {% extends 'base_admin.html' %}
 {% comment %}
-    The site's one members' calendar, and the person's own addresses for a calendar app (events.views.list.calendar).
+    The site's one members' calendar, and the feed's address for a calendar app (events.views.list.calendar).
     The Events chip's menu ticks where events stand (it is the key to their colors, so there is no key under the
     calendar), their occurrences, those that need a chief, and the side.
 {% endcomment %}
@@ -18,13 +18,11 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <p>Copy an address into Outlook, Google Calendar or your phone, where it says to add a calendar by URL.</p>
-                {% for name, address in feeds %}
-                    <label class="form-label" for="feed-{{ forloop.counter }}">{{ name }}</label>
-                    <input class="form-control mb-3" id="feed-{{ forloop.counter }}" type="text" readonly value="{{ address }}" data-lnl-select>
-                {% endfor %}
-                <p class="form-text">These are yours alone. Anyone who has one can read that calendar, so don't share them.</p>
-                <form method="post">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit" data-confirm="Make new addresses? The ones in your calendar app will stop working.">Make new addresses</button></form>
+                <p>Copy this address into Outlook, Google Calendar or your phone, where it says to add a calendar by URL. It has
+                    LNL's events, their setups and the meetings.</p>
+                <label class="visually-hidden" for="feed-address">Calendar address</label>
+                <input class="form-control mb-3" id="feed-address" type="text" readonly value="{{ feed }}" data-lnl-select>
+                <p class="form-text">Anyone who has the address can read it, so keep it within LNL.</p>
             </div>
         </div>
     </div>

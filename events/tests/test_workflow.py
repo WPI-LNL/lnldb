@@ -681,7 +681,7 @@ class NotOursTests(ViewTestCase):
 
     def test_it_is_on_the_members_calendar(self):
         self.assertIn('Band night', [entry.cal_name() for entry in entries.for_members(self.user)])
-        self.assertNotIn('Band night', [entry.cal_name() for entry in entries.for_everyone()])
+        self.assertNotIn('Band night', [entry.cal_name() for entry in entries.for_feed()])  # only confirmed events go
 
     def test_nobody_has_to_answer_it(self):
         page = self.client.get(reverse('events:list'), {'status': 'requested'})

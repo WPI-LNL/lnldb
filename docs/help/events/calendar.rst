@@ -83,14 +83,9 @@ hours a week into the term gets a second email.
 In your own calendar app
 ------------------------
 
-Click `Subscribe`, copy an address and add it to Outlook, Google Calendar or your phone, where it says to add a calendar by
+Click `Subscribe`, copy the address and add it to Outlook, Google Calendar or your phone, where it says to add a calendar by
 URL. It keeps itself up to date.
 
-- `My calls` is where you're expected: the events you're crew on, from your call time if you have one, and the events you
-  signed up for as a stagehand.
-- `What LNL is doing` is the members' calendar.
-- `Office hours` is on its own.
-- Officers also get one with everything in it.
-
-The addresses are yours alone. Anyone who has one can read that calendar, so don't share them. If one gets out, click `Make new
-addresses` and add the new ones.
+It has LNL's confirmed events, their setups and strikes, and the meetings, from a year back. Office hours, academic dates
+and calendar notes aren't on it; see them on the `Calendar` page. Anyone who has the address can read it, so keep it within
+LNL.

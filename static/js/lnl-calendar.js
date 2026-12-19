@@ -366,7 +366,9 @@
             headerToolbar: {
                 left: 'prev,next today',
                 center: 'title',
-                right: 'timeGridWeek,dayGridMonth,dayGridYear ' + (list ? 'listButton,' : '') + 'subscribeButton'
+                // Subscribe only where the page has the feed's address to give (the Calendar page)
+                right: 'timeGridWeek,dayGridMonth,dayGridYear ' + [list ? 'listButton' : '',
+                    document.getElementById('calInfoModal') ? 'subscribeButton' : ''].filter(Boolean).join(',')
             },
             timeZone: ZONE,
             businessHours: {daysOfWeek: [1, 2, 3, 4, 5], startTime: '00:00', endTime: '24:00'},

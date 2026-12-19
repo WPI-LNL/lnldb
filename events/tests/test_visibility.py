@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events.models import BaseEvent, CalendarNote, Event2019, EventKind, EventSubtype, Hours
+from events.states import State
 from events.lists import needs_chief
 from events.visibility import Visibility, can_view, public, visible_to
 
@@ -220,20 +221,18 @@ class CalendarNoteTests(ViewTestCase):
         self.client.logout()
         self.assertEqual(self.titles('cal:api-public'), {'public day'})
 
-    def test_all_day_in_the_feed(self):
+    def test_notes_stay_off_the_feed(self):
         feed = self.client.get(reverse('cal:feed'))
-        self.assertContains(feed, 'SUMMARY:public day')
-        self.assertNotContains(feed, 'members day')
-        self.assertContains(feed, 'DTSTART;VALUE=DATE:%s' % timezone.localdate().strftime('%Y%m%d'))
+        for audience in ('public', 'members', 'officers'):
+            self.assertNotContains(feed, '%s day' % audience)
 
-    def test_the_old_full_feed_shows_no_more_than_the_public_one(self):
-        Event2019Factory.create(event_name='Maybe Gala', visibility='officers')
-        Event2019Factory.create(event_name='Club Night', visibility='members')
-        Event2019Factory.create(event_name='Open Show')
-        feed = self.client.get(reverse('cal:feed-full'))
+    def test_the_feed_carries_what_members_see(self):
+        for name, visibility in (('Maybe Gala', 'officers'), ('Club Night', 'members'), ('Open Show', 'public')):
+            Event2019Factory.create(event_name=name, visibility=visibility, state=State.CONFIRMED)
+        feed = self.client.get(reverse('cal:feed'))
         self.assertContains(feed, 'Open Show')
-        for hidden in ('Maybe Gala', 'Club Night'):
-            self.assertNotContains(feed, hidden)
+        self.assertContains(feed, 'Club Night')
+        self.assertNotContains(feed, 'Maybe Gala')
 
     def test_copying_a_year_forward(self):
         self.user.is_superuser = True

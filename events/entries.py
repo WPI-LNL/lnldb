@@ -1,16 +1,16 @@
 """What goes on a calendar, for whoever is looking: events, their occurrences, meetings, office hours and calendar notes.
 Every feed and every calendar on the site is drawn from here (``events/cal.py``), so they can't disagree about what counts.
 
-Each entry has the ``cal_*`` methods. WPI's terms and the breaks between them (``events/terms.py``) are on every one of
-them, as they are public dates. There are four audiences:
+Each entry has the ``cal_*`` methods. WPI's terms and the breaks between them (``events/terms.py``) are on the site's
+calendars, as they are public dates. There are three audiences:
 
-- ``for_everyone``: no sign-in. Public events, their shown occurrences, the meetings of types on the public calendar
-  and public notes, a year back. An event stays
-  once it has been billed and closed, so it doesn't vanish from a subscriber's calendar days after it happened.
+- ``for_feed``: the one ``.ics`` feed (``cal.EventFeed``), which has no sign-in, as on production: confirmed events
+  members can see, their shown occurrences and every meeting, a year back, and nothing else (``docs/plans/
+  calendar-feed.md``). An event stays once it has been billed and closed, so it doesn't vanish from a subscriber's
+  calendar days after it happened; one called off leaves it.
 - ``for_members``: every event shown to members, meetings and notes. That takes in one LNL isn't doing but keeps on the
   calendar, one an officer showed early, and one that was called off, marked as canceled.
 - ``for_exec``: the same with events still being decided and ones kept hidden, for who may see those.
-- ``my_calls``: where one person is expected, from when to when (``events.crew.calls_of``).
 
 Office hours are apart (``hours``): there are several every day of every week, and they would bury the rest.
 """
@@ -22,15 +22,14 @@ from django.utils import timezone
 
 from data.dates import midnight
 from events import office_hours as officehours, terms
-from events.crew import calls_of
-from events.models import BaseEvent, CalendarNote, EventOccurrence, get_host, with_bills
-from events.states import State
-from events.visibility import LISTED, Visibility, public, visible_to
+from events.models import BaseEvent, CalendarNote, EventKind, EventOccurrence, get_host, with_bills
+from events.states import OFF, UNDECIDED, State
+from events.visibility import LISTED, visible_to
 
 #: How far ahead a feed lists office hours, which have no end date.
 OFFICE_HOURS_AHEAD = datetime.timedelta(weeks=8)
-#: How far back a personal feed goes, and the public one.
-BACK, PUBLIC_BACK = datetime.timedelta(days=60), datetime.timedelta(days=365)
+#: How far back a signed-in calendar goes, and the feed.
+BACK, FEED_BACK = datetime.timedelta(days=60), datetime.timedelta(days=365)
 DAY = datetime.timedelta(days=1)
 
 
@@ -106,12 +105,11 @@ def office_hours(first, last):
     return found
 
 
-def for_everyone(occurrences=True):
-    first = timezone.localdate() - PUBLIC_BACK
-    events = public(BaseEvent.objects.filter(datetime_end__gte=midnight(first)))
-    found = with_occurrences(events) if occurrences else list(events.order_by('datetime_start'))
-    return [*found, *CalendarNote.objects.filter(audience=Visibility.PUBLIC, end__gte=first), *terms.calendar_entries(first),
-            *meetings(first, public=True)]
+def for_feed():
+    first = timezone.localdate() - FEED_BACK
+    events = (BaseEvent.objects.filter(visibility__in=LISTED, datetime_end__gte=midnight(first), costs_billed=False)
+              .exclude(state__in=(*UNDECIDED, *OFF)).exclude(kind__purpose=EventKind.Purpose.TEST))
+    return [*with_occurrences(events), *meetings(first)]
 
 
 def hours(user, first=None, last=None):
@@ -154,14 +152,3 @@ def for_exec(user, first=None, last=None):
     events = BaseEvent.objects.exclude(state=State.DECLINED).exclude(Q(state=State.CANCELLED) & ~Q(visibility__in=LISTED))
     return _for_signed_in(user, events, first, last)
 
-
-def my_calls(user):
-    """Where one person is expected (``events.crew.calls_of``), as calendar entries."""
-    found = []
-    for call in calls_of(user, timezone.now() - BACK):
-        start, end = call.start, call.end
-        if call.event.time_unknown and not call.called:
-            start, end = call.event.cal_start(), call.event.cal_end()  # only the day is known
-        found.append(Entry('%s %s' % ('Coming to' if call.signed_up else call.job + ':', call.event.event_name), start, end,
-                           str(call.event.location), call.key, call.event.get_absolute_url(), call.note))
-    return found

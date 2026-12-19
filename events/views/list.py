@@ -7,9 +7,7 @@ bookmarked and sent to someone. The old one-page-per-status addresses redirect h
 """
 import datetime
 import re
-import secrets
 
-from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
@@ -20,7 +18,6 @@ from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
 
-from accounts.models import UserPreferences
 from data.dates import midnight
 from events import cal, terms
 from events.lists import LISTS, RENAMED
@@ -160,9 +157,8 @@ def public_facing(request):
 @login_required
 def calendar(request):
     """The site's one members' calendar, with what it shows chosen in its Show filter (the Events chip's menu holds the
-    stages, occurrences, *Only ones that need a chief* and the partition switch), and the addresses to see it in a
-    calendar app. Posting makes new addresses, for when one got out. An old link to a list's calendar (``?status=``)
-    comes back with that list's stage ticked."""
+    stages, occurrences, *Only ones that need a chief* and the partition switch), and the feed's address for a calendar
+    app. An old link to a list's calendar (``?status=``) comes back with that list's stage ticked."""
     if not request.user.has_perm('events.view_events'):
         raise PermissionDenied
     if 'status' in request.GET:
@@ -172,29 +168,14 @@ def calendar(request):
         if show and 'show' not in keep:
             keep['show'] = show
         return HttpResponseRedirect(reverse('events:calendar') + ('?' + keep.urlencode() if keep else ''))
-    prefs, _ = UserPreferences.objects.get_or_create(user=request.user)
-    if not prefs.calendar_key or request.method == 'POST':
-        prefs.calendar_key = secrets.token_urlsafe(32)
-        prefs.save(update_fields=['calendar_key'])
-        if request.method == 'POST':
-            messages.success(request, "Your old addresses have stopped working. Add the new ones to your calendar app.")
-            return HttpResponseRedirect(reverse('events:calendar'))
     away = _remembered_projection(request)
     if away:
         return away
-    decides = request.user.has_perm('events.approve_event')
-
-    def address(which):
-        return request.build_absolute_uri(reverse('cal:feed-personal', args=[request.user.pk, prefs.calendar_key, which]))
-    feeds = [('My calls', address('calls')), ("What LNL is doing", address('members'))]
-    feeds.append(('Office hours', address('hours')))
-    if decides:
-        feeds.append(('Everything, undecided and hidden events too', address('exec')))
     show = cal.chips(request, 'everything')
     side = {'hide': 'Event Production', 'only': 'Projection'}.get(request.GET.get('projection'))
     chief = any(chip.kind == cal.NEEDS_CHIEF and chip.ticked for chip in show)
     return _remember_projection(request, render(request, 'calendar.html', {
-        'feeds': feeds,
+        'feed': request.build_absolute_uri(reverse('cal:feed')),
         # What the Events menu narrows the events to, on the chip itself, so it is never hidden in the menu
         # (lnl-calendar.js says it the same way as the menu changes)
         'events_note': ' · '.join(word for word in (side, 'Need a chief' if chief else '') if word),

@@ -705,6 +705,10 @@ class ScheduledNoticeTest(ViewTestCase):
         self.assertEqual(len(mail.outbox), 1)  # given up on, not tried again
 
     def test_moving_a_meeting_warns_of_a_notice_still_waiting(self):
+        # At noon, so its end time can't cross midnight whenever the test runs
+        models.Meeting.objects.filter(pk=self.meeting.pk).update(
+            datetime=timezone.localtime(self.meeting.datetime).replace(hour=12, minute=0))
+        self.meeting.refresh_from_db()
         self.post()
         notice = models.MeetingAnnounce.objects.get()
         self.user.user_permissions.add(Permission.objects.get(codename='edit_mtg'))

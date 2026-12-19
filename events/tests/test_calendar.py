@@ -1,4 +1,4 @@
-"""One calendar for everything: who sees what, personal feeds, and the page."""
+"""One calendar for everything: who sees what, the feed, and the page."""
 import datetime
 import json
 import zoneinfo
@@ -13,12 +13,12 @@ from django.utils import timezone
 from data.tests.util import ViewTestCase
 from events import cal, entries
 from accounts.models import Officer
-from events.models import BaseEvent, CalendarNote, CrewSignup, EventGroup, EventKind, OfficeHour, Term, with_bills
+from events.models import BaseEvent, CalendarNote, EventGroup, EventKind, OfficeHour, Term, with_bills
 from events.lists import LISTS
 from events.states import State
 from meetings.models import Meeting, MeetingType
 
-from .generators import clear_academic_calendar, term_around, crew_row, Event2019Factory, LocationFactory, UserFactory
+from .generators import clear_academic_calendar, term_around, Event2019Factory, LocationFactory, UserFactory
 
 HOUR = datetime.timedelta(hours=1)
 DAY = datetime.timedelta(days=1)
@@ -54,11 +54,12 @@ class CalendarTests(ViewTestCase):
         return {entry.cal_name() for entry in found}
 
     def test_who_sees_what(self):
-        everyone = self.names(entries.for_everyone())
-        self.assertIn('Gala', everyone)
-        self.assertTrue(any('Setup' in name for name in everyone) and any('General' in name for name in everyone))
-        for hidden in ('Training', 'Surprise', 'Maybe', 'Called off', 'No classes', 'Secret meeting'):
-            self.assertFalse(any(hidden in name for name in everyone), hidden)
+        feed = self.names(entries.for_feed())
+        # Production's one feed: confirmed events members see, their shown parts, and every meeting
+        self.assertTrue({'Gala', 'Training'} <= feed)
+        self.assertTrue(any('Setup' in name for name in feed) and any('General' in name for name in feed))
+        for hidden in ('Surprise', 'Maybe', 'Called off', 'Never agreed', 'No classes', 'Secret meeting'):
+            self.assertFalse(any(hidden in name for name in feed), hidden)
 
         self.assertEqual(entries.for_members(self.user), [])
         self.allow('view_events')
@@ -75,13 +76,31 @@ class CalendarTests(ViewTestCase):
         self.assertNotIn('Canceled: Never agreed', everything)
         self.assertTrue(any('General' in name for name in everything))
 
-    def test_a_closed_event_stays_on_the_public_feed_for_a_year(self):
+    def test_a_closed_event_stays_on_the_feed_for_a_year(self):
         for name, days in (('Last month', 30), ('Years ago', 800)):
             start = timezone.now() - datetime.timedelta(days=days)
             self.show(name, state=State.CLOSED, datetime_start=start, datetime_end=start + HOUR)
-        everyone = self.names(entries.for_everyone())
-        self.assertIn('Last month', everyone)
-        self.assertNotIn('Years ago', everyone)
+        feed = self.names(entries.for_feed())
+        self.assertIn('Last month', feed)
+        self.assertNotIn('Years ago', feed)
+
+    def test_the_feed_leaves_out_tests_old_meetings_and_what_isnt_lnls_events(self):
+        self.show('Trial run', kind=EventKind.for_purpose('test'))
+        self.show('Billed anyway', state=State.CANCELLED, costs_billed=True)
+        long_ago = timezone.now() - datetime.timedelta(days=800)
+        Meeting.objects.create(meeting_type=MeetingType.objects.create(name='Ancient'), datetime=long_ago)
+        Meeting.objects.create(meeting_type=MeetingType.objects.create(name='Interviews', public_calendar=False),
+                               datetime=self.start)
+        Officer.objects.create(user=self.user, title='President')
+        OfficeHour.objects.create(officer=self.user, term=term_around(timezone.localdate(), test=self),
+                                  day=timezone.localdate().isoweekday() % 7, location=LocationFactory.create(),
+                                  hour_start=datetime.time(13), hour_end=datetime.time(14))
+        CalendarNote.objects.create(title='Open house', start=timezone.localdate(), end=timezone.localdate(),
+                                    audience='public')
+        feed = self.client.get(reverse('cal:feed')).content.decode()
+        self.assertIn('Interviews', feed)  # every meeting type
+        for left_out in ('Trial run', 'Billed anyway', 'Ancient', 'Office hours', 'Open house', 'No classes', ' begins'):
+            self.assertNotIn(left_out, feed)
 
     def test_one_lnl_is_not_doing_is_not_colored_as_waiting(self):
         self.allow('view_events')
@@ -97,13 +116,11 @@ class CalendarTests(ViewTestCase):
         self.assertIn('Homecoming', members)
         self.assertNotIn('Said no', members)
 
-    def test_the_page_and_the_feed_agree_about_a_call(self):
-        """ With no call time and no parts of their own, someone is expected from the event's first part. """
-        crew_row(event=self.public, roles=['A1'], person=self.user)
-        call, = self.client.get(reverse('my:calls')).context['calls']
-        entry, = entries.my_calls(self.user)
-        self.assertEqual((call.start, call.end), (entry.start, entry.end))
-        self.assertEqual(call.start, self.start - 3 * HOUR)
+    def test_only_the_calendar_page_offers_the_feed(self):
+        self.allow('view_events')
+        page = self.client.get(reverse('events:calendar'))
+        self.assertContains(page, 'value="http://testserver/list/feed.ics"')
+        self.assertNotContains(self.client.get(reverse('cal:list')), 'calInfoModal')
 
     def test_office_hours_fall_on_their_day_and_keep_their_hour(self):
         officer = UserFactory.create()
@@ -134,57 +151,6 @@ class CalendarTests(ViewTestCase):
         self.assertEqual([entry.start.astimezone(eastern).strftime('%a %b %d') for entry in found],
                          ['Mon Sep 28', 'Mon Oct 05', 'Tue Oct 20'])
 
-    def test_my_calls(self):
-        call = self.start - 4 * HOUR
-        crew_row(event=self.public, roles=['A1'], person=self.user, call_time=call)
-        CrewSignup.objects.create(event=self.public, person=self.user)  # the position says more
-        other = self.show('Training day')
-        CrewSignup.objects.create(event=other, person=self.user)
-        crew_row(event=self.show('Later off', state=State.CANCELLED), person=self.user, roles=['A1'])
-        self.assertEqual([(entry.name, entry.start) for entry in entries.my_calls(self.user)],
-                         [('A1: Gala', call), ('Coming to Training day', self.start)])
-
-    def feed(self, which, key=None):
-        cache.clear()
-        key = key or type(self.user).objects.get(pk=self.user.pk).preferences.calendar_key
-        return self.client.get(reverse('cal:feed-personal', args=[self.user.pk, key, which]))
-
-    def test_personal_addresses(self):
-        page = reverse('events:calendar')
-        self.assertEqual(self.client.get(page).status_code, 403)
-        self.allow('view_events')
-        response = self.client.get(page)
-        self.assertEqual([name for name, _ in response.context['feeds']], ['My calls', 'What LNL is doing', 'Office hours'])
-        crew_row(event=self.public, roles=['A1'], person=self.user)
-        self.client.logout()  # a calendar app never signs in
-        self.assertContains(self.feed('calls'), 'A1: Gala')
-        members = self.feed('members')
-        self.assertContains(members, 'Training')
-        self.assertNotContains(members, 'Surprise')
-        self.assertNotContains(self.feed('exec'), 'Gala')
-        self.assertEqual(self.feed('calls', 'wrong').status_code, 404)
-
-    def test_a_feed_follows_the_persons_permissions(self):
-        self.allow('view_events')
-        self.client.get(reverse('events:calendar'))
-        self.assertContains(self.feed('members'), 'Training')
-        self.user.user_permissions.clear()
-        self.assertNotContains(self.feed('members'), 'Training')
-        type(self.user).objects.filter(pk=self.user.pk).update(is_active=False)
-        self.assertEqual(self.feed('members').status_code, 404)
-
-    def test_new_addresses_stop_the_old_ones(self):
-        self.allow('view_events')
-        self.client.get(reverse('events:calendar'))
-        old = type(self.user).objects.get(pk=self.user.pk).preferences.calendar_key
-        self.client.post(reverse('events:calendar'))
-        self.assertEqual(self.feed('members', old).status_code, 404)
-        self.assertEqual(self.feed('members').status_code, 200)
-
-    def test_nobody_without_a_key_has_a_feed(self):
-        other = UserFactory.create()
-        self.assertEqual(self.client.get('/list/my/%d/x/calls.ics' % other.pk).status_code, 404)
-
     def test_the_pages_json(self):
         self.allow('view_events')
         url = reverse('cal:api-everything')
@@ -199,8 +165,6 @@ class CalendarTests(ViewTestCase):
                                   location=LocationFactory.create(), hour_start=datetime.time(13), hour_end=datetime.time(14))
         self.assertNotIn('Office hours', self.client.get(url, ask).content.decode())
         self.assertIn('Office hours', self.client.get(url, dict(ask, hours=1)).content.decode())
-        self.assertContains(self.feed('hours', self.client.get(reverse('events:calendar')).context['feeds'][0][1].split('/')[-2]),
-                            'Office hours')
         self.assertNotIn('Maybe', self.client.get(url, dict(ask, undecided=1)).content.decode())
 
     def rows(self, name, *args, **ask):
@@ -300,8 +264,6 @@ class CalendarTests(ViewTestCase):
                                    'Interviews meeting': boxes[2]})
         self.assertEqual(meetings('cal:api-public'), {'General meeting': boxes[0], 'Exec meeting': boxes[1],
                                                       'BRC meeting': boxes[2]})  # not the type kept to members
-        self.assertFalse(any('Interviews' in entry.cal_name() for entry in entries.for_everyone()))  # nor in the .ics
-        self.assertTrue(any('BRC' in entry.cal_name() for entry in entries.for_everyone()))
         Meeting.objects.create(meeting_type=brc, datetime=timezone.now() - datetime.timedelta(days=2))
         ask = {'start': (timezone.localdate() - datetime.timedelta(days=7)).isoformat(),
                'end': (timezone.localdate() + datetime.timedelta(days=30)).isoformat()}

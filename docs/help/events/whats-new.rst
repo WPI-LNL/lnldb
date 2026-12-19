@@ -16,8 +16,8 @@ message. You can still just turn up.
 **Check in and out on your phone**, at `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_. You don't need to be on the crew, and you don't
 need to be a member yet. Your hours are recorded when you check out, so check out. If you forget, the site asks when you left.
 
-**See where you're expected** under `My work` > `My calls`. You can put it in your phone's calendar from `Events` > `Calendar` >
-`Subscribe`.
+**See where you're expected** under `My work` > `My calls`. LNL's events and meetings can go in your phone's calendar from
+`Events` > `Calendar` > `Subscribe`.
 
 :doc:`checkin` has the details.
 

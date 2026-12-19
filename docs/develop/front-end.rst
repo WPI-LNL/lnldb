@@ -347,7 +347,8 @@ something a class can say; the exceptions are a table column's width and what a 
   ``div.lnl-filters`` straight after the header;
   ``{% include 'partials/_calendar.html' with feed=... %}`` where the calendar goes, which loads FullCalendar and draws
   the box and, when the view passes ``calendar_key`` (``events.cal.color_key``), the key under it (the members'
-  calendar passes none: its Events menu is the key); and ``partials/_calendar_subscribe.html`` in the modals block. The view gives the page
+  calendar passes none: its Events menu is the key); and, for a *Subscribe* button, a ``#calInfoModal`` dialog in the
+  modals block, which only the Calendar page has (it gives the feed's address). The view gives the page
   ``calendar_show`` from ``events.cal.chips(request, which)``, where ``which`` names an entry of ``events.cal.CALENDARS``
   (the kinds that calendar offers and the ones on at first), and its feed reads ``cal.shown(request, which)``: a new
   calendar adds an entry there. The script asks the feed for whole months with every chip's kind in ``?show=`` and keeps

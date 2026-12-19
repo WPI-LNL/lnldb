@@ -1,10 +1,8 @@
 """Calendars: subscribable feeds, the JSON the site's calendar views draw, and calendar invites.
 
-- **Feeds** (``.ics`` URLs people subscribe to in a calendar app). The public ones are ``EventFeed`` and
-  ``LightEventFeed`` (no occurrences); ``FullEventFeed`` is an old address that gives the same as ``EventFeed``.
-  ``PersonalFeed`` is each person's own address for their calls, the members' calendar or exec's. A calendar app can't
-  sign in, so its address has a key only they have, and what it gives follows their permissions at the time. All are
-  cached for 15 minutes.
+- **The feed** (``EventFeed``, ``/list/feed.ics``), the one ``.ics`` address people subscribe to in a calendar app, as
+  on production: LNL's events and meetings (``entries.for_feed``), with no sign-in, cached for 15 minutes. The Calendar
+  page offers it.
 - **JSON** the calendars draw: ``EverythingCalJsonView`` for the Calendar page's members' calendar, and a public one
   with no login. Each entry says which of ``KINDS`` it is, and ``?show=`` picks the kinds a calendar sends (``offered``
   and ``shown``). The calendar script asks for every kind once a month and does the showing and hiding itself, so each
@@ -25,19 +23,16 @@ import icalendar
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count
-from django.http import Http404, HttpResponse
+from django.http import HttpResponse
 from django.template.defaultfilters import slugify
 from django.urls.base import reverse
 from django.utils import timezone
 import datetime
-from django.utils.crypto import constant_time_compare
 from django.utils.decorators import method_decorator
 from django.views.generic.base import View
 from django.views.decorators.cache import cache_page
 from django_ical.views import ICalFeed
 
-
-from accounts.models import UserPreferences
 from events import entries, terms
 from events.lists import needs_chief
 from events.models import BaseEvent, CalendarNote, EventGroup, EventOccurrence, events_with_projection
@@ -218,37 +213,10 @@ class BaseFeed(ICalFeed):
 
 
 class EventFeed(BaseFeed):
-    """What anyone may see (``entries.for_everyone``)."""
-    occurrences = True
+    """LNL's calendar feed (``entries.for_feed``)."""
 
     def items(self):
-        return entries.for_everyone(self.occurrences)
-
-
-class FullEventFeed(EventFeed):
-    """An old address people are still subscribed to. It used to carry events nobody had approved yet, without asking
-    who was reading; those are for officers only now, and officers see them on the site's calendars."""
-
-
-class LightEventFeed(EventFeed):
-    """The same without occurrences."""
-    occurrences = False
-
-
-class PersonalFeed(BaseFeed):
-    """One person's own feed: ``calls``, ``members``, ``exec`` or ``hours``. A wrong key looks like an address that isn't there."""
-    WHICH = {'calls': entries.my_calls, 'members': entries.for_members, 'exec': entries.for_exec,
-             'hours': entries.hours}
-
-    def get_object(self, request, user_id, key, which):
-        prefs = UserPreferences.objects.filter(user=user_id, user__is_active=True).select_related('user').first()
-        if prefs is None or not prefs.calendar_key or not constant_time_compare(key, prefs.calendar_key):
-            raise Http404
-        return prefs.user, which
-
-    def items(self, found):
-        user, which = found
-        return self.WHICH[which](user)
+        return entries.for_feed()
 
 
 class PublicFacingCalJsonView(View):

@@ -6,7 +6,7 @@
     The key to the colors goes under it when the view passes calendar_key (events.cal.color_key); the members' calendar
     passes none, because its Events menu is the key.
     The page also puts partials/_calendar_show.html in its .lnl-filters bar, straight after the header, and a
-    #calInfoModal dialog (partials/_calendar_subscribe.html, or its own) in the modals block for the Subscribe button.
+    #calInfoModal dialog in the modals block if it has a Subscribe button (only the Calendar page does).
     docs/develop/front-end.rst, "Calendars", has the whole recipe.
 {% endcomment %}
 <script src="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %}"></script>

@@ -786,15 +786,18 @@ Calendars
 ---------
 
 ``events/entries.py`` decides what goes on a calendar, and every calendar and feed is drawn from it by ``events/cal.py``. There
-are four audiences: everyone (Public events, meetings, public notes), members (every event shown to them, the canceled ones
-marked), exec (the undecided and hidden events too), and one person's own calls. Office hours are apart, because there are
-several every day. The public feeds go a year back and keep an event once it has closed, since one that costs nothing closes
-minutes after it is reviewed.
+are three audiences: the feed, members (every event shown to them, the canceled ones marked) and exec (the undecided and
+hidden events too). Office hours are apart, because there are several every day.
 
-The *Calendar* page shows the members' one, with the Show filter and the partition switch. It also gives each person
-addresses for a calendar app. An app can't sign in, so the address has a key (``UserPreferences.calendar_key``), and what it
-gives follows the person's permissions at the time. *Make new addresses* changes the key, which stops the old ones. The
-public feeds are at ``/list/feed.ics``.
+The feed, ``/list/feed.ics``, is the one address for a calendar app, as on production (``docs/plans/calendar-feed.md``). An
+app can't sign in, so it has no login: the confirmed events members can see, not tests, their occurrences shown on
+calendars, and every meeting, all a year back (``entries.for_feed``). It keeps an event once it has closed, since one that
+costs nothing closes minutes after it is reviewed, and drops one that was canceled or declined. Office hours, WPI's terms
+and breaks, and calendar notes stay off it. An event whose times aren't known yet is all day, its name saying "time TBD".
+Anyone with the address can read it.
+
+The *Calendar* page shows the members' calendar, with the Show filter and the partition switch, and its *Subscribe* button
+gives the feed's address. The public event list has no *Subscribe*.
 
 Anything shown on a calendar has the ``cal_*`` methods (``cal_name``, ``cal_desc``, ``cal_start``, ``cal_end``,
 ``cal_location``, ``cal_link``, ``cal_guid``), and ``cal_kind``, which of ``cal.KINDS`` it is: an event, a part of one, a

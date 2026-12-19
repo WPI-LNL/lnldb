@@ -1237,43 +1237,9 @@ class EventListBasicViewTest(ViewTestCase):
         self.assertContains(response, "2019 Event")
         self.assertContains(response, "e2019 occurrence")
 
-    def test_cal_feed_full_base(self):
-        # Check that feed loads ok (should not include either event)
-        resp = self.client.get(reverse('cal:feed-full'))
-        self.assertEqual(resp.status_code, 200)
-        self.assertNotContains(resp, "Test Event")
-        self.assertNotContains(resp, "first e occurrence")
-        self.assertNotContains(resp, "Other Event")
-        self.assertNotContains(resp, "e2 occurrence")
-
-    def test_cal_feed_full_no_sensitive(self):
-        self.lately()
-        self.e.set_visibility('public')
-        self.e.save()
-
-        self.assertContains(self.client.get(reverse('cal:feed-full')), "Test Event")
-        self.assertContains(self.client.get(reverse('cal:feed-full')), "first e occurrence")
-        # make sure we still don't see the occurrence that has display_on_cal=False
-        self.assertNotContains(self.client.get(reverse('cal:feed-full')), "second e occurrence")
-
-    def test_cal_feed_full_no_test_event(self):
-        self.lately()
-        self.e2.set_visibility('public')
-        self.e2.save()
-
-        self.assertContains(self.client.get(reverse('cal:feed-full')), "Other Event")
-        self.assertContains(self.client.get(reverse('cal:feed-full')), "e2 occurrence")
-
-    def test_cal_feed_light(self):
-        self.lately()
-        response = self.client.get(reverse('cal:feed-light'))
-        self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, "Test Event")
-        self.assertNotContains(response, "first e occurrence")
-        self.assertNotContains(response, "Other Event")
-        self.assertNotContains(response, "e2 occurrence")
-        self.assertContains(response, "2019 Event")
-        self.assertNotContains(response, "e2019 occurrence")
+    def test_the_old_feed_addresses_are_gone(self):
+        for old in ('/list/feed_full.ics', '/list/feed_light.ics'):
+            self.assertEqual(self.client.get(old).status_code, 404)
 
     def test_prospective(self):
         # By default, user should not have permission to view this page
