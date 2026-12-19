@@ -144,6 +144,7 @@
 {% block extras %}
     {{ form.media }}
         {{ kinds|json_script:"event-kinds" }}
+        {% if programs %}{{ programs|json_script:"event-programs" }}{% endif %}
     <script src="{% static 'js/event-times.js' %}"></script>
     <script src="{% static 'js/event-kind.js' %}"></script>
     <script src="{% static 'js/refresh-event-pricelist.js' %}"></script>

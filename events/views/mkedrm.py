@@ -8,6 +8,7 @@ pull list with prices. Editing emails the VP (and the Head Projectionist if the 
 film), the Treasurer once the event is reviewed, and each crew chief subscribed to the changed fields, unless it is a
 test event. Duplicating is in ``copies.py``.
 """
+from ajax_select import registry
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -107,6 +108,7 @@ def _page(request, form, event=None):
     is_event2019 = event is None or isinstance(event, Event2019)
     context = {'form': form, 'msg': "Edit event" if event else "New event", 'new': event is None, 'event': event,
                'is_event2019': is_event2019, 'kinds': _kinds(new=event is None),
+               'programs': _programs() if event is None else None,
                'shows_client_details': request.user.has_perm('events.view_org') and 'org' in form.fields}
     status = 400 if request.method == 'POST' else 200
     if not is_event2019:
@@ -152,6 +154,16 @@ def _kinds(new):
                  'start': kind.default_start and kind.default_start.strftime('%H:%M'),
                  'end': kind.default_end and kind.default_end.strftime('%H:%M')} if new else None}
             for kind in EventKind.objects.all()}
+
+
+def _programs():
+    """What the form's script fills in on a new event as its program is chosen: each program's usual payer and LNL
+    contact, as their pickers show them. Saving fills the same two in when they are left empty (``making.prepare``)."""
+    def shown(channel, chosen):
+        return chosen and [chosen.pk, registry.get(channel).format_item_display(chosen)]
+    return {program.pk: {'billing_org': shown('Orgs', program.default_payer),
+                         'lnl_contact': shown('Members', program.lnl_contact)}
+            for program in Program.objects.select_related('default_payer', 'lnl_contact')}
 
 
 def _done(request, form, event, new=False):

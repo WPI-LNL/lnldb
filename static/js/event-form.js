@@ -3,6 +3,8 @@
 // - Billing's folded line says what the event will be billed with, from the boxes under it, and keeps up as they change.
 // - Moving the start date moves the end date with it, keeping the days between them, as the meeting form does. Changing
 //   the end sets how many days that is.
+// - On a new event, choosing a program fills in its usual payer and LNL contact, as saving would for empty ones. A
+//   payer or contact someone chose themselves is left alone.
 document.addEventListener('DOMContentLoaded', function () {
     'use strict';
     const form = document.querySelector('.lnl-event-form');
@@ -58,6 +60,34 @@ document.addEventListener('DOMContentLoaded', function () {
         // Choosing a kind can tick or untick LNL's own event without a change on the box itself.
         form.addEventListener('change', function (event) { if (event.target.id === 'id_kind') write(); });
         write();
+    }
+
+    // ---- A new event's payer and LNL contact follow its program ----
+    const program = document.getElementById('id_program');
+    const programs = document.getElementById('event-programs');
+    if (program && programs && window.jQuery) {
+        const usual = JSON.parse(programs.textContent);
+        const names = ['billing_org', 'lnl_contact'];
+        const put = {};  // what the program last put in each box
+        const of = function (name) { return (usual[program.value] || {})[name]; };
+        names.forEach(function (name) {
+            const box = document.getElementById('id_' + name);
+            if (box && of(name) && String(of(name)[0]) === box.value) put[name] = box.value;  // the page opened with it
+        });
+        program.addEventListener('change', function () {
+            names.forEach(function (name) {
+                const box = document.getElementById('id_' + name);
+                if (!box || box.disabled || (box.value && box.value !== put[name])) return;
+                const now = of(name);
+                if (now) {
+                    window.jQuery(box).trigger('didAddPopup', now);  // the picker's own way in (ajax_select)
+                } else if (box.value) {
+                    box.value = '';
+                    document.getElementById('id_' + name + '_on_deck').replaceChildren();
+                }
+                put[name] = box.value;
+            });
+        });
     }
 
     // ---- The end date follows the start date ----

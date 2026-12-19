@@ -149,6 +149,13 @@ class EventFormTests(ViewTestCase):
             NoBillNeeded.objects.all().delete()
             event.delete()
 
+    def test_a_new_events_page_knows_each_programs_payer_and_contact(self):
+        terms, contact = OrgFactory.create(name='A & B Films'), UserFactory.create()
+        program = Program.objects.create(name='C27 Films', default_payer=terms, lnl_contact=contact)
+        usual = self.client.get(reverse('events:new')).context['programs'][program.pk]
+        self.assertEqual((usual['billing_org'][0], usual['lnl_contact'][0]), (terms.pk, contact.pk))
+        self.assertIn('A &amp; B Films', usual['billing_org'][1])  # as the picker shows it, escaped
+
     def test_a_placeholder_is_on_the_calendar_at_once(self):
         event, _ = self.make(kind=EventKind.objects.get(name='Placeholder').pk)
         self.assertEqual((event.state, event.visibility), (State.REQUESTED, 'members'))

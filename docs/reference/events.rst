@@ -114,7 +114,8 @@ An event's life
 
 1. **Requested.** An officer makes it with *New event* (``events.views.mkedrm.eventnew``), as Requested, or Expected if
    the client hasn't asked yet. ``events/making.py`` has what every new event starts with, however it is made: the default
-   price list, and the LNL contact and payer its program or kind names when nobody chose one. It is made without
+   price list, and the LNL contact and payer its program or kind names when nobody chose one. On the form, choosing
+   a program fills its two in at once (``static/js/event-form.js``, from ``mkedrm._programs``). It is made without
    services: saving goes on to the services page, after asking about the requester's clients if that is needed
    (``mkedrm.add_to_clients``, with ``?then=services``).
 2. **Accepted**, **confirmed** or **declined.** Only officers and the people tied to it see it until it is confirmed
