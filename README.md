@@ -14,13 +14,15 @@ Each area of the site is its own Django app:
 | `events` | Events, clients, services and prices, crew, hours, check-in, crew chief reports, surveys, calendars and Home |
 | `finance` | The Treasurer's books: bills, the Workday import, funds, SGA funding requests and budgets, encumbrances, balances and reports |
 | `accounts` | People, Preferences, officer positions, member lists, radios and login |
-| `members` | Trainings |
+| `members` | Trainings only (see the note below the table) |
 | `meetings` | Meetings, attendance, minutes, meeting notices and crew lists |
 | `projection` | Projectionists, their licenses, and film showings |
 | `emails`, `pdfs`, `slack` | Sending emails, drawing PDFs (workorders, quotes, bills) and posting to Slack |
 | `api` | Public, read-only data for the club's website |
 | `devices` | Shared laptop passwords and who looked them up |
 | `data`, `helpers` | What the whole site shares: menus, search, template tags, test helpers |
+
+Despite its name, `members` holds only trainings: training types, sessions and each person's record. Everything else about members (the `User` model, profiles, member lists, groups) is in `accounts`. The name stays because Django stores it in the table names, the permissions (`members.view_training`) and the committed migrations.
 
 `inventory` only keeps a Snipe-IT client, so equipment checkout can be rebuilt on it. `spotify` and `pages` are empty and stay until production drops their tables. Templates are in `site_tmpl/` and static files in `static/`, not inside the apps.
 
