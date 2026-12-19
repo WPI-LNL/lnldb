@@ -4,7 +4,7 @@ checks nothing. The ring's owner is told when it goes out or changes hands."""
 from django.db import transaction
 from django.utils import timezone
 
-from events.tell import tell, tell_exec
+from events.tell import tell_always as tell, tell_exec
 
 from .models import BoxEvent, KeyRing
 

@@ -9,6 +9,7 @@ from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 
+from accounts.models import UserPreferences
 from data.tests.util import ViewTestCase
 from events.tests.generators import Event2019Factory, LeadFactory, UserFactory
 
@@ -473,6 +474,11 @@ class TempIDTests(ViewTestCase):
         self.ask(why='Load in')
         self.assertEqual([m.to for m in mail.outbox], [['pres@example.com']])
         self.assertIn('Load in', mail.outbox[0].body)
+
+    def test_someone_who_wants_no_crew_notices_is_still_emailed(self):
+        UserPreferences.objects.update_or_create(user=self.president, defaults={'cc_add_subscriptions': []})
+        self.ask()
+        self.assertEqual([m.to for m in mail.outbox], [['pres@example.com']])
 
     def test_approve_tells_whoever_puts_it_in_and_the_person(self):
         self.ask()

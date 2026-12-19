@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from events.models import Position, get_host
 from events.states import OFF
-from events.tell import tell
+from events.tell import tell_always as tell
 
 from .models import Access, TempIDRequest, TempIDSettings
 from .tempids import held, may_ask, span, suggest, what_it_does

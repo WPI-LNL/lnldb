@@ -11,7 +11,7 @@ import datetime
 from django.db import transaction
 from django.utils import timezone
 
-from events.tell import link_to, tell
+from events.tell import link_to, tell_always as tell
 
 from .models import Access, TempCard, TempCardLog, TempIDRequest, TempIDSettings
 

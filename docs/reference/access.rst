@@ -106,6 +106,10 @@ temp ID is, and which officer positions are told of new requests (the President,
 approved ones to put in (the Advisor). Positions rather than people, so it follows elections; an interim officer whose
 position stands in for one is told in its place (``Officer.acting``).
 
+Everyone the access pages tell (about temp IDs, cards and key rings) hears by email, Slack or both, as their crew
+notice preference says (``events.tell.tell_always``). Someone who unticked both still gets the email: these aren't
+crew notices, and nothing in Preferences says it turns them off.
+
 1. **Asking** (``TempIDRequest``): Active members, officers and alumni ask for themselves; anyone who may approve may ask for
    someone else, who must be an Active member, officer or alum too. The form offers the person's coming events as
    crew chief. Ticking events fills in From and To with

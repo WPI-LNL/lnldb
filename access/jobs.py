@@ -5,7 +5,7 @@ import datetime
 from django.utils import timezone
 
 from data.jobs import daily, each
-from events.tell import tell
+from events.tell import tell_always as tell
 
 from .models import KeyRing, TempCard, TempIDSettings
 

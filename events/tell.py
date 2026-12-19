@@ -42,6 +42,11 @@ def tell(people, subject, body):
         later(lambda: tell_now(people, subject, body))
 
 
+def tell_always(people, subject, body):
+    """``tell`` for what isn't a crew notice (card access): someone who asked for neither way still gets the email."""
+    tell({person: ways(person) or ['email'] for person in people}, subject, body)
+
+
 def tell_now(people, subject, body):
     """Tell some people, each in the ways they asked for. ``people`` is a list, or ``{person: ways}`` when something other
     than ``ways`` decides. Several who want email get one, without seeing each other's addresses."""

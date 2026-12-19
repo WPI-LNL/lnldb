@@ -67,6 +67,7 @@ Each has the choice I'd make first.
    - **I'd** have Access fall back to email when the person has ticked neither, since these aren't crew notices and nothing on the Preferences page says it switches them off.
    - Or leave it, and say on the Preferences page that the choice covers access messages too.
    - Or give access its own preference.
+   - **Decided 2026-12-18:** access messages fall back to email when the person ticked neither. Done.
 
 ### Low
 
