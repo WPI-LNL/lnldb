@@ -55,7 +55,9 @@ Once saved, a row's person and level are fixed. **Change** (``views.access_edit`
 reasons, end date and note, and never its status, which moves on its own; a wrong one is fixed in the admin. On active
 access a new end date asks how WPI hears of it: *Send the new date to WPI on the next request* (the default) makes it
 *to request*, so it goes on the next bulk file with the new date; *It's already changed in WPI's system* only records
-it. Access not sent yet goes with whatever date it has.
+it. Access not sent yet goes with whatever date it has. While access is *requested* the form refuses a new end date,
+since WPI was sent the old one and marking the request done records the row's date as WPI's; the request is marked
+first.
 
 Each row also keeps **what WPI's system has** (``in_wpi`` and ``wpi_ends``), apart from the date asked for, so a new
 end date WPI refuses loses nothing. Saving keeps them in step (``Access.save``): active access is in WPI's system until
@@ -105,7 +107,8 @@ approved ones to put in (the Advisor). Positions rather than people, so it follo
 position stands in for one is told in its place (``Officer.acting``).
 
 1. **Asking** (``TempIDRequest``): Active members, officers and alumni ask for themselves; anyone who may approve may ask for
-   someone else. The form offers the person's coming events as crew chief. Ticking events fills in From and To with
+   someone else, who must be an Active member, officer or alum too. The form offers the person's coming events as
+   crew chief. Ticking events fills in From and To with
    the suggested dates: **Days before the first event** before the first occurrence to **Days after the last event**
    after the last, set in Temp ID settings (7 and 2 to start; ``tempids.suggest``, and ``static/js/temp-id-dates.js``
    on the page, which leaves a date the person typed alone). A form opened from a reminder starts with them filled in,
@@ -130,8 +133,9 @@ covered, with *Ask for them*. Nothing is sent or listed until the temp ID level 
 Physical temp cards
 -------------------
 
-A request can ask for a physical card (*I need a physical card*), and one for an alumnus always does, since they have
-no working WPI ID (``tempids.needs_card``). Approving one tells only the person: the approver hands a card over rather
+Physical cards are for alumni without WPI IDs: a request for an alumnus always asks for one, since they have no
+working WPI ID (``tempids.needs_card``). Anyone may tick *I need a physical card*, and the form doesn't check why.
+Approving one tells only the person: the approver hands a card over rather
 than the Advisor putting it in, so it is listed under *Physical cards to hand over* for those who approve, not under
 the approved ones to put in. *Hand over a card* picks a stored card (``TempCard``), which goes out to the person, and
 finishes the request; it makes no access row, since the card is the access (``tempids.hand_over``).

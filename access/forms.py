@@ -16,15 +16,15 @@ from helpers.widgets import NativeDateInput
 from .lockbox import VERBS, expected_in_box, may_hold
 from .models import (Access, AccessLevel, AccessReason, BoxEvent, KeyRing, TempCard, TempIDRequest, TempIDSettings,
                      suggest_end)
-from .tempids import suggest
+from .tempids import may_ask, suggest
 
 
 class AccessForm(forms.ModelForm):
     """A change to someone's access (new access is ``AddAccessForm``): its reasons, end date and note. The person and
     level are fixed, and the status moves on its own: a new end date on active access goes on the next request to WPI,
-    unless *wpi* says WPI's system already has it. Taking access away is ``RemoveAccessForm``; anything else is fixed
-    in the admin. A blank end date is filled in from the reasons (``suggest_end``); it stays blank only when a reason
-    never ends."""
+    unless *wpi* says WPI's system already has it. While a request waits for WPI the end date can't be changed here.
+    Taking access away is ``RemoveAccessForm``; anything else is fixed in the admin. A blank end date is filled in from
+    the reasons (``suggest_end``); it stays blank only when a reason never ends."""
     SEND, RECORD = 'send', 'record'
     wpi = forms.ChoiceField(
         label="If the end date changes", widget=forms.RadioSelect, initial=SEND, required=False, choices=(
@@ -55,6 +55,10 @@ class AccessForm(forms.ModelForm):
             if data['ends'] is None and not any(r.ends == AccessReason.NEVER for r in reasons):
                 self.add_error('ends', "Type an end date: these reasons can't suggest one%s." % (
                     '' if person.class_year else ", and %s has no class year" % person))
+        if self.instance.status == Access.REQUESTED and 'ends' in data and data['ends'] != self.was_ending:
+            # WPI was sent the old date, and marking the request done would record the new one as WPI's.
+            self.add_error('ends', "This access is on a request waiting for WPI, which was sent the date it has now. "
+                                   "Mark that request first, then change the date.")
         return data
 
     @property
@@ -177,7 +181,8 @@ class TempIDForm(forms.ModelForm):
     """Asking for a temp ID. ``person`` is who it is for: the one asking, unless they may ask for others
     (``ask_for_others``), who pick. The events offered are that person's coming events as crew chief. The dates start
     as the ones suggested for the ticked events (``tempids.suggest``), filled in as events are ticked, and can be
-    changed to anything; left blank, they are worked out when it is saved."""
+    changed to anything; left blank, they are worked out when it is saved. Whoever it is for must be someone who could
+    ask for themselves (``tempids.may_ask``)."""
     person = AutoCompleteSelectField('Users')
 
     class Meta:
@@ -206,6 +211,12 @@ class TempIDForm(forms.ModelForm):
             del self.fields['person']
         self.helper = FormHelper()
         self.helper.layout = Layout(*self.fields, FormActions(Submit('save', 'Ask')))
+
+    def clean_person(self):
+        person = self.cleaned_data['person']
+        if not may_ask(person):
+            raise forms.ValidationError("Only Active members, officers and alumni can have a temp ID.")
+        return person
 
     def clean(self):
         data = super().clean()

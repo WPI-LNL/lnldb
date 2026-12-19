@@ -61,6 +61,7 @@ Each has the choice I'd make first.
    - **I'd** have *Done* record the date that was sent (the line's own), and when the access's date differs by then, put it back to *To request* so the new date goes next time. No migration.
    - Or refuse a change of end date while a request waits, with a message to mark the request first.
    - Or show the same "send or only record" choice for *Requested* access.
+   - **Decided 2026-12-18:** the form refuses a new end date while the access is *Requested*; the request is marked first. Done.
 
 2. **Someone who unticked both boxes for "added to a crew" in Preferences hears nothing from Access.** Every Access message goes through `events.tell.tell`, which sends by the person's crew notice preference: email, Slack, both or neither. With neither, a President is never told of a temp ID request to approve, an Advisor of one to put in, a member that theirs was approved or declined, a ring's owner that it went out, and a card's holder to bring it back. New accounts start with email ticked, so this only reaches people who turned it off. *(`events/tell.py:25` and `:38`. Proved with a throwaway test: the position told of new requests with both boxes off, a request asked, no mail sent.)*
    - **I'd** have Access fall back to email when the person has ticked neither, since these aren't crew notices and nothing on the Preferences page says it switches them off.
@@ -70,10 +71,15 @@ Each has the choice I'd make first.
 ### Low
 
 3. **Someone who approves temp IDs can ask for one for anybody**, a client's account included: the form's picker offers every user, and nothing checks that the person is an Active member, officer or alum, as it does when they ask for themselves. An officer still has to approve it. *(`access/views.py:269`. Proved: a request saved for an account in no group.)* **I'd** refuse it on the form with the same rule as asking for yourself, unless officers need to ask for outsiders, in which case leave it.
+   - **Decided 2026-12-18:** whoever it is for must be an Active member, officer or alum too. Done.
 4. **Home's *Scheduled jobs* rows link into the admin**, which needs a staff account as well as `data.view_jobrun`, the permission the section checks. A Webmaster who isn't staff gets the admin's login page. *(`events/home.py:387`. Proved: 302 to `/admin/login/`.)* **I'd** leave it if the Webmaster is always staff, and otherwise also ask for `is_staff` before showing the section.
+   - **Decided 2026-12-18:** nothing to do: officers are always staff and the Webmaster is a superuser.
 5. **Who is a physical card for?** The tick box's help says "For Alumni without WPI ID's only." (`access/models.py:259`), the help page says to tick it "if your own WPI ID won't do", and the Temp cards page says "for alumni and for access that didn't go through in time". The form lets anyone tick it. **I'd** make the tick box say what the Temp cards page says, which takes a words-only migration. ("ID's" there should also be "IDs".)
+   - **Decided 2026-12-18:** anyone may tick it, and the tick box, the Temp cards page and the docs all say "for alumni without WPI IDs"; a card for a request made too late is an unwritten rule, for emergencies. Done, with a words-only migration (access 0021).
 6. **The help page promises a card reminder that is off until it is set.** It says "You're reminded to give it back a few days after your dates end", but *Remind about cards after (days)* in Temp ID settings starts blank, which means never (`access/models.py:225`). **I'd** set it on production when the cards are entered, and add it to `deploy.md`'s list; or give the setting a starting value.
+   - **Decided 2026-12-18:** set it on production; it is on `deploy.md`'s list for after the deploy.
 7. **One seeded description is still British:** the Software spend category is seeded as "Licences and anything billed on a recurring basis." (`finance/migrations/0002_seed_reference_data.py:61`), which the spelling test can't see inside a migration. I didn't check which pages show it. **I'd** add a data migration that changes it where it still reads as seeded, with the next finance migration.
+   - **Proposed 2026-12-18, not yet agreed:** changed in the admin after the deploy (on `deploy.md`'s list); the seed is put right when the hardcoded seeds come out of the migrations.
 
 ---
 

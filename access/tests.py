@@ -139,7 +139,7 @@ class AccessPageTests(ViewTestCase):
         self.assertContains(self.add(**{'reasons_%d' % self.board.pk: []}), 'Tick at least one reason.')
 
     def test_changing_keeps_the_person_level_and_status(self):
-        access = Access.objects.create(person=self.person, level=self.office, ends=TODAY, status=Access.REQUESTED)
+        access = Access.objects.create(person=self.person, level=self.office, ends=TODAY, status=Access.TO_REQUEST)
         access.reasons.add(self.former)
         self.grant('view_access', 'change_access')
         other = UserFactory.create(is_superuser=False)
@@ -148,7 +148,7 @@ class AccessPageTests(ViewTestCase):
             'status': Access.ACTIVE, 'note': 'In'})
         access.refresh_from_db()
         self.assertEqual((access.person, access.level, access.ends, access.status, access.note),
-                         (self.person, self.office, datetime.date(2031, 1, 1), Access.REQUESTED, 'In'))
+                         (self.person, self.office, datetime.date(2031, 1, 1), Access.TO_REQUEST, 'In'))
 
     def _active(self, **fields):
         access = Access.objects.create(person=self.person, level=self.office, status=Access.ACTIVE,
@@ -169,6 +169,16 @@ class AccessPageTests(ViewTestCase):
         self.assertEqual(self._change(access, wpi='record', ends='2031-05-31').status, Access.ACTIVE)
         self.assertEqual(self._change(access, wpi='send', ends='2032-05-31').status, Access.TO_REQUEST)
         self.assertNotIn('wpi', self.client.get(reverse('access:edit', args=[access.pk])).context['form'].fields)
+
+    def test_the_end_date_cannot_change_while_a_request_waits_for_wpi(self):
+        access = Access.objects.create(person=self.person, level=self.office, ends=datetime.date(2030, 5, 31),
+                                       status=Access.REQUESTED)
+        access.reasons.add(self.former)
+        self.grant('view_access', 'change_access')
+        self.assertContains(self.client.post(reverse('access:edit', args=[access.pk]), {
+            'reasons': [self.former.pk], 'ends': '2033-01-01', 'note': ''}), 'Mark that request first')
+        self.assertEqual(self._change(access, ends='2033-01-01').ends, datetime.date(2030, 5, 31))
+        self.assertEqual(self._change(access, note='Only a note').note, 'Only a note')
 
     def test_wpi_keeps_its_own_end_date_until_it_agrees(self):
         access = self._active()
@@ -561,6 +571,9 @@ class TempIDTests(ViewTestCase):
         self.assertEqual(TempIDRequest.objects.get().person, self.user)  # the field isn't theirs
         TempIDRequest.objects.all().delete()
         self.grant('approve_tempidrequest')
+        self.ask(person=other.pk, events=[], starts='2030-01-01', ends='2030-01-02')
+        self.assertFalse(TempIDRequest.objects.exists())  # someone in no group can't have one
+        Group.objects.get_or_create(name='Active')[0].user_set.add(other)
         self.ask(person=other.pk, events=[], starts='2030-01-01', ends='2030-01-02')
         made = TempIDRequest.objects.get()
         self.assertEqual((made.person, made.asked_by), (other, self.user))

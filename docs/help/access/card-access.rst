@@ -23,7 +23,8 @@ Add someone
    system already has. After that the status moves by itself as the request is sent and answered.
 
 To change someone's reasons or end date later, click **Change** on their row. For active access, a new end date goes to
-WPI on the next request, unless you pick **It's already changed in WPI's system**.
+WPI on the next request, unless you pick **It's already changed in WPI's system**. While access is **Requested**, its
+end date can't be changed: mark the request first (below), then change it.
 
 Send changes to WPI
 -------------------
@@ -62,7 +63,7 @@ access to match.
 Physical temp cards
 -------------------
 
-If your own WPI ID won't do, tick **I need a physical card** when you ask. Alumni always get one. Once it's approved,
+Physical cards are for alumni without WPI IDs, and an alum's request always gets one. Once it's approved,
 the exec member who approved it hands you a card from storage and clicks **Hand over a card**. You're reminded to give
 it back a few days after your dates end.
 

@@ -256,7 +256,7 @@ class TempIDRequest(models.Model):
     events = models.ManyToManyField('events.BaseEvent', blank=True, related_name='+')
     why = models.TextField(blank=True)
     physical = models.BooleanField(default=False, verbose_name="I need a physical card",
-                                   help_text="For Alumni without WPI ID's only.")
+                                   help_text="For alumni without WPI IDs only.")
     status = models.CharField(max_length=10, choices=STATUSES, default=ASKED)
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                                    related_name='+')
