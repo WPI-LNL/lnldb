@@ -36,9 +36,8 @@
 <script type="text/javascript">
 $(document).ready(function () { 
     $("#resetdate").click(function(){
-        $("#id_main-license_expiry").val(function() {
-        return "";
-        });
+        // The calendar shows the box is empty only when told it changed (lnl.js), which jQuery's trigger doesn't do.
+        $("#id_main-license_expiry").val("")[0].dispatchEvent(new Event('change'));
     });
 });
 </script>

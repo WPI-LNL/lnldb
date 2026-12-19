@@ -168,6 +168,12 @@ document.addEventListener('DOMContentLoaded', function () {
         d.setDate(d.getDate() + ((weekday - d.getDay() + 7) % 7));
         return iso(d);
     }
+    // The calendar and clock show what a box holds only when told it changed (lnl.js).
+    function put(box, value) {
+        if (box.value === value) { return; }
+        box.value = value;
+        box.dispatchEvent(new Event('change'));
+    }
     function fill(fromType) {
         var d = defaults[type.value];
         if (!d) { return; }
@@ -175,16 +181,16 @@ document.addEventListener('DOMContentLoaded', function () {
         if (row && date && fromType && !touched.date) {
             var from = today() > row.first ? today() : row.first;
             var day = nextWeekday(from, row.day);
-            if (day <= row.last) { date.value = day; }
+            if (day <= row.last) { put(date, day); }
         }
         if (row && date && !(row.first <= date.value && date.value <= row.last)) { row = null; }
         var use = row || d;
         if (!use.start) { return; }
-        if (start && !touched.start) { start.value = use.start; }
+        if (start && !touched.start) { put(start, use.start); }
         if (place && !touched.location && use.location) { place.value = use.location; }
         if (!touched.end) { length = use.minutes; }
-        if (start && end && start.value) { end.value = clock(minutes(start.value) + length); }
-        if (row && until && !touched.until) { until.value = row.last; }
+        if (start && end && start.value) { put(end, clock(minutes(start.value) + length)); }
+        if (row && until && !touched.until) { put(until, row.last); }
         listDates();
     }
     if (type && !form.querySelector('[name=attendance]')) {
@@ -193,7 +199,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     if (start && end) {
         start.addEventListener('change', function () {
-            if (start.value) { end.value = clock(minutes(start.value) + length); }
+            if (start.value) { put(end, clock(minutes(start.value) + length)); }
         });
         end.addEventListener('change', function () {
             var gap = minutes(end.value) - minutes(start.value);
