@@ -95,7 +95,7 @@ Funds, Revenue Sources and Accounts
 These rarely change, and a mistake here affects every balance, so check with the webmaster first. Each fund says which
 account it is **held in**, what happens to it **at year end**, whether spending from it **must name a funding request
 line**, and which Workday **fund codes** or **Tracking values** mean it. Each revenue source can say which fund its
-money **goes into**; the queue then fills that fund in and refuses any other.
+money **goes into**; the queue then fills that fund in and warns about any other, which you can still save.
 
 A Workday code renamed or renumbered by WPI is fixed here, not in the code: change the code on the matching row.
 

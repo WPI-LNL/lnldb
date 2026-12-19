@@ -12,7 +12,7 @@ cards.
 Pay via Workday
 ---------------
 
-In the email with your invoice, click the yellow `Pay now with Workday` button.
+In the email with your invoice, click the yellow `Pay with Workday` button.
 
 Sign in if asked, then check the event and the cost breakdown. If anything looks wrong, stop and
 `write to our Treasurer <mailto:lnl-t@wpi.edu>`_.

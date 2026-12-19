@@ -33,14 +33,14 @@ Everyone subscribed to calendar invites for that type of meeting gets one invite
 #. Open the meeting from the `Meetings` page and click `Edit`.
 #. The page has a section each for when and where, attendance, the agenda, the minutes (open and closed) and files.
    For attendance, see :ref:`Update Attendance <Update Attendance>`.
-#. Click `Save changes`. If you changed the date, the times or the room, attendees get an updated invite.
+#. Click `Save changes`. If you changed the date, the times or the room, everyone who gets invites for that kind of meeting gets an updated one.
 
 The meeting page shows how many active members came, out of all active members (the Active group as it is today).
 
 **To delete a meeting:**
 
 #. Open the meeting, click `More`, then `Delete meeting`.
-#. Confirm. Attendees get a cancellation for their calendars.
+#. Confirm. Everyone who gets invites for that kind of meeting gets a cancellation for their calendars.
 
 
 .. _Update Attendance:

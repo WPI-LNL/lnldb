@@ -60,9 +60,8 @@ has to check it and submit.
 Updating a Bill
 ^^^^^^^^^^^^^^^
 
-To change a bill, click `Update` beside it, change the amount and click `Save changes`. `Reset form` puts the amount
-back. Whether the bill is paid is not changed here;
-see below.
+To change a bill, click `Update` beside it, change the amount and click `Save changes`. Whether the bill is
+paid is not changed here; see below.
 
 
 Mark a Bill as Paid

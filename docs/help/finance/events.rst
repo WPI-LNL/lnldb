@@ -12,8 +12,8 @@ making sure hired gear and payments are linked to the right event.
 .. caution::
     **Permission Required:** View subledger
 
-    Anyone who can see the finance pages can see the `Events` tab. Marking a bill paid needs permission to edit the
-    subledger and to bill events, which Officers have.
+    Anyone who can see the finance pages can see the `Events` tab. Marking a bill paid needs permission to bill events,
+    which Officers have.
 
 -----
 

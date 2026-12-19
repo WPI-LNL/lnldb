@@ -157,7 +157,7 @@ Queue          Import Workday exports and settle each new line. Also where you a
 Events         See what each show made or lost, and mark a bill paid.
 Balances       See what each fund holds; record Workday balances, move money between funds, and close a year.
 Projects       See spending grouped by project.
-Funding        Enter SGA funding requests, and see what SGA still owes on each.
+SGA Funding    Enter SGA funding requests, and see what SGA still owes on each.
 Reports        Print or download reports for the board, for SGA and for budget requests.
 =============  ========================================================================================================
 
@@ -187,7 +187,7 @@ Your Routine
 **When you order something that won't reach Workday for a while**: log it as a purchase in advance so the money
 counts as spoken for. See :doc:`encumbrances`.
 
-**When SGA approves a funding request**: enter it on the `Funding` tab, with its lines. See :doc:`funding-requests`.
+**When SGA approves a funding request**: enter it on the `SGA Funding` tab, with its lines. See :doc:`funding-requests`.
 
 **After a show**: make sure any gear hired in for it is linked to the show, check the `Events` tab, and mark the
 bill paid once the payment arrives. See :doc:`events`.

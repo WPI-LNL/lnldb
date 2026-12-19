@@ -24,7 +24,7 @@ The page has one tab for each stage, with the number of bills at it.
 Tab                    What it means                                                 What to do
 =====================  ============================================================  ===============================
 Ready to bill          The VP has reviewed the event for billing, and no bill has    `Bill`, or tick events and
-                       been sent. A bill you made but never sent is listed here      `Make a multi-bill`, or
+                       been sent. A bill you made but never sent is listed here      `Multi-bill ticked events`, or
                        too, marked *Not sent*.                                       `No bill needed`. For a bill
                                                                                      not sent: `Email client`, or
                                                                                      `Mark sent...`,
@@ -271,8 +271,8 @@ Once a week the site emails you, at lnl-t@wpi.edu, the billing that has waited t
   page because money is still owed say so.
 
 Every line links to its event or multi-bill. Every fiscal year counts, and test events are left out. When nothing is on
-any of the three lists, no email is sent. To change the 14 and 21 days, see :doc:`settings`. The webmaster sets up when
-the digest is sent.
+any of the three lists, no email is sent. To change the 14 and 21 days, see :doc:`settings`. The digest is sent on
+Mondays at 8 AM.
 
 
 The Event Page

@@ -8,8 +8,8 @@ group's page.
 1. Set the name and the day it starts. The date begins at the same weekday next year, and everything moves by the same number
    of days. A 7 PM show stays at 7 PM.
 2. Pick what comes along. `What's booked` takes the services, extras, rentals and charges, at today's price list.
-3. `Crew` can be copied as wanted rows, or with the people in them. Anyone who isn't active any more, or whose
-   training has run out, is left out. The others get one message about everything they were put down for.
+3. `Crew` can be copied as wanted rows, or with the people in them. Anyone whose account is off, and a crew chief who is no
+   longer an Active member, officer or alum, is left out, and the job stays wanted. The others get one message about everything they were put down for.
 4. Click `Duplicate`, then check the new event over.
 
 The copy is a new event with its own status. It has no hours, reports, quotes or bills. Officers who can confirm events can
