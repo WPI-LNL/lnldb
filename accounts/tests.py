@@ -421,6 +421,21 @@ class AccountsTestCase(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("accounts:shame")))
 
+    def test_a_reset_link_refuses_a_weak_password_and_takes_a_good_one(self):
+        person = UserFactory.create(email='local@example.com', is_superuser=False)
+        person.set_password('Quiet-harbor-41')
+        person.save()
+        self.client.logout()
+        self.client.post(reverse('accounts:reset:start'), {'email': person.email})
+        link = next(word for word in mail.outbox[-1].body.split() if '/reset/confirm/' in word)
+        form = self.client.get(link, follow=True).redirect_chain[-1][0]  # Django moves the token into the session
+        for weak in ('a', '8675309123', 'password123'):
+            page = self.client.post(form, {'new_password1': weak, 'new_password2': weak})
+            self.assertTrue(page.context['form'].errors, weak)
+        self.client.post(form, {'new_password1': 'Slow-river-88', 'new_password2': 'Slow-river-88'})
+        person.refresh_from_db()
+        self.assertTrue(person.check_password('Slow-river-88'))
+
     def test_password_set_view(self):
         self.setup()
 
