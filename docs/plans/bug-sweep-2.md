@@ -72,7 +72,7 @@ Each has the choice I'd make first.
 ### Low
 
 3. **Someone who approves temp IDs can ask for one for anybody**, a client's account included: the form's picker offers every user, and nothing checks that the person is an Active member, officer or alum, as it does when they ask for themselves. An officer still has to approve it. *(`access/views.py:269`. Proved: a request saved for an account in no group.)* **I'd** refuse it on the form with the same rule as asking for yourself, unless officers need to ask for outsiders, in which case leave it.
-   - **Decided 2026-12-18:** whoever it is for must be an Active member, officer or alum too. Done.
+   - **Decided 2026-12-18:** whoever it is for must be an Active member, officer or alum too, and the picker lists only them. Done.
 4. **Home's *Scheduled jobs* rows link into the admin**, which needs a staff account as well as `data.view_jobrun`, the permission the section checks. A Webmaster who isn't staff gets the admin's login page. *(`events/home.py:387`. Proved: 302 to `/admin/login/`.)* **I'd** leave it if the Webmaster is always staff, and otherwise also ask for `is_staff` before showing the section.
    - **Decided 2026-12-18:** nothing to do: officers are always staff and the Webmaster is a superuser.
 5. **Who is a physical card for?** The tick box's help says "For Alumni without WPI ID's only." (`access/models.py:259`), the help page says to tick it "if your own WPI ID won't do", and the Temp cards page says "for alumni and for access that didn't go through in time". The form lets anyone tick it. **I'd** make the tick box say what the Temp cards page says, which takes a words-only migration. ("ID's" there should also be "IDs".)

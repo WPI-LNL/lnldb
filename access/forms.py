@@ -183,7 +183,7 @@ class TempIDForm(forms.ModelForm):
     as the ones suggested for the ticked events (``tempids.suggest``), filled in as events are ticked, and can be
     changed to anything; left blank, they are worked out when it is saved. Whoever it is for must be someone who could
     ask for themselves (``tempids.may_ask``)."""
-    person = AutoCompleteSelectField('Users')
+    person = AutoCompleteSelectField('Members')
 
     class Meta:
         model = TempIDRequest
