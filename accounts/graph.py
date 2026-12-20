@@ -1,5 +1,6 @@
-"""Looking people up in WPI's Microsoft directory (Graph API), for the people pickers. Used by
-``accounts.lookups.UserLookup`` when nobody in the LNLDB matches."""
+"""Looking people up in WPI's Microsoft directory (Graph API): for the people pickers, used by
+``accounts.lookups.UserLookup`` when nobody in the LNLDB matches, and for each person's WPI ID, which the directory
+keeps as ``employeeId`` (``fill_wpi_id``, run at every WPI login)."""
 import functools
 import logging
 
@@ -92,5 +93,54 @@ def search_or_create_users(q):
                     'class_year': class_year,
                 }
             )
+            _keep_wpi_id(u, wpi_id(graph_u.get('employeeId')))
             objs.append(u)
     return objs
+
+
+def wpi_id(value):
+    """A WPI ID as the LNLDB stores it (a number), from the directory's ``employeeId`` or a file, or None if it isn't
+    one: blank, or anything but digits."""
+    value = str(value or '').strip()
+    return int(value) if value.isdigit() and int(value) > 0 else None
+
+
+def taken(user, number):
+    """Whether another account already has this WPI ID. A card swipe finds people by it, so two can't share one."""
+    return get_user_model().objects.filter(student_id=number).exclude(pk=user.pk).exists()
+
+
+def _keep_wpi_id(user, number):
+    """Fill in a person's WPI ID when they have none. One they have is never changed here."""
+    if number and not user.student_id:
+        if taken(user, number):
+            logger.warning("WPI ID for %s is already on another account; left blank", user.username)
+            return
+        user.student_id = number
+        user.save(update_fields=['student_id'])
+
+
+def employee_id(username):
+    """The WPI ID the directory has for a username (its ``mailNickname``), or None."""
+    if not settings.GRAPH_API_ENDPOINT:
+        return None
+    answer = requests.get(
+        settings.GRAPH_API_ENDPOINT,
+        headers={'Authorization': f'Bearer {acquire_graph_access_token()}'},
+        params={'$select': 'employeeId', '$filter': "mailNickname eq '%s'" % username.replace("'", "''")},
+        timeout=5,
+    )
+    answer.raise_for_status()
+    found = answer.json()['value']
+    return wpi_id(found[0].get('employeeId')) if len(found) == 1 else None
+
+
+def fill_wpi_id(identity):
+    """At a WPI login (``SAML2_AUTH`` ``TRIGGER.BEFORE_LOGIN``), fill in the person's WPI ID from the directory if they
+    have none, so a new account starts with it and an old one gets it at its next login. Never stops the login."""
+    try:
+        user = get_user_model().objects.filter(username=identity.get('username')).first()
+        if user is not None and not user.student_id:
+            _keep_wpi_id(user, employee_id(user.username))
+    except Exception:  # the directory or the network; the person still signs in
+        logger.exception("WPI ID could not be read from the directory")

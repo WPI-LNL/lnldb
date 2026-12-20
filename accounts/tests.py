@@ -791,6 +791,98 @@ class DirectoryTests(test.TestCase):
             importlib.reload(graph)
 
 
+class WpiIdTests(test.TestCase):
+    """ WPI IDs from the directory's employeeId: at login, from a picker, and from Entra's list of users (made up). """
+
+    def answer(self, *people):
+        return mock.Mock(**{'raise_for_status.side_effect': None, 'json.return_value': {'value': list(people)}})
+
+    def test_a_login_fills_a_missing_id_and_never_stops_the_login(self):
+        person = models.User.objects.create(username='pexample', email='pexample@wpi.edu')
+        with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
+                mock.patch('accounts.graph.requests.get', return_value=self.answer({'employeeId': '123456789'})) as asked, \
+                self.settings(GRAPH_API_ENDPOINT='https://graph.example/users'):
+            graph.fill_wpi_id({'username': 'pexample'})
+            person.refresh_from_db()
+            self.assertEqual(person.student_id, 123456789)
+            graph.fill_wpi_id({'username': 'pexample'})  # has one now, so the directory isn't asked again
+        self.assertEqual(asked.call_count, 1)
+        self.assertIn("mailNickname eq 'pexample'", asked.call_args.kwargs['params']['$filter'])
+        other = models.User.objects.create(username='other')
+        with mock.patch('accounts.graph.acquire_graph_access_token', side_effect=OSError('unreachable')), \
+                self.settings(GRAPH_API_ENDPOINT='https://graph.example/users'), self.assertLogs('accounts.graph', 'ERROR'):
+            graph.fill_wpi_id({'username': 'other'})
+        other.refresh_from_db()
+        self.assertIsNone(other.student_id)
+
+    def test_an_id_on_another_account_is_left_off(self):
+        models.User.objects.create(username='first', student_id=123456789)
+        second = models.User.objects.create(username='second')
+        graph._keep_wpi_id(second, 123456789)  # logged as a warning, which these tests silence
+        second.refresh_from_db()
+        self.assertIsNone(second.student_id)
+
+    def test_a_picker_keeps_the_id_it_finds(self):
+        found = {'givenName': 'Pat', 'surname': 'Example', 'mail': None, 'mailNickname': 'pexample', 'employeeId': '987654321'}
+        with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
+                mock.patch('accounts.graph.requests.get', return_value=self.answer(found)):
+            person, = graph.search_or_create_users('pat')
+        self.assertEqual(person.student_id, 987654321)
+
+    def test_only_digits_are_an_id(self):
+        self.assertEqual([graph.wpi_id(value) for value in ('123456789', ' 012345678 ', '', None, 'n/a', '0')],
+                         [123456789, 12345678, None, None, None, None])
+
+    def run_import(self, rows, *flags):
+        import csv
+        import tempfile
+        from io import StringIO
+        from django.core.management import call_command
+        with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8-sig', newline='') as file:
+            writer = csv.writer(file)
+            writer.writerow(['userPrincipalName', 'displayName', 'mail', 'employeeId'])
+            writer.writerows(rows)
+        out = StringIO()
+        call_command('import_wpi_ids', file.name, *flags, stdout=out)
+        os.unlink(file.name)
+        return out.getvalue()
+
+    def test_the_import_fills_what_it_can_and_saves_only_when_asked(self):
+        blank = models.User.objects.create(username='blank', email='blank@wpi.edu')
+        by_mail = models.User.objects.create(username='oddname', email='pat.example@wpi.edu')
+        own = models.User.objects.create(username='own', email='own@wpi.edu', student_id=111111111)
+        models.User.objects.create(username='holder', email='holder@wpi.edu', student_id=222222222)
+        clash = models.User.objects.create(username='clash', email='clash@wpi.edu')
+        rows = [('Blank@wpi.edu', 'Blank', 'blank@wpi.edu', '333333333'),
+                ('x@wpi.edu', 'Pat', 'pat.example@wpi.edu', '444444444'),
+                ('own@wpi.edu', 'Own', 'own@wpi.edu', '555555555'),
+                ('clash@wpi.edu', 'Clash', 'clash@wpi.edu', '222222222'),
+                ('nobody@wpi.edu', 'Nobody', 'nobody@wpi.edu', '666666666'),
+                ('blank2@wpi.edu', 'No ID', '', '')]
+        said = self.run_import(rows)
+        self.assertIn('Nothing saved', said)
+        blank.refresh_from_db()
+        self.assertIsNone(blank.student_id)
+        said = self.run_import(rows, '--save')
+        self.assertIn('filled 2, same 0, replaced 0, kept 1, no account 1, no ID 1, taken 1', said)
+        self.assertIn('own', said.split('--replace')[1])
+        for person, number in ((blank, 333333333), (by_mail, 444444444), (own, 111111111), (clash, None)):
+            person.refresh_from_db()
+            self.assertEqual(person.student_id, number, person.username)
+        self.assertIn('replaced 1', self.run_import(rows, '--save', '--replace'))
+        own.refresh_from_db()
+        self.assertEqual(own.student_id, 555555555)
+
+    def test_the_import_needs_an_id_column(self):
+        import tempfile
+        from django.core.management import CommandError, call_command
+        with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False) as file:
+            file.write('userPrincipalName,displayName\na@wpi.edu,A\n')
+        self.addCleanup(os.unlink, file.name)
+        with self.assertRaisesMessage(CommandError, 'employeeId'):
+            call_command('import_wpi_ids', file.name)
+
+
 class OfficerImgTestCase(test.TestCase):
     def setup(self):
         self.user = models.User.objects.create(username="tester")

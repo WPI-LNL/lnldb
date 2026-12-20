@@ -57,6 +57,26 @@ wizard (``/onboarding/wizard/``, ``OnboardingWizard``), which asks for their det
 information. The phone number isn't checked. Finishing sets ``User.onboarded``. Until then, the
 members' pages show a "finish your profile" banner linking to the wizard.
 
+WPI IDs
+-------
+
+A person's WPI ID (``User.student_id``, shown as *Student ID*) is how a card swipe at check-in finds them
+(``events.views.crew``), and it goes on the card access request sheets. WPI's Microsoft directory keeps it as
+``employeeId``, and ``accounts/graph.py`` fills it in from there:
+
+- **At every WPI login** (``SAML2_AUTH`` ``TRIGGER.BEFORE_LOGIN``, ``graph.fill_wpi_id``), when the person has none: a
+  new account starts with it, and an old one gets it at its next login. The directory is asked by ``mailNickname``,
+  the username. If it can't be reached, the person still signs in, and it is tried again at the next login.
+- **When a people picker makes an account** from the directory (``graph.search_or_create_users``), from the same answer.
+- **Once, from a file**, for accounts made before: ``python manage.py import_wpi_ids <file>`` reads Microsoft Entra's
+  list of users (*Users*, *Download users*, as a CSV with ``employeeId``). It says what it would do, and saves only with
+  ``--save``; an ID an account already has is changed only with ``--replace``. The file holds everyone's WPI ID, so copy
+  it to the server only to run this, and delete it afterwards.
+
+None of these change an ID a person already has, and none give an ID to a second account (two people with one ID would
+make a swipe find the wrong person); that is logged and left for an officer. Onboarding still asks for it, already
+filled in when the directory had it.
+
 The Secretary page
 ------------------
 

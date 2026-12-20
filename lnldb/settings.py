@@ -163,6 +163,8 @@ SAML2_AUTH = {
     'WANT_ASSERTIONS_SIGNED': False,
     'WANT_RESPONSE_SIGNED': False,
     'TOKEN_REQUIRED': False,
+    # Fills in a WPI ID from the directory at login when the person has none (accounts.graph.fill_wpi_id)
+    'TRIGGER': {'BEFORE_LOGIN': 'accounts.graph.fill_wpi_id'},
 }
 
 LOGIN_BACKGROUND = env.str('LOGIN_BACKGROUND', None)
