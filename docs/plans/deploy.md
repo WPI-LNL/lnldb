@@ -26,7 +26,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 - Set the server up like production: SSO, email, cron, the static website, private files.
 - Record the web server's upload size limit in `docs/develop/deploy.rst`: the books import page should say it (`finance-books-transfer.md`, Phase 2).
 - **Test the WPI IDs from Entra** (decided 2026-12-19; `docs/reference/accounts.rst`, "WPI IDs"):
-  1. The Graph app may read `employeeId`: in the admin, empty the *Student ID* of a test account that has never logged in elsewhere, then find a person who has no account yet in a people picker (an attendance or client picker). Their new account should have their WPI ID. Blank means the app lacks `User.Read.All`, so ask ITS.
+  1. The Graph app may read `employeeId`: find a person who has no account yet in a people picker (an attendance or client picker). The account it makes should have their WPI ID. Blank means the app lacks `User.Read.All`, so ask ITS.
   2. A login fills it: empty your own *Student ID* in the admin, log out, log in through Microsoft, and check your profile has it again. Logging in again doesn't ask the directory (it only asks when the ID is blank).
   3. A lookup that fails doesn't stop a login: set `GRAPH_API_SECRET` to something wrong, restart, empty an ID and log in. The login works, the ID stays blank and the error is in the log. Put the secret back.
   4. The import: export the users from Entra with `employeeId`, copy the file to the server, run `python manage.py import_wpi_ids <file>` and read its counts (no account, IDs already on another account, IDs that differ). Run it with `--save`, check a few profiles, try `--replace` only if the differing IDs look like junk, and delete the file.
