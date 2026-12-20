@@ -1,105 +1,154 @@
-"""Fills in WPI IDs from a list of users exported from Microsoft Entra (Users, *Download users*, as a CSV), once, for
-the accounts made before logins filled them in (``accounts.graph.fill_wpi_id``).
+"""Fills in WPI IDs from WPI's Microsoft directory (Graph API), once, for the accounts made before new accounts got
+theirs at their first login (``accounts.graph.fill_wpi_id``). Run it on the server, which has the Graph app's secret.
 
-A row is matched to an account by the part of its user principal name (or its mail) before the @, which is the
-LNLDB's username, or else by the whole email address. Its ``employeeId`` is the WPI ID. Nothing is saved without
-``--save``; without it, the command only says what it would do. An account that already has a different ID keeps it
-unless ``--replace`` is given. An ID that another account already has is never given to a second one, since a card
-swipe finds people by it.
+It reads the whole directory and matches each account to one person, only when the match is plain:
 
-The file holds every person's WPI ID: copy it to the server only to run this, and delete it afterwards.
+- the account's username is the person's ``onPremisesSamAccountName`` (a WPI login's username), ignoring case, and
+  the account's email isn't another person's ``mail``; or
+- no person has the username, and the account's email is the ``mail`` of exactly one person, and no other account has
+  that email;
+- and, either way, the last names agree when both are known, so an old account holding a username WPI gave to someone
+  new isn't taken for them.
+
+Anything else is listed as doubtful and left for an officer: a username or email that finds two people, a person two
+accounts reach, a last name that differs, or an ID another account already has. The person's ``employeeId`` is the
+WPI ID. Nothing is saved without ``--save``; without it the command lists every match (username and the directory's
+address, never the ID) so they can be checked first. An account that already has a different ID keeps it unless
+``--replace`` is given.
 """
-import csv
+from collections import defaultdict
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from accounts.graph import wpi_id
-
-USERNAME_COLUMNS = ('userprincipalname', 'mail', 'mailnickname')
-ID_COLUMNS = ('employeeid', 'employee id')
+from accounts import graph
 
 
-def _column(header, names):
-    """The first of ``names`` in the file's header, whatever its case and spaces, or None."""
-    found = {name.strip().lower(): name for name in header}
-    return next((found[name] for name in names if name in found), None)
+def _key(value):
+    return (value or '').strip().casefold()
+
+
+def _index(people, field):
+    found = defaultdict(list)
+    for person in people:
+        if _key(person.get(field)):
+            found[_key(person.get(field))].append(person)
+    return found
+
+
+def _address(person):
+    return person.get('mail') or person.get('onPremisesSamAccountName') or '?'
+
+
+def match(users, people):
+    """Each account's one person in the directory, or why there isn't one: ``(matched, doubtful, unmatched)``, where
+    ``matched`` is a list of ``(account, person)``, ``doubtful`` of ``(account, reason)`` and ``unmatched`` of the
+    accounts that find nobody."""
+    by_name, by_mail = _index(people, 'onPremisesSamAccountName'), _index(people, 'mail')
+    emails = defaultdict(int)
+    for user in users:
+        emails[_key(user.email)] += 1
+
+    found, doubtful, unmatched = [], [], []
+    for user in users:
+        named, mailed = by_name.get(_key(user.username), []), by_mail.get(_key(user.email), [])
+        if len(named) > 1 or (not named and len(mailed) > 1):
+            doubtful.append((user, 'finds more than one person in the directory'))
+            continue
+        if named:
+            person = named[0]
+            if mailed and mailed[0] is not person:
+                doubtful.append((user, "the username is %s's, but the email is %s's" % (
+                    _address(person), _address(mailed[0]))))
+                continue
+        elif mailed and emails[_key(user.email)] == 1:
+            person = mailed[0]
+        elif mailed:
+            doubtful.append((user, 'another account has the same email'))
+            continue
+        else:
+            unmatched.append(user)
+            continue
+        if _key(user.last_name) and _key(person.get('surname')) and _key(user.last_name) != _key(person.get('surname')):
+            doubtful.append((user, 'last name differs from %s' % _address(person)))
+            continue
+        found.append((user, person))
+
+    reached = defaultdict(list)
+    for user, person in found:
+        reached[id(person)].append(user)
+    matched = []
+    for user, person in found:
+        if len(reached[id(person)]) > 1:
+            doubtful.append((user, '%s is reached by more than one account' % _address(person)))
+        else:
+            matched.append((user, person))
+    return matched, doubtful, unmatched
 
 
 class Command(BaseCommand):
-    help = "Fill in WPI IDs from Microsoft Entra's list of users (a CSV). Says what it would do unless --save is given."
+    help = ("Fill in WPI IDs from WPI's Microsoft directory. Lists what it would do; saves only with --save. "
+            "Run it on the server.")
 
     def add_arguments(self, parser):
-        parser.add_argument('file')
         parser.add_argument('--save', action='store_true', help="Save the changes (without it, nothing is saved).")
         parser.add_argument('--replace', action='store_true',
-                            help="Also change an ID an account already has when the file's is different.")
+                            help="Also change an ID an account already has when the directory's is different.")
 
-    def handle(self, *args, file, save, replace, **options):
+    def handle(self, *args, save, replace, **options):
         try:
-            with open(file, newline='', encoding='utf-8-sig') as opened:  # Entra and Excel start with a BOM
-                rows = list(csv.DictReader(opened))
-        except OSError as error:
-            raise CommandError(error)
-        header = list(rows[0]) if rows else []
-        id_column = _column(header, ID_COLUMNS)
-        name_columns = [column for column in (_column(header, (name,)) for name in USERNAME_COLUMNS) if column]
-        if not id_column or not name_columns:
-            raise CommandError("The file needs an employeeId column and a userPrincipalName or mail column. "
-                               "In Entra's Download users, include employeeId.")
-
-        users = get_user_model().objects.all()
-        by_username = {user.username.lower(): user for user in users}
-        by_email = {user.email.lower(): user for user in users if user.email}
+            people = graph.everyone()
+        except Exception as error:  # the directory, the network or a refusal: nothing is changed
+            raise CommandError("WPI's directory could not be read: %s" % error)
+        users = list(get_user_model().objects.order_by('username'))
+        matched, doubtful, unmatched = match(users, people)
         holder = {user.student_id: user for user in users if user.student_id}
 
-        counts = {'filled': 0, 'same': 0, 'replaced': 0, 'kept': 0, 'no account': 0, 'no ID': 0, 'taken': 0}
-        changed, kept, clashes = [], [], []
-        seen = set()
-        for row in rows:
-            number = wpi_id(row.get(id_column))
+        filled, replaced, same, kept, no_id, taken, changed = [], [], [], [], [], [], []
+        for user, person in matched:
+            number = graph.wpi_id(person.get('employeeId'))
             if number is None:
-                counts['no ID'] += 1
-                continue
-            user = None
-            for column in name_columns:
-                value = (row.get(column) or '').strip().lower()
-                user = by_username.get(value.split('@')[0]) or by_email.get(value)
-                if user:
-                    break
-            if user is None:
-                counts['no account'] += 1
-                continue
-            if user.pk in seen:
-                continue
-            seen.add(user.pk)
-            if user.student_id == number:
-                counts['same'] += 1
-                continue
-            other = holder.get(number)
-            if other is not None and other.pk != user.pk:
-                counts['taken'] += 1
-                clashes.append('%s (already on %s)' % (user.username, other.username))
-                continue
-            if user.student_id and not replace:
-                counts['kept'] += 1
-                kept.append(user.username)
-                continue
-            counts['replaced' if user.student_id else 'filled'] += 1
-            if user.student_id:
+                no_id.append(user)
+            elif user.student_id == number:
+                same.append(user)
+            elif holder.get(number) not in (None, user):
+                taken.append((user, holder[number]))
+            elif user.student_id and not replace:
+                kept.append((user, person))
+            else:
+                (replaced if user.student_id else filled).append((user, person))
                 holder.pop(user.student_id, None)
-            user.student_id = number
-            holder[number] = user
-            changed.append(user)
+                user.student_id = number
+                holder[number] = user
+                changed.append(user)
 
+        # Usernames that are someone's mailNickname but nobody's login username: accounts the people pickers made
+        # before they used the login's username, which may be a second account for someone
+        logins = {_key(person.get('onPremisesSamAccountName')) for person in people}
+        nicknames = {_key(person.get('mailNickname')) for person in people} - logins
+        picker_made = [user for user in unmatched if _key(user.username) in nicknames]
+
+        write = self.stdout.write
+        if not save:
+            for what, rows in (('Would fill', filled), ('Would replace', replaced)):
+                for user, person in rows:
+                    write('%s: %s -> %s' % (what, user.username, _address(person)))
+        for user, person in kept:
+            write("Kept, differs from %s (--replace to change): %s" % (_address(person), user.username))
+        for user, other in taken:
+            write('Left alone, its ID is already on %s: %s' % (other.username, user.username))
+        for user, reason in doubtful:
+            write('Doubtful, %s: %s' % (reason, user.username))
+        for user in picker_made:
+            write("Not matched, the username is a directory nickname, not a login name: %s" % user.username)
+        write('Directory: %d people. Accounts: %d. Filled %d, replaced %d, same %d, kept %d, no ID in the directory %d, '
+              'ID on another account %d, doubtful %d, not in the directory %d.' % (
+                  len(people), len(users), len(filled), len(replaced), len(same), len(kept), len(no_id), len(taken),
+                  len(doubtful), len(unmatched)))
         if save:
             with transaction.atomic():
                 get_user_model().objects.bulk_update(changed, ['student_id'], batch_size=500)
-        self.stdout.write(', '.join('%s %d' % (what, count) for what, count in counts.items()))
-        if kept:
-            self.stdout.write("Kept their own ID, which differs from the file's (use --replace to change): "
-                              + ', '.join(sorted(kept)))
-        if clashes:
-            self.stdout.write("Left alone, the file's ID is another account's: " + ', '.join(sorted(clashes)))
-        self.stdout.write('Saved.' if save else 'Nothing saved. Run again with --save to save.')
+            write('Saved.')
+        else:
+            write('Nothing saved. Run again with --save to save.')

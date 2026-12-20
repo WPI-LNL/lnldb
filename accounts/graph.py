@@ -1,14 +1,16 @@
 """Looking people up in WPI's Microsoft directory (Graph API): for the people pickers, used by
 ``accounts.lookups.UserLookup`` when nobody in the LNLDB matches, and for each person's WPI ID, which the directory
-keeps as ``employeeId`` (``fill_wpi_id``, run at every WPI login)."""
+keeps as ``employeeId`` (``fill_wpi_id``, run when a WPI login makes a new account)."""
 import functools
 import logging
+import re
 
 import requests
 import msal
 
 from django.contrib.auth import get_user_model
 from django.conf import settings
+from django.db import transaction
 
 
 logger = logging.getLogger(__name__)
@@ -55,7 +57,7 @@ def search_users(q):
             'ConsistencyLevel': 'eventual'
         },
         params={
-            '$select': 'givenName,surname,mail,mailNickname,employeeId,OnPremisesExtensionAttributes',
+            '$select': 'givenName,surname,mail,onPremisesSamAccountName,employeeId,OnPremisesExtensionAttributes',
             #'$search': f'displayName:{q}'
             '$search': "\"displayName:" + q.replace('"', '') + "\""
         },
@@ -65,8 +67,9 @@ def search_users(q):
 
 def search_or_create_users(q):
     """Search WPI's directory and make an account for each person found who doesn't have one yet, so they can be
-    picked (as a client contact or a meeting attendee) before they ever log in. Finds nobody, and logs why, when the
-    directory can't be asked."""
+    picked (as a client contact or a meeting attendee) before they ever log in. The account's username is the
+    directory's ``onPremisesSamAccountName``, as a WPI login's is, so their first login finds it; someone without one
+    can't log in through WPI and is left out. Finds nobody, and logs why, when the directory can't be asked."""
     objs = []
     try:
         answer = search_users(q)
@@ -76,7 +79,8 @@ def search_or_create_users(q):
         logger.exception("WPI's directory could not be searched")
         return objs
     for graph_u in found:
-        if graph_u.get('givenName', '') is not None and graph_u.get('surname', '') is not None:
+        username = graph_u.get('onPremisesSamAccountName')
+        if username and graph_u.get('givenName', '') is not None and graph_u.get('surname', '') is not None:
             try:
                 # Graph only provides the final two digits of the class year
                 class_year = int('20' + (graph_u.get('onPremisesExtensionAttributes') or {}).get('extensionAttribute2'))
@@ -85,24 +89,26 @@ def search_or_create_users(q):
             given_name = graph_u.get('givenName', '')
             last_name = graph_u.get('surname', '')
             u, created = get_user_model().objects.get_or_create(
-                username=graph_u['mailNickname'],
+                username__iexact=username,  # as the WPI login finds an account
                 defaults={
-                    'email': graph_u.get('mail') or graph_u['mailNickname'] + "@wpi.edu",
+                    'username': username,
+                    'email': graph_u.get('mail') or username + "@wpi.edu",
                     'first_name': given_name,
                     'last_name': last_name,
                     'class_year': class_year,
                 }
             )
-            _keep_wpi_id(u, wpi_id(graph_u.get('employeeId')))
+            if created:  # an existing account with this username may not be this person
+                _keep_wpi_id(u, wpi_id(graph_u.get('employeeId')))
             objs.append(u)
     return objs
 
 
 def wpi_id(value):
-    """A WPI ID as the LNLDB stores it (a number), from the directory's ``employeeId`` or a file, or None if it isn't
-    one: blank, or anything but digits."""
+    """A WPI ID as the LNLDB stores it (a number), from the directory's ``employeeId``, or None if it isn't one: blank,
+    anything but the digits 0 to 9, or more than nine of them."""
     value = str(value or '').strip()
-    return int(value) if value.isdigit() and int(value) > 0 else None
+    return int(value) if re.fullmatch('[0-9]{1,9}', value) and int(value) > 0 else None
 
 
 def taken(user, number):
@@ -121,13 +127,16 @@ def _keep_wpi_id(user, number):
 
 
 def employee_id(username):
-    """The WPI ID the directory has for a username (its ``mailNickname``), or None."""
+    """The WPI ID the directory has for a username, or None. A WPI login's username is the directory's
+    ``onPremisesSamAccountName`` (the ``username`` claim on Entra's single sign-on app)."""
     if not settings.GRAPH_API_ENDPOINT:
         return None
     answer = requests.get(
         settings.GRAPH_API_ENDPOINT,
-        headers={'Authorization': f'Bearer {acquire_graph_access_token()}'},
-        params={'$select': 'employeeId', '$filter': "mailNickname eq '%s'" % username.replace("'", "''")},
+        # Filtering on onPremisesSamAccountName is one of Graph's advanced queries, which need these two
+        headers={'Authorization': f'Bearer {acquire_graph_access_token()}', 'ConsistencyLevel': 'eventual'},
+        params={'$select': 'employeeId', '$count': 'true',
+                '$filter': "onPremisesSamAccountName eq '%s'" % username.replace("'", "''")},
         timeout=5,
     )
     answer.raise_for_status()
@@ -136,11 +145,29 @@ def employee_id(username):
 
 
 def fill_wpi_id(identity):
-    """At a WPI login (``SAML2_AUTH`` ``TRIGGER.BEFORE_LOGIN``), fill in the person's WPI ID from the directory if they
-    have none, so a new account starts with it and an old one gets it at its next login. Never stops the login."""
+    """When a WPI login makes a new account (``SAML2_AUTH`` ``TRIGGER.CREATE_USER``), fill in its WPI ID from the
+    directory, once. Accounts made before come from ``import_wpi_ids``. Never stops the login."""
     try:
-        user = get_user_model().objects.filter(username=identity.get('username')).first()
-        if user is not None and not user.student_id:
-            _keep_wpi_id(user, employee_id(user.username))
-    except Exception:  # the directory or the network; the person still signs in
+        # Its own transaction: the login runs in one, and a failed save here would break the rest of it
+        with transaction.atomic():
+            user = get_user_model().objects.filter(username__iexact=identity.get('username')).first()
+            if user is not None and not user.student_id:
+                _keep_wpi_id(user, employee_id(user.username))
+    except Exception:  # the directory, the network or the database; the person still signs in
         logger.exception("WPI ID could not be read from the directory")
+
+
+def everyone():
+    """Every person in WPI's directory, with what ``import_wpi_ids`` matches on and their ``employeeId``, a page of 999
+    at a time. Raises if the directory can't be read, since a run with half the directory would be wrong."""
+    headers = {'Authorization': f'Bearer {acquire_graph_access_token()}'}
+    address, params = settings.GRAPH_API_ENDPOINT, {
+        '$select': 'onPremisesSamAccountName,mailNickname,mail,givenName,surname,employeeId', '$top': '999'}
+    found = []
+    while address:
+        answer = requests.get(address, headers=headers, params=params, timeout=60)
+        answer.raise_for_status()
+        page = answer.json()
+        found.extend(page['value'])
+        address, params = page.get('@odata.nextLink'), None  # the next page's address carries its own query
+    return found

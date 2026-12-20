@@ -582,6 +582,17 @@ class AccountsTestCase(ViewTestCase):
         self.assertFalse(prefs.meeting_invites_all)
         self.assertEqual(list(prefs.meeting_invite_subscriptions.all()), [general])
 
+    def test_an_error_with_every_kind_ticked_keeps_the_saved_kinds(self):
+        from meetings.models import MeetingType
+        self.setup()
+        general = MeetingType.objects.get_or_create(name='General')[0]
+        base = {'cc_report_email': 'on', 'event_edit_email': 'on'}
+        self.client.post(reverse("accounts:preferences"), dict(base, meeting_invite_subscriptions=[general.pk]))
+        # No report reminder way ticked: the page comes back with an error, every kind ticked, the kinds not sent
+        page = self.client.post(reverse("accounts:preferences"), {'event_edit_email': 'on', 'meeting_invites_all': 'on'})
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context['form']['meeting_invite_subscriptions'].value(), [str(general.pk)])
+
     def test_user_lookup(self):
         self.setup()
         self.officer.user_set.add(self.user)
@@ -772,7 +783,7 @@ class DirectoryTests(test.TestCase):
         return found
 
     def test_someone_with_no_address_on_file_gets_their_own(self):
-        person, = self.search(value=[{'givenName': 'Pat', 'surname': 'Example', 'mail': None, 'mailNickname': 'pexample'}])
+        person, = self.search(value=[{'givenName': 'Pat', 'surname': 'Example', 'mail': None, 'onPremisesSamAccountName': 'pexample'}])
         self.assertEqual((person.email, person.class_year), ('pexample@wpi.edu', None))
 
     def test_a_username_is_never_run_as_a_command(self):
@@ -781,6 +792,14 @@ class DirectoryTests(test.TestCase):
             self.assertEqual(ldap.get_student_id('pat; echo hello'), '123456')
         run.assert_called_once_with(['id', '-u', '--', 'pat; echo hello'], capture_output=True, text=True)
         shell.assert_not_called()
+
+    def test_the_username_is_the_logins_and_someone_without_one_is_left_out(self):
+        models.User.objects.create(username='PExample')
+        found = self.search(value=[{'givenName': 'Pat', 'surname': 'Example', 'mail': 'pat@wpi.edu', 'mailNickname': 'pat',
+                                    'onPremisesSamAccountName': 'pexample'},
+                                   {'givenName': 'Guest', 'surname': 'Person', 'mail': 'guest@example.com'}])
+        self.assertEqual([person.username for person in found], ['PExample'])  # the account it had, found ignoring case
+        self.assertEqual(models.User.objects.filter(username__iexact='pexample').count(), 1)
 
     def test_a_refusal_finds_nobody(self):
         with self.assertLogs('accounts.graph', 'ERROR'):
@@ -797,8 +816,8 @@ class WpiIdTests(test.TestCase):
     def answer(self, *people):
         return mock.Mock(**{'raise_for_status.side_effect': None, 'json.return_value': {'value': list(people)}})
 
-    def test_a_login_fills_a_missing_id_and_never_stops_the_login(self):
-        person = models.User.objects.create(username='pexample', email='pexample@wpi.edu')
+    def test_a_new_account_gets_its_id_and_a_failure_never_stops_the_login(self):
+        person = models.User.objects.create(username='PExample', email='pexample@wpi.edu')
         with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
                 mock.patch('accounts.graph.requests.get', return_value=self.answer({'employeeId': '123456789'})) as asked, \
                 self.settings(GRAPH_API_ENDPOINT='https://graph.example/users'):
@@ -807,13 +826,25 @@ class WpiIdTests(test.TestCase):
             self.assertEqual(person.student_id, 123456789)
             graph.fill_wpi_id({'username': 'pexample'})  # has one now, so the directory isn't asked again
         self.assertEqual(asked.call_count, 1)
-        self.assertIn("mailNickname eq 'pexample'", asked.call_args.kwargs['params']['$filter'])
+        self.assertIn("onPremisesSamAccountName eq 'PExample'", asked.call_args.kwargs['params']['$filter'])  # found ignoring case
+        self.assertEqual(asked.call_args.kwargs['headers']['ConsistencyLevel'], 'eventual')
         other = models.User.objects.create(username='other')
         with mock.patch('accounts.graph.acquire_graph_access_token', side_effect=OSError('unreachable')), \
                 self.settings(GRAPH_API_ENDPOINT='https://graph.example/users'), self.assertLogs('accounts.graph', 'ERROR'):
             graph.fill_wpi_id({'username': 'other'})
         other.refresh_from_db()
         self.assertIsNone(other.student_id)
+
+    def test_a_database_error_leaves_the_login_able_to_go_on(self):
+        models.User.objects.create(username='pexample')
+
+        def fails(user, number):  # a save that breaks a rule: a second account with the same username
+            models.User.objects.create(username='pexample')
+        with mock.patch('accounts.graph.employee_id', return_value=123456789), \
+                mock.patch('accounts.graph._keep_wpi_id', side_effect=fails), \
+                self.assertLogs('accounts.graph', 'ERROR'):
+            graph.fill_wpi_id({'username': 'pexample'})
+        self.assertTrue(models.User.objects.filter(username='pexample').exists())  # the login's queries still work
 
     def test_an_id_on_another_account_is_left_off(self):
         models.User.objects.create(username='first', student_id=123456789)
@@ -823,64 +854,110 @@ class WpiIdTests(test.TestCase):
         self.assertIsNone(second.student_id)
 
     def test_a_picker_keeps_the_id_it_finds(self):
-        found = {'givenName': 'Pat', 'surname': 'Example', 'mail': None, 'mailNickname': 'pexample', 'employeeId': '987654321'}
+        found = {'givenName': 'Pat', 'surname': 'Example', 'mail': None, 'onPremisesSamAccountName': 'pexample', 'employeeId': '987654321'}
         with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
                 mock.patch('accounts.graph.requests.get', return_value=self.answer(found)):
             person, = graph.search_or_create_users('pat')
         self.assertEqual(person.student_id, 987654321)
 
-    def test_only_digits_are_an_id(self):
-        self.assertEqual([graph.wpi_id(value) for value in ('123456789', ' 012345678 ', '', None, 'n/a', '0')],
-                         [123456789, 12345678, None, None, None, None])
+    def test_a_picker_leaves_an_existing_account_alone(self):
+        """ An account that already has the username may be someone else's, so it isn't given the directory's ID. """
+        models.User.objects.create(username='pexample')
+        found = {'givenName': 'Pat', 'surname': 'Example', 'mail': None, 'onPremisesSamAccountName': 'pexample', 'employeeId': '987654321'}
+        with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
+                mock.patch('accounts.graph.requests.get', return_value=self.answer(found)):
+            person, = graph.search_or_create_users('pat')
+        self.assertIsNone(person.student_id)
 
-    def run_import(self, rows, *flags):
-        import csv
-        import tempfile
+    def test_a_new_account_is_looked_up_at_its_first_login(self):
+        from django.conf import settings
+        self.assertEqual(settings.SAML2_AUTH['TRIGGER'], {'CREATE_USER': 'accounts.graph.fill_wpi_id'})
+
+    def test_only_digits_are_an_id(self):
+        self.assertEqual([graph.wpi_id(value) for value in ('123456789', ' 012345678 ', '', None, 'n/a', '0', '\u00b2',
+                                                            '1234567890')],
+                         [123456789, 12345678, None, None, None, None, None, None])  # a superscript or a tenth digit too
+
+    def run_import(self, people, *flags):
         from io import StringIO
         from django.core.management import call_command
-        with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8-sig', newline='') as file:
-            writer = csv.writer(file)
-            writer.writerow(['userPrincipalName', 'displayName', 'mail', 'employeeId'])
-            writer.writerows(rows)
         out = StringIO()
-        call_command('import_wpi_ids', file.name, *flags, stdout=out)
-        os.unlink(file.name)
+        with mock.patch('accounts.graph.everyone', return_value=people):
+            call_command('import_wpi_ids', *flags, stdout=out)
         return out.getvalue()
 
-    def test_the_import_fills_what_it_can_and_saves_only_when_asked(self):
-        blank = models.User.objects.create(username='blank', email='blank@wpi.edu')
-        by_mail = models.User.objects.create(username='oddname', email='pat.example@wpi.edu')
-        own = models.User.objects.create(username='own', email='own@wpi.edu', student_id=111111111)
-        models.User.objects.create(username='holder', email='holder@wpi.edu', student_id=222222222)
-        clash = models.User.objects.create(username='clash', email='clash@wpi.edu')
-        rows = [('Blank@wpi.edu', 'Blank', 'blank@wpi.edu', '333333333'),
-                ('x@wpi.edu', 'Pat', 'pat.example@wpi.edu', '444444444'),
-                ('own@wpi.edu', 'Own', 'own@wpi.edu', '555555555'),
-                ('clash@wpi.edu', 'Clash', 'clash@wpi.edu', '222222222'),
-                ('nobody@wpi.edu', 'Nobody', 'nobody@wpi.edu', '666666666'),
-                ('blank2@wpi.edu', 'No ID', '', '')]
-        said = self.run_import(rows)
+    def person(self, login, surname, employee_id, mail=None, nickname=None):
+        return {'onPremisesSamAccountName': login, 'mailNickname': nickname or login, 'mail': mail or login + '@wpi.edu',
+                'givenName': 'Pat', 'surname': surname, 'employeeId': employee_id}
+
+    def test_the_import_saves_only_plain_matches_and_only_when_asked(self):
+        make = models.User.objects.create
+        plain = make(username='plain', email='plain@wpi.edu', last_name='Example')
+        by_mail = make(username='oddname', email='pat.example@wpi.edu', last_name='Example')
+        own = make(username='own', email='own@wpi.edu', student_id=111111111)
+        make(username='holder', email='holder@wpi.edu', student_id=222222222)
+        clash = make(username='clash', email='clash@wpi.edu')
+        reused = make(username='reused', email='reused@wpi.edu', last_name='Older')  # WPI gave the name to someone new
+        crossed = make(username='crossed', email='someone@wpi.edu')  # its email is another person's
+        nick = make(username='nick', email='nick-old@example.com')
+        people = [self.person('plain', 'example', '333333333'),
+                  self.person('pexample', 'Example', '444444444', mail='pat.example@wpi.edu'),
+                  self.person('own', 'Own', '555555555'),
+                  self.person('clash', 'Clash', '222222222'),
+                  self.person('reused', 'Newer', '666666666'),
+                  self.person('crossed', 'Crossed', '777777777'),
+                  self.person('someone', 'Someone', '888888888'),
+                  self.person('nlogin', 'Nick', '999999999', nickname='nick'),
+                  self.person('noid', 'None', 'n/a')]
+        said = self.run_import(people)
+        self.assertIn('Would fill: plain -> plain@wpi.edu', said)
+        self.assertIn('Would fill: oddname -> pat.example@wpi.edu', said)
+        self.assertNotIn('333333333', said)  # IDs are never printed
         self.assertIn('Nothing saved', said)
-        blank.refresh_from_db()
-        self.assertIsNone(blank.student_id)
-        said = self.run_import(rows, '--save')
-        self.assertIn('filled 2, same 0, replaced 0, kept 1, no account 1, no ID 1, taken 1', said)
-        self.assertIn('own', said.split('--replace')[1])
-        for person, number in ((blank, 333333333), (by_mail, 444444444), (own, 111111111), (clash, None)):
+        plain.refresh_from_db()
+        self.assertIsNone(plain.student_id)
+
+        said = self.run_import(people, '--save')
+        self.assertIn('Filled 2, replaced 0, same 0, kept 1,', said)
+        self.assertIn('ID on another account 1, doubtful 2,', said)
+        self.assertIn('Doubtful, last name differs from reused@wpi.edu: reused', said)
+        self.assertIn("Doubtful, the username is crossed@wpi.edu's, but the email is someone@wpi.edu's: crossed", said)
+        self.assertIn('a directory nickname, not a login name: nick', said)
+        for person, number in ((plain, 333333333), (by_mail, 444444444), (own, 111111111), (clash, None),
+                               (reused, None), (crossed, None), (nick, None)):
             person.refresh_from_db()
             self.assertEqual(person.student_id, number, person.username)
-        self.assertIn('replaced 1', self.run_import(rows, '--save', '--replace'))
+        self.assertIn('replaced 1', self.run_import(people, '--save', '--replace'))
         own.refresh_from_db()
         self.assertEqual(own.student_id, 555555555)
 
-    def test_the_import_needs_an_id_column(self):
-        import tempfile
+    def test_two_accounts_reaching_one_person_are_both_left(self):
+        make = models.User.objects.create
+        first = make(username='pat', email='old@example.com')
+        second = make(username='pat2', email='pat@wpi.edu')
+        said = self.run_import([self.person('pat', 'Example', '123456789')], '--save')
+        self.assertEqual(said.count('reached by more than one account'), 2)
+        for person in (first, second):
+            person.refresh_from_db()
+            self.assertIsNone(person.student_id)
+
+    def test_a_directory_that_cant_be_read_changes_nothing(self):
+        from io import StringIO
         from django.core.management import CommandError, call_command
-        with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False) as file:
-            file.write('userPrincipalName,displayName\na@wpi.edu,A\n')
-        self.addCleanup(os.unlink, file.name)
-        with self.assertRaisesMessage(CommandError, 'employeeId'):
-            call_command('import_wpi_ids', file.name)
+        with mock.patch('accounts.graph.everyone', side_effect=OSError('down')), \
+                self.assertRaisesMessage(CommandError, 'could not be read'):
+            call_command('import_wpi_ids', '--save', stdout=StringIO())
+
+    def test_the_whole_directory_is_read_page_by_page(self):
+        pages = [self.answer(self.person('a', 'A', '1')), self.answer(self.person('b', 'B', '2'))]
+        pages[0].json.return_value['@odata.nextLink'] = 'https://graph.example/users?page=2'
+        with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
+                mock.patch('accounts.graph.requests.get', side_effect=pages) as asked, \
+                self.settings(GRAPH_API_ENDPOINT='https://graph.example/users'):
+            people = graph.everyone()
+        self.assertEqual([person['onPremisesSamAccountName'] for person in people], ['a', 'b'])
+        self.assertEqual(asked.call_args_list[1].args[0], 'https://graph.example/users?page=2')
+        self.assertIsNone(asked.call_args_list[1].kwargs['params'])
 
 
 class OfficerImgTestCase(test.TestCase):

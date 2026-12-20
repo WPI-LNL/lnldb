@@ -264,18 +264,30 @@ class UserPreferencesForm(forms.ModelForm):
         })
         if prefs.pk and not prefs.meeting_invites:
             self.initial['meeting_invite_subscriptions'] = []
+        if self.is_bound and self.data.get(self.add_prefix('meeting_invites_all')):
+            # The page locks the kinds while every kind is ticked, so none were sent; drawn again after an error,
+            # they show the saved ones, which unticking every kind brings back
+            self.data = self.data.copy()
+            self.data.setlist(self.add_prefix('meeting_invite_subscriptions'),
+                              [str(pk) for pk in self.saved_kinds()])
 
     def clean(self):
         """Report reminders and event changes have no "off", so each needs email, Slack or both. With every kind of
         meeting ticked, the kinds already saved are kept, since the page locks those boxes (``meeting-invites.js``)."""
         data = super().clean()
         if data.get('meeting_invites_all'):
-            data['meeting_invite_subscriptions'] = (list(self.instance.meeting_invite_subscriptions.all())
-                                                    if self.instance.pk and self.instance.meeting_invites else [])
+            data['meeting_invite_subscriptions'] = list(MeetingType.objects.filter(pk__in=self.saved_kinds()))
         for key, what in (('cc_report', 'Report reminders'), ('event_edit', 'Event changes')):
             if not data.get(key + '_email') and not data.get(key + '_slack'):
                 self.add_error(key + '_email', '%s need email, Slack or both.' % what)
         return data
+
+    def saved_kinds(self):
+        """The meeting kinds the person has saved, kept while every kind is ticked."""
+        prefs = self.instance
+        if not (prefs.pk and prefs.meeting_invites):
+            return []
+        return list(prefs.meeting_invite_subscriptions.values_list('pk', flat=True))
 
     @staticmethod
     def _method(email, slack):
