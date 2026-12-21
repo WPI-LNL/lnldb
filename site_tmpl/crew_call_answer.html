@@ -7,6 +7,7 @@
 {% block title %}{{ call.title }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% if makes %}{{ call.get_absolute_url }}{% else %}{% url 'events:calls' %}{% endif %}">&larr; {% if makes %}{{ call.title }}{% else %}Crew chief calls{% endif %}</a>{% endblock %}
 {% block page_title %}{{ call.title }}{% endblock %}
+{% block page_actions %}{% if cards %}<a class="btn btn-outline-secondary" href="{% url 'events:call-slides' call.pk %}">Slides</a>{% endif %}{% endblock %}
 {% block page_sub %}{% include 'partials/_call_status.html' %}{% if call.closes %} · answers close {{ call.closes }}{% endif %}{% endblock %}
 
 {% block page %}

@@ -1,6 +1,6 @@
 # Crew chief interest
 
-Asked 2026-12-21. Status: **Phases 1 to 3 built 2026-12-21 on `cc-interest`, waiting for review.**
+Asked 2026-12-21. Status: **All four phases built 2026-12-21 on `cc-interest`, waiting for review.**
 
 ## Goal
 
@@ -81,13 +81,14 @@ They can change their answers until the call closes. An option added after they 
 | C25 | **Films are left out of calls.** They are Projection's, which schedules its own projectionists; calls are for Event Production's events (the maintainer's answer to question 9). | 2026-12-21 |
 | C26 | **Members see published and open calls; a closed call leaves their list.** Each tick box sits beside its pitch, and a card with nothing to tick shows only its text box. Home shows a notice for each open call someone may answer and hasn't (C22); exec's count of answers is on the call's page for now, and on Home with Phase 3. | 2026-12-21 |
 | C27 | **Making someone crew chief from a call tells nobody unless *Tell them now* is ticked**, which sends the usual crew notice (the workorder and invite, or Slack). Ticked off by default, since exec tells people (C9). Left unticked, the notice isn't sent later either. | 2026-12-21 |
+| C28 | **The slides are drawn on the server with Pillow**, already a dependency, using its own font, so no library was added and they look the same everywhere. Black with LNL's yellow, the picture at the right. The *Slides* page shows the same pictures, so what is on screen at the meeting is what was downloaded. Members can open the slides once the call is published, for looking ahead. | 2026-12-21 |
 
 ## Phases
 
 1. **Calls and options.** The models (call, option, choice, question, answers), the admin for the standard questions, seeded with the four, and the VP's pages to make a call: pick events and groups, write each card (services, pitches, picture, choices, extra questions, text box label), order them, and move it through its statuses. Migrations checked on SQLite, a copy and MariaDB.
 2. **Answering.** The member's list of published and open calls, the call page with the cards, the form, changing answers until it closes, and *Added since you answered*.
 3. **Choosing.** The VP's view of a call by choice, with each person's answers, and giving a choice to someone, on an event or a group, through the same rules as `interest.assign` and `crew.save_group_position`.
-4. **Slides.** The full-screen deck of a call's cards and the PNG export. How to make the pictures is decided when this phase is built: a small library to draw them in the browser, self-hosted in `static/vendor/`, or drawn on the server. The project adds no dependency without the maintainer's say.
+4. **Slides.** The full-screen deck of a call's cards and the PNG export, drawn on the server with Pillow (C28).
 
 ## Follow-ups
 
@@ -102,3 +103,4 @@ They can change their answers until the call closes. An option added after they 
 - 2026-12-21: **Phase 1 built** on the `cc-interest` branch. Models `CrewCall`, `CallOption`, `CallChoice` and `CallQuestion` (migration 0097), the four standard questions and the Officer group's `make_crew_calls` (0098, which takes the permission back when rolled back). `events/calls.py` holds the rules; exec's pages are under Events, *Crew chief calls*: the list, a call with its cards and warnings, adding events and groups, a card's choices, services, picture, text box and questions, and the moves. The standard questions are in the admin. Answer models wait for Phase 2, where they are used. Tests in `events/tests/test_calls.py`. Migrations checked forward and back on an empty SQLite, a copy of the developer's database and MariaDB 10.5. Pages checked in light and dark on desktop and phone on a copy; pictures deleted.
 - 2026-12-21: **Phase 1 committed** (44b0f573). **Phase 2 built**: `CallAnswer`, `CallReply` and `OptionAnswer` (migration 0099); the list for members, the members' page (`calls/<id>/answer/`, also exec's *As members see it*), the answer form (`CallAnswerForm`), the Home notice, pictures for members who can see the card. Tests in `events/tests/test_calls.py` (`AnswerTests`), help in `docs/help/events/checkin.rst`. 0099 checked forward and back on SQLite, a copy and MariaDB; pages checked as an invented Active member, light and dark, desktop and phone, and pictures deleted.
 - 2026-12-21: **Phase 2 committed** (d7dc3ff3). **Phase 3 built**: the *Answers* page (`calls/<id>/answers/`, `events.see_crew_interest`) by card and choice and by person, *Make crew chief* (`calls.give`) on an event or a group's crew with *Tell them now* (C27), and the count of answers on Home for exec and AVPs. Found while building: a card's event came back as the base event, which the crew notice can't use, so `calls.events_of` asks for the real one. Tests in `ChoosingTests`. Pages checked light and dark, desktop and phone; pictures deleted.
+- 2026-12-21: **Phase 3 committed** (e8572f3c). **Phase 4 built**: `events/slides.py` draws each card as a 1920 by 1080 PNG; the *Slides* page (`calls/<id>/slides/`), each slide's picture (`calls/cards/<id>/slide.png`) and *Download for the deck* (`calls/<id>/slides.zip`, a zip of numbered PNGs). Tests in `SlideTests`. Slides and the page checked by eye on a copy, with invented pitches and a made-up picture; pictures deleted. Not checked: pasting the PNGs into the real master deck.

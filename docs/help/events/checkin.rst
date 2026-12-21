@@ -24,7 +24,8 @@ At the start of a term, or for a big event, the VP asks who wants to be crew chi
 `Crew chief calls` lists the calls that are out, and Home tells you when one is open. Answer the questions about you,
 then on each event tick every department you would chief and say in its box which you would prefer. Tick nothing on an
 event you don't want. You can change your answer until the call closes, and an event added after you answered is
-marked. Only active members, alumni and officers can answer, and only exec and AVPs see the answers.
+marked. Only active members, alumni and officers can answer, and only exec and AVPs see the answers. `Slides`, at
+the top of a call, shows its events the way they are shown at the general body meeting.
 
 Sign up as a stagehand
 ----------------------

@@ -243,6 +243,13 @@ keeps their row, made chief (``interest.assign``). On a group it goes on the gro
 events. Someone who can't be a crew chief is refused, and an event that isn't confirmed warns. Nobody is told unless
 *Tell them now* is ticked, which sends the usual crew notice; exec tells people.
 
+**A call's slides** (``events/slides.py``) are one picture per card, 1920 by 1080, drawn with Pillow and its own font
+from the card: the event or group, when, where and for whom, whether it is confirmed, the services it shows, and each
+thing to tick with its pitch, beside the card's picture. A long card stops at the bottom of its slide. The *Slides*
+page shows them one under another, and full screen one to a screen, for the general body meeting; members can open it
+once the call is published. Exec downloads them as a zip of numbered PNGs to paste into the meeting's deck. Only the
+cards members see are on the slides.
+
 Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week that need a chief, saying
 which departments ("no Sound chief"): films to the Head Projectionist's list, the rest to the VP list. An event is listed each day until it has the chiefs it needs.
 
@@ -935,6 +942,9 @@ Open positions
 Crew chief calls
 ----------------
 .. automodule:: events.calls
+    :members:
+
+.. automodule:: events.slides
     :members:
 
 Crew rules

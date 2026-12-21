@@ -1,0 +1,28 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    A call's slides, one under another, for the general body meeting or to look at before it
+    (events.views.calls.slides). Each is the picture events/slides.py draws, the same one the download holds.
+{% endcomment %}
+
+{% block title %}Slides | {{ call.title }} | Lens and Lights at WPI{% endblock %}
+{% block nav %}{% endblock %}
+{% block page_title %}{{ call.title }}{% endblock %}
+{% block page_sub %}{{ cards|length }} slide{{ cards|length|pluralize }}{% endblock %}
+{% block page_actions %}
+    <button type="button" class="btn btn-outline-secondary" id="slides-full">Full screen</button>
+    {% if makes %}<a class="btn btn-primary" href="{% url 'events:call-slides-zip' call.pk %}">Download for the deck</a>{% endif %}
+    <a class="btn btn-outline-secondary" href="{% if makes %}{{ call.get_absolute_url }}{% else %}{% url 'events:call-answer' call.pk %}{% endif %}">Close</a>
+{% endblock %}
+
+{% block page %}
+    <div class="lnl-slides" id="slides">
+        {% for c in cards %}
+            <img class="lnl-slide" src="{% url 'events:call-slide' c.option.pk %}" alt="{{ c.item }}: crew chiefs wanted{% for choice in c.choices %}, {{ choice }}{% endfor %}" loading="lazy" width="1920" height="1080">
+        {% empty %}
+            <p class="lnl-empty">No slides: the call has no events members can see.</p>
+        {% endfor %}
+    </div>
+    <script>
+        document.getElementById('slides-full').addEventListener('click', function () { document.getElementById('slides').requestFullscreen(); });
+    </script>
+{% endblock %}

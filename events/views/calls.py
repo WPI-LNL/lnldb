@@ -5,13 +5,15 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import Http404, HttpResponseRedirect
+from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
 from data.views import serve_file
 from events import calls
+from events import slides as slide_pictures
 from events.forms import CallAnswerForm, CallChoiceFormSet, CallOptionForm, CallQuestionFormSet, CrewCallForm, OptionQuestionFormSet
 from events.models import CallAnswer, CallChoice, CallOption, CrewCall
 from events.states import State
@@ -234,3 +236,39 @@ def answers(request, id):
             else request.user.has_perm('events.assign_positions')
         cards.append(card)
     return render(request, 'crew_call_answers.html', {'call': item, 'cards': cards, 'people': people})
+
+
+def _shown_cards(item):
+    """The cards members see, in the call's order, for the slides."""
+    options = item.options.select_related('event__location', 'group__location').prefetch_related('event__org')
+    return [calls.card(option) for option in calls.shown(options)]
+
+
+@login_required
+def slides(request, id):
+    """A call's slides full screen, one under another, for the general body meeting or to look at before it. Only the
+    cards members see."""
+    item = get_object_or_404(CrewCall, pk=id)
+    if not calls.can_read(request.user, item):
+        raise Http404
+    return render(request, 'crew_call_slides.html', {'call': item, 'cards': _shown_cards(item),
+                                                     'makes': request.user.has_perm(MAKES)})
+
+
+@login_required
+def slide(request, id):
+    """One card's slide, as a picture."""
+    option = get_object_or_404(CallOption.objects.select_related('call', 'event__location', 'group__location'), pk=id)
+    if not calls.can_see_picture(request.user, option):
+        raise PermissionDenied
+    return HttpResponse(slide_pictures.draw(calls.card(option)), content_type='image/png')
+
+
+@login_required
+@permission_required(MAKES, raise_exception=True)
+def slides_zip(request, id):
+    """Every slide as a picture, in a zip file, to paste into the meeting's deck."""
+    item = get_object_or_404(CrewCall, pk=id)
+    response = HttpResponse(slide_pictures.deck(_shown_cards(item)), content_type='application/zip')
+    response['Content-Disposition'] = 'attachment; filename="%s-slides.zip"' % (slugify(item.title) or 'call')
+    return response
