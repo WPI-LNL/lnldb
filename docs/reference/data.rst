@@ -95,6 +95,12 @@ title and only where a position was found.
 - **Members missing details** (the Webmaster's) lists active members and officers with no WPI ID, first name, last
   name or email, saying which, each linking to the person.
 
+- **Radios** (the Repeater Manager's) counts LNL's radios out of the charger and missing from it, linking to the
+  Checkout view, and radio IDs two people or radios share and members with no radio ID, linking to Radio IDs
+  (:doc:`accounts`, "Radio checkout"). It needs ``accounts.edit_mdc``. Repeater Manager is a group, not an officer
+  position, so ``data/migrations/0029`` keeps the section to the group and it shows in the side column, not a role
+  block.
+
 ``data/migrations/0018`` tied the President's and Vice President's sections to their positions by exact title, as
 ``0016`` did the first two, ``0020`` the Treasurer's, ``0022`` the Head Projectionist's, ``0024`` the
 Secretary's and ``0027`` the Advisor's, the Technical Director's and the Webmaster's (rolling any of them back also removes a row it made and nobody changed).

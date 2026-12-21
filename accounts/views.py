@@ -312,13 +312,11 @@ def mdc(request):
     """The radio IDs (MDCs) of members and of LNL's own radios, and any MDC two of them share."""
     context = {}
     users_with_mdc = _with_mdc().order_by('last_name', 'first_name', 'mdc')
-    members_without_mdc = get_user_model().objects.exclude(mdc__isnull=False) \
-        .filter(groups__name__in=['Officer', 'Active', 'Away']).distinct()
 
     context['users'] = users_with_mdc
     context['radios'] = Radio.objects.all()
     context['shared'] = shared_mdcs()
-    context['members_without_mdc'] = members_without_mdc
+    context['members_without_mdc'] = members_without_mdc()
     context['h2'] = "Radio IDs"
 
     return render(request, 'users_mdc.html', context)
@@ -326,6 +324,12 @@ def mdc(request):
 
 def _with_mdc():
     return get_user_model().objects.exclude(mdc__isnull=True).exclude(mdc='')
+
+
+def members_without_mdc():
+    """Officers, Active and Away members with no radio ID: the Radio IDs page's list, and a count on Home."""
+    return get_user_model().objects.exclude(mdc__isnull=False).filter(groups__name__in=['Officer', 'Active', 'Away'])\
+        .distinct()
 
 
 def shared_mdcs():

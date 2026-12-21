@@ -70,7 +70,7 @@ LNL's radios ticked *Can be checked out* (``Radio.checkout``) are taken from the
 - Each move is a ``RadioMove`` in the radio log on the same page, narrowed to one radio or one person by a click. The
   log can't be edited, in the admin either.
 - Radios have no owner, so unlike key rings nobody is told of a move, nothing is sent however long a radio is out, and
-  a missing radio emails nobody.
+  a missing radio emails nobody. The Repeater Manager sees the counts on Home instead (:doc:`data`, "Radios").
 
 New members
 -----------

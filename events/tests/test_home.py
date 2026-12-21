@@ -139,7 +139,7 @@ class HomeSectionAdminTests(TestCase):
         terms.forget()
 
     def test_every_section_is_seeded(self):
-        self.assertEqual(HomeSection.objects.count(), 10)
+        self.assertEqual(HomeSection.objects.count(), 11)  # the ten first ones and Radios (data 0028)
 
     def test_switched_off_section_is_not_built(self):
         HomeSection.objects.filter(key='term').update(active=False)
@@ -335,6 +335,21 @@ class PresidentAndVPSectionTests(TestCase):
         section = _section(self.vp, 'crew')
         self.assertEqual([row['event'].event_name for row in section.rows], ['Wanted'])
         self.assertEqual(section.rows[0]['asked'], 0)
+
+    def test_radios_show_only_to_the_repeater_manager(self):
+        """The Radios tally is kept to the Repeater Manager group by data 0028 (docs/plans/radios.md, R8)."""
+        from accounts.models import Radio, RadioMove
+        from accounts import radios
+        someone = _member('edit_mdc')
+        self.assertNotIn('radios', _keys(someone))
+        someone.groups.add(Group.objects.get(name='Repeater Manager'))
+        out = Radio.objects.create(name='Spare 1', mdc='0101', checkout=True)
+        Radio.objects.create(name='Spare 2', mdc='0102', checkout=True)
+        Radio.objects.create(name='Shop', mdc='01010')  # shares Spare 1's ID
+        radios.move(out, RadioMove.OUT, someone, [])  # Spare 2 not ticked, so missing
+        counts = _section(type(someone).objects.get(pk=someone.pk), 'radios').counts
+        self.assertEqual([(label, n) for label, n, url in counts][:3],
+                         [('Out of the charger', 1), ('Missing from the charger', 1), ('Radio IDs two share', 1)])
 
     def test_card_access_counts_only_what_each_may_do(self):
         self.assertNotIn('access', _keys(_member()))

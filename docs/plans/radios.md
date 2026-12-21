@@ -1,6 +1,6 @@
 # LNL radios: checkout from the charger, and a Radios tab
 
-Asked 2026-12-20. Status: **Phase 1 built, waiting for review.**
+Asked 2026-12-20. Status: **Phase 1 in c12817ba; Phase 2 built, waiting for review.**
 
 ## Goal
 
@@ -29,6 +29,8 @@ LNL's own radios that are marked for it can be checked out of the multi unit cha
 Decided while building:
 
 - **A radio with a log, or one that's out, can't be removed** on the Edit radios page; untick *Can be checked out* instead, so the log keeps what happened to it.
+- **The Home box is a tally**, four counts each linking to its view, in the side column: radios out, missing from the charger, radio IDs two share, and members with no radio ID. Like the other count sections, it uses the shared tally piece. It also needs `accounts.edit_mdc`, as every Home section needs its page's permission.
+- **The group tie is its own migration** (`data` 0029, after 0028 adds the key), since MySQL can't roll back a migration that changes both a table and rows.
 - **The code stays in `accounts`** with `Radio` (`accounts/radios.py`, like `access/lockbox.py`), and the Radios tab stays in People where MDC was.
 
 ## Phases
@@ -38,4 +40,5 @@ Decided while building:
 
 ## Progress
 
-- 2026-12-20: plan written with the maintainer's answers (R1, R3 to R5, R7, R8 asked; R2 and R6 from the request). Phase 1 built.
+- 2026-12-20: plan written with the maintainer's answers (R1, R3 to R5, R7, R8 asked; R2 and R6 from the request). Phase 1 built and committed (c12817ba).
+- 2026-12-20: Phase 2 built: the Radios section on Home (`events/home.py`), its key (`data` 0028) and its tie to the group (`data` 0029). `accounts.views.members_without_mdc` is shared by Radio IDs and Home.

@@ -184,6 +184,7 @@ HOME_SECTIONS = (
     ('trainings', 'Trainings expiring (the Technical Director)', 'main', 70),
     ('jobs', 'Scheduled jobs (the Webmaster)', 'main', 72),
     ('member-details', 'Members missing details (the Webmaster)', 'main', 74),
+    ('radios', 'Radios (the Repeater Manager)', 'side', 50),
     ('money', 'Billing and money', 'side', 10),
     ('term', 'This term (your events, hours and meetings)', 'side', 20),
     ('soon', 'Happening in the next few days', 'foot', 10),
