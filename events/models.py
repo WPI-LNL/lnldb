@@ -614,17 +614,16 @@ class BaseEvent(PolymorphicModel):
         its bill is (To Be Billed, Awaiting Payment, Paid or No Bill Needed). A page that shows it for many events loads
         their bills first (``with_bills``), or each reviewed one asks for its own."""
         if self.state == State.REVIEWED and self.kind.billable:
-            from finance.calculators import latest_bill  # finance imports this module
-            bill = latest_bill(self)
-            if bill is not None:
-                return "Paid" if bill.date_paid else "Awaiting Payment"
+            if self.billings.all() or self.multibillings.all():
+                return "Paid" if self.paid else "Awaiting Payment"
             return "No Bill Needed" if hasattr(self, 'no_bill_needed') else "To Be Billed"
         return self.get_state_display()
 
     @property
     def paid(self):
         """True if any bill or multi-bill covering this event is marked paid. Finance measures payment against the
-        latest bill (``latest_bill`` there); this older check only asks whether any is paid."""
+        latest bill (``latest_bill`` there); an event's status goes by this on purpose, so a correction billed after a
+        payment leaves it Paid."""
         return any(bill.date_paid is not None for bill in (*self.billings.all(), *self.multibillings.all()))
 
     @property

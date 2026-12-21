@@ -155,10 +155,10 @@ out* lists the rentals of LNL's gear with a line ticked Out and not Back.
 (To Be Billed, Awaiting Payment, Paid, No Bill Needed). It reads the event's bills, multi-bills and *No bill needed*
 record, so a list that shows it fetches them with the events through ``events.models.with_bills``, or each reviewed
 event costs up to five queries. A list that shows services or crew chiefs passes its page of events through
-``events.models.with_2012`` too, because a 2012 event keeps those on itself. *Paid* and *Awaiting Payment* go by the
-latest bill, as finance's pages do (:func:`~finance.calculators.latest_bill`). ``events.progress.next_step`` says what
-happens next as a sentence for the top of the event page. ``events.progress.tab_flags`` puts the same thing on the tab
-it concerns: crew chiefs still needed on Crew before the event, reports still due on Reports after it.
+``events.models.with_2012`` too, because a 2012 event keeps those on itself. *Paid* means any bill is paid, where
+finance's pages go by the latest bill (:func:`~finance.calculators.latest_bill`). ``events.progress.next_step`` says
+what happens next as a sentence for the top of the event page. ``events.progress.tab_flags`` puts the same thing on the
+tab it concerns: crew chiefs still needed on Crew before the event, reports still due on Reports after it.
 
 Crew
 ----

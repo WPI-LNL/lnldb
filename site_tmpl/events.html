@@ -165,7 +165,7 @@
                                         </form>
                                     {% endpermission %}
                                 {% endif %}
-                                {% if event.reviewed and event.last_bill and not event.last_bill.date_paid %}
+                                {% if event.reviewed and event.last_bill and not event.paid %}
                                     {% permission request.user has 'events.bill_event' %}
                                         <span class="markpaidtask"><a class="btn btn-link px-0" href="{% url 'finance:bill-paid' event.id event.last_bill.id %}?next={{ request.get_full_path|urlencode }}">Mark&nbsp;paid…</a></span>
                                     {% endpermission %}

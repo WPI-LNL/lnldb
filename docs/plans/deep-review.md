@@ -51,7 +51,7 @@ Severity: **high** loses or corrupts data, or stops a page people rely on; **med
 ### What Sweep 6 changed that you will notice
 
 - **Owed by clients is lower, and right.** A payment on a multi-event bill filed against one of its events now pays for the others too. The dashboard counted those as owed. The new figure was checked by adding up the bills by hand.
-- **Paid goes by the latest bill,** as finance's pages already did. An old event whose second bill was never marked paid now says Awaiting Payment (question 1).
+- **A correction billed after a payment** can be paid: the client's worktag form goes by the latest bill, as finance's pages do, and so does the warning about unpaid bills on Confirm. The event itself still says Paid once any bill is, as decided 2026-12-16 (Sweep 6 had changed that, and it was put back).
 - **Films' payments** count for the film on the Projection side of finance's reports.
 - **Refunds and encumbrances:** changing a refund's purchase or amount moves the encumbered money with it, and matching a page of purchase orders settles every line.
 - **An event's times** are checked only when they change. An event can't end before it starts.

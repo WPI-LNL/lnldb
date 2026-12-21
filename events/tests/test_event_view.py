@@ -1025,7 +1025,7 @@ class EventBasicViewTest(ViewTestCase):
         second = Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=50)
         self.assertOk(self.client.get(url))
         event = models.BaseEvent.objects.get(pk=event.pk)
-        self.assertEqual((event.status, event.last_bill), ('Awaiting Payment', second))
+        self.assertEqual((event.status, event.last_bill), ('Paid', second))  # Paid once any bill is
         second.isd_number = '25000002-ISD'
         second.save()
         self.assertEqual(self.client.get(url).status_code, 302)
