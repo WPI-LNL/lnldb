@@ -60,15 +60,15 @@
                     {% endif %}
 
                     <div class="lnl-table-wrap">
-                        <table class="table table-hover lnl-table fin-po-table">
+                        <table class="table lnl-table fin-po-table {% if kind == 'changed' or kind == 'release' %}table-hover lnl-stack-table{% else %}lnl-lines{% endif %}">
                             <thead>
                                 {% if kind == 'changed' or kind == 'release' %}
                                     <tr>
                                         <th>Encumbrance line</th>
                                         <th>Fund</th>
                                         <th>SGA line</th>
-                                        <th class="text-end">Encumbered now</th>
-                                        <th class="text-end">{% if kind == 'release' %}Released{% else %}Becomes{% endif %}</th>
+                                        <th class="lnl-num">Encumbered now</th>
+                                        <th class="lnl-num">{% if kind == 'release' %}Released{% else %}Becomes{% endif %}</th>
                                     </tr>
                                 {% else %}
                                 <tr>
@@ -128,30 +128,30 @@
                                     </tr>
                                     {% for adjustment in group.adjustments %}
                                         {% with entry=adjustment.entry %}
-                                            <tr class="fin-po-line">
-                                                <td><a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:entry.encumbrance_label }}</a>
+                                            <tr class="fin-po-line{% if entry.is_projection %} lnl-row-projection{% endif %}">
+                                                <td data-col="title"><a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:entry.encumbrance_label }}</a>
                                                     {% if entry.encumbrance_id and entry.encumbrance.description != entry.description %}<div class="text-body-secondary small">{{ entry.encumbrance.description }}</div>{% endif %}</td>
-                                                <td>{{ entry.fund_source|or_dash }}</td>
-                                                <td>{% if entry.fr_line_target %}{{ entry.fr_line_target.label }}{% else %}<span class="lnl-na">—</span>{% endif %}</td>
-                                                <td class="text-end">{{ adjustment.old|money }}</td>
-                                                <td class="text-end">{% if kind == 'release' %}{{ adjustment.old|money }}{% else %}{{ adjustment.new|money }}{% endif %}</td>
+                                                <td data-label="Fund">{{ entry.fund_source|or_dash }}</td>
+                                                <td data-label="SGA line">{% if entry.fr_line_target %}{{ entry.fr_line_target.label }}{% else %}<span class="lnl-na">—</span>{% endif %}</td>
+                                                <td class="lnl-num" data-label="Encumbered now">{{ adjustment.old|money }}</td>
+                                                <td class="lnl-num" data-label="{% if kind == 'release' %}Released{% else %}Becomes{% endif %}">{% if kind == 'release' %}{{ adjustment.old|money }}{% else %}{{ adjustment.new|money }}{% endif %}</td>
                                             </tr>
                                         {% endwith %}
                                     {% endfor %}
                                     {% for row in group.rows %}
                                         {% with form=row.form %}
                                             <tr class="fin-po-line">
-                                                <td>{{ form.amount }}</td>
-                                                <td>{{ form.description }}</td>
-                                                <td>
+                                                <td data-label="Amount">{{ form.amount }}</td>
+                                                <td data-label="Description">{{ form.description }}</td>
+                                                <td data-label="Fund">
                                                     {{ form.fund_source }}
                                                     {% include 'finance/partials/_autofill_caption.html' with field=form.fund_source autofilled=form.autofilled.fund_source suggestion=row.suggestions.fund_source only %}
                                                 </td>
-                                                <td>
+                                                <td data-label="Spend category">
                                                     {{ form.lnl_spend_category }}
                                                     {% include 'finance/partials/_autofill_caption.html' with field=form.lnl_spend_category autofilled=form.autofilled.lnl_spend_category suggestion=row.suggestions.spend_category only %}
                                                 </td>
-                                                <td>
+                                                <td data-label="SGA line">
                                                     {# The request box narrows the line picker under it, as on a queue row; the line is what is saved. #}
                                                     <div class="mb-3 fin-cell-group">{{ form.fr_request }}</div>
                                                     <div class="mb-3 fin-cell-group">
@@ -162,23 +162,17 @@
                                                         <label title="{{ form.allow_cross_year_fr.help_text }}">{{ form.allow_cross_year_fr }} Other year</label>
                                                     </div>
                                                 </td>
-                                                <td>
+                                                <td data-label="Incurred for event">
                                                     {{ form.linked_event }}
                                                     {% include 'finance/partials/_autofill_caption.html' with field=form.linked_event autofilled=form.autofilled.linked_event suggestion=row.suggestions.linked_event only %}
                                                 </td>
-                                                <td>{{ form.project_tag }}</td>
-                                                <td class="text-center" title="{{ form.is_projection.help_text }}">{{ form.is_projection }}</td>
+                                                <td data-label="Project">{{ form.project_tag }}</td>
+                                                <td class="text-md-center" data-label="Projection" title="{{ form.is_projection.help_text }}">{{ form.is_projection }}</td>
                                             </tr>
                                             {# Only ticked lines are checked, so only theirs are shown. #}
                                             {% if group.ticked and form.errors %}
                                                 <tr class="lnl-row-errors"><td colspan="8">
-                                                    <div class="text-danger small">
-                                                        {% for field, field_errors in form.errors.items %}
-                                                            {% for error in field_errors %}
-                                                                <div>{% if field != '__all__' %}{{ field }}: {% endif %}{{ error }}</div>
-                                                            {% endfor %}
-                                                        {% endfor %}
-                                                    </div>
+                                                    {% include 'finance/partials/_line_errors.html' with form=form only %}
                                                 </td></tr>
                                             {% endif %}
                                         {% endwith %}

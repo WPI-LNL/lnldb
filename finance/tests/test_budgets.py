@@ -647,6 +647,27 @@ class FundingPageTests(FinanceViewTestCase):
                          ['Consumables'])
         self.assertEqual(budget.line_items.get(name='Batteries').category, consumables)
 
+    def test_the_lines_open_as_saved_and_every_box_is_named(self):
+        """ No blank rows under the saved ones, and each box called what its column is, for a screen reader. """
+        new = FRLineItemFormSet(kind=FundingKind.REQUEST)
+        self.assertEqual(len(new.forms), 1)
+        self.client.post(reverse('finance:fr-new'), self._budget_post())
+        budget = FundingRequest.objects.budgets().get()
+        saved = FRLineItemFormSet(instance=budget, kind=FundingKind.BUDGET)
+        self.assertEqual(len(saved.forms), 3)
+        for name, label in (('number', 'Request ID'), ('amount_awarded', 'Approved'), ('is_projection', 'Projection')):
+            self.assertIn('aria-label="%s"' % label, str(saved.forms[0][name]))
+        self.assertContains(self.client.get(reverse('finance:fr-edit', args=[budget.pk])), 'aria-label="Category name"')
+
+    def test_wrong_lines_are_one_message_and_each_says_what_beside_itself(self):
+        data = self._budget_post()
+        data.update({'line_items-0-amount_awarded': 'x', 'line_items-1-amount_awarded': 'x',
+                     'budget_categories-0-name': ' '})
+        response = self.client.post(reverse('finance:fr-new'), data)
+        self.assertContains(response, 'Fix the problems marked in red below.', count=1)
+        self.assertContains(response, 'Approved: Enter a number.', count=2)
+        self.assertContains(response, 'Every category needs a name.', count=1)
+
     def test_report_form_does_not_offer_a_budget(self):
         budget = make_budget()
         response = self.client.get(reverse('finance:report', args=['fr-report-form'])

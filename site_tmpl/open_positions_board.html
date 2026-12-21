@@ -25,6 +25,8 @@
         {% endwith %}{% empty %}<p class="lnl-empty">Nothing is open.</p>{% endfor %}
     </div>
     <script>
-        document.getElementById('board-full').addEventListener('click', function () { document.documentElement.requestFullscreen(); });
+        var full = document.getElementById('board-full');
+        full.hidden = !document.fullscreenEnabled;  // an iPhone has no full screen
+        full.addEventListener('click', function () { document.documentElement.requestFullscreen(); });
     </script>
 {% endblock %}

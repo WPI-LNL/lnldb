@@ -25,11 +25,11 @@
             </td>
             <td data-label="Due back">{% if loan %}<a href="{{ loan.get_absolute_url }}">{{ loan.ends|when }}</a>{% else %}<span class="lnl-na">&mdash;</span>{% endif %}</td>
             <td data-label="History">
-                {% for entry in card.log.all|slice:":3" %}<div class="small text-body-secondary">{{ entry.on|date:"M j, Y" }}: {{ entry.get_state_display }}{% if entry.holder %} to {{ entry.holder }}{% endif %}, by {{ entry.by }}</div>
+                {% for entry in card.log.all|slice:":3" %}<div class="small text-body-secondary">{{ entry.on|date }}: {{ entry.get_state_display }}{% if entry.holder %} to {{ entry.holder }}{% endif %}, by {{ entry.by }}</div>
                 {% empty %}<span class="lnl-na">&mdash;</span>{% endfor %}
             </td>
             {% if may_change %}
-            <td class="text-end" data-col="actions">
+            <td class="text-end text-nowrap" data-col="actions">
                 {% if card.state == 'out' %}
                     <form method="post" action="{% url 'access:temp-card-change' card.pk 'returned' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Mark returned</button></form>
                 {% endif %}

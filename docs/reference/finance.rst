@@ -2750,7 +2750,7 @@ leaves it out). ``BillingCreate`` refuses an event on a multi-bill too, as
 ``billable_events`` leaves out an event with a bill of its own: finance would
 take the event's own bill as its bill while still crediting it with its share
 of the multi-bill's payment, so it would look billed twice. The event page
-hides *Create Bill* for it. The event's figures read *No bill needed* instead of *Not
+hides *Create bill* for it. The event's figures read *No bill needed* instead of *Not
 billed*. It is suggested for an event marked SGA-funded whose price is $0
 (which, by how ``Event2019.cost_total`` prices an SGA-funded show, means it has
 no rentals or one-off charges) by tagging its row, making its button the
@@ -2840,7 +2840,7 @@ payment's date across in one click; its button now opens the form with that
 date filled in. The bill's edit form no longer has a paid date. Outside
 finance, the *Mark Paid* buttons on the event lists (``site_tmpl/events.html``)
 and on the event's bills (``site_tmpl/uglydetail.html``) became links to the
-form. Those templates, and *Create Bill*, *Update* and *Delete* beside them,
+form. Those templates, and *Create bill*, *Edit* and *Delete* beside them,
 check ``bill_event`` site-wide, as the bill pages do, so a client's own
 members see the event's bills but none of the links; the multi-bill's *See
 invoice* link checks ``view_event_billing`` site-wide, as its view does.

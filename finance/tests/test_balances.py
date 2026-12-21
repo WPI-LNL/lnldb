@@ -27,7 +27,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from events.models import StatusChange
+from events.models import EventKind, StatusChange
 from events.tests.generators import Event2019Factory
 from finance import balances
 from finance.forms import ReconcileForm
@@ -1168,6 +1168,16 @@ class BalancePageTests(LedgerFixture, FinanceViewTestCase):
         bills = response.content.decode().split('id="fin-unpaid-')[1]
         footer = bills.split('<tfoot>')[1].split('</tfoot>')[0]
         self.assertIn('$2,000.00', footer)
+
+    def test_a_films_unpaid_bill_carries_the_projection_bar(self):
+        film = Event2019Factory.create(event_name='Invented Film',
+                                       kind=EventKind.for_purpose(EventKind.Purpose.FILM))
+        for event in (film, Event2019Factory.create(event_name='Spring Concert')):
+            Billing.objects.create(event=event, date_billed=datetime.date(2025, 12, 1), amount=Decimal('50.00'))
+        self.grant('view_subledger')
+        response = self.client.get(reverse('finance:balances'), {'fy': FY26})
+        self.assertContains(response, '<tr class="lnl-row-projection">', count=1)
+        self.assertContains(response, 'Invented Film</a><span class="visually-hidden"> (Projection)</span>')
 
     def test_money_going_out_is_in_parentheses(self):
         self.grant('view_subledger')

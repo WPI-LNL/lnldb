@@ -24,7 +24,7 @@
     {% endif %}
     <div id="local-login"{% if SAML2_ENABLED and not form.errors %} hidden{% endif %}>
         {% crispy form %}
-        <div class="d-flex justify-content-between small mt-2">
+        <div class="d-flex justify-content-between align-items-center small mt-2">
             {% if SAML2_ENABLED %}<button type="button" class="btn btn-link p-0 small" onclick="lnlLogin(false);"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</button>{% else %}<span></span>{% endif %}
             <a href="{% url "accounts:reset:start" %}">Forgot password?</a>
         </div>
@@ -34,6 +34,7 @@
         document.getElementById('local-login').hidden = !local;
         var buttons = document.getElementById('btns');
         if (buttons) { buttons.hidden = local; }
+        if (local) { document.getElementById('id_username').focus(); }
     }
     {% if SAML2_ENABLED %}
     (function () {

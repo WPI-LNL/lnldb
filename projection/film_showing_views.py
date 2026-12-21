@@ -95,7 +95,8 @@ def film_showing_new(request):
         form = FilmShowingForm(initial=dict(read, format=film_showings.format_for(read.get('format'))) if named else None)
     return render(request, 'form_crispy.html', {
         'form': form, 'msg': "New film showing" + (" from %s" % event.event_name if event else ''),
-        'back_url': reverse('events:detail', args=[event.pk]) if event else reverse('projection:film-showings')})
+        'back_url': reverse('events:detail', args=[event.pk]) if event else reverse('projection:film-showings'),
+        'back_label': event.event_name if event else "Film showings"})
 
 
 @login_required
@@ -162,7 +163,8 @@ def event_film_showing(request, pk):
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
     # shortcut: a plain list of every film; swap for a search box if the list grows past a few hundred.
     return render(request, 'form_crispy.html', {'form': form, 'msg': "Attach %s to a film showing" % event.event_name,
-                                                'back_url': reverse('events:detail', args=[event.pk])})
+                                                'back_url': reverse('events:detail', args=[event.pk]),
+                                                'back_label': event.event_name})
 
 
 @login_required
@@ -176,7 +178,8 @@ def night_edit(request, pk):
         messages.success(request, "MyWPI link saved.")
         return HttpResponseRedirect(night.film_showing.get_absolute_url())
     return render(request, 'form_crispy.html', {'form': form, 'msg': "%s: MyWPI link" % night.event,
-                                                'back_url': night.film_showing.get_absolute_url()})
+                                                'back_url': night.film_showing.get_absolute_url(),
+                                                'back_label': night.film_showing})
 
 
 @login_required

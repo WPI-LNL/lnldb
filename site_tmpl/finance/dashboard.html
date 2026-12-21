@@ -2,6 +2,7 @@
 {% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load permissionif %}
+{% load projection_marks %}
 {% load static %}
 
 {% block page_title %}Dashboard{% endblock %}
@@ -415,10 +416,11 @@
         </div>
         <div class="lnl-table-wrap">
             <table class="table table-hover lnl-table">
+                {% projection_rows event_losses as films %}
                 {% for row in event_losses %}
-                    <tr>
+                    <tr class="{{ row|projection_class:films }}">
                         <td>
-                            <a href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>
+                            <a href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>{{ row|projection_word:films }}
                             <span class="text-body-secondary">{{ row.event.datetime_start|date:"M j, Y" }}</span>
                         </td>
                         <td class="lnl-num">{{ row.received|money }} <span class="text-body-secondary">in</span></td>
@@ -451,9 +453,9 @@
                     burndown shows until the row is expanded.
                 {% endcomment %}
                 <div class="fin-fr{% if fr.obj.is_projection %} lnl-row-projection{% endif %}">
-                    <div class="fin-fr-head collapsed" role="button" tabindex="0"
-                         data-bs-toggle="collapse" data-bs-target="#fr-lines-{{ fr.obj.pk }}"
-                         aria-expanded="false" aria-controls="fr-lines-{{ fr.obj.pk }}">
+                    <button type="button" class="fin-fr-head collapsed"
+                            data-bs-toggle="collapse" data-bs-target="#fr-lines-{{ fr.obj.pk }}"
+                            aria-expanded="false" aria-controls="fr-lines-{{ fr.obj.pk }}">
                         <span class="fin-fr-title">
                             <span class="fin-fr-caret bi bi-chevron-right"></span>
                             <strong>{{ fr.obj.name }}</strong>
@@ -471,15 +473,15 @@
                                 <span class="text-body-secondary">({{ fr.remaining|money }} left)</span>
                             {% endif %}
                         </span>
-                    </div>
+                    </button>
 
                     <div class="fin-fr-bar">{% if fr.approved_known %}{% burndown_bar fr.spent fr.awarded %}{% endif %}</div>
 
                     <div class="fin-fr-meta">
-                        <span class="fin-fr-count" data-bs-toggle="collapse"
-                              data-bs-target="#fr-lines-{{ fr.obj.pk }}" role="button">
+                        <button type="button" class="fin-fr-count" data-bs-toggle="collapse"
+                                data-bs-target="#fr-lines-{{ fr.obj.pk }}">
                             {{ fr.lines|length }} line item{{ fr.lines|length|pluralize }}
-                        </span>
+                        </button>
                         <a href="{% url 'finance:fr-detail' fr.obj.pk %}">Open {% if fr.obj.is_budget %}budget{% else %}request{% endif %} &rarr;</a>
                     </div>
 

@@ -68,7 +68,7 @@
                 {% endif %}
             </div>
             <div class="lnl-table-wrap">
-                <table class="table table-hover lnl-table">
+                <table class="table table-hover lnl-table lnl-stack-table">
                     <thead>
                         <tr>
                             <th>Request</th><th>FY</th>
@@ -81,18 +81,18 @@
                     <tbody>
                         {% for row in receivables.rows %}
                             <tr class="{% if row.request.is_projection %}lnl-row-projection{% endif %}">
-                                <td>
+                                <td data-col="title">
                                     <a href="{% url 'finance:fr-detail' row.request.pk %}">{{ row.request.name }}</a>{% if row.request.is_projection %} <span class="visually-hidden">(Projection)</span>{% endif %}
                                     {% if row.request.reference %}<code class="text-body-secondary">{{ row.request.reference }}</code>{% endif %}
                                     {% if row.request.closed %}<span class="lnl-tag">Closed</span>{% endif %}
                                 </td>
-                                <td>FY{{ row.request.fiscal_year|stringformat:"s"|slice:"2:" }}</td>
-                                <td class="lnl-num">{{ row.request.total_charged|money }}</td>
-                                <td class="lnl-num">{{ row.request.total_received|money }}</td>
-                                <td class="lnl-num {% if row.awaiting < 0 %}text-danger{% endif %}">
+                                <td data-label="FY">FY{{ row.request.fiscal_year|stringformat:"s"|slice:"2:" }}</td>
+                                <td class="lnl-num" data-label="Spent in Workday">{{ row.request.total_charged|money }}</td>
+                                <td class="lnl-num" data-label="Reimbursed">{{ row.request.total_received|money }}</td>
+                                <td class="lnl-num {% if row.awaiting < 0 %}text-danger{% endif %}" data-label="Owed">
                                     {{ row.awaiting|money }}{% if row.awaiting < 0 %}<div class="text-body-secondary">overpaid</div>{% endif %}
                                 </td>
-                                <td>
+                                <td data-label="Oldest unpaid">
                                     {% if row.since %}
                                         {{ row.since|date:"M j, Y" }}
                                         <span class="text-body-secondary">&middot; {{ row.days }} day{{ row.days|pluralize }}</span>
@@ -112,7 +112,7 @@
             <span>Funding requests</span>
         </div>
         <div class="lnl-table-wrap">
-            <table class="table table-hover lnl-table">
+            <table class="table table-hover lnl-table lnl-stack-table">
                 <thead>
                     <tr>
                         <th>Name</th><th>Reference</th><th>FY</th>
@@ -144,7 +144,8 @@
                     <tbody class="fin-fold-body">
                         <tr class="fin-fold-row lnl-row-apart collapsed" role="button" tabindex="0"
                             data-bs-toggle="collapse" data-bs-target="#fin-closed-requests"
-                            aria-expanded="false" aria-controls="fin-closed-requests">
+                            aria-expanded="false" aria-controls="fin-closed-requests"
+                            onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }">
                             <td colspan="10">Closed ({{ closed_requests|length }})</td>
                         </tr>
                     </tbody>
@@ -173,7 +174,7 @@
             {% endif %}
         </div>
         <div class="lnl-table-wrap">
-            <table class="table table-hover lnl-table">
+            <table class="table table-hover lnl-table lnl-stack-table">
                 <thead>
                     <tr>
                         <th>Name</th><th>FY</th>
@@ -187,24 +188,24 @@
                 <tbody>
                     {% for row in budgets %}
                         <tr>
-                            <td>
+                            <td data-col="title">
                                 <a href="{% url 'finance:fr-detail' row.budget.pk %}">{{ row.budget.name }}</a>
                                 {% if row.budget.closed %}<span class="lnl-tag">Closed</span>{% endif %}
                                 <div class="text-body-secondary">{{ row.totals.line_count }} line{{ row.totals.line_count|pluralize }}</div>
                             </td>
-                            <td>FY{{ row.budget.fiscal_year|stringformat:"s"|slice:"2:" }}</td>
-                            <td class="lnl-num">{% requested row.totals %}</td>
-                            <td class="lnl-num">{% approved row.totals %}</td>
-                            <td class="lnl-num {% if row.totals.total_spent %}text-danger{% endif %}">{{ row.totals.total_spent|negate|money }}</td>
-                            <td class="lnl-num {{ row.totals.total_remaining|money_class }}">
+                            <td data-label="FY">FY{{ row.budget.fiscal_year|stringformat:"s"|slice:"2:" }}</td>
+                            <td class="lnl-num" data-label="Requested">{% requested row.totals %}</td>
+                            <td class="lnl-num" data-label="Approved">{% approved row.totals %}</td>
+                            <td class="lnl-num {% if row.totals.total_spent %}text-danger{% endif %}" data-label="Spent">{{ row.totals.total_spent|negate|money }}</td>
+                            <td class="lnl-num {{ row.totals.total_remaining|money_class }}" data-label="Remaining">
                                 {{ row.totals.total_remaining|money }}
                             </td>
-                            <td>{% if row.totals.approved_known %}{% burndown_bar row.totals.total_spent row.totals.total_awarded %}{% endif %}</td>
-                            <td class="lnl-num">
+                            <td {% if row.totals.approved_known %}data-label="Burndown"{% else %}data-col="spacer"{% endif %}>{% if row.totals.approved_known %}{% burndown_bar row.totals.total_spent row.totals.total_awarded %}{% endif %}</td>
+                            <td class="lnl-num" data-label="Deposited">
                                 {{ row.budget.total_deposited|money }}
                                 <div class="text-body-secondary">{{ row.budget.deposit_status }}</div>
                             </td>
-                            <td><a href="{% url 'finance:fr-detail' row.budget.pk %}" class="btn btn-outline-secondary">&rsaquo;</a></td>
+                            <td data-col="spacer"><a href="{% url 'finance:fr-detail' row.budget.pk %}" class="btn btn-outline-secondary" aria-label="Open {{ row.budget.name }}">&rsaquo;</a></td>
                         </tr>
                     {% empty %}
                         <tr><td colspan="9">

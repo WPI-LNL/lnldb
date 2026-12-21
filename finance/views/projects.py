@@ -416,8 +416,8 @@ def funding_edit(request, pk=None):
 
     The formset is the interesting half: a request is meaningless without the
     lines that break it down, so both are validated before either is written.
-    Formset errors are surfaced as messages because the line rows are rendered
-    as a compact table with no room for per-field error text.
+    Each line and category says what is wrong beside itself, and one message at
+    the top says to look for it.
 
     A budget has one more formset, for its categories: added, renamed,
     reordered and removed on the same page, with each line nested under one.
@@ -491,15 +491,12 @@ def funding_edit(request, pk=None):
 
         # The checks go in the amber box; everything else is still to fix.
         checks = unique_checks(take_checks(form) + take_formset_checks(formset))
-        for errors in formset.errors:
-            for error in errors.values():
-                messages.error(request, error)
+        # A line or a category says what is wrong beside itself. One message here, as they are well down the page.
+        if any(formset.errors) or (categories is not None and any(categories.errors)):
+            messages.error(request, "Fix the problems marked in red below.")
         for error in formset.non_form_errors():
             messages.error(request, error)
         if categories is not None:
-            for errors in categories.errors:
-                for error in errors.values():
-                    messages.error(request, error)
             for error in categories.non_form_errors():
                 messages.error(request, error)
         fixes_needed = bool(form.errors or any(formset.errors) or formset.non_form_errors()

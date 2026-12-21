@@ -1,6 +1,8 @@
 {% comment %}
-    The priced lines of an event's pull list, for the Gear tab of a kind priced item by item (a rental of LNL's gear). Lines with no price are on the pull list only, in Resources.
+    The priced lines of an event's pull list, for the Gear tab of a kind priced item by item (a rental of LNL's gear). Lines with no price are on the pull list only, in Resources. On a phone how each is charged goes under its
+    name, as a column of its own would be a word wide.
 {% endcomment %}
+{% load humanize %}
 {% if event.gear_lines %}
     <div class="table-responsive">
         <table class="table lnl-table">
@@ -8,24 +10,25 @@
                 <tr>
                     <th scope="col">Item</th>
                     <th scope="col" class="text-end">Qty</th>
-                    <th scope="col">Charged</th>
+                    <th scope="col" class="d-none d-md-table-cell">Charged</th>
                     <th scope="col" class="text-end">Cost</th>
                 </tr>
             </thead>
             <tbody>
                 {% for line in event.gear_lines %}
                     <tr>
-                        <td>{{ line.item }}{% if line.note %}<div class="small text-body-secondary">{{ line.note }}</div>{% endif %}</td>
+                        <td>{{ line.item }}<div class="small text-body-secondary d-md-none">{{ line.terms }}</div>{% if line.note %}<div class="small text-body-secondary">{{ line.note }}</div>{% endif %}</td>
                         <td class="lnl-num">{{ line.quantity }}</td>
-                        <td>{{ line.terms }}</td>
-                        <td class="lnl-num">${{ line.totalcost|floatformat:2 }}</td>
+                        <td class="d-none d-md-table-cell">{{ line.terms }}</td>
+                        <td class="lnl-num">${{ line.totalcost|floatformat:2|intcomma }}</td>
                     </tr>
                 {% endfor %}
             </tbody>
             <tfoot>
                 <tr class="lnl-price-total">
-                    <th scope="row" colspan="3">Gear total</th>
-                    <td class="lnl-num">${{ event.gear_total|floatformat:2 }}</td>
+                    <th scope="row" colspan="2">Gear total</th>
+                    <td class="d-none d-md-table-cell"></td>
+                    <td class="lnl-num">${{ event.gear_total|floatformat:2|intcomma }}</td>
                 </tr>
             </tfoot>
         </table>

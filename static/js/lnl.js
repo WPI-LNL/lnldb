@@ -577,8 +577,18 @@
         return named;
     }
 
+    // A date and a time side by side share one heading ("Starts"), so each says which of the two it is.
+    function nameWhen(box) {
+        if (box.labels.length || box.hasAttribute('aria-label')) { return; }
+        var cell = box.closest('td[data-label]'), field = box.closest('[id^="div_id_"]');
+        var label = field && field.querySelector('label, legend');
+        var heading = cell ? cell.dataset.label : label ? label.textContent.replace('*', '').trim() : '';
+        box.setAttribute('aria-label', (heading + ' ' + box.type).trim());
+    }
+
     function pickWhen(box) {
         var kind = box.type;  // read before flatpickr hides the box
+        nameWhen(box);
         if (!window.flatpickr || thumb || !WHEN[kind] || box._flatpickr || box.disabled || box.readOnly) { return; }
         var picker;
         var options = Object.assign({
@@ -616,8 +626,6 @@
         ['aria-describedby', 'aria-label', 'title'].forEach(function (name) {
             if (box.hasAttribute(name)) { shown.setAttribute(name, box.getAttribute(name)); }
         });
-        // A date and time side by side share one heading ("Starts"), so each says which it is, as the browser's did.
-        if (!labels.length && !shown.hasAttribute('aria-label')) { shown.setAttribute('aria-label', kind === 'date' ? 'Date' : 'Time'); }
         var mirror = function () {
             shown.hidden = box.hidden;
             shown.required = box.required;
@@ -811,7 +819,8 @@
     function fitFrame(frame) {
         function fit() {
             try {
-                frame.style.height = frame.contentDocument.documentElement.scrollHeight + 2 + 'px';
+                // offsetHeight is the email's own; scrollHeight is never less than the frame is now, so it couldn't shrink
+                frame.style.height = frame.contentDocument.documentElement.offsetHeight + 2 + 'px';
             } catch (e) { /* not ours to measure: it keeps its CSS height */ }
         }
         frame.addEventListener('load', fit);

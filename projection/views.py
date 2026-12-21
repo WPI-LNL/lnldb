@@ -96,7 +96,7 @@ def plist_detail(request):
 def projection_update(request, id):
     """ Update a projectionist's license and / or PIT records """
     projectionist = get_object_or_404(Projectionist, pk=id)
-    context = {'msg': "Edit %s" % projectionist}
+    context = {'msg': "Edit %s" % projectionist.user, 'pk': id}
 
     if request.method == "POST":
         form = ProjectionistUpdateForm(request.POST, instance=projectionist, prefix="main")
@@ -113,7 +113,6 @@ def projection_update(request, id):
         formset = PITFormset(instance=projectionist, prefix="nested")
         context['form'] = form
         context['formset'] = formset
-        context['pk'] = id
 
     return render(request, 'form_crispy_projection.html', context)
 
@@ -162,7 +161,7 @@ class ProjectionCreate(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, Create
 class BulkUpdateView(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, FormView):
     """ Update a PIT for multiple projectionists at the same time """
     template_name = "form_crispy.html"
-    msg = "Bulk Update Projectionists"
+    msg = "Bulk update projectionists"
     form_class = BulkUpdateForm
     perms = 'projection.edit_pits'
 
@@ -252,7 +251,7 @@ def bulk_projection(request):
     at = date_format(basicinfoform.cleaned_data['time'], 'TIME_FORMAT')
     if series:
         for form in context['form'].forms:
-            form.fields['name'].label = "Title"
+            form.fields['name'].label = form.fields['name'].widget.attrs['aria-label'] = "Title"
         context['msg'] = "%s: the weeks" % series
         context['sub'] = ("Not on the films page. Type the titles you know; the rest stay %s: TBD until filled in "
                           "under Film showings. Skip a week with its ×. Every showing is at %s." % (series, at))
@@ -346,6 +345,14 @@ def check_can_change_request(user, pit_request):
         raise PermissionDenied
 
 
+def pit_requests_page(user):
+    """Where someone goes after a PIT request, and its name: everyone's requests for whoever manages them, else the
+    projectionists."""
+    if user.has_perm('projection.edit_pits'):
+        return {'back_url': reverse("projection:pit-schedule"), 'back_label': "Schedule PITs"}
+    return {'back_url': reverse("projection:grid"), 'back_label': "Projectionists"}
+
+
 class CancelPITRequest(LoginRequiredMixin, HasPermMixin, DeleteView):
     """ Cancel a PIT request: your own, or anyone's for whoever manages PITs """
     model = PitRequest
@@ -358,11 +365,11 @@ class CancelPITRequest(LoginRequiredMixin, HasPermMixin, DeleteView):
         check_can_change_request(self.request.user, pit_request)
         return pit_request
 
+    def get_context_data(self, **kwargs):
+        return super(CancelPITRequest, self).get_context_data(**kwargs, **pit_requests_page(self.request.user))
+
     def get_success_url(self):
-        if self.request.user.has_perm('projection.edit_pits', self):
-            return reverse("projection:pit-schedule")
-        else:
-            return reverse("projection:grid")
+        return pit_requests_page(self.request.user)['back_url']
 
 
 @login_required
@@ -372,17 +379,14 @@ def pit_request_update(request, id):
     pit_request = get_object_or_404(PitRequest, pk=id)
     check_can_change_request(request.user, pit_request)
 
-    context = {'title': "Update PIT request"}
+    context = dict(pit_requests_page(request.user), title="Update PIT request", pit_request=pit_request)
 
     if request.method == "POST":
         form = PITRequestForm(request.POST, instance=pit_request, prefix="main")
         if form.is_valid():
             form.save()
             send_request_notification(form, True)
-            if request.user.has_perm('projection.edit_pits', pit_request):
-                return HttpResponseRedirect(reverse("projection:pit-schedule"))
-            else:
-                return HttpResponseRedirect(reverse("projection:grid"))
+            return HttpResponseRedirect(context['back_url'])
         else:
             context['form'] = form
     else:
@@ -399,7 +403,7 @@ def manage_pit_request(request, id):
     """ Edit or approve a PIT request (not accessible by trainee) """
     pit_request = get_object_or_404(PitRequest, pk=id)
 
-    context = {'title': "Manage PIT request"}
+    context = dict(pit_requests_page(request.user), title="Manage PIT request", pit_request=pit_request)
 
     if request.method == "POST":
         form = PITRequestAdminForm(request.POST, instance=pit_request, prefix="main")

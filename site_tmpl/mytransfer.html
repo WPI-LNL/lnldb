@@ -1,8 +1,8 @@
 {% extends 'base_admin.html' %}
 
-{% block title %}Organizational Transfer | Lens and Lights at WPI{% endblock %}
+{% block title %}Transfer an organization | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Transfer an organization{% endblock %}
 
 {% block page %}
-<div class="alert {{msgclass}}"><h4>{{status}}</h4>{{ msg }}</div>
+<div class="alert {{ msgclass|default:"alert-warning" }}"><h2 class="h4">{{ status }}</h2>{{ msg }}</div>
 {% endblock %}

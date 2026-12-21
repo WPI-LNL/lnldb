@@ -188,6 +188,18 @@ class TransactionDetailTests(FinanceViewTestCase):
         self.assertEqual(sorted(self.txn.slices.values_list('amount', flat=True)),
                          [Decimal('-600.00'), Decimal('-400.00')])
 
+    def test_every_box_in_a_row_has_a_name(self):
+        """ The column names only sit over the boxes, so each box carries its own; a refusal names the box too. """
+        page = self.client.get(self._url())
+        for name in ('Amount', 'Description', 'Fund source', 'Incurred for event', 'Project'):
+            self.assertContains(page, 'aria-label="%s' % name)
+        self.assertContains(self._split('1000.00', '0', **{'slices-0-fund_source': ''}), 'Fund source: ')
+
+    def test_a_split_line_opens_with_its_entries_and_no_blank_rows(self):
+        self.assertEqual(len(self.client.get(self._url()).context['formset']), 2)
+        self._split('700.00', '200.00', '100.00')
+        self.assertEqual(len(self.client.get(self._url()).context['formset']), 3)
+
     def test_a_new_row_can_be_removed_to_leave_it_out(self):
         """ Every row has the X and the hidden box it ticks, not only the saved ones. """
         page = self.client.get(self._url()).content.decode('utf-8')

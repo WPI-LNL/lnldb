@@ -10,7 +10,7 @@
             {% if each.payer %}<span class="lnl-tag">Payer</span>{% endif %}
             {% if each.org.category %}<span class="lnl-tag">{{ each.org.category }}</span>{% endif %}
             {% if each.org.delinquent %}<span class="lnl-tag lnl-tag-danger" title="This client owes LNL money">Delinquent</span>{% endif %}
-            {% if each.can_edit %}<a class="ms-auto" href="{% url 'orgs:edit' each.org.pk %}" target="_blank" rel="noopener"><i class="bi bi-pencil" aria-hidden="true"></i> Edit client</a>{% endif %}
+            {% if each.can_edit %}<a class="ms-auto py-2 py-md-0" href="{% url 'orgs:edit' each.org.pk %}" target="_blank" rel="noopener"><i class="bi bi-pencil" aria-hidden="true"></i> Edit client</a>{% endif %}
         </div>
         <table class="table lnl-facts-table">
             <tr>

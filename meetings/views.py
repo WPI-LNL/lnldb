@@ -24,6 +24,7 @@ from email.mime.base import MIMEBase
 from email.encoders import encode_base64
 
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
+from data.templatetags.lnldb_tags import day
 from data.views import serve_file
 from emails.generators import DefaultLNLEmailGenerator
 from events.models import BaseEvent
@@ -37,6 +38,12 @@ from . import notices
 from .models import CCNoticeSend, Meeting, MeetingAnnounce, MtgAttachment, _clock
 
 logger = logging.getLogger(__name__)
+
+
+def _back_to(meeting):
+    """The way back from a form about a meeting: its page, by the name the page has."""
+    return {'back_url': reverse('meetings:detail', args=[meeting.pk]),
+            'back_label': "%s meeting, %s" % (meeting.meeting_type.name, day(meeting.datetime))}
 
 
 @login_required
@@ -86,11 +93,12 @@ def modify_att(request, mtg_id, att_id):
         form = MtgAttachmentEditForm(instance=att, data=request.POST, files=request.FILES)
         if form.is_valid():
             form.save()
-            url = reverse('meetings:detail', args=(mtg_id,)) + "#minutes"
+            url = reverse('meetings:detail', args=(mtg_id,)) + "#attachments"
             return HttpResponseRedirect(url)
     else:
         form = MtgAttachmentEditForm(instance=att)
     context['form'] = form
+    context.update(_back_to(mtg))
     return render(request, 'form_crispy.html', context)
 
 
@@ -112,6 +120,8 @@ def viewattendance(request, mtg_id):
     context['attendees'] = attendees
     context['active_present'] = sum(1 for a in attendees if any(g.name == 'Active' for g in a.groups.all()))
     context['active_total'] = get_user_model().objects.filter(groups__name='Active').distinct().count()
+    files = m.attachments.all()
+    context['files'] = files if request.user.has_perm('meetings.view_mtg_closed', m) else files.filter(private=False)
 
     now = m.datetime
     yest = now + datetime.timedelta(days=-1)
@@ -120,7 +130,7 @@ def viewattendance(request, mtg_id):
     # The events tab may only name events the reader could otherwise see (#732).
     visible = visible_to(request.user, BaseEvent.objects.all())
 
-    upcoming = visible.filter(datetime_start__gte=yest, datetime_start__lte=morethanaweek)
+    upcoming = visible.filter(datetime_start__gte=yest, datetime_start__lte=morethanaweek).order_by('datetime_start')
     context['events'] = upcoming.prefetch_related('occurrences', 'positions__areas__category', 'positions__person')
 
     lessthantwoweeks = morethanaweek + datetime.timedelta(days=7)
@@ -272,10 +282,9 @@ class DeleteMeeting(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteVie
         return reverse("meetings:list")
 
     def get_context_data(self, **kwargs):
-        from data.templatetags.lnldb_tags import day
         context = super(DeleteMeeting, self).get_context_data(**kwargs)
         # Named as its own page is ("General meeting, Sun, Dec 7, 2026"), not by Meeting.__str__'s ISO date.
-        context['label'] = "%s meeting, %s" % (self.object.meeting_type.name, day(self.object.datetime))
+        context['label'] = _back_to(self.object)['back_label']
         return context
 
     def form_valid(self, form):
@@ -314,7 +323,8 @@ def _notice_page(request, mtg_id, notice_id, model, form_class, send, title):
             return HttpResponseRedirect(reverse('meetings:detail', args=(meeting.id,)) + "#emails")
     else:
         form = form_class(meeting, instance=notice)
-    return render(request, 'form_crispy.html', {'form': form, 'msg': title if not notice else 'Scheduled ' + title.lower()})
+    return render(request, 'form_crispy.html', dict(_back_to(meeting), form=form,
+                                                    msg=title if not notice else 'Scheduled ' + title.lower()))
 
 
 @login_required

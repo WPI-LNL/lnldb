@@ -13,29 +13,29 @@
     </div>
 </div>
 {% if sessions %}
-<div class="table-responsive">
-<table class="table table-hover align-middle lnl-table" id="sessions-table">
+<div class="lnl-table-wrap">
+<table class="table table-hover align-middle lnl-table lnl-stack-table" id="sessions-table">
     <thead><tr>
         <th>Date</th>
         <th>Type</th>
         <th>Trainer</th>
-        <th class="text-end">People</th>
+        <th class="lnl-num">People</th>
         <th>Default expiry</th>
     </tr></thead>
     <tbody>
     {% for s in sessions %}
         <tr>
-            <td class="text-nowrap"><a href="{% url 'members:training:session' s.pk %}">{{ s.date }}</a></td>
-            <td><a href="{% url 'members:training:session' s.pk %}">{{ s.training_type }}</a></td>
-            <td>{{ s.trainer|or_dash }}</td>
-            <td class="text-end">{{ s.people }}</td>
-            <td>{{ s.expiration_date|or_dash }}</td>
+            <td class="text-nowrap" data-col="title"><a href="{% url 'members:training:session' s.pk %}">{{ s.date }}</a></td>
+            <td data-label="Type"><a href="{% url 'members:training:session' s.pk %}">{{ s.training_type }}</a></td>
+            <td data-label="Trainer"{% if not s.trainer %} class="d-none d-md-table-cell"{% endif %}>{{ s.trainer|or_dash }}</td>
+            <td class="lnl-num" data-label="People">{{ s.people }}</td>
+            <td data-label="Default expiry"{% if not s.expiration_date %} class="d-none d-md-table-cell"{% endif %}>{{ s.expiration_date|or_dash }}</td>
         </tr>
     {% endfor %}
     </tbody>
 </table>
 </div>
 {% else %}
-    <p class="text-body-secondary">No trainings recorded yet.</p>
+    <p class="lnl-empty-state">No trainings recorded yet.</p>
 {% endif %}
 {% endblock %}

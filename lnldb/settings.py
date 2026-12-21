@@ -554,6 +554,7 @@ MARKDOWN_DEUX_STYLES = {
             "tables": None,
             "link-patterns": None,
             "cuddled-lists": None,
+            "demote-headers": 3,  # a page has one h1 and its sections h2 and h3, so what people type starts at h4
         },
         "safe_mode": "escape",
     },
@@ -574,7 +575,7 @@ MARKDOWN_DEUX_STYLES["email"] = dict(
     MARKDOWN_DEUX_STYLES["default"],
     link_patterns=[(_BARE_LINK, lambda m: m.group(0) if m.group(0).startswith("http") else "https://" + m.group(0)),
                    (_BARE_ADDRESS, lambda m: "mailto:" + m.group(0))],
-    extras=dict(MARKDOWN_DEUX_STYLES["default"]["extras"], breaks={"on_newline": True}),
+    extras={key: value for key, value in MARKDOWN_DEUX_STYLES["notes"]["extras"].items() if key != "demote-headers"},
 )
 
 EASYMDE_OPTIONS = {

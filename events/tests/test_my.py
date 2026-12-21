@@ -8,7 +8,8 @@ from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from data.tests.util import ViewTestCase
-from ..models import OfficeHour, Term, Category, Lighting, Hours, ServiceInstance, OrganizationTransfer
+from ..models import (Category, EventKind, Hours, Lighting, OfficeHour, OrganizationTransfer, ServiceInstance, Term)
+from ..states import State
 from .generators import mark, UserFactory, EventFactory, OrgFactory, LeadFactory, Event2019Factory, ServiceFactory, \
     LocationFactory, clear_academic_calendar, term_around
 
@@ -63,6 +64,17 @@ class MyViewTest(ViewTestCase):
                                     datetime_end=now + timezone.timedelta(hours=hours))
             self.assertContains(self.client.get(reverse("my:workorders")), words)
         self.assertNotContains(self.client.get(reverse("my:workorders")), '0\xa0minutes')
+
+    def test_my_calls_marks_the_films(self):
+        kinds = EventKind.Purpose
+        for name, purpose in (("A film", kinds.FILM), ("A concert", kinds.DEFAULT)):
+            LeadFactory.create(crew_chief=self.user, event=Event2019Factory.create(
+                event_name=name, kind=EventKind.for_purpose(purpose), state=State.CONFIRMED,
+                datetime_start=timezone.now(), datetime_end=timezone.now() + timezone.timedelta(hours=1)))
+        page = self.client.get(reverse("my:calls"))
+        self.assertContains(page, "A concert")
+        self.assertContains(page, "lnl-row-projection", 1)
+        self.assertContains(page, 'A film</a><span class="visually-hidden"> (Projection)</span>')
 
     def test_my_events(self):
         self.e.submitted_by = self.user
@@ -385,7 +397,7 @@ class MyViewTest(ViewTestCase):
         OfficeHour.objects.create(officer=self.user, term=term, day=2, location=location,
                                   hour_start=timezone.now().time(), hour_end=timezone.now().time())
         res = self.client.get(reverse("my:office-hours"))
-        self.assertOk(res)
+        self.assertContains(res, 'lnl-form-cancel" href="%s"' % reverse("accounts:detail", args=[self.user.pk]))
 
         formset = res.context['formset']
         self.assertIsNotNone(formset.queryset)

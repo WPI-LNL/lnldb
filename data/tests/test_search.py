@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data import search as engine
-from events.models import Category, CCReport, EventGroup, ServiceInstance
+from events.models import Category, CCReport, EventGroup, EventKind, ServiceInstance
 from events.tests.generators import (Event2019Factory, EventFactory, LeadFactory, LocationFactory, OrgFactory, ServiceFactory,
                                      UserFactory)
 from meetings.models import Meeting, MeetingType
@@ -292,8 +292,16 @@ class SearchPageTests(ViewTestCase):
         chief = UserFactory.create(password='x', first_name='Priya', last_name='Raman')
         CCReport.objects.create(event=self.event, crew_chief=chief, report='Fling went fine, one dead cable.')
         response = self.client.get(reverse('search'), {'q': 'dead cable', 'in': 'reports'})
+        self.assertContains(response, '1 found in CC reports.')
         self.assertContains(response, 'Report by Priya Raman')
         self.assertContains(response, reverse('events:detail', args=[self.event.pk]) + '#reports')
+
+    def test_a_film_is_marked_but_not_its_client(self):
+        film = Event2019Factory.create(event_name='Film Fling', kind=EventKind.for_purpose(EventKind.Purpose.FILM))
+        film.org.add(self.archived)
+        response = self.client.get(reverse('search'), {'q': 'fling'})
+        self.assertContains(response, 'Fling Society')
+        self.assertContains(response, 'lnl-row-projection', 1)
 
     def test_nothing_found(self):
         response = self.client.get(reverse('search'), {'q': 'qwzx'})

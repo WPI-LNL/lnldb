@@ -15,7 +15,7 @@
                 </tr></thead>
                 {% for member in members %}
                     <tr>
-                        <td><a href="{% url 'accounts:detail' member.person.pk %}">{{ member.person }}</a></td>
+                        <td class="text-break"><a href="{% url 'accounts:detail' member.person.pk %}">{{ member.person }}</a></td>
                         <td class="text-end">{{ member.led }}</td>
                         <td class="text-end">{{ member.missing }}</td>
                         <td class="text-end">{{ member.percent }}%</td>

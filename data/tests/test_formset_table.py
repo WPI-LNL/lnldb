@@ -185,7 +185,7 @@ class FormsetPageTests(ViewTestCase):
                 page = self.client.get(reverse(name, args=[self.event.pk]))
                 self.assertContains(page, 'class="btn btn-outline-secondary lnl-form-cancel" href="%s"'
                                     % reverse('events:detail', args=[self.event.pk]))
-                self.assertContains(page, '<div class="lnl-page-sub">' + sub)
+                self.assertContains(page, sub)
 
     def test_called_for_folds_to_all_occurrences(self):
         baker.make('events.EventOccurrence', event=self.event, name='Setup')

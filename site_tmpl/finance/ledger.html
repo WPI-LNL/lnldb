@@ -19,7 +19,7 @@
         <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
             <span class="bi bi-list-ul"></span> Columns
         </button>
-        <ul class="dropdown-menu dropdown-menu-end" id="fin-column-picker">
+        <ul class="dropdown-menu dropdown-menu-end lnl-columns-menu" id="fin-column-picker">
             {% for key, label, default in columns %}
                 <li>
                     <a href="#" class="dropdown-item fin-col-toggle" data-col="{{ key }}">
@@ -82,7 +82,12 @@
     {# ---- The spreadsheet, with the search and filters that drive it ---- #}
     <div class="card">
         <div class="card-body fin-filter-bar">
-            <form method="get" class="lnl-form-inline" id="fin-ledger-filters">
+            {# On a phone the filters fold behind one button, as on the event lists, so the entries start near the top. #}
+            <button class="btn btn-outline-secondary d-md-none d-print-none" type="button"
+                    data-bs-toggle="collapse" data-bs-target="#fin-ledger-filters" aria-expanded="false" aria-controls="fin-ledger-filters">
+                <i class="bi bi-funnel" aria-hidden="true"></i> Search and filter{% if filters_on %} · {{ filters_on }}{% endif %}
+            </button>
+            <form method="get" class="lnl-form-inline mt-3 mt-md-0 collapse d-md-block" id="fin-ledger-filters">
                 {% comment %}
                     Written out explicitly so submitting the filter form keeps
                     "All years" / "All" instead of falling back to the session.
@@ -97,13 +102,13 @@
                 {% endif %}
 
                 <div class="mb-3">
-                    <input type="search" name="q" class="form-control" style="width:240px;"
+                    <input type="search" name="q" class="form-control fin-search" aria-label="Search the ledger"
                            placeholder="Search description, payee, memo, event…" value="{{ query }}">
                 </div>
 
                 {# The same words as the Type column, each matching exactly the rows that column labels with it. #}
                 <div class="mb-3">
-                    <select name="kind" class="form-select">
+                    <select name="kind" class="form-select" aria-label="Type">
                         <option value="">Any type</option>
                         {% for value, label in type_choices %}
                             <option value="{{ value }}" {% if active_filters.kind == value %}selected{% endif %}>{{ label }}</option>
@@ -112,7 +117,7 @@
                 </div>
 
                 <div class="mb-3">
-                    <select name="status" class="form-select">
+                    <select name="status" class="form-select" aria-label="Status">
                         <option value="">Any status</option>
                         {% for value, label in status_choices %}
                             <option value="{{ value }}" {% if active_filters.status == value %}selected{% endif %}>{{ label }}</option>
@@ -121,7 +126,7 @@
                 </div>
 
                 <div class="mb-3">
-                    <select name="category" class="form-select">
+                    <select name="category" class="form-select" aria-label="Spend category">
                         <option value="">Any category</option>
                         {% for value, label in category_choices %}
                             <option value="{{ value }}" {% if active_filters.category == value %}selected{% endif %}>{{ label }}</option>
@@ -130,7 +135,7 @@
                 </div>
 
                 <div class="mb-3">
-                    <select name="fund" class="form-select">
+                    <select name="fund" class="form-select" aria-label="Fund">
                         <option value="">Any fund</option>
                         {% for value, label in fund_choices %}
                             <option value="{{ value }}" {% if active_filters.fund == value %}selected{% endif %}>{{ label }}</option>
@@ -139,7 +144,7 @@
                 </div>
 
                 <div class="mb-3">
-                    <select name="project" class="form-select">
+                    <select name="project" class="form-select" aria-label="Project">
                         <option value="">Any project</option>
                         {# indented_label nests sub-projects; same source the form fields use #}
                         {% for tag in projects %}
@@ -159,7 +164,7 @@
                     <tr>
                         {% if can_edit %}
                             <th style="width:28px;">
-                                <input type="checkbox" id="fin-select-all" title="Select all on this page">
+                                <input type="checkbox" id="fin-select-all" title="Select all on this page" aria-label="Select all on this page">
                             </th>
                         {% endif %}
                         <th data-col="date"><a href="{% sort_url 'date' %}">Date{% sort_indicator 'date' %}</a></th>
@@ -186,7 +191,7 @@
                     {% for entry in page_obj %}
                         <tr class="{% if entry.is_projection %}lnl-row-projection{% endif %}" data-pk="{{ entry.pk }}">
                             {% if can_edit %}
-                                <td><input type="checkbox" class="fin-row-check" value="{{ entry.pk }}"></td>
+                                <td><input type="checkbox" class="fin-row-check" value="{{ entry.pk }}" aria-label="Select {{ entry.description|default:"(untitled)" }}, {{ entry.amount|money }}"></td>
                             {% endif %}
                             <td data-col="date" class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
                             <td data-col="description">
@@ -306,7 +311,7 @@
                 <div class="fin-bulk-inner">
                     <span class="fin-bulk-count"><span id="fin-bulk-count">0</span> selected</span>
 
-                    <select name="action" class="form-select" id="fin-bulk-action">
+                    <select name="action" class="form-select" id="fin-bulk-action" aria-label="What to change">
                         {% for value, label in bulk_form.fields.action.choices %}
                             <option value="{{ value }}">{{ label }}</option>
                         {% endfor %}

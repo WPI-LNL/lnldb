@@ -70,6 +70,28 @@ class EventBasicViewTest(ViewTestCase):
         self.assertOk(self.client.get(reverse("events:detail", args=[self.e.pk])))
         self.assertOk(self.client.get(reverse("events:detail", args=[self.e2.pk])))
 
+    def test_billing_tab_of_a_billed_event_entered_after_it_started(self):
+        self.setup()
+        self.user.is_superuser = True
+        self.user.save()
+        mark(self.e3, approved=True, reviewed=True)
+        self.e3.save()
+        models.BaseEvent.objects.filter(pk=self.e3.pk).update(datetime_start=timezone.now() - timezone.timedelta(days=2))
+        models.EventArbitrary.objects.create(event=self.e3, key_name="Video wall", key_value=12000, key_quantity=2)
+        models.EventArbitrary.objects.create(event=self.e3, key_name="Loan", key_value=0)
+        address = reverse("events:detail", args=[self.e3.pk])
+        new_bill = '<a class="btn %s" href="' + reverse("finance:bill-new", args=[self.e3.pk]) + '">Create bill</a>'
+
+        page = self.client.get(address)
+        self.assertContains(page, new_bill % 'btn-primary', html=True)
+        self.assertContains(page, "booked after it started")
+        self.assertContains(page, "$24,000.00")  # as the invoice writes it
+        self.assertNotContains(page, "-$0.00")
+
+        # A second bill is only a correction, so it isn't offered as the next step
+        Billing.objects.create(event=self.e3, date_billed=timezone.now().date(), amount=24000)
+        self.assertContains(self.client.get(address), new_bill % 'btn-outline-secondary', html=True)
+
     def test_new_event(self):
         self.setup()
         pricelist1 = models.Pricelist.objects.create(name="FY26")

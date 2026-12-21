@@ -75,6 +75,7 @@ class UnpaidBill(object):
 
     def __init__(self, event, bill, owed):
         self.event = event
+        self.event_id = event.pk  # what projection_marks marks a row by
         self.bill = bill
         self.owed = owed
 

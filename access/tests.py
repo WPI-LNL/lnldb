@@ -11,6 +11,8 @@ from django.urls import reverse
 
 from accounts.models import UserPreferences
 from data.tests.util import ViewTestCase
+from events.models import BaseEvent
+from events.states import State
 from events.tests.generators import Event2019Factory, LeadFactory, UserFactory
 
 from . import bulk, lockbox, reminders, tempids
@@ -459,6 +461,14 @@ class TempIDTests(ViewTestCase):
         self.assertContains(page, 'js/temp-id-dates.js')
         self.assertNotIn('starts', self.client.get(reverse('access:temp-id-new')).context['form'].initial)
 
+    def test_a_called_off_event_is_not_offered(self):
+        self.assertContains(self.client.get(reverse('access:temp-id-new')), 'Spring Show')
+        BaseEvent.objects.update(state=State.CANCELLED)
+        page = self.client.get(reverse('access:temp-id-new'))
+        self.assertNotContains(page, 'Spring Show')
+        self.assertContains(page, 'No events coming up as crew chief.')
+        self.assertContains(page, 'js/temp-id-dates.js')  # it still opens the form for whoever is picked
+
     def test_any_dates_may_be_given(self):
         self.ask(events=[], starts='2030-01-01', ends='2030-12-31')
         self.assertEqual(TempIDRequest.objects.get().ends, datetime.date(2030, 12, 31))
@@ -543,6 +553,13 @@ class TempIDTests(ViewTestCase):
         self.put_in(shorter)
         held.refresh_from_db()
         self.assertEqual(held.ends, made.ends)
+
+    def test_the_message_after_put_in_says_until_when(self):
+        self.put_in(self.approved())
+        self.assertContains(self.client.get(reverse('access:temp-ids')), 'until Sun, Apr 14, 2030.')
+        Access.objects.update(ends=None)
+        self.put_in(self.approved())
+        self.assertContains(self.client.get(reverse('access:temp-ids')), '%s for good.' % self.loaner)
 
     def test_put_in_after_it_ended_starts_again(self):
         ended = Access.objects.create(person=self.user, level=self.loaner, status=Access.REMOVED,

@@ -22,20 +22,21 @@
     {% for user in users %}
         {# Red and amber are for someone still projecting; a retired projectionist's license is no problem. #}
         {% if user.expired and 'Alum' not in user.user.group_str %}
-            <tr class="table-danger" title="Expired">
+            <tr class="table-danger">
         {% elif user.expiring and 'Alum' not in user.user.group_str %}
-            <tr class="table-warning" title="Expiring soon">
+            <tr class="table-warning">
         {% else %}
             <tr>
         {% endif %}
                 <td>
                     {% permission request.user has 'projection.edit_pits' %}
                         <a href="{% url "projection:edit" user.id %}">
-                            {{ user }}
+                            {{ user.user }}
                         </a>
                     {% else %}
-                        {{ user }}
+                        {{ user.user }}
                     {% endpermission %}
+                    {% if 'Alum' not in user.user.group_str %}{% if user.expired %}<span class="lnl-tag lnl-tag-danger">Expired</span>{% elif user.expiring %}<span class="lnl-tag lnl-tag-warn">Expiring soon</span>{% endif %}{% endif %}
                 </td>
                 <td>
                     {{ user.level.pit_level|or_dash }}

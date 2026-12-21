@@ -18,6 +18,13 @@
             div.textContent = text;
             return div;
         };
+        // The line under the grid shows only while some of the event's own run does: its hours can be off the grid's.
+        var key = document.querySelector('.lnl-schedule-key'), shaded = 0;
+        var shade = function (change) {
+            shaded += change;
+            if (key) { key.hidden = !shaded; }
+        };
+        shade(0);
         return new FullCalendar.Calendar(box, window.lnlCalendar.options({
             timeZone: 'UTC',  // the times are local, with no zone: kept as they are
             initialDate: grid.first,
@@ -33,6 +40,8 @@
             slotMinTime: grid.from,
             slotMaxTime: grid.to,
             events: grid.blocks,
+            eventDidMount: function (arg) { if (arg.event.display === 'background') { shade(1); } },
+            eventWillUnmount: function (arg) { if (arg.event.display === 'background') { shade(-1); } },
             // A block says its times, its name, and where it is when that isn't the event's place, in words (a part
             // left off the calendars says so too, not only by its gray).
             eventContent: function (arg) {

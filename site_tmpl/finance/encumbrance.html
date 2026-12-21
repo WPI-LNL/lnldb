@@ -38,7 +38,7 @@
                         {% endcomment %}
                         <div class="fin-panel-subhead">Lines</div>
                         <div class="lnl-table-wrap">
-                            <table class="table table-hover lnl-table" id="fin-encumbrance-lines">
+                            <table class="table lnl-table lnl-lines" id="fin-encumbrance-lines">
                                 <thead>
                                     <tr>
                                         <th style="width:110px;">Amount</th>
@@ -73,7 +73,7 @@
                             {% if instance %}
                                 {# Posts the form below: forms cannot nest. #}
                                 <button type="submit" form="fin-encumbrance-delete"
-                                        class="btn btn-danger float-start">Delete</button>
+                                        class="btn btn-link text-danger float-start">Delete</button>
                             {% endif %}
                             <a href="{% url 'finance:ledger' %}" class="btn btn-outline-secondary">Cancel</a>
                             <button type="submit" class="btn btn-primary">
@@ -105,10 +105,10 @@
                                         <tr>
                                             <th>Line</th>
                                             <th>Memo</th>
-                                            <th class="text-end">Ordered</th>
-                                            <th class="text-end">Invoiced</th>
-                                            <th class="text-end" title="Workday's Obligation Amount Remaining">Still to charge</th>
-                                            <th class="text-end">Encumbered here</th>
+                                            <th class="lnl-num">Ordered</th>
+                                            <th class="lnl-num">Invoiced</th>
+                                            <th class="lnl-num" title="Workday's Obligation Amount Remaining">Still to charge</th>
+                                            <th class="lnl-num">Encumbered here</th>
                                             <th>Received</th>
                                             <th>Paid</th>
                                         </tr>
@@ -118,10 +118,10 @@
                                             <tr>
                                                 <td class="text-nowrap">{{ line.line_number }}</td>
                                                 <td>{{ line.memo|default:line.item }}</td>
-                                                <td class="text-end">{{ line.obligation|money }}</td>
-                                                <td class="text-end">{{ line.invoiced|money }}</td>
-                                                <td class="text-end">{{ line.workday_remaining|money }}</td>
-                                                <td class="text-end">{{ held|money }}</td>
+                                                <td class="lnl-num">{{ line.obligation|money }}</td>
+                                                <td class="lnl-num">{{ line.invoiced|money }}</td>
+                                                <td class="lnl-num">{{ line.workday_remaining|money }}</td>
+                                                <td class="lnl-num">{{ held|money }}</td>
                                                 <td>{{ line.receipt_status|or_dash }}</td>
                                                 <td>{{ line.payment_status|or_dash }}</td>
                                             </tr>
@@ -136,18 +136,20 @@
                         <hr>
                         <p><strong>Already matched to Workday</strong></p>
                         <p class="text-body-secondary">Open one to change it.</p>
-                        <table class="table table-hover lnl-table">
-                            <tbody>
-                                {% for entry in matched %}
-                                    <tr>
-                                        <td><a href="{{ entry.get_absolute_url }}">{{ entry.description }}</a></td>
-                                        <td>{{ entry.fund_source|default:"" }}</td>
-                                        <td>{{ entry.parent_transaction.reference }}</td>
-                                        <td class="text-end">{{ entry.amount|money }}</td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
+                        <div class="lnl-table-wrap">
+                            <table class="table table-hover lnl-table lnl-stack-table">
+                                <tbody>
+                                    {% for entry in matched %}
+                                        <tr class="{% if entry.is_projection %}lnl-row-projection{% endif %}">
+                                            <td data-col="title"><a href="{{ entry.get_absolute_url }}">{{ entry.description|default:"(untitled)" }}</a></td>
+                                            <td data-label="Fund">{{ entry.fund_source|or_dash }}</td>
+                                            <td data-label="Workday line">{{ entry.parent_transaction.reference }}</td>
+                                            <td class="lnl-num" data-label="Amount">{{ entry.amount|money }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
                     {% endif %}
                 </div>
             </div>

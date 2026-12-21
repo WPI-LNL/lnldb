@@ -204,6 +204,9 @@ class GroupPageTests(ViewTestCase):
         self.client.post(url, {'name': 'Quad', 'program': program.pk, 'payer': self.org.pk})
         group = EventGroup.objects.get(name='Quad')
         self.assertEqual((group.program, group.payer), (program, self.org))
+        # Changing it opens with the program it has
+        self.assertEqual(self.client.get(reverse('events:group-edit', args=[group.pk])).context['form']['program'].value(),
+                         program.pk)
         groups.join(show(), group, self.user)
         other = OrgFactory.create()
         self.client.post(reverse('events:group-edit', args=[group.pk]), {'name': 'Quad', 'payer': other.pk})

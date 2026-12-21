@@ -211,6 +211,12 @@ class CloseTests(CacheResetMixin, FinanceViewTestCase):
         self.assertContains(response, 'Close the ticked events')
         self.assertContains(response, reverse('finance:no-bill-needed-undo', args=[rehearsal.pk]))
 
+    def test_the_reasons_are_the_real_ones_only(self):
+        """ A radio list with a dash in it opens with the dash chosen. """
+        rehearsal = show('Rehearsal', start=days_ago(5))
+        response = self.client.get(reverse('finance:no-bill-needed', args=[rehearsal.pk]))
+        self.assertContains(response, 'type="radio"', count=len(NoBillNeeded.REASONS))
+
 
 # ---------------------------------------------------------------------------
 # The weekly digest

@@ -45,8 +45,8 @@
             {% projection_rows found as films %}
             {% for event in found %}
                 <tr class="{{ event|projection_class:films }}">
-                    <td data-label="Attach"><input class="form-check-input" type="checkbox" name="event" value="{{ event.pk }}" id="e-{{ event.pk }}"{% if event.pk in ticked %} checked{% endif %}></td>
-                    <td data-label="When"><label for="e-{{ event.pk }}">{{ event.datetime_nice }}</label></td>
+                    <td data-col="tick"><input class="form-check-input" type="checkbox" name="event" value="{{ event.pk }}" id="e-{{ event.pk }}"{% if event.pk in ticked %} checked{% endif %}></td>
+                    <td data-col="title"><label for="e-{{ event.pk }}">{{ event.datetime_nice }}</label></td>
                     <td data-label="Event"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
                         <span class="lnl-tag">{{ event.kind }}</span>
                         {% if event.night %}<div class="text-body-secondary">Now a night of <a href="{{ event.night.film_showing.get_absolute_url }}">{{ event.night.film_showing }}</a>; attaching moves it here.</div>{% endif %}</td>

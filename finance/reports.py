@@ -1241,7 +1241,7 @@ def work_split(period, today=None):
         Stat('Departments and external', groups[external]['value'], described(external)),
         Stat('External wear percentage', wear,
              'departments and external, over all the work that can be placed',
-             kind=Column.PERCENT, tone='text-primary'),
+             kind=Column.PERCENT),
     ]
 
     warnings = []
@@ -1481,7 +1481,7 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None):
             Stat('External wear percentage, %s' % latest.label,
                  _percent(external, placed_value) if placed_value else None,
                  'departments and external, over work that can be placed',
-                 kind=Column.PERCENT, tone='text-primary'),
+                 kind=Column.PERCENT),
         ]
 
     counted = ("Each cell counts events; under Services, the events that used it; under "

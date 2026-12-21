@@ -1,7 +1,13 @@
-{# Edit and Cancel for a meeting notice or crew list still waiting to be sent (meeting_view.html). #}
+{% load permissionif %}
+{% comment %}
+    Edit and Cancel for a meeting notice or crew list still waiting to be sent (meeting_view.html), for whoever may send
+    one. The question says Delete, so its own Cancel can't be read as canceling the notice.
+{% endcomment %}
+{% permission user has 'meetings.send_mtg_notice' of m %}
 <div class="d-flex gap-2 mt-2">
-    <a class="btn btn-outline-secondary" href="{% url edit m.id announce.id %}">Edit</a>
+    <a class="btn btn-outline-primary" href="{% url edit m.id announce.id %}">Edit</a>
     <form method="post" action="{% url "meetings:email-cancel" m.id kind announce.id %}">{% csrf_token %}
-        <button class="btn btn-link text-danger" type="submit" data-confirm="Cancel this notice? It won't be sent." data-confirm-danger>Cancel</button>
+        <button class="btn btn-link text-danger" type="submit" data-confirm="Delete this scheduled notice? It won't be sent." data-confirm-button="Delete notice" data-confirm-danger>Cancel</button>
     </form>
 </div>
+{% endpermission %}

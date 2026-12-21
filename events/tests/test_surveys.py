@@ -117,6 +117,15 @@ class AnswerTests(ViewTestCase):
         self.assertEqual(response.answers.get(question=question('services_quality')).score, 3)
         self.assertContains(self.client.get(self.url), 'already taken this survey')
 
+    def test_a_question_left_out_says_so_and_keeps_the_rest(self):
+        left_out, answered = question('services_quality'), question('customer_would_return')
+        answers = self.answers()
+        del answers['question_%d' % left_out.pk]
+        page = self.client.post(self.url, answers)
+        # The class is what makes the error show; the other answers are still picked
+        self.assertContains(page, 'lnl-survey-scale is-invalid', 1)
+        self.assertContains(page, 'name="question_%d" id="id_question_%d_4" value="3" checked' % (answered.pk, answered.pk))
+
     def test_sending_it_twice_at_once(self):
         answers = self.answers()
         self.client.post(self.url, answers)

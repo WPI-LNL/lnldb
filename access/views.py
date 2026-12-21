@@ -281,7 +281,7 @@ def temp_id_new(request):
         messages.success(request, "Asked. Exec are told, and you'll hear when it is approved.")
         return HttpResponseRedirect(made.get_absolute_url())
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "Ask for a temp ID", 'back_url': reverse('access:temp-ids'),
+        'form': form, 'msg': "Ask for a temp ID", 'back_url': reverse('access:temp-ids'), 'back_label': "Temp IDs",
         'sub': "Your WPI ID added to LNL's loaner access for some dates, usually to crew chief events."})
 
 
@@ -325,8 +325,8 @@ def temp_id_step(request, pk, step):
             messages.error(request, "Set the temp ID level in the admin first (Access, Temp ID settings).")
         else:
             access = tempids.put_in(made, request.user)
-            messages.success(request, "Marked put in. %s now has %s until %s." % (
-                made.person, access.level, access.ends or 'it never ends'))
+            messages.success(request, "Marked put in. %s now has %s %s." % (
+                made.person, access.level, "until %s" % when(access.ends) if access.ends else "for good"))
     elif step == 'withdraw' and made.status in TempIDRequest.OPEN and request.user in (made.person, made.asked_by):
         made.status = TempIDRequest.WITHDRAWN
         made.save()

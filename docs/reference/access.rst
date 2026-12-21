@@ -112,7 +112,7 @@ crew notices, and nothing in Preferences says it turns them off.
 
 1. **Asking** (``TempIDRequest``): Active members, officers and alumni ask for themselves; anyone who may approve may ask for
    someone else, who must be an Active member, officer or alum too. The form offers the person's coming events as
-   crew chief; picking someone else opens it again for them (``?person=``). Ticking events fills in From and To with
+   crew chief, leaving out any called off; picking someone else opens it again for them (``?person=``). Ticking events fills in From and To with
    the suggested dates: **Days before the first event** before the first occurrence to **Days after the last event**
    after the last, set in Temp ID settings (7 and 2 to start; ``tempids.suggest``, and ``static/js/temp-id-dates.js``
    on the page, which leaves a date the person typed alone). A form opened from a reminder starts with them filled in,

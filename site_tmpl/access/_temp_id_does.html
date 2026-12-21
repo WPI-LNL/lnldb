@@ -2,4 +2,4 @@
 {% comment %}What putting a temp ID in means: ``does`` is (what, the end date now), from tempids.what_it_does.{% endcomment %}
 {% if does.0 == 'new' %}<span class="lnl-tag lnl-tag-warn">New</span> add them to the level
 {% elif does.0 == 'extend' %}<span class="lnl-tag lnl-tag-info">Extend</span> from {{ does.1|when }} to {{ each.ends|when }}
-{% else %}<span class="lnl-tag">Already covered</span> until {% if does.1 %}{{ does.1|when }}{% else %}it never ends{% endif %}{% endif %}
+{% else %}<span class="lnl-tag">Already covered</span> {% if does.1 %}until {{ does.1|when }}{% else %}for good{% endif %}{% endif %}

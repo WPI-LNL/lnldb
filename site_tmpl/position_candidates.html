@@ -22,7 +22,7 @@
                 </tr></thead>
                 {% for candidate in people %}
                     <tr>
-                        <td data-label="Name"><a href="{% url 'accounts:detail' candidate.person.pk %}">{{ candidate.person }}</a>
+                        <td data-col="title" data-label="Name"><a href="{% url 'accounts:detail' candidate.person.pk %}">{{ candidate.person }}</a>
                             <div class="small text-body-secondary">asked {{ candidate.interest.asked_on|when }}</div>
                             {% if candidate.cannot %}<div><span class="lnl-tag lnl-tag-warn">{{ candidate.cannot }}</span></div>{% endif %}</td>
                         <td data-label="Done it before">{{ candidate.times }} time{{ candidate.times|pluralize }}</td>
@@ -34,7 +34,7 @@
             </table>
         </div>
         {% if assigns %}
-            <form method="post" class="lnl-form-page">
+            <form method="post" class="lnl-form-page mt-3">
                 {% csrf_token %}
                 {% crispy form %}
                 <button type="submit" class="btn btn-primary">Give it to them</button>

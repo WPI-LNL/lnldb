@@ -46,7 +46,7 @@
             eventDisplay: 'block',
             slotEventOverlap: false,  // things at the same time side by side, none hidden under another
             scrollTimeReset: false  // Previous and Next keep the hour in sight
-        }, more, {buttonText: Object.assign({today: 'Today', year: 'Year', month: 'Month', week: 'Week'}, more.buttonText)});
+        }, more, {buttonText: Object.assign({today: 'Today', year: 'Year', month: 'Month', week: 'Week', list: 'List'}, more.buttonText)});
     }
 
     // The address with some of its query changed (a value of null takes it out).
@@ -331,8 +331,9 @@
             }
         }
 
-        var first = VIEWS.indexOf(asked.get('calview')) !== -1 ? asked.get('calview') :
-            (window.innerWidth < 765 ? 'listMonth' : 'dayGridMonth');
+        var phone = window.innerWidth < 765;  // opens on a list of days, with a List button to come back to it
+        var first = VIEWS.indexOf(asked.get('calview')) !== -1 ? asked.get('calview') : (phone ? 'listMonth' : 'dayGridMonth');
+        var LOADING = 'Loading…', failed = false;
         var inList = first.indexOf('list') === 0;  // whether bands keep their times, as asBand draws them
         var calendar = new FullCalendar.Calendar(el, options({
             initialView: first,
@@ -340,6 +341,17 @@
             initialDate: asked.get('date') || undefined,
             eventSources: [{id: 'feed', events: load, color: window.lnlCssVar('--lnl-cal-other'),
                             textColor: window.lnlCssVar('--lnl-on-solid')}],
+            // A list says it is empty only once the feed has answered.
+            noEventsText: LOADING,
+            eventSourceFailure: function () { failed = true; },
+            loading: function (on) {
+                if (on) { failed = false; }
+                if (calendar && inList) {
+                    calendar.setOption('noEventsText', on ? LOADING :
+                        failed ? "The calendar couldn't be loaded. Reload the page." : 'No events to display');
+                }
+            },
+            monthStartFormat: {month: phone ? 'short' : 'long', day: 'numeric'},  // Year's "Dec 1" fits a phone's day
             // A calendar note opens its edit page with ?next= this calendar, at this month, to come back to.
             eventClick: function (info) {
                 if (!info.event.url || info.event.classNames.indexOf('cal-note') === -1) { return; }
@@ -367,8 +379,8 @@
                 left: 'prev,next today',
                 center: 'title',
                 // Subscribe only where the page has the feed's address to give (the Calendar page)
-                right: 'timeGridWeek,dayGridMonth,dayGridYear ' + [list ? 'listButton' : '',
-                    document.getElementById('calInfoModal') ? 'subscribeButton' : ''].filter(Boolean).join(',')
+                right: ('timeGridWeek,dayGridMonth,dayGridYear' + (phone ? ',listMonth ' : ' ') + [list && !phone ? 'listButton' : '',
+                    document.getElementById('calInfoModal') ? 'subscribeButton' : ''].filter(Boolean).join(',')).trim()
             },
             timeZone: ZONE,
             businessHours: {daysOfWeek: [1, 2, 3, 4, 5], startTime: '00:00', endTime: '24:00'},
@@ -380,6 +392,10 @@
                     inList = now;
                     arg.view.calendar.setOption('height', now ? 'auto' : undefined);
                     arg.view.calendar.refetchEvents();
+                    // Week was laid out at its full height, as a list is, so it hasn't scrolled to its first hour
+                    if (!now) {
+                        window.requestAnimationFrame(function () { calendar.scrollToTime(calendar.getOption('scrollTime')); });
+                    }
                 }
             },
             eventContent: content,

@@ -27,19 +27,19 @@
                 <td data-label="What WPI did">
                     {% if line.outcome == 'waiting' %}
                         <div role="radiogroup" aria-label="What WPI did for {{ line.access.person }}">
-                            <div class="form-check form-check-inline">
+                            <div class="form-check form-check-inline mt-0 pb-2 pb-lg-0">
                                 <input class="form-check-input" type="radio" name="outcome-{{ line.pk }}" value="waiting" id="w-{{ line.pk }}" checked>
                                 <label class="form-check-label" for="w-{{ line.pk }}">Waiting</label>
                             </div>
-                            <div class="form-check form-check-inline">
+                            <div class="form-check form-check-inline mt-0 pb-2 pb-lg-0">
                                 <input class="form-check-input" type="radio" name="outcome-{{ line.pk }}" value="done" id="d-{{ line.pk }}">
                                 <label class="form-check-label" for="d-{{ line.pk }}">Done</label>
                             </div>
-                            <div class="form-check form-check-inline">
+                            <div class="form-check form-check-inline mt-0 pb-2 pb-lg-0">
                                 <input class="form-check-input" type="radio" name="outcome-{{ line.pk }}" value="refused" id="r-{{ line.pk }}">
                                 <label class="form-check-label" for="r-{{ line.pk }}">Refused, send again</label>
                             </div>
-                            <div class="form-check form-check-inline">
+                            <div class="form-check form-check-inline mt-0 pb-2 pb-lg-0">
                                 <input class="form-check-input" type="radio" name="outcome-{{ line.pk }}" value="drop" id="x-{{ line.pk }}">
                                 <label class="form-check-label" for="x-{{ line.pk }}">Refused, drop it</label>
                             </div>

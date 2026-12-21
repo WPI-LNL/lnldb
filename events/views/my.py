@@ -50,7 +50,7 @@ def mywo(request):
     l = {}
     for org in chain(orgs, ic_orgs):
         l[org.name] = with_bills(BaseEvent.objects.filter(org=org))
-    l["Submitted by Me"] = with_bills(BaseEvent.objects.filter(submitted_by=user))
+    l["Submitted by me"] = with_bills(BaseEvent.objects.filter(submitted_by=user))
 
     context['events'] = l
     owned = ic_orgs.values_list('name', flat=True)
@@ -281,7 +281,7 @@ def office_hours(request):
     club's website and calendars show them, so they are for officers. With none set yet, they can be copied from the
     last term you had any in."""
     user, term = request.user, terms.term_now()
-    context = {'msg': "Office hours", 'term': term}
+    context = {'msg': "Office hours", 'term': term, 'back_url': reverse("accounts:detail", args=[user.id])}
     if term is None:
         return render(request, 'office_hours.html', context)
 
@@ -303,6 +303,6 @@ def office_hours(request):
             for form in formset.forms:
                 form.instance.officer, form.instance.term = user, term
             formset.save()
-            return HttpResponseRedirect(reverse("accounts:detail", args=[user.id]))
+            return HttpResponseRedirect(context['back_url'])
     context.update(formset=formset, earlier=earlier, on_exec=hasattr(user, 'exec_position'))
     return render(request, 'office_hours.html', context)

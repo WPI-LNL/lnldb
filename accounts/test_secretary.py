@@ -86,6 +86,7 @@ class SecretaryTermsTests(ViewTestCase):
         page = self.client.get(url)
         self.assertContains(page, '<form')  # a form that can be sent, with its Save
         self.assertContains(page, 'value="Save changes"')
+        self.assertContains(page, '&larr; Terms and meetings</a>')
         response = self.client.post(url, {'classes_start': '2026-08-21', 'classes_end': '2026-10-09'})
         self.assertRedirects(response, reverse('accounts:secretary-terms') + '?year=2026#term-A26',
                              fetch_redirect_response=False)

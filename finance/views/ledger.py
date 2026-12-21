@@ -332,6 +332,7 @@ def ledger(request):
             'status': status, 'category': category, 'fund': fund,
             'project': project, 'kind': kind,
         },
+        'filters_on': sum(map(bool, (query, status, category, fund, project, kind))),
         'event_filter': event,
         'event_clear_querystring': _without(params, 'event'),
         'multibill_filter': multibill,

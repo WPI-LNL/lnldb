@@ -235,6 +235,9 @@ class LetterEditorTests(ViewTestCase):
         response = self.client.post(self.url, data)
         self.assertContains(response, '{firstname} is not a placeholder')
         self.assertContains(response, 'Save anyway')
+        self.assertContains(response, 'alert-danger')
+        self.assertContains(response, 'data-typed')  # so the preview is redrawn with these words, not the saved ones
+        self.assertNotContains(self.client.get(self.url), 'data-typed')
         self.assertEqual(Letter.objects.get(key='welcome').subject, 'Welcome to LNL!')
         self.client.post(self.url, dict(data, anyway='on'))
         self.assertEqual(Letter.objects.get(key='welcome').body, 'Hi {firstname}')

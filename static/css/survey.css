@@ -1,21 +1,14 @@
-.striped .line:nth-child(odd){
-	background-color: var(--lnl-row-alt);
+/* The client's post-event survey (form_crispy_survey.html). A rating's choices spread across one line, each box over
+   its words; on a phone they go one under another, each line a whole row to tap. The rule under a question comes after
+   its error too, so the error isn't read as the next question's. */
+.custom-survey-form fieldset { padding-bottom: 1rem; border-bottom: 1px solid var(--lnl-border-strong); }
+.lnl-survey-scale { display: flex; }
+.lnl-survey-option {
+    flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: .25rem;
+    font-weight: normal; text-align: center; cursor: pointer;
 }
-
-.striped .form-group:nth-child(odd){
-	background-color: var(--lnl-row-alt);
-	padding-top: 1%;
-}
-
-.form-group {
-	margin: 0;
-	padding-top: 1%;
-}
-
-label {
-	padding-left: 1%;
-}
-
-.line {
-	overflow: scroll;
+.lnl-survey-option .form-check-input { flex: none; margin: 0; }
+@media screen and (max-width: 767.98px) {
+    .lnl-survey-scale { flex-direction: column; }
+    .lnl-survey-option { flex: none; flex-direction: row; gap: .75rem; min-height: 2.75rem; text-align: left; }
 }

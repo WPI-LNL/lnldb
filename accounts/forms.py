@@ -217,7 +217,7 @@ class UserEditForm(FieldAccessForm):
         about = ['first_name', 'last_name', 'username', 'email', 'nickname', 'pronouns']
         if instance_user == request_user or request_user.is_superuser:
             about.append(HTML("""<p class="mb-3">
-            <a href="{% url 'accounts:password' object.pk %}">Set a password for non-SSO login</a></p>"""))
+            <a class="lnl-section-more" href="{% url 'accounts:password' object.pk %}">Set a password for non-SSO login</a></p>"""))
         # In parts, listed beside the form (data.forms.Section), as every form in parts is.
         layout = [
             Section("Name and login", *about),
@@ -477,7 +477,9 @@ class OfficerPhotoForm(forms.ModelForm):
             'img',
             FormActions(
                 Submit('save', 'Save changes'),
-                HTML('<input type="submit" name="save" value="Remove" class="btn btn-link text-danger">'))
+                *([HTML('<input type="submit" name="save" value="Remove" class="btn btn-link text-danger" '
+                        'data-confirm="Remove this photo?" data-confirm-button="Remove" data-confirm-danger>')]
+                  if kwargs.get('instance') else []))
         )
         super(OfficerPhotoForm, self).__init__(*args, **kwargs)
 

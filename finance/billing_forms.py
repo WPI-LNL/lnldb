@@ -634,6 +634,7 @@ class NoBillNeededForm(forms.ModelForm):
 
     def __init__(self, *args, suggested=False, **kwargs):
         super(NoBillNeededForm, self).__init__(*args, **kwargs)
+        self.fields['reason'].choices = NoBillNeeded.REASONS  # no "---------" among the radio buttons
         if suggested and not self.is_bound and not self.instance.pk:
             self.initial['reason'] = NoBillNeeded.SGA_FUNDED
             self.fields['reason'].help_text = ("Filled in: the event is marked SGA-funded and has no sub-rentals or "

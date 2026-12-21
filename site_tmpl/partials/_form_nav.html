@@ -2,7 +2,7 @@
     The parts of a form in parts, listed at its left: each jumps to its section and says how many boxes in it need
     fixing; lnl.js ("Forms in parts") marks the one on screen. Pass sections, a list of key, title and errors
     (lnldb_tags.form_sections, or a view's own), and extra_key and extra_title for one more drawn outside the form's
-    layout (an event's services).
+    layout (an event's services). The Confirm step's own part (``step_form``) comes last.
 {% endcomment %}<nav class="lnl-form-nav" aria-label="Parts of this form">
     <ul>
         {% for section in sections %}
@@ -10,5 +10,7 @@
                 <span class="lnl-tag lnl-tag-danger">{{ section.errors }} to fix</span>{% endif %}</a></li>
         {% endfor %}
         {% if extra_key %}<li><a href="#{{ extra_key }}" data-section="{{ extra_key }}">{{ extra_title }}</a></li>{% endif %}
+        {% if step_form %}<li><a href="#confirm" data-section="confirm">Confirm{% if step_form.errors %}
+            <span class="lnl-tag lnl-tag-danger">{{ step_form.errors|length }} to fix</span>{% endif %}</a></li>{% endif %}
     </ul>
 </nav>

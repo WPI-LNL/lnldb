@@ -334,6 +334,12 @@ class TrainingTests(ViewTestCase):
         self.assertEqual(self.trainee.expiration_date, new)
         self.assertIsNone(other.expiration_date)
 
+        # The way back names where it goes: the session, or the profile the button was pressed on
+        self.assertContains(self.client.get(url), '&larr; %s</a>' % self.training)
+        profile = reverse('accounts:detail', args=[self.user2.pk])
+        self.assertContains(self.client.get(url, {'next': profile}),
+                            '<a class="lnl-page-back" href="%s">&larr; %s</a>' % (profile, self.user2), html=True)
+
     def test_revoke_and_restore(self):
         revoke = reverse("members:training:revoke", args=[self.trainee.pk])
         restore = reverse("members:training:restore", args=[self.trainee.pk])

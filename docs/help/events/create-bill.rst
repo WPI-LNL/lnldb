@@ -60,7 +60,7 @@ has to check it and submit.
 Updating a Bill
 ^^^^^^^^^^^^^^^
 
-To change a bill, click `Update` beside it, change the amount and click `Save changes`. Whether the bill is
+To change a bill, click `Edit` beside it, change the amount and click `Save changes`. Whether the bill is
 paid is not changed here; see below.
 
 
@@ -70,7 +70,7 @@ Mark a Bill as Paid
 Most bills are marked paid in the finance queue, as the payment from Workday that covers them is settled. See
 :doc:`/help/finance/billing`.
 
-Otherwise, click `Mark Paid...` beside the bill on the `Billing` tab. The button also appears on event lists
+Otherwise, click `Mark paid...` beside the bill on the `Billing` tab. The button also appears on event lists
 such as `Events` > `All`. It opens a form asking the day the bill was paid. If no
 payment received in Workday covers the bill, it also asks how it was paid, such as a check or cash.
 

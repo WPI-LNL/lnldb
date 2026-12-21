@@ -55,6 +55,10 @@ class Call:
     #: Whether a stagehand said they have to leave early, at ``end``.
     leaves_early: bool = False
 
+    @property
+    def event_id(self):  # what the projection_marks tags read
+        return self.event.pk
+
 
 def calls_of(user, since):
     """Where a person is expected, soonest first, on events that are going ahead and end after ``since``: their positions,

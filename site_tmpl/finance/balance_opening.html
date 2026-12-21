@@ -21,7 +21,7 @@
                         <div class="card-body">
                             {% with field=section.cash %}
                                 <div class="mb-3{% if field.errors %} lnl-has-error{% endif %}">
-                                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
                                     {{ field }}
                                     {% for error in field.errors %}<div class="form-text">{{ error }}</div>{% endfor %}
                                     <div class="form-text">{{ field.help_text }}</div>
@@ -34,7 +34,7 @@
                                 {% for fund, field in section.funds %}
                                     {% with field=field %}
                                         <div class="mb-3{% if field.errors %} lnl-has-error{% endif %}">
-                                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
                                             {{ field }}
                                             {% for error in field.errors %}<div class="form-text">{{ error }}</div>{% endfor %}
                                             {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}

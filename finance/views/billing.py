@@ -119,8 +119,9 @@ class BillingCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
         if self.event.closed:
             raise PermissionDenied
         orgs = self.event.org.all()
-        orgstrings = ",".join(["%s's billing account was last verified: %s" % (
-            o.name, o.verifications.latest().date if o.verifications.exists() else "Never") for o in orgs])
+        orgstrings = ", ".join(["%s's billing account was last verified: %s" % (
+            o.name, date_format(o.verifications.latest().date, 'M j, Y') if o.verifications.exists() else "Never")
+            for o in orgs])
         context['extra'] = orgstrings
         return context
 
@@ -238,7 +239,7 @@ class ReleaseISDMixin(object):
 class BillingDelete(ReleaseISDMixin, BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, DeleteView):
     model = Billing
     template_name = "finance/bill_confirm_delete.html"
-    msg = "Delete bill"
+    msg = "Delete this bill?"
     perms = 'events.bill_event'
 
     def dispatch(self, request, *args, **kwargs):
@@ -281,7 +282,7 @@ class MultiBillingDelete(ReleaseISDMixin, BillingPageMixin, SetFormMsgMixin, Has
                          DeleteView):
     model = MultiBilling
     template_name = "finance/bill_confirm_delete.html"
-    msg = "Delete multi-bill"
+    msg = "Delete this multi-bill?"
     perms = 'events.bill_event'
 
     @property

@@ -303,7 +303,7 @@ MultiBills                             Billing > `All multi-bills`
 =====================================  =================================================
 
 *Pending review* is one of the lists on the `Events` page. The `Mark Entered Into Workday` button the event lists had is
-gone: recording the ISD does the same, and keeps its number. The `Mark Paid` buttons on the event lists and the event's
+gone: recording the ISD does the same, and keeps its number. The `Mark paid` buttons on the event lists and the event's
 bills open the *Mark paid* form, instead of marking the bill paid today.
 
 .. seealso::

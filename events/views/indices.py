@@ -68,7 +68,7 @@ def survey_dashboard(request):
     asked = eligible.count()
     return render(request, 'survey_dashboard.html', {
         'num_eligible_events': asked, 'num_events': len(events),
-        'response_rate': len(events) / asked * 100 if asked else 0, 'survey_composites': scores,
+        'response_rate': len(events) / asked * 100 if asked else 0, 'survey_composites': scores, 'events': events,
         'areas': [{'label': label, 'chart': SurveyChart(area, events, answers),
                    'average': surveys.average([s[area] for _, s in scores if s[area] is not None])}
                   for area, label in SurveyQuestion.Area.choices]})

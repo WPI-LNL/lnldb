@@ -6,11 +6,12 @@ from django.conf import settings
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
+from django.utils.formats import date_format
 from io import StringIO
 
 from data.tests.util import ViewTestCase
 from events.tests.generators import UserFactory, OrgFactory, Event2019Factory, LeadFactory
-from events.models import Category, Service
+from events.models import Category, EventKind, Service
 from helpers.challenges import is_officer
 from . import forms, graph, ldap, models, lookups, onboarding, radios
 import csv, importlib, os, logging
@@ -662,7 +663,8 @@ class AccountsTestCase(ViewTestCase):
 
         # Set own password (non-superuser)
         self.user.password = None
-        self.assertOk(self.client.get(reverse("accounts:password", args=[1])))
+        page = self.client.get(reverse("accounts:password", args=[1]))
+        self.assertContains(page, '<a class="lnl-page-back" href="%s">' % reverse("accounts:detail", args=[1]))
 
         # Non-superuser should not be allowed to set password for someone else
         another_user = UserFactory.create(password="789")
@@ -703,6 +705,7 @@ class AccountsTestCase(ViewTestCase):
         self.assertRedirects(self.client.post(page, {'answer': 'agreed'}), reverse("accounts:radio-checkout"))
         self.user.refresh_from_db()
         self.assertTrue(self.user.repeater_ok)
+        self.assertContains(self.client.get(page), "You agreed on %s." % date_format(timezone.localdate()))
         self.assertRedirects(self.client.post(out), reverse("accounts:radio-checkout"))
         self.assertEqual(models.Radio.objects.get().holder, self.user)
         # Someone who hasn't agreed can't be handed one
@@ -1272,8 +1275,10 @@ class OfficerImgViewTestCase(ViewTestCase):
                              reverse("accounts:detail", args=[self.user.pk]))
 
         # Test removing the file
+        self.assertContains(self.client.get(reverse("accounts:photo")), 'data-confirm="Remove this photo?"')
         self.assertRedirects(self.client.post(reverse("accounts:photo"), remove),
                              reverse("accounts:detail", args=[self.user.pk]))
+        self.assertNotContains(self.client.get(reverse("accounts:photo")), 'value="Remove"')
 
         # Ensure file has been deleted from server
         self.assertFalse(os.path.exists(os.path.join(settings.MEDIA_ROOT, "officers", "testuser.png")))
@@ -1378,6 +1383,16 @@ class NamePageTests(ViewTestCase):
         self.client.force_login(member)
         self.assertContains(self.client.get(url), 'Quiet Show')
 
+    def test_a_profile_marks_films_and_events_called_off(self):
+        self.user.groups.add(Group.objects.get_or_create(name='Active')[0])
+        for name, details in (('Film Night', {'kind': EventKind.for_purpose(EventKind.Purpose.FILM)}),
+                              ('Lost Show', {'state': 'cancelled'})):
+            Event2019Factory.create(event_name=name, **details).positions.create(person=self.user, tier='chief')
+        page = self.client.get(reverse('accounts:detail', args=[self.user.pk]))
+        self.assertContains(page, '<li class="lnl-row-projection">', count=1)
+        self.assertContains(page, '&nbsp;Canceled', count=1)
+        self.assertNotContains(page, '<td>None</td>')  # no class year
+
     def test_a_clients_page_has_no_empty_stats_and_dashes_for_nothing(self):
         self.user.is_superuser = True
         self.user.save()
@@ -1385,6 +1400,7 @@ class NamePageTests(ViewTestCase):
         page = self.client.get(reverse('accounts:detail', args=[client.pk]))
         self.assertNotContains(page, '>Stats</h2>')
         self.assertNotContains(page, '<li class="text-body-secondary">None</li>')
+        self.assertNotContains(page, '>Organizations</h2>')
 
 
 class OnboardingTestCase(ViewTestCase):
@@ -1474,7 +1490,7 @@ class OnboardingTestCase(ViewTestCase):
 
         resp = self.client.post(reverse("accounts:onboarding-wizard"), step1)
         self.assertOk(resp)
-        self.assertContains(resp, "Contact Information")
+        self.assertContains(resp, "Contact information")
 
         # Then the repeater guidelines (R12), here agreed to
         self.assertContains(self.client.post(reverse("accounts:onboarding-wizard"), step2), "LNL Repeater Guidelines")
@@ -1493,7 +1509,7 @@ class OnboardingTestCase(ViewTestCase):
         self.user.save()
 
         resp = self.client.post(reverse("accounts:onboarding-wizard"), step1)
-        self.assertContains(resp, "Already Complete")
+        self.assertContains(resp, "Already complete")
 
         step2.update({'1-address': [''], '1-line_2': [''], '1-city': [''], '1-state': [''], '1-phone': ['5555555555']})
         # Someone who has agreed isn't asked again

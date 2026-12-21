@@ -374,7 +374,7 @@ class AwaitingSGATests(CacheResetMixin, TestCase):
     def test_the_picker_says_what_is_owed(self):
         spend(self.request, '100.00', datetime.date(2025, 9, 1))
         self.assertEqual(self.request.picker_label,
-                         'FY26 · F.26.86 Film Posters and Concessions — awaiting $100.00 from sga')
+                         'FY26 · F.26.86 Film Posters and Concessions — awaiting $100.00 from SGA')
 
 
 class ReceivableTests(CacheResetMixin, TestCase):

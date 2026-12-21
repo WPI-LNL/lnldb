@@ -13,35 +13,37 @@
     </div>
 </div>
 <div class="table-responsive">
-<table class="table table-sm table-hover align-middle lnl-table" id="projectionist-table">
+<table class="table table-sm table-hover align-middle lnl-table lnl-pin-first" id="projectionist-table">
     <thead><tr> 
         <th>Name</th>
         {% for level in levels %}
-        <th> {{ level }} </th>
+        <th class="text-center"> {{ level }} </th>
         {% endfor %}
     </tr></thead>
     <tbody>
     {% for user in current_users %}
         {% if user.expired %}
-            <tr class="table-danger" title="Expired">
+            <tr class="table-danger">
         {% elif user.expiring %}
-            <tr class="table-warning" title="Expiring soon">
+            <tr class="table-warning">
         {% else %}
             <tr>
         {% endif %}
                 
                 <td>
                     {% permission request.user has 'projection.edit_pits' %}
-                        <a href="{% url "projection:edit" user.id %}">{{ user }}</a>
-                        {% if user in licensed_users %}
-                        <span class="lnl-tag lnl-tag-info">Licensed</span>
-                        {% endif %}
+                        <a href="{% url "projection:edit" user.id %}">{{ user.user }}</a>
                     {% else %}
-                        <a href="{% url "accounts:detail" user.user.id %}">{{ user }} </a>
-                        {% if user in licensed_users %}
-                        <span class="lnl-tag lnl-tag-info">Licensed</span>
-                        {% endif %}
+                        <a href="{% url "accounts:detail" user.user.id %}">{{ user.user }}</a>
                     {% endpermission %}
+                    {% if user in licensed_users %}
+                        <span class="lnl-tag lnl-tag-info">Licensed</span>
+                    {% endif %}
+                    {% if user.expired %}
+                        <span class="lnl-tag lnl-tag-danger">Expired</span>
+                    {% elif user.expiring %}
+                        <span class="lnl-tag lnl-tag-warn">Expiring soon</span>
+                    {% endif %}
                 </td>
                 {% for level in levels %}
                     <td class="text-center">
@@ -58,13 +60,13 @@
 
 <section class="lnl-section">
 <h2 class="lnl-section-title">Alumni projectionists</h2>
-<ul>
+<ul class="lnl-tap-list">
 {% for user in alumni_users %}
     <li>
         {% permission request.user has 'projection.edit_pits' %}
-            <a href="{% url "projection:edit" user.id %}">{{ user }}</a>
+            <a href="{% url "projection:edit" user.id %}">{{ user.user }}</a>
         {% else %}
-            {{ user }}
+            {{ user.user }}
         {% endpermission %}
 
         {# A retired projectionist's license isn't a problem to fix: gray, not red. #}

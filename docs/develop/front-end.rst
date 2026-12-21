@@ -68,7 +68,7 @@ Our own styles and scripts
     Adjusts Bootstrap through its CSS variables rather than a Sass build. Its top holds the site's look: the color tokens (``--lnl-*``, once per mode, with Bootstrap's own variables pointed at them), the type
     scale (``--lnl-fs-label`` 11px, ``-caption`` 12, ``-body`` 13, ``-panel`` 14, ``-section`` 16, ``-title`` 20, ``-record`` 26 for an event's name),
     buttons sized by where they sit (30px, or 24px in a table row, a list row, a card heading or an alert, so
-    ``btn-sm`` and ``btn-lg`` change nothing), flat alerts, dense tables with column names in small capitals, and quiet
+    ``btn-sm`` and ``btn-lg`` change nothing; larger on a touch screen, see "On a touch screen"), flat alerts, dense tables with column names in small capitals, and quiet
     panels. Then LNL's navbar colors, the app shell, and small classes Bootstrap 5 no longer has:
     ``lnl-form-inline``, ``lnl-check``, ``lnl-tick-tiles`` (a crispy field's ``wrapper_class``: its tick boxes as tiles
     to tap on a phone), ``lnl-has-error``, ``lnl-accordion`` and ``lnl-icon-2x`` to ``lnl-icon-7x``.
@@ -404,7 +404,6 @@ so nothing scrolls sideways. Every cell then says what it is:
   ``data-col="title"`` is the same title line for any other list and leaves the desktop look alone.
 - ``data-col="note"`` is a line of prose under the title, with no label.
 - ``data-col="actions"`` holds the row's buttons, on a line of their own; they wrap onto as many lines as they need.
-  On a touch screen each is 2.75rem tall, big enough to tap.
   Add ``lnl-stack-side-actions`` to the table to keep them at the row's right instead, one above the other, for a short
   list worked from a phone (the lockbox's key rings).
 - ``data-col="tick"`` is a row's tick box, which sits at the card's top right beside the title. A table whose
@@ -413,10 +412,27 @@ so nothing scrolls sideways. Every cell then says what it is:
 - ``data-col="spacer"`` is a cell that only fills a column on a desktop, and is left out when stacked.
 - ``lnl-clamp-phone`` on a cell shows three lines of a long value (a multi-bill's events) when stacked.
 
-Stacked, amounts and buttons start at the left like every other value. The event lists, the Films page, My workorders,
-My organizations, Multi-bills, Billing and finance's Reports use it. A grid, like the projectionists by PIT, reads better
-scrolled. A table that scrolls keeps its first column (or the one after a column of tick boxes) at least 9rem wide on a
+Stacked, amounts and buttons start at the left like every other value. The event lists, the Films page, My events, My
+workorders, My organizations, Multi-bills, Billing and finance's Reports use it. A grid, like the projectionists by PIT,
+reads better scrolled. Give it ``lnl-pin-first``, so its names stay on screen while it scrolls. A table that scrolls keeps its first column (or the one after a column of tick boxes) at least 9rem wide on a
 phone, and the boxes of a formset laid out as a table 7.5rem, so nothing is squeezed to a word per line.
+
+On a touch screen
+-----------------
+
+The last part of ``lnl-theme.css``, "Touch screens", applies wherever the pointer is a finger (``pointer: coarse``: a
+phone or a tablet, whatever its width). A page needs to do nothing for it as long as it uses the shared pieces:
+
+- A button on its own is 44px tall, and one in a row, a card heading, an alert or a section head 38px.
+- Boxes to type in are 44px tall and their text 16px, because an iPhone zooms the page in on anything smaller.
+- Tick boxes, switches, tabs, menu lines and the calendar's chips grow the same way. The words of a tick box tick it.
+- A link keeps its look and answers further out. ``padding`` above and below an inline link moves nothing around it.
+- A plain list whose lines are only links (files, people) takes ``lnl-tap-list``, which spreads them out here and does
+  nothing for a mouse.
+
+A mouse keeps the dense sizes. To make a new control easy to tap, add it to the list for its kind there rather than
+making it larger on the page. A box with no label of its own on screen (a date and time pair, a table's column) still needs
+a name for a screen reader; ``lnl.js`` gives a date or time box its column's or field's name.
 
 The rest of the phone layout
 ----------------------------

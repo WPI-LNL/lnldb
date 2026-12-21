@@ -10,7 +10,7 @@
             {# The first section is the programs, which the page title already names #}
             {% if not forloop.first %}<h2 class="lnl-section-title">{{ title }} <span class="lnl-count">{{ items|length }}</span></h2>{% endif %}
             {% if items %}
-                <ul class="lnl-links">
+                <ul class="lnl-links{% if forloop.first %} border-top-0{% endif %}">
                     {% for item, events in items %}
                         <li><a href="{{ item.get_absolute_url }}">{{ item }}</a> <span class="text-body-secondary">{{ events|length }} event{{ events|length|pluralize }}</span></li>
                     {% endfor %}

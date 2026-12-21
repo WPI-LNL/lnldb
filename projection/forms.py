@@ -293,6 +293,8 @@ class DateEntryFormSetBase(forms.Form):
         super(DateEntryFormSetBase, self).__init__(*args, **kwargs)
 
         self.fields['date'].widget.attrs['readonly'] = True
+        for field in self.fields.values():
+            field.widget.attrs['aria-label'] = field.label  # its column's heading says it only to people who can see it
 
     date = forms.DateField(label="Saturday")
     # Wide enough to read a title on a phone, where the table scrolls sideways

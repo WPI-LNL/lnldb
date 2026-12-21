@@ -20,6 +20,7 @@ from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import generic
 from django_saml2_auth.views import signin as saml_login
@@ -141,7 +142,7 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
     def get_context_data(self, **kwargs):
         context = super(UserDetailView, self).get_context_data(**kwargs)
         context['u'] = u = self.object
-        hours = u.hours.filter(hours__isnull=False).select_related('event', 'service', 'category')
+        hours = u.hours.filter(hours__isnull=False).select_related('event', 'service__category', 'category')
         chiefed = chiefs_of(u).select_related('event').order_by('-event__datetime_start')
         chiefed_2012 = u.crewchiefx.all()
         # The totals count everything, but only someone's own page names the events hidden from whoever is looking
@@ -151,7 +152,8 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
             hours = visible_to(self.request.user, hours, path='event__')
             chiefed = visible_to(self.request.user, chiefed, path='event__')
             chiefed_2012 = visible_to(self.request.user, chiefed_2012)
-        context.update(hours=hours, ccs=chiefed, ccs_2012=chiefed_2012)
+        context.update(hours=hours, chiefed=[chief.event for chief in chiefed]
+                       + list(chiefed_2012.order_by('-datetime_start')))
         context['meetings'] = u.meeting_set.select_related('meeting_type').order_by('-datetime')
         context['trainings'] = u.trainings.select_related(
             'person', 'revoked_by', 'training__training_type', 'training__trainer').order_by(
@@ -472,10 +474,10 @@ def radio_decide(request, pk, decision):
         except ValueError as error:
             messages.error(request, str(error))
         return HttpResponseRedirect(back)
-    what = ("transfer of %s from %s to %s" % (radio, radio.owner, radio.transfer_to)) if radio.transfer_to_id \
+    what = ("the transfer of %s from %s to %s" % (radio, radio.owner, radio.transfer_to)) if radio.transfer_to_id \
         else "%s's %s" % (radio.owner, radio)
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "%s the %s" % ('Approve' if approve else 'Turn down', what), 'back_url': back,
+        'form': form, 'msg': "%s %s" % ('Approve' if approve else 'Turn down', what), 'back_url': back,
         'sub': "Serial %s.%s The owner is sent your note." % (
             radio.serial or 'not given', ' They need help programming it.' if radio.needs_help else '')})
 
@@ -494,7 +496,7 @@ def repeater_agreement(request):
         messages.success(request, "Thanks for agreeing to the repeater guidelines." if user.repeater_ok else "Saved.")
         return HttpResponseRedirect(reverse('accounts:radio-checkout') if user.repeater_ok and
                                     user.has_perm('accounts.use_radio') else reverse('home'))
-    sub = {user.AGREED: "You agreed on %s." % (user.repeater_agreed_on.strftime('%b %d %Y')
+    sub = {user.AGREED: "You agreed on %s." % (date_format(user.repeater_agreed_on)
                                                 if user.repeater_agreed_on else 'an earlier date'),
            user.ON_PAPER: "You agreed on paper."}.get(user.repeater_agreement, '')
     return render(request, 'form_crispy.html', {'form': form, 'msg': "LNL Repeater Guidelines", 'sub': sub})
@@ -745,6 +747,8 @@ class PasswordSetView(mixins.SetFormMsgMixin, generic.FormView):
 
     def get_context_data(self, **kwargs):
         context = super(PasswordSetView, self).get_context_data(**kwargs)
+        # The header links back to their profile, which says whose password it is.
+        context.update(back_url=self.get_success_url(), back_label=self.user)
         form = self.get_form()
         context['form'] = form
         form.helper = FormHelper(form)
@@ -805,7 +809,7 @@ def officer_photos(request, pk=None):
 
     context['officer'] = officer
     # The header links back to their profile, which says whose photo it is.
-    context.update(back_url=reverse("accounts:detail", args=[officer.pk]), back_label=officer.get_full_name())
+    context.update(back_url=reverse("accounts:detail", args=[officer.pk]), back_label=officer)
     img = ProfilePhoto.objects.filter(officer=officer).first()
     form = forms.OfficerPhotoForm(instance=img)
 

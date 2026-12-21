@@ -446,7 +446,7 @@
                                         Recording the ISD takes what this row shows. To charge
                                         anything else, Change opens the whole form.
                                     {% endcomment %}
-                                    <form method="post" action="{{ item.isd_url }}" class="lnl-form-inline d-inline">
+                                    <form method="post" action="{{ item.isd_url }}" class="lnl-form-inline d-inline-flex align-items-center gap-1">
                                         {% csrf_token %}
                                         <input type="hidden" name="next" value="{{ here }}">
                                         <input type="hidden" name="worktag" value="{{ item.worktag }}">
@@ -454,9 +454,9 @@
                                         <input type="hidden" name="amount" value="{{ item.amount }}">
                                         <input type="hidden" name="entered_on" value="{% now 'Y-m-d' %}">
                                         <input type="text" name="isd_number" class="form-control" placeholder="ISD number" aria-label="ISD number for {{ item.name }}" style="width:130px;" required>
-                                        <button type="submit" class="btn btn-primary">Record ISD</button>
+                                        <button type="submit" class="btn {% if item.covered %}btn-outline-secondary{% else %}btn-primary{% endif %}">Record ISD</button>
                                     </form>
-                                    <br>
+                                    <br class="d-none d-md-inline">
                                     <a href="{{ item.pdf_url }}" class="btn btn-link" target="_blank" rel="noopener"><span class="bi bi-file-earmark"></span> Bill PDF</a>
                                     <a href="{{ item.isd_url }}?next={{ here|urlencode }}" class="btn btn-link">Change</a>
                                 {% elif stage == 'waiting-on-approval' %}

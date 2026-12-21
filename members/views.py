@@ -60,6 +60,11 @@ def _session_url(training):
     return reverse('members:training:session', args=(training.pk,))
 
 
+def _back_label(back, trainee):
+    """What the way back is called: the session, or else the person, whose profile has the same buttons."""
+    return trainee.training if back == _session_url(trainee.training) else trainee.person
+
+
 @login_required
 @permission_required('members.add_training', raise_exception=True)
 def enter_training(request):
@@ -83,7 +88,8 @@ def enter_training(request):
     else:
         form = TrainingForm()
     return render(request, 'form_crispy.html', {'form': form, 'msg': "Record a training",
-                                                'back_url': reverse('members:training:sessions')})
+                                                'back_url': reverse('members:training:sessions'),
+                                                'back_label': "Training sessions"})
 
 
 @login_required
@@ -123,7 +129,7 @@ def session_edit(request, pk):
     else:
         form = TrainingEditForm(instance=training)
     return render(request, 'form_crispy.html', {'form': form, 'msg': 'Edit {}'.format(training),
-                                                'back_url': _session_url(training)})
+                                                'back_url': _session_url(training), 'back_label': training})
 
 
 @login_required
@@ -142,7 +148,7 @@ def session_add_people(request, pk):
     else:
         form = AddPeopleForm(training=training)
     return render(request, 'form_crispy.html', {'form': form, 'msg': 'Add people to {}'.format(training),
-                                                'back_url': _session_url(training)})
+                                                'back_url': _session_url(training), 'back_label': training})
 
 
 @login_required
@@ -177,6 +183,7 @@ def trainee_edit(request, pk):
     else:
         form = TraineeForm(**kwargs)
     return render(request, 'form_crispy.html', {'form': form, 'back_url': back,
+                                                'back_label': _back_label(back, trainee),
                                                 'msg': '{}: {}'.format(trainee.person, trainee.training)})
 
 
@@ -233,6 +240,7 @@ def revoke_training(request, pk):
     else:
         form = ReasonForm(**form_kwargs)
     return render(request, 'form_crispy.html', {'form': form, 'back_url': back,
+                                                'back_label': _back_label(back, trainee),
                                                 'msg': 'Revoke {}\'s {}'.format(trainee.person, trainee.training)})
 
 
@@ -265,6 +273,7 @@ def restore_training(request, pk):
     else:
         form = ReasonForm(**form_kwargs)
     return render(request, 'form_crispy.html', {'form': form, 'back_url': back,
+                                                'back_label': _back_label(back, trainee),
                                                 'msg': 'Restore {}\'s {}'.format(trainee.person, trainee.training)})
 
 

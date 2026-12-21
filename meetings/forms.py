@@ -14,7 +14,6 @@ from easymde.widgets import EasyMDEEditor
 
 from data.forms import FieldAccessForm, FieldAccessLevel
 from emails import letters
-from helpers.widgets import NativeDateTimeInput
 from events.models import Event2019, Location
 from meetings import notices
 from meetings.models import (CCNoticeSend, Meeting, MeetingAnnounce, MeetingType, MtgAttachment, TermMeeting,
@@ -221,14 +220,16 @@ class _SentNowOrLater(forms.ModelForm):
     """What both notices share: the events offered, and *Send now* or *Schedule* for a time (E15 in
     ``docs/plans/emails.md``). A new one's time is 32 hours before the meeting."""
     days_after = None
-    send_at = forms.DateTimeField(
-        required=False, label="Send at", widget=NativeDateTimeInput(),
+    send_at = forms.SplitDateTimeField(
+        required=False, label="Send at",
         help_text="For Schedule. General and Exec meetings need their notice at least 24 hours before.")
 
     def __init__(self, meeting, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.meeting = meeting
         self.fields['events'].queryset = notices.offered(meeting, self.days_after)
+        if not self.fields['events'].queryset.exists():
+            self.fields['events'].help_text = "None around this meeting."  # not a heading over nothing
         self.fields['send_at'].initial = self.instance.send_at or notices.default_send_at(meeting)
         if not self.instance.pk:
             self.fields['email_to'].initial = get_default_email()

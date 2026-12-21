@@ -67,6 +67,17 @@ class OrgViewTest(ViewTestCase):
         response = self.client.get(reverse("orgs:detail", args=[self.o1.pk]))
         self.assertContains(response, "Test Event")
 
+    def test_a_long_list_of_events_comes_in_pages(self):
+        for number in range(51):
+            Event2019Factory(event_name="Show %02d" % number).org.add(self.o1)
+        self.o1.associated_users.add(self.user)
+        url = reverse("orgs:detail", args=[self.o1.pk])
+        first, second = self.client.get(url), self.client.get(url + "?page=2")
+        shown = [{event.pk for event in response.context["events"]} for response in (first, second)]
+        self.assertEqual([len(pks) for pks in shown], [50, 1])
+        self.assertFalse(shown[0] & shown[1])
+        self.assertContains(first, "?page=2")
+
     def test_add_org(self):
         # Should not have permission by default
         self.assertOk(self.client.get(reverse("orgs:add")), 403)

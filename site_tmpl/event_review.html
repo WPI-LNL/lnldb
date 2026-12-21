@@ -63,9 +63,8 @@
                     <td><a href="{% url "accounts:detail" hour.user.id %}">{{ hour.user }}</a></td>
                     <td class="lnl-num">
                         {% if hour.hours is None %}
-                            Pending
-                            <span class="bi bi-question-circle"
-                                title="No hours yet. Reviewing removes this empty row; hours can still be added later."></span>
+                            {# A tooltip opens when it is tapped as well, which a plain title doesn't #}
+                            <span tabindex="0" data-bs-toggle="tooltip" title="No hours yet. Reviewing removes this empty row; hours can still be added later.">Pending <span class="bi bi-question-circle" aria-hidden="true"></span></span>
                         {% else %}
                             {{ hour.hours }}
                         {% endif %}

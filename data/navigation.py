@@ -202,7 +202,7 @@ AREAS = [
     ]),
     Area('events', 'Events', paths=('/db/events/', '/db/clients/', '/db/survey-dashboard/'), tabs=[
         Tab('Events', views=EVENT_VIEWS, carry=('from', 'to', 'projection'),
-            paths=('/db/events/view/', '/db/events/edit/')),
+            paths=('/db/events/',)),
         Tab('Calendar', 'events:calendar', 'events.view_events', paths=('/db/events/calendar/',), actions=[
             Link('Add notes', 'events:calendar-note-new', 'events.add_calendarnote', icon='plus-lg')]),
         Tab('Open positions', 'events:open-positions', 'events.view_events', paths=('/db/events/open-positions/',)),

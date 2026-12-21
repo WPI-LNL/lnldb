@@ -11,7 +11,7 @@ import re
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Min
+from django.db.models import Min, Prefetch
 from django.http.response import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls.base import reverse
@@ -21,7 +21,7 @@ from django.utils.http import urlencode
 from data.dates import midnight
 from events import cal, terms
 from events.lists import LISTS, RENAMED
-from events.models import BaseEvent, projection_filter, with_bills
+from events.models import BaseEvent, EventOccurrence, projection_filter, with_bills
 from events.states import LOCKED
 from events.visibility import public, visible_to
 
@@ -146,7 +146,8 @@ def public_facing(request):
     """The Public events that haven't ended yet. No login needed."""
     events = public(BaseEvent.objects.filter(datetime_end__gte=timezone.now()).exclude(state__in=LOCKED)) \
         .order_by('datetime_start').select_related('location__building') \
-        .prefetch_related('org', 'occurrences', 'positions__areas__category', 'positions__person',
+        .prefetch_related('org', Prefetch('occurrences', EventOccurrence.objects.filter(display_on_cal=True)),
+                          'positions__areas__category', 'positions__person',
                           'serviceinstance_set__service__category')
     return render(request, "events_public.html", {
         'h2': "Active events", 'events': events, 'bootcal_endpoint': reverse('cal:api-public'),

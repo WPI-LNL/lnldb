@@ -151,6 +151,8 @@ def approval(request, id):
                         return HttpResponseRedirect(reverse('events:add-to-clients', args=[event.pk]))
                 return _detail(event)
             context['cautions'] = cautions
+        # What to fix can be far down the page, which opens again at its top.
+        messages.warning(request, 'Not confirmed yet. Check the form and try again.')
     else:
         _warn_about_client(request, event)
         cautions = workflow.warnings_for(event, State.CONFIRMED)
@@ -234,6 +236,8 @@ def review(request, id):
             else:
                 messages.info(request, "Reviewed. It isn't billed, so it will close by itself once it's over.")
         return _detail(event, '#billing')
+    if form.errors:  # far down the page on a phone, which opens again at its top
+        messages.warning(request, 'Not reviewed yet. Check the form and try again.')
     return render(request, 'event_review.html', {
         'h2': "Bill cancellation costs" if cancelled else "Review event for billing", 'event': event,
         'formset': form, 'cautions': cautions, 'free': free and not event.group_id, 'cancelled': cancelled})
@@ -260,6 +264,7 @@ def cancel(request, id):
         return _detail(event)
     return render(request, 'event_step.html', {
         'title': "Cancel event", 'event': event, 'form': form, 'danger': True, 'button': "Cancel event",
+        'skip': "Keep the event",
         'sentence': "Canceling calls the event off. It stays on members' pages, marked canceled."})
 
 

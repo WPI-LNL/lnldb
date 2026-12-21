@@ -28,6 +28,7 @@ class QuickLinkForm(forms.ModelForm):
     class Meta:
         model = QuickLink
         fields = '__all__'
+        labels = {'colour': 'Color'}  # the stored name keeps its spelling
         widgets = {'colour': forms.TextInput(attrs={'type': 'color'})}
 
 

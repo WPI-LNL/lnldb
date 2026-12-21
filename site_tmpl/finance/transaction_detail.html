@@ -153,7 +153,7 @@
                             </thead>
                             <tbody>
                                 {% for entry in slices %}
-                                    <tr>
+                                    <tr class="{% if entry.is_projection %}lnl-row-projection{% endif %}">
                                         <td><a href="{% url 'finance:entry-detail' entry.pk %}">
                                             {{ entry.description|default:"(untitled)" }}</a></td>
                                         <td class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
@@ -252,7 +252,7 @@
                         between them.
                     {% endcomment %}
                     <div class="lnl-table-wrap">
-                        <table class="table table-hover lnl-table" id="fin-split-table">
+                        <table class="table lnl-table lnl-lines" id="fin-split-table">
                             <thead>
                                 <tr>
                                     <th style="width:120px;">Amount</th>

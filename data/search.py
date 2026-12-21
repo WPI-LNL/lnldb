@@ -316,6 +316,12 @@ class Kind(object):
     key = ''
     title = ''
     noun = ''        # "event", for "3 events"
+
+    @property
+    def title_inside(self):
+        """ The title inside a sentence: "events", but "CC reports" keeps its capitals. """
+        return self.title if self.title[:2].isupper() else self.title.lower()
+
     #: Show an excerpt for every hit, not only those found in their long text.
     always_excerpt = False
 

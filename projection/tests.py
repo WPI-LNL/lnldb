@@ -91,8 +91,14 @@ class ProjViewTest(ViewTestCase):
         proj = models.Projectionist.objects.create(user=self.user)
         proj.save()
 
-        # with people
-        self.assertOk(self.client.get(reverse("projection:grid")))
+        # with people. An expired license is in words, not only the row's color
+        self.assertNotContains(self.client.get(reverse("projection:grid")), 'Expired')
+        level = models.PITLevel.objects.create(name_long="PIT 1", name_short="P1")
+        models.PitInstance.objects.create(projectionist=proj, pit_level=level, created_on=timezone.now())
+        proj.license_expiry = timezone.now().date()
+        proj.save()
+        for name in ('grid', 'list'):
+            self.assertContains(self.client.get(reverse("projection:" + name)), '<span class="lnl-tag lnl-tag-danger">Expired</span>')
 
     def test_pdf(self):
         # make sure normies can't see this
@@ -577,7 +583,8 @@ class ProjViewTest(ViewTestCase):
         permission = Permission.objects.get(codename='view_pits')
         self.user.user_permissions.add(permission)
 
-        self.assertOk(self.client.get(reverse("projection:edit-request", args=[request.id])), 200)
+        page = self.client.get(reverse("projection:edit-request", args=[request.id]))
+        self.assertContains(page, '<a class="lnl-page-back" href="%s">' % reverse("projection:grid"))
         self.assertOk(self.client.get(reverse("projection:cancel-request", args=[request.id])), 200)
 
         # On valid post, without edit permissions, should redirect to projection:grid
@@ -664,7 +671,10 @@ class ProjViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="view_pits")
         self.user.user_permissions.add(permission)
 
-        self.assertOk(self.client.get(reverse("projection:cancel-request", args=[1])))
+        # Says whose request it is, and Keep it leads somewhere even when the page was opened from an email
+        page = self.client.get(reverse("projection:cancel-request", args=[1]))
+        self.assertContains(page, str(self.user))
+        self.assertContains(page, '<a class="btn btn-outline-secondary" href="%s">Keep it</a>' % reverse("projection:grid"))
 
         self.assertRedirects(self.client.post(reverse("projection:cancel-request", args=[1])),
                              reverse("projection:grid"))
@@ -763,6 +773,8 @@ class FilmsTests(ViewTestCase):
         self.assertEqual(self.names(), ['On Now', 'Film With Sound', 'Later Film'])
         self.assertEqual(self.names('?when=past'), ['Last Week', 'Old Film'])
         self.assertContains(self.client.get(self.url + '?when=past'), str(self.user))
+        self.event('Called Off', 4, cancelled=True)
+        self.assertContains(self.client.get(self.url), 'lnl-status-off')
 
     def test_leaves_out_what_the_event_list_leaves_out(self):
         self.event('Hidden Film', 1, self.film, sensitive=True)

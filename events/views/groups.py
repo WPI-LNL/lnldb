@@ -104,7 +104,9 @@ def edit_group(request, id=None):
         messages.error(request, "This group has its bill, so it can't be changed.")
         return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
     old_location = item.location_id if item else None
-    form = EventGroupForm(request.POST or None, instance=item, initial={'program': request.GET.get('program')})
+    # Only a new group starts in the program asked for: one being changed keeps its own
+    form = EventGroupForm(request.POST or None, instance=item,
+                          initial=None if item else {'program': request.GET.get('program')})
     if request.method == 'POST' and form.is_valid():
         item = form.save()
         if id:

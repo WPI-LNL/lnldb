@@ -218,7 +218,7 @@ class SavedValuesStayOnOfferTests(Entry, FinanceViewTestCase):
                          .fields['lnl_spend_category'].queryset)
 
 
-class BlankSplitRowsTests(Entry, FinanceViewTestCase):
+class BlankSplitRowsTests(FinanceViewTestCase):
     """
     Found while testing #3. Blank rows are drawn with the fund and category
     filled in, and a posted form isn't, so an unused row refused the save.
@@ -227,25 +227,24 @@ class BlankSplitRowsTests(Entry, FinanceViewTestCase):
     def setUp(self):
         super(BlankSplitRowsTests, self).setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
-        self.saved = self.entry()
-        self.url = reverse('finance:txn-detail', args=[self.saved.parent_transaction.pk])
+        self.txn = self.make_txn(op='OT-1', amount='-100.00', memo='Test line')
+        self.url = reverse('finance:txn-detail', args=[self.txn.pk])
+        self.formset = self.client.get(self.url).context['formset']
+        self.data = dict(formset_data(self.formset), **{
+            'slices-0-amount': '100.00', 'slices-0-fund_source': fund('legacy').pk,
+            'slices-0-lnl_spend_category': category('consumables').pk})
 
     def test_a_row_left_blank_does_not_stop_the_save(self):
-        form = self.client.get(self.url).context['formset'].forms[1]
-        self.assertTrue(form['fund_source'].value(), "This needs a blank row drawn with its fund filled in.")
-        self.resave_split(self.saved.parent_transaction)
-        self.saved.refresh_from_db()
-        self.assertEqual(self.saved.description, 'Saved from the split')
-        self.assertEqual(self.saved.parent_transaction.slices.count(), 1)
+        self.assertTrue(self.formset.forms[1]['fund_source'].value(),
+                        "This needs a blank row drawn with its fund filled in.")
+        self.client.post(self.url, self.data, follow=True)
+        self.assertEqual([entry.amount for entry in self.txn.slices.all()], [Decimal('-100.00')])
 
     def test_a_row_with_an_amount_still_has_to_be_right(self):
-        formset = self.client.get(self.url).context['formset']
-        data = formset_data(formset)
-        data['slices-1-amount'] = '50.00'
-        response = self.client.post(self.url, data, follow=True)
+        response = self.client.post(self.url, dict(self.data, **{'slices-1-amount': '50.00'}), follow=True)
         self.assertTrue(response.context['formset'].total_error_count() or
                         response.context['formset'].non_form_errors())
-        self.assertEqual(self.saved.parent_transaction.slices.count(), 1)
+        self.assertEqual(self.txn.slices.count(), 0)
 
 
 class ClosedRequestTests(Entry, FinanceViewTestCase):

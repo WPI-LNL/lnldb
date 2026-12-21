@@ -1072,12 +1072,12 @@ class FundingRequestViewTests(FinanceViewTestCase):
     def test_edit_form_offers_the_same_remove_control_on_every_row(self):
         response = self.client.get(reverse('finance:fr-edit', args=[self.fr.pk]))
         content = response.content.decode()
-        # One X per row: the saved line plus the three blank ones, and the
-        # empty row the Add buttons clone.
-        self.assertEqual(content.count('lnl-row-drop'), 5)
+        # One X per row: the saved line, and the empty row the Add buttons
+        # clone. There are no blank ones under what is saved.
+        self.assertEqual(content.count('lnl-row-drop'), 2)
         # ...and every row carries the DELETE flag the X drives, hidden, with
         # the saved one marked so that its X stages the removal.
-        self.assertEqual(content.count('lnl-row-flag'), 5)
+        self.assertEqual(content.count('lnl-row-flag'), 2)
         self.assertIn('line_items-0-DELETE', content)
         self.assertEqual(content.count('data-saved'), 1)
 

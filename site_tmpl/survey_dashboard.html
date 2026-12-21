@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load gpa_scale_emoji %}
+{% load gpa_scale_emoji projection_marks %}
 
 {% block title %}Surveys | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Surveys{% endblock %}
@@ -35,9 +35,10 @@
                         </tr>
                     </thead>
                     <tbody>
+                        {% projection_rows events as films %}
                         {% for event, composites in survey_composites %}
-                            <tr>
-                                <td data-col="title"><a href="{% url 'events:detail' event.id %}#survey">{{ event.event_name }}</a></td>
+                            <tr class="{{ event|projection_class:films }}">
+                                <td data-col="title"><a href="{% url 'events:detail' event.id %}#survey">{{ event.event_name }}</a>{{ event|projection_word:films }}</td>
                                 <td class="text-nowrap" data-label="Start">{{ event.datetime_start|date:"M j, Y" }}</td>
                                 <td class="lnl-num" data-label="VP">{{ composites.vp|gpa_scale_clean }}</td>
                                 <td class="lnl-num" data-label="Crew">{{ composites.crew|gpa_scale_clean }}</td>

@@ -298,6 +298,13 @@ class CalendarTests(ViewTestCase):
         self.assertEqual([stage for stage, _ in public.context['calendar_key']], list(cal.PUBLIC_STAGES))
         self.assertNotContains(public, 'Waiting for billing review')
 
+    def test_the_public_list_shows_a_dash_when_every_part_is_kept_off_it(self):
+        self.assertContains(self.client.get(reverse('cal:list')), 'Setup')
+        self.public.occurrences.get(name='Setup').delete()
+        page = self.client.get(reverse('cal:list')).content.decode()
+        self.assertNotIn('Secret meeting', page)
+        self.assertRegex(page, r'data-label="Schedule">\s*<span class="lnl-na"')
+
     def test_the_public_calendar_sends_names_as_plain_text(self):
         self.public.event_name = 'Rock & Roll'
         self.public.save()

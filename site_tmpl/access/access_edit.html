@@ -4,7 +4,7 @@
     Changing someone's access (access.views.access_edit): its reasons, end date and note, with its status under the
     title. In the header, Remove access while it can be taken away, or Keep it while a removal waits to be sent.
 {% endcomment %}
-{% block page_sub %}{% include 'access/_access_status.html' %}{% if access.status == 'to-remove' %} This removal goes on the next request to WPI.{% elif access.new_date_waiting %} WPI's system has it until {% if access.wpi_ends %}{{ access.wpi_ends|when }}{% else %}it never ends{% endif %}; the new end date is {% if access.status == 'requested' %}waiting for WPI's answer{% else %}waiting to be sent{% endif %}.{% endif %}{% endblock %}
+{% block page_sub %}{% include 'access/_access_status.html' %}{% if access.status == 'to-remove' %} This removal goes on the next request to WPI.{% elif access.new_date_waiting %} WPI's system has it {% if access.wpi_ends %}until {{ access.wpi_ends|when }}{% else %}for good{% endif %}; the new end date is {% if access.status == 'requested' %}waiting for WPI's answer{% else %}waiting to be sent{% endif %}.{% endif %}{% endblock %}
 {% block page_actions %}
     {% if may_remove %}
         <a class="btn btn-link text-danger" href="{% url 'access:remove' access.pk %}">Remove access</a>

@@ -187,7 +187,10 @@ document.addEventListener('DOMContentLoaded', function () {
         var use = row || d;
         if (!use.start) { return; }
         if (start && !touched.start) { put(start, use.start); }
-        if (place && !touched.location && use.location) { place.value = use.location; }
+        if (place && !touched.location && use.location) {
+            place.value = use.location;
+            if (place.selectedIndex < 0) { place.value = ''; }  // a room no longer offered would leave the box blank
+        }
         if (!touched.end) { length = use.minutes; }
         if (start && end && start.value) { put(end, clock(minutes(start.value) + length)); }
         if (row && until && !touched.until) { put(until, row.last); }

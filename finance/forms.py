@@ -24,10 +24,12 @@ from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db.models import F, Q, Value
 from django.forms.models import BaseInlineFormSet, ModelChoiceIterator, inlineformset_factory
+from django.forms.utils import pretty_name
 from django.utils import timezone
 from django.utils.formats import date_format
 from mptt.forms import TreeNodeChoiceField
 
+from data.forms import LinesInlineFormSet
 from finance.checks import check_form, note_override
 from finance.importers import CSV_EXTENSIONS, XLSX_EXTENSIONS
 from finance.models import (ZERO, BalanceCheckpoint, BudgetCategory, DrawsOn, Encumbrance,
@@ -512,6 +514,17 @@ class WorkdayCSVUploadForm(forms.Form):
 # ---------------------------------------------------------------------------
 # Allocation slices
 # ---------------------------------------------------------------------------
+
+def name_boxes(form):
+    """
+    Name each box for a screen reader by its field, on a form drawn without labels: a table's row, or a bulk bar.
+
+    The cross-year tick box is left out, because its words are always beside it.
+    """
+    for name, field in form.fields.items():
+        if name != 'allow_cross_year_fr' and not field.widget.is_hidden:
+            field.widget.attrs['aria-label'] = field.label or pretty_name(name)
+
 
 class BaseAllocationForm(forms.ModelForm):
     """
@@ -1516,6 +1529,7 @@ class EncumbranceLineForm(BaseAllocationForm):
         amount = self.fields['amount'].widget
         amount.attrs['step'] = '0.01'
         amount.attrs['class'] = (amount.attrs.get('class', '') + ' fin-line-amount').strip()
+        name_boxes(self)
 
     def _entry_fiscal_year(self):
         """ The encumbrance's year: a new line has no date of its own yet. """
@@ -1767,6 +1781,7 @@ class SplitLineForm(BaseAllocationForm):
         if note is not None:
             note.widget.attrs['rows'] = 1
             note.widget.attrs.setdefault('placeholder', 'Why, if it needs saying')
+        name_boxes(self)
 
 
 class BaseSplitFormSet(BaseInlineFormSet):
@@ -1784,6 +1799,9 @@ class BaseSplitFormSet(BaseInlineFormSet):
         self.parent_transaction = kwargs.pop('parent_transaction', None)
         self.can_settle = kwargs.pop('can_settle', True)
         super(BaseSplitFormSet, self).__init__(*args, **kwargs)
+        # Two blank rows to split into; a line already split opens with its entries alone.
+        if not self.is_bound and self.initial_form_count():
+            self.extra = 0
 
     def get_form_kwargs(self, index):
         """ Pass the parent line down to each slice form. """
@@ -1990,6 +2008,10 @@ class BulkActionForm(BulkSelectionForm):
     status = forms.ChoiceField(choices=[('', '---')] + list(TransactionStatus.choices),
                                required=False)
 
+    def build_fields(self):
+        """ Name the pickers, which have no labels on the bar. """
+        name_boxes(self)
+
     def clean(self):
         """
         Require a value for whichever action was chosen.
@@ -2134,6 +2156,7 @@ class BulkEncumbranceForm(BulkSelectionForm):
                     amount__lt=0)
             .select_related('encumbrance')
             .order_by('-effective_date', 'encumbrance', 'pk'))
+        name_boxes(self)
 
 
 # ---------------------------------------------------------------------------
@@ -2251,6 +2274,10 @@ class FRLineItemForm(forms.ModelForm):
     lines have none of the three, so they are cleared for one.
     """
     BUDGET_ONLY = ('category_key', 'number', 'is_projection')
+    #: The table's headings (partials/_fr_line_row.html).
+    COLUMNS = {'number': "Request ID", 'name': "Name", 'description': "Description",
+               'amount_requested': "Requested", 'amount_awarded': "Approved", 'is_projection': "Projection",
+               'lnl_spend_category': "Spend category", 'sort_order': "Order"}
 
     category_key = forms.CharField(required=False, widget=forms.HiddenInput)
 
@@ -2281,9 +2308,11 @@ class FRLineItemForm(forms.ModelForm):
         # mandatory, which meant no line could be saved without hand-typing a
         # number. The formset fills it in from row position instead.
         self.fields['sort_order'].required = False
-        self.fields['sort_order'].label = "Order"
         self.fields['sort_order'].help_text = ""
-        self.fields['lnl_spend_category'].label = "Spend category"
+        # Each box is called what its column is, for a screen reader and in an error.
+        for name, column in self.COLUMNS.items():
+            self.fields[name].label = column
+        name_boxes(self)
         if self.instance.pk is not None:
             self.initial.setdefault('category_key', str(self.instance.category_id or ''))
 
@@ -2349,7 +2378,7 @@ class FRLineItemForm(forms.ModelForm):
         return cleaned
 
 
-class BaseFRLineItemFormSet(BaseInlineFormSet):
+class BaseFRLineItemFormSet(LinesInlineFormSet):
     """
     A request's or a budget's lines. Numbers them by where they sit in the
     table, unless told otherwise, and nests a budget's lines under their
@@ -2434,12 +2463,11 @@ class BaseFRLineItemFormSet(BaseInlineFormSet):
             form.instance.category = categories.get(key) if self.is_budget else None
 
 
-# `extra` only sets how many blank rows are rendered up front. The form's
-# "Add" buttons raise TOTAL_FORMS at runtime, so a request can carry as many
-# lines as it needs.
+# Opens with its saved lines, or one blank line when there are none
+# (data.forms.LinesInlineFormSet). The form's "Add" buttons raise TOTAL_FORMS
+# at runtime, so a request can carry as many lines as it needs.
 FRLineItemFormSet = inlineformset_factory(
-    FundingRequest, FRLineItem, form=FRLineItemForm, formset=BaseFRLineItemFormSet,
-    extra=3, can_delete=True)
+    FundingRequest, FRLineItem, form=FRLineItemForm, formset=BaseFRLineItemFormSet, can_delete=True)
 
 
 class BudgetCategoryForm(forms.ModelForm):
@@ -2466,6 +2494,8 @@ class BudgetCategoryForm(forms.ModelForm):
         self.fields['sort_order'].required = False
         # Checked in clean_name, to say what to do about it.
         self.fields['name'].required = False
+        self.fields['name'].label = "Category name"
+        name_boxes(self)
         if self.instance.pk is not None:
             self.initial.setdefault('key', str(self.instance.pk))
 

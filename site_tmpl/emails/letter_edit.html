@@ -3,7 +3,7 @@
     A letter's words (emails.views.letter_edit): the form, the email as it would go with invented names (refreshed as
     you type by js/letter-editor.js), the placeholders it offers and its history.
 {% endcomment %}
-{% load crispy_forms_tags static %}
+{% load crispy_forms_tags lnldb_tags static %}
 {% block title %}Edit: {{ kind.label }} | Emails | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'emails:preview' kind.key %}">&larr; {{ kind.label }}</a>{% endblock %}
 {% block page_title %}Edit: {{ kind.label }}{% endblock %}
@@ -11,14 +11,15 @@
 {% block page %}
 <div class="row g-4">
     <div class="col-lg-6">
-        <form method="post" id="letter-form" data-draft="{% url 'emails:letter-draft' kind.key %}">{% csrf_token %}
-            {{ form.non_field_errors }}
+        <form method="post" id="letter-form" data-draft="{% url 'emails:letter-draft' kind.key %}"{% if form.is_bound %} data-typed{% endif %}>{% csrf_token %}
+            {{ form|as_crispy_errors }}
             {% if form.subject %}{{ form.subject|as_crispy_field }}{% endif %}
             {{ form.body|as_crispy_field }}
             {% if show_anyway %}{{ form.anyway|as_crispy_field }}{% endif %}
             <div class="d-flex gap-2">
                 <button class="btn btn-primary" type="submit" name="save">Save</button>
                 <button class="btn btn-outline-secondary" type="submit" name="test">Send me a test</button>
+                <a class="btn btn-outline-secondary" href="{% url 'emails:preview' kind.key %}">Cancel</a>
             </div>
         </form>
         {% if placeholders %}
@@ -43,9 +44,9 @@
         {% for version, words in history %}
             <tr>
                 <td data-label="Saved">{{ version.revision.date_created }}</td>
-                <td data-label="By">{{ version.revision.user|default:"" }}</td>
-                <td data-label="Subject">{% if words %}{{ words.subject }}{% else %}<span class="text-body-secondary">Can't be read</span>{% endif %}</td>
-                <td>{% if words and not forloop.first %}<form method="post">{% csrf_token %}<button class="btn btn-link" type="submit" name="put_back" value="{{ version.pk }}" data-confirm="Put this wording back? The one now is kept in the history.">Put this one back</button></form>{% elif forloop.first %}<span class="lnl-tag lnl-tag-ok">Now</span>{% endif %}</td>
+                <td data-label="By">{{ version.revision.user|or_dash }}</td>
+                <td data-label="Subject">{% if words %}{{ words.subject|or_dash }}{% else %}<span class="text-body-secondary">Can't be read</span>{% endif %}</td>
+                <td data-col="actions">{% if words and not forloop.first %}<form method="post">{% csrf_token %}<button class="btn btn-link" type="submit" name="put_back" value="{{ version.pk }}" data-confirm="Put this wording back? The one now is kept in the history.">Put this one back</button></form>{% elif forloop.first %}<span class="lnl-tag lnl-tag-ok">Now</span>{% endif %}</td>
             </tr>
         {% endfor %}
         </tbody>

@@ -76,6 +76,7 @@ class SurveyCustomRadioSelect(forms.widgets.ChoiceWidget):
     input_type = 'radio'
     template_name = 'survey_custom_radio_select.html'
     option_template_name = 'survey_custom_radio_select.html'
+    use_fieldset = True  # so a screen reader says the question with each of its choices
 
 
 class CrewAssign(forms.ModelForm):
@@ -276,7 +277,7 @@ class EventApprovalForm(Times, forms.ModelForm):
                 "Event",
                 'description',
                 'internal_notes',
-                markdown_at_msgs,
+                Div(markdown_at_msgs, css_class='mb-3'),
                 'time_unknown',
                 'datetime_start',
                 'datetime_end',

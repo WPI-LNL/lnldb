@@ -19,7 +19,7 @@
     {{ event.datetime_nice }}
     · {{ event.location }}
     {% if event.group %}· <a href="{{ event.group.get_absolute_url }}">{{ event.group }}</a>{% elif event.program %}· <a href="{{ event.program.get_absolute_url }}">{{ event.program }}</a>{% endif %}
-    · {% for org in event.org.all %}<a href="{% url "orgs:detail" org.id %}"{% if org.delinquent %} class="text-danger-emphasis" title="Delinquent client"{% endif %}>{{ org.retname }}{% if org.delinquent %} <span class="bi bi-exclamation-circle" aria-label="(delinquent client)"></span>{% endif %}</a>{% if not forloop.last %}, {% endif %}{% empty %}No client listed{% endfor %}
+    · {% for org in event.org.all %}<a href="{% url "orgs:detail" org.id %}">{{ org.retname }}</a>{% if org.delinquent %} <span class="lnl-tag lnl-tag-danger">Delinquent</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}No client listed{% endfor %}
     {% if perms.projection.view_filmshowing and event.night %}<div>Night of <a href="{{ event.night.film_showing.get_absolute_url }}">{{ event.night.film_showing }}</a>{% if perms.projection.change_filmshowing %} · <a href="{% url 'projection:event-film-showing' event.pk %}">Change</a>{% endif %}</div>{% elif perms.projection.change_filmshowing %}<div><a href="{% url 'projection:event-film-showing' event.pk %}">Attach to a film showing</a>{% if perms.projection.add_filmshowing and event.has_projection %} · <a href="{% url 'projection:film-showing-new' %}?from={{ event.pk }}">Make a film showing from this event</a>{% endif %}</div>{% elif perms.projection.add_filmshowing and event.has_projection %}<div><a href="{% url 'projection:film-showing-new' %}?from={{ event.pk }}">Make a film showing from this event</a></div>{% endif %}
     {% if replaces %}<div>Rescheduled from <a href="{% url 'events:detail' replaces.pk %}">{{ replaces }}</a>, {{ replaces.datetime_nice }}</div>{% endif %}
     {% for copy in replaced_by %}<div>Rescheduled to <a href="{% url 'events:detail' copy.pk %}">{{ copy }}</a>, {{ copy.datetime_nice }}</div>{% endfor %}
@@ -37,7 +37,7 @@
             events only. An event on a multi-bill is billed there.
         {% endcomment %}
         {% permission request.user has 'events.bill_event' %}
-            <a class="btn btn-primary" href="{% url "finance:bill-new" event.id %}">Create bill</a>
+            <a class="btn {% if event.billings.exists %}btn-outline-secondary{% else %}btn-primary{% endif %}" href="{% url "finance:bill-new" event.id %}">Create bill</a>
         {% endpermission %}
     {% endif %}
     {% if not event.closed %}
@@ -483,17 +483,17 @@
                         </div>
                         <ul class="list-unstyled">
                             {% for signup, came in stagehand_rows %}
-                                <li>{{ signup.person }} <span class="text-body-secondary">{% for part in signup.occurrences.all %}{{ part.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if signup.hours_text %}{% if signup.occurrences.all %} · {% endif %}{{ signup.hours_text }}{% endif %}{% if signup.note %} · {{ signup.note }}{% endif %}</span> {% include 'partials/_crew_came.html' with came=came checkin_open=checkin_open only %}</li>
+                                <li class="mb-1">{{ signup.person }} <span class="text-body-secondary">{% for part in signup.occurrences.all %}{{ part.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if signup.hours_text %}{% if signup.occurrences.all %} · {% endif %}{{ signup.hours_text }}{% endif %}{% if signup.note %} · {{ signup.note }}{% endif %}</span> {% if came and came.state != 'waiting' or checkin_open %}{% include 'partials/_crew_came.html' with came=came checkin_open=checkin_open only %}{% endif %}</li>
                             {% empty %}<li class="text-body-secondary">Nobody has signed up yet. Anyone can also just turn up.</li>{% endfor %}
                         </ul>
                     {% endif %}
                     {% if walk_ups %}
                         <div class="lnl-section-head"><h2 class="lnl-section-title">Walked up <span class="lnl-count">{{ walk_ups|length }}</span></h2></div>
                         <ul class="list-unstyled">
-                            {% for came in walk_ups %}<li>{{ came.person }} {% include 'partials/_crew_came.html' with came=came checkin_open=checkin_open only %}</li>{% endfor %}
+                            {% for came in walk_ups %}<li class="mb-1">{{ came.person }} {% include 'partials/_crew_came.html' with came=came checkin_open=checkin_open only %}</li>{% endfor %}
                         </ul>
                     {% endif %}
-                    {% if can_note %}<p><a href="{% if my_note %}{% url 'events:note-edit' event.id my_note.pk %}{% else %}{% url 'events:note' event.id %}{% endif %}">{% if my_note %}Your note for next time{% else %}Leave a note for next time{% endif %}</a></p>{% endif %}
+                    {% if can_note %}<p><a class="lnl-section-more" href="{% if my_note %}{% url 'events:note-edit' event.id my_note.pk %}{% else %}{% url 'events:note' event.id %}{% endif %}">{% if my_note %}Your note for next time{% else %}Leave a note for next time{% endif %}</a></p>{% endif %}
                     {% permission request.user has 'events.edit_event_hours' of event %}
                         {% if forgotten %}
                             <div class="lnl-section-head"><h2 class="lnl-section-title">Never checked out <span class="lnl-count">{{ forgotten|length }}</span></h2></div>
@@ -603,9 +603,8 @@
                     {% if event.late %}
                         <div class="alert alert-warning" role="alert">
                             <span class="bi bi-exclamation-circle" aria-hidden="true"></span>
-                            <b>Late Booked Event:</b>
-                            This event was booked {{ event.submitted_on|timesince:event.datetime_start }}
-                            before it began.
+                            <b>Late booked event:</b>
+                            This event was booked {% if event.submitted_on < event.datetime_start %}{{ event.submitted_on|timesince:event.datetime_start }} before its start{% else %}after it started{% endif %}.
                         </div>
                     {% endif %}
                     {% if not event.approved %}
@@ -617,10 +616,11 @@
                     {% include "price_breakdown.html" with event=event only %}
 
                     {% if loose_lines %}<div class="alert alert-info" role="status">Added or changed since the prices were fixed {{ event.prices_frozen_on|when }}, so at today's price: {{ loose_lines|join:", " }}.</div>{% endif %}
+                    <div class="d-flex flex-wrap gap-1">
                     {% if event.reviewed %}
                         <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download invoice</a>
                     {% elif sends_documents %}
-                        <form method="post" class="d-inline-flex flex-wrap gap-1">
+                        <form method="post" class="d-flex flex-wrap gap-1">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-primary" formaction="{% url 'events:make-document' 'quote' event.id %}">Make a quote</button>
                             <button type="submit" class="btn btn-outline-secondary" formaction="{% url 'events:make-document' 'estimate' event.id %}">Make an estimate</button>
@@ -632,6 +632,7 @@
                     {% if event.prices_frozen_on and not event.closed %}{% permission request.user has 'events.adjust_event_charges' of event %}
                         <a class="btn btn-outline-secondary" href="{% url 'events:reprice' event.id %}">Reprice</a>
                     {% endpermission %}{% endif %}
+                    </div>
                     {% if documents %}
                         <div class="lnl-section-head" id="documents"><h2 class="lnl-section-title">Quotes and estimates</h2></div>
                     {% include 'partials/_documents.html' with about=event sends=sends_documents %}
@@ -652,8 +653,8 @@
 
                     {% if event.billings.exists or event.multibillings.exists %}
                         <div class="lnl-section-head"><h2 class="lnl-section-title">Bills</h2></div>
-                        <div class="table-responsive">
-                        <table class="table">
+                        <div class="lnl-table-wrap">
+                        <table class="table lnl-stack-table">
                             <thead>
                             <tr>
                                 <th>Date billed</th>
@@ -661,17 +662,17 @@
                                 <th>Amount</th>
                                 {% permission request.user has 'events.bill_event' of event %}
                                     <th>Email sent</th>
-                                    <th>&nbsp;</th>
+                                    <th><span class="visually-hidden">Actions</span></th>
                                 {% endpermission %}
                             </tr>
                             </thead>
                             {% for billing in event.billings.all %}
                                 <tr>
-                                    <td class="text-nowrap">{{ billing.date_billed }}</td>
-                                    <td class="text-nowrap">{{ billing.date_paid|or_dash }}</td>
-                                    <td>{{ billing.amount|money }}</td>
+                                    <td class="text-nowrap" data-label="Date billed">{{ billing.date_billed }}</td>
+                                    <td class="text-nowrap" data-label="Date paid">{{ billing.date_paid|or_dash }}</td>
+                                    <td data-label="Amount">{{ billing.amount|money }}</td>
                                     {% permission request.user has 'events.bill_event' of event %}
-                                        <td>
+                                        <td data-label="Email sent">
                                             {% for email in billing.billingemail_set.all %}
                                                 {% if email.sent_at %}
                                                     {{ email.sent_at }}<br>
@@ -681,24 +682,20 @@
                                             {% endfor %}
                                             {% if billing.sent_on %}
                                                 {{ billing.sent_on }}, not by email{% if billing.sent_note %}: {{ billing.sent_note }}{% endif %}<br>
+                                            {% elif not billing.billingemail_set.all %}{{ None|or_dash }}
                                             {% endif %}
                                         </td>
-                                        <td>
+                                        <td data-col="actions">
                                             {% comment %}
                                                 The site-wide permission, which the bill
-                                                pages check, as for Create Bill above.
+                                                pages check, as for Create bill above.
                                             {% endcomment %}
                                             {% permission request.user has 'events.bill_event' %}
-                                            {% if not event.closed %}
+                                            {% if not event.closed and not billing.date_paid %}
                                                 <div class="text-nowrap">
-                                                    {% if not billing.date_paid %}
-                                                        <a class="btn btn-link" href="{% url "finance:bill-paid" event.id billing.id %}">Mark paid…</a>
-                                                    {% endif %}
-                                                    {% if not billing.date_paid %}
-                                                        <a class="btn btn-link"
-                                                           href="{% url "finance:bill-edit" event.id billing.id %}">Update</a>
-                                                        <a class="btn btn-link text-danger" href="{% url "finance:bill-delete" event.id billing.id %}">Delete</a>
-                                                    {% endif %}
+                                                    <a class="btn btn-link" href="{% url "finance:bill-paid" event.id billing.id %}">Mark paid…</a>
+                                                    <a class="btn btn-link" href="{% url "finance:bill-edit" event.id billing.id %}">Edit</a>
+                                                    <a class="btn btn-link text-danger" href="{% url "finance:bill-delete" event.id billing.id %}">Delete</a>
                                                 </div>
                                             {% endif %}
                                             {% endpermission %}
@@ -708,9 +705,9 @@
                             {% endfor %}
                             {% for multibilling in event.multibillings.all %}
                                 <tr>
-                                    <td class="text-nowrap">{{ multibilling.date_billed }}</td>
-                                    <td class="text-nowrap">{{ multibilling.date_paid|or_dash }}</td>
-                                    <td>
+                                    <td class="text-nowrap" data-label="Date billed">{{ multibilling.date_billed }}</td>
+                                    <td class="text-nowrap" data-label="Date paid">{{ multibilling.date_paid|or_dash }}</td>
+                                    <td data-label="Amount">
                                         {% permission request.user has 'events.view_event_billing' %}
                                             <a href="{% url 'finance:multibill-pdf' multibilling.id %}">See invoice</a>
                                         {% else %}
@@ -718,7 +715,7 @@
                                         {% endpermission %}
                                     </td>
                                     {% permission request.user has 'events.bill_event' of event %}
-                                        <td>
+                                        <td data-label="Email sent">
                                             {% for email in multibilling.multibillingemail_set.all %}
                                                 {% if email.sent_at %}
                                                     {{ email.sent_at }}<br>
@@ -728,11 +725,10 @@
                                             {% endfor %}
                                             {% if multibilling.sent_on %}
                                                 {{ multibilling.sent_on }}, not by email{% if multibilling.sent_note %}: {{ multibilling.sent_note }}{% endif %}<br>
+                                            {% elif not multibilling.multibillingemail_set.all %}{{ None|or_dash }}
                                             {% endif %}
                                         </td>
-                                        <td>
-                                            MultiBill
-                                        </td>
+                                        <td data-col="actions"><span class="lnl-tag">Multi-bill</span></td>
                                     {% endpermission %}
                                 </tr>
                             {% endfor %}
@@ -752,7 +748,7 @@
                     {% if finance %}
                         <div class="lnl-section-head">
                             <h2 class="lnl-section-title">Finance</h2>
-                            {% if finance_entries %}<a href="{% url 'finance:ledger' %}?event={{ event.pk }}">Open in the subledger &rsaquo;</a>{% endif %}
+                            {% if finance_entries %}<a class="lnl-section-more" href="{% url 'finance:ledger' %}?event={{ event.pk }}">Open in the subledger &rsaquo;</a>{% endif %}
                         </div>
 
                         <div class="lnl-stats">
@@ -824,8 +820,8 @@
 
                         <h3 class="lnl-subsection-title">Linked subledger entries</h3>
                         {% if finance_entries %}
-                            <div class="table-responsive">
-                                <table class="table event-finance-entries">
+                            <div class="lnl-table-wrap">
+                                <table class="table lnl-stack-table">
                                     <thead>
                                     <tr>
                                         <th>Date</th>
@@ -833,14 +829,14 @@
                                         <th>Payee</th>
                                         <th>Type</th>
                                         <th>Status</th>
-                                        <th class="num">Amount</th>
+                                        <th class="lnl-num">Amount</th>
                                     </tr>
                                     </thead>
                                     <tbody>
                                     {% for entry, share in finance_entries %}
                                         <tr{% if entry.is_projection %} class="lnl-row-projection"{% endif %}>
-                                            <td class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
-                                            <td>
+                                            <td class="text-nowrap" data-label="Date">{{ entry.effective_date }}</td>
+                                            <td data-label="Description">
                                                 <a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:"(untitled)" }}</a>
                                                 {% if share is not None %}
                                                     <br><small class="text-muted">
@@ -849,16 +845,16 @@
                                                     </small>
                                                 {% endif %}
                                             </td>
-                                            <td>
-                                                {% if entry.parent_transaction %}{{ entry.parent_transaction.payee|default:"—" }}
+                                            <td data-label="Payee">
+                                                {% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}
                                                 {% else %}<span class="text-muted">encumbrance</span>{% endif %}
                                             </td>
-                                            <td>{{ entry|entry_badge }}{% if entry.is_projection %} <span class="lnl-tag lnl-tag-projection" title="Counted on the Projection side">Projection</span>{% endif %}</td>
-                                            <td>{{ entry|status_badge }}</td>
+                                            <td data-label="Type">{{ entry|entry_badge }}{% if entry.is_projection %} <span class="lnl-tag lnl-tag-projection" title="Counted on the Projection side">Projection</span>{% endif %}</td>
+                                            <td data-label="Status">{{ entry|status_badge }}</td>
                                             {% if share is not None %}
-                                                <td class="num {{ share|money_class }}">{{ share|money }}</td>
+                                                <td class="lnl-num {{ share|money_class }}" data-label="Amount">{{ share|money }}</td>
                                             {% else %}
-                                                <td class="num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
+                                                <td class="lnl-num {{ entry.amount|money_class }}" data-label="Amount">{{ entry.amount|money }}</td>
                                             {% endif %}
                                         </tr>
                                     {% endfor %}
@@ -872,7 +868,7 @@
 
                     {% permission request.user has 'events.event_view_sensitive' of event %}
                         <div class="lnl-section-head"><h2 class="lnl-section-title">Internal notes</h2></div>
-                        {% if event.internal_notes %}{{ event.internal_notes|markdown }}{% else %}<p><span class="lnl-na" title="None">&mdash;</span></p>{% endif %}
+                        {% if event.internal_notes %}<div class="text-break">{{ event.internal_notes|markdown }}</div>{% else %}<p><span class="lnl-na" title="None">&mdash;</span></p>{% endif %}
                     {% endpermission %}
                 </div>
                 {% endpermission %}
@@ -895,8 +891,8 @@
                         </tr></thead>
                         {% for a in event.attachments.all %}
                         <tr>
-                            <td data-label="File"><a href="{{ a.address }}"{% if not a.attachment %} target="_blank" rel="noopener"{% endif %}><i class="bi bi-{% if a.attachment %}download{% else %}box-arrow-up-right{% endif %}" aria-hidden="true"></i> {{ a.file_name }}</a></td>
-                            <td data-label="Note">{{ a.note|or_dash }}</td>
+                            <td data-col="title" class="text-break"><a href="{{ a.address }}"{% if not a.attachment %} target="_blank" rel="noopener"{% endif %}><i class="bi bi-{% if a.attachment %}download{% else %}box-arrow-up-right{% endif %}" aria-hidden="true"></i> {{ a.file_name }}</a></td>
+                            <td data-label="Note" class="text-break">{{ a.note|or_dash }}</td>
                             <td data-label="From">{% if a.externally_uploaded %}The client{% else %}{{ a.uploaded_by|or_dash }}{% endif %}</td>
                         </tr>
                         {% empty %}
@@ -950,7 +946,7 @@
                 {% endif %}
                 <div id="history" class="tab-pane">
                     <div class="lnl-section-head"><h2 class="lnl-section-title">Status log</h2></div>
-                    <table class="table">
+                    <table class="table lnl-stack-table">
                         <thead><tr>
                             <th>Date</th>
                             <th>User</th>
@@ -960,10 +956,10 @@
                         </tr></thead>
                         {% for change in event.status_changes.all %}
                             <tr>
-                                <td>{{ change.at|when }}</td>
-                                <td>{% if change.by %}{{ change.by }}{% else %}<span class="text-body-secondary">The site</span>{% endif %}</td>
-                                <td>{% if change.from_state and change.from_state != change.to_state %}{{ change.get_from_state_display }} to {% endif %}{{ change.get_to_state_display }}{% if change.called_off_by %} by {{ change.get_called_off_by_display|lnl_caps }}{% endif %}</td>
-                                {% permission request.user has 'events.event_view_sensitive' of event %}<td>{{ change.note|or_dash }}</td>{% endpermission %}
+                                <td data-label="Date">{{ change.at|when }}</td>
+                                <td data-label="User">{% if change.by %}{{ change.by }}{% else %}<span class="text-body-secondary">The site</span>{% endif %}</td>
+                                <td data-label="Status">{% if change.from_state and change.from_state != change.to_state %}{{ change.get_from_state_display }} to {% endif %}{{ change.get_to_state_display }}{% if change.called_off_by %} by {{ change.get_called_off_by_display|lnl_caps }}{% endif %}</td>
+                                {% permission request.user has 'events.event_view_sensitive' of event %}<td data-label="Note">{{ change.note|or_dash }}</td>{% endpermission %}
                             </tr>
                         {% empty %}
                             <tr><td colspan="4" class="text-body-secondary">No changes yet. It is {{ event.get_state_display|lower }}.</td></tr>
@@ -986,6 +982,8 @@
                                 </td>
                                 <td>{{ version.revision.comment }}</td>
                             </tr>
+                        {% empty %}
+                            <tr><td colspan="3" class="text-body-secondary">No changes yet.</td></tr>
                         {% endfor %}
                     </table>
                 </div>

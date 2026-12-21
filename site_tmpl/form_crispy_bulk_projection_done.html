@@ -1,22 +1,24 @@
 {% extends 'base_admin.html' %}
+{% load lnldb_tags %}
 
-{% block title %}Added Bulk Films | Lens and Lights at WPI{% endblock %}
+{% block title %}Events added | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% back_to_tab %}{% endblock %}
 {% block page_title %}Events added{% endblock %}
 
 {% block page %}
 <div class="row">
     <div class="col-md-12">
-            
-            <ul>
+            {% if result %}
+            <ul class="lnl-tap-list">
             {% for event in result %}
                 <li>
                     <a href="{% url "events:detail" event.id %}">{{event.event_name}}</a>
                 </li>
-            {% empty %}
-            No Events Added
             {% endfor %}
             </ul>
-            
+            {% else %}
+            <p class="lnl-empty-state">No events added.</p>
+            {% endif %}
         </div>
     </div>
 

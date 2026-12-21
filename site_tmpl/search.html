@@ -1,6 +1,6 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
-{% load projection_marks %}
+{% load projection_marks status_marks %}
 {% comment %}
     Search results. One box, then a row of scopes (Everything, or one kind of
     record), each with how many it found, so you can see where the matches are
@@ -10,7 +10,7 @@
 {% endcomment %}
 {% block title %}{% if query %}{{ query }} | {% endif %}Search | Lens and Lights at WPI{% endblock %}
 {% block page_title %}{% if query %}Results for &ldquo;{{ query }}&rdquo;{% else %}Search{% endif %}{% endblock %}
-{% block page_sub %}{% if query and found %}{{ found }} found{% if kind %} in {{ kind.title|lower }}{% endif %}.{% if close_only %} Nothing matched exactly; these are close spellings.{% endif %}{% endif %}{% endblock %}
+{% block page_sub %}{% if query and found %}{{ found }} found{% if kind %} in {{ kind.title_inside }}{% endif %}.{% if close_only %} Nothing matched exactly; these are close spellings.{% endif %}{% endif %}{% endblock %}
 
 {% block page %}
     <form class="lnl-searchpage d-print-none" method="get" action="{% url 'search' %}" role="search">
@@ -85,7 +85,7 @@
         <p class="lnl-empty">Type part of a name, a title, a place or a page. Spelling doesn&rsquo;t have to be exact. Press <kbd>/</kbd> anywhere to search.</p>
     {% elif not found %}
         <p class="lnl-empty-state">
-            Nothing matches &ldquo;{{ query }}&rdquo;{% if kind %} in {{ kind.title|lower }}{% if filter_params %} with these filters{% endif %}{% endif %}.
+            Nothing matches &ldquo;{{ query }}&rdquo;{% if kind %} in {{ kind.title_inside }}{% if filter_params %} with these filters{% endif %}{% endif %}.
             {% if kind %}<a href="{{ all_url }}">Search everything</a>{% else %}Try fewer words, or part of a name.{% endif %}
         </p>
     {% endif %}
@@ -95,7 +95,7 @@
             {% if not kind %}
                 <div class="lnl-section-head">
                     <h2 class="lnl-section-title" id="search-{{ s.key }}">{% if s.key == 'pages' %}Go to{% else %}{{ s.title }}{% endif %} <span class="lnl-count">{{ s.count }}</span></h2>
-                    {% if s.more_url %}<a class="lnl-section-more" href="{{ s.more_url }}">All {{ s.count }} {{ s.title|lower }} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+                    {% if s.more_url %}<a class="lnl-section-more" href="{{ s.more_url }}">All {{ s.count }} {{ s.kind.title_inside }} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
                 </div>
             {% else %}
                 <h2 class="visually-hidden" id="search-{{ s.key }}">{{ s.title }}</h2>
@@ -108,7 +108,8 @@
                     {% endfor %}
                 </ul>
             {% else %}
-                {% projection_rows s.shown as films %}
+                {# Only an event is on a side: a client is not marked for having had a film. #}
+                {% if s.key == 'events' or s.key == 'reports' %}{% projection_rows s.shown as films %}{% else %}{% projection_rows '' as films %}{% endif %}
                 <ul class="lnl-rows">
                     {% for h in s.shown %}{% with r=h.obj %}
                         <li class="lnl-row {{ h|projection_class:films }}">
@@ -118,7 +119,7 @@
                                     <a class="lnl-row-title" href="{% url 'events:detail' r.pk %}{{ h.anchor }}">{{ r.event_name }}</a>{{ h|projection_word:films }}{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
                                     <div class="lnl-row-meta">{{ r.location }}{% for o in r.org.all %}{% if forloop.first %} · {% else %}, {% endif %}{{ o.name }}{% endfor %}</div>
                                 </div>
-                                <div class="lnl-row-tag">{{ r.status }}</div>
+                                <div class="lnl-row-tag">{{ r|off_mark }}{{ r.status }}</div>
                             {% elif s.key == 'people' %}
                                 <div class="lnl-row-main">
                                     <a class="lnl-row-title" href="{% url 'accounts:detail' r.pk %}">{{ r }}</a>{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}

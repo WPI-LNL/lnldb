@@ -52,13 +52,13 @@
     {% if requests %}
     <div class="lnl-table-wrap">
     <table class="table table-hover align-middle lnl-table lnl-stack-table">
-        <thead><tr><th>Made</th><th>By</th><th>Lines</th><th>Waiting for WPI</th></tr></thead>
+        <thead><tr><th>Made</th><th>By</th><th class="lnl-num">Lines</th><th>Waiting for WPI</th></tr></thead>
         <tbody>
         {% for each in requests %}
             <tr>
                 <td data-col="title"><a href="{{ each.get_absolute_url }}">{{ each.made_on|when }}</a></td>
                 <td data-label="By">{{ each.made_by }}</td>
-                <td data-label="Lines">{{ each.size }}</td>
+                <td class="lnl-num" data-label="Lines">{{ each.size }}</td>
                 <td data-label="Waiting for WPI">{% if each.waiting %}<span class="lnl-tag lnl-tag-info">{{ each.waiting }} waiting</span>{% else %}<span class="lnl-tag lnl-tag-ok">All answered</span>{% endif %}</td>
             </tr>
         {% endfor %}

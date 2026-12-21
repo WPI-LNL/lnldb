@@ -76,7 +76,7 @@ def edit_term(request, pk):
         return HttpResponseRedirect(back_to(term))
     return render(request, 'form_crispy.html', {
         'form': form, 'msg': "%s %d days of classes" % (term.get_term_display(), term.year),
-        'back_url': back_to(term)})
+        'back_url': back_to(term), 'back_label': 'Terms and meetings'})
 
 
 @login_required

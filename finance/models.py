@@ -592,9 +592,10 @@ def line_charge_problem(fund, line, paying_back=False):
         return None
     word = LINE_WORDS.get(kind, 'line')
     if not draws:
-        return ("%s is a %s, and only a fund that draws on %s can be charged to one, and %s does "
-                "not. Change the fund, or clear this." % (
-                    line.label, word, DrawsOn(kind).label.lower(), fund or "no fund"))
+        return ("%s is a %s, and only a fund that draws on %s can be charged to one%s. "
+                "Change the fund, or clear this." % (
+                    line.label, word, DrawsOn(kind).label.lower(),
+                    ", and %s does not" % fund if fund else ""))
     return ("%s is a %s, but %s is charged to %ss. Pick a %s, or change the fund."
             % (line.label, word, fund, LINE_WORDS[draws], LINE_WORDS[draws]))
 
@@ -2222,9 +2223,10 @@ class FundingRequest(models.Model):
         always the one being repaid. A budget says what SGA has deposited for
         it instead, as SGA deposits a budget rather than paying it back.
         """
-        if self.is_budget:
-            return "%s — %s" % (self.short_label, self.deposit_status.lower())
-        return "%s — %s" % (self.short_label, self.reimbursement_status.lower())
+        status = self.deposit_status if self.is_budget else self.reimbursement_status
+        if not status.startswith('SGA'):
+            status = status[:1].lower() + status[1:]
+        return "%s — %s" % (self.short_label, status)
 
 
 @reversion.register(follow=['funding_request'])

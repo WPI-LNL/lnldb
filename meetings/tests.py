@@ -141,7 +141,7 @@ class MeetingsViewTest(ViewTestCase):
 
         self.assertRedirects(
             self.client.post(reverse("meetings:att-edit", args=[self.meeting.pk, self.attachment.pk]), valid_data),
-            reverse("meetings:detail", args=[self.meeting.pk]) + "#minutes"
+            reverse("meetings:detail", args=[self.meeting.pk]) + "#attachments"
         )
 
     def test_viewattendance(self):
@@ -151,7 +151,14 @@ class MeetingsViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="view_mtg_attendance")
         self.user.user_permissions.add(permission)
 
-        self.assertOk(self.client.get(reverse("meetings:detail", args=[self.meeting.pk])))
+        page = reverse("meetings:detail", args=[self.meeting.pk])
+        self.assertContains(self.client.get(page), "Attachment1")
+
+        # A closed file is there only for those who may read closed minutes, and never a heading over nothing
+        models.MtgAttachment.objects.update(private=True)
+        self.assertContains(self.client.get(page), "No files yet.")
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_closed"))
+        self.assertContains(self.client.get(page), "Attachment1")
 
     def test_crew_button_is_for_those_who_can_fill_positions(self):
         """ Positions belong to the event, so the button follows the event's permission, not the meeting's. """
@@ -673,9 +680,9 @@ class ScheduledNoticeTest(ViewTestCase):
         url = reverse('meetings:email-edit', args=[self.meeting.pk, notice.pk]) if notice else \
             reverse('meetings:email', args=[self.meeting.pk])
         when = when or self.meeting.datetime - timezone.timedelta(hours=32)
+        day, time = timezone.localtime(when).strftime('%Y-%m-%d %H:%M').split()
         data = dict({'subject': 'GBM', 'message': 'Come along.', 'email_to': self.recipient.pk,
-                     'events': [self.kept.pk], 'send_at': timezone.localtime(when).strftime('%Y-%m-%dT%H:%M'),
-                     button: 'x'}, **extra)
+                     'events': [self.kept.pk], 'send_at_0': day, 'send_at_1': time, button: 'x'}, **extra)
         return self.client.post(url, data, follow=True)
 
     def run_jobs(self):
@@ -731,6 +738,33 @@ class ScheduledNoticeTest(ViewTestCase):
         self.assertContains(response, 'still scheduled, written for the old day and time. <a href="%s">'
                             % reverse('meetings:email-edit', args=[self.meeting.pk, notice.pk]))
 
+    def test_only_those_who_may_send_a_notice_are_offered_to(self):
+        self.post()
+        page = reverse('meetings:detail', args=[self.meeting.pk])
+        edit = reverse('meetings:email-edit', args=[self.meeting.pk, models.MeetingAnnounce.objects.get().pk])
+        for wanted in ('Send meeting email', edit):
+            self.assertContains(self.client.get(page), wanted)
+        self.user.user_permissions.remove(Permission.objects.get(codename='send_mtg_notice'))
+        for wanted in ('Send meeting email', edit):
+            self.assertNotContains(self.client.get(page), wanted)
+
+    def test_the_events_tab_folds_a_description_from_a_button_so_the_rows_links_work(self):
+        self.kept.description = 'Bring gloves.'
+        self.kept.save()
+        page = self.client.get(reverse('meetings:detail', args=[self.meeting.pk]))
+        self.assertContains(page, '<button class="btn btn-link ps-0" type="button" data-bs-toggle="collapse"', count=1)
+        self.assertNotContains(page, '<tr data-bs-toggle')
+
+    def test_both_weeks_of_the_events_tab_run_in_date_order(self):
+        from events.tests.generators import Event2019Factory
+        for start in (2, 9, 10):  # days after the meeting
+            Event2019Factory.create(event_name='Day %d' % start, approved=True,
+                                    datetime_start=self.meeting.datetime + timezone.timedelta(days=start),
+                                    datetime_end=self.meeting.datetime + timezone.timedelta(days=start, hours=2))
+        page = self.client.get(reverse('meetings:detail', args=[self.meeting.pk]))
+        self.assertEqual([e.event_name for e in page.context['events']], ['Spring Show', 'Day 2'])
+        self.assertEqual([e.event_name for e in page.context['future']], ['Day 9', 'Day 10'])
+
     def test_it_goes_with_the_events_that_were_ticked(self):
         from events.tests.generators import Event2019Factory
         self.post()
@@ -744,9 +778,10 @@ class ScheduledNoticeTest(ViewTestCase):
         self.assertNotIn('Late Addition', mail.outbox[0].body)
 
     def test_a_crew_list_can_wait_too(self):
+        day, time = timezone.localtime(timezone.now() + timezone.timedelta(hours=1)).strftime('%Y-%m-%d %H:%M').split()
         self.client.post(reverse('meetings:cc-email', args=[self.meeting.pk]), {
             'events': [], 'addtl_message': 'Crew list.', 'email_to': self.recipient.pk, 'schedule': 'x',
-            'send_at': timezone.localtime(timezone.now() + timezone.timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M')})
+            'send_at_0': day, 'send_at_1': time})
         self.assertEqual(mail.outbox, [])
         models.CCNoticeSend.objects.update(send_at=timezone.now())
         self.run_jobs()
