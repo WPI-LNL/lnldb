@@ -232,7 +232,16 @@ all of whose group's events, they can't see is left off. While a call is open, t
 and, for each card, what they ticked and its text box (``OptionAnswer``, none for a card left blank). A card's required
 questions are required only of someone who ticks something on it. They change their answer until the call closes, and a
 card added since is marked *Added since you answered*. Home shows each open call someone may answer and hasn't
-(``calls.waiting``). Exec opens the same page from *As members see it*. Choosing comes in a later phase.
+(``calls.waiting``). Exec opens the same page from *As members see it*.
+
+Exec and AVPs (``events.see_crew_interest``) read the answers from the call's *Answers* page: for each card and each
+thing to tick, who ticked it, how many things each ticked in the whole call and what they wrote; then each person's
+whole answer. Home shows them each open call with its count of answers. *Make crew chief* (``calls.give``, which takes
+``events.assign_positions``, on the event for an event) makes one of those who ticked it crew chief of that department
+with its role: it fills a wanted chief row in the department if there is one, and someone already in the department
+keeps their row, made chief (``interest.assign``). On a group it goes on the group's crew, which copies to each of its
+events. Someone who can't be a crew chief is refused, and an event that isn't confirmed warns. Nobody is told unless
+*Tell them now* is ticked, which sends the usual crew notice; exec tells people.
 
 Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week that need a chief, saying
 which departments ("no Sound chief"): films to the Head Projectionist's list, the rest to the VP list. An event is listed each day until it has the chiefs it needs.

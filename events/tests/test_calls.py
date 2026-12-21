@@ -3,6 +3,7 @@ from draft to closed (docs/plans/cc-interest.md, Phase 1)."""
 import datetime
 
 from django.contrib.auth.models import Group, Permission
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
@@ -10,10 +11,11 @@ from django.utils import timezone
 from data.tests.util import ViewTestCase
 from events import calls
 from events.models import (CallAnswer, CallChoice, CallOption, CallQuestion, CrewCall, EventGroup, EventKind,
-                           OptionAnswer)
+                           OptionAnswer, Position)
 from events.states import State
 
-from .generators import CategoryFactory, Event2019Factory, ServiceFactory, ServiceInstanceFactory, UserFactory
+from .generators import (CategoryFactory, crew_row, Event2019Factory, ServiceFactory, ServiceInstanceFactory,
+                         UserFactory)
 
 DAY = datetime.timedelta(days=1)
 # A one-pixel GIF, for the picture
@@ -255,3 +257,94 @@ class AnswerTests(ViewTestCase):
         self.assertNotContains(self.client.get(self.page), 'Added since you answered')
         CallOption.objects.filter(pk=self.option.pk).update(added_on=timezone.now())
         self.assertContains(self.client.get(self.page), 'Added since you answered')
+
+
+class ChoosingTests(ViewTestCase):
+    """Phase 3: exec reading the answers and making someone crew chief from them."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('view_events', 'see_crew_interest', 'assign_positions')))
+        self.sound = CategoryFactory.create(name='Sound', order=1)
+        self.call = calls.start(self.user, CrewCall(title='C term'))
+        self.event = self.show('Concert')
+        self.option = calls.add(self.call, event=self.event)
+        self.choice = self.option.choices.get()
+        self.choice.role = 'FOH'
+        self.choice.save()
+        self.member = UserFactory.create(email='member@example.com')
+        self.member.groups.add(Group.objects.get_or_create(name='Active')[0])
+        self.answer(self.member, self.choice, 'Did it last year')
+        self.page = reverse('events:call-answers', args=[self.call.pk])
+
+    def show(self, name, days=10, **values):
+        start = timezone.now() + days * DAY
+        event = Event2019Factory.create(**dict(dict(
+            event_name=name, state=State.CONFIRMED, datetime_start=start, datetime_end=start + DAY / 8,
+            visibility='members'), **values))
+        ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=self.sound))
+        return event
+
+    def answer(self, person, choice, note=''):
+        mine = OptionAnswer.objects.create(answer=CallAnswer.objects.get_or_create(call=self.call, person=person)[0],
+                                           option=choice.option, note=note)
+        mine.choices.add(choice)
+
+    def test_the_page_and_who_sees_it(self):
+        response = self.client.get(self.page)
+        self.assertContains(response, 'Did it last year')
+        self.assertContains(response, 'ticked 1 in all')
+        self.user.user_permissions.remove(Permission.objects.get(codename='see_crew_interest'))
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+        self.assertOk(self.client.get(self.page), 403)
+
+    def test_making_someone_chief_tells_nobody_unless_asked(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.page, {'choice': self.choice.pk, 'person': self.member.pk})
+        row = self.event.positions.get(person=self.member)
+        self.assertEqual((row.tier, row.role, row.department), (Position.CHIEF, 'FOH', self.sound))
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(calls.holders(self.choice), [self.member])
+        other = UserFactory.create(email='other@example.com')
+        other.groups.add(Group.objects.get(name='Active'))
+        lights = CallChoice.objects.create(option=self.option, department=CategoryFactory.create(name='Lighting'))
+        self.answer(other, lights)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.page, {'choice': lights.pk, 'person': other.pk, 'tell': '1'})
+        self.assertEqual([message.to for message in mail.outbox], [['other@example.com']])
+
+    def test_a_wanted_row_is_filled_and_crew_in_the_department_keep_their_row(self):
+        wanted = crew_row(event=self.event, tier=Position.CHIEF, departments=[self.sound])
+        calls.give(self.choice, self.member)
+        wanted.refresh_from_db()
+        self.assertEqual((wanted.person, wanted.role), (self.member, 'FOH'))
+        other = UserFactory.create()
+        other.groups.add(Group.objects.get(name='Active'))
+        theirs = crew_row(event=self.event, person=other, departments=[self.sound], roles=['A2'])
+        calls.give(self.choice, other)
+        theirs.refresh_from_db()
+        self.assertEqual((theirs.tier, theirs.role), (Position.CHIEF, 'A2'))
+
+    def test_only_someone_who_may_be_chief_and_ticked_it(self):
+        stranger = UserFactory.create()
+        self.client.post(self.page, {'choice': self.choice.pk, 'person': stranger.pk})
+        self.assertFalse(self.event.positions.filter(person=stranger).exists())
+        self.member.groups.clear()
+        with self.assertRaises(calls.Refused):
+            calls.give(self.choice, self.member)
+
+    def test_a_group_gets_one_chief_for_all_its_days(self):
+        group = EventGroup.objects.create(name='Orientation setup')
+        days = [self.show('Day 1', group=group), self.show('Day 2', days=11, group=group)]
+        choice = calls.add(self.call, group=group).choices.get()
+        calls.give(choice, self.member)
+        self.assertTrue(group.positions.filter(person=self.member, tier=Position.CHIEF).exists())
+        for day in days:
+            self.assertTrue(day.positions.filter(person=self.member, tier=Position.CHIEF).exists())
+        self.assertEqual(calls.holders(choice), [self.member])
+
+    def test_home_counts_the_answers_for_exec(self):
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        self.assertContains(self.client.get(reverse('home')), '1 answer so far')

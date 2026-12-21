@@ -118,6 +118,7 @@ urlpatterns = [
     re_path(r'^calls/(?P<id>[0-9]+)/$', call_views.call, name="call"),
     re_path(r'^calls/(?P<id>[0-9]+)/edit/$', call_views.call_edit, name="call-edit"),
     re_path(r'^calls/(?P<id>[0-9]+)/answer/$', call_views.answer, name="call-answer"),
+    re_path(r'^calls/(?P<id>[0-9]+)/answers/$', call_views.answers, name="call-answers"),
     re_path(r'^calls/(?P<id>[0-9]+)/questions/$', call_views.call_questions, name="call-questions"),
     re_path(r'^calls/(?P<id>[0-9]+)/add/$', call_views.call_add, name="call-add"),
     re_path(r'^calls/(?P<id>[0-9]+)/delete/$', call_views.call_delete, name="call-delete"),

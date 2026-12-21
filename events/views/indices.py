@@ -51,6 +51,7 @@ def admin(request, msg=None):
     # Asked on every visit until they agree or choose Not now (docs/plans/radios.md, R17)
     context['ask_repeater'] = request.user.is_lnl and request.user.repeater_agreement == ''
     context['open_calls'] = calls.waiting(request.user)  # crew chief calls they may answer and haven't (C22)
+    context['call_counts'] = calls.answer_counts(request.user)  # and how many have answered, for exec and AVPs
 
     return render(request, 'admin.html', context)
 

@@ -1,0 +1,82 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    Who answered a call for crew chiefs, card by card and person by person, and giving a department to one of them
+    (events.views.calls.answers). Only exec and AVPs see it.
+{% endcomment %}
+
+{% block title %}Answers | {{ call.title }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ call.get_absolute_url }}">&larr; {{ call.title }}</a>{% endblock %}
+{% block page_title %}Answers{% endblock %}
+{% block page_sub %}{% include 'partials/_call_status.html' %} · {{ people|length }} answer{{ people|length|pluralize }} · only exec and AVPs see them{% endblock %}
+
+{% block page %}
+    <section class="lnl-section">
+        <h2 class="lnl-section-title">By event <span class="lnl-count">{{ cards|length }}</span></h2>
+        {% for c in cards %}
+            <section class="card mb-3" id="option-{{ c.option.pk }}">
+                <div class="card-header"><div>
+                    <h3 class="card-title"><a href="{{ c.item.get_absolute_url }}">{{ c.item }}</a>{% if c.option.group_id %} <span class="lnl-tag">Group</span>{% endif %}{% if not c.confirmed %} <span class="lnl-tag lnl-tag-warn">Not confirmed yet</span>{% endif %}</h3>
+                    <div class="small text-body-secondary">{% if c.starts %}{{ c.starts|date:"D M j, g:i A" }}{% endif %}{% if c.place %} · {{ c.place }}{% endif %}</div>
+                </div></div>
+                <div class="card-body">
+                    {% for choice, picked, now in c.picks %}
+                        <div class="lnl-call-pick">
+                            <h4 class="lnl-call-pick-title">{{ choice }} <span class="lnl-count">{{ picked|length }}</span></h4>
+                            {% if now %}<p class="small text-success-emphasis mb-2">Crew chief now: {% for person in now %}{{ person }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+                            {% if picked %}
+                                <ul class="list-unstyled mb-2">
+                                    {% for answer, card in picked %}
+                                        <li><a href="#person-{{ answer.person.pk }}">{{ answer.person }}</a> <span class="text-body-secondary">· ticked {{ answer.ticks }} in all</span>{% if card.note %}<div class="text-body-secondary">{{ card.note|linebreaksbr }}</div>{% endif %}</li>
+                                    {% endfor %}
+                                </ul>
+                                {% if c.gives %}
+                                    <form method="post" class="d-flex flex-wrap align-items-center gap-2">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="choice" value="{{ choice.pk }}">
+                                        <label class="visually-hidden" for="give-{{ choice.pk }}">Who is crew chief, {{ choice }}</label>
+                                        <select class="form-select w-auto" name="person" id="give-{{ choice.pk }}">
+                                            {% for answer, card in picked %}<option value="{{ answer.person.pk }}">{{ answer.person }}</option>{% endfor %}
+                                        </select>
+                                        <div class="form-check m-0"><input class="form-check-input" type="checkbox" name="tell" value="1" id="tell-{{ choice.pk }}"><label class="form-check-label" for="tell-{{ choice.pk }}">Tell them now</label></div>
+                                        <button class="btn btn-outline-primary" type="submit">Make crew chief</button>
+                                    </form>
+                                {% endif %}
+                            {% else %}
+                                <p class="lnl-empty">Nobody ticked this.</p>
+                            {% endif %}
+                        </div>
+                    {% empty %}
+                        <p class="lnl-empty">Nothing to tick on this card.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        {% empty %}
+            <div class="lnl-empty-state">No events in this call.</div>
+        {% endfor %}
+        {% if cards %}<p class="form-text">"Tell them now" sends the usual crew notice, by email with the workorder and invite or by Slack, as they chose. Left unticked, nobody is told, and the workorder isn&rsquo;t sent later.</p>{% endif %}
+    </section>
+
+    <section class="lnl-section">
+        <h2 class="lnl-section-title">By person <span class="lnl-count">{{ people|length }}</span></h2>
+        {% for answer in people %}
+            <details class="card mb-2" id="person-{{ answer.person.pk }}">
+                <summary class="card-header">{{ answer.person }} <span class="text-body-secondary">ticked {{ answer.ticks }} · answered {{ answer.changed_on|date:"M j" }}</span></summary>
+                <div class="card-body">
+                    {% if answer.about %}
+                        <dl class="lnl-call-choices">
+                            {% for reply in answer.about %}<dt>{{ reply.question.text }}</dt><dd>{{ reply.text|linebreaksbr|default:"No answer" }}</dd>{% endfor %}
+                        </dl>
+                    {% endif %}
+                    {% for card in answer.cards %}
+                        <h3 class="lnl-call-pick-title mt-3">{{ card.option }}</h3>
+                        <p class="mb-1">{% for choice in card.choices.all %}{{ choice }}{% if not forloop.last %} · {% endif %}{% empty %}Ticked nothing{% endfor %}</p>
+                        {% if card.note %}<p class="text-body-secondary mb-1">{{ card.note|linebreaksbr }}</p>{% endif %}
+                        {% for reply in card.extra %}<p class="mb-1"><span class="text-body-secondary">{{ reply.question.text }}</span> {{ reply.text|linebreaksbr|default:"No answer" }}</p>{% endfor %}
+                    {% endfor %}
+                </div>
+            </details>
+        {% empty %}
+            <div class="lnl-empty-state">Nobody has answered yet.</div>
+        {% endfor %}
+    </section>
+{% endblock %}

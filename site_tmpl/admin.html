@@ -31,6 +31,12 @@
             <a class="btn btn-primary" href="{% url 'events:call-answer' call.pk %}">Answer</a>
         </div>
     {% endfor %}
+    {% for call, count in call_counts %}
+        <div class="alert alert-secondary d-flex flex-wrap align-items-center gap-2" role="status">
+            <span class="me-auto"><strong>{{ call.title }}</strong> is open{% if call.closes %} until {{ call.closes|date:"D M j" }}{% endif %}: {{ count }} answer{{ count|pluralize }} so far.</span>
+            <a class="btn btn-outline-secondary" href="{% url 'events:call-answers' call.pk %}">See answers</a>
+        </div>
+    {% endfor %}
     {% if msg %}
         <div class="alert alert-info alert-dismissible fade show" role="alert">
             {{ msg }}

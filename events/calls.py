@@ -11,9 +11,10 @@ from django.db import transaction
 from django.db.models import Max, Min
 from django.utils import timezone
 
-from events import crew
+from events import crew, interest
+from events.crew import NOT_A_CHIEF
 from events.models import (HAS_PROJECTION, BaseEvent, CallAnswer, CallChoice, CallOption, CallQuestion, CrewCall,
-                           EventGroup, Service)
+                           EventGroup, Position, Service)
 from events.states import NOT_OFF, State
 from events.visibility import LISTED
 
@@ -79,7 +80,7 @@ def upcoming_groups():
 def events_of(option):
     """The events an option is about: its event, or its group's events that aren't called off, soonest first."""
     if option.event_id:
-        return [option.event]
+        return [option.event.get_real_instance()]  # the link gives the base event; the 2019 event knows its services
     return list(option.group.events.filter(NOT_OFF).order_by('datetime_start'))
 
 
@@ -170,4 +171,76 @@ def waiting(user):
         return []
     answered = CallAnswer.objects.filter(person=user).values('call')
     return [call for call in CrewCall.objects.filter(status=CrewCall.OPEN).exclude(pk__in=answered)
+            if call.state == CrewCall.OPEN]
+
+
+def holders(choice):
+    """Who is crew chief of a choice's department now, on its event or its group's crew."""
+    option = choice.option
+    rows = option.event.positions if option.event_id else option.group.positions
+    return [row.person for row in rows.filter(tier=Position.CHIEF, person__isnull=False,
+                                              areas__category=choice.department).select_related('person')]
+
+
+def give(choice, person, tell=False):
+    """Make someone crew chief of a choice's department, with its role, on the event or on the group's crew (which
+    copies to each of its events). A wanted chief row in that department is filled first, and someone already in the
+    department keeps their row, made chief (``interest.assign``). Nobody is told unless ``tell``: exec tells people
+    (C9, C27). Refused for someone who can't be a crew chief."""
+    if not crew.may_be_chief(person):
+        raise Refused(NOT_A_CHIEF % person)
+    option = choice.option
+    with transaction.atomic():
+        if option.event_id:
+            event = events_of(option)[0]
+            row = event.positions.filter(tier=Position.CHIEF, person__isnull=True,
+                                         areas__category=choice.department).first()
+            if row is None:
+                row = Position.objects.create(event=event, tier=Position.CHIEF, role=choice.role)
+                crew.set_area(row, choice.department)
+            elif choice.role and not row.role:
+                row.role = choice.role
+            row.told_with_group = not tell  # what the crew notice reads to stay quiet
+            return interest.assign(row, person)
+        group = option.group
+        row = group.positions.filter(person=person, areas__category=choice.department).first()
+        new = row is None
+        if new:
+            row = Position(group=group, person=person, role=choice.role)
+        row.tier = Position.CHIEF
+        row.role = row.role or choice.role
+        row.told_with_group = not tell
+        row.save()
+        crew.set_area(row, choice.department)
+        crew.save_group_position(row, old_person=None if new else person, new=new)
+        return row
+
+
+def results(call):
+    """What exec chooses from: every answer with its person, ``ticks`` (how many choices they ticked in the whole
+    call), ``replies`` to the call's questions, and ``cards`` (what they ticked and wrote on each); and ``by_choice``,
+    each choice's answers, first come first."""
+    answers = list(call.answers.select_related('person').prefetch_related(
+        'replies__question', 'options__choices', 'options__option'))
+    by_choice = {}
+    for answer in answers:
+        answer.cards = list(answer.options.all())
+        answer.ticks = sum(len(card.choices.all()) for card in answer.cards)
+        answer.about = [reply for reply in answer.replies.all() if reply.question.option_id is None]
+        extra = {}
+        for reply in answer.replies.all():
+            if reply.question.option_id:
+                extra.setdefault(reply.question.option_id, []).append(reply)
+        for card in answer.cards:
+            card.extra = extra.get(card.option_id, [])
+            for choice in card.choices.all():
+                by_choice.setdefault(choice.pk, []).append((answer, card))
+    return answers, by_choice
+
+
+def answer_counts(user):
+    """The open calls with how many have answered, for Home, to those who see the answers."""
+    if not user.has_perm('events.see_crew_interest'):
+        return []
+    return [(call, call.answers.count()) for call in CrewCall.objects.filter(status=CrewCall.OPEN)
             if call.state == CrewCall.OPEN]

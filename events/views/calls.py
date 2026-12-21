@@ -13,7 +13,9 @@ from django.views.decorators.http import require_POST
 from data.views import serve_file
 from events import calls
 from events.forms import CallAnswerForm, CallChoiceFormSet, CallOptionForm, CallQuestionFormSet, CrewCallForm, OptionQuestionFormSet
-from events.models import CallAnswer, CallOption, CrewCall
+from events.models import CallAnswer, CallChoice, CallOption, CrewCall
+from events.states import State
+from helpers.revision import set_revision_comment
 
 MAKES = calls.MAKES
 
@@ -193,3 +195,42 @@ def answer(request, id):
         'call': item, 'cards': cards, 'form': form, 'answers': answers, 'mine': mine,
         'about_you': form.about_you() if answers else [], 'makes': request.user.has_perm(MAKES),
         'left_off': item.options.count() - len(options)})
+
+
+@login_required
+@permission_required('events.see_crew_interest', raise_exception=True)
+def answers(request, id):
+    """Who answered a call: for each card and each thing to tick, who ticked it, with what they wrote, and giving it
+    to one of them; then each person's whole answer."""
+    item = get_object_or_404(CrewCall, pk=id)
+    people, by_choice = calls.results(item)
+    if request.method == 'POST':
+        choice = get_object_or_404(CallChoice.objects.select_related('option__event', 'option__group'),
+                                   pk=request.POST.get('choice'), option__call=item)
+        event = choice.option.event
+        if not request.user.has_perm('events.assign_positions', event) if event else \
+                not request.user.has_perm('events.assign_positions'):
+            raise PermissionDenied
+        person = next((answer.person for answer, _ in by_choice.get(choice.pk, [])
+                       if str(answer.person.pk) == request.POST.get('person')), None)
+        if person is None:
+            messages.error(request, "Choose someone who ticked it.")
+        else:
+            try:
+                set_revision_comment('%s is crew chief, %s, from %s' % (person, choice, item), None)
+                calls.give(choice, person, tell=bool(request.POST.get('tell')))
+                messages.success(request, "%s is crew chief, %s, for %s.%s" % (
+                    person, choice, choice.option, '' if request.POST.get('tell') else " Nobody has been told."))
+                if any(each.state != State.CONFIRMED for each in calls.events_of(choice.option)):
+                    messages.warning(request, "%s isn't confirmed yet." % choice.option)
+            except calls.Refused as refusal:
+                messages.error(request, str(refusal))
+        return HttpResponseRedirect(reverse('events:call-answers', args=[item.pk]) + '#option-%d' % choice.option_id)
+    cards = []
+    for option in item.options.select_related('event__location', 'group__location').prefetch_related('event__org'):
+        card = calls.card(option)
+        card['picks'] = [(choice, by_choice.get(choice.pk, []), calls.holders(choice)) for choice in card['choices']]
+        card['gives'] = request.user.has_perm('events.assign_positions', option.event) if option.event_id \
+            else request.user.has_perm('events.assign_positions')
+        cards.append(card)
+    return render(request, 'crew_call_answers.html', {'call': item, 'cards': cards, 'people': people})
