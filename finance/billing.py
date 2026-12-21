@@ -25,7 +25,7 @@ Create ISD              A worktag has come back: through the bill's form, onto
                         the event, or recorded on the bill by the Treasurer
 Waiting on approval     The ISD's number is recorded on the bill, or, for a
                         bill from before the number was kept, the event is
-                        marked entered into Workday
+                        marked entered into Workday (:func:`isd_made`)
 Paid                    The bill is paid and the event is still open
 ======================  =====================================================
 
@@ -389,6 +389,21 @@ def _history_days(events, comment):
     return {int(row['object_id']): local_day(row['last']) for row in rows}
 
 
+def isd_made(event, bill):
+    """
+    Whether the ISD for ``bill``, an event's latest, is in Workday: its number
+    is recorded on it, or the event is ticked "entered into Workday", as for a
+    bill from before numbers were kept. The tick says nothing about a
+    correction when an earlier bill's ISD left it: one of the event's bills has
+    a number, or another of them is paid.
+    """
+    if bill is not None and bill.isd_number:
+        return True
+    return bool(getattr(event, 'entered_into_workday', False)
+                and not any(other.isd_number or (other.date_paid and other != bill)
+                            for other in (*event.billings.all(), *event.multibillings.all())))
+
+
 def event_item(event, bill, no_bill=None):
     """
     The item for an event billed on its own (or not yet billed at all), with
@@ -407,11 +422,8 @@ def event_item(event, bill, no_bill=None):
     # A worktag on the event is only ever put there by the client's form; the
     # fund can be there without one, so it is not read.
     worktag_sent = bool(getattr(event, 'worktag', None))
-    entered = getattr(event, 'entered_into_workday', False)
-    if bill.isd_number:
+    if isd_made(event, bill):
         return BillItem(WAITING_ON_APPROVAL, [event], bill, since=bill.isd_entered_on)
-    if entered:
-        return BillItem(WAITING_ON_APPROVAL, [event], bill)
     if bill.worktag_charged:
         return BillItem(CREATE_ISD, [event], bill, since=bill.worktag_entered_on)
     if worktag_sent:
@@ -444,7 +456,8 @@ def _date_from_history(items):
     were recorded, the day its event was marked entered into Workday; both
     from the event's history. An event with no such history (one imported, or
     changed outside the site) counts from the last step that left a date, back
-    to the day it was billed.
+    to the day it was billed. Never from before that day: the worktag on the
+    event can be from an earlier bill.
     """
     undated = [item for item in items if item.since is None and not item.is_multibill
                and item.stage in (CREATE_ISD, WAITING_ON_APPROVAL)]
@@ -457,7 +470,8 @@ def _date_from_history(items):
         pk = item.event.pk
         fallback = (worktag_days.get(pk) or item.bill.worktag_entered_on or item.last_sent
                     or item.bill.date_billed)
-        item.since = entered_days.get(pk, fallback) if item.stage == WAITING_ON_APPROVAL else fallback
+        since = entered_days.get(pk, fallback) if item.stage == WAITING_ON_APPROVAL else fallback
+        item.since = max(since, item.bill.date_billed)
 
 
 def _billing_events(user=None):
@@ -499,6 +513,9 @@ def billing_items(user=None):
              for model in (Billing, MultiBilling)}
     prefetch_related_objects([event for event in events if event.pk not in latest],
                              'status_changes', 'no_bill_needed__decided_by')
+    # What says whether that tick is about the latest bill (isd_made).
+    prefetch_related_objects([event for event in events if getattr(event, 'entered_into_workday', False)],
+                             'billings', 'multibillings')
     unpaid = {model: [bill for bill in found.values() if not bill.date_paid] for model, found in bills.items()}
     prefetch_related_objects(unpaid[Billing], 'billingemail_set')
     prefetch_related_objects(unpaid[MultiBilling], 'multibillingemail_set', 'events')

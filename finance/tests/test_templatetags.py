@@ -112,6 +112,7 @@ class BurndownBarTests(TestCase):
         self.assertIn('is-spent" style="width:25%', html)
         self.assertIn('is-left" style="width:75%', html)
         self.assertNotIn('is-over', html)
+        self.assertIn('($5.00) of $100.00 spent', burndown_bar(Decimal('-5'), Decimal('100')))
 
     def test_an_overspend_is_named_rather_than_clamped(self):
         """ A bar that silently stops at 100% hides the one case that matters. """

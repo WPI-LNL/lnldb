@@ -21,8 +21,8 @@ from events.visibility import Visibility
 from meetings.models import Meeting, MeetingAnnounce, MeetingType, TargetEmailList
 from events.models import BaseEvent
 from events.progress import next_step, tab_flags
-from events.tests.generators import (crew_row, LeadFactory, Event2019Factory, ServiceFactory, ServiceInstanceFactory,
-                                     UserFactory)
+from events.tests.generators import (crew_row, LeadFactory, Event2019Factory, OrgFactory, ServiceFactory,
+                                     ServiceInstanceFactory, UserFactory)
 from events.lists import needs_chief
 
 
@@ -68,6 +68,25 @@ class HomeTests(TestCase):
         self.assertEqual(_keys(client), ['requests'])
         # It opens their workorders, and nothing there asks for a new event
         self.assertEqual(home.build(client)[0].more_label, 'My workorders')
+
+    def test_a_client_sees_what_they_asked_for_and_what_their_client_has(self):
+        client, org = UserFactory.create(password='x', is_superuser=False), OrgFactory.create()
+        org.associated_users.add(client)
+        for name in ('Asked for', "Their client's"):
+            event = Event2019Factory(event_name=name, contact=client if name == 'Asked for' else None)
+            event.org.add(org, OrgFactory.create(user_in_charge=client))
+        section = home.build(client)[0]
+        self.assertCountEqual([event.event_name for event in section.rows], ['Asked for', "Their client's"])
+        self.assertEqual(section.total, 2)
+
+    def test_next_events_keeps_a_show_until_its_strike_is_over(self):
+        user = _member()
+        event = Event2019Factory(event_name='Struck later', state=State.HAPPENED, datetime_start=self.now - timedelta(hours=9),
+                                 datetime_end=self.now - timedelta(hours=5))
+        event.occurrences.create(name='Strike', start=self.now + timedelta(hours=1), end=self.now + timedelta(hours=3))
+        LeadFactory(event=event, crew_chief=user)
+        rows = [s for s in home.build(user) if s.key == 'next'][0].rows
+        self.assertEqual([row['event'].event_name for row in rows], ['Struck later'])
 
     def test_next_events_shows_chief_and_crew_roles(self):
         user = _member()
@@ -692,6 +711,11 @@ class HiddenEventTests(TestCase):
         self._three(approved=True, datetime_start=self.now + timedelta(hours=2),
                     datetime_end=self.now + timedelta(hours=4))
         self.assertEqual([e.event_name for e in _section(self.user, 'soon').rows], ['Plain'])
+        # One that began before today and ends after these days is on now
+        week = Event2019Factory(event_name='Festival', state=State.CONFIRMED, datetime_start=self.now - timedelta(days=5),
+                                datetime_end=self.now + timedelta(days=9))
+        self.assertIn(week, _section(self.user, 'soon').rows)
+        week.delete()
         self._allow()
         self.assertEqual(len(_section(self.user, 'soon').rows), 3)
 

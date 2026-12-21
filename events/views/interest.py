@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 from events import interest
 from events.forms import ChooseForm
 from events.models import BaseEvent, Position, PositionInterest
+from events.tell import link_to, tell
 from events.visibility import can_view
 from helpers.revision import set_revision_comment
 
@@ -86,9 +87,14 @@ def choose(request, position_id):
             person = form.cleaned_data['person']
             job, event = interest.describe(position), position.event
             set_revision_comment('%s is %s' % (person, job), None)
+            on_it = event.positions.filter(person=person).exists()
             interest.assign(position, person)
             event.save()  # saving the event gives the change a revision in its history
-            messages.success(request, "%s is %s for %s, and has been told." % (person, job, event))
+            if on_it and not event.is_test:
+                # The notice of a crew row (events/signals.py) skips someone who is on the event's crew already
+                tell([person], '%s for %s' % (job, event), "You are %s for %s.\n\n%s" % (job, event, link_to(event)))
+            messages.success(request, "%s is %s for %s%s." % (
+                person, job, event, "" if event.is_test else ", and has been told"))
             return HttpResponseRedirect(reverse('events:open-positions'))
     return render(request, 'position_candidates.html', {
         'position': position, 'job': interest.describe(position), 'event': position.event, 'people': people, 'form': form,

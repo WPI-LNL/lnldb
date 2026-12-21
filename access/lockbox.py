@@ -36,9 +36,10 @@ def allowed(ring, kind):
 
 
 @transaction.atomic
-def move(ring, kind, by, in_box, to=None):
+def move(ring, kind, by, in_box, to=None, shown=None):
     """Check ``ring`` out to ``by``, in, or hand it off to ``to``, with ``in_box`` the rings ticked as in the box
-    (ignored for a hand-off). Raises ValueError if the ring isn't where that needs it to be."""
+    (ignored for a hand-off). ``shown`` is the pks (as text) the page asked about: a ring put back since isn't missing
+    for want of a tick. Raises ValueError if the ring isn't where that needs it to be."""
     ring = KeyRing.objects.select_for_update().select_related('owner').get(pk=ring.pk)
     if not allowed(ring, kind):
         raise ValueError("Key ring %s is %s." % (ring, "in the box" if ring.holder is None else "out"))
@@ -49,7 +50,7 @@ def move(ring, kind, by, in_box, to=None):
     if kind == BoxEvent.HAND_OFF:
         in_box, missing = [], set()
     else:
-        missing = set(expected_in_box(ring)) - set(in_box)
+        missing = {other for other in expected_in_box(ring) if shown is None or str(other.pk) in shown} - set(in_box)
     to = by if kind == BoxEvent.OUT else None if kind == BoxEvent.IN else to
     event = BoxEvent.objects.create(kind=kind, ring=ring, by=by, to=to)
     event.in_box.set(in_box)

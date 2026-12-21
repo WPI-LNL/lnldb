@@ -65,11 +65,14 @@ class Call:
 
 
 def calls_of(user, since):
-    """Where a person is expected, soonest first, on events that are going ahead and end after ``since``: their positions,
-    and what they signed up for where they have no position. ``My calls`` and their calendar feed both show these."""
-    going = dict(person=user, event__state__in=(State.CONFIRMED, State.HAPPENED), event__datetime_end__gte=since)
-    held = Position.objects.filter(**going).select_related('event__location')
-    coming = CrewSignup.objects.filter(**going).exclude(event__in=held.values('event')).select_related('event__location')
+    """Where a person is expected, soonest first, on events that are going ahead and end after ``since``, their last part
+    (a strike) included: their positions, and what they signed up for where they have no position. ``My calls`` and their
+    calendar feed both show these."""
+    going = Q(person=user, event__state__in=(State.CONFIRMED, State.HAPPENED)) & (
+        Q(event__datetime_end__gte=since) | Q(event__occurrences__end__gte=since))
+    held = Position.objects.filter(going).distinct().select_related('event__location')
+    coming = CrewSignup.objects.filter(going).distinct().exclude(event__in=held.values('event')) \
+        .select_related('event__location')
     found = []
     for row in [*held.prefetch_related('occurrences__location', 'event__occurrences__location'),
                 *coming.prefetch_related('occurrences__location', 'event__occurrences__location')]:
@@ -176,7 +179,8 @@ def join_group(event):
 
 def save_group_position(position, old_person=None, new=False):
     """After a group's crew row changes, bring its copies along. The person only follows to the ones that still had the
-    old one, and an event that is closed or called off keeps who it had."""
+    old one, and an event that is closed or called off keeps who it had. Where the new one is in the department already,
+    they keep their own row and the old one's goes."""
     if new:
         for event in position.group.events.exclude(state__in=SETTLED):
             copy_to_event(position, event, quietly=True)
@@ -184,9 +188,14 @@ def save_group_position(position, old_person=None, new=False):
     for copy in position.copies.exclude(event__state__in=SETTLED):
         copy.tier = position.tier
         copy.told_with_group = True
-        if copy.person == old_person and not (position.person_id and copy.event.positions.filter(
-                person=position.person_id, areas__category=position.department).exclude(pk=copy.pk).exists()):
-            copy.person = position.person
+        if copy.person == old_person:
+            if position.person_id and copy.event.positions.filter(
+                    person=position.person_id, areas__category=position.department).exclude(pk=copy.pk).exists():
+                if old_person is not None and old_person != position.person:
+                    copy.delete()
+                    continue
+            else:
+                copy.person = position.person
         copy.save()
         _copy_shape(position, copy)
 
@@ -515,10 +524,17 @@ def categories_to_share(user, event):
     return list(dict.fromkeys(found))
 
 
-def on_the_day(event, time):
-    """A time of day a stagehand picked, as a moment on ``event``: on whichever of its days puts it nearest the event,
-    so 12:30 AM on a show that runs past midnight is the next morning."""
-    start, end = timezone.localtime(event.datetime_start), timezone.localtime(event.datetime_end)
+def _span(event, parts):
+    """When the ``parts`` of an event someone signed up for start and end, or the event when they picked none."""
+    if parts:
+        return min(part.start for part in parts), max(part.end for part in parts)
+    return event.datetime_start, event.datetime_end
+
+
+def on_the_day(event, time, parts=()):
+    """A time of day a stagehand picked, as a moment on ``event``: on whichever of the days of their ``parts``, or of the
+    event, puts it nearest them, so 12:30 AM on a show that runs past midnight is the next morning."""
+    start, end = (timezone.localtime(moment) for moment in _span(event, parts))
     days = [start.date() + datetime.timedelta(days=n) for n in range((end.date() - start.date()).days + 1)]
 
     def outside(moment):
@@ -526,10 +542,11 @@ def on_the_day(event, time):
     return min((timezone.make_aware(datetime.datetime.combine(day, time)) for day in days), key=outside)
 
 
-def outside_the_event(event, moment):
-    """Whether a stagehand's time is before the event starts or after it ends, to warn about, never refuse. An event
-    with no times yet can't tell."""
-    return not event.time_unknown and not event.datetime_start <= moment <= event.datetime_end
+def outside_the_event(event, moment, parts=()):
+    """Whether a stagehand's time is before their ``parts``, or the event, start or after they end, to warn about, never
+    refuse. An event with no times yet can't tell."""
+    start, end = _span(event, parts)
+    return not event.time_unknown and not start <= moment <= end
 
 
 def can_sign_up(user, event):

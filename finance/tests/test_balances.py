@@ -356,6 +356,13 @@ class NearMissReferenceTests(TestCase):
         self.assertIn('A.27.16', warning)
         self.assertIn('F.27.16', warning)
 
+    def test_a_closed_request_is_named_and_not_offered_again(self):
+        FundingRequest.objects.create(name='Spring OpEx', reference='A.27.16', fiscal_year=2027, closed=True)
+        found = suggest_all(self.txn)
+        self.assertIn('A.27.16 (Spring OpEx), which is closed', found['warning'])
+        self.assertEqual((found['near_miss'], found['unknown_request'], found['warning_label']),
+                         (None, None, 'Closed request'))
+
     def test_an_exact_match_is_not_a_near_miss(self):
         txn = line(datetime.date(2026, 7, 22), '-15.45', 'Velcro, consumables, (F.27.16)')
         found = suggest_all(txn)
@@ -1340,6 +1347,24 @@ class BalanceInputTests(LedgerFixture, FinanceViewTestCase):
         self.assertTrue(BalanceCheckpoint.objects.filter(
             account=main, as_of=datetime.date(2025, 6, 30), balance=Decimal('10000.00')).exists())
 
+    def test_clearing_the_opening_cash_takes_it_off_file(self):
+        url, field = reverse('finance:opening-balances'), 'cash_%s' % account('226-AG').pk
+        self.client.post(url, {field: '9999.00'})
+        self.client.post(url, {field: ''})
+        self.assertFalse(BalanceCheckpoint.objects.filter(as_of=datetime.date(2025, 6, 30)).exists())
+        self.assertTrue(BalanceCheckpoint.objects.filter(as_of=datetime.date(2026, 6, 30)).exists())
+
+    def test_a_retired_funds_opening_survives_a_save(self):
+        url, field = reverse('finance:opening-balances'), 'fund_%s_%s' % (account('226-AG').pk, fund('sga_fr').pk)
+        self.client.post(url, {field: '-300.00'})
+        FundSource.objects.filter(slug='sga_fr').update(is_active=False)
+        reset_finance_cache()
+        self.addCleanup(reset_finance_cache)
+        form = self.client.get(url).context['form']
+        self.assertIn(field, form.fields)
+        self.client.post(url, {field: '-300.00'})
+        self.assertEqual(FundTransfer.objects.get(kind=FundTransfer.OPENING).from_fund, fund('sga_fr'))
+
 
 class CloseYearTests(LedgerFixture, FinanceViewTestCase):
 
@@ -1368,6 +1393,19 @@ class CloseYearTests(LedgerFixture, FinanceViewTestCase):
         self.assertContains(response, '1 line still in the queue')
         self.assertContains(response, 'overspent by')
         self.assertContains(response, 'still awaiting')
+        self.assertContains(response, 'No encumbrances left open')
+
+    def test_an_encumbrance_from_an_earlier_year_is_still_open(self):
+        ParsedTransaction.objects.create(
+            amount=Decimal('-70.00'), effective_date=datetime.date(2025, 6, 1), description='Old order',
+            fund_source=fund('legacy'), lnl_spend_category=category('consumables'))
+        response = self.client.get(self.url)
+        self.assertContains(response, '1 encumbrance still open')
+        self.assertContains(response, 'fy=all&amp;kind=encumbrance')
+
+    def test_a_year_that_is_no_year_is_not_found(self):
+        for year in ('0000', '0001'):
+            self.assertEqual(self.client.get('/db/finance/balances/close/%s/' % year).status_code, 404)
 
     def test_closing_squares_the_balances_and_records_them(self):
         self._close()

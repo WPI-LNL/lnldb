@@ -69,6 +69,8 @@
                 <td class="lnl-num">${{ service_instance.cost|floatformat:2|intcomma }}</td>
             </tr>
         {% endfor %}
+    {% endif %}
+    {% if event.is_event2019 %}{# a 2012 event's extras are listed above, by category #}
         {% for extra_instance in event.extrainstance_set.all %}
             <tr>
                 <td>{{ extra_instance }} <strong>x{{ extra_instance.quant }}</strong></td>
@@ -113,15 +115,15 @@
 
     {% if event.uses_new_discounts %}
         {% if event.rentals.exists %}
+            {% for rental in event.rentals.all %}
+                {% if rental.rental_fee_applied %}
+                    <tr>
+                        <td>{{ rental.name }} ({{ rental.cost|floatformat:2|intcomma }}) <strong>x{{ rental.quantity }}</strong></td>
+                        <td class="lnl-num">${{ rental.totalcost|floatformat:2|intcomma }}</td>
+                    </tr>
+                {% endif %}
+            {% endfor %}
             {% if event.rental_fee_total > 0 %}
-                {% for rental in event.rentals.all %}
-                    {% if rental.rental_fee_applied %}
-                        <tr>
-                            <td>{{ rental.name }} ({{ rental.cost|floatformat:2|intcomma }}) <strong>x{{ rental.quantity }}</strong></td>
-                            <td class="lnl-num">${{ rental.totalcost|floatformat:2|intcomma }}</td>
-                        </tr>
-                    {% endif %}
-                {% endfor %}
                 <tr>
                     <td>LNL sub-rental fee ({{ event.rental_fee_percent|floatformat }}%)</td>
                     <td class="lnl-num">${{ event.rental_fee_total|floatformat:2|intcomma }}</td>

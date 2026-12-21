@@ -51,6 +51,7 @@ that way would be invisible to the picker this exists to feed.
 """
 import datetime
 import json
+import re
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -72,6 +73,16 @@ from finance.suggestions import event_name_from_transaction
 #: by ``id=<source pk>``. The bare marker is what ``--clear`` matches; the
 #: marker with an id is what makes re-running this idempotent.
 IMPORT_MARKER = '[lnldb-import:real-events]'
+
+
+def imported_as(source_id):
+    """ The pks of the events here that this command made from the source's event ``source_id``. """
+    marker = '%s id=%s' % (IMPORT_MARKER, source_id)
+    # The whole number: event 12's marker is also the start of event 123's.
+    whole = re.compile(re.escape(marker) + r'(?!\d)')
+    return [pk for pk, notes in BaseEvent.objects.non_polymorphic().filter(internal_notes__contains=marker)
+            .order_by('pk').values_list('pk', 'internal_notes') if whole.search(notes)]
+
 
 #: Where the production database lives. Overridable so a staging copy, or a
 #: local second instance, can be pointed at instead.
@@ -336,7 +347,7 @@ class Command(BaseCommand):
         existing = 0
         for row in usable:
             marker = '%s id=%s' % (IMPORT_MARKER, row['source_id'])
-            if BaseEvent.objects.filter(internal_notes__contains=marker).exists():
+            if imported_as(row['source_id']):
                 existing += 1
                 continue
             if not dry_run:

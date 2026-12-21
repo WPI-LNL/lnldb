@@ -421,6 +421,30 @@ class BudgetFormTests(TestCase):
         ], make_budget())
         self.assertFalse(categories.is_valid())
 
+    def test_names_can_be_swapped_and_used_again(self):
+        fr = make_budget()
+        saved = [BudgetCategory.objects.create(funding_request=fr, name=name, sort_order=n)
+                 for n, name in enumerate(('Lights', 'Audio', 'Film'))]
+        rows = [{'id': str(one.pk), 'key': str(one.pk), 'name': name, 'sort_order': str(n)}
+                for n, (one, name) in enumerate(zip(saved, ('Audio', 'Film', 'Film')))]
+        rows[2]['DELETE'] = 'on'
+        for names in (('Audio', 'Film'), ('Film', 'Audio')):  # one name taken from a removed one, then a swap
+            for row, name in zip(rows, names):
+                row['name'] = name
+            categories = self.post_categories(rows, fr)
+            self.assertTrue(categories.is_valid(), categories.errors)
+            categories.save()
+            self.assertEqual(tuple(fr.budget_categories.order_by('pk').values_list('name', flat=True)), names)
+            rows = rows[:2]
+
+    def test_an_old_requests_year_stays(self):
+        """ With its year missing from the list, the browser would send the first one instead. """
+        fr = FundingRequest.objects.create(name='Truss', fiscal_year=2009)
+        form = FundingRequestForm(instance=fr)
+        self.assertIn('<option value="2009" selected>', str(form['fiscal_year']))
+        form = FundingRequestForm({'name': 'Truss', 'fiscal_year': '2009'}, instance=fr)
+        self.assertTrue(form.is_valid(), form.errors)
+
     def test_removing_a_category_leaves_its_lines_with_none(self):
         fr = make_budget()
         film = BudgetCategory.objects.create(funding_request=fr, name='Film')

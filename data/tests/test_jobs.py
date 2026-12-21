@@ -52,6 +52,22 @@ class DueTests(TestCase):
         self.assertEqual(self.run_at(at(2027, 1, 19, 10)), ['digest'])
         self.assertEqual(self.run_at(at(2027, 1, 19, 10, 15)), [])
 
+    def test_a_weekly_one_that_failed_is_tried_again_each_hour(self):
+        def digest():
+            self.ran.append('digest')
+            if len(tries) < 2:
+                tries.append(1)
+                raise OSError('no mail server')
+        tries = []
+        jobs.weekly('digest', weekday=0, hour=8)(digest)
+        self.run_at(at(2027, 1, 4, 7))
+        with self.assertLogs('data.jobs', 'ERROR'):
+            self.assertEqual(self.run_at(at(2027, 1, 4, 8)), ['digest'])
+            self.assertEqual(self.run_at(at(2027, 1, 4, 8, 15)), [])
+            self.assertEqual(self.run_at(at(2027, 1, 4, 9)), ['digest'])
+        self.assertEqual(self.run_at(at(2027, 1, 4, 10)), ['digest'])  # it worked, so that is the week's
+        self.assertEqual(self.run_at(at(2027, 1, 4, 12)), [])
+
     def test_running_one_by_hand_first_does_not_stop_the_rest_for_good(self):
         jobs.every('often', minutes=15)(lambda: self.ran.append('often'))
         jobs.daily('missing-payers', hour=7)(lambda: self.ran.append('missing-payers'))

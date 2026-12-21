@@ -1,8 +1,8 @@
-"""``helpers/util.py``: following only this site's addresses, and filling in a form class's arguments."""
+"""``helpers/util.py``: following only this site's addresses, reading an id, and filling in a form class's arguments."""
 from django import forms
 from django.test import RequestFactory, SimpleTestCase
 
-from .util import curry_class, own_page
+from .util import curry_class, own_page, row_id, row_ids
 
 
 class OwnPageTests(SimpleTestCase):
@@ -12,6 +12,14 @@ class OwnPageTests(SimpleTestCase):
                                   ('https://example.com/db/', '/db/'), ('//example.com', '/db/'), ('', '/db/'),
                                   (None, '/db/')):
             self.assertEqual(own_page(request, address, '/db/'), expected, address)
+
+
+class RowIdTests(SimpleTestCase):
+    def test_only_a_number_an_id_could_be_is_read(self):
+        for text, expected in (('12', 12), (' 12 ', 12), ('', None), (None, None), ('abc', None), ('-1', None),
+                               ('\u00b2', None), ('9' * 18, int('9' * 18)), ('9' * 19, None), ('9' * 5000, None)):
+            self.assertEqual(row_id(text), expected, text)
+        self.assertEqual(row_ids(['3', '\u00b2', '4']), [3, 4])
 
 
 class EventForm(forms.Form):

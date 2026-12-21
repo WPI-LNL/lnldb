@@ -30,7 +30,7 @@ from events.tests.generators import CategoryFactory, Event2019Factory, EventFact
 from finance import activity, reports
 from finance.activity import _allocate, load_work
 from finance.calculators import event_prices
-from finance.models import Billing, money
+from finance.models import Billing, money, reset_finance_cache
 from finance.reports import Period, activity_trends, as_csv, work_split
 from finance.tests.test_views import FinanceViewTestCase
 
@@ -305,6 +305,7 @@ class EventPriceTests(Catalog, TestCase):
             events = [self.book(show('Show %d' % index, when(2026, 3, 1)), self.l2, self.s2,
                                 haze=1)
                       for index in range(count)]
+            reset_finance_cache()
             with CaptureQueriesContext(connection) as captured:
                 event_prices([event.pk for event in events])
             return len(captured)

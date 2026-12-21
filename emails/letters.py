@@ -183,7 +183,7 @@ def fill(text, values):
 def escape_markdown(value):
     """Text someone typed (an event's name), put into a letter's HTML as it reads: its stars, brackets and the like
     are escaped so they can't make a link or bold text in an LNL email."""
-    return re.sub(r'([\\`*_\[\]()#+!<>|-])', r'\\\1', str(value))
+    return re.sub(r'([\\`*_\[\]()#+!<>-])', r'\\\1', str(value))
 
 
 def fill_subject(text, values):
@@ -226,7 +226,9 @@ def to_text(text):
         label, url = match.group(1), match.group(2)
         return url if label in url else '%s (%s)' % (label, url)
     text = re.sub(r'\[([^\]]+)\]\(([^)\s]+)\)', link, text)
-    text = re.sub(r'(\*\*|__)(.+?)\1', r'\2', text)
+    text = re.sub(r'\*\*(.+?)\*\*', r'\1', text)
+    # A web address keeps its underscores
+    text = re.sub(r'(https?://\S+)|(?<!\w)__(.+?)__(?!\w)', lambda match: match.group(1) or match.group(2), text)
     return re.sub(r'^#+\s*', '', text, flags=re.M).replace('\r\n', '\n')
 
 

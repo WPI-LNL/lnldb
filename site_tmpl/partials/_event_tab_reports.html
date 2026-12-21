@@ -11,7 +11,7 @@
                 <a class="btn btn-outline-primary" href="{{ report_button.1 }}"><i class="bi bi-{{ report_button.2 }}" aria-hidden="true"></i> {{ report_button.0 }}</a>
             {% endif %}
     </div>
-    {% include 'partials/_reports.html' with reports=event.submitted_reports %}
+    {% include 'partials/_reports.html' %}
     {% if group_reports %}<p>Still owed for the whole group: {% for duty in group_reports %}{{ duty.person }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
     {% if event.crew_needing_reports %}
         <div class="lnl-section-head">

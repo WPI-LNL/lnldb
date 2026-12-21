@@ -46,6 +46,33 @@ class RentalTests(ViewTestCase):
         self.assertEqual(self.line(item='Cable').totalcost, 0)
         self.assertEqual(self.line(quantity=4, unit_price=Decimal('10.00')).terms, '$10.00 each a week, 2 weeks')
 
+    def test_a_week_with_a_clock_change_in_it_is_one_week(self):
+        out, back = (timezone.make_aware(datetime.datetime(2026, month, day, 17)) for month, day in ((10, 30), (11, 6)))
+        Event2019.objects.filter(pk=self.event.pk).update(datetime_start=out, datetime_end=back)
+        for per, count in ((PullItem.WEEK, 1), (PullItem.DAY, 7)):
+            # From the database, where times are UTC
+            line = PullItem.objects.get(pk=self.line(unit_price=Decimal('10.00'), per=per).pk)
+            self.assertEqual(line.period_count, count)
+
+    def test_repricing_counts_the_weeks_again(self):
+        self.allow('view_events', 'adjust_event_charges')
+        line = self.line(unit_price=Decimal('10.00'))
+        pricing.freeze(self.event)
+        Event2019.objects.filter(pk=self.event.pk).update(datetime_end=self.event.datetime_start + datetime.timedelta(weeks=4))
+        url = reverse('events:reprice', args=[self.event.pk])
+        page = self.client.get(url)
+        self.assertEqual((page.context['was'], page.context['now']), (Decimal('20.00'), Decimal('40.00')))
+        self.assertContains(page, 'counted from the dates again')
+        self.client.post(url, {'reason': 'Kept longer'})
+        line.refresh_from_db()
+        self.assertIsNone(line.periods)
+
+    def test_a_duplicate_brings_the_gear_once(self):
+        self.line(quantity=4, unit_price=Decimal('10.00'))
+        for files in (False, True):
+            copy = copying.copy_event(self.event, 7, copying.What(files=files), self.user)
+            self.assertEqual((copy.pull_list.count(), copy.cost_total), (1, Decimal('80.00')))
+
     def test_gear_takes_no_discount_and_sga_funded_doesnt_pay_it(self):
         self.line(quantity=4, unit_price=Decimal('10.00'))
         self.line(item='Cable', quantity=9)

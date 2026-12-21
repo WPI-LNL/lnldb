@@ -195,6 +195,14 @@ class LetterTests(SimpleTestCase):
         self.assertEqual(letters.to_text('**Slack**: [us](https://x.test/) and [https://y.test](https://y.test)'),
                          'Slack: us (https://x.test/) and https://y.test')
 
+    def test_the_text_part_keeps_an_address_with_double_underscores(self):
+        for address in ('https://x.test/d/1a__b__c/edit', 'https://x.test/d/__b__/edit', 'https://x.test/open?id=__b__'):
+            self.assertEqual(letters.to_text('__Look__: [plan](%s)' % address), 'Look: plan (%s)' % address)
+        self.assertEqual(letters.to_text('**Tech**s'), 'Techs')
+
+    def test_a_name_with_a_bar_reads_as_typed(self):
+        self.assertIn('Dance | Drama', letters.to_html(letters.escape_markdown('Dance | Drama')))
+
     def test_the_meeting_notice_preview_uses_the_letter(self):
         subject, html, text = previews.build('meeting-notice', ('{meeting_type} soon', 'Come on {date}.'))
         self.assertEqual(subject, 'General soon')
@@ -272,7 +280,34 @@ class LetterEditorTests(ViewTestCase):
         self.user.save()
         self.client.post(self.url, {'subject': 'Hello {first_name}', 'body': 'Hi {first_name}\n{meetings}', 'test': ''})
         self.assertEqual([(m.subject, m.to) for m in mail.outbox], [('[Test] Hello Jordan', ['secretary@example.com'])])
+        self.assertIn('lnl@wpi.edu', mail.outbox[0].from_email)
         self.assertEqual(Letter.objects.get(key='welcome').subject, 'Welcome to LNL!')
+
+    def test_a_test_that_cant_go_says_so_and_keeps_what_was_typed(self):
+        self.may_edit()
+        data = {'subject': 'Hello', 'body': 'Brand new words {first_name}\n{meetings}', 'test': ''}
+        self.user.email = ''
+        self.user.save()
+        page = self.client.post(self.url, data)
+        self.assertContains(page, 'has no email address')
+        self.assertContains(page, 'Brand new words')
+        self.assertEqual(mail.outbox, [])
+        self.user.email = 'secretary@example.com'
+        self.user.save()
+        with mock.patch('emails.views.EmailMultiAlternatives.send', side_effect=TimeoutError):
+            page = self.client.post(self.url, data)
+        self.assertContains(page, 'be sent. What you typed is still here')
+        self.assertContains(page, 'Brand new words')
+
+    def test_the_first_wording_can_be_put_back_after_one_change(self):
+        from emails.models import Letter
+        self.may_edit()
+        self.assertNotContains(self.client.get(self.url), 'value="first"')
+        self.client.post(self.url, {'subject': 'Hey', 'body': 'Changed {first_name}\n{meetings}', 'save': ''})
+        self.assertContains(self.client.get(self.url), 'value="first"')
+        self.client.post(self.url, {'put_back': 'first'})
+        letter, kind = Letter.objects.get(key='welcome'), letters.KINDS['welcome']
+        self.assertEqual((letter.subject, letter.body), (kind.subject, kind.body))
 
     def test_the_draft_preview_draws_what_is_typed(self):
         self.may_edit()

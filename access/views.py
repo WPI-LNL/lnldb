@@ -318,7 +318,8 @@ def temp_id_step(request, pk, step):
     if step == 'approve' and made.status == TempIDRequest.ASKED and \
             request.user.has_perm('access.approve_tempidrequest'):
         tempids.approve(made, request.user)
-        messages.success(request, "Approved. Whoever puts temp IDs in is told.")
+        messages.success(request, "Approved. %s is told." % made.person if made.physical else
+                         "Approved. Whoever puts temp IDs in is told.")
     elif step == 'put-in' and made.status == TempIDRequest.APPROVED and not made.physical and \
             request.user.has_perm('access.put_in_tempidrequest'):
         if TempIDSettings.load().level is None:
@@ -448,7 +449,8 @@ def key_move(request, pk, kind):
     if request.method == 'POST' and form.is_valid():
         data = form.cleaned_data
         try:
-            event = lockbox.move(ring, kind, request.user, data.get('in_box', []), to=data.get('to'))
+            event = lockbox.move(ring, kind, request.user, data.get('in_box', []), to=data.get('to'),
+                                 shown=data.get('shown'))
         except ValueError as error:
             messages.error(request, str(error))
         else:

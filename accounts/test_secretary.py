@@ -175,6 +175,28 @@ class SecretaryTermsTests(ViewTestCase):
         self.assertEqual((form.initial['meeting_type'], form.initial['location']), (self.gbm.pk, self.room.pk))
         self.assertFalse(TermMeeting.objects.filter(term=self.b).exists())
 
+    def test_last_terms_meetings_saved_unchanged_are_saved(self):
+        self.grant('change_term')
+        TermMeeting.objects.create(term=self.a, meeting_type=self.gbm, day=3, start=T(17), end=T(18), location=self.room)
+        url = reverse('accounts:secretary-term-meetings', args=[self.b.pk]) + '?copy=%d' % self.a.pk
+        self.client.post(url, self.meetings_post([
+            {'meeting_type': self.gbm.pk, 'day': '3', 'start': '17:00', 'end': '18:00', 'location': self.room.pk}]))
+        self.assertEqual(TermMeeting.objects.get(term=self.b).location, self.room)
+
+    def test_two_saved_rows_can_not_swap_kinds(self):
+        self.grant('change_term')
+        rows = [TermMeeting.objects.create(term=self.a, meeting_type=kind, day=3, start=T(17), end=T(18))
+                for kind in (self.gbm, self.exec)]
+        response = self.client.post(reverse('accounts:secretary-term-meetings', args=[self.a.pk]), self.meetings_post([
+            {'id': row.pk, 'meeting_type': kind.pk, 'day': '3', 'start': '17:00', 'end': '18:00'}
+            for row, kind in zip(rows, (self.exec, self.gbm))], initial=2))
+        self.assertContains(response, 'Change the days and times there instead')
+        # A kind the row above it gives up is free by the time this one is saved
+        self.client.post(reverse('accounts:secretary-term-meetings', args=[self.a.pk]), self.meetings_post([
+            {'id': rows[0].pk, 'meeting_type': self.gbm.pk, 'day': '3', 'start': '17:00', 'end': '18:00', 'DELETE': 'on'},
+            {'id': rows[1].pk, 'meeting_type': self.gbm.pk, 'day': '4', 'start': '17:00', 'end': '18:00'}], initial=2))
+        self.assertEqual(list(TermMeeting.objects.values_list('pk', 'meeting_type')), [(rows[1].pk, self.gbm.pk)])
+
     def test_a_note_added_from_the_page_comes_back_to_it(self):
         self.grant('add_calendarnote')
         back = reverse('accounts:secretary-terms') + '?year=2026#term-A26'
@@ -195,7 +217,7 @@ class MakingMeetingsPageTests(ViewTestCase):
         super().setUp()
         clear_academic_calendar(self)
         # A term far enough ahead that none of it is past.
-        self.term = Term.objects.create(term='C', year=2030, classes_start=D(2030, 1, 14), classes_end=D(2030, 3, 8))
+        self.term = Term.objects.create(term='C', year=2058, classes_start=D(2058, 1, 14), classes_end=D(2058, 3, 8))
         self.gbm = MeetingType.objects.create(name='Weekly', public_name='GBMs')
         self.room = LocationFactory(name='Room 219', available_for_meetings=True)
         self.other = LocationFactory(name='Room 116', available_for_meetings=True)
@@ -210,26 +232,26 @@ class MakingMeetingsPageTests(ViewTestCase):
 
     def test_the_card_offers_to_make_them_then_counts_them(self):
         url = reverse('accounts:secretary-make-meetings', args=[self.row.pk])
-        page = self.client.get(reverse('accounts:secretary-terms'), {'year': 2029})
+        page = self.client.get(reverse('accounts:secretary-terms'), {'year': 2057})
         self.assertContains(page, url)
         self.assertContains(page, "Make this term's meetings")
-        self.client.post(url, {'on': ['2030-01-16', '2030-01-23']})
-        self.assertContains(self.client.get(reverse('accounts:secretary-terms'), {'year': 2029}), '2 of 8 made')
+        self.client.post(url, {'on': ['2058-01-16', '2058-01-23']})
+        self.assertContains(self.client.get(reverse('accounts:secretary-terms'), {'year': 2057}), '2 of 8 made')
 
     def test_making_the_ticked_weeks(self):
         url = reverse('accounts:secretary-make-meetings', args=[self.row.pk])
         response = self.client.get(url)
         self.assertEqual(len(response.context['weeks']), 8)
-        response = self.client.post(url, {'on': ['2030-01-16', '2030-01-23', '2030-01-17', 'nonsense']})
-        self.assertRedirects(response, reverse('accounts:secretary-terms') + '?year=2029#term-C30',
+        response = self.client.post(url, {'on': ['2058-01-16', '2058-01-23', '2058-01-17', 'nonsense']})
+        self.assertRedirects(response, reverse('accounts:secretary-terms') + '?year=2057#term-C58',
                              fetch_redirect_response=False)
         # A Thursday isn't one of the row's days, so it is left out.
-        self.assertEqual(sorted(m.datetime.date() for m in self.row.made.all()), [D(2030, 1, 16), D(2030, 1, 23)])
+        self.assertEqual(sorted(m.datetime.date() for m in self.row.made.all()), [D(2058, 1, 16), D(2058, 1, 23)])
 
     def test_a_second_click_looks_only_once_it_has_its_turn(self):
         """ The row is locked before the weeks already made are read, so two clicks at once can't both find none. """
         with CaptureQueriesContext(connection) as queries:
-            self.client.post(reverse('accounts:secretary-make-meetings', args=[self.row.pk]), {'on': ['2030-01-16']})
+            self.client.post(reverse('accounts:secretary-make-meetings', args=[self.row.pk]), {'on': ['2058-01-16']})
         asked = [query['sql'] for query in queries]
         making = max(index for index, sql in enumerate(asked) if sql.startswith('SAVEPOINT')
                      and any(later.startswith('INSERT INTO "meetings_meeting"') for later in asked[index:]))
@@ -247,7 +269,7 @@ class MakingMeetingsPageTests(ViewTestCase):
 
     def test_a_new_room_offers_to_move_the_meetings_and_moves_them(self):
         self.client.post(reverse('accounts:secretary-make-meetings', args=[self.row.pk]),
-                         {'on': ['2030-01-16', '2030-01-23']})
+                         {'on': ['2058-01-16', '2058-01-23']})
         response = self.save_row(location=self.other.pk)
         move_url = reverse('accounts:secretary-term-move', args=[self.term.pk])
         self.assertRedirects(response, move_url, fetch_redirect_response=False)
@@ -255,14 +277,23 @@ class MakingMeetingsPageTests(ViewTestCase):
         self.client.post(move_url, {'move': '1'})
         self.assertEqual(set(self.row.made.values_list('location', flat=True)), {self.other.pk})
 
+    def test_a_row_corrected_twice_still_offers_to_move_its_meetings(self):
+        self.client.post(reverse('accounts:secretary-make-meetings', args=[self.row.pk]), {'on': ['2058-01-16']})
+        move_url = reverse('accounts:secretary-term-move', args=[self.term.pk])
+        self.save_row(day='1')
+        self.assertRedirects(self.save_row(day='1', start='18:00', end='19:00'), move_url, fetch_redirect_response=False)
+        self.client.post(move_url, {'move': '1'})
+        self.assertEqual(timezone.localtime(self.row.made.get().datetime).replace(tzinfo=None),
+                         datetime.datetime(2058, 1, 14, 18))
+
     def test_leaving_them_changes_nothing(self):
-        self.client.post(reverse('accounts:secretary-make-meetings', args=[self.row.pk]), {'on': ['2030-01-16']})
+        self.client.post(reverse('accounts:secretary-make-meetings', args=[self.row.pk]), {'on': ['2058-01-16']})
         self.save_row(start='18:00', end='19:00')
         self.client.post(reverse('accounts:secretary-term-move', args=[self.term.pk]), {'leave': '1'})
         self.assertEqual(timezone.localtime(self.row.made.get().datetime).hour, 17)
 
     def test_saving_without_a_change_goes_straight_back(self):
-        self.client.post(reverse('accounts:secretary-make-meetings', args=[self.row.pk]), {'on': ['2030-01-16']})
+        self.client.post(reverse('accounts:secretary-make-meetings', args=[self.row.pk]), {'on': ['2058-01-16']})
         response = self.save_row()
-        self.assertRedirects(response, reverse('accounts:secretary-terms') + '?year=2029#term-C30',
+        self.assertRedirects(response, reverse('accounts:secretary-terms') + '?year=2057#term-C58',
                              fetch_redirect_response=False)

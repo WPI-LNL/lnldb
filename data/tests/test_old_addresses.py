@@ -1,5 +1,8 @@
 """Addresses production had before 2026-12-17 that someone may have saved: each still opens its page."""
+from django.contrib.sites.models import Site
 from django.test import TestCase
+
+from data.models import ResizedRedirect
 
 
 class OldAddressTests(TestCase):
@@ -20,3 +23,9 @@ class OldAddressTests(TestCase):
                 ('/db/members/3/set_password/', '/db/members/3/set-password/')]:
             with self.subTest(old):
                 self.assertRedirects(self.client.get(old), new, status_code=301, fetch_redirect_response=False)
+
+    def test_one_added_in_the_admin_answers_with_or_without_its_slash(self):
+        ResizedRedirect.objects.create(site=Site.objects.get_current(), old_path='/old-page/', new_path='/db/')
+        for old in ('/old-page/', '/old-page'):
+            self.assertRedirects(self.client.get(old), '/db/', fetch_redirect_response=False)
+        self.assertEqual(self.client.get('/other-page').status_code, 404)

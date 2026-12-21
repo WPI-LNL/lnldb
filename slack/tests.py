@@ -123,6 +123,9 @@ class SlackTemplateTags(TestCase):
         self.assertEqual(slack.slack(test_without_channel), test_without_channel)
         link = "[#webdev](https://wpilnl.slack.com/app_redirect?channel=webdev)"
         self.assertEqual(slack.slack("#webdev, yes #webdev"), "%s, yes %s" % (link, link))
+        for text in ('https://docs.example.com/edit#gid=0', '[the sheet](https://docs.example.com/edit#gid=0)',
+                     '#Announcements', 'motion #1234'):
+            self.assertEqual(slack.slack(text), text)
 
 
 class SlackViews(ViewTestCase):

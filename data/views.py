@@ -1,9 +1,6 @@
 """Site-wide views: search (the top bar's box and its results page), file downloads, the maintenance page and
 the error pages. What search finds is decided in ``data/search.py``."""
-import mimetypes
 import os
-import stat
-from urllib.parse import quote_plus
 
 from ajax_select import registry
 from ajax_select.views import ajax_lookup
@@ -188,18 +185,8 @@ def serve_file(request, att_file, forced_name=None):
     if not was_modified_since(request.META.get('HTTP_IF_MODIFIED_SINCE'),
                               statobj.st_mtime):
         return HttpResponseNotModified()
-    content_type, encoding = mimetypes.guess_type(att_file.path)
-    content_type = content_type or 'application/octet-stream'
-    response = FileResponse(att_file, content_type=content_type)
+    response = FileResponse(att_file, as_attachment=True, filename=str(forced_name or att_file.name).split('/')[-1])
     response["Last-Modified"] = http_date(statobj.st_mtime)
-    if stat.S_ISREG(statobj.st_mode):
-        response["Content-Length"] = statobj.st_size
-    if encoding:
-        response["Content-Encoding"] = encoding
-    name = forced_name or att_file.name
-    name = name.split('/')[-1]
-    response["Content-Disposition"] = 'attachment; filename="%s"; filename*=UTF-8\'\'%s' % \
-                                      (str(name).replace('"', ''), quote_plus(name))
     return response
 
 

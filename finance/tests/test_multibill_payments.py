@@ -26,13 +26,13 @@ from django.urls import reverse
 from events.models import EventArbitrary
 from finance import balances
 from finance.billing import mark_paid_from_payments
-from finance.calculators import (bill_payments, event_financials, event_pnl_rows,
+from finance.calculators import (bill_payments, billing_totals, event_financials, event_pnl_rows,
                                  multibill_income, received_by_event, revenue_by_source)
 from finance.forms import ReconcileForm
 from events.tests.generators import mark, UserFactory
 from finance.models import Billing, MultiBilling, ParsedTransaction, TransactionStatus
 from finance.suggestions import EXPORT, GUESS, MEMO, suggest_all
-from finance.tests.test_bill_payments import payment
+from finance.tests.test_bill_payments import filed, payment
 from finance.tests.test_billing_page import show
 from finance.tests.test_revenue_sources import CacheResetMixin
 from finance.tests.test_views import FinanceViewTestCase
@@ -115,6 +115,25 @@ class ShareTests(MultibillFixture, CacheResetMixin, TestCase):
     def setUp(self):
         super().setUp()
         self.build()
+
+    def test_what_the_events_owe_adds_up_to_what_the_bill_does(self):
+        """ $250 filed on the first film covers its $150 share and $100 of the second's. """
+        filed(self.films[0], '250.00', PAID_IN)
+
+        def owed():
+            rows = event_pnl_rows(2026, include_unlinked=True)
+            self.assertEqual(billing_totals(2026)['owed'], sum(row['owed'] for row in rows))
+            self.assertEqual({row['event'].pk for row in event_pnl_rows(2026, include_unlinked=True,
+                                                                        flag='billed_not_received')},
+                             {row['event'].pk for row in rows if row['owed']})
+            books = balances.Books()
+            unpaid = books.billed_unpaid(books.billing_account, datetime.date(2025, 12, 1))
+            self.assertEqual({bill.event.pk: bill.owed for bill in unpaid},
+                             {row['event'].pk: row['owed'] for row in rows if row['owed']})
+            return {row['event'].event_name: (row['owed'], row['payment_state']) for row in rows}
+        self.assertEqual(owed(), {'Film 1': (Decimal('0.00'), 'paid'), 'Film 2': (Decimal('50.00'), 'awaiting')})
+        filed(self.films[0], '50.00', PAID_IN)
+        self.assertEqual(owed(), {'Film 1': (Decimal('0.00'), 'paid'), 'Film 2': (Decimal('0.00'), 'paid')})
 
     def shares(self, entries=None):
         return [(event.pk, share) for _, event, share

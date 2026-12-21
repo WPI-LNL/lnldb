@@ -22,9 +22,8 @@ STATIC_JS = os.path.join(REPO, 'static', 'js')
 #: Not lnldb's pages: emails and PDFs carry their own inline styles, and admin/ overrides
 #: Django admin's templates.
 SKIP_DIRS = {'emails', 'pdf_templates', 'admin'}
-#: Our own scripts; the vendored libraries in static/js are left alone.
-OWN_JS = ('budget.js', 'charts.js', 'encumbrance.js', 'formset_rows.js', 'fr_lines.js', 'ledger.js', 'lnl.js', 'po_review.js',
-          'queue.js', 'refresh-event-pricelist.js', 'routing.js', 'split.js', 'event-schedule.js', 'lnl-calendar.js')
+#: Our own scripts: everything in static/js but the one library there.
+OWN_JS = sorted(name for name in os.listdir(STATIC_JS) if name.endswith('.js') and name != 'Chart.bundle.min.js')
 
 #: Bootstrap 3 and 4 class names with no meaning in Bootstrap 5.
 OLD_CLASSES = re.compile(

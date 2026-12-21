@@ -53,7 +53,7 @@ def report_form_request(request, fiscal_year):
     offered = list(requests.filter(fiscal_year=fiscal_year) if fiscal_year else requests)
     raw = (request.GET.get('request') or '').strip()
     if raw:
-        if not raw.isdigit():
+        if not raw.isdecimal():
             raise Http404
         chosen = get_object_or_404(requests, pk=raw)
         if chosen not in offered:
@@ -72,7 +72,7 @@ def report_form_budget(request, fiscal_year):
     budgets = list(FundingRequest.objects.budgets().with_totals().order_by('-fiscal_year'))
     raw = (request.GET.get('budget') or '').strip()
     if raw:
-        if not raw.isdigit():
+        if not raw.isdecimal():
             raise Http404
         return budgets, get_object_or_404(FundingRequest.objects.budgets().with_totals(),
                                           pk=raw)
@@ -180,7 +180,7 @@ def report(request, slug):
                     return file_response(brf.all_pdfs(budget_form, request), 'application/zip',
                                          budget_form.zip_filename, 'attachment')
                 raw = (request.GET.get('line') or '').strip()
-                item = budget_form.line(int(raw)) if raw.isdigit() else None
+                item = budget_form.line(int(raw)) if raw.isdecimal() else None
                 if item is None:
                     raise Http404
                 return file_response(brf.line_pdf(budget_form, item, request),

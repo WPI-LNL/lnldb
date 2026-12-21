@@ -28,6 +28,7 @@ from events.models import (BaseEvent, ClientCategory, Organization, Organization
 from events.visibility import visible_to
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.revision import set_revision_comment
+from helpers.util import row_id, row_ids
 
 logger = logging.getLogger(__name__)
 
@@ -44,8 +45,8 @@ def vieworgs(request):
     category = request.GET.get('category', '')
     if category == 'none':
         orgs = orgs.filter(category__isnull=True)
-    elif category.isdigit():
-        orgs = orgs.filter(category_id=int(category))
+    elif row_id(category) is not None:
+        orgs = orgs.filter(category_id=row_id(category))
     else:
         category = ''
     context = {'orgs': orgs.filter(archived=archived), 'archived': archived, 'sees_archived': sees_archived,
@@ -63,7 +64,7 @@ def details_for_event_form(request):
     event sees what is on file while they are talking to the client, and can fix it. A client this person can't see is
     left out, and its fund and worktag need ``show_org_billing``. Nothing is emailed or asked of the client."""
     def ids(name):
-        return [int(part) for part in request.GET.get(name, '').split(',') if part.strip().isdigit()]
+        return row_ids(request.GET.get(name, '').split(','))
     payer = (ids('payer') or [None])[0]
     wanted = list(dict.fromkeys(ids('clients') + ([payer] if payer else [])))
     found = Organization.objects.filter(pk__in=wanted).select_related('user_in_charge', 'category').in_bulk()

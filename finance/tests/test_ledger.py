@@ -19,7 +19,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, ProjectTag,
-                            TransactionStatus, reset_finance_cache)
+                            RuleOverride, TransactionStatus, reset_finance_cache)
 from finance.tests.test_views import FinanceViewTestCase
 from finance.tests.util import category, fund
 
@@ -107,9 +107,10 @@ class LedgerFacetTests(LedgerRowsTestCase):
 
     def test_a_non_numeric_project_is_ignored(self):
         """ ``project`` is an id, so anything else is a malformed URL, not a filter. """
-        response = self._ledger('project=NEL26')
-        self.assertContains(response, 'Gaff tape')
-        self.assertContains(response, 'Chain motor service')
+        for query in ('project=NEL26', 'project=²', 'event=²', 'multibill=²'):
+            response = self._ledger(query)
+            self.assertContains(response, 'Gaff tape')
+            self.assertContains(response, 'Chain motor service')
 
     def test_the_revenue_facet_shows_only_money_coming_in(self):
         response = self._ledger('kind=revenue')
@@ -307,6 +308,16 @@ class BulkActionGuardTests(FinanceViewTestCase):
         self.income.refresh_from_db()
         self.assertEqual(self.expense.fund_source, fund('legacy'))
         self.assertEqual(self.income.fund_source, fund('legacy'))
+
+    def test_a_new_fund_ends_the_overrides_the_old_one_needed(self):
+        ParsedTransaction.objects.filter(pk=self.expense.pk).update(fund_source=fund('sga_fr'))
+        about_the_fund, other = [RuleOverride.objects.create(
+            record=self.expense, rule=rule, message='', fingerprint=fund('sga_fr').pk, reason='Asked SGA')
+            for rule in ('sga-spending-no-line', 'cross-year')]
+        self._act('fund_source', fund('legacy').pk, [self.expense])
+        about_the_fund.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual((about_the_fund.in_effect, other.in_effect), (False, True))
 
     def test_a_category_is_refused_on_revenue_and_said_out_loud(self):
         """

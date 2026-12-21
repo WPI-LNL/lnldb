@@ -14,7 +14,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.db.models.aggregates import Sum
 from django.forms.models import modelformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
@@ -31,6 +31,7 @@ from events.crew import chief_event, chiefs_of
 from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour, with_bills
 from events.states import OVER, State
 from events.views.flow import hours_bulk_page
+from helpers.util import row_id
 
 logger = logging.getLogger(__name__)
 
@@ -39,18 +40,19 @@ def _led_by(user, eventid):
     """The event, for one of its crew chiefs (``crew.chief_event``). Refuses (403) everyone else."""
     event = chief_event(user, eventid)
     if event is None:
-        raise PermissionDenied("You aren't a crew chief of this event, or it's closed.")
+        raise PermissionDenied("You aren't a crew chief of this event.")
     return event
 
 
 @login_required
 def mywo(request):
     """A client's workorders: the events of every client the person owns or is associated with, and the events
-    they submitted themselves."""
+    they asked for or entered themselves."""
     user = request.user
     events = {org.name: with_bills(BaseEvent.objects.filter(org=org)).select_related('location')
               for org in chain(user.orgusers.all(), user.orgowner.all())}
-    events["Submitted by me"] = with_bills(BaseEvent.objects.filter(submitted_by=user)).select_related('location')
+    events["Requested or entered by me"] = with_bills(BaseEvent.objects.filter(
+        Q(submitted_by=user) | Q(contact=user))).select_related('location')
     return render(request, 'mywo.html', {'events': events})
 
 
@@ -93,7 +95,9 @@ def myevents(request):
     """My events: what the person chiefed, the events of their clients, what they submitted, and their hours. Reports
     still owed come first, by the same rule as Home's, each with its one blue button; the rest of what they chiefed is a
     quiet list, a page at a time."""
-    led = chiefs_of(request.user).select_related('event__location').order_by('-event__datetime_start')
+    # A chief of two departments has two rows on an event, and owes it one report
+    led = list({row.event_id: row for row in chiefs_of(request.user).select_related('event__location')
+                .order_by('-event__datetime_start', 'pk')}.values())
     owed = {duty.event.pk for duty in reports.missing(person=request.user, event__state=State.HAPPENED) if duty.event}
     rest = Paginator([instance for instance in led if instance.event_id not in owed], 25)
     context = {'user': request.user, 'now': datetime.datetime.now(timezone.get_current_timezone()),
@@ -150,7 +154,7 @@ def hours_edit(request, eventid, userid):
     # Someone with hours in two categories has two rows, so the link says which one (?row=).
     rows = Hours.objects.filter(event=event, user_id=userid)
     if 'row' in request.GET:
-        rows = rows.filter(pk=request.GET['row']) if request.GET['row'].isdigit() else rows.none()
+        rows = rows.filter(pk=row_id(request.GET['row']))
     if len(rows) > 1:
         return HttpResponseRedirect(reverse("my:hours-list", args=(event.id,)))
     hours = get_object_or_404(rows)

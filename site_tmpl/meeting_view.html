@@ -13,9 +13,11 @@
         <div class="dropdown">
             <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More</button>
             <ul class="dropdown-menu dropdown-menu-end">
+                {% if may_open %}
                 <li><a class="dropdown-item" href="{% url "meetings:invite" m.id %}"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Calendar file (.ics)</a></li>
                 <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item text-danger" href="{% url "meetings:delete" m.id %}" data-confirm="Delete this meeting? Everyone invited is sent a cancellation. This cannot be undone." data-confirm-button="Delete meeting" data-confirm-danger data-confirm-post><i class="bi bi-trash" aria-hidden="true"></i> Delete meeting&hellip;</a></li>
+                {% endif %}
+                <li><a class="dropdown-item text-danger" href="{% url "meetings:delete" m.id %}" data-confirm="Delete this meeting?{% if not over %} Everyone invited is sent a cancellation.{% endif %} This cannot be undone." data-confirm-button="Delete meeting" data-confirm-danger data-confirm-post><i class="bi bi-trash" aria-hidden="true"></i> Delete meeting&hellip;</a></li>
             </ul>
         </div>
     {% endpermission %}
@@ -94,7 +96,7 @@
                     {% if files %}
                     <ul class="lnl-tap-list">
                         {% for a in files %}
-                            <li><a href="{% url 'meetings:att-dl' m.pk a.pk %}">{{ a.name }}</a>
+                            <li>{% if may_open %}<a href="{% url 'meetings:att-dl' m.pk a.pk %}">{{ a.name }}</a>{% else %}{{ a.name }}{% endif %}
                                 {% permission request.user has 'meetings.edit_mtg' of m %}
                                     <a class="px-2" href="{% url 'meetings:att-edit' m.pk a.pk %}">Edit</a>
                                 {% endpermission %}
@@ -116,7 +118,7 @@
                             <div class="card">
                                 <div class="card-header position-relative">
                                     <a class="accordion-toggle stretched-link" role="button" aria-expanded="false" data-bs-toggle="collapse" href="#collapsea{{ forloop.counter0 }}">
-                                        {% if announce.send_at %}<span class="lnl-tag lnl-tag-warn ms-0">Scheduled</span> {{ announce.send_at }}{% else %}{% with sent=announce.announcesend_set.last %}({{ sent.sent_at|default:announce.added }}){% endwith %}{% endif %}
+                                        {% if announce.send_at %}<span class="lnl-tag lnl-tag-warn ms-0">Scheduled</span> {{ announce.send_at }}{% else %}{% with sent=announce.announcesend_set.last %}{% if sent and not sent.sent_success %}<span class="lnl-tag lnl-tag-danger ms-0">Not sent</span> {% endif %}({{ sent.sent_at|default:announce.added }}){% endwith %}{% endif %}
                                     </a>
                                 </div>
                                 <div id="collapsea{{ forloop.counter0 }}" class="collapse" data-bs-parent="#accordion0">
@@ -143,7 +145,7 @@
                             <div class="card">
                                 <div class="card-header position-relative">
                                     <a class="accordion-toggle stretched-link" role="button" aria-expanded="false" data-bs-toggle="collapse" href="#collapseb{{ forloop.counter0 }}">
-                                        CC {% if announce.send_at %}<span class="lnl-tag lnl-tag-warn">Scheduled</span> {{ announce.send_at }}{% else %}({{ announce.sent_at }}){% endif %}
+                                        CC {% if announce.send_at %}<span class="lnl-tag lnl-tag-warn">Scheduled</span> {{ announce.send_at }}{% else %}{% if not announce.sent_success %}<span class="lnl-tag lnl-tag-danger">Not sent</span> {% endif %}({{ announce.sent_at }}){% endif %}
                                     </a>
                                 </div>
                                 <div id="collapseb{{ forloop.counter0 }}" class="collapse" data-bs-parent="#accordion0">

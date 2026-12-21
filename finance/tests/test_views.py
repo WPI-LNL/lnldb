@@ -1433,6 +1433,11 @@ class BulkReconcileTests(FinanceViewTestCase):
             self.assertEqual(entry.fund_source, fund('legacy'))
             self.assertEqual(entry.lnl_spend_category, category('consumables'))
 
+    def test_it_is_described_as_a_row_settled_alone_is(self):
+        txn = self.make_txn(op='OT-B9', amount='-15.00', memo='Velcro restock, consumables, (A.27.16)')
+        self._post(ids=[txn])
+        self.assertEqual(txn.slices.get().description, 'Velcro restock')
+
     def test_each_slice_takes_its_own_line_amount(self):
         """ One answer, but not one amount: each row keeps its own value. """
         self._post()

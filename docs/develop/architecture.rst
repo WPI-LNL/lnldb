@@ -130,10 +130,13 @@ doesn't need it to start.
 History
 =======
 
-django-reversion keeps a history of the models registered with ``@reversion.register``. Its middleware wraps every
-POST in one revision, and ``helpers.revision.set_revision_comment`` adds a comment such as "Approved - Fields changed:
-Description", naming each field by its label on the form. A model saved through a view must be registered, or saving
-fails with ``RegistrationError``. Event and client pages show this history.
+django-reversion keeps a history of the models registered with ``@reversion.register``. Its middleware
+(``data.middleware.UndoFailedRevisionMiddleware``) wraps every POST in one revision and one transaction, and undoes it
+all when the answer is an error page, so nobody has to guess what was saved. A view whose saved work should stay when an
+email can't be sent catches that error and says so. Files already stored and emails already sent aren't undone.
+``helpers.revision.set_revision_comment`` adds a comment such as "Approved - Fields changed: Description", naming each
+field by its label on the form. A model saved through a view must be registered, or saving fails with
+``RegistrationError``. Event and client pages show this history.
 
 How the apps depend on each other
 =================================

@@ -71,6 +71,16 @@ class MatchingTests(SimpleTestCase):
         self.assertIsNotNone(engine.record_score(['sprng', 'quad'], tokens))
         self.assertIsNone(engine.record_score(['spring', 'alden'], tokens))
 
+    def test_one_guessed_word_makes_it_a_close_match(self):
+        tokens = engine.words_of('Alden John')
+        self.assertGreaterEqual(engine.record_score(['alden', 'john'], tokens), engine.EXACT)
+        self.assertEqual(engine.record_score(['alden', 'jhon'], tokens), engine.TYPO)
+
+    def test_every_alphabet_is_kept_whole(self):
+        self.assertEqual(engine.normalize('S\u00f8ren \u0141ukasz_\u738b\u5c0f\u660e'), 's\u00f8ren \u0142ukasz \u738b\u5c0f\u660e')
+        self.assertTrue(self.found('\u738b\u5c0f\u660e', '\u738b\u5c0f\u660e'))
+        self.assertTrue(self.found('soren', 'S\u00f8ren'))
+
 
 class SearchEngineTests(ViewTestCase):
     def setUp(self):
@@ -155,6 +165,21 @@ class SearchEngineTests(ViewTestCase):
         hit = section.hits[0]
         self.assertEqual((hit.where, hit.anchor), ('Minutes', '#minutes'))
         self.assertIn(('hazer', True), hit.excerpt)
+
+    def test_a_word_in_the_name_and_another_in_the_text(self):
+        perms(self.user, 'view_mtg_attendance')
+        m = self.meeting(minutes='We talked about elections.', minutes_private='And the budget.')
+        self.meeting(minutes='Nothing much.')
+        self.assertEqual(self.keys('gbm elections')['meetings'], [m.pk])
+        self.assertNotIn('meetings', self.keys('gbm budget'))  # closed minutes stay closed
+
+    def test_a_whole_email_address(self):
+        perms(self.user, 'view_member', 'view_user', 'view_org')
+        person = UserFactory.create(password='x', username='jsmith7', email='jsmith7@wpi.edu')
+        self.club.exec_email = 'chess@wpi.edu'
+        self.club.save()
+        self.assertEqual(self.keys('jsmith7@wpi.edu')['people'], [person.pk])
+        self.assertEqual(self.keys('chess@wpi.edu')['clients'], [self.club.pk])
 
     def test_closed_minutes_need_permission(self):
         perms(self.user, 'view_mtg_attendance')

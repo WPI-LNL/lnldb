@@ -10,10 +10,11 @@ from django.utils import timezone
 
 from pypdf import PdfReader, PdfWriter
 from io import BytesIO
+from unittest import mock
 
 from events import documents
 from events.tests.generators import mark, EventFactory, Event2019Factory, UserFactory, ServiceFactory
-from events.models import ExtraInstance, Extra, Category, Organization, Lighting, ServiceInstance, \
+from events.models import ExtraInstance, Extra, get_host, Category, Organization, Lighting, ServiceInstance, \
     Pricelist, Discount, Document, Fee, DiscountPrice, FeePrice, Rental, Quote
 from .. import views
 
@@ -218,6 +219,16 @@ class PdfViewTest(TestCase):
         response = self.client.get(reverse('events:pdf-multi', args=["%s,%s" % (self.e3.pk, self.e4.pk)]))
         self.assertEqual(response.status_code, 200)
 
+        # A number too long to be an event's
+        response = self.client.get(reverse('events:pdf-multi', args=['9' * 30]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_an_old_invoice_made_without_a_request_has_the_sites_address(self):
+        """ As when it is attached to an email. """
+        self.e.state = 'reviewed'
+        self.assertIn('href="%s%s"' % (get_host(), reverse('events:worktag-form', args=[self.e.pk])),
+                      views._event_html(self.e))
+
     def test_bill_pdf_multi(self):
         html_response = self.client.get(reverse('events:bill-pdf-multi', args=["%s,%s" % (self.e.pk, self.e2.pk)]),
                                         {'raw': True})
@@ -232,8 +243,22 @@ class PdfViewTest(TestCase):
         response = self.client.get(reverse('events:bill-pdf-multi', args=["%s,%s" % (self.e3.pk, self.e4.pk)]))
         self.assertEqual(response.status_code, 200)
 
-        # test with both pdf templates
-        response = self.client.get(reverse('events:pdf-multi', args=["%s,%s,%s,%s,%s" % (self.e.pk, self.e2.pk, self.e3.pk, self.e4.pk, self.e5.pk)]))
+        # The bills of both looks in one PDF, then the workorders of the same events
+        every = ["%s,%s,%s,%s,%s" % (self.e.pk, self.e2.pk, self.e3.pk, self.e4.pk, self.e5.pk)]
+        drawn = []
+
+        def weasyprint(html, pdf_file):
+            drawn.append(html)
+            writer = PdfWriter()
+            writer.add_blank_page(100, 200)
+            writer.write(pdf_file)
+        with mock.patch('pdfs.views.write_weasyprint_pdf', weasyprint):
+            bills = PdfReader(BytesIO(self.client.get(reverse('events:bill-pdf-multi', args=every)).content))
+        text = ''.join(page.extract_text() for page in bills.pages)
+        for event in (self.e, self.e2, self.e3, self.e4):
+            self.assertIn(event.event_name, text)
+        self.assertEqual((len(drawn), self.e5.event_name in drawn[0]), (1, True))
+        response = self.client.get(reverse('events:pdf-multi', args=every))
         self.assertEqual(response.status_code, 200)
 
         pdf = PdfReader(BytesIO(response.content))
@@ -243,6 +268,15 @@ class PdfViewTest(TestCase):
         self.assertTrue("First 2019 Test Event" in text)
         self.assertTrue("Another 2019 Test Event" in text)
         self.assertTrue("New Discounts Test" in text)
+
+    def test_a_rental_with_no_fee_is_still_on_the_bill(self):
+        url = reverse('events:bills:pdf', args=[self.e5.pk]) + '?raw=1'
+        for percent, charged in ((10, True), (0, False)):
+            Pricelist.objects.filter(pk=self.pricelist.pk).update(rental_fee_percentage=percent)
+            page = self.client.get(url)
+            self.assertContains(page, 'rental lights', count=1)
+            self.assertContains(page, 'rental transportation', count=1)
+            self.assertEqual('LNL Sub-rental Fee' in page.content.decode(), charged)
 
     def log_in_with(self, *codenames):
         """ Someone with only these permissions, rather than setUp's superuser. """

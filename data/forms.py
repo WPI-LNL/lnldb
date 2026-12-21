@@ -3,14 +3,17 @@
 ``FieldAccessForm`` decides field by field what one person may do on a form: edit, read only, or not see. Its
 subclasses list ``FieldAccessLevel`` rules in an inner ``FieldAccess`` class; see the class for how they combine.
 ``LinesInlineFormSet`` and ``LinesModelFormSet`` are for a table of lines (the ``formset_table`` tag): opened, it shows
-the saved lines and no blank ones. ``Section`` is a part of a long form under its own heading, listed beside the form.
+the saved lines and no blank ones. ``SplitDateTimeField`` is the date and time boxes every form uses. ``Section`` is a part of a long form under its own heading, listed beside the form.
 """
+import datetime
+
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.layout import LayoutObject, Submit
 from crispy_forms.utils import TEMPLATE_PACK, render_field
 from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import FileField
+from django.utils import timezone
 from django.utils.functional import cached_property
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
@@ -40,6 +43,20 @@ class LinesInlineFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
 
 class LinesModelFormSet(SavedLinesFirst, forms.BaseModelFormSet):
     """A model formset drawn as a table of lines (``SavedLinesFirst``)."""
+
+
+class SplitDateTimeField(forms.SplitDateTimeField):
+    """A date box and a time box. On the night the clocks go back, a time in the hour that comes twice is read as the first
+    of the two, where Django refuses it. A time in the hour skipped in spring is still refused."""
+
+    def compress(self, data_list):
+        if data_list and not any(value in self.empty_values for value in data_list):
+            typed = datetime.datetime.combine(*data_list)
+            moment = timezone.make_aware(typed)
+            # Through UTC, where a time that doesn't exist comes back as another one
+            if timezone.make_naive(moment.astimezone(datetime.timezone.utc)) == typed:
+                return moment
+        return super().compress(data_list)
 
 
 def form_footer(return_text="Save", *args):

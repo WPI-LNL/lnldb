@@ -53,7 +53,7 @@ from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from finance.models import (ZERO, BalanceCheckpoint, FiscalYearClose, FundBehaviour, local_day, started_between,
-                            FundSource, FundTransfer, NoBillNeeded, ParsedTransaction, PartitionCode,
+                            FundSource, FundTransfer, MultiBilling, NoBillNeeded, ParsedTransaction, PartitionCode,
                             TransactionStatus, WorkdayTransaction, account_own_funds, books_start_date,
                             fiscal_year_bounds, money, org_code_matches, partition_codes, worktag_value)
 from events.states import LOCKED, OFF, State
@@ -460,12 +460,18 @@ class Books:
         """
         if code != self.billing_account:
             return []
+        from finance.calculators import multibill_owed
+
+        items = [item for item in self.billed_events(day)
+                 if item.bill is not None and item.billed is not None and item.bill.date_billed <= day]
+        shared = multibill_owed({item.bill.pk: item.bill for item in items if isinstance(item.bill, MultiBilling)}.values(),
+                                {} if self.prices is None else {'prices': self.prices}, day)
         out = []
-        for item in self.billed_events(day):
-            if item.bill is None or item.billed is None or item.bill.date_billed > day:
-                continue
-            received = sum((amount for date, amount in item.payments if date <= day), ZERO)
-            owed = item.billed - received
+        for item in items:
+            if isinstance(item.bill, MultiBilling):
+                owed = shared[item.bill.pk].get(item.event.pk, ZERO)
+            else:
+                owed = item.billed - sum((amount for date, amount in item.payments if date <= day), ZERO)
             if owed > 0:
                 out.append(UnpaidBill(item.event, item.bill, owed))
         out.sort(key=lambda unpaid: (unpaid.bill.date_billed, unpaid.event.pk))

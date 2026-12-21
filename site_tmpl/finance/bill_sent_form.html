@@ -19,12 +19,14 @@
                         {% crispy form %}
                         <div class="text-end">
                             {% if bill.sent_on %}
-                                <button type="submit" name="unsend" value="1" class="btn btn-link float-start" formnovalidate>Mark not sent</button>
+                                {# Posts the form below: Enter in a box presses the first button of its own form. #}
+                                <button type="submit" form="fin-unsend" name="unsend" value="1" class="btn btn-link float-start">Mark not sent</button>
                             {% endif %}
                             <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
                             <button type="submit" class="btn btn-primary">Mark sent</button>
                         </div>
                     </form>
+                    {% if bill.sent_on %}<form method="post" id="fin-unsend">{% csrf_token %}</form>{% endif %}
                 </div>
             </div>
         </div>

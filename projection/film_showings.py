@@ -8,9 +8,10 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone
 
-from data.dates import midnight
+from data.dates import day_end, midnight
 from events.models import BaseEvent
 from events.visibility import visible_to
+from events.workflow import is_billed
 
 # "LNL Presents: Die Hard in 35mm #1" or, typed or older, "LNL Presents: Die Hard (35mm) #1": a prefix that presents, the
 # title, a format ("in 35mm", or in brackets) or a year in brackets, a showing number.
@@ -97,12 +98,17 @@ def format_for(text):
     return None
 
 
+def _settled(event):
+    """Whether an event keeps the services and name it has: it is closed, or a bill for it is out."""
+    return event.closed or event.costs_billed or is_billed(event)
+
+
 def book_format(film_showing, events, old=None):
     """Book the film's format on each event that can still change (not closed or billed), unless it already has it, so
     the crew and the bill show it. ``old``, a format the film or event had before, is taken off first. Other
     projection services booked by hand, such as 16mm for one night, are left alone."""
     for event in events:
-        if event.closed or event.costs_billed:
+        if _settled(event):
             continue
         if old is not None and old != film_showing.format:
             event.serviceinstance_set.filter(service=old).delete()
@@ -171,7 +177,8 @@ def placeholders(user, now=None):
     from events.states import SETTLED
     since = (now or timezone.now()) - datetime.timedelta(days=PLACEHOLDER_DAYS)
     events = visible_to(user, BaseEvent.objects.filter(
-        datetime_start__gte=since, event_name__icontains='TBD', night__isnull=True, costs_billed=False)
+        datetime_start__gte=since, event_name__icontains='TBD', night__isnull=True, costs_billed=False,
+        billings__isnull=True, multibillings__isnull=True)
         .exclude(state__in=SETTLED)).select_related('location').order_by('datetime_start', 'pk')
     weeks = {}
     for event in events:
@@ -218,7 +225,7 @@ def next_number(film_showing):
 
 def rename_nights(film_showing, before):
     """Name each of the film's showings from it, numbered soonest first (``LNL Presents: Jaws in 35mm #2``; one alone
-    has no number), and its week's group with the title when the group was named for the film's old title (``before``)
+    has no number), and its week's group with the title (after the series, if it had one) when the group was named for the film's old title (``before``)
     or the event's. Called when the film is saved with *Rename its nights to match* ticked. An event closed or billed
     keeps its name. Returns how many were renamed."""
     n = 0
@@ -226,15 +233,20 @@ def rename_nights(film_showing, before):
     for number, night in enumerate(nights, start=1):
         event = night.event
         name = night_name(film_showing, number if len(nights) > 1 else None)
-        if event.closed or event.costs_billed or event.event_name == name:
+        if event.event_name == name or _settled(event):
             continue
         old_title = read_name(event.event_name)['title']
         event.event_name = name
         event.save(update_fields=['event_name'])
         n += 1
-        if event.group_id and event.group.name in (before.title[:128], old_title[:128]) \
-                and event.group.name != film_showing.title[:128]:
-            event.group.name = film_showing.title[:128]
+        if event.group_id is None:
+            continue
+        # A batch not on the films page has its series before the title in its group's name too
+        series = before.presents and event.group.name.startswith(before.presents + ': ')
+        was = (series_name(before.presents, before.title)[:128], before.title[:128], old_title[:128])
+        now = (series_name(film_showing.presents, film_showing.title) if series else film_showing.title)[:128]
+        if event.group.name in was and event.group.name != now:
+            event.group.name = now
             event.group.save(update_fields=['name'])
     return n
 
@@ -272,7 +284,7 @@ def candidates(user, film_showing, name='', start=None, end=None):
     if start:
         events = events.filter(datetime_start__gte=midnight(start))
     if end:
-        events = events.filter(datetime_start__lt=midnight(end + datetime.timedelta(days=1)))
+        events = events.filter(datetime_start__lt=day_end(end))
     if not (name.strip() or start or end):
         return BaseEvent.objects.none()
     return visible_to(user, events).select_related('location', 'kind', 'night__film_showing') \
@@ -322,7 +334,7 @@ def settle_number(film_showing):
         event = night.event
         name = first if len(nights) > 1 else alone
         if event.event_name in (alone, first) and event.event_name != name \
-                and not (event.closed or event.costs_billed) \
+                and not _settled(event) \
                 and not (len(nights) > 1 and any(other.event.event_name == first for other in nights)):
             event.event_name = name
             event.save(update_fields=['event_name'])

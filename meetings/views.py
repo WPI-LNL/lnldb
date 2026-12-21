@@ -2,6 +2,7 @@
 crew lists, and calendar invites to subscribers. ``docs/reference/meetings.rst`` explains the rules."""
 import datetime
 import logging
+from smtplib import SMTPDataError, SMTPRecipientsRefused
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
@@ -116,6 +117,8 @@ def viewattendance(request, mtg_id):
     context['attendees'] = attendees
     context['active_present'] = sum(1 for a in attendees if any(g.name == 'Active' for g in a.groups.all()))
     context['active_total'] = get_user_model().objects.filter(groups__name='Active').distinct().count()
+    context['over'] = m.endtime < timezone.now()  # deleting it then tells no one
+    context['may_open'] = request.user.has_perm('meetings.view_mtg', m)  # what the files and the .ics link need
     files = m.attachments.all()
     context['files'] = files if request.user.has_perm('meetings.view_mtg_closed', m) else files.filter(private=False)
 
@@ -144,6 +147,7 @@ def editattendance(request, mtg_id):
             request.user.has_perms(perms, m)):
         raise PermissionDenied
     if request.method == 'POST':
+        was_over = m.endtime < timezone.now()
         form = MeetingAdditionForm(data=request.POST, files=request.FILES, instance=m, request_user=request.user)
         if form.is_valid():
             for each in form.cleaned_data.get('attachments', []):
@@ -151,8 +155,9 @@ def editattendance(request, mtg_id):
             for each in form.cleaned_data.get('attachments_private', []):
                 MtgAttachment.objects.create(file=each, name=each.name, author=request.user, meeting=m, private=True)
             m = form.save()
-            # Attendees' calendars need to know when the meeting moved, in time or place.
-            if set(form.changed_data) & {'location', 'date', 'start', 'end'} and send_invites([m], is_update=True):
+            # Attendees' calendars need to know when the meeting moved, in time or place, unless it was and is over.
+            if set(form.changed_data) & {'location', 'date', 'start', 'end'} and \
+                    not (was_over and m.endtime < timezone.now()) and send_invites([m], is_update=True):
                 messages.warning(request, "The meeting is saved, but the updated calendar invites could not be sent.")
             if set(form.changed_data) & {'location', 'date', 'start'}:
                 notices.warn_if_waiting(request, [m])
@@ -301,6 +306,24 @@ def _may_send_notices(request, meeting):
         raise PermissionDenied
 
 
+def _send_now(request, notice, send, when):
+    """Send a notice from its page. If it can't be sent it goes on the waiting list, so the job tries again, or is
+    recorded as not sent when the meeting has started, since the job sends nothing that late."""
+    try:
+        sent = send(notice)
+    except Exception:
+        logger.exception("A notice for meeting %s could not be sent", notice.meeting_id)
+        if notice.meeting.datetime > when:
+            type(notice).objects.filter(pk=notice.pk).update(send_at=when)
+            messages.warning(request, "The mail server could not be reached. This will be tried again every 15 "
+                                      "minutes until the meeting starts.")
+            return
+        notices.record_not_sent(notice)
+        sent = False
+    if not sent:
+        messages.warning(request, "This could not be sent. Write it again to try again.")
+
+
 def _notice_page(request, mtg_id, notice_id, model, form_class, send, title):
     """Write a notice and send it now or schedule it; or, with ``notice_id``, change or send one still waiting."""
     meeting = get_object_or_404(Meeting, pk=mtg_id)
@@ -315,7 +338,7 @@ def _notice_page(request, mtg_id, notice_id, model, form_class, send, title):
                 local = timezone.localtime(when)
                 messages.success(request, "Scheduled for %s at %s." % (date_format(local, 'l, F j'), _clock(local)))
             else:
-                send(notice)
+                _send_now(request, notice, send, when)
             if notices.is_late(meeting, when):
                 messages.warning(request, "This goes out less than 24 hours before the meeting. The bylaws ask for "
                                           "a meeting notice at least 24 hours before.")
@@ -372,7 +395,10 @@ def send_invites(meetings, is_update=False, is_cancellation=False):
     over one mail connection, and return the meetings whose invites
     could not be sent. A failure is logged and the rest still go: by now the
     meetings are saved, and a mail problem must not turn into an error page.
+    A new or deleted meeting that is already over sends nothing.
     """
+    if not is_update:
+        meetings = [meeting for meeting in meetings if meeting.endtime >= timezone.now()]
     connection = get_connection()
     failed = []
     for meeting in meetings:
@@ -403,7 +429,8 @@ def send_invite(meeting, is_update=False, is_cancellation=False, connection=None
     Each subscriber gets their own message whose invite names only them: Outlook shows everyone an invite names, and
     replies go to all of them (#598). All messages go over one connection: ``connection`` when given, so a run of
     meetings shares one (``send_invites``). With nobody subscribed, nothing is sent (#1001). ``is_update`` and
-    ``is_cancellation`` send an update or a cancellation instead.
+    ``is_cancellation`` send an update or a cancellation instead. An address the mail server refuses is logged and
+    left out; the rest still go.
     """
     wanted = Q(meeting_invites_all=True) | Q(meeting_invite_subscriptions=meeting.meeting_type, meeting_invites=True)
     records = UserPreferences.objects.filter(wanted, user__is_active=True).select_related('user').distinct()
@@ -425,11 +452,15 @@ def send_invite(meeting, is_update=False, is_cancellation=False, connection=None
     if is_cancellation:
         subject = "Canceled: " + meeting.name
 
-    messages_out = []
+    connection = connection or get_connection()
+    sent = 0
     for user, member in subscribers:
         invite = notices.calendar_part(generate_ics(
             [meeting], [EventAttendee(meeting, user, user.pk in attending)], True, is_cancellation), 'REQUEST')
         email = DefaultLNLEmailGenerator(subject, to_emails=[user.email], from_email=settings.EMAIL_FROM_NOREPLY,
                                          body=agenda + body if member else body, attachments=[invite])
-        messages_out.append(email.email)
-    return (connection or get_connection()).send_messages(messages_out) or 0
+        try:
+            sent += connection.send_messages([email.email]) or 0
+        except (SMTPRecipientsRefused, SMTPDataError):
+            logger.exception("The mail server refused the invite to user %s", user.pk)
+    return sent

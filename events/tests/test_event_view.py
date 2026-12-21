@@ -12,7 +12,7 @@ from django.http import QueryDict
 from django.test import TestCase
 from django.test.client import RequestFactory
 from data.tests.util import ViewTestCase
-from finance.models import Billing
+from finance.models import Billing, MultiBilling
 from django.utils import timezone
 from reversion.models import Version
 
@@ -1014,6 +1014,22 @@ class EventBasicViewTest(ViewTestCase):
         event = self._billed_for_worktag(event_name='Nobody to bill')
         self.assertOk(self.client.get(reverse("events:worktag-form", args=[event.pk])))
 
+    def test_a_correction_bill_takes_a_worktag_after_the_first_was_paid(self):
+        for codename in ('view_events', 'edit_org_billing', 'bill_event'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        event = self._billed_for_worktag(event_name='Billed twice', entered_into_workday=True)
+        event.billings.update(date_paid=timezone.localdate(), isd_number='25000001-ISD')
+        url = reverse("events:worktag-form", args=[event.pk])
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.assertEqual(models.BaseEvent.objects.get(pk=event.pk).status, 'Paid')
+        second = Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=50)
+        self.assertOk(self.client.get(url))
+        event = models.BaseEvent.objects.get(pk=event.pk)
+        self.assertEqual((event.status, event.last_bill), ('Awaiting Payment', second))
+        second.isd_number = '25000002-ISD'
+        second.save()
+        self.assertEqual(self.client.get(url).status_code, 302)
+
     def test_worktag_form_says_nothing_before_it_is_clear_who_is_asking(self):
         sender = UserFactory.create(first_name='Pat', last_name='Example')
         event = self._billed_for_worktag(event_name='Paid by Drama', billing_org=OrgFactory.create(), workday_fund=810,
@@ -1028,6 +1044,38 @@ class EventBasicViewTest(ViewTestCase):
         self.assertNotContains(self.client.get(reverse("my:workorders")), 'Pat Example')
         # The emailed link still opens it, and says who filled it in
         self.assertContains(self.client.get(url, {'verification': event.workday_form_hash}), 'Pat Example')
+
+    def test_the_worktag_form_says_it_was_filled_out_only_when_opened(self):
+        event = self._billed_for_worktag(event_name='Paid by Drama', billing_org=OrgFactory.create(), workday_fund=810,
+                                         worktag='1111-AG', workday_entered_by=self.user)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'edit_org_billing')))
+        url = reverse("events:worktag-form", args=[event.pk])
+        self.assertContains(self.client.get(url), 'You are editing it')
+        page = self.client.post(url, {'workday_fund': 810, 'worktag': '2222-AG', 'workday_form_comments': ''}, follow=True)
+        self.assertContains(page, 'Billing info received')
+        self.assertNotContains(page, 'You are editing it')
+
+    def test_the_worktag_form_says_an_event_is_on_a_bill_with_others(self):
+        event = self._billed_for_worktag(event_name='Paid by Drama', billing_org=OrgFactory.create())
+        event.billings.all().delete()
+        bill = MultiBilling.objects.create(date_billed=timezone.localdate(), amount=10)
+        bill.events.add(event)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'edit_org_billing')))
+        url = reverse("events:worktag-form", args=[event.pk])
+        self.assertContains(self.client.get(url, follow=True), 'on a bill with others')
+        bill.date_paid = timezone.localdate()
+        bill.save()
+        self.assertContains(self.client.get(url, follow=True), 'already been paid')
+
+    def test_extras_with_no_services_are_on_the_services_tab(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        event = Event2019Factory.create()
+        lighting = models.Category.objects.create(name='Lighting')
+        hazer = models.Extra.objects.create(name='Hazer', cost=10, desc='', category=lighting)
+        models.ExtraInstance.objects.create(event=event, extra=hazer, quant=2)
+        page = self.client.get(reverse('events:detail', args=[event.pk]))
+        self.assertContains(page, 'Hazer')
+        self.assertNotContains(page, 'No services yet')
 
     def test_the_treasurer_hears_of_charges_changed_after_the_review(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'adjust_event_charges')))

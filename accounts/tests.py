@@ -4,9 +4,12 @@ from django import test
 from django.apps import apps
 from django.test.client import RequestFactory
 from django.urls.base import reverse
+from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import Group, Permission
 from django.conf import settings
 from django.core import mail
+from django.db import transaction
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -17,7 +20,7 @@ from events.tests.generators import UserFactory, OrgFactory, Event2019Factory, L
 from events.models import Category, EventKind, Service
 from helpers.challenges import is_officer
 from . import forms, graph, ldap, models, lookups, onboarding, radios
-import csv, importlib, os, logging
+import csv, datetime, importlib, os, logging
 from unittest import mock
 
 
@@ -405,6 +408,8 @@ class AccountsTestCase(ViewTestCase):
         self.user.mdc = "1234"
         self.user.save()
         models.Radio.objects.create(name="Spare 3 (shop's)", mdc="0042")
+        for name in ("Spare 4", "Spare 5"):  # saved in the admin with no MDC yet, so in neither file
+            models.Radio.objects.create(name=name)
         xts = self.client.get(reverse("accounts:mdc_raw")).content.decode()
         self.assertIn('"0042","SPARE 3 SHOP"', xts)
         self.assertLess(xts.index('"1234"'), xts.index('"0042"'))
@@ -498,6 +503,13 @@ class AccountsTestCase(ViewTestCase):
         self.assertFalse(self.client.get(page, {'radio': '²', 'person': '²'}).context['narrowed'])  # nobody's number
         rows = self.client.get(page).context['rows']
         self.assertEqual(rows, [(one, False), (three, True), (two, False)])  # out, then missing, then the rest
+
+        # Nor is one put back since the page was opened missing for want of a tick
+        with transaction.atomic():
+            entry = radios.move(one, 'in', self.user, [], shown=[str(two.pk)])
+            self.assertEqual(list(entry.missing.all()), [two])
+            transaction.set_rollback(True)
+        self.assertEqual(forms.RadioMoveForm(one, 'in')['shown'].value(), '%d %d' % (two.pk, three.pk))
 
         # A radio not marked for checkout, or one already out, can't be taken
         move(shop, 'out')
@@ -811,14 +823,14 @@ class AccountsTestCase(ViewTestCase):
         # Should send to login page on success (rendered as view - status should be 200)
         self.assertOk(self.client.post(reverse("accounts:password", args=[1]), data))
 
-        # Change own password (non-superuser)
-        self.user.is_superuser = False
-
-        self.assertOk(self.client.get(reverse("accounts:password", args=[1])))
-
-        # Set own password (non-superuser)
-        self.user.password = None
-        page = self.client.get(reverse("accounts:password", args=[1]))
+        # Their own, not being a superuser: the old one is asked for, but only of someone who has one
+        for password, form in ((make_password('12345'), PasswordChangeForm), ('', SetPasswordForm),
+                               (make_password(None), SetPasswordForm)):
+            models.User.objects.filter(pk=self.user.pk).update(is_superuser=False, password=password)
+            self.user.refresh_from_db()
+            self.client.force_login(self.user)
+            page = self.client.get(reverse("accounts:password", args=[1]))
+            self.assertIs(type(page.context['form']), form)
         self.assertContains(page, '<a class="lnl-page-back" href="%s">' % reverse("accounts:detail", args=[1]))
 
         # Non-superuser should not be allowed to set password for someone else
@@ -861,6 +873,13 @@ class AccountsTestCase(ViewTestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.repeater_ok)
         self.assertContains(self.client.get(page), "You agreed on %s." % date_format(timezone.localdate()))
+        # Saving the page again keeps the date; agreeing here after agreeing on paper is a new one
+        first = datetime.date(2024, 9, 2)
+        for answer, kept in (('agreed', first), ('paper', timezone.localdate())):
+            models.User.objects.filter(pk=self.user.pk).update(repeater_agreement=answer, repeater_agreed_on=first)
+            self.client.post(page, {'answer': 'agreed'})
+            self.user.refresh_from_db()
+            self.assertEqual((self.user.repeater_agreement, self.user.repeater_agreed_on), ('agreed', kept))
         self.assertRedirects(self.client.post(out), reverse("accounts:radio-checkout"))
         self.assertEqual(models.Radio.objects.get().holder, self.user)
         # Someone who hasn't agreed can't be handed one
@@ -936,7 +955,13 @@ class AccountsTestCase(ViewTestCase):
         prefs = models.UserPreferences.objects.get(user=self.user)
         self.assertTrue(prefs.meeting_invites)
         self.assertEqual(list(prefs.meeting_invite_subscriptions.all()), [general])
+        # A kind archived since is kept, though the page no longer offers it
+        MeetingType.objects.filter(pk=general.pk).update(archived=True)
         del data['meeting_invite_subscriptions']
+        self.client.post(reverse("accounts:preferences"), data)
+        prefs.refresh_from_db()
+        self.assertEqual((prefs.meeting_invites, list(prefs.meeting_invite_subscriptions.all())), (True, [general]))
+        MeetingType.objects.filter(pk=general.pk).update(archived=False)
         self.client.post(reverse("accounts:preferences"), data)
         prefs.refresh_from_db()
         self.assertFalse(prefs.meeting_invites)
@@ -1086,6 +1111,16 @@ class LookupEndpointPermissionTests(test.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(b'zelda', response.content.lower())
 
+    def test_every_word_narrows_the_search_and_a_blank_one_finds_nobody(self):
+        self.client.force_login(self.member)
+        UserFactory.create(first_name='Zelda', last_name='Other').groups.add(self.officer)
+        for channel in ('Officers', 'Members', 'AssocMembers'):
+            with self.subTest(channel=channel):
+                url = '/db/lookups/ajax_lookup/%s' % channel
+                self.assertEqual([each['pk'] for each in self.client.get(url, {'term': 'zelda qui'}).json()],
+                                 [str(self.target.pk)])
+                self.assertEqual(self.client.get(url, {'term': ' '}).json(), [])
+
     def test_a_client_in_charge_of_an_organization_may_search_users_only(self):
         # They add their own organization's people on its edit page (events.views.orgs.orgedit).
         OrgFactory.create(name='Some Client', user_in_charge=self.client_account)
@@ -1110,6 +1145,13 @@ class UserTestCase(test.TestCase):
 
     def test_user_name(self):
         self.assertEqual(self.user.name, "Test User")
+
+    def test_a_new_account_with_no_email_gets_its_wpi_address(self):
+        self.assertEqual(self.user.email, 'lnl@wpi.edu')
+        self.user.email = ''
+        self.user.save()  # one taken off later stays off
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, '')
 
     def test_group_str(self):
         self.assertEqual(self.user.group_str, "Unclassified")
@@ -1180,6 +1222,14 @@ class DirectoryTests(test.TestCase):
         person, = self.search(value=[{'givenName': 'Pat', 'surname': 'Example', 'mail': None, 'onPremisesSamAccountName': 'pexample'}])
         self.assertEqual((person.email, person.class_year), ('pexample@wpi.edu', None))
         self.assertFalse(person.has_usable_password())  # they log in with WPI
+
+    def test_the_two_digit_class_year_is_read_as_the_century_it_can_be(self):
+        coming = timezone.localdate().year + 4
+        for digits, year in (('92', 1992), ('%02d' % (coming % 100), coming)):
+            person, = self.search(value=[{
+                'givenName': 'Pat', 'surname': 'Example', 'mail': None, 'onPremisesSamAccountName': 'pexample' + digits,
+                'onPremisesExtensionAttributes': {'extensionAttribute2': digits}}])
+            self.assertEqual(person.class_year, year)
 
     def test_accounts_with_a_blank_password_are_given_an_unusable_one(self):
         blank, local = models.User.objects.create(username='pexample'), UserFactory.create()
@@ -1617,6 +1667,7 @@ class NamePageTests(ViewTestCase):
             event = Event2019Factory.create(event_name=name, visibility=visibility)
             event.hours.create(user=member, hours=2)
             event.positions.create(person=member, tier='chief')
+        event.positions.create(person=member, tier='chief')  # of a second department: still one event
         url = reverse('accounts:detail', args=[member.pk])
         page = self.client.get(url)
         self.assertContains(page, 'Open Show', count=2)
@@ -1624,6 +1675,22 @@ class NamePageTests(ViewTestCase):
         self.assertEqual((page.context['chiefed_count'], page.context['hour_total']['hours']), (2, 4))
         self.client.force_login(member)
         self.assertContains(self.client.get(url), 'Quiet Show')
+
+    def test_events_worked_counts_events_not_hour_entries(self):
+        one, two = Event2019Factory.create(), Event2019Factory.create()
+        for event, hours in ((one, 2), (one, 3), (two, None)):  # two kinds of work on one; only checked in to the other
+            event.hours.create(user=self.user, hours=hours, category=Category.objects.create(name='Kind %s' % hours))
+        page = self.client.get(reverse('accounts:detail', args=[self.user.pk]))
+        self.assertEqual(page.context['hour_total'], {'hours': 5, 'events': 1})
+
+    def test_the_photo_button_is_for_those_who_can_open_its_page(self):
+        self.user.groups.add(Group.objects.get_or_create(name='Officer')[0])
+        models.Officer.objects.create(title='Secretary', user=self.user)
+        url, button = reverse('accounts:detail', args=[self.user.pk]), reverse('accounts:officer-photo', args=[self.user.pk])
+        self.user.user_permissions.add(Permission.objects.get(codename='change_user'))
+        self.assertNotContains(self.client.get(url), button)
+        self.user.user_permissions.add(Permission.objects.get(codename='change_membership'))
+        self.assertContains(self.client.get(url), button)
 
     def test_a_profile_marks_films_and_events_called_off(self):
         self.user.groups.add(Group.objects.get_or_create(name='Active')[0])
@@ -1708,6 +1775,9 @@ class OnboardingTestCase(ViewTestCase):
         no_year = onboarding.OnboardingUserInfoForm(data=dict(valid_user_info, class_year=''), instance=self.user)
         self.assertTrue(no_year.is_valid())
         self.assertIsNone(no_year.cleaned_data['class_year'])
+        for wrong in ('1207', '1950', '20.5'):
+            wrong_year = onboarding.OnboardingUserInfoForm(data=dict(valid_user_info, class_year=wrong), instance=self.user)
+            self.assertIn('class_year', wrong_year.errors)
 
     def test_onboarding_keeps_the_wpi_id_on_record_and_refuses_another_accounts(self):
         UserFactory.create(student_id=111111111)
@@ -1741,7 +1811,7 @@ class OnboardingTestCase(ViewTestCase):
             '1-line_2': ['Apt 1'],
             '1-city': ['Worcester'],
             '1-state': ['MA'],
-            '1-phone': ['1234567890']
+            '1-phone': ['5085550100']
         }
 
         resp = self.client.post(reverse("accounts:onboarding-wizard"), step1)
@@ -1755,7 +1825,7 @@ class OnboardingTestCase(ViewTestCase):
         self.user.refresh_from_db()
         self.assertEqual((self.user.repeater_agreement, self.user.repeater_agreed_on), ('agreed', timezone.localdate()))
         self.assertEqual(self.user.nickname, 'Chief')
-        self.assertEqual(self.user.phone, '(123) 456-7890')  # typed 1234567890, stored tidied
+        self.assertEqual(self.user.phone, '(508) 555-0100')  # typed 5085550100, stored tidied
         self.assertEqual(self.user.addr, '123 Main St, Apt 1\nWorcester, MA')
         self.assertTrue(self.user.onboarded)
         self.assertEqual(mail.outbox, [])  # it used to text a code to the phone

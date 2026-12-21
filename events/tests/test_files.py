@@ -122,6 +122,15 @@ class FileTests(ViewTestCase):
         self.assertEqual([(str(row), row.pulled) for row in self.event.pull_list.all()], [('4 x XLR, 25 ft', True)])
         self.assertContains(self.client.get(self.page), 'XLR, 25 ft')
 
+    def test_saving_the_table_keeps_what_was_ticked_since_it_was_opened(self):
+        crew_row(event=self.event, roles=['A1'], person=self.user)
+        row = PullItem.objects.create(event=self.event, item='XLR', pulled=True)
+        data = {'pull_list-TOTAL_FORMS': 1, 'pull_list-INITIAL_FORMS': 1, 'pull_list-0-id': row.pk,
+                'pull_list-0-quantity': 1, 'pull_list-0-item': 'XLR', 'pull_list-0-note': 'The long ones'}
+        self.client.post(reverse('events:pull-list', args=[self.event.pk]), data)
+        row.refresh_from_db()
+        self.assertEqual((row.note, row.pulled), ('The long ones', True))
+
     def test_split_by_where_it_is_pulled_from(self):
         crew_row(event=self.event, roles=['A1'], person=self.user)
         office = LocationFactory.create(name='Office', holds_equipment=True)
@@ -175,6 +184,8 @@ class FileTests(ViewTestCase):
         self.assertContains(page, 'The 1 line already here stays')
         self.assertEqual(self.client.post(url, {'source': hidden.pk}).status_code, 403)
         self.assertEqual(self.client.post(url, {'source': self.event.pk}).status_code, 403)
+        for odd in ('\u00b2', '9' * 30):
+            self.assertEqual(self.client.post(url, {'source': odd}).status_code, 404)
         self.assertRedirects(self.client.post(url, {'source': last_year.pk}), self.page + '#files',
                              fetch_redirect_response=False)
         self.assertEqual([(row.item, row.source, row.note, row.pulled) for row in self.event.pull_list.all()],

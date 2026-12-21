@@ -37,7 +37,7 @@ from finance.forms import AllocationForm, SplitFormSet, rows_and_blank
 from finance.locks import locks_books
 from finance.models import (ZERO, Encumbrance, MultiBilling, ParsedTransaction, TransactionStatus,
                             WorkdayTransaction, dollars, money, own_fund_for_account)
-from finance.purchase_orders import give_back_to_encumbrance
+from finance.purchase_orders import move_refunded_money
 from finance.views.shared import name_a_few
 
 
@@ -93,6 +93,7 @@ def _audit_trail(instance, limit=50):
 
     Reversion stores a full field snapshot per revision, so the trail is built
     by diffing consecutive versions and reporting only what actually moved.
+    A link is named rather than given as the row's number.
     """
     versions = list(Version.objects.get_for_object(instance).select_related('revision__user')[:limit])
     entries = []
@@ -106,6 +107,8 @@ def _audit_trail(instance, limit=50):
             continue
         field_labels[field.name] = label.title()
         field_labels[getattr(field, 'attname', field.name)] = label.title()
+    links = {field.attname: field.related_model for field in instance._meta.concrete_fields if field.many_to_one}
+    linked = {}
 
     for index, version in enumerate(versions):
         previous = versions[index + 1] if index + 1 < len(versions) else None
@@ -119,10 +122,13 @@ def _audit_trail(instance, limit=50):
                 old_value = previous_data.get(key)
                 if old_value != new_value:
                     changes.append({
+                        'key': key,
                         'field': field_labels.get(key, key.replace('_', ' ').title()),
                         'old': old_value,
                         'new': new_value,
                     })
+                    if key in links:
+                        linked.setdefault(links[key], set()).update({old_value, new_value} - {None})
         entries.append({
             'version': version,
             'user': version.revision.user,
@@ -132,6 +138,12 @@ def _audit_trail(instance, limit=50):
             'is_creation': previous is None,
             'unreadable': current_data is None,
         })
+    # Every row the trail names, in one query for each kind.
+    rows = {model: model._base_manager.in_bulk(pks) for model, pks in linked.items()}
+    for change in (change for entry in entries for change in entry['changes'] if change['key'] in links):
+        for side in ('old', 'new'):
+            if change[side] is not None:
+                change[side] = str(rows[links[change['key']]].get(change[side], "deleted (#%s)" % change[side]))
     return entries
 
 
@@ -177,7 +189,7 @@ def transaction_detail(request, pk):
             # Not stopped_page(): a row being removed has nothing to fix.
             fixes_needed = bool(any(formset.errors) or formset.non_form_errors())
             offered = request.POST.get('bill_offered', '')
-            if offered.isdigit():
+            if offered.isdecimal():
                 bill_offer = _split_bill_offer(request, txn, MultiBilling.objects.filter(pk=offered).first())
     else:
         multibill = _multibill_to_split(request, txn)
@@ -244,6 +256,7 @@ def _save_split(request, txn, formset, past_guard, reason):
     # Read from the database: SplitLineForm.clean() has set every row
     # to Pending, so that they are weighed together.
     before = list(txn.slices.all())
+    saved = {entry.pk: entry for entry in before}
     was_settled = {entry.pk for entry in before if entry.status == TransactionStatus.SETTLED}
     paid = bills_paid_from(before)
     restored, gave_back, taken_back = {}, {}, {}
@@ -271,10 +284,11 @@ def _save_split(request, txn, formset, past_guard, reason):
                               fingerprint=past_guard.po_line.reference,
                               reason="Ticked Settle anyway: this charge isn't that encumbrance")
             entry.save()
-            if is_new and entry.refund_of_id:
-                amount, header = give_back_to_encumbrance(entry, request.user)
-                if amount:
-                    gave_back[header] = gave_back.get(header, ZERO) + amount
+            if not is_new:
+                # A new row is never a refund: that is chosen in the queue or on the entry's page.
+                for header, amount in move_refunded_money(saved[entry.pk], entry, request.user).items():
+                    side = gave_back if amount > 0 else taken_back
+                    side[header] = side.get(header, ZERO) + abs(amount)
         for removed in formset.deleted_objects:
             # Fetched again, without what the deleted row had typed in.
             entry = ParsedTransaction.objects.select_related('encumbrance').get(pk=removed.pk)
@@ -319,6 +333,16 @@ def _save_split(request, txn, formset, past_guard, reason):
                          % (dollars(abs(sum(restored.values(), ZERO))),
                             name_a_few("“%s”" % header.description for header in restored),
                             "it" if len(restored) == 1 else "them"))
+    _say_credit_moved(request, gave_back, taken_back)
+    for note in unpaid:
+        messages.warning(request, note)
+    marked_paid = _mark_paid_on_split(request, txn)
+    if marked_paid:
+        messages.info(request, marked_paid)
+
+
+def _say_credit_moved(request, gave_back, taken_back):
+    """ What changed or removed refunds did to encumbrances, each ``{encumbrance: amount}``. """
     if gave_back:
         messages.warning(request, "%s encumbered again on %s: the purchase credited was drawn "
                                   "from it, and Workday still holds its order open, so the "
@@ -326,15 +350,9 @@ def _save_split(request, txn, formset, past_guard, reason):
                          % (dollars(sum(gave_back.values(), ZERO)),
                             name_a_few("“%s”" % header.description for header in gave_back)))
     if taken_back:
-        messages.warning(request, "%s no longer encumbered on %s: the credit removed had put "
-                                  "it back there."
+        messages.warning(request, "%s no longer encumbered on %s: the credit had put it back there."
                          % (dollars(sum(taken_back.values(), ZERO)),
                             name_a_few("“%s”" % header.description for header in taken_back)))
-    for note in unpaid:
-        messages.warning(request, note)
-    marked_paid = _mark_paid_on_split(request, txn)
-    if marked_paid:
-        messages.info(request, marked_paid)
 
 
 def _lay_out_multibill(request, txn, multibill):
@@ -376,7 +394,7 @@ def _mark_paid_on_split(request, txn):
     money arrived: the rules the *Mark paid* form and the queue follow.
     """
     ticked = request.POST.get('mark_bill_paid', '')
-    if not ticked.isdigit() or not request.user.has_perm('events.bill_event'):
+    if not ticked.isdecimal() or not request.user.has_perm('events.bill_event'):
         return ''
     bill = MultiBilling.objects.filter(pk=ticked).prefetch_related('events').first()
     if bill is None or bill.date_paid or bill_closed(bill):
@@ -402,7 +420,7 @@ def _multibill_to_split(request, txn):
     replaces what was already there.
     """
     raw = request.GET.get('multibill')
-    if not raw or not raw.isdigit() or txn.net_amount <= 0:
+    if not raw or not raw.isdecimal() or txn.net_amount <= 0:
         return None
     if txn.slices.exists():
         messages.warning(request, "This line already has entries. Undo them first to "
@@ -449,6 +467,7 @@ def entry_detail(request, pk):
     if request.method == 'POST' and can_edit:
         # Before the form writes what was typed onto the entry.
         paid = bills_paid_from([entry])
+        before = ParsedTransaction.objects.select_related('refund_of').get(pk=entry.pk)
         form = AllocationForm(request.POST, request.FILES, instance=entry,
                               parent_transaction=entry.parent_transaction)
         posted = OverrideForm(request.POST, prefix='override')
@@ -460,6 +479,7 @@ def entry_detail(request, pk):
                 obj = form.save(commit=False)
                 obj.full_clean()
                 obj.save()
+                moved = move_refunded_money(before, obj, request.user)
                 unpaid = unpay_uncovered(paid, request.user)
                 written = record_overrides([obj], posted.reason_given, request.user)
             if saved_past(written):
@@ -467,6 +487,8 @@ def entry_detail(request, pk):
                                           "Overrides report.")
             else:
                 messages.success(request, "Saved.")
+            _say_credit_moved(request, {header: amount for header, amount in moved.items() if amount > 0},
+                              {header: -amount for header, amount in moved.items() if amount < 0})
             for note in unpaid:
                 messages.warning(request, note)
             return HttpResponseRedirect(entry.get_absolute_url())

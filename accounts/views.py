@@ -161,13 +161,15 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
         chiefed = chiefs_of(u).select_related('event').order_by('-event__datetime_start')
         chiefed_2012 = u.crewchiefx.all()
         # The totals count everything, but only someone's own page names the events hidden from whoever is looking
-        context['hour_total'] = u.hours.aggregate(hours=Sum('hours'), events=Count('pk'))
-        context['chiefed_count'] = chiefed.count() + chiefed_2012.count()
+        context['hour_total'] = u.hours.filter(hours__isnull=False).aggregate(
+            hours=Sum('hours'), events=Count('event', distinct=True))
+        context['chiefed_count'] = chiefed.values('event').distinct().count() + chiefed_2012.count()
         if self.request.user != u:
             hours = visible_to(self.request.user, hours, path='event__')
             chiefed = visible_to(self.request.user, chiefed, path='event__')
             chiefed_2012 = visible_to(self.request.user, chiefed_2012)
-        context.update(hours=hours, chiefed=[chief.event for chief in chiefed]
+        # Someone who led two departments has two rows on the event
+        context.update(hours=hours, chiefed=list(dict.fromkeys(chief.event for chief in chiefed))
                        + list(chiefed_2012.order_by('-datetime_start')))
         context['meetings'] = list(u.meeting_set.select_related('meeting_type').order_by('-datetime')
                                    .defer('agenda', 'minutes', 'minutes_private'))
@@ -322,6 +324,11 @@ def _with_mdc():
     return get_user_model().objects.exclude(mdc__isnull=True).exclude(mdc='')
 
 
+def _radios_with_mdc():
+    """LNL's own radios that have a radio ID. One saved in the admin may have none yet."""
+    return Radio.objects.lnl().exclude(mdc__isnull=True).exclude(mdc='')
+
+
 def _members():
     return get_user_model().objects.filter(groups__name__in=['Officer', 'Active', 'Away']).distinct()
 
@@ -343,7 +350,7 @@ def shared_mdcs():
     """Each MDC that more than one member or radio has, as ``(mdc, [names])``. Radios can't tell them apart."""
     holders = {}
     everyone = [*((user.name, user.mdc) for user in _with_mdc()),
-                *((radio.name, radio.mdc) for radio in Radio.objects.lnl())]
+                *((radio.name, radio.mdc) for radio in _radios_with_mdc())]
     for name, mdc in everyone:
         holders.setdefault(mdc_key(mdc), []).append(name)
     return sorted((mdc, names) for mdc, names in holders.items() if len(names) > 1)
@@ -484,7 +491,8 @@ def repeater_agreement(request):
     answer = user.repeater_agreement if user.repeater_agreement in (user.AGREED, user.NOT_NOW) else None
     form = forms.RepeaterAgreementForm(request.POST or None, initial={'answer': answer})
     if request.method == 'POST' and form.is_valid():
-        radio_moves.record_agreement(user, form.cleaned_data['answer'])
+        if not answer == form.cleaned_data['answer'] == user.AGREED:  # agreeing again keeps the date they first did
+            radio_moves.record_agreement(user, form.cleaned_data['answer'])
         messages.success(request, "Thanks for agreeing to the repeater guidelines." if user.repeater_ok else "Saved.")
         return HttpResponseRedirect(reverse('accounts:radio-checkout') if user.repeater_ok and
                                     user.has_perm('accounts.use_radio') else reverse('home'))
@@ -510,7 +518,8 @@ def radio_move(request, pk, kind):
     if request.method == 'POST' and form.is_valid():
         data = form.cleaned_data
         try:
-            entry = radio_moves.move(radio, kind, request.user, data.get('in_charger', []), to=data.get('to'))
+            entry = radio_moves.move(radio, kind, request.user, data.get('in_charger', []), to=data.get('to'),
+                                     shown=data.get('shown'))
         except ValueError as error:
             messages.error(request, str(error))
         else:
@@ -528,7 +537,7 @@ def radio_move(request, pk, kind):
 @permission_required('accounts.view_member', raise_exception=True)
 def mdc_raw(request):
     """Downloads the XTS/APX call list: members' radio MDCs, then LNL's own radios"""
-    context = {'users': [*_with_mdc().order_by('last_name'), *Radio.objects.lnl()]}
+    context = {'users': [*_with_mdc().order_by('last_name'), *_radios_with_mdc()]}
 
     response = render(request, 'users_mdc_raw.csv', context)
     response['Content-Disposition'] = 'attachment; filename="lnl_mdc.csv"'
@@ -616,7 +625,7 @@ def mdc_xpr_raw(request):
     writer.writerow(label for _, label in XPR_CONTACT_COLUMNS)
     for user in users:
         writer.writerow(xpr_contact_row(user.name, user.mdc))
-    for radio in Radio.objects.lnl():
+    for radio in _radios_with_mdc():
         writer.writerow(xpr_contact_row(radio.name, radio.mdc))
     return response
 
@@ -757,7 +766,8 @@ class PasswordSetView(mixins.SetFormMsgMixin, generic.FormView):
             return SetPasswordForm
         if self.request.user != self.user:
             raise PermissionDenied
-        return PasswordChangeForm if self.user.has_usable_password() else SetPasswordForm
+        # A blank password is none at all, though Django calls it usable.
+        return PasswordChangeForm if self.user.password and self.user.has_usable_password() else SetPasswordForm
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()

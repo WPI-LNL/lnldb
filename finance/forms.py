@@ -35,6 +35,7 @@ from data.forms import LinesInlineFormSet
 from data.templatetags.lnldb_tags import share_choices
 from events.models import BaseEvent
 from finance.checks import check_form, note_override
+from finance.filters import plausible_year
 from finance.importers import CSV_EXTENSIONS, XLSX_EXTENSIONS
 from finance.models import (ZERO, BalanceCheckpoint, BudgetCategory, DrawsOn, Encumbrance,
                             FRLineItem, FundingKind, FundingRequest, FundSource,
@@ -1024,12 +1025,13 @@ class BaseAllocationForm(forms.ModelForm):
 
         Read from the raw data rather than ``cleaned_data`` because the answer
         is needed in ``__init__``, long before validation: it decides which
-        fields the form even has. Subclasses that fix the direction from the
-        bank line still have to consult it, so it lives here rather than inline
-        in :meth:`_direction`.
+        fields the form even has. A box posted empty was cleared, so the saved
+        purchase only counts for a form without the box. Subclasses that fix
+        the direction from the bank line still have to consult it, so it lives
+        here rather than inline in :meth:`_direction`.
         """
-        return bool(self.data.get(self.add_prefix('refund_of'))
-                    or self.instance.refund_of_id)
+        key = self.add_prefix('refund_of')
+        return bool(self.data.get(key) if key in self.data else self.instance.refund_of_id)
 
     def _direction(self):
         """ ``'revenue'`` or ``'expense'`` for the row being edited. """
@@ -1039,6 +1041,9 @@ class BaseAllocationForm(forms.ModelForm):
             try:
                 amount = Decimal(raw) if raw not in (None, '') else None
             except (InvalidOperation, TypeError, ValueError):
+                amount = None
+            if amount is not None and not amount.is_finite():
+                # "nan" is a Decimal, but can't be compared.
                 amount = None
         if amount is None and self.instance.pk:
             amount = self.instance.amount
@@ -1294,7 +1299,9 @@ class BaseAllocationForm(forms.ModelForm):
 
         # Crossing fiscal years is legal, but has to be deliberate: the tick
         # box is this rule's Save anyway, and it is recorded like one.
-        entry_year = self._entry_fiscal_year()
+        # By the date being saved, where the form has one, not the date it had.
+        dated = cleaned.get('effective_date')
+        entry_year = fiscal_year_for(dated) if dated else self._entry_fiscal_year()
         request_year = line.funding_request.fiscal_year
         if request_year != entry_year:
             said = ("This is FY%s spending but %s is an FY%s %s."
@@ -1386,6 +1393,18 @@ class AllocationForm(BaseAllocationForm):
             refund = self.instance.refund_of_id or self.initial.get('refund_of')
         if refund:
             self._drop_inherited_routing()
+
+    def _is_encumbrance(self):
+        return self.instance.pk is not None and self.instance.entry_type == ParsedTransaction.ENCUMBRANCE
+
+    def _direction(self):
+        """ An encumbrance is money going out, whichever sign was typed. """
+        return 'expense' if self._is_encumbrance() else super()._direction()
+
+    def clean_amount(self):
+        """ An encumbrance's amount takes either sign, as on the encumbrance's own page. """
+        amount = self.cleaned_data['amount']
+        return -abs(amount) if amount is not None and self._is_encumbrance() else amount
 
 
 class ReconcileForm(BaseAllocationForm):
@@ -1614,8 +1633,11 @@ class EncumbranceLineForm(BaseAllocationForm):
         self._remember_amount()
 
     def _entry_fiscal_year(self):
-        """ The encumbrance's year: a new line has no date of its own yet. """
-        if self.encumbrance_date:
+        """
+        The encumbrance's year: a new line has no date of its own yet. A saved
+        line of a purchase order keeps the PO's date, so its own year.
+        """
+        if self.encumbrance_date and not (self.instance.pk and self.instance.po_line_id):
             return fiscal_year_for(self.encumbrance_date)
         return super()._entry_fiscal_year()
 
@@ -2077,7 +2099,7 @@ class BulkSelectionForm(forms.Form):
         selection, not 500 the page.
         """
         raw = self.cleaned_data.get('selected', '')
-        return [int(pk) for pk in raw.split(',') if pk.strip().isdigit()]
+        return [int(pk) for pk in raw.split(',') if pk.strip().isdecimal()]
 
 
 class BulkActionForm(BulkSelectionForm):
@@ -2310,8 +2332,14 @@ class FundingRequestForm(forms.ModelForm):
         fiscal year start month, which is editable from the admin.
         """
         super().__init__(*args, **kwargs)
+        # The one it has is offered however old: with it missing, the browser
+        # would send the first in the list instead.
+        years = [str(year) for year in (self.initial.get('fiscal_year'), self.data.get(self.add_prefix('fiscal_year')))
+                 if year]
         self.fields['fiscal_year'] = forms.ChoiceField(
-            choices=fiscal_year_choices(), initial=current_fiscal_year(), label="Fiscal year")
+            choices=fiscal_year_choices(also=[int(year) for year in years
+                                              if year.isdecimal() and plausible_year(int(year))]),
+            initial=current_fiscal_year(), label="Fiscal year")
         # Almost always zero, so a blank box means zero rather than an error.
         self.fields['owed_at_books_start'].required = False
         kind = self.fields['kind']
@@ -2631,6 +2659,17 @@ class BaseBudgetCategoryFormSet(BaseInlineFormSet):
                     "Two categories are both called “%s”. Rename one, or move the lines of one "
                     "into the other and remove it." % name)
             seen.add(name.lower())
+
+    def save(self, commit=True):
+        """
+        Free the names being changed or removed first. Categories are saved one
+        at a time, so two swapping names would stop on "one name per budget".
+        """
+        if commit:
+            for form in self.initial_forms:
+                if 'name' in form.changed_data or form in self.deleted_forms:
+                    BudgetCategory.objects.filter(pk=form.instance.pk).update(name='~%s' % form.instance.pk)
+        return super().save(commit)
 
     def by_key(self):
         """

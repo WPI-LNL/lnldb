@@ -17,8 +17,8 @@ from django.core.management.base import BaseCommand, CommandError
 
 from data.storage import private_fields, private_storage
 
-#: Where ``orphans`` looks. Private files are also kept in ``eventdocuments`` and ``access-requests``, which it leaves out.
-FOLDERS = ('eventuploads', 'meeting_uploads', 'finance')
+#: The folders private files are stored under. Nothing public is ever saved in them.
+FOLDERS = ('eventuploads', 'eventdocuments', 'meeting_uploads', 'access-requests', 'finance')
 
 
 def stored_names():

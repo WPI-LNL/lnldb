@@ -216,7 +216,7 @@ class MultiBillForm(forms.ModelForm):
             chosen = self.initial.get('events') or []
             return client_tally(self.fields['events'].queryset.filter(pk__in=chosen)) if chosen else []
         submitted = self.fields['events'].widget.value_from_datadict(self.data, self.files, self.add_prefix('events'))
-        pks = [pk for pk in (submitted or []) if str(pk).isdigit()]
+        pks = [pk for pk in (submitted or []) if str(pk).isdecimal()]
         return client_tally(self.fields['events'].queryset.filter(pk__in=pks)) if pks else []
 
     def clean(self):

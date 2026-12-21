@@ -72,11 +72,11 @@ in the admin:
 - someone else with ``accounts.change_user`` may change a member's or a client's, but not those of a superuser, an
   officer or another staff account.
 
-In the admin, only a superuser may change, deactivate or delete a superuser. Groups and staff status are read only
-there without ``accounts.change_membership``, and only a superuser may add, change or delete a group itself (whoever has
-``auth.change_group`` may look). Django's admin needs staff status, which is ticked there by hand for each officer. Taking
-someone out of the Officer group on their profile takes it away again, unless they are a superuser, and says so; it can
-be ticked again in the admin.
+In the admin, only a superuser may change, deactivate or delete a superuser. Groups and staff status are read only there
+without ``accounts.change_membership``, and only a superuser may add, change or delete a group itself (whoever has
+``auth.change_group`` may look). Django's admin needs staff status, which is ticked there by hand for each officer.
+Taking someone out of the Officer group on their profile takes it away again, unless they are a superuser, and says so;
+it can be ticked again in the admin.
 
 A profile shows someone's phone number, address and WPI box to themselves, to whoever has ``accounts.view_user``, and,
 for people in LNL, to whoever may open the profile. People of the same client see each other's profile without them.
@@ -171,7 +171,8 @@ LNL's radios ticked *Can be checked out* (``Radio.checkout``) are taken from the
   Alumni who has agreed to the repeater guidelines can take one out or be handed one (``radios.may_hold``).
 - Checking out or in asks the person to tick the other radios they can see in the charger: those marked for checkout
   that nobody holds. Each one not ticked is saved as missing on that log entry, and shows *Missing* on the Checkout
-  view until a later check ticks it (``radios.flagged``). A hand-off happens away from the charger and checks nothing.
+  view until a later check ticks it (``radios.flagged``). One brought back after the page was opened isn't, since the
+  page didn't ask about it. A hand-off happens away from the charger and checks nothing.
 - ``Radio.holder`` and ``since`` say who has a radio and since when; nobody means it is in the charger. They change only
   through ``radios.move``, which locks the row, and the admin shows them read only.
 - Each move is a ``RadioMove`` in the radio log on the same page, narrowed to one radio or one person by a click. The

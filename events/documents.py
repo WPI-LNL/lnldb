@@ -14,8 +14,8 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from events import pricing
-from events.models import BaseEvent, Document, Event2019
-from events.states import BEFORE_REVIEW
+from events.models import BaseEvent, Document, Event2019, EventGroup, StatusChange
+from events.states import BEFORE_REVIEW, State
 from events.tell import link_to, tell_exec
 
 
@@ -99,7 +99,14 @@ def stale_quote(about):
     quoted = about if latest.group_id is None or not isinstance(about, BaseEvent) else latest.group
     if not can_quote(quoted):
         return None
-    now = total_of(quoted)
+    if isinstance(quoted, BaseEvent):
+        now = total_of(quoted)
+    else:
+        from events.groups import total
+        # Reviewing one of the group's events changes no price, so it still counts, unless the quote was made after that
+        before = StatusChange.objects.filter(to_state=State.REVIEWED, at__lt=latest.sent_on).values('event')
+        now = total(list(Event2019.objects.filter(group=quoted).exclude(
+            state__in=(State.REVIEWED, State.CLOSED), pk__in=before).select_related('kind')))
     return None if now == latest.total else (latest, now)
 
 
@@ -155,11 +162,15 @@ def _sections(event):
 def keep(about, kind, pdf, total, user=None, sent_to=()):
     """Store a document as it was made (and, for a bill, sent), as the next version of its kind."""
     where = {'event': about} if isinstance(about, BaseEvent) else {'group': about}
-    last = Document.objects.filter(kind=kind, **where).order_by('-version').values_list('version', flat=True).first()
-    document = Document(kind=kind, version=(last or 0) + 1, total=total, sent_by=user, sent_to=', '.join(sent_to),
-                        lines=[] if kind == Document.Kind.INVOICE else snapshot(about), **where)
-    document.file.save('document.pdf', ContentFile(pdf), save=False)
-    document.save()
+    with transaction.atomic():
+        # One at a time for each event or group, so two made at once don't get the same version
+        rows = BaseEvent.objects.non_polymorphic() if 'event' in where else EventGroup.objects
+        rows.select_for_update().get(pk=about.pk)
+        last = Document.objects.filter(kind=kind, **where).order_by('-version').values_list('version', flat=True).first()
+        document = Document(kind=kind, version=(last or 0) + 1, total=total, sent_by=user, sent_to=', '.join(sent_to),
+                            lines=[] if kind == Document.Kind.INVOICE else snapshot(about), **where)
+        document.file.save('document.pdf', ContentFile(pdf), save=False)
+        document.save()
     return document
 
 

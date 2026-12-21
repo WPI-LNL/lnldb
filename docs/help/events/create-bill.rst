@@ -39,6 +39,7 @@ Create and Send a Bill
 #. Click `Save and make email` to email the client for their worktag, or `Save and return` to send nothing yet.
 #. The email page fills in a subject and a message you can change. `User recipients` are people to send it to, and
    `Client recipients` the client's exec board aliases. Click `Send email`. The bill goes with it as an attachment.
+   The attached bill shows what the event comes to now, so the page warns you if that isn't the amount you billed.
 
 
 When the Client Sends Their Worktag

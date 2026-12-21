@@ -13,6 +13,7 @@ from django.contrib.auth.hashers import make_password
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 
 
 logger = logging.getLogger(__name__)
@@ -85,6 +86,8 @@ def search_or_create_users(q):
             try:
                 # Graph only provides the final two digits of the class year
                 class_year = int('20' + (graph_u.get('onPremisesExtensionAttributes') or {}).get('extensionAttribute2'))
+                if class_year > timezone.localdate().year + 6:  # the furthest ahead User.clean allows
+                    class_year -= 100
             except (ValueError, TypeError):
                 class_year = None
             given_name = graph_u.get('givenName', '')

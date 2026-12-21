@@ -543,7 +543,8 @@ def _services_tab(user, event):
     """What is booked, as ``(services, extras)`` for each category that has either."""
     context = {'edits_services': not event.closed and (user.has_perm('events.adjust_event_charges', event)
                                                        or user.has_perm('events.edit_event_text', event))}
-    if event.serviceinstance_set.all():
+    # A 2012 event's extras are listed under the services it keeps on itself
+    if event.serviceinstance_set.all() or isinstance(event, Event2019) and event.extrainstance_set.all():
         booked = {}
         for line in event.serviceinstance_set.all():
             booked.setdefault(line.service.category, ([], []))[0].append(line)
@@ -573,7 +574,7 @@ def _reports_tab(user, event):
     """The crew chief reports and crew notes, with one button for reports: a chief's own until it is in, then the Edit
     beside it is the way back. Officers add anyone's, their own included, on the same page. A report on the whole group
     has no Edit here, so the button stays."""
-    context = {'can_note': reports.may_note(user, event),
+    context = {'reports': list(event.submitted_reports), 'can_note': reports.may_note(user, event),
                'my_note': next((note for note in event.crew_notes.all() if note.author_id == user.pk), None)}
     own_in = any(report.crew_chief_id == user.pk and not report.draft for report in event.ccreport_set.all())
     if reports.is_chief(user, event) and not own_in:
@@ -660,7 +661,7 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
         if why_not:
             messages.error(request, why_not)
             return HttpResponseRedirect(self.get_success_url())
-        if self.is_update:
+        if self.is_update and request.method == 'GET':
             messages.info(request, 'This bill payment form has already been filled out by {}. '
                                    'You are editing it.'.format(self.object.workday_entered_by))
         return super().dispatch(request, *args, **kwargs)
@@ -671,11 +672,18 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
             return 'Event is closed.'
         if not self.object.reviewed:
             return 'Event has not been reviewed for billing.'
-        if not self.object.billings.exists():
+        # Imported here rather than at the top: finance already imports the events models.
+        from finance.billing import isd_made
+        from finance.calculators import latest_bill
+        # A second bill is a correction, which needs a worktag whatever became of the first.
+        bill = latest_bill(self.object)
+        if bill is None:
             return 'Event has not yet been billed.'
-        if self.object.paid:
+        if bill.date_paid:
             return 'Event has already been paid.'
-        if self.object.entered_into_workday:
+        if not self.object.billings.exists():
+            return 'This event is on a bill with others. Contact the Treasurer to pay it.'
+        if isd_made(self.object, bill):
             return 'The Internal Service Delivery is already in Workday, so the worktag can no longer be changed here.'
         return None
 

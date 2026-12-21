@@ -42,9 +42,9 @@ def films(request):
     now = timezone.now()
     events = visible_to(request.user, BaseEvent.objects.filter(HAS_PROJECTION))
     if past:
-        events = events.filter(datetime_end__lt=now).order_by('-datetime_start')
+        events = events.filter(datetime_end__lt=now).order_by('-datetime_start', 'pk')
     else:
-        events = events.filter(datetime_end__gte=now).order_by('datetime_start')
+        events = events.filter(datetime_end__gte=now).order_by('datetime_start', 'pk')
     events = events.select_related('kind', 'location__building') \
         .prefetch_related('positions__areas__category', 'positions__person')
 
@@ -75,14 +75,14 @@ def plist_detail(request):
     users = Projectionist.objects \
         .select_related('user')
 
-    licensed = Q(pitinstances__pit_level__name_short__in=['L'])
+    licensed = Q(pitinstances__pit_level__name_short='L', pitinstances__valid=True)
     alumni = Q(user__groups__name="Alumni")
     valid_pits = Q(pitinstances__valid=True)
 
     context['current_users'] = users.exclude(alumni).filter(valid_pits).distinct() \
         .prefetch_related('pitinstances__pit_level')
-    context['licensed_users'] = users.filter(licensed).exclude(alumni)
-    context['alumni_users'] = users.filter(licensed).filter(alumni)
+    context['licensed_users'] = users.filter(licensed).exclude(alumni).distinct()
+    context['alumni_users'] = users.filter(licensed).filter(alumni).distinct()
     context['levels'] = levels
     context['h2'] = "Projectionists by PIT"
 
@@ -169,9 +169,14 @@ def bulk_projection(request):
 
     Step one (GET, no query) asks who is showing them, the requester, payer, place, service, rights and dates. Step two
     shows one row per week (by its Saturday) with a box for each day, Monday to Sunday; saving makes an event for each
-    ticked day, confirmed if asked.
+    ticked day, confirmed if asked. Then it goes to the list of what it made (``?made=1``, kept in the session), so
+    reloading that page doesn't make them again.
     """
     context = {}
+
+    if 'made' in request.GET:
+        made = BaseEvent.objects.filter(pk__in=request.session.get('films_added', [])).order_by('datetime_start', 'pk')
+        return render(request, "form_crispy_bulk_projection_done.html", {'result': made})
 
     if not request.GET:  # step one
         return render(request, "form_crispy.html", {
@@ -206,8 +211,8 @@ def bulk_projection(request):
                 if form in filled.deleted_forms:
                     continue
                 out.extend(form.save_objects(request.user, basics, ip=request.META['REMOTE_ADDR'], program=program))
-            context['result'] = out
-            return render(request, "form_crispy_bulk_projection_done.html", context)
+            request.session['films_added'] = [event.pk for event in out]
+            return HttpResponseRedirect(reverse('projection:add-films') + '?made=1')
 
         context['form'] = filled  # again, with its errors
     else:
@@ -288,7 +293,8 @@ def pit_complete(request, id):
 
     # Add the PIT to the user's record automatically. One taken away before counts again, and bulk entry can have made two
     if not PitInstance.objects.filter(projectionist=pit.projectionist, pit_level=pit.level).update(valid=True):
-        PitInstance.objects.create(projectionist=pit.projectionist, pit_level=pit.level, created_on=pit.scheduled_for)
+        PitInstance.objects.create(projectionist=pit.projectionist, pit_level=pit.level,
+                                   created_on=pit.scheduled_for or timezone.now())
 
     pit.delete()
     messages.success(request, 'PIT saved.')

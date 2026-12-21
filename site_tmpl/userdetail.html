@@ -140,11 +140,11 @@
                             {% endif %}</td>
                         </tr>
                     {% endif %}
-                    {% permission request.user has 'accounts.change_user' of u %}
+                    {% if perms.accounts.change_membership %}
                         <tr>
                             <th colspan="2"><a class="btn btn-outline-secondary" href="{% url "accounts:officer-photo" u.pk %}">Update officer photo</a></th>
                         </tr>
-                    {% endpermission %}
+                    {% endif %}
                 {% endif %}
             </table>
         </div>
@@ -181,7 +181,7 @@
                 {% for worked in hours|dictsortreversed:"event.datetime_start"|slice:":10" %}{% include 'partials/_profile_event.html' with event=worked.event %}{% endfor %}
             </ul>
             {% if hours|length > 10 %}
-                <details class="lnl-more"><summary>All {{ hours|length }} events</summary>
+                <details class="lnl-more"><summary>All {{ hours|length }} entries</summary>
                     <ul class="lnl-links">
                         {% for worked in hours|dictsortreversed:"event.datetime_start"|slice:"10:" %}{% include 'partials/_profile_event.html' with event=worked.event %}{% endfor %}
                     </ul>

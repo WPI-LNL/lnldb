@@ -20,8 +20,18 @@ from events.models import BaseEvent, Category, EventKind, Organization, Service
 from events.states import State
 from events.tests.generators import Event2019Factory
 from events.visibility import Visibility
+from finance.models import Billing
 from projection import film_showings, films
 from projection.models import POSTER_MAX_BYTES, FilmShowing, Night
+
+
+#: A Saturday about a year off, for what only lists films still to come.
+SATURDAY = timezone.localdate() + timedelta(days=364 + (5 - timezone.localdate().weekday()) % 7)
+
+
+def billed(event):
+    """Put a bill for the event out."""
+    Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=10)
 
 
 def fmt(name):
@@ -114,6 +124,15 @@ class FilmPageTests(ViewTestCase):
         self.assertEqual(response.context['ticked'], {first.pk, second.pk})
         self.client.post(reverse('projection:film-showing-attach', args=[film_showing.pk]), {'event': [first.pk, second.pk]})
         self.assertEqual(set(film_showing.nights.values_list('event', flat=True)), {first.pk, second.pk})
+
+    def test_an_odd_id_is_no_event(self):
+        self.grant('add_filmshowing', 'change_filmshowing', 'view_filmshowing')
+        attach = reverse('projection:film-showing-attach', args=[self.film_showing.pk])
+        for odd in ('\u00b2', '9' * 30):
+            self.assertOk(self.client.get(reverse('projection:film-showing-new'), {'from': odd}))
+            self.assertOk(self.client.get(attach, {'suggest': odd}))
+            self.assertEqual(self.client.post(attach, {'event': [odd]}).status_code, 302)
+        self.assertFalse(self.film_showing.nights.exists())
 
     def test_any_kind_can_be_a_showing_and_stays_as_it_was(self):
         """A film on the quad stays an Event: its kind and its projection mark don't change (F2)."""
@@ -366,7 +385,7 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual([[s.service.longname for s in e.serviceinstance_set.all()] for e in made], [['35mm'], ['35mm']])
         film_showing = made[0].night.film_showing
         made[1].serviceinstance_set.create(service=fmt('16mm'))  # one night also on 16mm, by hand
-        BaseEvent.objects.filter(pk=made[0].pk).update(costs_billed=True)  # billed: left as it was
+        billed(made[0])  # left as it was
         self.user.user_permissions.add(Permission.objects.get(codename='change_filmshowing'))
         self.client.post(reverse('projection:film-showing-edit', args=[film_showing.pk]),
                          {'title': 'Jaws', 'format': fmt('70mm').pk, 'presents': 'LNL Presents', 'advertised': 'on'})
@@ -383,7 +402,7 @@ class BulkFilmTests(ViewTestCase):
         made = self.week('Jaws in 35mm', friday=True)
         film_showing = made[0].night.film_showing
         BaseEvent.objects.filter(pk=made[0].pk).update(event_name='LNL Presents: Die Hard #1')  # named for another film
-        BaseEvent.objects.filter(pk=made[2].pk).update(costs_billed=True)  # billed
+        billed(made[2])
         self.user.user_permissions.add(Permission.objects.get(codename='change_filmshowing'))
         details = {'title': 'Jaws 2', 'format': fmt('Digital Projection').pk, 'presents': 'LNL Presents',
                    'advertised': 'on'}
@@ -397,6 +416,35 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual(BaseEvent.objects.get(pk=made[1].pk).event_name, 'Jaws, members only')
         from projection.forms import FilmShowingForm
         self.assertNotIn('rename', FilmShowingForm().fields)  # a new film has nothing to rename
+
+    def test_a_format_no_longer_offered_stays_until_another_is_chosen(self):
+        made = self.week('Jaws in 35mm')
+        film_showing = made[0].night.film_showing
+        Service.objects.filter(pk=fmt('35mm').pk).update(enabled_event2019=False)
+        self.user.user_permissions.add(Permission.objects.get(codename='change_filmshowing'))
+        url = reverse('projection:film-showing-edit', args=[film_showing.pk])
+        self.assertContains(self.client.get(url), '35mm (no longer offered)')
+        for chosen, kept in (('', '35mm'), (fmt('70mm').pk, '70mm')):
+            self.client.post(url, {'title': 'Jaws', 'blurb': 'A shark.', 'format': chosen, 'presents': 'LNL Presents'})
+            film_showing.refresh_from_db()
+            self.assertEqual((film_showing.format.longname, film_showing.blurb), (kept, 'A shark.'))
+            self.assertEqual([[s.service.longname for s in e.serviceinstance_set.all()] for e in made], [[kept], [kept]])
+
+    def test_renaming_a_film_keeps_the_series_in_its_groups_name(self):
+        made = self.week('Jaws', basics={'series': 'CS Social Movie'})
+        self.user.user_permissions.add(Permission.objects.get(codename='change_filmshowing'))
+        self.client.post(reverse('projection:film-showing-edit', args=[made[0].night.film_showing.pk]),
+                         {'title': 'Jaws 2', 'presents': 'CS Social Movie', 'rename': 'on'})
+        event = BaseEvent.objects.get(pk=made[0].pk)
+        self.assertEqual((event.event_name, event.group.name), ('CS Social Movie: Jaws 2 #1', 'CS Social Movie: Jaws 2'))
+
+    def test_the_place_starts_as_the_last_batchs(self):
+        from projection.forms import BulkCreateForm
+        batch = self.week('Jaws')[0]
+        film = EventKind.for_purpose(EventKind.Purpose.FILM)
+        Event2019Factory(kind=film, datetime_start=batch.datetime_start + timedelta(days=9),
+                         datetime_end=batch.datetime_start + timedelta(days=9))  # one made by hand, elsewhere
+        self.assertEqual(BulkCreateForm().fields['location'].initial, batch.location_id)
 
     def test_the_format_is_chosen_from_the_projection_services(self):
         from projection.forms import FilmShowingForm
@@ -521,8 +569,8 @@ class BulkFilmTests(ViewTestCase):
             Term.objects.create(term=term, year=year, classes_start=datetime.date(year, *start),
                                 classes_end=datetime.date(year, *end))
         html = term_buttons(today)
-        self.assertIn('data-fill-dates="id_date_first id_date_second 2030-11-02 2030-12-13">B30<', html)  # from today
-        self.assertIn('2031-01-14 2031-03-04">C31<', html)
+        self.assertIn('data-fill-dates="id_date_first id_date_second 2030-11-02 2030-12-14">B30<', html)  # from today to the last week's Saturday
+        self.assertIn('2031-01-14 2031-03-08">C31<', html)
         self.assertNotIn('A30', html)  # over
         self.assertNotIn('E1-31', html)  # films run in A to D
         self.assertEqual(term_buttons(datetime.date(2040, 1, 1)), '')
@@ -648,9 +696,9 @@ class BulkFilmTests(ViewTestCase):
 
     def test_fill_in_gives_each_week_its_title(self):
         jaws = FilmShowing.objects.create(title='Jaws', year=1975, blurb='A shark.')
-        lnl = self.week('')
-        cs = self.week('', day=datetime.date(2030, 1, 12), basics={'series': 'CS Social Movie'}, sunday=False)
-        named = self.week('Alien', day=datetime.date(2030, 1, 19))
+        lnl = self.week('', day=SATURDAY)
+        cs = self.week('', day=SATURDAY + timedelta(days=7), basics={'series': 'CS Social Movie'}, sunday=False)
+        named = self.week('Alien', day=SATURDAY + timedelta(days=14))
         url, films_url = reverse('projection:fill-in'), reverse('projection:film-showings')
         self.assertOk(self.client.post(url), 403)
         self.user.user_permissions.add(Permission.objects.get(codename='view_filmshowing'))
@@ -683,7 +731,7 @@ class BulkFilmTests(ViewTestCase):
         self.assertNotContains(self.client.get(films_url), 'Waiting for a title')
 
     def test_fill_in_keeps_a_bad_title_and_leaves_the_week(self):
-        lnl = self.week('')
+        lnl = self.week('', day=SATURDAY)
         self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'),
                                        Permission.objects.get(codename='view_filmshowing'),
                                        Permission.objects.get(codename='view_events'),
@@ -693,9 +741,13 @@ class BulkFilmTests(ViewTestCase):
         self.assertContains(page, "Type the film&#x27;s title.")
         self.assertFalse(FilmShowing.objects.exists())
         self.assertEqual(BaseEvent.objects.get(pk=lnl[0].pk).event_name, 'Film TBD #1')
+        self.client.post(reverse('projection:fill-in'), {'title-%d' % lnl[0].pk: 'TBD in 35mm'})  # still not a title
+        self.assertFalse(FilmShowing.objects.exists())
 
-    def test_placeholders_leave_out_old_and_called_off_weeks(self):
+    def test_placeholders_leave_out_old_called_off_and_billed_weeks(self):
         old = self.week('', day=datetime.date(2020, 1, 4))
+        for event in self.week('', day=SATURDAY):
+            billed(event)
         gone = self.week('', day=datetime.date(2030, 1, 12))
         BaseEvent.objects.filter(pk__in=[e.pk for e in gone]).update(state=State.CANCELLED)
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'),

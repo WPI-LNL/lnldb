@@ -23,9 +23,10 @@ from django.template import Context, Template
 from django.test import TestCase
 from django.urls import reverse
 
+from events.models import EventKind
 from events.tests.generators import mark, Event2019Factory, OrgFactory
 from finance import balances
-from finance.calculators import event_billing_kept, event_financials, event_pnl_rows
+from finance.calculators import billing_totals, event_billing_kept, event_financials, event_pnl_rows
 from finance.models import Billing, FiscalYearClose, FRLineItem, FundingRequest, ParsedTransaction
 from finance.reports import (AGE_BANDS, UNKNOWN, Column, Period, Report, Row, Section, Stat,
                              age_band, as_csv, event_report, fund_balances,
@@ -231,6 +232,12 @@ class PeriodTests(TestCase):
         period, error = parse_period(2027, '2026-04-01', '2026-03-01', TODAY)
         self.assertEqual(period.fiscal_year, 2027)
         self.assertIn('comes after', error)
+
+    def test_dates_no_books_could_cover_fall_back_to_the_year(self):
+        for first, last in (('0001-01-01', '2026-03-31'), ('9999-01-01', '9999-12-31')):
+            period, error = parse_period(2027, first, last, TODAY)
+            self.assertEqual(period.fiscal_year, 2027)
+            self.assertIn('outside any year', error)
 
     def test_no_year_and_no_dates_is_every_year(self):
         period, error = parse_period(None, '', '', TODAY)
@@ -643,6 +650,23 @@ class OwedToLNLTests(CacheResetMixin, TestCase):
     def test_one_side_of_the_partition(self):
         report = owed_to_lnl(is_projection=True, today=TODAY)
         self.assertEqual(section(report, 'SGA: funding requests').rows, [])
+
+    def test_a_side_is_which_events_and_every_payment_for_them_counts(self):
+        """ A film's payment is Event Production's money (226-AG), and still pays for the film. """
+        film = show('Film', when(2026, 9, 12), client('SocComm'))
+        film.kind = EventKind.for_purpose(EventKind.Purpose.FILM)
+        film.save()
+        bill(film, '100.00', datetime.date(2026, 9, 15))
+        income(film, '60.00', datetime.date(2026, 9, 25))
+        for side, owed in ((None, {'Gala': Decimal('500.00'), 'Film': Decimal('40.00')}),
+                           (True, {'Film': Decimal('40.00')}), (False, {'Gala': Decimal('500.00')})):
+            with self.subTest(side=side):
+                rows = section(owed_to_lnl(is_projection=side, today=TODAY), 'Clients: event bills').rows
+                self.assertEqual({row.cells['what']: row.cells['owed'] for row in rows}, owed)
+                self.assertEqual(billing_totals(is_projection=side)['owed'], sum(owed.values()))
+                listed = {row['event'].event_name: row['owed']
+                          for row in event_pnl_rows(2027, side, include_unlinked=True)}
+                self.assertEqual(listed, owed)
 
     def test_a_request_repaid_in_full_is_not_listed(self):
         reimburse(self.request, '600.00', datetime.date(2026, 8, 1))

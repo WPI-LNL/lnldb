@@ -3,8 +3,8 @@ Encumber Money Before a Purchase (Treasurer)
 ============================================
 
 A purchase can take weeks to reach Workday. Until it does, the money looks unspent, and a funding request looks like it
-has more left than it really does. An **encumbrance** sets the money aside now: it counts as spent on the funding request,
-on the `Balances` tab, until the real Workday line arrives and you match the two up.
+has more left than it really does. An **encumbrance** sets the money aside now: it counts as spent on the funding
+request, on the `Balances` tab, until the real Workday line arrives and you match the two up.
 
 Log one whenever you commit to spending money that won't show up in Workday for a while: an order placed, a rental
 booked for a show, an invoice on its way.
@@ -143,11 +143,11 @@ line changes somewhere else** (matched in the queue, or edited in another tab) a
 alone and named in a warning, as the page showed it (for example *26000002-PO · line 2*), so upload the report again
 to see it.
 
-Each encumbrance is dated the day its purchase order was raised, which is when Workday committed the money, so it
-counts in that order's fiscal year however late you upload the report. An order from a year you have closed is dated
-the first day of the next open year instead, so a closed year's figures never change. A purchase order's new lines go
-into one encumbrance named for the supplier and the order number, with you as the person who added it. When their charges are imported, the queue finds them for you: see
-*Charges on a Purchase Order* below.
+Each encumbrance is dated the day its purchase order was raised, which is when Workday committed the money, so it counts
+in that order's fiscal year however late you upload the report. An order from a year you have closed is dated the first
+day of the next open year instead, so a closed year's figures never change. A purchase order's new lines go into one
+encumbrance named for the supplier and the order number, with you as the person who added it. When their charges are
+imported, the queue finds them for you: see *Charges on a Purchase Order* below.
 
 An encumbrance made from a purchase order shows the order under **In Workday** on its page: its status, and for each
 line what was ordered, invoiced and still to be charged, what is encumbered, and whether it has been received and paid,
@@ -186,8 +186,8 @@ other settled line; the encumbrance keeps its own description for whatever is st
 
 **If the amounts differ:**
 
-- **The charge is smaller** than what was encumbered: the line takes what it needs and the rest stays encumbered, ready for
-  the next charge. A rental invoiced in parts works this way.
+- **The charge is smaller** than what was encumbered: the line takes what it needs and the rest stays encumbered, ready
+  for the next charge. A rental invoiced in parts works this way.
 - **The charge is a little larger** (up to a third more): the encumbrance stretches to cover it and closes. The extra
   is charged to the same fund and funding request line as the encumbrance.
 - **The charge is a lot larger:** the encumbrance covers only what it was for, and the rest of the line stays in the
@@ -221,7 +221,7 @@ money goes back to the same fund and SGA line. If the charge it credits was matc
 still has the order open, the credit also puts that money back on the encumbrance: the supplier is expected to bill
 again. A warning says so. That keeps a supplier who ships the wrong thing, bills, and credits the bill over and over
 from wearing the encumbrance away: every bill takes from it and every credit gives back. Undoing the credit takes the
-money off the encumbrance again.
+money off the encumbrance again, and so does choosing another purchase on the refund's own page or making it income.
 
 
 One Encumbrance, Many Workday Lines

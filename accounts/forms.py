@@ -90,10 +90,12 @@ class RadioMoveForm(forms.Form):
         Radio.objects.none(), required=False, widget=forms.CheckboxSelectMultiple,
         label="Tick each radio you can see in the charger",
         help_text="Any not ticked show as missing until a later check finds them.")
+    shown = forms.CharField(required=False, widget=forms.HiddenInput)  # the radios the page asks about
 
     def __init__(self, radio, kind, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['in_charger'].queryset = radios.expected_in_charger(radio)
+        self.fields['shown'].initial = ' '.join(str(other.pk) for other in self.fields['in_charger'].queryset)
         if kind != RadioMove.HAND_OFF:
             del self.fields['to']
         if kind == RadioMove.HAND_OFF or not self.fields['in_charger'].queryset.exists():
@@ -108,6 +110,10 @@ class RadioMoveForm(forms.Form):
             raise forms.ValidationError("Only an Active member, officer or alum who has agreed to the repeater "
                                         "guidelines can be handed a radio.")
         return to
+
+    def clean_shown(self):
+        """The radios the page asked about, or None when it didn't say."""
+        return self.cleaned_data['shown'].split() if self.add_prefix('shown') in self.data else None
 
 
 class RepeaterAgreementForm(forms.Form):
@@ -450,10 +456,16 @@ class UserPreferencesForm(forms.ModelForm):
 
     def clean(self):
         """Report reminders and event changes have no "off", so each needs email, Slack or both. With every kind of
-        meeting ticked, the kinds already saved are kept, since the page locks those boxes (``meeting-invites.js``)."""
+        meeting ticked, the kinds already saved are kept, since the page locks those boxes (``meeting-invites.js``).
+        A saved kind the page doesn't offer, such as an archived one, is always kept."""
         data = super().clean()
+        kept = MeetingType.objects.filter(pk__in=self.saved_kinds())
         if data.get('meeting_invites_all'):
-            data['meeting_invite_subscriptions'] = list(MeetingType.objects.filter(pk__in=self.saved_kinds()))
+            data['meeting_invite_subscriptions'] = list(kept)
+        elif 'meeting_invite_subscriptions' in data:
+            offered = self.fields['meeting_invite_subscriptions'].queryset.values('pk')
+            data['meeting_invite_subscriptions'] = [*data['meeting_invite_subscriptions'],
+                                                    *kept.exclude(pk__in=offered)]
         for key, what in (('cc_report', 'Report reminders'), ('event_edit', 'Event changes')):
             if not data.get(key + '_email') and not data.get(key + '_slack'):
                 self.add_error(key + '_email', '%s need email, Slack or both.' % what)

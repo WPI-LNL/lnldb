@@ -30,7 +30,7 @@ from PIL import Image
 from pypdf import PdfReader, PdfWriter
 from reportlab.pdfgen import canvas
 
-from finance.frrf import gather, report_form_pdf
+from finance.frrf import Purchase, Receipt, gather, receipt_pages, report_form_pdf
 from finance.models import (Encumbrance, FRLineItem, FundingRequest, ParsedTransaction,
                             TransactionStatus)
 from finance.reports import as_csv, fr_report_form
@@ -342,6 +342,17 @@ class ReportTests(FormMixin, CacheResetMixin, TestCase):
 # ---------------------------------------------------------------------------
 
 class PDFTests(FormMixin, CacheResetMixin, TestCase):
+
+    def test_every_page_of_a_scan_goes_in_and_an_animations_frames_do_not(self):
+        def saved(kind):
+            out = io.BytesIO()
+            first, *rest = [Image.new('RGB', (60, 80), color) for color in ('white', 'red', 'blue')]
+            first.save(out, kind, save_all=True, append_images=rest)
+            return out.getvalue()
+        for kind, pages in (('TIFF', 3), ('GIF', 1)):
+            receipt = Receipt(1, ContentFile(saved(kind), name='receipt.' + kind.lower()))
+            receipt.purchases.append(Purchase(self.buy(self.posters, '30.00', 5)))
+            self.assertEqual(len(receipt_pages(receipt, 1)), pages, kind)
 
     def pages(self):
         return PdfReader(io.BytesIO(report_form_pdf(gather(self.fr)))).pages

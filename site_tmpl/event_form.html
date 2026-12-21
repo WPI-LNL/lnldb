@@ -21,7 +21,7 @@
 <div class="lnl-form-with-nav">
     {% include 'partials/_form_nav.html' %}
 
-    <form method="post" class="lnl-event-form" novalidate{% if new %} data-new{% endif %}>
+    <form method="post" class="lnl-event-form" novalidate{% if new %} data-new{% endif %}{% if form.is_bound %} data-sent-back{% endif %}>
         {% csrf_token %}
         {% if to_fix or form.non_field_errors %}
             <div class="alert alert-danger" role="alert">

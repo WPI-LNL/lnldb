@@ -51,11 +51,8 @@ Lights website is available to all WPI community members.
             </div>
          </td>
       </tr>
-   </table>
-   <hr>
-   <span style="font-size: 1.5 em"><a href="https://bit.ly/db-status"><i class="fas fa-tools"></i> Check Website Status</a></span>
-   <br>
-   <br>
+   </table> <hr> <span style="font-size: 1.5 em"><a href="https://bit.ly/db-status"><i class="fa fa-wrench"></i> Check
+   Website Status</a></span> <br> <br>
 
 .. seealso::
    Have any questions, comments, or suggestions to share with us?

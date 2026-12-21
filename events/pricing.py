@@ -66,12 +66,15 @@ def freeze(event):
 
 
 def reprice(event):
-    """Let go of every frozen price, so the event is priced from its price list again."""
+    """Let go of every frozen price, so the event is priced from its price list again, and its gear by the weeks or days
+    between its dates."""
     with transaction.atomic():
         event.serviceinstance_set.update(frozen_unit_price=None)
         event.extrainstance_set.update(frozen_unit_price=None)
         event.discount_rows.update(frozen_percent=None)
         event.fee_rows.update(frozen_percent=None)
+        # A number of weeks someone typed can't be told from a fixed one, so it goes too; the reprice page says so
+        event.pull_list.filter(unit_price__isnull=False).exclude(per=PullItem.RENTAL).update(periods=None)
         event.frozen_rental_fee_percent = event.prices_frozen_on = None
         Event2019.objects.filter(pk=event.pk).update(frozen_rental_fee_percent=None, prices_frozen_on=None)
 

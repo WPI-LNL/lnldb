@@ -8,8 +8,9 @@ each line for you; your job is mostly to read and confirm.
 .. caution::
     **Permission Required:** Import Workday transactions, Edit subledger, Settle Workday lines
 
-    Importing needs permission to import Workday transactions, and settling lines needs permission to edit the subledger and settle Workday lines.
-    Officers have both. If you do not see `Import an export` on the `Queue` tab, your role does not allow importing.
+    Importing needs permission to import Workday transactions, and settling lines needs permission to edit the subledger
+    and settle Workday lines. Officers have both. If you do not see `Import an export` on the `Queue` tab, your role
+    does not allow importing.
 
 -----
 
@@ -79,8 +80,8 @@ its category picked by hand until a rule is added. One rule fixes it for good; s
 Work the Queue
 --------------
 
-The queue lists every line that hasn't been settled yet, newest first, twenty-five to a page. Each row shows the date, who
-was paid or who paid LNL, Workday's memo and the amount, followed by boxes to fill in.
+The queue lists every line that hasn't been settled yet, newest first, twenty-five to a page. Each row shows the date,
+who was paid or who paid LNL, Workday's memo and the amount, followed by boxes to fill in.
 
 Filled-in boxes and suggestions
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -129,9 +130,9 @@ Money coming in is one of three things:
   Delivery, and the event is usually filled in for you: from the bill its ISD number is recorded on, or else from the
   show the memo names. When the payment covers the event's bill, a ticked **Mark bill paid on** box marks the bill paid
   as you settle; untick it to leave the bill unpaid. See :doc:`billing`.
-- **Other income**: choose what it was under `or non-event revenue`: an SGA reimbursement, a donation, gear sold, a cash deposit. The fund
-  it goes into (`Into fund`) follows from the choice. An SGA reimbursement also names the request it repays
-  (`Reimburses request`).
+- **Other income**: choose what it was under `or non-event revenue`: an SGA reimbursement, a donation, gear sold, a cash
+  deposit. The fund it goes into (`Into fund`) follows from the choice. An SGA reimbursement also names the request it
+  repays (`Reimburses request`).
 - **A refund**: choose the purchase it refunds under `Refund of`. A refund needs nothing else: it takes everything from
   the purchase it reverses. The list has purchases from this fiscal year and the one before, so a July credit for a
   June purchase can still be settled as its refund. It stays charged wherever the purchase is: change the purchase's
@@ -167,6 +168,7 @@ Which event?                 The line's category is gear hired in for a show, bu
                              choose it under `Link to event`.
 Unknown request              The memo quotes an SGA funding request number that isn't in the app yet. Click
                              `Add F.26.195` (or whichever number) to enter it, pre-filled, then come back.
+Closed request               The memo quotes a funding request that is closed. Reopen it to charge this line to it.
 A.27.16 or F.27.16?          The memo's request number isn't in the app, but the same number is under another letter.
                              One of the two is probably a typo; check which, and pick the right line.
 Or split across its...       One payment for a bill that covered several shows, found by the ISD number recorded on
@@ -179,14 +181,14 @@ Or split across its...       One payment for a bill that covered several shows, 
 Split a Line That Paid for Several Things
 -----------------------------------------
 
-One card charge can cover tape, a repair and a show's rental. Click `Split` on the row (or open the line from the ledger)
-to reach `Split this line`. Add a row for each part with `Add an entry`, fill in each one, and click `Save split`.
-Type each amount as it reads on the receipt, without a minus sign: every part runs the same way as the line. To drop a
-row, click the X at its end. A row you added goes at once. A saved row is struck through until you save the split, and
-its X turns into an undo arrow in case you clicked the wrong one. A row that came from an encumbrance goes back on the
-encumbrance instead of being deleted, as Undo puts it back. The parts must add up to the line exactly; the page tells you how much is left over. Saving
-settles the line and it leaves the queue. To move money between the parts later, change the amounts and save the split
-again.
+One card charge can cover tape, a repair and a show's rental. Click `Split` on the row (or open the line from the
+ledger) to reach `Split this line`. Add a row for each part with `Add an entry`, fill in each one, and click `Save
+split`. Type each amount as it reads on the receipt, without a minus sign: every part runs the same way as the line. To
+drop a row, click the X at its end. A row you added goes at once. A saved row is struck through until you save the
+split, and its X turns into an undo arrow in case you clicked the wrong one. A row that came from an encumbrance goes
+back on the encumbrance instead of being deleted, as Undo puts it back. The parts must add up to the line exactly; the
+page tells you how much is left over. Saving settles the line and it leaves the queue. To move money between the parts
+later, change the amounts and save the split again.
 
 A part paid from `SGA Funding Request` names the request line it was spent against in `SGA line`, with the request box
 above it as on a queue row. Under them, `SGA took money back?` is only for a line where SGA took money back, which names

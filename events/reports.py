@@ -1,7 +1,8 @@
 """Crew chief reports: who owes one, the drafts they save, and crew notes.
 
-Every crew chief of an event whose kind asks for reports owes one of their own. A crew chief who was put on a whole
-group, and is still its crew chief, owes one report for the group instead of one per event. Anyone else on the crew can
+Every crew chief of an event whose kind asks for reports owes one of their own, however many departments they led. A crew
+chief who was put on a whole group, and is still its crew chief, owes one report for the group instead of one per event,
+also where they are down for something else on one of its events. Anyone else on the crew can
 leave a note, which is never owed. A report can be written at any time and never locks. A draft counts as not written.
 """
 import datetime
@@ -60,9 +61,11 @@ def duties(over=True, **which):
         .exclude(event__state__in=OFF).exclude(event__costs_billed=True) \
         .select_related('person', 'event', 'from_group').order_by('event__datetime_end')
     found, groups = {}, {}
+    chiefs = list(chiefs)
+    for_group = {(position.event_id, position.person_id) for position in chiefs if writes_for_group(position)}
     for position in chiefs:
         event = position.event
-        if writes_for_group(position):
+        if (event.pk, position.person_id) in for_group:
             key = ('group', event.group_id, position.person_id)
             groups.setdefault(event.group_id, None)
         elif over and event.state not in OVER:
@@ -104,14 +107,21 @@ WHO_OWES = ('positions__person', 'positions__from_group', 'ccreport_set')
 
 
 def missing_on(event):
-    """The crew chiefs on one event who still owe it a report, as a list. Chiefs who write for the whole group are left
-    out: ``missing(event__group=...)`` has those. A list of events prefetches ``WHO_OWES`` to ask about all of them."""
+    """The crew chiefs on one event who still owe it a report, as a list with one row for each person. Chiefs who write
+    for the whole group are left out: ``missing(event__group=...)`` has those. A list of events prefetches ``WHO_OWES`` to
+    ask about all of them."""
     if not event.kind.needs_cc_report:
         return []
-    written = {report.crew_chief_id for report in event.ccreport_set.all() if not report.draft}
-    return [position for position in rows_of(event.positions, 'person', 'from_group')
-            if position.is_chief and position.person_id and position.person_id not in written
-            and not (event.group_id and writes_for_group(position))]
+    chiefs = [position for position in rows_of(event.positions, 'person', 'from_group')
+              if position.is_chief and position.person_id]
+    seen = {report.crew_chief_id for report in event.ccreport_set.all() if not report.draft}
+    seen |= {position.person_id for position in chiefs if event.group_id and writes_for_group(position)}
+    owing = []
+    for position in chiefs:
+        if position.person_id not in seen:
+            seen.add(position.person_id)
+            owing.append(position)
+    return owing
 
 
 def is_chief(user, about):

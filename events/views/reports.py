@@ -51,11 +51,12 @@ def add_report(request, event):
 
 @login_required
 def edit_report(request, event, pk):
-    """Change someone else's report. Drafts are their author's alone."""
+    """Change someone else's report, or a second one of your own. Drafts are their author's alone."""
     report = get_object_or_404(CCReport, pk=pk, event=event, draft=False)
     if report.crew_chief_id == request.user.pk:
-        return HttpResponseRedirect(reports.write_url(event=report.event))
-    if not request.user.has_perm('events.change_ccreport', report) or not can_view(request.user, report.event):
+        if reports.mine(request.user, report.event) == report:
+            return HttpResponseRedirect(reports.write_url(event=report.event))
+    elif not request.user.has_perm('events.change_ccreport', report) or not can_view(request.user, report.event):
         raise PermissionDenied
     return _write(request, event=report.event, report=report)
 
@@ -91,7 +92,7 @@ def _write(request, event=None, group=None, report=None):
             form.add_error('crew_chief', "%s already has a report on this event. Change that one instead." % whose)
         else:
             with transaction.atomic():
-                theirs.delete()  # an unfinished draft of theirs gives way to the report handed in for them
+                theirs.filter(draft=True).delete()  # an unfinished draft of theirs gives way to the report handed in for them
                 was_draft, report.crew_chief = report.draft, whose
                 reports.hand_in(report)
                 form.save()

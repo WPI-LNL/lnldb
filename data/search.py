@@ -58,7 +58,7 @@ from django.utils.http import urlencode
 from rapidfuzz import process
 from rapidfuzz.distance import OSA
 
-from data.dates import midnight
+from data.dates import day_end, midnight
 from helpers.challenges import MEMBER_GROUPS
 
 #: Word lengths that may carry one typo, and two (the Typesense defaults).
@@ -72,7 +72,9 @@ TEXT_ONLY = 89
 TYPO = 80
 TYPO_STEP = 10
 
-_SPLIT = re.compile(r"[^0-9a-z]+")
+_SPLIT = re.compile(r"[\W_]+")  # letters of every alphabet are kept
+#: The part of a typed email address after the name: people and clients are found by the part before the @.
+_DOMAIN = re.compile(r'(?<=\w)@[\w.-]+')
 
 
 @functools.lru_cache(maxsize=65536)
@@ -167,13 +169,16 @@ def _score_rows(query_words, rows):
         tokens = row[1]
         # Nearly every row is out at its first word, so this is asked of the set, not of each token in turn.
         if not any(scores.keys().isdisjoint(tokens) for scores in per_word):
-            total = sum(max(scores[t] for t in tokens if t in scores) for scores in per_word)
-            out.append((row, total / len(per_word)))
+            best = [max(scores[t] for t in tokens if t in scores) for scores in per_word]
+            mean = sum(best) / len(best)
+            # One guessed word makes the whole match a close one, however exact the others are.
+            out.append((row, mean if min(best) >= EXACT else min(mean, TYPO)))
     return out
 
 
 def record_score(query_words, tokens):
-    """ ``None`` if some word is not found; else the mean word score. The tests check the rule with it. """
+    """ ``None`` if some word is not found; else the mean word score, held to a close match's when a word is only close.
+    The tests check the rule with it. """
     scored = _score_rows(query_words, [(None, tokens)])
     return scored[0][1] if scored else None
 
@@ -346,8 +351,15 @@ class Kind:
 
     def ranked(self, user, query_words, rows, qs=None):
         """ ``_rank`` the rows, with the records found in long text, and remember what was searched. """
+        rows = list(rows)
         fields = self.text_fields(user)
-        text_ids = self.text_ids(qs, user, query_words) if qs is not None and fields else ()
+        text_ids = set()
+        if qs is not None and fields:
+            # Each word on its own, so one can be in the names ("gbm") and another only in the text ("elections").
+            names = {row[0]: ' '.join(row[1]) for row in rows}
+            text_ids = set(names)
+            for word in query_words:
+                text_ids &= {pk for pk, name in names.items() if word in name} | self.text_ids(qs, user, [word])
         hits = _rank(query_words, rows, text_ids)
         for h in hits:
             h.words = query_words
@@ -465,7 +477,7 @@ class Events(Kind):
         if 'from' in f:
             qs = qs.filter(datetime_start__gte=midnight(f['from']))
         if 'to' in f:
-            qs = qs.filter(datetime_start__lt=midnight(f['to'] + datetime.timedelta(days=1)))
+            qs = qs.filter(datetime_start__lt=day_end(f['to']))
         if f.get('when') == 'upcoming':
             qs = qs.filter(datetime_end__gte=timezone.now())
         elif f.get('when') == 'past':
@@ -731,7 +743,7 @@ def scopes_for(user):
     return [k for k in KINDS if k.allowed(user)]
 
 
-#: Only this many of the words typed are looked for: each one is more tables for the database to join.
+#: Only this many of the words typed are looked for: each one is another look through the long text.
 MOST_WORDS = 10
 
 
@@ -742,7 +754,7 @@ def run(user, q, scope='all', params=None):
     exactly). With a single kind, that kind's section only, with its filters.
     """
     params = params or {}
-    query_words = normalize(q).split()[:MOST_WORDS]
+    query_words = list(dict.fromkeys(normalize(_DOMAIN.sub('', q)).split()))[:MOST_WORDS]
     if not query_words:
         return []
     kinds = scopes_for(user)

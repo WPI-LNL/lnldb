@@ -22,13 +22,14 @@ leaves the encumbrance in place for the invoices still to arrive.
 """
 import datetime
 import re
-from collections import OrderedDict, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 from decimal import Decimal
 
 import reversion
 from django.db import transaction
 from django.utils import timezone
 
+from finance.checks import inherit_overrides, record_overrides
 from finance.importers import (PURCHASE_ORDERS, _clean_header, _is_filled, _text,
                                normalize_header, parse_date, parse_decimal, read_table)
 from finance.models import (ZERO, Encumbrance, FiscalYearClose, FRLineItem, FundSource,
@@ -231,8 +232,10 @@ def ledger_charges(lines):
     line (its Operational Transaction reads "Supplier Invoice: <number>") and
     its memo is the line's memo. Every invoice on the example report that was in
     the ledger matched this way. When one invoice carries two lines with the
-    same memo, the line whose listed invoice amount is nearest takes it. A
-    journal line is only ever counted once.
+    same memo, the line whose listed invoice amount is nearest takes it, and
+    between two billed the same, the one charged less often on that invoice. A
+    journal line is only ever counted once. So pass every line of an order: a
+    line left out has its charges counted on the one beside it.
 
     :param lines: ``{key: PurchaseOrderLine}``
     """
@@ -247,6 +250,7 @@ def ledger_charges(lines):
         return out
     references = {"%s: %s" % (invoice['kind'], invoice['number'])
                   for line in lines.values() for invoice in line.invoices or []}
+    taken = Counter()
     for txn in (WorkdayTransaction.objects.filter(operational_transaction__in=references)
                 .order_by('accounting_date', 'pk')):
         candidates = [(key, line, invoice)
@@ -255,9 +259,18 @@ def ledger_charges(lines):
         if not candidates:
             continue
         amount = abs(money(txn.net_amount))
-        candidates.sort(key=lambda item: abs(amount - abs(money(Decimal(item[2]['amount'])))))
-        out[candidates[0][0]].append(txn)
+        reference = identity_text(txn.operational_transaction)
+        candidates.sort(key=lambda item: (abs(amount - abs(money(Decimal(item[2]['amount'])))),
+                                          taken[item[0], reference]))
+        chosen = candidates[0][0]
+        taken[chosen, reference] += 1
+        out[chosen].append(txn)
     return out
+
+
+def _charges_on(po_line):
+    """ The journal lines charged to one PO line, told apart from its order's other lines. """
+    return ledger_charges({line.pk: line for line in po_line.purchase_order.lines.all()}).get(po_line.pk, [])
 
 
 def charged(transactions):
@@ -1702,7 +1715,7 @@ def over_order_warning(po_line):
     for, or ``''``. A supplier that bills for a wrong shipment and credits it
     later does this between the two.
     """
-    excess = charged(ledger_charges({'line': po_line}).get('line', [])) - money(po_line.obligation)
+    excess = charged(_charges_on(po_line)) - money(po_line.obligation)
     if excess <= 0:
         return ''
     return ("%s is now charged %s more than ordered. If the supplier billed twice, a credit "
@@ -1729,8 +1742,7 @@ def suggest_po_refund_target(txn):
     if match is None or not match.exact:
         return None
     po_line = match.po_line
-    bills = [charge.pk for charge in ledger_charges({'line': po_line}).get('line', [])
-             if money(charge.net_amount) < 0]
+    bills = [charge.pk for charge in _charges_on(po_line) if money(charge.net_amount) < 0]
     from django.db.models import Q
     candidates = list(_uncredited(
         ParsedTransaction.objects
@@ -1770,7 +1782,7 @@ def _same_routing(entry):
         linked_event_id=entry.linked_event_id, is_projection=entry.is_projection)
 
 
-def give_back_to_encumbrance(refund, user=None):
+def give_back_to_encumbrance(refund, user=None, still_there=ZERO):
     """
     Put a supplier's credit back on the encumbrance its bill was drawn from.
 
@@ -1783,6 +1795,9 @@ def give_back_to_encumbrance(refund, user=None):
     bill drew, less what earlier credits on the bill put back) and every round
     nets to nothing. A bill that didn't come from the encumbrance gives nothing
     back, and neither does a credit on a closed or canceled order.
+
+    ``still_there`` is how much of the credit's money the encumbrance already
+    had back and a later bill has since drawn (:func:`move_refunded_money`).
 
     :returns: ``(amount, encumbrance)``; ``(ZERO, None)`` when nothing went back.
     """
@@ -1798,12 +1813,17 @@ def give_back_to_encumbrance(refund, user=None):
         return ZERO, None
 
     header = original.encumbrance
+    refund.returned_to_encumbrance = amount
+    refund.save(update_fields=['returned_to_encumbrance'])
+    adding = amount - still_there
+    if adding <= 0:
+        return ZERO, header
     line = _same_routing(original).order_by('pk').first()
     if line is not None:
-        line.amount = money(line.amount) - amount
+        line.amount = money(line.amount) - adding
     else:
         line = ParsedTransaction(
-            encumbrance=header, po_line=original.po_line, amount=-amount,
+            encumbrance=header, po_line=original.po_line, amount=-adding,
             status=TransactionStatus.PENDING,
             effective_date=encumbrance_date(original.po_line.purchase_order),
             description=po_line_description(original.po_line),
@@ -1811,11 +1831,12 @@ def give_back_to_encumbrance(refund, user=None):
             **{name: getattr(original, name) for name in (
                 'fund_source', 'lnl_spend_category', 'fr_line_target', 'project_tag',
                 'linked_event', 'is_projection', 'audit_explanation')})
+        # Charged as its purchase was, so whatever that was saved past, this was too.
+        inherit_overrides(line, original)
     line.full_clean()
     line.save()
-    refund.returned_to_encumbrance = amount
-    refund.save(update_fields=['returned_to_encumbrance'])
-    return amount, header
+    record_overrides([line], '', user, rules=())
+    return adding, header
 
 
 def take_back_from_encumbrance(refund):
@@ -1849,3 +1870,32 @@ def take_back_from_encumbrance(refund):
             line.full_clean()
             line.save()
     return amount - left, header
+
+
+def move_refunded_money(before, entry, user=None):
+    """
+    After an entry was changed on its page or a split: take back what
+    ``before``, the entry as it was, had put on an encumbrance as a refund, and
+    give back what ``entry`` does now. Nothing moves unless the purchase it
+    refunds or its amount changed.
+
+    :returns: ``{encumbrance: amount}``, above zero for money encumbered again
+        and below for money no longer encumbered.
+    """
+    if (before.refund_of_id, money(before.amount)) == (entry.refund_of_id, money(entry.amount)):
+        return {}
+    given = money(before.returned_to_encumbrance)
+    taken, taken_from = take_back_from_encumbrance(before)
+    if given:
+        entry.returned_to_encumbrance = None
+        entry.save(update_fields=['returned_to_encumbrance'])
+    old, new = before.refund_of, entry.refund_of
+    same = (old is not None and new is not None
+            and (old.encumbrance_id, old.po_line_id) == (new.encumbrance_id, new.po_line_id))
+    gave, gave_to = give_back_to_encumbrance(entry, user, still_there=given - taken if same else ZERO)
+    moved = defaultdict(lambda: ZERO)
+    if taken:
+        moved[taken_from] -= taken
+    if gave:
+        moved[gave_to] += gave
+    return {header: amount for header, amount in moved.items() if amount}

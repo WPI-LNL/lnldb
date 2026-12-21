@@ -1389,9 +1389,10 @@ def event_name_from_transaction(txn):
 def _event_text_of_transaction(txn):
     """
     The part of a bank line's memo that names an event, term code and all, in
-    either shape :func:`event_name_from_transaction` reads, or ``''``.
+    either shape :func:`event_name_from_transaction` reads, or ``''``. The
+    line's own memo when it has one: ``memo`` can have the header's after it.
     """
-    memo = txn.memo or ''
+    memo = txn.journal_line_memo or txn.memo or ''
     match = ISD_MEMO_PREFIX.match(memo)
     if match:
         return memo[match.end():]
@@ -1451,7 +1452,7 @@ def suggest_linked_event(txn):
     term = term_window(_event_text_of_transaction(txn), txn.accounting_date)
     if term:
         events = events.filter(started_between(*term))
-    matches = list(events.select_related('billing_org')[:10])
+    matches = list(events.select_related('billing_org'))
     if not matches:
         return None
 
@@ -1696,7 +1697,7 @@ def suggest_expense_event(txn, spend_category=None):
         matches = list(BaseEvent.objects.filter(
             named, started_between(*(term or (txn.accounting_date - reach,
                                               txn.accounting_date + reach))),
-            NOT_OFF, kind__counts_in_stats=True)[:10])
+            NOT_OFF, kind__counts_in_stats=True))
         if matches:
             event = min(matches, key=lambda e: abs((local_day(e.datetime_start)
                                                     - txn.accounting_date).days))
@@ -1849,7 +1850,8 @@ def _exact_reversals(txn, limit=8):
     """
     from finance.models import ParsedTransaction
 
-    memo = _collapse(txn.memo)
+    # As it is stored, runs of spaces and all: both came through the importer.
+    memo = (txn.memo or '').strip()
     if txn.net_amount <= 0 or not memo:
         return []
 
@@ -1981,10 +1983,10 @@ def suggest_all(txn, rules=None):
     # loud: either the request has not been entered yet or the memo is wrong,
     # and both are things to fix before this line is filed anywhere. When the
     # same number exists under another body's letter, that request is offered
-    # as the likely typo.
+    # as the likely typo, unless the number is a closed request's.
     unmatched = fields.reference if (fields.reference and funding_request is None) else ''
-    near_miss = near_miss_funding_request(unmatched) if unmatched else None
-    shared = requests_numbered(unmatched) if unmatched else []
+    shared = requests_numbered(unmatched, include_closed=True) if unmatched else []
+    near_miss = near_miss_funding_request(unmatched) if unmatched and not shared else None
 
     spend_category = suggest_spend_category(txn, rules=rules, fr_line=fr_line, fields=fields,
                                             funding_request=funding_request)
@@ -2007,6 +2009,7 @@ def suggest_all(txn, rules=None):
         'linked_event': linked_event,
         'needs_event': _needs_event(spend_category, linked_event),
         'warning': _unmatched_reference_warning(unmatched, near_miss, shared=shared),
+        'warning_label': 'Closed request' if len(shared) == 1 and shared[0].closed else '',
     }
 
 
@@ -2202,7 +2205,8 @@ def _suggest_budget_return(txn, fields, found):
 def _unmatched_reference_warning(reference, near_miss, revenue=False, shared=()):
     """
     What the queue row says about a request number lnldb does not have, or
-    has on more than one request, ``shared``, so it cannot say which.
+    has on more than one request, ``shared``, so it cannot say which, or only
+    on a closed one.
 
     ``revenue`` is for SGA's own payments, which name the request itself rather
     than one of its lines.
@@ -2213,6 +2217,9 @@ def _unmatched_reference_warning(reference, near_miss, revenue=False, shared=())
         return ('The memo quotes %s, which %s requests share: %s. Pick the right one by hand.'
                 % (reference, len(shared),
                    '; '.join('%s %s' % (request.reference, request.name) for request in shared)))
+    if shared and shared[0].closed:
+        return ('The memo quotes %s (%s), which is closed. Reopen it to charge this line to it, or route '
+                'this line by hand.' % (reference, shared[0].name))
     what = 'that request' if revenue else "that request's line"
     if near_miss is not None:
         return ('The memo quotes %s, which is not in lnldb, but %s (%s) has the same number. '

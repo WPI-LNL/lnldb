@@ -47,7 +47,8 @@ Check out
 2. Split your hours between what you helped with, such as lighting and sound. Use `General` for anything else. If you
    were crew for one department, your hours are already filled in.
 
-Time is rounded down to the quarter hour. If it comes to more than a day, you are asked to tick that it's right.
+If you worked before check-in opened, such as an early load-in that isn't on the schedule, ask an officer to add it. Time
+is rounded down to the quarter hour. If it comes to more than a day, you are asked to tick that it's right.
 
 If you put the hours under the wrong thing, go to `My work` > `My events`, find the event under `Hours you worked` and
 click `Change`. You can share them out again, but the total stays the same. Ask a crew chief if that's wrong.

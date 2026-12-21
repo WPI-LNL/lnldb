@@ -15,6 +15,7 @@ from events.forms import PullItemForm
 from events.models import BaseEvent, EventAttachment, PullItem
 from events.visibility import can_view, visible_to
 from helpers.revision import set_revision_comment
+from helpers.util import row_id
 
 #: The most events the copy page lists. The find box searches only these.
 COPY_FROM = 300
@@ -90,7 +91,7 @@ def copy_pull_list(request, id):
     if refused:
         return refused
     if request.method == 'POST':
-        source = get_object_or_404(BaseEvent, pk=request.POST['source'] if request.POST.get('source', '').isdigit() else None)
+        source = get_object_or_404(BaseEvent, pk=row_id(request.POST.get('source')))
         if source.pk == event.pk or not can_view(request.user, source):
             raise PermissionDenied
         set_revision_comment('Copied the pull list from %s' % source.event_name, None)

@@ -215,7 +215,6 @@
             <tr>
                 <td colspan="4" class="double"></td>
             </tr>
-            {% if event.rental_fee_total > 0 %}
             {% for rental in event.rentals.all %}
             {% if rental.rental_fee_applied %}
             <tr>
@@ -226,6 +225,7 @@
             </tr>
             {% endif %}
             {% endfor %}
+            {% if event.rental_fee_total > 0 %}
             <tr>
                 <td>-</td>
                 <td>LNL Sub-rental Fee</td>

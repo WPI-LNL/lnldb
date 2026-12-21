@@ -78,6 +78,11 @@ class ListTests(ViewTestCase):
     def test_the_last_day_counts(self):
         event = self.make('That night', State.CONFIRMED, timezone.make_aware(datetime.datetime(2020, 5, 1, 19)))
         self.assertEqual(list(between(type(event).objects.all(), '2020-05-01', '2020-05-01')), [event])
+        # Also a show that runs past midnight, which is that day's
+        event.datetime_end = timezone.make_aware(datetime.datetime(2020, 5, 2, 2))
+        event.save()
+        self.assertEqual(list(between(type(event).objects.all(), '2020-05-01', '2020-05-01')), [event])
+        self.assertFalse(between(type(event).objects.all(), '2020-05-02', '2020-05-02').exists())
 
 
 class EmptyCellTests(ViewTestCase):

@@ -55,7 +55,8 @@ from finance.billing import (CLOSABLE, CREATE_ISD, NO_BILL_NEEDED, PAID, READY, 
                              money_refusal, ready_sections, sent_on)
 from finance.billing_forms import (BillingEmailForm, BillingForm, BillingUpdateForm, BillISDForm, BillPaidForm,
                                    BillSentForm, BillWorktagForm, MultiBillChargeForm, MultiBillForm, MultiBillingEmailForm,
-                                   NoBillNeededForm, bill_events, clear_isd, client_tally, release_events)
+                                   NoBillNeededForm, bill_events, clear_isd, client_tally, release_events,
+                                   set_entered_into_workday)
 from finance.calculators import bill_payments, latest_bill
 from finance.checks import (OverrideForm, acknowledge, clear_overrides, overrides_for, record_overrides,
                             saved_past, stopped_page)
@@ -371,6 +372,16 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
         kwargs['initial'] = {'subject': letters.fill_subject(subject, values), 'message': letters.fill(body, values)}
         return kwargs
 
+    def get(self, request, *args, **kwargs):
+        response = super().get(request, *args, **kwargs)
+        # The invoice is drawn from the event as it is now, whatever the bill says.
+        now = BillItem(None, [self.billing.event], self.billing).price_now
+        if now is not None and now != money(self.billing.amount):
+            messages.warning(request, "The bill is for %s, but the event now comes to %s, which is what the attached "
+                                      "invoice will show. Change one of them first if they should match."
+                             % (dollars(self.billing.amount), dollars(now)))
+        return response
+
     def form_valid(self, form):
         messages.success(self.request, "Bill emailed.", extra_tags='success')
         response = super().form_valid(form)
@@ -658,6 +669,9 @@ def no_bill_needed(request, event):
                             suggested=decided is None and item.suggest_no_bill)
     if request.method == 'POST' and form.is_valid():
         record = form.save(commit=False)
+        if form.has_changed():
+            # The Treasurer's own now, so undoing the review leaves it. Saved as it was, it is still the site's.
+            record.automatic = False
         record.decided_by = request.user
         record.decided_on = timezone.now()
         record.save()
@@ -883,10 +897,11 @@ def multibill_edit(request, pk=None):
     # here, and the list widens to every billable event when one of them is
     # not marked to be billed in bulk, so it is there to be ticked. They stay
     # in the address the form posts back to, so the list is the same then.
-    chosen = [] if bill else [value for value in request.GET.getlist('events') if value.isdigit()]
+    chosen = [] if bill else [value for value in request.GET.getlist('events') if value.isdecimal()]
     show = request.GET.get('show_nonbulk_events')
     include_unmarked = (show == 'true' if show else
                         BaseEvent.objects.filter(pk__in=chosen, billed_in_bulk=False).exists())
+    before = bill_events(bill) if bill else []
     form = MultiBillForm(request.POST or None, instance=bill, include_unmarked=include_unmarked,
                          initial={'events': chosen} if chosen else None)
     if request.method == 'POST' and form.is_valid():
@@ -895,6 +910,11 @@ def multibill_edit(request, pk=None):
             "Changed" if pk else "Created", ", ".join(event.event_name for event in form.cleaned_data['events'])),
             form)
         saved = form.save()
+        if saved.isd_number:
+            # Its ISD is no longer an event's that was taken off, and is one's that was added.
+            after = bill_events(saved)
+            release_events([event for event in before if event not in after])
+            set_entered_into_workday([event for event in after if event not in before], True)
         # Only the box this form has: the bill's ISD and dates are other pages'.
         record_overrides([saved], '', request.user, rules=('mixed-clients',))
         messages.success(request, "%s %s. It comes to %s."
@@ -908,7 +928,7 @@ def multibill_edit(request, pk=None):
                   else reverse('finance:multibill-list'))
     context = _billing_context(
         request, h2="Change %s" % bill.display_name if bill else "New multi-bill", bill=bill, form=form,
-        include_unmarked=include_unmarked, cancel_url=cancel_url)
+        include_unmarked=include_unmarked, chosen=chosen, cancel_url=cancel_url)
     return render(request, 'finance/multibill_form.html', context)
 
 

@@ -269,18 +269,17 @@ def burndown_bar(spent, awarded):
     if spent > awarded:
         over = spent - awarded
         return format_html(
-            '<div class="progress fin-burndown" title="Overspent by ${}">'
+            '<div class="progress fin-burndown" title="Overspent by {}">'
             '<div class="progress-bar is-over" style="width:100%">'
-            'Over by ${}</div></div>',
-            intcomma('%.2f' % over), intcomma('%.2f' % over))
+            'Over by {}</div></div>', dollars(over), dollars(over))
 
     spent_pct = int(round(spent / awarded * 100)) if awarded else 0
     spent_pct = max(0, min(100, spent_pct))
     return format_html(
-        '<div class="progress fin-burndown" title="${} of ${} spent">'
+        '<div class="progress fin-burndown" title="{} of {} spent">'
         '<div class="progress-bar is-spent" style="width:{}%"></div>'
         '<div class="progress-bar is-left" style="width:{}%"></div></div>',
-        intcomma('%.2f' % spent), intcomma('%.2f' % awarded), spent_pct, 100 - spent_pct)
+        dollars(spent), dollars(awarded), spent_pct, 100 - spent_pct)
 
 
 @register.simple_tag(takes_context=True)

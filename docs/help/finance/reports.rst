@@ -60,6 +60,8 @@ Choosing What a Report Covers
 
 Most reports use the **fiscal year** and the **side** (Event Production, Projection or both) chosen in the filter bar.
 While a year is still running, the report covers it up to today and calls it, for example, "FY27 to date".
+On the *Events* and *Owed to LNL* reports, `Projection` shows the films and `Event Production` every other event, each
+with all its payments and costs, whichever account they went through.
 
 Reports that can cover any dates have **From** and **To** boxes on the report page. Leave them blank for the whole
 fiscal year.
@@ -111,9 +113,9 @@ of the request, one receipt on either entry covers both. If the purchase was log
 a receipt or quote attached, that file is used, and the report reminds you to check it is a receipt: a quote isn't
 proof of purchase.
 
-**Receipt files.** The PDF takes PDFs and JPEG, PNG, GIF, BMP, TIFF and WebP images, and turns phone photos the right
-way up. Anything else gets a page in its place saying it is submitted as a separate file, so attach that file to
-SGA's form yourself, or upload it again as a PDF or JPEG.
+**Receipt files.** The PDF takes PDFs and JPEG, PNG, GIF, BMP, TIFF and WebP images, with every page of a scan, and
+turns phone photos the right way up. Anything else gets a page in its place saying it is submitted as a separate file,
+so attach that file to SGA's form yourself, or upload it again as a PDF or JPEG.
 
 
 The Budget Report Form

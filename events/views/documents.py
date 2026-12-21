@@ -98,7 +98,7 @@ def accept_document(request, document_id):
         raise PermissionDenied
     if document.accepted_on or not document.is_latest:
         messages.error(request, "That quote has been accepted already." if document.accepted_on else
-                       "A newer quote has been sent. Record the answer on that one.")
+                       "There is a newer quote. Record the answer on that one.")
         return HttpResponseRedirect(_home(document.about))
     form = AcceptQuoteForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():

@@ -11,6 +11,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from reversion.models import Version
 
 from data.jobs import SomeFailed
 from data.tests.util import ViewTestCase
@@ -18,12 +19,13 @@ from events import entries, jobs, workflow
 from events.models import BaseEvent, Category, Event2019, EventKind, StatusChange
 from events.progress import next_step
 from events.states import State
-from finance.models import Billing, NoBillNeeded
+from finance.models import Billing, MultiBilling, NoBillNeeded
 
 from .generators import (LeadFactory, CCReportFactory, Event2019Factory, OrgFactory,
                          ServiceFactory, ServiceInstanceFactory, UserFactory)
 
 HOUR = datetime.timedelta(hours=1)
+DAY = datetime.timedelta(days=1)
 S = State
 
 
@@ -348,6 +350,72 @@ class StepPageTests(ViewTestCase):
         self.assertFalse(found[0].reason)
         event.billing_org = glee
         self.assertFalse([c for c in warnings_for(event, S.CONFIRMED) if 'first client' in c.text])
+
+    def test_a_confirm_that_asks_why_leaves_no_history(self):
+        self.allow('approve_event')
+        event = event_at(S.REQUESTED)  # no client
+        before = Version.objects.count()
+        self.client.post(self.page('approve', event), self.confirm_data(event, description='Typed words'))
+        self.assertEqual((self.state(event), Version.objects.count()), (S.REQUESTED, before))
+        self.client.post(self.page('approve', event), self.confirm_data(event, description='Typed words', note='Walk-in'))
+        self.assertEqual(self.state(event), S.CONFIRMED)
+        self.assertEqual(BaseEvent.objects.get(pk=event.pk).description, 'Typed words')
+        for version in Version.objects.get_for_object(BaseEvent.objects.get(pk=event.pk)):
+            self.assertTrue(version.revision.comment.startswith('Approved'), version.revision.comment)
+
+    def test_a_refused_move_keeps_nothing_typed_on_its_form(self):
+        self.allow('approve_event', 'review_event')
+        client = OrgFactory.create()
+        asked, happened = event_at(S.REQUESTED), priced(event_at(S.HAPPENED, over=True))
+        before = Version.objects.count()
+        with mock.patch('events.workflow.move', side_effect=workflow.Refused('Someone was first.')):
+            for name, event, data in (
+                    ('approve', asked, self.confirm_data(asked, internal_notes='Typed', note='Walk-in')),
+                    ('review', happened, {'org': client.pk, 'billing_org': '', 'internal_notes': 'Typed', 'note': 'x'})):
+                page = self.client.post(self.page(name, event), data, follow=True)
+                self.assertContains(page, 'Someone was first.')
+                event = BaseEvent.objects.get(pk=event.pk)
+                self.assertNotEqual(event.internal_notes, 'Typed', name)
+                self.assertFalse(event.org.exists(), name)
+        self.assertEqual(Version.objects.count(), before)
+
+    def test_what_is_typed_on_a_review_is_kept(self):
+        self.allow('review_event')
+        event, client = priced(event_at(S.HAPPENED, over=True)), OrgFactory.create()
+        self.client.post(self.page('review', event), {'org': client.pk, 'billing_org': client.pk, 'internal_notes': 'Typed'})
+        event = BaseEvent.objects.get(pk=event.pk)
+        self.assertEqual((event.state, event.internal_notes, event.billing_org, event.org.get()),
+                         (S.REVIEWED, 'Typed', client, client))
+
+    def test_confirming_goes_by_each_events_latest_bill(self):
+        self.allow('approve_event')
+        org, today = OrgFactory.create(), timezone.localdate()
+        event, corrected, settled = event_at(S.REQUESTED), *[
+            event_at(S.REVIEWED, event_name=name) for name in ('Corrected Bill', 'Settled Bill')]
+        for each in (event, corrected, settled):
+            each.org.add(org)
+        for billed, first, second in ((corrected, today, None), (settled, None, today)):
+            Billing.objects.create(event=billed, date_billed=today - 2 * DAY, date_paid=first, amount=10)
+            Billing.objects.create(event=billed, date_billed=today, date_paid=second, amount=12)
+        page = self.client.get(self.page('approve', event))
+        said = [str(message) for message in page.context['messages'] if 'unpaid bills' in str(message)]
+        self.assertEqual(said, ['This client has unpaid bills for: Corrected Bill'])
+
+    def test_confirming_names_the_clients_unpaid_events(self):
+        self.allow('approve_event')
+        org, today = OrgFactory.create(), timezone.localdate()
+        alone, together, paid, never = [event_at(S.REVIEWED, event_name=name) for name in (
+            'Billed Alone', 'Billed Together', 'Paid Together', 'Never Billed')]
+        Billing.objects.create(event=alone, date_billed=today, amount=10)
+        MultiBilling.objects.create(date_billed=today, amount=10, org=org).events.add(together)
+        MultiBilling.objects.create(date_billed=today, date_paid=today, amount=10, org=org).events.add(paid)
+        event = event_at(S.REQUESTED)
+        for each in (event, alone, together, paid, never):
+            each.org.add(org)
+        page = self.client.get(self.page('approve', event))
+        said = next(str(message) for message in page.context['messages'] if 'unpaid bills' in str(message))
+        self.assertTrue('Billed Alone' in said and 'Billed Together' in said, said)
+        self.assertFalse('Paid Together' in said or 'Never Billed' in said, said)
 
     def test_confirming_without_a_client_asks_why(self):
         self.allow('approve_event')

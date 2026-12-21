@@ -2,8 +2,9 @@
    "server": a draft not yet handed in. What is typed goes to the server three seconds after the last key, and only its
    author can see it until it is submitted.
    "local": a report already handed in, or one in someone else's name. Saving it changes what officers read, so it isn't
-   saved as it is typed. Instead a copy stays in this browser until the form is saved, and if the page is closed first,
-   the next visit offers to put it back.
+   saved as it is typed. Instead a copy stays in this browser, and the next visit offers to put it back. Typing doesn't
+   write over a copy that is still on offer. Nor does saving throw this visit's away, since the save may not arrive: it
+   goes once the page opens with the same words, and until then the offer says it was sent.
    An officer's page also asks whose report it is (crew_chief). A draft is only ever your own, so naming someone else
    turns a "server" page into a "local" one, without Save draft, until the name is yours again. */
 (function () {
@@ -23,6 +24,8 @@
         var box = form.querySelector('textarea[name="report"]');
         var key = 'lnldb-report:' + window.location.pathname;
         var timer = null, leaving = false;
+        var older = [], mine = null;  // copies from earlier visits, waiting for an answer, and this visit's own
+        try { older = [].concat(JSON.parse(window.localStorage.getItem(key) || '[]')); } catch (err) { /* none to be had */ }
 
         function editor() {
             var drawn = form.querySelector('.CodeMirror');
@@ -37,7 +40,8 @@
         function say(words) {
             if (said) { said.textContent = words; }
         }
-        var saved = box.value;
+        // Back from a save that was refused (data-typed), what is in the box isn't saved anywhere
+        var opened = box.value, saved = form.hasAttribute('data-typed') ? null : opened;
 
         function saveToServer() {
             var now = text();
@@ -55,30 +59,53 @@
             });
         }
 
-        function keepHere() {
-            var now = text();
+        // Whether the copies are kept: not in private browsing, or when there is no room.
+        function store() {
+            var copies = older.concat(mine || []);
             try {
-                if (now === saved) {
-                    window.localStorage.removeItem(key);
-                    say(usual);
-                } else {
-                    window.localStorage.setItem(key, JSON.stringify({text: now, at: Date.now()}));
-                    say('Not saved yet. A copy is kept in this browser until you save.');
-                }
-            } catch (err) { /* private browsing or full: nothing to keep it in */ }
+                if (copies.length) { window.localStorage.setItem(key, JSON.stringify(copies)); }
+                else { window.localStorage.removeItem(key); }
+                return true;
+            } catch (err) { return false; }
         }
 
+        function keepHere() {
+            var now = text();
+            mine = now === saved ? null : {text: now, at: Date.now()};
+            if (store() && !older.length) {  // an offer stays on screen until it is answered
+                say(mine ? 'Not saved yet. A copy is kept in this browser until you save.' : usual);
+            }
+        }
+
+        // The server keeps a text with its ends trimmed and its line ends its own way
+        function even(words) { return words.replace(/\r\n?/g, '\n').trim(); }
+
+        // Offers the latest copy from an earlier visit, and once that is answered the one before it.
         function offerBack() {
-            var kept;
-            try { kept = JSON.parse(window.localStorage.getItem(key) || 'null'); } catch (err) { kept = null; }
-            if (!kept || !kept.text || kept.text === saved || !said) { return; }
-            said.textContent = 'You have changes from ' + at(kept.at) + ' that were never saved. ';
+            older = older.filter(function (copy) {
+                if (!copy || !copy.text) { return false; }
+                if (even(copy.text) !== even(opened)) { return true; }
+                if (saved !== null) { return false; }
+                if (mine) { return true; }
+                mine = copy;  // the save was refused, so the copy sent with it is this visit's, still unsaved
+                return false;
+            });
+            store();
+            var kept = older[older.length - 1];
+            if (!kept || !said) { return; }
+            said.textContent = kept.sent ? 'What you sent at ' + at(kept.at) + " is still kept here, in case it wasn't saved. "
+                : 'You have changes from ' + at(kept.at) + ' that were never saved. ';
             [['Put them back', function () {
+                older.pop();
+                if (text() !== saved) { older.push({text: text(), at: Date.now()}); }  // what it replaces is offered in turn
                 if (editor()) { editor().setValue(kept.text); } else { box.value = kept.text; }
-                say('Put back. Save to keep them.');
+                keepHere();
+                if (older.length) { offerBack(); } else { say('Put back. Save to keep them.'); }
             }], ['Throw them away', function () {
-                window.localStorage.removeItem(key);
+                older.pop();
+                store();
                 say(usual);
+                offerBack();
             }]].forEach(function (choice, i) {
                 var button = document.createElement('button');
                 button.type = 'button';
@@ -102,6 +129,8 @@
             if (submit) { submit.textContent = own() ? 'Submit report' : 'Save'; }
             usual = own() ? draftWords : localWords;
             say(usual);
+            // Not on opening: put back while the page is still your own, it would be saved as your own draft.
+            if (mode() === 'local') { offerBack(); }
             changed();
         }
         if (whose && window.jQuery) {
@@ -117,7 +146,10 @@
         form.addEventListener('submit', function () {
             leaving = true;
             window.clearTimeout(timer);
-            try { window.localStorage.removeItem(key); } catch (err) { /* nothing kept */ }
+            if (mode() === 'server') { return; }
+            older = older.filter(function (copy) { return !copy.sent; });  // one sent copy is enough
+            mine = text() ? {text: text(), at: Date.now(), sent: true} : null;
+            store();
         });
         window.addEventListener('beforeunload', function (event) {
             if (!leaving && text() !== saved) { event.preventDefault(); }

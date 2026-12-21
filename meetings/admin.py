@@ -47,6 +47,12 @@ class MtgAttachmentAdmin(admin.ModelAdmin):
         files = super().get_queryset(request)
         return files if request.user.has_perm('meetings.view_mtg_closed') else files.filter(private=False)
 
+    def save_model(self, request, obj, form, change):
+        """A file added here is by whoever adds it."""
+        if not change:
+            obj.author = request.user
+        super().save_model(request, obj, form, change)
+
 
 admin.site.register(models.Meeting, MeetingAdmin)
 admin.site.register(models.MeetingType, MeetingTypeAdmin)

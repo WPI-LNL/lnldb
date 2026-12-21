@@ -63,7 +63,16 @@ for action in (enable_show_in_wo_form, disable_show_in_wo_form, enable_setup_onl
 
 
 class EventBillingInline(admin.TabularInline):
+    """An event's bills, to read only: they are changed on the site's bill pages, which make finance's checks."""
     model = Billing
+    extra = 0
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 class PositionInline(admin.TabularInline):
@@ -138,7 +147,16 @@ class StatusChangeInline(admin.TabularInline):
         return False
 
 
-class EventAdmin(PolymorphicChildModelAdmin, VersionAdmin):
+class VisibilityByHand:
+    """A visibility picked in the admin stays when the event is confirmed, as one picked on the event form does."""
+
+    def save_model(self, request, obj, form, change):
+        if 'visibility' in form.changed_data:
+            obj.visibility_by_hand = True
+        super().save_model(request, obj, form, change)
+
+
+class EventAdmin(VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin):
     # django-polymorphic's child admin picks its own history templates, ending in Django's,
     # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
     object_history_template = "reversion/object_history.html"
@@ -148,7 +166,7 @@ class EventAdmin(PolymorphicChildModelAdmin, VersionAdmin):
     readonly_fields = ['submitted_on', *STATUS_FIELDS]
 
 
-class Event2019Admin(PolymorphicChildModelAdmin, VersionAdmin):
+class Event2019Admin(VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin):
     # django-polymorphic's child admin picks its own history templates, ending in Django's,
     # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
     object_history_template = "reversion/object_history.html"

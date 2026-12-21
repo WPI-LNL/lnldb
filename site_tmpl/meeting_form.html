@@ -246,7 +246,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         var d = new Date(date.value + 'T12:00'), last = new Date(until.value + 'T12:00'), n = 0;
         d.setDate(d.getDate() + 7 * weeks);
-        while (d <= last && n < 30) {
+        while (d <= last && n < 29) {
             var li = document.createElement('li');
             var label = document.createElement('label');
             label.className = 'form-check';

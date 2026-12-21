@@ -1,12 +1,43 @@
-"""Site-wide middleware: compressed pages, old addresses that redirect, and a friendly page for the wrong request
-method."""
+"""Site-wide middleware: compressed pages, one transaction for each change (undone when it ends in an error page), old
+addresses that redirect, and a friendly page for the wrong request method."""
 from django.contrib.sites.shortcuts import get_current_site
 from django.template import loader
 from django.http import HttpResponseGone, HttpResponseRedirect, HttpResponseNotAllowed
 from django.middleware.gzip import GZipMiddleware
 from django.utils.deprecation import MiddlewareMixin
 
+from reversion.middleware import RevisionMiddleware
+
 from .models import ResizedRedirect
+
+
+class _Failed(Exception):
+    """Carries an error page's response out through the request's transaction, so what the request saved is undone."""
+
+    def __init__(self, response):
+        super().__init__()
+        self.response = response
+
+
+class UndoFailedRevisionMiddleware(RevisionMiddleware):
+    """django-reversion's middleware, which makes one revision and one transaction of each request that may change
+    something, and which would keep the first half of a request that ended in an error page: Django turns the exception
+    into the page before reversion sees it. Here an answer of 500 or more saves nothing. A view that means to keep what
+    it saved catches the error and answers normally."""
+
+    def __init__(self, get_response):
+        def answer(request):
+            response = get_response(request)
+            if response.status_code >= 500:
+                raise _Failed(response)
+            return response
+        super().__init__(answer)
+
+    def __call__(self, request):
+        try:
+            return super().__call__(request)
+        except _Failed as failed:
+            return failed.response
 
 
 class CompressTextMiddleware(GZipMiddleware):
@@ -31,7 +62,10 @@ class SwappableRedirectMiddleware:
         response = self.get_response(request)
         if response.status_code != 404:
             return response
-        moved = ResizedRedirect.objects.filter(site=get_current_site(request), old_path=request.get_full_path()).first()
+        ours = ResizedRedirect.objects.filter(site=get_current_site(request))
+        # One saved with a slash at its end also answers without it
+        moved = ours.filter(old_path=request.get_full_path()).first() \
+            or ours.filter(old_path=request.get_full_path(force_append_slash=True)).first()
         if moved is None:
             return response
         return HttpResponseRedirect(moved.new_path) if moved.new_path else HttpResponseGone()

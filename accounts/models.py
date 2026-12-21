@@ -83,7 +83,10 @@ class User(AbstractUser):
     pronouns = CharField(max_length=32, null=True, blank=True, verbose_name="Pronouns")
 
     def save(self, *args, **kwargs):
-        """A US phone number is stored as (508) 555-0100 (``data.phones``)."""
+        """A US phone number is stored as (508) 555-0100 (``data.phones``), and a new account with no email gets
+        ``<username>@wpi.edu``."""
+        if not self.pk and not self.email:
+            self.email = '%s@wpi.edu' % self.username
         self.phone = tidy(self.phone)
         super().save(*args, **kwargs)
 

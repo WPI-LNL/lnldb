@@ -132,6 +132,42 @@ class ServicesPageTests(ServicesPage):
         desk.refresh_from_db()
         self.assertEqual((desk.service, desk.detail, desk.answers.count()), (bigger, 'How many microphones? 4', 0))
 
+    def test_an_answer_typed_as_the_service_changes_is_kept(self):
+        desk = self.lines[self.desk.pk]
+        mics = ServicePrompt.objects.create(service=self.desk, question='How many microphones?')
+        desk.answers.create(prompt=mics, text='4')
+        bigger = ServiceFactory.create(category=self.sound)
+        ServicePrice.objects.create(pricelist=self.list, service=bigger, cost=80)
+        self.client.post(self.url, self.data(**{
+            'line_%d_service' % desk.pk: bigger.pk, 'line_%d_answer_%d' % (desk.pk, mics.pk): 'Seven'}))
+        desk.refresh_from_db()
+        self.assertEqual((desk.service, desk.detail), (bigger, 'How many microphones? Seven'))
+
+    def test_a_service_booked_since_the_page_was_opened_keeps_its_notes(self):
+        self.user.user_permissions.remove(Permission.objects.get(codename='adjust_event_charges'))
+        lights, desk = self.lines[self.lights.pk], self.lines[self.desk.pk]
+        opened = {'line_%d_detail' % lights.pk: 'Warm colors'}  # no boxes for the desk
+        mics = ServicePrompt.objects.create(service=self.desk, question='How many microphones?')
+        desk.answers.create(prompt=mics, text='4')
+        ServiceInstance.objects.filter(pk=desk.pk).update(detail='Quiet')
+        self.assertEqual(self.client.post(self.url, opened).status_code, 302)
+        for line in (lights, desk):
+            line.refresh_from_db()
+        self.assertEqual((lights.detail, desk.detail, desk.answers.get().text), ('Warm colors', 'Quiet', '4'))
+        # A box that was sent empty is emptied
+        self.client.post(self.url, {'line_%d_detail' % desk.pk: '', 'line_%d_answer_%d' % (desk.pk, mics.pk): ''})
+        desk.refresh_from_db()
+        self.assertEqual((desk.detail, desk.answers.count()), ('', 0))
+
+    def test_an_extra_on_two_rows_shows_and_saves_as_one(self):
+        ExtraInstance.objects.create(event=self.event, extra=self.hazer, quant=1)
+        name = 'extra_%d' % self.hazer.pk
+        self.assertEqual(self.client.get(self.url).context['form'][name].value(), 3)
+        self.client.post(self.url, self.data(**{name: 3}))
+        self.assertEqual(self.event.extrainstance_set.count(), 2)  # nothing was changed
+        self.client.post(self.url, self.data(**{name: 5}))
+        self.assertEqual(self.event.extrainstance_set.get().quant, 5)
+
     def test_a_new_service_is_added_and_its_questions_asked(self):
         projector = ServiceFactory.create(category=self.lighting)
         ServicePrice.objects.create(pricelist=self.list, service=projector, cost=40)

@@ -58,6 +58,16 @@ class BillingViewTests(ViewTestCase):
         draft = self.client.get(reverse("finance:bill-email", args=[event.pk, bill.pk])).context['form'].initial
         self.assertTrue(draft['message'].startswith("Dear client,"), draft['message'][:20])
 
+    def test_emailing_a_bill_the_event_no_longer_comes_to_warns(self):
+        event = priced_event("Gala", "77.00")
+        bill = Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=100)
+        self.user.user_permissions.add(Permission.objects.get(codename="bill_event"))
+        url = reverse("finance:bill-email", args=[event.pk, bill.pk])
+        self.assertContains(self.client.get(url), "The bill is for $100.00, but the event now comes to $77.00")
+        bill.amount = 77
+        bill.save()
+        self.assertNotContains(self.client.get(url), "but the event now comes to")
+
     def test_bill_add(self):
         self.setup()
 

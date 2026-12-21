@@ -8,10 +8,10 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import interest
-from events.models import CrewSignup, EventKind, Position, PositionInterest
+from events.models import Category, CrewSignup, EventKind, Position, PositionInterest
 from events.states import State
 
-from .generators import crew_row, Event2019Factory, UserFactory
+from .generators import crew_row, Event2019Factory, ServiceFactory, ServiceInstanceFactory, UserFactory
 
 DAY = datetime.timedelta(days=1)
 
@@ -108,6 +108,49 @@ class InterestTests(ViewTestCase):
         self.assertContains(self.client.post(reverse('events:ask-for-position', args=[self.lead.pk]), follow=True),
                             'just been filled')
 
+    def test_someone_on_the_crew_already_is_told_too(self):
+        self.allow('see_crew_interest', 'assign_positions')
+        lighting, sound = (Category.objects.create(name=name) for name in ('Lighting', 'Sound'))
+        self.lead.areas.create(category=sound)
+        helper = UserFactory.create(email='helper@example.com', is_superuser=False)
+        Group.objects.create(name='Active').user_set.add(helper)
+        crew_row(event=self.event, departments=[lighting], person=helper)
+        PositionInterest.objects.create(position=self.lead, person=helper)
+        mail.outbox = []
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('events:position-candidates', args=[self.lead.pk]), {'person': helper.pk})
+        self.assertEqual([(message.to, message.subject) for message in mail.outbox],
+                         [(['helper@example.com'], 'Crew chief, Sound for Gala')])
+
+    def test_what_they_signed_up_for_that_week(self):
+        """ Not the event being filled, nor one that was called off. """
+        helper, start = UserFactory.create(), self.event.datetime_start
+        for event in (self.event, *(self.show(name, 0, state=state, datetime_start=start, datetime_end=start + DAY / 8)
+                                    for name, state in (('Off', State.CANCELLED), ('On', State.CONFIRMED)))):
+            CrewSignup.objects.create(event=event, person=helper)
+        PositionInterest.objects.create(position=self.lead, person=helper)
+        candidate, = interest.candidates(self.lead, UserFactory.create())
+        self.assertEqual([signup.event.event_name for signup in candidate['coming']], ['On'])
+
+    def test_every_booked_department_with_no_chief_is_offered(self):
+        lighting, sound = (Category.objects.create(name=name, order=order) for order, name in enumerate(('Lighting', 'Sound')))
+        self.lead.delete()
+        for category in (lighting, sound):
+            ServiceInstanceFactory.create(event=self.event, service=ServiceFactory.create(category=category))
+        self.assertEqual(self.offered(), [('Gala', ['Crew chief, Lighting', 'Crew chief, Sound'])])
+        interest.missing_chief(self.event, lighting)  # someone asked for one, which leaves the other to ask for
+        self.assertCountEqual(self.offered()[0][1], ['Crew chief, Lighting', 'Crew chief, Sound'])
+        self.assertEqual(interest.missing_chiefs(self.event), [sound])
+
+    def test_a_wanted_row_stays_until_the_strike_is_over(self):
+        now = timezone.now()
+        event = self.show('Strike to come', 0, datetime_start=now - DAY, datetime_end=now - DAY / 2)
+        position = crew_row(event=event, tier='chief')
+        self.assertFalse(interest.is_open(position))
+        event.occurrences.create(name='Strike', start=now + DAY / 8, end=now + DAY / 4)
+        self.assertTrue(interest.is_open(position))
+        self.assertIn('Strike to come', [name for name, _ in self.offered()])
+
     def test_choosing_names_only_the_events_someone_can_see(self):
         self.allow('see_crew_interest')
         helper, start = UserFactory.create(), self.event.datetime_start
@@ -131,7 +174,7 @@ class InterestTests(ViewTestCase):
         self.allow('see_crew_interest')
         PositionInterest.objects.create(position=self.lead, person=self.user)
         url = reverse('events:position-candidates', args=[self.lead.pk])
-        self.assertNotContains(self.client.get(url), 'Give them the position')
+        self.assertNotContains(self.client.get(url), 'Give it to them')
         self.assertEqual(self.client.post(url, {'person': self.user.pk}).status_code, 403)
 
     def test_the_board_names_nobody(self):

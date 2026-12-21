@@ -39,6 +39,6 @@ bold, a line starting with ``-`` is a list item, and a link is written out (``ht
 ``[the calendar](https://lnl.wpi.edu/list)``. An email address becomes a link by itself. A new line shows as a new line.
 
 **To put back an older wording:** under `History`, click `Put this one back` beside it. The wording it replaces stays
-in the history.
+in the history. The last one, `As first written`, is the wording the letter started with.
 
-`Last Modified: December 17, 2026`
+`Last Modified: December 21, 2026`

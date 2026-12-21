@@ -1839,10 +1839,10 @@ class UndoingAMatchTests(FinanceViewTestCase):
         self.assertIs(payload['warning'], True)
         self.assertIn('encumbrance was restored', payload['message'])
 
-    def test_without_history_the_line_comes_back_at_what_was_charged(self):
+    def test_without_history_the_line_comes_back_at_what_was_encumbered(self):
         """
         Every encumbrance written in the app has a history; one that somehow
-        has none still goes back, at the amount on the line, under the
+        has none still goes back, at what it held before the match, under the
         encumbrance's own description.
         """
         entry = ParsedTransaction.objects.create(
@@ -1858,7 +1858,7 @@ class UndoingAMatchTests(FinanceViewTestCase):
 
         entry.refresh_from_db()
         self.assertEqual((entry.parent_transaction, entry.amount, entry.description),
-                         (None, Decimal('-203.55'), 'Gaff tape order'))
+                         (None, Decimal('-200.00'), 'Gaff tape order'))
 
     def test_the_line_page_says_the_money_goes_back(self):
         entry = self.encumber('-200.00')

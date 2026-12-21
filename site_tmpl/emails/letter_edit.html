@@ -49,6 +49,12 @@
                 <td data-col="actions">{% if words and not forloop.first %}<form method="post">{% csrf_token %}<button class="btn btn-link" type="submit" name="put_back" value="{{ version.pk }}" data-confirm="Put this wording back? The one now is kept in the history.">Put this one back</button></form>{% elif forloop.first %}<span class="lnl-tag lnl-tag-ok">Now</span>{% endif %}</td>
             </tr>
         {% endfor %}
+            <tr>
+                <td data-label="Saved">As first written</td>
+                <td data-label="By">{{ None|or_dash }}</td>
+                <td data-label="Subject">{{ kind.subject|or_dash }}</td>
+                <td data-col="actions"><form method="post">{% csrf_token %}<button class="btn btn-link" type="submit" name="put_back" value="first" data-confirm="Put the first wording back? The one now is kept in the history.">Put this one back</button></form></td>
+            </tr>
         </tbody>
     </table>
 </div>

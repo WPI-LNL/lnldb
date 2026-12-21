@@ -38,6 +38,9 @@ These go in ``.env``. Left out, the site uses values meant for a developer's mac
 - ``ALLOWED_HOSTS``, with ``lnl.wpi.edu`` first: full links are built from the first one, and Markdown shows
   pictures only from it.
 
+Three more are optional: ``EMAIL_TIMEOUT``, how many seconds to wait for a mail server that stops answering (20);
+``STUDENT_AUTO_ID=True``, which fills in WPI IDs from WPI's directory; and ``GA_ID``, the site's Google Analytics number.
+
 Signing in through Microsoft (``SAML2_ENABLED``) has two more, which are right as they are unless WPI's setup changes:
 
 - ``SAML2_WANT_ASSERTIONS_SIGNED`` (on): Microsoft has to sign the part of its answer that says who is signing in.
@@ -134,7 +137,8 @@ To install it, run ``crontab -e`` as the user that owns the site and add one lin
 
 ``crontab -l`` shows what is installed. After 15 minutes, *Scheduled jobs* in the admin (under *Data*) shows when each
 job last ran and what it said. If the command hasn't run for an hour, the admin's front page says so to superusers. A
-job that fails is marked there, the others still run, and cron mails the output to the user it runs as.
+job that fails is marked there, the others still run, and cron mails the output to the user it runs as. A weekly one
+that fails is tried again each hour until it works; the rest wait for their next turn.
 
 .. list-table::
    :header-rows: 1

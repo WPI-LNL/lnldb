@@ -371,6 +371,20 @@ class AwaitingSGATests(CacheResetMixin, TestCase):
         reimburse(self.request, '30.00', date=datetime.date(2026, 6, 20))
         self.assertIsNone(self.request.unreimbursed_since())
 
+    def test_a_refunded_purchase_does_not_age_the_debt(self):
+        """ A refund comes off the purchase it is of, not off the oldest one. """
+        def refund(purchase, amount, date):
+            ParsedTransaction.objects.create(
+                parent_transaction=supplier_line('Returned', amount, date=date), amount=Decimal(amount),
+                refund_of=purchase, effective_date=date, fund_source=fund('sga_fr'),
+                fr_line_target=purchase.fr_line_target, lnl_spend_category=category('consumables'))
+        returned = spend(self.request, '100.00', datetime.date(2025, 9, 1))
+        refund(returned, '100.00', datetime.date(2025, 10, 1))
+        spend(self.request, '50.00', datetime.date(2026, 2, 1))
+        self.assertEqual(self.request.unreimbursed_since(), datetime.date(2026, 2, 1))
+        refund(spend(self.request, '50.00', datetime.date(2026, 3, 1)), '50.00', datetime.date(2026, 4, 1))
+        self.assertEqual(self.request.unreimbursed_since(), datetime.date(2026, 2, 1))
+
     def test_the_picker_says_what_is_owed(self):
         spend(self.request, '100.00', datetime.date(2025, 9, 1))
         self.assertEqual(self.request.picker_label,
@@ -686,6 +700,18 @@ class ClientRetentionTests(CacheResetMixin, TestCase):
         self.assertEqual((split['new']['count'], split['new']['amount']),
                          (1, Decimal('300.00')))
         self.assertEqual([c['name'] for c in split['new_clients']], [stranger.retname])
+
+    def test_a_client_billed_by_multi_bill_before_is_returning(self):
+        payer, booker = OrgFactory(name='Student Life', shortname='SL'), OrgFactory(name='Film Club', shortname='FC')
+        for year in (2024, 2026):
+            event = make_event('Gala %s' % year, when(year, 4, 1))
+            event.org.set([booker])
+            bill = MultiBilling.objects.create(org=payer, date_billed=datetime.date(year, 4, 2),
+                                               amount=Decimal('100.00'))
+            bill.events.add(event)
+        event_income(event, '100.00')
+        split = client_retention(2026)
+        self.assertEqual((split['returning']['count'], split['new']['count']), (1, 0))
 
     def test_every_year_at_once_has_no_new(self):
         self.assertIsNone(client_retention(None))

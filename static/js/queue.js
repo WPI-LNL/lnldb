@@ -283,6 +283,8 @@
         }).done(function (data) {
             if (!data || !data.ok) {
                 $submit.prop('disabled', false).removeClass('fin-busy');
+                // The sign-in page, once the session has run out
+                rowMessage($row, "That wasn't saved. Reload the page, sign in and try again.", 'error');
                 return;
             }
             showChecks($form, null);

@@ -11,12 +11,14 @@ from events.cal import generate_ics
 from events.models import Event2019
 from events.states import State
 
-from .models import AnnounceSend, notice_events
+from .models import AnnounceSend, CCNoticeSend, notice_events
 
 #: How many days after the meeting each kind of notice offers events from. Both start 4 days before it.
 NOTICE_DAYS, CREW_LIST_DAYS = 9, 17
 #: The bylaws ask for a meeting notice at least this long before the meeting.
 BYLAWS_NOTICE = datetime.timedelta(hours=24)
+#: The Secretary is nudged this long before a meeting that still has no notice (``meetings/jobs.py``).
+NUDGE_BEFORE = datetime.timedelta(hours=48)
 #: A new scheduled notice goes this long before the meeting, leaving 8 hours to spare.
 SCHEDULE_BEFORE = datetime.timedelta(hours=32)
 
@@ -51,6 +53,12 @@ def default_send_at(meeting):
     return when if when > timezone.now() else None
 
 
+def nudge_again(meeting):
+    """A meeting put off to beyond the nudge's 48 hours is nudged about again when it comes near. Doesn't save."""
+    if meeting.datetime > timezone.now() + NUDGE_BEFORE:
+        meeting.notice_nudged = False
+
+
 def is_late(meeting, when):
     """Whether a notice going out at ``when`` misses the 24 hours the bylaws ask for, for a type of meeting that needs
     them (General and Exec)."""
@@ -68,6 +76,14 @@ def calendar_part(calendar, method):
     part.add_header('Filename', 'meeting.ics')
     part.add_header('Path', 'meeting.ics')
     return part
+
+
+def record_not_sent(notice):
+    """Record a meeting notice or crew list as not sent, which its meeting's page then says."""
+    if isinstance(notice, CCNoticeSend):
+        CCNoticeSend.objects.filter(pk=notice.pk).update(sent_success=False, sent_at=timezone.now())
+    else:
+        AnnounceSend.objects.create(announce=notice, sent_success=False)
 
 
 def send_notice(notice):

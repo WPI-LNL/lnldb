@@ -25,7 +25,7 @@ from events.visibility import can_view
 from events.workflow import Refused
 from helpers.challenges import is_officer
 from helpers.revision import set_revision_comment
-from helpers.util import curry_class
+from helpers.util import curry_class, row_id
 
 #: How long step one's times wait for step two of checking out, and what stands for none kept.
 KEEP_TIMES = timedelta(minutes=30)
@@ -123,8 +123,8 @@ def sign_up(request, id):
         form.save()
         messages.success(request, "See you there! The crew chiefs can see you're coming.")
         for moment in form.outside_the_event():
-            messages.warning(request, "%s is outside the event (%s). Check the time if that isn't what you meant."
-                             % (when(moment), event.datetime_nice))
+            what = "the parts you picked" if form.instance.occurrences.exists() else "the event (%s)" % event.datetime_nice
+            messages.warning(request, "%s is outside %s. Check the time if that isn't what you meant." % (when(moment), what))
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#crew')
     return render(request, 'event_signup.html', {'event': event, 'form': form, 'mine': mine})
 
@@ -189,7 +189,12 @@ def _check_out(request, record, by=None):
         form = CrewCheckoutForm(request.POST)
         if not form.is_valid():
             return page(form)
-        came = max(form.cleaned_data['checkin'], checkin_rules.opens_at(record.event))
+        opens = checkin_rules.opens_at(record.event)
+        if form.cleaned_data['checkin'] < opens and form.cleaned_data['checkout'] <= opens:
+            form.add_error('checkout', "Check-in opened at %s. For work before that, ask an officer to add it to the "
+                                       "schedule." % when(opens))
+            return page(form)
+        came = max(form.cleaned_data['checkin'], opens)
         request.session[key] = [moment.isoformat() for moment in (came, form.cleaned_data['checkout'], timezone.now())]
         return HttpResponseRedirect(request.path)
     if request.method == 'GET' and 'again' in request.GET:
@@ -281,7 +286,7 @@ def bulk_checkin(request):
     if not is_officer(request.user):
         events = events.filter(pk__in=crew.chiefs_of(request.user).values('event'))
     if request.GET.get('id'):
-        event = events.filter(pk=request.GET['id']).first() if request.GET['id'].isdigit() else None
+        event = events.filter(pk=row_id(request.GET['id'])).first()
         if event is None:
             return _notice(request, "Bulk check-in", "Check-in isn't open for that event", "Either it isn't on now, or it isn't yours.")
         result, name = None, ""

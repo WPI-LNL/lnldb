@@ -18,10 +18,10 @@ from django.test import override_settings
 from django.urls import reverse
 from reversion.models import Version
 
-from finance.models import (Encumbrance, FundSource, ParsedTransaction, PartitionCode, TransactionStatus,
+from finance.models import (Encumbrance, FundSource, ParsedTransaction, PartitionCode, ProjectTag, TransactionStatus,
                             WorkdayTransaction, reset_finance_cache)
 from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund, revenue_source
+from finance.tests.util import category, encumbrance, fund, revenue_source
 
 
 class TransactionDetailTests(FinanceViewTestCase):
@@ -451,6 +451,32 @@ class EntryDetailTests(FinanceViewTestCase):
         changed = [c['field'] for c in trail[0]['changes']]
         self.assertIn('Lnl Spend Category', changed)
         self.assertNotIn('Description', changed)
+        self.assertEqual([(c['old'], c['new']) for c in trail[0]['changes'] if c['field'] == 'Lnl Spend Category'],
+                         [(category('consumables').name, category('repairs').name)])
+
+    def test_the_trail_says_when_what_it_names_was_deleted(self):
+        tag = ProjectTag.objects.create(name='Old rig')
+        self._post(project_tag=str(tag.pk))
+        self._post()
+        pk = tag.pk
+        tag.delete()
+        trail = self.client.get(self._url()).context['audit_trail']
+        self.assertIn('deleted (#%s)' % pk, [c['old'] for c in trail[0]['changes']])
+
+    def test_an_amount_that_is_not_a_number_is_refused(self):
+        for typed in ('nan', 'sNaN'):
+            self.assertContains(self._post(amount=typed), 'Enter a number.')
+
+    def test_an_encumbrance_takes_its_amount_without_a_sign(self):
+        entry = ParsedTransaction.objects.create(
+            encumbrance=encumbrance('Tape order', datetime.date(2025, 9, 1)), amount=Decimal('-60.00'),
+            effective_date=datetime.date(2025, 9, 1), description='Tape order', fund_source=fund('legacy'),
+            lnl_spend_category=category('consumables'))
+        self.client.post(reverse('finance:entry-detail', args=[entry.pk]), {
+            'amount': '45.00', 'amount_seen': '-60.00', 'effective_date': '2025-09-01', 'description': 'Tape order',
+            'fund_source': fund('legacy').pk, 'lnl_spend_category': category('consumables').pk})
+        entry.refresh_from_db()
+        self.assertEqual((entry.amount, entry.lnl_spend_category), (Decimal('-45.00'), category('consumables')))
 
     def test_the_first_revision_is_marked_as_the_creation(self):
         self._post(description='Spike tape')

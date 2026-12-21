@@ -14,7 +14,7 @@ How it works
   last day of classes as *Until*; otherwise from the type's last meeting.
 - **Repeat** (New only) makes a meeting each week or every two weeks until a date. The page lists the dates and any
   can be unticked, and a date someone unticked stays unticked when the form comes back with an error. It makes at most
-  ``REPEAT_LIMIT`` (30) meetings after the first, all in one transaction, each with its own invite.
+  ``REPEAT_LIMIT`` (30) meetings, the first included, all in one transaction, each with its own invite.
 - **Clashes:** New refuses a meeting of the same type at one of the same times, unless *Add anyway* is ticked, so
   sending the form twice doesn't make every meeting twice.
 - **Invites** (``meetings.views.send_invite``) go to each subscriber as a separate message that names only them, so no
@@ -22,9 +22,10 @@ How it works
   kind ticked in Preferences, or *Every kind of meeting* (``UserPreferences.meeting_invites_all``), which takes in kinds
   made later. A deactivated account gets none. Someone who may not see meetings (``meetings.view_mtg``) gets them only
   for kinds on the public calendar (``MeetingType.public_calendar``), without the agenda. Nothing is sent when nobody is
-  subscribed. New sends them after the meetings are saved, over one mail
-  connection (``meetings.views.send_invites``); if a send fails, the meetings stay and the page warns which ones got no
-  invite. Saving a new date, time or room sends an update, and ``DeleteMeeting.form_valid`` sends the cancellation.
+  subscribed. New sends them after the meetings are saved, over one mail connection (``meetings.views.send_invites``);
+  if a send fails, the meetings stay and the page warns which ones got no invite. An address the mail server refuses is
+  logged and left out, and the rest still go. A meeting that is already over sends nothing when it is added, corrected
+  or deleted. Saving a new date, time or room sends an update, and ``DeleteMeeting.form_valid`` sends the cancellation.
   Calendar files carry a link back to the page (``events.cal.generate_ics``, shared with events).
 - **Closed minutes and closed attachments** need ``meetings.view_mtg_closed`` everywhere: on the meeting's page and its
   edit form, in search, to open, change or remove a file, and in the admin, which leaves them out for anyone else.
@@ -36,12 +37,13 @@ How it works
   with the time set to 32 hours before the meeting. A scheduled notice keeps its time in ``send_at`` and shows on the
   meeting page as *Scheduled*, with *Edit* and *Cancel*, until the ``send-meeting-notices`` job sends it (within 15
   minutes of its time). The job first takes it off the list (``send_at`` emptied), so a run cut short can't send it
-  twice, and puts it back if sending fails. Once the meeting has started it stops trying: the notice is recorded as
-  not sent and the Secretary's list is emailed. It goes with the events that were ticked, as they are when it sends;
-  to change which, edit it. A crew list's ``sent_at`` is when it went, and a meeting notice's sends are in
-  ``AnnounceSend``. The time starts blank when 32 hours before the meeting has passed. Moving a meeting (*Edit*, or
-  moving a term's meetings) doesn't change a waiting notice, which was written with the old day and time, so it warns
-  with a link to the notice (``notices.warn_if_waiting``).
+  twice, and puts it back if sending fails. *Send now* joins the same list when the mail server can't be reached. Once
+  the meeting has started it stops trying: the notice is recorded as not sent, the meeting page shows *Not sent*, and
+  the Secretary's list is emailed, so a time after the meeting starts is refused. It goes with the events that were
+  ticked, as they are when it sends; to change which, edit it. A crew list's ``sent_at`` is when it went, and a meeting
+  notice's sends are in ``AnnounceSend``. The time starts blank when 32 hours before the meeting has passed. Moving a
+  meeting (*Edit*, or moving a term's meetings) doesn't change a waiting notice, which was written with the old day and
+  time, so it warns with a link to the notice (``notices.warn_if_waiting``).
 - **A new notice's defaults:** it goes to the mailing list ticked *Default* in the admin
   (``TargetEmailList.is_default``, LNL General Body); the events from the meeting on start ticked and those before it
   don't; and a meeting notice's subject and message start from its letter (:doc:`emails`). Lists are made only in the
@@ -50,7 +52,7 @@ How it works
   types with ``MeetingType.notice_required`` (*Needs 24 hours' notice* in the admin). A notice for one that goes out
   later is saved and sent with a warning, never refused. 48 hours before such a meeting with no meeting notice written
   or scheduled, the ``nudge-meeting-notices`` job emails the Secretary's list (``EMAIL_TARGET_S``) once
-  (``Meeting.notice_nudged``).
+  (``Meeting.notice_nudged``), and again if the meeting is put off to more than 48 hours away.
 - **Active members**: the meeting page says "N of M active members came", and the list has an Active members column.
   "Active" means someone is in the Active group *today*, because group history is not kept.
 - **Attendance picker** (``accounts.lookups.AttendeeLookup``, registered as ``Attendees``) matches first and last
@@ -121,12 +123,13 @@ still to book (``meetings/terms.py``):
   that has one, each with the row's time, length and room and ``Meeting.term_meeting`` pointing back at the row. Each
   sends its invite as a repeat does (``views.send_invites``).
 - **One week elsewhere** is an ordinary edit of that meeting, and nothing overwrites it later.
-- **Moving them** (``accounts.secretary.move_meetings``, needing ``meetings.edit_mtg`` as well): when a row's day,
-  times or room are saved changed, and meetings yet to come made from it are still as the row was (weekday, start,
-  length and room all match), the save goes to a page that lists those, and those changed by hand, which stay
-  (``moves``). *Move them* puts each on the new weekday of its own week at the new times and room (``move``) and sends
-  its invitees an update; *Leave them* changes nothing. Past meetings never move. The row as it was waits in the
-  session between the two pages.
+- **Moving them** (``accounts.secretary.move_meetings``, needing ``meetings.edit_mtg`` as well): when a row's day, times
+  or room are saved changed, and meetings yet to come made from it are still as the row was (weekday, start, length and
+  room all match), the save goes to a page that lists those, and those that stay (``moves``): changed by hand, or whose
+  new day is already past or outside the term's days of classes. *Move them* puts each on the new weekday of its own
+  week at the new times and room (``move``) and sends its invitees an update; *Leave them* changes nothing. Past
+  meetings never move. The row as it was waits in the session between the two pages, so correcting the row again before
+  answering still offers the move. Two saved rows can't swap types; change their days and times instead.
 
 Models
 ------

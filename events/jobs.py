@@ -20,7 +20,7 @@ from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, Re
 from events.progress import plural
 from events.reminders import remind
 from events.states import OVER, State
-from events.tell import line_about, tell_exec_now, tell_hp_now, tell_now
+from events.tell import line_about, tell_exec_now, tell_hp_now, tell_now, ways
 from events.workflow import Refused, move
 
 
@@ -105,13 +105,21 @@ def missing_payers():
 
 @every('close-check-ins', minutes=15)
 def close_check_ins():
-    """Check-ins nobody checked out of are closed once check-in ends, and their owner is asked when they left."""
+    """Check-ins nobody checked out of are closed once check-in ends, and their owner is asked when they left. Someone
+    the message couldn't reach is asked again at the next run."""
     now = timezone.now()
 
     def close(record):
         if record.event is not None and checkin.closes_at(record.event) > now:
             return False
-        return leave_unanswered(record, tell_now)
+        try:
+            return leave_unanswered(record, tell_now)
+        except Exception:
+            # Not asked, so it is still to do. Slack is sent even when the email fails, so someone who wants both has been
+            # asked, and isn't asked again every 15 minutes.
+            if 'slack' not in ways(record.user):
+                CrewAttendanceRecord.objects.filter(pk=record.pk).update(active=True, forgot=False)
+            raise
 
     closed = each(CrewAttendanceRecord.objects.filter(active=True).select_related('event', 'user'), close)
     return plural(closed, 'check-in') + ' closed.' if closed else ''

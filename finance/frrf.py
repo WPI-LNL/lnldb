@@ -28,7 +28,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.text import slugify
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageSequence
 from pypdf import PdfReader, PdfWriter, Transformation
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.utils import ImageReader
@@ -366,8 +366,28 @@ def _pdf_pages(receipt, count, data):
 
 
 def _image_pages(receipt, count, data):
-    """ A photo or scan of a receipt, the right way up and fitted below its caption. """
-    image = ImageOps.exif_transpose(Image.open(BytesIO(data)))
+    """
+    A photo or scan of a receipt, the right way up and fitted below its
+    caption. A scan saved as TIFF can hold several pages, and each gets one
+    here; an animated GIF's frames don't.
+    """
+    image = Image.open(BytesIO(data))
+    frames = ImageSequence.Iterator(image) if image.format == 'TIFF' else [image]
+    pictures = [_picture(frame) for frame in frames]
+    waiting = iter(pictures)
+
+    def draw(sheet):
+        picture, width, height = next(waiting)
+        scale = min(BODY_WIDTH / width, BODY_HEIGHT / height)
+        sheet.drawImage(picture, MARGIN + (BODY_WIDTH - width * scale) / 2,
+                        MARGIN + BODY_HEIGHT - height * scale, width * scale, height * scale)
+
+    return _captioned_pages(receipt, count, len(pictures), draw)
+
+
+def _picture(image):
+    """ ``(picture, width, height)``: one image, ready to draw on a page. """
+    image = ImageOps.exif_transpose(image)
     if image.mode in ('RGBA', 'LA', 'P'):
         # A transparent background comes out black unless it is painted white.
         image = image.convert('RGBA')
@@ -379,15 +399,7 @@ def _image_pages(receipt, count, data):
     jpeg = BytesIO()
     image.save(jpeg, 'JPEG', quality=85)
     jpeg.seek(0)
-    picture = ImageReader(jpeg)
-    width, height = image.size
-
-    def draw(sheet):
-        scale = min(BODY_WIDTH / width, BODY_HEIGHT / height)
-        sheet.drawImage(picture, MARGIN + (BODY_WIDTH - width * scale) / 2,
-                        MARGIN + BODY_HEIGHT - height * scale, width * scale, height * scale)
-
-    return _captioned_pages(receipt, count, 1, draw)
+    return (ImageReader(jpeg), *image.size)
 
 
 def _stand_in_pages(receipt, count, reason):

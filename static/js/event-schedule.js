@@ -7,7 +7,7 @@
     'use strict';
     var calendar = null;
 
-    // The times come with no zone and FullCalendar keeps them as they are, so their hours are read as UTC.
+    // The times come with no zone and FullCalendar keeps them as they are, in a Date whose UTC hours are the local ones.
     function clockOf(date) { return window.lnlCalendar.clock(date.getUTCHours(), date.getUTCMinutes()); }
 
     function build(box) {
@@ -26,7 +26,7 @@
         };
         shade(0);
         return new FullCalendar.Calendar(box, window.lnlCalendar.options({
-            timeZone: 'UTC',  // the times are local, with no zone: kept as they are
+            timeZone: 'America/New_York',  // which day is today; the times are local, with no zone, and kept as they are
             initialDate: grid.first,
             initialView: 'itsDays',
             views: {

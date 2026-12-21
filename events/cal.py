@@ -23,7 +23,7 @@ import icalendar
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.template.defaultfilters import slugify
 from django.urls.base import reverse
@@ -396,13 +396,17 @@ def _note_fields(notes, first, last):
 
 
 def _between(events, first, last):
-    """The events in the range the calendar asked for. It starts 30 days early so events already under way show."""
+    """The events in the range the calendar asked for, and those with a part shown in it. It starts 30 days early so
+    events already under way show."""
+    on, parts = Q(), EventOccurrence.objects.filter(display_on_cal=True)
     if first:
         early = datetime.timedelta(days=30 if last else 0)
-        events = events.filter(datetime_start__gte=first - early)
+        on &= Q(datetime_start__gte=first - early)
+        parts = parts.filter(end__gte=first)
     if last:
-        events = events.filter(datetime_start__lte=last)
-    return events
+        on &= Q(datetime_start__lte=last)
+        parts = parts.filter(start__lte=last)
+    return events.filter(on | Q(pk__in=parts.values('event'))) if on else events
 
 
 def asked_for(request):

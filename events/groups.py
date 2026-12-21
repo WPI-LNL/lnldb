@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from events import pricing
 from events.crew import join_group
-from events.models import BaseEvent, with_bills
+from events.models import BaseEvent, LocationRole, with_bills
 from events.reports import WHO_OWES
 from events.states import OFF, SETTLED, State
 from events.visibility import can_view, visible_to
@@ -61,9 +61,10 @@ def why_not_join(event, group):
     return None
 
 
-def join(event, group, user, keep_place=False):
+def join(event, group, user, keep_place=False, take_crew=True):
     """Put an event in a Group, or take it out (``group`` None). Joining copies what the Group's events share: its payer,
-    positions and place, or not its place with ``keep_place``, for an event that was given one on purpose. A Group that had
+    positions and place, or not its place with ``keep_place``, for an event that was given one on purpose, nor its
+    positions without ``take_crew``, for a copied event that has its own already. A Group that had
     been reviewed has to be reviewed again, with the new event. Leaving keeps all of that, LNL's own included, because
     nobody knows what it was before; it is only no longer billed in bulk."""
     from finance.billing import sync_lnl_own
@@ -83,15 +84,22 @@ def join(event, group, user, keep_place=False):
     event.group = group
     event.billed_in_bulk = bool(group is not None and event.kind.billable and not group.lnl_own)
     event.save()
-    if group is not None:
+    if group is not None and take_crew:
         join_group(event)
     sync_lnl_own(event, user)
 
 
+def share_payment(event, group):
+    """Give an event what its group says about paying, besides the payer (``BaseEvent.save``): LNL's own or not, and held
+    for the group's bill when there will be one."""
+    event.lnl_own = group.lnl_own
+    event.billed_in_bulk = event.kind.billable and not group.lnl_own
+
+
 def apply(group, user, old_location=None):
     """Copy a changed Group onto its events: the payer and LNL's own always, and the place to those still at
-    ``old_location``, when that is given. Closed, canceled and declined ones keep what they had, all but the program.
-    Returns how many those are."""
+    ``old_location``, when that is given, or that go back there when their rain plan is called off. Closed, canceled and
+    declined ones keep what they had, all but the program. Returns how many those are."""
     from finance.billing import sync_lnl_own
 
     settled = group.events.filter(state__in=SETTLED)
@@ -99,8 +107,10 @@ def apply(group, user, old_location=None):
     for event in group.events.exclude(state__in=SETTLED):
         if old_location is not None and group.location_id and event.location_id == old_location:
             event.location = group.location
-        event.lnl_own = group.lnl_own
-        event.billed_in_bulk = event.kind.billable and not group.lnl_own
+        if old_location is not None and group.location_id:
+            event.places.filter(role__purpose=LocationRole.Purpose.MAIN, location=old_location).update(
+                location=group.location)
+        share_payment(event, group)
         event.save()
         sync_lnl_own(event, user)
     return settled.count()
@@ -120,7 +130,7 @@ def to_review(group):
     for event in events:
         if event.state in (State.CONFIRMED, State.HAPPENED):
             found.append((event, warnings_for(event, State.REVIEWED)))
-        elif event.state not in (State.REVIEWED, State.CLOSED, *OFF):
+        elif event.state not in (State.REVIEWED, State.CLOSED, *OFF) and not event.not_ours:
             waiting.append(Caution("%s is only %s, so it can't be reviewed. Confirm, decline or cancel it first." % (
                 event.event_name, event.get_state_display().lower()), False))
     return found, waiting

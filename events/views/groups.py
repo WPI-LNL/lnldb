@@ -17,6 +17,7 @@ from events.workflow import Refused
 from events.states import NOT_OFF, SETTLED, State
 from events.visibility import can_view, visible_to
 from helpers.revision import set_revision_comment
+from helpers.util import row_ids
 
 
 @login_required
@@ -141,7 +142,7 @@ def add_to_group(request, id):
     found = soon.filter(event_name__icontains=asked)[:30] if asked else soon[:30]
     if request.method == 'POST':
         added, had_review = 0, item.reviewed_on is not None
-        for event in seen.filter(pk__in=[pk for pk in request.POST.getlist('events') if pk.isdigit()]):
+        for event in seen.filter(pk__in=row_ids(request.POST.getlist('events'))):
             try:
                 set_revision_comment('Added to the group "%s"' % item, None)
                 groups.join(event, item, request.user)

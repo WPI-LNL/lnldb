@@ -275,10 +275,12 @@ class MoveForm(forms.Form):
     in_box = forms.ModelMultipleChoiceField(
         KeyRing.objects.none(), required=False, widget=forms.CheckboxSelectMultiple,
         label="Tick each ring you can see in the box", help_text="Exec are told of any that aren't there.")
+    shown = forms.CharField(required=False, widget=forms.HiddenInput)  # the rings the page asks about
 
     def __init__(self, ring, kind, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['in_box'].queryset = expected_in_box(ring)
+        self.fields['shown'].initial = ' '.join(str(other.pk) for other in self.fields['in_box'].queryset)
         if kind != BoxEvent.HAND_OFF:
             del self.fields['to']
         if kind == BoxEvent.HAND_OFF or not self.fields['in_box'].queryset.exists():
@@ -292,6 +294,10 @@ class MoveForm(forms.Form):
         if not may_hold(to):
             raise forms.ValidationError("Only an Active member, officer or alum can be handed a ring.")
         return to
+
+    def clean_shown(self):
+        """The rings the page asked about, or None when it didn't say."""
+        return self.cleaned_data['shown'].split() if self.add_prefix('shown') in self.data else None
 
 
 class RemindForm(forms.ModelForm):

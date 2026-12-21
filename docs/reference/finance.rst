@@ -429,6 +429,8 @@ Migration                                   What it does
                                             spend categories reworded; no change to the tables
 ``0021_american_spelling``                  American spelling in help texts and in *Service color*;
                                             no change to the tables
+``0022_help_text_wording_4``                Help texts of the billing digest, funds and revenue
+                                            sources brought up to date; no change to the tables
 ==========================================  ======================================================
 
 Tables and seed rows are kept in separate files because production runs on
@@ -647,7 +649,8 @@ removed, the bill marked unpaid or not sent, the charge deleted)
 been deleted is listed as no longer needed too. Money drawn from an encumbrance
 line is decided about when the line was, so ``draw_from_encumbrance()`` hands
 the line's overrides to the new entry (``inherit_overrides()``) with their
-original reason and author.
+original reason and author, and a line that SGA has since put back to pending
+or denied doesn't stop it. A credit put back on an encumbrance is the same.
 
 On the queue the box is drawn by ``queue.js`` from the row's JSON
 (``checks_payload``), inside the row's form so its fields post with the next
@@ -1147,7 +1150,9 @@ When a memo quotes a request number lnldb has never heard of, the fund is still
 filled in (every SGA number is a funding request) but the line is flagged
 *Unknown request*, or *A.27.16 or F.27.16?* when the same number exists under
 another body's letter. Either the award has not been entered yet or the memo is
-mistaken, and both are worth fixing before the line is filed anywhere.
+mistaken, and both are worth fixing before the line is filed anywhere. A number
+that is only on a closed request is flagged *Closed request* instead, and the
+row says to reopen it.
 
 How a queue row is laid out
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1388,10 +1393,10 @@ encumbrance with it: the money somebody set aside weeks ago, and why, none of
 which came from the bank line. The two shapes a match writes go back differently:
 
 * **The encumbrance line itself**, which the match that finished it moved onto the
-  bank line, goes back to the amount and description its revision history says it
-  had just before: the newest version with no ``parent_transaction``. So a $200
-  encumbrance stretched over a $203.55 charge comes back at $200.00. A row with no
-  such version comes back at the amount on the line, under the encumbrance's
+  bank line, goes back to the amount it held just before (``held_before_match``) and
+  the description its revision history says it had: the newest version with no
+  ``parent_transaction``. So a $200 encumbrance stretched over a $203.55 charge comes
+  back at $200.00. A row with no such version comes back under the encumbrance's
   description.
 * **A slice drawn off a larger line** has no history from before the match. Its
   money goes back onto the open line it came from (the one on the same
@@ -1458,7 +1463,9 @@ with nothing left to settle, which is refused in words.
   for. With one lock they can't. It is held until the request ends.
 * **A bill is emailed after the lock is let go of** (``transaction.on_commit``),
   so a slow mail server keeps nobody else waiting. Its PDF is drawn before, so
-  the invoice and the total saved agree. An email that can't be sent shows an
+  a multi-bill's invoice and the total saved agree. An event's own invoice is
+  drawn from the event's price now, so its email page warns when that isn't what
+  the bill says. An email that can't be sent shows an
   error page, and the bill lists it as *Not sent*.
 * **A view that changes money is decorated** with
   :func:`~finance.locks.locks_books`, under its permission checks. The bill
@@ -1658,7 +1665,9 @@ share of the PO's freight, tax and other charges, which is what the journal
 charges the line: Workday spreads a PO's freight across its lines by size and
 the report shows each line's share. A journal line is the PO line's when the
 report lists its invoice on the line and its Journal Line Memo is the line's
-memo (:func:`~finance.purchase_orders.ledger_charges`). Every invoice on the
+memo (:func:`~finance.purchase_orders.ledger_charges`). When one invoice has the
+same memo on two lines, the nearer amount decides, and between equal amounts each
+line takes one charge in turn. Every invoice on the
 first real report that was already imported matched that way, and the figure it
 gives agreed to the cent with Workday's own *Obligation Amount Remaining* on
 every open line. The ledger is used rather than that column so that, when the
@@ -1821,7 +1830,9 @@ loads only the PO lines naming the invoice or the memo.
   credits gave back) and records it in
   ``ParsedTransaction.returned_to_encumbrance``. Undo, the split page and
   *Remove* take it off again
-  (:func:`~finance.purchase_orders.take_back_from_encumbrance`). So a supplier
+  (:func:`~finance.purchase_orders.take_back_from_encumbrance`), and changing a
+  refund's purchase or amount, or making it income, moves the money to match
+  (:func:`~finance.purchase_orders.move_refunded_money`). So a supplier
   that ships the wrong thing, bills and credits over and over leaves the
   encumbrance where it started.
 
@@ -2338,7 +2349,8 @@ or dated before the books start, stays refused; the second says to use
 **Opening balances** say how the opening cash was split: for instance, that
 SGA already owed $300 for spending before the books started. The page asks for
 every fund held in the account except its own money, which is whatever is
-left. Saving replaces the split rather than adding to it. The split counts
+left, and a retired fund that has an opening. Clearing the account's own box
+deletes the Workday balance it shows. Saving replaces the split rather than adding to it. The split counts
 as the opening, not as a first-year transfer.
 
 Encumbrances show beside each fund in their own column. They are not cash, and they
@@ -2377,7 +2389,8 @@ for it: ``Books.billed_unpaid`` reads the bills. A bill counts from its *Billed
 on* date until the day its event stops waiting for its payment (the same day
 its waiting costs move into Legacy, by the same rule) and what counts is the
 bill (:func:`~finance.calculators.event_billed`, a multi-bill shared out by
-price) less the payments settled against the event by then. A bill not emailed
+price) less the payments settled against the event by then
+(:func:`~finance.calculators.multibill_owed` for a multi-bill). A bill not emailed
 yet counts. A canceled or test event, or one before the books start, does not.
 
 This is narrower than the *Owed to LNL* report, on purpose. The report also lists
@@ -2398,7 +2411,8 @@ Closing a year
 *Close FY26* on the balance page (``close_fiscalyear``) appears once a year has
 ended. It has four parts:
 
-1. **What is still open**: lines in the queue, encumbrances, and whether each
+1. **What is still open**: lines in the queue, encumbrances (an earlier year's
+   too, since they are in this year's figures), and whether each
    account has a June 30 Workday balance that agrees with the ledger. None of
    these blocks the close. Workday posts into a year for weeks after it ends.
 2. **Workday's June 30 balances**, recorded as Workday balances.
@@ -2518,7 +2532,8 @@ payment, and SGA taking the money back brings it to zero.
 
 Payments are taken to cover the oldest spending first, so what is still owed
 ages from the oldest charge SGA has not yet paid for
-(:meth:`~finance.models.FundingRequest.unreimbursed_since`).
+(:meth:`~finance.models.FundingRequest.unreimbursed_since`). A refund comes off
+the purchase it is of, so one refunded in full never counts.
 
 The *SGA Funding* tab opens with every request SGA owes on, across every year, since SGA routinely pays an FY26 request
 in FY27. It checks the total against the balance page: the fund that draws on funding requests should be exactly that
@@ -2534,8 +2549,23 @@ bill stands: not billed, no bill needed (the Treasurer decided so; see *Billing
 stages*), billed with nothing received, part received, received in full, or
 received with no bill in lnldb. The amount still owed is shown
 with how many days it has been since the bill went out
-(:func:`~finance.calculators.days_owed`, which the Billing page uses too). Two
-flags check lnldb's own *paid* date against the ledger:
+(:func:`~finance.calculators.days_owed`, which the Billing page uses too).
+
+What the shows on a multi-bill owe adds up to what the bill does. A show owes
+its share less what it has received, but a payment filed by hand on one show can
+come to more than its share. The rest of it paid for the others, so the shows
+still short divide what is left of the bill, each in proportion to what it is
+short (:func:`~finance.calculators.multibill_owed`). Every reader of what is
+owed uses it: the P&L, the Owed to LNL report, the dashboard and *Billed, not
+paid* on Balances.
+
+With a side chosen, the P&L, the Events and Owed to LNL reports and the
+dashboard's figures for them show the films, or everything but the films
+(:func:`~events.models.events_with_projection`), with every entry linked to each.
+The entries' own sides aren't read: a film's payment is 226-AG money, and still
+pays for the film.
+
+Two flags check lnldb's own *paid* date against the ledger:
 
 * **Paid in full, bill not marked paid.** The payment linked to the event
   covers the bill, and the bill is still unpaid. The event P&L and the event's
@@ -2726,7 +2756,9 @@ Create ISD             A worktag: ``worktag_charged`` on the bill, which the
                        event without one, so the fund is not read.
 Waiting on approval    ``isd_number`` on the bill; or, for a bill from before
                        ISD numbers were kept, ``entered_into_workday`` on the
-                       event
+                       event, when none of its bills has a number and no
+                       other bill of its is paid
+                       (:func:`~finance.billing.isd_made`)
 Paid                   The bill's ``date_paid``
 =====================  ======================================================
 
@@ -2783,7 +2815,10 @@ between them (:func:`~finance.billing_forms.bills_with_isd`).
 * **Recording the ISD** (:class:`~finance.billing_forms.BillISDForm`) ticks
   the events app's ``entered_into_workday`` on each event the bill covers, so
   the client's worktag form stays locked once the ISD exists, as it always
-  has. *Remove the ISD* clears the record and unticks the box, for an ISD
+  has. The lock is about the latest bill: a correction made after the first
+  bill's ISD opens the form again (:func:`~finance.billing.isd_made`). An event
+  added to a multi-bill that has an ISD is ticked, and one taken off is unticked.
+  *Remove the ISD* clears the record and unticks the box, for an ISD
   entered by mistake or canceled in Workday. The worktag stays. Deleting a
   bill that has an ISD unticks it too, and warns, before and after, that the
   ISD is still in Workday. Either way, an event still on another bill with an
@@ -2826,7 +2861,8 @@ otherwise *Billing not applicable* with the reviewer's note. The Treasurer
 asked for this: the review is the check on the price, and a second look at
 every $0 event isn't needed. Such a row has ``automatic`` set and names the
 reviewer, and undoing the review deletes it. A row the Treasurer made is never
-touched. A scheduled job then closes the event, once it is over
+touched, and neither is one whose reason or note the Treasurer changed, which
+takes ``automatic`` off. A scheduled job then closes the event, once it is over
 (``events.jobs.close_unbilled``), which lets go of any costs linked to it.
 
 **LNL's own events.** Ticking *LNL's own event* on an event records *No bill
@@ -2867,8 +2903,8 @@ Workday billing info`` (the client's worktag form) or ``Marked entered into
 Workday`` (the old action). Both comments are constants in
 :mod:`finance.billing`. The events app's ``WorkdayEntry`` writes the first, so
 rewording it there would stop the date being found, with no error. An event with no
-such history counts from the bill's last email instead. *Days* never goes
-below zero, and the ISD form stops on a creation date after today (a check).
+such history counts from the bill's last email instead. A correction never
+counts from before it was billed. *Days* never goes below zero, and the ISD form stops on a creation date after today (a check).
 
 **Marking a bill paid** is always the Treasurer's, and there are two ways (the
 *Payments* section of :mod:`finance.billing`):
@@ -3049,7 +3085,8 @@ count, since a missing link should not make a cost vanish from the figure. A
 hire SGA paid for, on a funding request, does not: no billing paid for it.
 
 **New and returning clients** asks the events app, not the ledger, whether LNL
-worked a show for each paying client in an earlier fiscal year, because the
+worked a show for each paying client in an earlier fiscal year (as its client,
+its billing client or a multi-bill's), because the
 events app goes back much further. It needs a fiscal year to be selected.
 
 **Owed to LNL** is today's figure whatever year is selected: what SGA owes on
@@ -3601,6 +3638,9 @@ deleted once imported.
    whose SHA-256 differs from the manifest's is named, as a warning, since
    editing one by hand is a fair way to fix an odd case. A column the code does
    not know is reported and left out; a missing one leaves the field's default.
+   A CSV that isn't UTF-8, or a number, date or true/false that can't be read
+   (a spreadsheet can write them another way when it saves), stops the import,
+   naming the file, the column and the first such value.
 2. **The check** runs the whole import inside a transaction and rolls it back,
    so it changes nothing. It lists what stops the import first: books here that
    are not empty, and every event, client, person or multi-bill it cannot find.

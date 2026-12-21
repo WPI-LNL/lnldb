@@ -185,7 +185,8 @@ def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, qui
     for officers only. ``cautions`` are the warnings the person went past. Whoever should hear about it is told
     (``events/notices.py``); the client never is. ``quiet`` tells nobody, for one person making many
     events at once."""
-    from events import notices
+    from events import groups, notices
+    from finance.billing import sync_lnl_own
     to = State(to)
     with transaction.atomic():
         now_at = (BaseEvent.objects.non_polymorphic().select_for_update().filter(pk=event.pk)
@@ -209,8 +210,13 @@ def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, qui
         elif to == State.CONFIRMED and (before in UNDECIDED or event.visibility == 'officers'):
             event.publish()
 
+        reopened = before in OFF and to not in OFF and event.group_id is not None
+        if reopened:
+            groups.share_payment(event, event.group)  # it may have changed while the event was called off
         event.state = to
         event.save()
+        if reopened:
+            sync_lnl_own(event, user)
         StatusChange.objects.create(event=event, by=user, from_state=before, to_state=to, note=logged(note, cautions),
                                     called_off_by=called_off_by)
         if to == State.REVIEWED and before != State.CLOSED:
@@ -226,10 +232,8 @@ def _after_review(event, user, note):
     """Tidy up what a reviewed event no longer needs, and settle one that comes to $0."""
     from finance.billing import record_free_event
 
+    # Anyone still checked in can still check out; jobs.close_check_ins asks whoever doesn't
     event.hours.filter(hours__isnull=True).delete()
-    if hasattr(event, 'crew_attendance'):
-        # Anyone still checked in forgot; they or a crew chief can say when they left.
-        event.crew_attendance.filter(active=True).update(active=False, forgot=True)
     if event.group_id is None:
         record_free_event(event, user, note)  # a group's review looks at what all its events come to
 

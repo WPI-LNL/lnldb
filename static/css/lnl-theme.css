@@ -1221,13 +1221,9 @@ label, .form-label { font-weight: 700; }
     box-shadow: 0 0 0 .25rem rgba(var(--bs-danger-rgb), .25);
 }
 
-/* ---- Large icons (only 2x and 4x are used) --------------------------------------- */
+/* ---- Large icons ----------------------------------------------------------------- */
 .lnl-icon-2x { font-size: 2em; }
-.lnl-icon-3x { font-size: 3em; }
 .lnl-icon-4x { font-size: 4em; }
-.lnl-icon-5x { font-size: 5em; }
-.lnl-icon-6x { font-size: 6em; }
-.lnl-icon-7x { font-size: 7em; }
 
 /* ---- Third-party widgets in either color mode -------------------------------------
    Each of these paints its own colors; these point them at Bootstrap's instead. */
@@ -2130,9 +2126,6 @@ input.form-select::placeholder { color: var(--bs-secondary-color); }  /* crispy 
 /* Nothing here, or a figure that doesn't apply: the gray dash (lnldb_tags or_dash). */
 .lnl-na { color: var(--lnl-faint); }
 .lnl-na[title] { cursor: help; }
-
-/* A readable column for a page that is a short message. Unused. */
-.lnl-measure { max-width: 650px; margin-left: auto; margin-right: auto; }
 
 /* ---- An event's Schedule tab (event-schedule.js) ------------------------------------------------------------------
    Hour by hour: its parts are blocks in the accent tint, the event's own run a gray shading behind them, a part left

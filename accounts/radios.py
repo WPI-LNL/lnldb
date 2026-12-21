@@ -60,9 +60,10 @@ def where_it_is(radio):
 
 
 @transaction.atomic
-def move(radio, kind, by, in_charger, to=None):
+def move(radio, kind, by, in_charger, to=None, shown=None):
     """Check ``radio`` out to ``by``, in, or hand it off to ``to``, with ``in_charger`` the radios ticked as in the
-    charger (ignored for a hand-off). Raises ValueError if the radio isn't where that needs it to be."""
+    charger (ignored for a hand-off). ``shown`` is the pks (as text) the page asked about: a radio put back since isn't
+    missing for want of a tick. Raises ValueError if the radio isn't where that needs it to be."""
     radio = Radio.objects.select_for_update().get(pk=radio.pk)
     if not allowed(radio, kind):
         raise ValueError(where_it_is(radio))
@@ -77,7 +78,8 @@ def move(radio, kind, by, in_charger, to=None):
     if kind == RadioMove.HAND_OFF:
         in_charger, missing = [], set()
     else:
-        missing = set(expected_in_charger(radio)) - set(in_charger)
+        missing = {other for other in expected_in_charger(radio) if shown is None or str(other.pk) in shown} \
+            - set(in_charger)
     news = missing - flagged()  # already reported at the last check otherwise
     to = by if kind == RadioMove.OUT else None if kind == RadioMove.IN else to
     entry = RadioMove.objects.create(kind=kind, radio=radio, by=by, to=to)

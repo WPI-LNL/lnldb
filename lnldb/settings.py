@@ -80,6 +80,8 @@ ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[]) + ['lnl.wpi.edu', '127.0.0
                                                          'userweb.wpi.edu']
 INTERNAL_IPS = ['127.0.0.1']
 
+# Seconds to wait for a mail server that stops answering, so it can't hold up a page or the scheduled jobs.
+EMAIL_TIMEOUT = env.int('EMAIL_TIMEOUT', 20)
 if env.str('EMAIL_URL', ""):
     vars().update(env.email_url("EMAIL_URL"))
 elif env.str("WPI_SMTP_USERNAME", ""):
@@ -314,7 +316,7 @@ MIDDLEWARE = (
                  'django.contrib.sessions.middleware.SessionMiddleware',
                  'django.middleware.csrf.CsrfViewMiddleware',
                  'watson.middleware.SearchContextMiddleware',
-                 'reversion.middleware.RevisionMiddleware',
+                 'data.middleware.UndoFailedRevisionMiddleware',
                  'django.contrib.auth.middleware.AuthenticationMiddleware',
                  'django.contrib.messages.middleware.MessageMiddleware',
                  'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -486,7 +488,7 @@ LANDING_TIMEDELTA = 72
 
 # Email addresses the site sends from and to.
 DEFAULT_TO_ADDR = "lnl@wpi.edu"
-DEFAULT_FROM_ADDR = 'WPI Lens and Lights <lnl@wpi.edu>'
+DEFAULT_FROM_ADDR = DEFAULT_FROM_EMAIL = 'WPI Lens and Lights <lnl@wpi.edu>'
 EMAIL_FROM_NOREPLY = "WPI Lens and Lights <lnl-no-reply@wpi.edu>"
 EMAIL_TARGET_VP = "lnl-vp@wpi.edu"
 EMAIL_TARGET_VP_DB = "gr-lnl-vp-db@wpi.edu"

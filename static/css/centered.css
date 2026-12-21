@@ -1,17 +1,5 @@
 /* Full-screen centered pages (base_centered.html): the signed-out pages (base_account.html), the new member welcome and
-   wizard, maintenance and the error pages. lnl-centered-bar, lnl-centered-content, lnl-left, nobullet and lnl-scope-icon
-   are unused. */
-
-.lnl-centered .lnl-centered-bar {
-    background-color: var(--lnl-navbar);
-    position: sticky;
-    top: 0;
-    z-index: 20;
-}
-
-.lnl-centered .lnl-centered-bar img {
-    height: 65px;
-}
+   wizard, maintenance and the error pages. */
 
 /* The dark screens keep the near-black they always had. */
 .lnl-centered[data-bs-theme="dark"] {
@@ -31,10 +19,6 @@
     transition: opacity 1s ease;
 }
 
-.lnl-centered .lnl-centered-page.lnl-left {
-    text-align: left;
-}
-
 .lnl-centered .lnl-centered-page.lnl-leaving {
     opacity: 0;
 }
@@ -45,8 +29,7 @@
 }
 
 /* The welcome screen's title, subtitle and buttons fade in one after another. */
-.lnl-centered .lnl-centered-page h1,
-.lnl-centered .lnl-centered-page .lnl-centered-content {
+.lnl-centered .lnl-centered-page h1 {
     opacity: 0;
     animation: lnl-fadein 2s ease 0.5s forwards;
 }
@@ -66,12 +49,6 @@
     cursor: not-allowed;
 }
 
-.lnl-centered .nobullet ul,
-.lnl-centered ul.nobullet {
-    list-style: none;
-    padding-left: 0;
-}
-
 @keyframes lnl-fadein {
     from { opacity: 0; }
     to { opacity: 1; }
@@ -79,7 +56,6 @@
 
 @media (prefers-reduced-motion: reduce) {
     .lnl-centered .lnl-centered-page h1,
-    .lnl-centered .lnl-centered-page .lnl-centered-content,
     .lnl-centered #subtitle,
     .lnl-centered #start,
     .lnl-centered #skip {
@@ -99,7 +75,6 @@
 
 /* The onboarding column. */
 .lnl-centered .lnl-onboard-page { max-width: 700px; }
-.lnl-centered .lnl-scope-icon { max-width: 35%; border-radius: 5px; }
 
 /* A box in the middle of the window, with LNL's mark on top: login, maintenance and the error pages. */
 .lnl-centered .lnl-centered-box {

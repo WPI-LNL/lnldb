@@ -5,7 +5,7 @@ from datetime import date
 import reversion
 from django.conf import settings
 from django.db import models
-from django.utils import dateformat
+from django.utils import dateformat, timezone
 
 
 @reversion.register()
@@ -84,7 +84,7 @@ class Trainee(models.Model):
             return False
         if self.expiration_date is not None and day > self.expiration_date:
             return False
-        if self.revoked and (self.revoked_on is None or day >= self.revoked_on.date()):
+        if self.revoked and (self.revoked_on is None or day >= timezone.localdate(self.revoked_on)):
             return False
         return True
 

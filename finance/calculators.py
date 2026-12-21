@@ -674,21 +674,24 @@ def payer_of(event):
     return client_of(event)
 
 
-def received_by_event(event_ids):
+def received_by_event(event_ids, prices=None, day=None):
     """
     ``{event pk: (received, last_day)}`` of the payments filed against each of
     these events, in one query. ``last_day`` is when the last of the money
     reached Workday. An event with nothing filed is left out. A payment linked
     to a multi-bill counts towards each event on it by its share (see
-    :func:`multibill_income`).
+    :func:`multibill_income`, which ``prices`` is for). ``day`` counts only
+    what had arrived by then.
     """
     ids = set(event_ids)
     payments = ParsedTransaction.objects.revenue().filter(parent_transaction__isnull=False)
+    if day is not None:
+        payments = payments.filter(effective_date__lte=day)
     rows = (payments.filter(linked_event_id__in=list(ids))
             .values('linked_event').annotate(received=Sum('amount'), last=Max('effective_date')))
     out = {row['linked_event']: (money(row['received']), row['last']) for row in rows}
     shared = payments.filter(linked_multibill__events__in=list(ids)).distinct()
-    for entry, event, share in multibill_income(shared):
+    for entry, event, share in multibill_income(shared, prices):
         if event.pk not in ids:
             continue
         received, last = out.get(event.pk, (ZERO, None))
@@ -711,6 +714,39 @@ def bill_payments(bill):
     filed = received_by_event(shows).values()
     days = [last for _, last in filed if last is not None]
     return sum((received for received, _ in filed), ZERO), (max(days) if days else None)
+
+
+def multibill_owed(multibills, cache, day=None):
+    """
+    ``{multi-bill pk: {event pk: owed}}``: what each show on these multi-bills
+    still owes, adding up to what the bill does (:func:`bill_payments`).
+
+    A show owes its share of the bill less what it has received. When a payment
+    filed on one show came to more than its share, the rest of it paid for the
+    others, so the shows still short divide what is left of the bill between
+    them, each in proportion to what it is short. ``cache`` is
+    :func:`event_billed`'s, and ``day`` counts only what had arrived by then.
+    """
+    from finance.activity import Prices
+
+    multibills = list(multibills)
+    wanted = {bill.pk: bill for bill in multibills if ('owed', bill.pk) not in cache}
+    prices = cache.setdefault('prices', Prices())
+    received = received_by_event({event.pk for bill in wanted.values() for event in bill.events.all()}, prices, day) \
+        if wanted else {}
+    for pk, bill in wanted.items():
+        if pk not in cache:
+            cache[pk] = multibill_shares(bill, prices)
+        gaps = {event: share - received.get(event, (ZERO, None))[0] for event, share in cache[pk].items()}
+        left = max(sum(gaps.values(), ZERO), ZERO)
+        short = {event: gap for event, gap in gaps.items() if gap > 0}
+        weight, owed = sum(short.values(), ZERO), {}
+        for event, gap in short.items():
+            # Out of what is left each time, so the last takes the rounding.
+            owed[event] = money(left * gap / weight)
+            left, weight = left - owed[event], weight - gap
+        cache['owed', pk] = owed
+    return {bill.pk: cache['owed', bill.pk] for bill in multibills}
 
 
 def days_owed(bill, owed, today=None):
@@ -740,9 +776,12 @@ def _share_of_bill_rentals(event, multibill, cache):
     return cache[key].get(event.pk, ZERO)
 
 
-def _payment_state(event, billed, received):
+def _payment_state(event, billed, received, owed):
     """ Where an event's payment stands, one of :data:`PAYMENT_STATES`. """
     if billed is not None:
+        # Its multi-bill's payment may be filed on another of its shows.
+        if billed > 0 and not owed:
+            return 'paid'
         if received <= 0:
             return 'awaiting'
         return 'part' if received < billed else 'paid'
@@ -773,7 +812,8 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     reserved = -money(sums.get('reserved'))
     # Only what LNL paid for the hire has to be recovered from the client.
     passthrough = -money(sums.get('passthrough')) + money(sums.get('sga_passthrough'))
-    billed, billed_source = event_billed(event, multibill_cache)
+    cache = {} if multibill_cache is None else multibill_cache
+    billed, billed_source = event_billed(event, cache)
 
     rentals = list(event.rentals.all())
     rentals_billed = sum((money(r.totalcost) for r in rentals), ZERO)
@@ -781,9 +821,12 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     # the fee, is loaded only for those.
     rental_fee = money(_rental_fee(event, rentals)) if rentals else ZERO
     bill = latest_bill(event)
-    bill_rentals = (_share_of_bill_rentals(event, bill, {} if multibill_cache is None else multibill_cache)
-                    if billed_source == 'multibill' else ZERO)
+    bill_rentals = _share_of_bill_rentals(event, bill, cache) if billed_source == 'multibill' else ZERO
     rentals_billed += bill_rentals
+    if billed_source == 'multibill':
+        owed = multibill_owed([bill], cache)[bill.pk].get(event.pk, ZERO)
+    else:
+        owed = max(billed - received, ZERO) if billed is not None else ZERO
 
     margin = received - lnl_costs
     org = client_of(event)
@@ -800,7 +843,7 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     rentals_recovered = rentals_billed + rental_fee
     if (rentals or bill_rentals) and passthrough > rentals_recovered:
         flags.append('rental_under_billed')
-    if billed is not None and billed > received:
+    if owed > 0:
         flags.append('billed_not_received')
     if billed is None and received > 0:
         flags.append('received_without_bill')
@@ -810,13 +853,12 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     # the other, and neither is changed here: marking a bill paid is a
     # button, pressed by a person.
     paid_on = getattr(bill, 'date_paid', None)
-    state = _payment_state(event, billed, received)
+    state = _payment_state(event, billed, received, owed)
     if state == 'paid' and bill is not None and paid_on is None:
         flags.append('not_marked_paid')
     in_books = books_start is None or local_day(event.datetime_start) >= books_start
-    if paid_on is not None and received <= 0 and billed and in_books:
+    if paid_on is not None and received <= 0 and owed and in_books:
         flags.append('paid_not_received')
-    owed = billed - received if billed is not None and billed > received else ZERO
 
     return {
         'event': event,
@@ -913,10 +955,10 @@ def _received(sums, event):
     return money(sums.get(event, {}).get('received'))
 
 
-def _billed_by_event(event_ids, cache):
+def _billed_by_event(event_ids, sums, cache):
     """
-    ``{event pk: (billed, LatestBill)}`` as :func:`event_billed` works it out,
-    for the events that have a bill, without loading an event. Nearly every
+    ``{event pk: (billed, owed, LatestBill)}`` as :func:`_event_figures` works
+    them out, for the events that have a bill, without loading an event. Nearly every
     event is paid, and loading them all to find the few still owed on was most
     of the dashboard's time. ``cache`` is :func:`event_billed`'s.
     """
@@ -927,10 +969,15 @@ def _billed_by_event(event_ids, cache):
                   .prefetch_related(Prefetch('events', BaseEvent.objects.non_polymorphic().only('pk')))
                   .in_bulk({bill.pk for bill in bills.values() if bill.model is MultiBilling}))
     event_prices({event.pk for bill in multibills.values() for event in bill.events.all()}, cache['prices'])
-    for pk, multibill in multibills.items():
-        cache[pk] = multibill_shares(multibill, cache['prices'])
-    return {pk: (cache[bill.pk].get(pk, ZERO) if bill.model is MultiBilling else money(bill.amount), bill)
-            for pk, bill in bills.items()}
+    owed = multibill_owed(multibills.values(), cache)
+    out = {}
+    for pk, bill in bills.items():
+        if bill.model is MultiBilling:
+            out[pk] = cache[bill.pk].get(pk, ZERO), owed[bill.pk].get(pk, ZERO), bill
+        else:
+            amount = money(bill.amount)
+            out[pk] = amount, max(amount - _received(sums, pk), ZERO), bill
+    return out
 
 
 def _flagged(event_ids, sums, flag, cache):
@@ -938,22 +985,21 @@ def _flagged(event_ids, sums, flag, cache):
     if flag == 'loss':
         costs = {pk: -money(row.get('costs')) + money(row.get('sga_costs')) for pk, row in sums.items()}
         return [pk for pk in event_ids if costs.get(pk, ZERO) > 0 and _received(sums, pk) < costs[pk]]
-    return [pk for pk, (billed, _) in _billed_by_event(event_ids, cache).items() if billed > _received(sums, pk)]
+    return [pk for pk, (_, owed, _) in _billed_by_event(event_ids, sums, cache).items() if owed > 0]
 
 
 def _sums_by_event(fiscal_year, is_projection, include_unlinked, since, between, prices):
     """
     ``({event pk: sums}, event pks)``: what is linked to each event
     :func:`event_pnl_rows` covers, and all the events it covers, billed ones
-    with nothing linked included when asked.
+    with nothing linked included when asked. ``is_projection`` picks the
+    events, by whether they are films, never their entries: a film's payment
+    is Event Production's money (226-AG) and still pays for the film.
     """
-    from events.models import BaseEvent
+    from events.models import BaseEvent, events_with_projection
 
     entries = ParsedTransaction.objects.filter(linked_event__isnull=False)
     shared = ParsedTransaction.objects.filter(linked_multibill__isnull=False)
-    if is_projection is not None:
-        entries = entries.filter(is_projection=is_projection)
-        shared = shared.filter(is_projection=is_projection)
     start = end = None
     if between is not None:
         start, end = between
@@ -981,7 +1027,11 @@ def _sums_by_event(fiscal_year, is_projection, include_unlinked, since, between,
             continue
         _add_multibill_income(sums.setdefault(event.pk, {}), share)
 
-    return sums, billed | set(sums)
+    event_ids = billed | set(sums)
+    if is_projection is not None:
+        films = events_with_projection(event_ids)
+        event_ids = event_ids & films if is_projection else event_ids - films
+    return sums, event_ids
 
 
 def billing_totals(fiscal_year=None, is_projection=None, since=None, today=None, prices=None):
@@ -994,11 +1044,11 @@ def billing_totals(fiscal_year=None, is_projection=None, since=None, today=None,
 
     cache = {'prices': Prices() if prices is None else prices}
     sums, event_ids = _sums_by_event(fiscal_year, is_projection, True, since, None, cache['prices'])
-    billed = _billed_by_event(event_ids, cache)
-    owed = {pk: amount - _received(sums, pk) for pk, (amount, _) in billed.items() if amount > _received(sums, pk)}
-    return {'billed': sum((amount for amount, _ in billed.values()), ZERO),
-            'owed': sum(owed.values(), ZERO), 'unpaid': len(owed),
-            'oldest': max([days_owed(billed[pk][1], amount, today) or 0 for pk, amount in owed.items()] + [0])}
+    billed = _billed_by_event(event_ids, sums, cache).values()
+    unpaid = [(owed, bill) for _, owed, bill in billed if owed > 0]
+    return {'billed': sum((amount for amount, _, _ in billed), ZERO),
+            'owed': sum((owed for owed, _ in unpaid), ZERO), 'unpaid': len(unpaid),
+            'oldest': max([days_owed(bill, owed, today) or 0 for owed, bill in unpaid] + [0])}
 
 
 def event_pnl_rows(fiscal_year=None, is_projection=None, include_unlinked=False, since=None,
@@ -1036,6 +1086,8 @@ def event_pnl_rows(fiscal_year=None, is_projection=None, include_unlinked=False,
     prefetch_related_objects([event for event in events if isinstance(event, Event2019) and event.rentals.all()],
                              'pricelist')
     price_multibilled(events, cache['prices'])
+    bills = (latest_bill(event) for event in events)
+    multibill_owed({bill.pk: bill for bill in bills if isinstance(bill, MultiBilling)}.values(), cache)
     books_start = books_start_date()
     rows = [_event_figures(event, sums.get(event.pk, {}), cache, books_start, today)
             for event in events]
@@ -1185,12 +1237,13 @@ def client_retention(fiscal_year=None, is_projection=None, rows=None, limit=5):
     start, _ = fiscal_year_bounds(fiscal_year)
     earlier = set()
     previous = (BaseEvent.objects
-                .filter(Q(billing_org__in=list(clients)) | Q(org__in=list(clients)),
+                .filter(Q(billing_org__in=list(clients)) | Q(org__in=list(clients))
+                        | Q(multibillings__org__in=list(clients)),
                         started_between(last=start - datetime.timedelta(days=1)), NOT_OFF,
                         kind__counts_in_stats=True)
-                .values_list('billing_org', 'org'))
-    for billing_org, org in previous:
-        earlier.update(pk for pk in (billing_org, org) if pk in clients)
+                .values_list('billing_org', 'org', 'multibillings__org'))
+    for payers in previous:
+        earlier.update(pk for pk in payers if pk in clients)
 
     out = {'new': {'count': 0, 'amount': ZERO}, 'returning': {'count': 0, 'amount': ZERO}}
     for pk, entry in clients.items():

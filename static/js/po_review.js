@@ -48,6 +48,12 @@
     });
     $form.on('input change', '.fin-line-amount', recalc);
 
+    /* Enter in a box, or on a tick, does nothing: it would press the form's
+       first button, which is Cancel, and lose every edit. */
+    $form.on('keydown', 'input', function (event) {
+        if (event.key === 'Enter') { event.preventDefault(); }
+    });
+
     /* One click applies once: a second, while the page is still working out
        the first, would encumber every line again (the server skips lines
        encumbered since, but needn't be asked). The button has no name, so

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from django.db.models import Q
 from django.utils import timezone
 
-from data.dates import midnight
+from data.dates import day_end, midnight
 from events import office_hours as officehours, terms
 from events.models import BaseEvent, CalendarNote, EventKind, EventOccurrence, get_host, with_bills
 from events.states import OFF, UNDECIDED, State
@@ -30,7 +30,6 @@ from events.visibility import LISTED, visible_to
 OFFICE_HOURS_AHEAD = datetime.timedelta(weeks=8)
 #: How far back a signed-in calendar goes, and the feed.
 BACK, FEED_BACK = datetime.timedelta(days=60), datetime.timedelta(days=365)
-DAY = datetime.timedelta(days=1)
 
 
 @dataclass
@@ -90,7 +89,7 @@ def meetings(first=None, last=None, public=False):
     if first:
         found = found.filter(datetime__gte=midnight(first))
     if last:
-        found = found.filter(datetime__lt=midnight(last + DAY))
+        found = found.filter(datetime__lt=day_end(last))
     return list(found)
 
 
@@ -134,9 +133,13 @@ def around(user, first=None, last=None):
 
 def _for_signed_in(user, events, first, last):
     first = first or timezone.localdate() - BACK
-    events = visible_to(user, events).filter(datetime_end__gte=midnight(first))
+    on = Q(datetime_end__gte=midnight(first))
+    parts = EventOccurrence.objects.filter(display_on_cal=True, end__gte=midnight(first))
     if last:
-        events = events.filter(datetime_start__lt=midnight(last + DAY))
+        on &= Q(datetime_start__lt=day_end(last))
+        parts = parts.filter(start__lt=day_end(last))
+    # A setup or strike in another month than its event brings the event with it
+    events = visible_to(user, events).filter(on | Q(pk__in=parts.values('event')))
     return [*with_occurrences(events), *around(user, first, last)]
 
 

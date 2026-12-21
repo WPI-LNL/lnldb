@@ -51,8 +51,8 @@ class OnboardingUserInfoForm(forms.ModelForm):
     last_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={'placeholder': 'Last name'}))
     nickname = forms.CharField(max_length=32, required=False, widget=forms.TextInput(attrs={'placeholder': 'Nickname'}))
     email = forms.EmailField(required=True)
-    class_year = forms.CharField(validators=[MinLengthValidator(4), MaxLengthValidator(4)], required=False,
-                                 widget=forms.NumberInput(attrs={'placeholder': 'Class year'}))
+    class_year = forms.IntegerField(min_value=1962, required=False,
+                                    widget=forms.NumberInput(attrs={'placeholder': 'Class year'}))
     student_id = forms.CharField(validators=[MinLengthValidator(9), MaxLengthValidator(9)], required=False,
                                  label='Student ID', widget=forms.NumberInput(attrs={'placeholder': 'Student ID'}))
     wpibox = forms.IntegerField(required=False, label='WPI Box number',
@@ -73,9 +73,6 @@ class OnboardingUserInfoForm(forms.ModelForm):
             Row(Div('class_year', css_class='col-sm-4')),
             Row(*(Div(name, css_class='col-sm-6') for name in ('student_id', 'wpibox') if name in self.fields)),
         )
-
-    def clean_class_year(self):
-        return self.cleaned_data['class_year'] or None
 
     def clean_student_id(self):
         student_id = graph.typed_wpi_id(self.instance, self.cleaned_data['student_id'])

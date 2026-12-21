@@ -10,9 +10,10 @@ import datetime
 
 import reversion
 from django.conf import settings
-from django.core.validators import RegexValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 
 from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
 
@@ -32,8 +33,10 @@ class AccessReason(models.Model):
     ends = models.CharField(max_length=12, choices=ENDS, default=GRADUATION,
                             help_text="How the end date is suggested. It can always be changed.")
     month = models.PositiveSmallIntegerField(null=True, blank=True,
+                                             validators=[MinValueValidator(1), MaxValueValidator(12)],
                                              help_text="For a set day next year: the month, 1 to 12.")
     day = models.PositiveSmallIntegerField(null=True, blank=True,
+                                           validators=[MinValueValidator(1), MaxValueValidator(31)],
                                            help_text="For a set day next year: the day. 31 means the month's last.")
     order = models.PositiveSmallIntegerField(default=100, help_text="Lowest first.")
 
@@ -44,9 +47,11 @@ class AccessReason(models.Model):
         return self.name
 
     def suggest_end(self, person, today):
-        """The end date this reason suggests for ``person``, or None: never, typed, or no class year to go by."""
+        """The end date this reason suggests for ``person``, or None: never, typed, no class year to go by, or a
+        graduation already past."""
         if self.ends == self.GRADUATION:
-            return datetime.date(person.class_year, 5, 31) if person.class_year else None
+            graduation = datetime.date(person.class_year, 5, 31) if person.class_year else None
+            return graduation if graduation and graduation >= today else None
         if self.ends == self.NEXT_YEAR and self.month:
             year = today.year + 1
             return datetime.date(year, self.month, min(self.day or 31, calendar.monthrange(year, self.month)[1]))
@@ -135,7 +140,7 @@ class Access(models.Model):
 
 def suggest_end(reasons, person, today):
     """The end date for access held for all of ``reasons``: none if any never ends, else the latest suggested, or
-    None when none can be suggested (typed in, or no class year)."""
+    None when none can be suggested (typed in, no class year, or graduated)."""
     if any(reason.ends == AccessReason.NEVER for reason in reasons):
         return None
     dates = [d for d in (reason.suggest_end(person, today) for reason in reasons) if d]
@@ -158,7 +163,7 @@ class AccessRequest(models.Model):
         ordering = ('-made_on',)
 
     def __str__(self):
-        return 'Request of %s' % self.made_on.date()
+        return 'Request of %s' % timezone.localdate(self.made_on)
 
     def get_absolute_url(self):
         return reverse('access:request', args=[self.pk])
@@ -168,7 +173,7 @@ class AccessRequest(models.Model):
 
     @property
     def download_name(self):
-        return 'LNL card access request %s.xlsx' % self.made_on.date()
+        return 'LNL card access request %s.xlsx' % timezone.localdate(self.made_on)
 
 
 class RequestLine(models.Model):

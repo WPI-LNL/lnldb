@@ -20,7 +20,7 @@ from django.utils import timezone
 
 from events.models import BaseEvent, Location, Organization
 from events.tests.generators import UserFactory
-from finance.management.commands.import_real_events import IMPORT_MARKER
+from finance.management.commands.import_real_events import IMPORT_MARKER, imported_as
 from finance.models import ParsedTransaction, WorkdayTransaction
 
 
@@ -204,6 +204,14 @@ class ClearTests(TestCase):
         self.addCleanup(lambda: os.unlink(handle.name))
         self.path = handle.name
         call_command('import_real_events', file=self.path, verbosity=0)
+
+    def test_an_event_is_known_by_its_whole_number(self):
+        handle = open(self.path, 'w')
+        json.dump([api_row(123, 'Later Show C26'), api_row(12, 'Earlier Show C26')], handle)
+        handle.close()
+        call_command('import_real_events', file=self.path, verbosity=0)
+        for source, name in ((123, 'Later Show C26'), (12, 'Earlier Show C26'), (1, 'First Show C26')):
+            self.assertEqual([BaseEvent.objects.get(pk=pk).event_name for pk in imported_as(source)], [name])
 
     def test_clear_removes_what_was_imported(self):
         call_command('import_real_events', clear=True, verbosity=0)

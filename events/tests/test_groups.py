@@ -8,9 +8,11 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import groups, jobs
-from events.models import BaseEvent, EventGroup, EventKind, Event2019, Program
+from events.models import (BaseEvent, EventGroup, EventKind, EventLocation, Event2019, LocationRole,
+                           Program)
+from events.places import call_rain_plan
 from events.states import State
-from events.workflow import Refused, move
+from events.workflow import Refused, move, not_ours
 from finance.billing import billing_items
 from finance.billing_forms import billable_events
 from finance.models import MultiBilling, NoBillNeeded, ParsedTransaction
@@ -84,6 +86,28 @@ class GroupTests(InAGroup, TestCase):
         groups.join(event, None, self.user)
         self.assertIsNone(again(event).group)
 
+    def test_calling_off_the_rain_plan_goes_to_the_groups_new_place(self):
+        event, = self.put(show(state=State.CONFIRMED))
+        EventLocation.objects.create(event=event, location=LocationFactory.create(name='Alden'),
+                                     role=LocationRole.objects.get(purpose='rain'))
+        call_rain_plan(event, self.user, True)
+        old = self.group.location_id
+        self.group.location = LocationFactory.create(name='Quad')
+        self.group.save()
+        groups.apply(self.group, self.user, old_location=old)
+        self.assertEqual(again(event).location.name, 'Alden')
+        self.assertEqual(call_rain_plan(again(event), self.user, False).name, 'Quad')
+
+    def test_reopening_an_event_follows_what_its_group_became(self):
+        event, = self.put(show(state=State.CONFIRMED, over=False))
+        move(event, State.CANCELLED, self.user)
+        self.group.payer, self.group.lnl_own = None, True
+        self.group.save()
+        groups.apply(self.group, self.user)
+        event = move(again(event), State.CONFIRMED, self.user)
+        self.assertEqual((event.lnl_own, event.billing_org, event.billed_in_bulk), (True, None, False))
+        self.assertTrue(NoBillNeeded.objects.filter(event=event).exists())
+
     def test_summary(self):
         self.put(show(), show(state=State.CONFIRMED), show(state=State.CONFIRMED))
         self.assertEqual(groups.summary(self.group.events.all()), '2 confirmed, 1 happened')
@@ -118,6 +142,11 @@ class ReviewTests(InAGroup, TestCase):
         with self.assertRaisesMessage(Refused, 'only requested'):
             groups.review(self.group, self.user)
         self.assertIsNone(self.group.reviewed_on)
+
+    def test_one_that_is_not_ours_does_not(self):
+        ours, theirs = self.put(show(), show('Session 2', state=State.REQUESTED))
+        not_ours(again(theirs), self.user, 'Hired out')
+        self.assertEqual(groups.review(self.group, self.user), [again(ours)])
 
     def test_one_event_reviewed_alone_does_not_make_the_bill_ready(self):
         first, second = self.put(show(), show('Session 2'))
@@ -222,6 +251,21 @@ class GroupPageTests(ViewTestCase):
         page = self.client.post(reverse('events:group-leave', args=[event.pk]), follow=True)
         self.assertContains(page, 'It keeps its place and payer.')
         self.assertIsNone(again(event).group)
+
+    def test_an_odd_id_is_no_event(self):
+        """ A superscript 2, or a number too long for one, was an error page. """
+        self.allow('edit_event_groups', 'add_raw_event', 'view_org')
+        event = show('Loose Session')
+        for odd in ('\u00b2', '9' * 30):
+            self.assertEqual(self.client.post(reverse('events:group-add', args=[self.group.pk]),
+                                              {'events': [odd, event.pk]}).status_code, 302)
+            self.assertEqual(again(event).group, self.group)
+            for name in ('group', 'program'):
+                self.assertOk(self.client.get(reverse('events:new'), {name: odd}))
+            self.assertOk(self.client.get(reverse('events:load-pricelist'), {'pricelist': odd}), 404)
+            self.assertOk(self.client.get(reverse('orgs:list'), {'category': odd}))
+            self.assertOk(self.client.get(reverse('orgs:event-form-details'), {'clients': '%s,%d' % (odd, self.org.pk)}))
+            self.assertOk(self.client.get(reverse('events:group-new'), {'program': odd}))
 
     def test_acting_on_a_group_takes_seeing_its_events(self):
         self.allow('edit_event_groups', 'review_event', 'add_raw_event')

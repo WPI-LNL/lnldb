@@ -12,6 +12,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from data.apps import private_files_are_private
+from data.management.commands.private_files import FOLDERS
 from data.storage import private_fields, private_storage
 from events.models import EventAttachment
 from events.tests.generators import Event2019Factory
@@ -68,6 +69,19 @@ class AttachmentFileTests(TwoFolders, ViewTestCase):
 
         self.client.logout()
         self.assertEqual(self.client.get(url).status_code, 302)
+
+    def test_a_download_keeps_its_name_and_its_kind(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        for name, sent, kind in (
+                ('stage plot.pdf', 'attachment; filename="stage plot.pdf"', 'application/pdf'),
+                ('Shot 9.41\u202fPM.png', "attachment; filename*=utf-8''Shot%209.41%E2%80%AFPM.png", 'image/png'),
+                ('files.tar.gz', 'attachment; filename="files.tar.gz"', 'application/gzip')):
+            with self.subTest(name):
+                response = self.client.get(self.attach(self.event, name).attachment.url)
+                self.assertEqual((response['Content-Disposition'], response['Content-Type'], response['Content-Length']),
+                                 (sent, kind, '4'))
+                self.assertNotIn('Content-Encoding', response)
+                self.assertEqual(b''.join(response.streaming_content), b'plot')
 
     def test_not_found_under_another_event(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
@@ -133,6 +147,16 @@ class MoveCommandTests(TwoFolders, TestCase):
         self.assertIn('Deleted 1', self.run_step('delete-public'))
         self.assertFalse(self.at(self.public))
         self.assertTrue(self.at(self.private))
+
+    def test_every_private_folder_is_looked_in_for_orphans(self):
+        self.assertLessEqual({'eventdocuments', 'access-requests'}, set(FOLDERS))
+        for folder in FOLDERS:
+            os.makedirs(os.path.join(self.private, folder, '1'))
+            with open(os.path.join(self.private, folder, '1', 'left.pdf'), 'wb'):
+                pass
+        out = self.run_step('orphans')
+        self.assertEqual(out.count('left.pdf'), 5)
+        self.assertNotIn(os.path.basename(self.name), out)
 
     def test_a_public_copy_is_kept_unless_the_private_one_matches(self):
         self.assertIn('Kept', self.run_step('delete-public'))

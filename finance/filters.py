@@ -106,7 +106,7 @@ class FilterState:
         matches = Q(pk__in=[])
         for entry in partition_codes():
             if entry['is_projection']:
-                matches |= Q(**{'worktags_json__%s__startswith' % entry['worktag']:
+                matches |= Q(**{'worktags_json__%s__istartswith' % entry['worktag']:
                                 entry['code']})
         # "Event Production" deliberately means "not Projection" rather than
         # "carries the 226-AG code": a line with a blank or unfamiliar org code
@@ -121,7 +121,7 @@ class FilterState:
         return queryset.exclude(pk__in=queryset.model.objects.filter(matches).values('pk'))
 
 
-def _plausible_year(year):
+def plausible_year(year):
     """
     Whether ``year`` could be a fiscal year. Anything else is a slip in the
     address, and one too large for a date would otherwise be a server error.
@@ -143,14 +143,14 @@ def get_filter_state(request):
     if raw_fy == ALL_YEARS:
         fiscal_year = None
         request.session['finance_fy'] = ALL_YEARS
-    elif raw_fy.isdecimal() and _plausible_year(int(raw_fy)):
+    elif raw_fy.isdecimal() and plausible_year(int(raw_fy)):
         fiscal_year = int(raw_fy)
         request.session['finance_fy'] = fiscal_year
     else:
         remembered = request.session.get('finance_fy')
         if remembered == ALL_YEARS:
             fiscal_year = None
-        elif isinstance(remembered, int) and _plausible_year(remembered):
+        elif isinstance(remembered, int) and plausible_year(remembered):
             fiscal_year = remembered
         else:
             fiscal_year = current_fiscal_year()

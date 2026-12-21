@@ -134,9 +134,13 @@ class MtgAttachment(TimeStampedModel):
     private = models.BooleanField(default=False)
 
     def save(self, *args, **kwargs):
-        """Remember a new file's name before it is stored under a random one."""
+        """Remember a new file's name before it is stored under a random one, and cut a title too long for its
+        column, keeping the extension."""
         if self.file and not self.file._committed:
             self.original_name = os.path.basename(self.file.name)[:255]
+        if len(self.name) > 64:
+            stem, ext = os.path.splitext(self.name)
+            self.name = stem[:54] + ext[:10]
         super().save(*args, **kwargs)
 
     @property

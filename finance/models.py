@@ -47,7 +47,7 @@ from django.utils.formats import date_format
 from django.utils.text import slugify
 from mptt.models import MPTTModel, TreeForeignKey
 
-from data.dates import midnight
+from data.dates import day_end, midnight
 from data.storage import PrivateFieldFile, PrivateFileField, delete_files_with_rows, random_file_name
 from finance.checks import check, note_override, trip
 
@@ -284,11 +284,11 @@ class FinanceSettings(models.Model):
     digest_client_days = models.PositiveSmallIntegerField(
         default=14, verbose_name="Billing digest: waiting on client after (days)",
         help_text="The weekly billing digest lists a bill the client has not answered this many days "
-                  "after it was last emailed, so you can email it again.")
+                  "after it was last sent, by email or otherwise, so you can send it again.")
     digest_approval_days = models.PositiveSmallIntegerField(
         default=21, verbose_name="Billing digest: waiting on approval after (days)",
         help_text="The weekly billing digest lists an ISD still waiting for the client to approve it "
-                  "this many days after it was recorded.")
+                  "this many days after it was created in Workday.")
 
     class Meta:
         verbose_name = "Finance Configuration"
@@ -418,7 +418,7 @@ def started_between(first=None, last=None, field='datetime_start'):
     if first is not None:
         limits &= Q(**{'%s__gte' % field: midnight(first)})
     if last is not None:
-        limits &= Q(**{'%s__lt' % field: midnight(last + datetime.timedelta(days=1))})
+        limits &= Q(**{'%s__lt' % field: day_end(last)})
     return limits
 
 
@@ -452,14 +452,17 @@ def books_start_date():
     return fiscal_year_bounds(fiscal_year_for(earliest))[0]
 
 
-def fiscal_year_choices(back=None, forward=None):
-    """ Descending list of ``(fy, "FY26 (Jul 2025 - Jun 2026)")`` tuples for filters. """
+def fiscal_year_choices(back=None, forward=None, also=()):
+    """
+    Descending list of ``(fy, "FY26 (Jul 2025 - Jun 2026)")`` tuples for
+    filters. ``also`` is years to list besides the usual ones.
+    """
     config = finance_settings()
     back = config.fiscal_years_back if back is None else back
     forward = config.fiscal_years_forward if forward is None else forward
     now = current_fiscal_year()
     out = []
-    for fy in range(now + forward, now - back - 1, -1):
+    for fy in sorted({*range(now - back, now + forward + 1), *also}, reverse=True):
         start, end = fiscal_year_bounds(fy)
         out.append((fy, "FY%s (%s %s – %s %s)" % (
             str(fy)[-2:], start.strftime('%b'), start.year, end.strftime('%b'), end.year)))
@@ -845,9 +848,9 @@ class FundSource(Vocabulary):
         max_length=16, choices=DrawsOn.choices, blank=True, default=DrawsOn.NOTHING,
         verbose_name="Charged to lines of",
         help_text="Money SGA grants line by line has to come off one of those lines, or the balance drifts. Spending "
-                  "from a fund set to funding requests needs a funding request line, and from one set to budgets a "
-                  "budget line; no other fund may name either. SGA's own payments in and out name the request or "
-                  "budget they're for.")
+                  "from a fund set to funding requests should name a funding request line, and from one set to budgets "
+                  "a budget line; from any other fund it names neither. Anything else can be saved with a reason. "
+                  "SGA's own payments in and out name the request or budget they're for.")
     is_default = models.BooleanField(
         default=False, verbose_name="Fill this in when nothing else says",
         help_text="The fund an expense is filled in with when neither the memo nor the "
@@ -1007,9 +1010,9 @@ class RevenueSource(Vocabulary):
     credits_fund = models.ForeignKey(
         FundSource, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='revenue_sources', verbose_name="Goes into",
-        help_text="The fund this kind of income always adds to. Picking the source fills it in, "
-                  "and putting the money anywhere else is refused. When the fund draws on "
-                  "funding requests, the income has to name the request it reimburses. Leave "
+        help_text="The fund this kind of income normally adds to. Picking the source fills it in, "
+                  "and putting the money anywhere else needs a reason. When the fund draws on "
+                  "funding requests, the income should name the request it reimburses. Leave "
                   "blank for income that is simply the account's own money.")
 
     class Meta(Vocabulary.Meta):
@@ -1559,15 +1562,18 @@ def _count_subquery(queryset, group_by):
 def request_charges(requests):
     """
     ``{funding request pk: [(date, amount)]}``: the spending that reached Workday
-    against each of these funding requests, oldest first, in one query.
+    against each of these funding requests, less what was refunded of it, oldest
+    first, in one query. A refund is always on its purchase's line.
     """
     out = defaultdict(list)
-    for request, date, amount in (ParsedTransaction.objects
-                                  .filter(fr_line_target__funding_request__in=requests,
-                                          parent_transaction__isnull=False)
-                                  .order_by('effective_date', 'pk')
-                                  .values_list('fr_line_target__funding_request', 'effective_date', 'amount')):
-        out[request].append((date, amount))
+    for request, date, amount, refunded in (
+            ParsedTransaction.objects
+            .filter(fr_line_target__funding_request__in=requests, parent_transaction__isnull=False,
+                    refund_of__isnull=True)
+            .annotate(_refunded=summed_money('refunds__amount'))
+            .order_by('effective_date', 'pk')
+            .values_list('fr_line_target__funding_request', 'effective_date', 'amount', '_refunded')):
+        out[request].append((date, money(amount) + money(refunded)))
     return out
 
 
@@ -2181,12 +2187,11 @@ class FundingRequest(models.Model):
             if start is not None:
                 charges.append((start - datetime.timedelta(days=1), opening))
         for date, amount in request_charges([self])[self.pk] if charged is None else charged:
-            # Expenses are negative; a refund is a positive one that un-spends.
             charges.append((date, -money(amount)))
         paid = self.total_received + max(-opening, ZERO)
         for date, amount in sorted(charges, key=lambda c: c[0]):
-            if amount <= 0:
-                paid -= amount
+            if not amount:
+                # Refunded in full.
                 continue
             if paid >= amount:
                 paid -= amount
@@ -3722,6 +3727,13 @@ class ParsedTransaction(models.Model):
         """
         if self.refund_of_id is not None:
             return False
+        inherited = getattr(self, '_inherited', None)
+        if inherited is not None:
+            # Copied from an entry already on the line (checks.inherit_overrides),
+            # which is when it was decided. Asked again only to carry over an
+            # override of this check, with its reason.
+            return any((override.rule, override.fingerprint) == ('line-not-approved', str(self.fr_line_target_id))
+                       for override in inherited)
         if self.pk is None:
             return True
         saved = (ParsedTransaction.objects.filter(pk=self.pk)

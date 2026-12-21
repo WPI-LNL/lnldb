@@ -292,7 +292,8 @@ def put_back_on_encumbrance(entry):
     """
     header = entry.encumbrance
     before = _before_the_match(entry)
-    if before is None and not entry.receipt_file:
+    # held_before_match is only on the encumbrance line itself, whatever its history says.
+    if before is None and entry.held_before_match is None and not entry.receipt_file:
         line = header.open_lines().filter(
             po_line_id=entry.po_line_id,
             fund_source_id=entry.fund_source_id,
@@ -313,13 +314,12 @@ def put_back_on_encumbrance(entry):
     # A purchase order's lines are dated the day the order was raised.
     entry.effective_date = (encumbrance_date(entry.po_line.purchase_order) if entry.po_line_id
                             else header.logged_on)
-    if before is not None:
+    if entry.held_before_match is not None:
+        entry.amount = entry.held_before_match
+    elif before is not None:
         # A row matched before held_before_match existed has only its history.
-        entry.amount = (before['amount'] if entry.held_before_match is None
-                        else entry.held_before_match)
-        entry.description = before['description']
-    else:
-        entry.description = header.description
+        entry.amount = before['amount']
+    entry.description = header.description if before is None else before['description']
     entry.held_before_match = None
     entry.full_clean()
     entry.save()

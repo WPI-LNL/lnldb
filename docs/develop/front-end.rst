@@ -109,7 +109,7 @@ Our own styles and scripts
     alerts, dense tables with column names in small capitals, and quiet panels. Then LNL's navbar colors, the app
     shell, and small classes Bootstrap 5 no longer has:
     ``lnl-form-inline``, ``lnl-check``, ``lnl-tick-tiles`` (a crispy field's ``wrapper_class``: its tick boxes as tiles
-    to tap on a phone), ``lnl-has-error``, ``lnl-accordion`` and ``lnl-icon-2x`` to ``lnl-icon-7x``.
+    to tap on a phone), ``lnl-has-error``, ``lnl-accordion``, ``lnl-icon-2x`` and ``lnl-icon-4x``.
     It also gives third-party widgets (jQuery UI, the Markdown editor, the calendar) their dark-mode colors.
 
 ``static/css/local_styles.css``, ``static/css/finance.css``, ``static/css/centered.css``
@@ -576,8 +576,9 @@ Search
 ``data.views.search_quick`` answers the top bar's drop-down as JSON. Each kind of record (pages, events, people,
 clients, meetings, CC reports) is a ``Kind`` with its own permission check, the words it is found by, its long text and
 its filters. Names and titles are matched word by word in memory with RapidFuzz, allowing one typo from four letters and
-two from seven (numbers and short words must be exact). Only the first ten words typed count. Long text is matched
-exactly by the database: each kind lists it in ``text_fields(user)`` as ``(lookup, label, tab)``, and leaves out what
+two from seven (numbers and short words must be exact). Only the first ten different words typed count, and only the
+part of an email address before its @. Long text is matched exactly by the database, and a record is found when each word
+is in its names or its text: each kind lists it in ``text_fields(user)`` as ``(lookup, label, tab)``, and leaves out what
 that person's page would hide (closed minutes need ``meetings.view_mtg_closed``, an event's internal notes and reason
 for canceling need ``events.event_view_sensitive``, a client's notes need ``events.view_org_notes``, CC reports need
 ``events.view_event_reports``). A record found in its long text shows a short excerpt with the words marked, says which

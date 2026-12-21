@@ -96,9 +96,9 @@ def _top(rows):
 
 
 def _my_next_events(user, now):
-    """ Events this person chiefs or crews that have not ended yet, soonest first. """
-    events = BaseEvent.objects.filter(NOT_OFF, datetime_end__gte=now).exclude(state=State.CLOSED)\
-        .filter(Q(positions__person=user) | Q(hours__user=user)).distinct()\
+    """ Events this person chiefs or crews that have not ended yet, their strike included, soonest first. """
+    events = BaseEvent.objects.filter(NOT_OFF, Q(datetime_end__gte=now) | Q(occurrences__end__gte=now))\
+        .exclude(state=State.CLOSED).filter(Q(positions__person=user) | Q(hours__user=user)).distinct()\
         .select_related('location', 'kind').order_by('datetime_start')
     first = _first(events)
     rows = []
@@ -319,7 +319,7 @@ def _soon(user, now):
     end = timezone.localtime(now + datetime.timedelta(hours=hours))
     end_max = timezone.make_aware(datetime.datetime.combine(end.date(), datetime.time.max))
     events = visible_to(user, BaseEvent.objects.filter(
-        Q(datetime_start__range=(today_min, end_max)) | Q(datetime_end__range=(today_min, end_max))))\
+        datetime_start__lte=end_max, datetime_end__gte=today_min))\
         .filter(UNDER_WAY)\
         .select_related('location', 'kind').prefetch_related('org', 'positions__areas__category', 'positions__person')\
         .order_by('datetime_start')
@@ -641,7 +641,8 @@ def _for_billing(user, now, allowed):
 
 def _for_clients(user, now, allowed):
     if allowed('requests') and not user.is_lnl:
-        requests = with_bills(user.submitter.filter(NOT_OFF, datetime_end__gte=now))\
+        theirs = Q(submitted_by=user) | Q(contact=user) | Q(org__user_in_charge=user) | Q(org__associated_users=user)
+        requests = with_bills(BaseEvent.objects.filter(theirs, NOT_OFF, datetime_end__gte=now)).distinct()\
             .select_related('location').order_by('datetime_start')
         yield Section('requests', 'Your upcoming requests', requests[:10], total=requests.count(),
                       more_url=reverse('my:workorders'), more_label='My workorders',

@@ -29,9 +29,9 @@ An **access** row (``Access``) is one person on one level (one row per person an
   an end date is suggested: May 31 of the person's graduation year (their class year), a set day next year (Current
   Exec: February's last day), never, or typed in each time.
 - its **end date**. Left blank on the form, it is worked out from the reasons (``models.suggest_end``): none if any
-  reason never ends, otherwise the latest any reason suggests. If none can suggest one (typed in, or no class year), the
-  form asks for it. It is blank only when a reason never ends, which is the advisor's case; students always have one,
-  since WPI requires it.
+  reason never ends, otherwise the latest any reason suggests. If none can suggest one (typed in, no class year, or
+  already graduated), the form asks for it. It is blank only when a reason never ends, which is the advisor's case;
+  students always have one, since WPI requires it.
 - its **status**, following the change through the Student Activities Office: *to request*, *requested*, *active*,
   and for taking it away early *to remove*, *removal requested*, *removed*. Taking access away is only for someone
   who leaves an elected or appointed position early, or misuses their access; otherwise access simply ends on its end
@@ -166,14 +166,14 @@ wiki. Rings are entered in the admin, by officers, and listed lowest order first
 on the Keys page after the rings that are out and then any missing at the last box check. A ring with nobody holding
 it is in the box. The admin shows who has it but can't change that, so every move is logged.
 
-The **Keys** page lists each ring and where it is; on a phone each ring is one short card with its buttons at the
-right, and its reminder only when one is set or you may change it. Any Active member, officer or alum can take a ring
-(they ask exec first, often in person). *Check out* and *Check in* ask them to tick the other rings they can see in
-the box, shown as tiles to tap on a phone (with every other ring out there is nothing to tick, and the form asks for
-nothing); *Hand off* asks only who to, since hand-offs happen in an event space or outside, away from the box, and a
-ring can only be handed to an Active member, officer or alum (``lockbox.move``, ``lockbox.GROUPS``). Each move is a
-``BoxEvent`` in the **lockbox log**, which nobody can edit, not even in the admin; click a ring or a person to narrow
-it. A ring that should have been in the box and wasn't ticked is marked *Missing* on the page until a later check out
+The **Keys** page lists each ring and where it is; on a phone each ring is one short card with its buttons at the right,
+and its reminder only when one is set or you may change it. Any Active member, officer or alum can take a ring (they ask
+exec first, often in person). *Check out* and *Check in* ask them to tick the other rings they can see in the box, shown
+as tiles to tap on a phone (with every other ring out there is nothing to tick, and the form asks for nothing); *Hand
+off* asks only who to, since hand-offs happen in an event space or outside, away from the box, and a ring can only be
+handed to an Active member, officer or alum (``lockbox.move``, ``lockbox.GROUPS``). Each move is a ``BoxEvent`` in the
+**lockbox log**, which nobody can edit, not even in the admin; click a ring or a person to narrow it. A ring the page
+asked about that should have been in the box and wasn't ticked is marked *Missing* on the page until a later check out
 or check in ticks it, and exec are told by email (``events.tell.tell_exec``, the Vice President's list) at each check
 that finds one missing. The owner is told when their ring is checked out or handed off, by email or Slack as they
 prefer, unless they did it or took it themselves.

@@ -13,7 +13,7 @@ from django.utils import timezone
 from multiupload.fields import MultiFileField
 from easymde.widgets import EasyMDEEditor
 
-from data.forms import FieldAccessForm, FieldAccessLevel
+from data.forms import FieldAccessForm, FieldAccessLevel, SplitDateTimeField
 from emails import letters
 from events.models import Event2019, Location
 from meetings import notices
@@ -123,6 +123,12 @@ class MeetingAdditionForm(FieldAccessForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.is_new = self.instance.pk is None
+        # A room or kind no longer offered stays on the meeting that has it.
+        for name, offered in (('location', Q(available_for_meetings=True)), ('meeting_type', Q(archived=False))):
+            if name in self.fields and not self.is_new:
+                field = self.fields[name]
+                field.queryset = field.queryset.model.objects.filter(
+                    offered | Q(pk=getattr(self.instance, name + '_id')))
         if self.is_new:
             # Nothing to record yet on a meeting that hasn't happened.
             for name in ('attendance', 'minutes', 'minutes_private', 'attachments', 'attachments_private'):
@@ -148,6 +154,8 @@ class MeetingAdditionForm(FieldAccessForm):
         cleaned = super().clean()
         if not self._times_editable():
             return cleaned
+        if not self.is_new and not {'date', 'start', 'end'} & set(self.changed_data):
+            return cleaned  # as saved, even an old one that ran past midnight
         date, start, end = cleaned.get('date'), cleaned.get('start'), cleaned.get('end')
         if date and start and end:
             if end <= start:
@@ -162,7 +170,7 @@ class MeetingAdditionForm(FieldAccessForm):
                 self.add_error('until', "Say when the repeats stop.")
             elif date and until <= date:
                 self.add_error('until', "Pick a date after the first meeting.")
-            elif date and len(self.repeat_dates(date, int(cleaned['repeat']), until)) > REPEAT_LIMIT:
+            elif date and len(self.repeat_dates(date, int(cleaned['repeat']), until)) >= REPEAT_LIMIT:  # and the first
                 self.add_error('until', "That would make more than %d meetings. Pick an earlier date." % REPEAT_LIMIT)
         return cleaned
 
@@ -195,6 +203,7 @@ class MeetingAdditionForm(FieldAccessForm):
         if 'datetime' in self.cleaned_data:
             meeting.datetime = self.cleaned_data['datetime']
             meeting.duration = self.cleaned_data['duration']
+            notices.nudge_again(meeting)
         if commit:
             meeting.save()
             self.save_m2m()
@@ -224,7 +233,7 @@ class _SentNowOrLater(forms.ModelForm):
     """What both notices share: the events offered, and *Send now* or *Schedule* for a time (E15 in
     ``docs/plans/emails.md``). A new one's time is 32 hours before the meeting."""
     days_after = None
-    send_at = forms.SplitDateTimeField(
+    send_at = SplitDateTimeField(
         required=False, label="Send at",
         help_text="For Schedule. General and Exec meetings need their notice at least 24 hours before.")
 
@@ -262,6 +271,8 @@ class _SentNowOrLater(forms.ModelForm):
                 raise forms.ValidationError("Give the time to send it.")
             if when <= timezone.now():
                 raise forms.ValidationError("That time has passed. Send it now instead.")
+            if when >= self.meeting.datetime:
+                raise forms.ValidationError("The meeting has started by then. Pick an earlier time.")
         return when
 
     def save(self, commit=True):
@@ -334,9 +345,12 @@ class BaseTermMeetingFormSet(forms.BaseModelFormSet):
 
     def clean(self):
         super().clean()
+        # What each saved row holds as the rows are saved in turn: a type an earlier row gave up is free by then
+        saved = {form.instance.pk: form.initial.get('meeting_type') for form in self.initial_forms}
         seen = set()
         for form in self.forms:
             if not getattr(form, 'cleaned_data', None) or form.cleaned_data.get('DELETE'):
+                saved.pop(form.instance.pk, None)
                 continue
             kind = form.cleaned_data.get('meeting_type')
             if kind is None:
@@ -344,4 +358,9 @@ class BaseTermMeetingFormSet(forms.BaseModelFormSet):
             if kind.pk in seen:
                 raise forms.ValidationError("%s is in the list twice. A term has one weekly time for each meeting."
                                             % kind.name)
+            if form.instance.pk:
+                if any(kind.pk == other and pk != form.instance.pk for pk, other in saved.items()):
+                    raise forms.ValidationError("%s has a row of its own already. Change the days and times there "
+                                                "instead." % kind.name)
+                saved[form.instance.pk] = kind.pk
             seen.add(kind.pk)

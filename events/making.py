@@ -32,13 +32,13 @@ def prepare(event, user, ip):
     return event
 
 
-def settle(event, user, group=None):
-    """Once the event is saved with its clients and services: put it in its group, at its own place, record that LNL's own
-    bills nobody, and give it the discounts what is booked earns."""
+def settle(event, user, group=None, take_crew=True):
+    """Once the event is saved with its clients and services: put it in its group, at its own place and with the group's
+    crew (``take_crew``), record that LNL's own bills nobody, and give it the discounts what is booked earns."""
     from events.groups import join
     from finance.billing import sync_lnl_own
     if group is not None:
-        join(event, group, user, keep_place=True)
+        join(event, group, user, keep_place=True, take_crew=take_crew)
     else:
         sync_lnl_own(event, user)
     pricing.apply_automatic_discounts(event)

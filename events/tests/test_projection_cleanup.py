@@ -1,5 +1,6 @@
 """The one-off projection cleanup (events/management/commands/projection_cleanup.py). Delete with the command."""
 import csv
+import datetime
 import io
 import shutil
 import tempfile
@@ -8,6 +9,7 @@ from pathlib import Path
 import reversion
 from django.core.management import call_command
 from django.test import TestCase
+from django.utils import timezone
 from reversion.models import Version
 
 from events.models import Category, EventKind, EventSubtype, ServiceInstance
@@ -53,6 +55,12 @@ class ProjectionCleanupTests(TestCase):
         self.run_command('list', self.file)
         self.assertEqual([row['name'] for row in self.rows()], ['Film on the quad', 'Talk', 'Changed'])
         self.assertTrue(all(row['move'] == '' for row in self.rows()))
+
+    def test_an_evening_event_is_listed_on_its_own_day(self):
+        evening = timezone.make_aware(datetime.datetime(2026, 1, 9, 21))
+        type(self.quad).objects.filter(pk=self.quad.pk).update(datetime_start=evening)
+        self.run_command('list', self.file)
+        self.assertEqual(self.rows()[0]['date'], '2026-01-09')
 
     def test_only_marked_unchanged_events_move(self):
         self.run_command('list', self.file)

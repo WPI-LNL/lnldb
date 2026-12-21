@@ -108,7 +108,7 @@ class AttendeeLookup(UserLookup):
 
 
 class MemberLookup(LookupChannel):
-    """``Members``: Active members, officers and alumni, by the first word typed. The pickers below it look in other
+    """``Members``: Active members, officers and alumni, by every word typed. The pickers below it look in other
     ``groups``."""
     model = get_user_model()
     groups = ('Alumni', 'Active', 'Officer')
@@ -117,11 +117,12 @@ class MemberLookup(LookupChannel):
         require_member(request)
 
     def get_query(self, q, request):
-        for term in q.split():
-            return get_user_model().objects.filter(
-                Q(username__icontains=term) | Q(first_name__icontains=term) |
-                Q(nickname__icontains=term) | Q(last_name__icontains=term)
-            ).filter(groups__name__in=self.groups).distinct()
+        terms = q.split()
+        people = get_user_model().objects.filter(groups__name__in=self.groups).distinct()
+        for term in terms:
+            people = people.filter(Q(username__icontains=term) | Q(first_name__icontains=term) |
+                                   Q(nickname__icontains=term) | Q(last_name__icontains=term))
+        return people if terms else people.none()
 
     def format_match(self, obj):
         return self.format_item_display(obj)

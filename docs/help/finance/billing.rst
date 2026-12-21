@@ -4,8 +4,8 @@ The Billing Page (Treasurer)
 
 Every event LNL bills goes through the same steps: you bill the client, the client sends the worktag to charge, you
 create the Internal Service Delivery (ISD) in Workday and record its number, the client approves it and the money
-arrives, you mark the bill paid, and you close the event. The Billing page lists every bill at the step it is waiting on, longest-waiting
-first, with a button for what comes next.
+arrives, you mark the bill paid, and you close the event. The Billing page lists every bill at the step it is waiting
+on, longest-waiting first, with a button for what comes next.
 
 .. caution::
     **Permission Required:** Bill event
@@ -47,8 +47,8 @@ Paid                   The bill is paid, and the event is still open.           
                                                                                      `Close ticked events`.
 =====================  ============================================================  ===============================
 
-Events appear only once they are reviewed for billing, and leave once they are closed. An event can also be closed from its
-own page, which warns and asks why if its bill isn't paid.
+Events appear only once they are reviewed for billing, and leave once they are closed. An event can also be closed from
+its own page, which warns and asks why if its bill isn't paid.
 
 The stages are the usual order, not a rule. A bill does not have to be emailed: if you handed it over some other way,
 click `Mark sent...` (see *Ready to Bill*), `Enter worktag` when the client sends one, or `Mark paid...` once it is
@@ -75,8 +75,9 @@ the books start shows a **?**, because its payments were never imported, so what
 **Fiscal year.** The fiscal year in the top bar shows only events that started in that year. Each tab says how many
 more are in other years, because a show in June is often billed in July. Click the link to see them.
 
-**Partition.** A purple bar at the left of a row means an event on it is a film. *Projection* shows the films, whatever services they book; an Event that booked a projection service is Event Production's. A multi-bill counts as
-Projection when every event on it does. *Event Production* shows everything else.
+**Partition.** A purple bar at the left of a row means an event on it is a film. *Projection* shows the films, whatever
+services they book; an Event that booked a projection service is Event Production's. A multi-bill counts as Projection
+when every event on it does. *Event Production* shows everything else.
 
 
 Ready to Bill
@@ -119,9 +120,9 @@ Events LNL puts on itself, such as its own weekend films, are ticked *LNL's own 
 marked *No bill needed* straight away, and reports list them apart from your clients' events.
 
 Most $0 events never wait for you. When an event that comes to $0 is reviewed, the review marks it *No bill needed*
-itself, and the site closes it soon after, or once the event is over if it was reviewed early. The same goes for events that
-are never billed, such as trainings: they don't appear on the Billing page at all. If one shouldn't have closed, reopen it
-from its own page.
+itself, and the site closes it soon after, or once the event is over if it was reviewed early. The same goes for events
+that are never billed, such as trainings: they don't appear on the Billing page at all. If one shouldn't have closed,
+reopen it from its own page.
 
 An event you mark yourself moves to the *No bill needed* tab, and the site closes it too if it was reviewed after
 statuses were added; otherwise it stays there until you close it. Click `Undo` if it should be billed
@@ -186,6 +187,9 @@ number.
 recorded warns you first that the ISD will no longer match. Afterwards the bill shows what the ISD charged beside what
 the bill now comes to. Change the ISD in Workday, then record the new amount with `Change ISD`.
 
+**If you bill an event again after its ISD.** The new bill needs an ISD of its own, so it starts at *Ready to bill*, or
+at *Create ISD* if the client's worktag is still on the event. The client can send a new worktag from its email.
+
 
 When the Money Arrives
 ----------------------
@@ -248,13 +252,13 @@ does, recording who closed it and when. Closing a multi-bill's row closes every 
 
 **An event with money still owed is not closed here.** A bill can be marked paid with less received in Workday than it
 was billed for: the money hasn't arrived, or it has arrived and isn't settled yet. The *Paid* tab tags that bill *$...
-not received*, and gives it no `Close` button or tick box. Settle the payment in the queue, and it can be closed. If it was
-paid some other way that will never reach Workday, close the event from its own page. A bill for an event from before
-the books start is closed as it is, because its payments were never imported. These are the same figures as the *Owed
-to LNL* report, which would otherwise be the only place still showing the debt.
+not received*, and gives it no `Close` button or tick box. Settle the payment in the queue, and it can be closed. If it
+was paid some other way that will never reach Workday, close the event from its own page. A bill for an event from
+before the books start is closed as it is, because its payments were never imported. These are the same figures as the
+*Owed to LNL* report, which would otherwise be the only place still showing the debt.
 
-**Nor is an event that isn't over yet**, such as Sunday's showing when its group was reviewed on Saturday. Closing it would
-stop its crew checking in and out. Close it once it's over, or from its own page if you have to.
+**Nor is an event that isn't over yet**, such as Sunday's showing when its group was reviewed on Saturday. Closing it
+would stop its crew checking in and out. Close it once it's over, or from its own page if you have to.
 
 
 The Weekly Digest

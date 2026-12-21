@@ -48,8 +48,8 @@ Step one has three parts: the showings, who and billing, and when and where.
 - **Service:** The projection service each film will be billed for, at today's price list, when another organization is
   showing them. It starts empty: leave it empty if it isn't known yet, and add services on each event later.
 - **Fill the dates with a term:** A button for the term on now and each of the next two (such as *C27*) fills both
-  dates with that term's days of classes, from today for the term under way. The buttons come from the terms in the
-  admin, so a term nobody has added yet has none.
+  dates with that term's days of classes, from today for the term under way, to the Saturday of its last week. The
+  buttons come from the terms in the admin, so a term nobody has added yet has none.
 - **Date of first film** and **Date of last film:** The first and last dates of the series. Type a date (such as
   8/13/2026) or pick it from the calendar. The last date's calendar opens on the first date's month, and can't be
   before it.
@@ -87,8 +87,8 @@ Each showing is named from its film and numbered within the week, as in *LNL Pre
 to the film showing. A week with only one showing has no number: *LNL Presents: Jaws in 35mm*. Every showing is at the
 time you chose in Step 1.
 
-Leave the dates in the first column as they are, and click `Add the films`. The next page lists the events made, each linked
-to its page.
+Leave the dates in the first column as they are, and click `Add the films`. The next page lists the events made, each
+linked to its page.
 
 Each week's showings are a group, so they are reviewed and billed together. The estimate for the rights is a rental
 on the week's first showing. When the rights company sends its invoice, change it there to what they charged, before
@@ -100,8 +100,8 @@ The films then appear under `Projection` > `Films`, along with every other film,
 Fill in the films
 -----------------
 
-Go to `Projection` > `Films` > `Showings`. Every week still waiting for its title is listed at the top, under *Waiting for
-a title*, from two weeks ago on. Type each film you know, as in *Jaws in 35mm*, and click `Save titles`. Leave the
+Go to `Projection` > `Films` > `Showings`. Every week still waiting for its title is listed at the top, under *Waiting
+for a title*, from two weeks ago on. Type each film you know, as in *Jaws in 35mm*, and click `Save titles`. Leave the
 others empty.
 
 - A *Film TBD* week gets a film showing, and its showings are attached and renamed, as in
@@ -111,4 +111,4 @@ others empty.
 
 A showing renamed by hand is no longer listed here.
 
-`Last Modified: December 17, 2026`
+`Last Modified: December 21, 2026`

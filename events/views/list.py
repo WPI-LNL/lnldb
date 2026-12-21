@@ -19,7 +19,7 @@ from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
 
-from data.dates import midnight
+from data.dates import day_end, midnight
 from events import cal, reports, terms
 from events.lists import LISTS, RENAMED, TASKS
 from events.models import BaseEvent, EventOccurrence, projection_filter, with_2012, with_bills
@@ -40,11 +40,12 @@ def _day(value):
 
 
 def between(events, first=None, last=None):
-    """The events that start on or after one day and end by another, both ``YYYY-MM-DD`` and both counted."""
+    """The events that start on one of the days between two, both ``YYYY-MM-DD`` and both counted. One that runs past
+    midnight on the last day is still that day's, as it is its term's."""
     if first:
         events = events.filter(datetime_start__gte=midnight(datetime.date.fromisoformat(first)))
     if last:
-        events = events.filter(datetime_end__lt=midnight(datetime.date.fromisoformat(last) + datetime.timedelta(days=1)))
+        events = events.filter(datetime_start__lt=day_end(datetime.date.fromisoformat(last)))
     return events
 
 
@@ -59,7 +60,7 @@ def paginate_helper(events, page, sort=None, count=DEFAULT_ENTRY_COUNT):
             events = events.annotate(first_client=Min('org__name')).order_by(
                 '-first_client' if down else 'first_client', 'datetime_start', 'pk')
         elif name in {field.name for field in events.model._meta.get_fields()}:
-            events = events.order_by(sort)
+            events = events.order_by(sort, 'pk')  # without the tie-break, two pages can repeat one event and skip another
         else:
             try:
                 events = sorted(events, key=lambda event: getattr(event, name), reverse=down)

@@ -85,7 +85,7 @@ def copy_event(event, days, what, user, name=None, location=None, group=None, re
     with transaction.atomic():
         copy = Event2019(
             event_name=name or event.event_name, description=event.description, kind=event.kind, subtype=event.subtype,
-            contact=event.contact, billing_org=event.billing_org, lnl_own=event.lnl_own, location=location or _home(event),
+            contact=event.contact, billing_org=event.billing_org, lnl_own=event.lnl_own, location=location or home_of(event),
             lnl_contact=event.lnl_contact if rescheduled else event.kind.default_lnl_contact() or event.lnl_contact,
             program=event.program,
             datetime_start=shifted(event.datetime_start, days), datetime_end=shifted(event.datetime_end, days),
@@ -116,15 +116,18 @@ def copy_event(event, days, what, user, name=None, location=None, group=None, re
             _copy_lines(event, copy)
         if what.positions:
             _copy_positions(event, copy, days, what, parts, positions_from or {})
+        if what.files or what.lines and event.kind.priced_by_gear:  # a rental's pull list is what is booked on it
+            copy_pull_list(event, copy)
         if what.files:
             _copy_files(event, copy)
-        settle(copy, user, group)
+        # In a copied group, its crew is what the original event had, so someone taken off one night stays off its copy
+        settle(copy, user, group, take_crew=positions_from is None)
         if what.starts_as == State.CONFIRMED:
             move(copy, State.CONFIRMED, user, note='Copied from %s.' % event, quiet=True)
     return copy
 
 
-def _home(event):
+def home_of(event):
     """Where an event is without its rain plan."""
     main = event.places.filter(role__purpose=LocationRole.Purpose.MAIN).select_related('location').first()
     rain = event.places.filter(role__purpose=LocationRole.Purpose.RAIN, active=True).exists()
@@ -179,8 +182,7 @@ def _copy_positions(event, copy, days, what, parts, positions_from):
 
 
 def _copy_files(event, copy):
-    """Copies of its files, so deleting one event's leaves the other's, and of its pull list."""
-    copy_pull_list(event, copy)
+    """Copies of its files, so deleting one event's leaves the other's."""
     for attachment in event.attachments.all():
         try:
             contents = None

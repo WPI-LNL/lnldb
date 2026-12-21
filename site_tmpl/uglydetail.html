@@ -84,14 +84,14 @@
                 {% if not priced_by_gear %}
                 <li class="nav-item"><a class="nav-link" href="#crew" data-bs-toggle="tab">Crew{% if tab_flags.crew %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.crew }}</span>{% elif positions %} <span class="lnl-count">{{ positions|length }}</span>{% endif %}</a></li>
                 {% permission request.user has 'events.view_event_reports' of event %}
-                    <li class="nav-item"><a class="nav-link" href="#reports" data-bs-toggle="tab">Reports{% if tab_flags.reports %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.reports }}</span>{% elif event.ccreport_set.all %} <span class="lnl-count">{{ event.ccreport_set.all|length }}</span>{% endif %}</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#reports" data-bs-toggle="tab">Reports{% if tab_flags.reports %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.reports }}</span>{% elif reports %} <span class="lnl-count">{{ reports|length }}</span>{% endif %}</a></li>
                 {% endpermission %}
                 {% endif %}
                 {% permission request.user has 'events.view_event_billing' of event %}
                     <li class="nav-item"><a class="nav-link" href="#billing" data-bs-toggle="tab">Billing</a></li>
                 {% endpermission %}
                 {% if not priced_by_gear %}
-                <li class="nav-item"><a class="nav-link" href="#files" data-bs-toggle="tab">Resources{% if event.attachments.all %} <span class="lnl-count">{{ event.attachments.all|length }}</span>{% endif %}</a></li>
+                <li class="nav-item"><a class="nav-link" href="#files" data-bs-toggle="tab">Resources{% with files=event.attachments.all %}{% if files %} <span class="lnl-count">{{ files|length }}</span>{% endif %}{% endwith %}</a></li>
                 {% if sees_survey %}
                     <li class="nav-item"><a class="nav-link" href="#survey" data-bs-toggle="tab">Survey</a></li>
                 {% endif %}

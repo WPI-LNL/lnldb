@@ -14,6 +14,7 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
+from reversion import create_revision
 
 from events import clients, pricing, workflow
 from events.forms import CancelForm, EventApprovalForm, EventDenialForm, EventReviewForm, ReopenForm, StepForm
@@ -143,17 +144,20 @@ def approval(request, id):
         form = EventApprovalForm(request.POST, instance=event)
         step_form = StepForm(request.POST, confirming=event)
         if form.is_valid() and step_form.is_valid():
-            with transaction.atomic():
+            # Asked again with the clients on the form saved: a try, always undone, and kept out of the event's history.
+            with create_revision(manage_manually=True), transaction.atomic():
                 form.save()
-                # Asked again now that the clients on the form are saved.
                 cautions = workflow.warnings_for(event, State.CONFIRMED)
-                ask_why = step_form.needs_reason(cautions)
-                if ask_why:
-                    transaction.set_rollback(True)
-                else:
+                transaction.set_rollback(True)
+            ask_why = step_form.needs_reason(cautions)
+            if not ask_why:
+                with transaction.atomic():
                     set_revision_comment("Approved", form)
+                    # The move first, so one that is refused leaves the event as it was
                     moved = _move(request, event, State.CONFIRMED, note=step_form.cleaned_data['note'],
                                   keep_hidden=step_form.cleaned_data['keep_hidden'], cautions=cautions)
+                    if moved:
+                        form.save()
             if not ask_why:
                 if moved:
                     # Exec are told (events/notices.py). The client isn't.
@@ -175,11 +179,13 @@ def approval(request, id):
 
 
 def _warn_about_client(request, event):
-    """Warn about the client's other events that were billed and never paid, and about a delinquent client."""
-    unpaid_events = BaseEvent.objects.filter(org__in=event.org.all()) \
-        .exclude(billings__date_paid__isnull=False) \
-        .filter(NOT_OFF, billings__date_billed__isnull=False, kind__counts_in_stats=True).exclude(state=State.CLOSED) \
-        .distinct()
+    """Warn about the client's other events whose latest bill isn't paid (a corrected one counts, not the bill it
+    replaced), and about a delinquent client."""
+    from finance.calculators import latest_bills
+    theirs = BaseEvent.objects.filter(NOT_OFF, org__in=event.org.all(), kind__counts_in_stats=True) \
+        .exclude(state=State.CLOSED).values_list('pk', flat=True)
+    unpaid_events = BaseEvent.objects.filter(
+        pk__in=[pk for pk, bill in latest_bills(theirs).items() if bill.date_paid is None])
     # Name only the events this officer may see; the rest are counted, not named (#426).
     named, hidden = [], 0
     for unpaid in unpaid_events:
@@ -190,7 +196,7 @@ def _warn_about_client(request, event):
     if hidden:
         named.append("%d hidden event%s" % (hidden, "" if hidden == 1 else "s"))
     if event.org.exists() and named:
-        messages.warning(request, "Organization has unbilled events: %s" % ", ".join(named))
+        messages.warning(request, "This client has unpaid bills for: %s" % ", ".join(named))
     for org in event.org.filter(delinquent=True):
         messages.warning(request, '%s is marked delinquent: it has long-unpaid bills it should pay before you '
                                   'confirm this event.' % org)
@@ -236,10 +242,12 @@ def review(request, id):
             messages.info(request, "Nothing is owed on it, so it stays canceled.")
             return _detail(event, '#billing')
         with transaction.atomic():
-            form.save()
             set_revision_comment("Cancellation costs reviewed for billing" if cancelled else "Reviewed for billing",
                                  form)
+            # The move first, so one that is refused leaves the event as it was
             moved = _move(request, event, State.REVIEWED, note=form.cleaned_data['note'], cautions=cautions)
+            if moved:
+                form.save()
         if moved:
             if event.group_id and event.kind.billable:
                 messages.info(request, "Reviewed. It is billed with its group, once the whole group is reviewed.")

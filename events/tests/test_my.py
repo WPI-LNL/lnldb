@@ -55,6 +55,12 @@ class MyViewTest(ViewTestCase):
         self.assertContains(response, self.e.event_name)
         # I see the events I submitted
 
+    def test_my_wo_requested(self):
+        """ An officer enters it, and the client is who asked for it. """
+        self.e.contact = self.user
+        self.e.save()
+        self.assertContains(self.client.get(reverse("my:workorders")), self.e.event_name)
+
     def test_my_wo_says_when_the_event_ends(self):
         """ An event still to come counts down; it does not read as over "0 minutes ago". """
         now = timezone.now()
@@ -109,12 +115,12 @@ class MyViewTest(ViewTestCase):
         self.e.datetime_end = timezone.now() - timezone.timedelta(days=30)
         self.e.save()
 
-        self.assertNotContains(self.client.get(reverse("my:hours-new", args=[self.e.pk])), "Cannot Edit Report")
+        self.assertIn("formset", self.client.get(reverse("my:hours-new", args=[self.e.pk])).context)
 
         self.e.datetime_end = timezone.now()
         self.e.save()
 
-        self.assertNotContains(self.client.get(reverse("my:hours-new", args=[self.e.pk])), "Cannot Edit Report")
+        self.assertIn("formset", self.client.get(reverse("my:hours-new", args=[self.e.pk])).context)
 
         # The event's name is shown as it is written
         self.e.event_name = "Arts & <i>Crafts</i>"
@@ -150,12 +156,16 @@ class MyViewTest(ViewTestCase):
         self.e.datetime_end = timezone.now() - timezone.timedelta(days=30)
         self.e.save()
 
-        self.assertNotContains(self.client.get(reverse("my:hours-edit", args=[self.e.pk, self.user.pk])), "Cannot Edit Report")
+        self.assertIn("formset", self.client.get(reverse("my:hours-edit", args=[self.e.pk, self.user.pk])).context)
 
         self.e.datetime_end = timezone.now()
         self.e.save()
 
-        self.assertNotContains(self.client.get(reverse("my:hours-edit", args=[self.e.pk, self.user.pk])), "Cannot Edit Report")
+        self.assertIn("formset", self.client.get(reverse("my:hours-edit", args=[self.e.pk, self.user.pk])).context)
+
+        for hours in ("-5", ""):
+            self.assertOk(self.client.post(reverse("my:hours-edit", args=[self.e.pk, self.user.pk]), {"hours": hours}))
+        self.assertEqual(Hours.objects.get().hours, 2)
 
         # Check valid post
         valid_data = {"hours": 5.00, "save": "Save Changes"}
@@ -177,12 +187,12 @@ class MyViewTest(ViewTestCase):
         self.e.datetime_end = timezone.now() - timezone.timedelta(days=30)
         self.e.save()
 
-        self.assertNotContains(self.client.get(reverse("my:hours-bulk", args=[self.e.pk])), "Cannot Edit Report")
+        self.assertIn("formset", self.client.get(reverse("my:hours-bulk", args=[self.e.pk])).context)
 
         self.e.datetime_end = timezone.now()
         self.e.save()
 
-        self.assertNotContains(self.client.get(reverse("my:hours-bulk", args=[self.e.pk])), "Cannot Edit Report")
+        self.assertIn("formset", self.client.get(reverse("my:hours-bulk", args=[self.e.pk])).context)
 
         # Check valid post
         event_data = {
@@ -463,6 +473,12 @@ class MyClientsTests(ViewTestCase):
 
 class CrowdedListTests(ViewTestCase):
     """ My events puts reports owed first with the one blue button; Open positions folds each note box away. """
+
+    def test_a_chief_of_two_departments_has_the_event_once(self):
+        event = Event2019Factory.create(state=State.HAPPENED)
+        LeadFactory.create_batch(2, event=event, crew_chief=self.user)
+        page = self.client.get(reverse('my:events'))
+        self.assertEqual((len(page.context['owed']), page.context['led_count']), (1, 1))
 
     def test_reports_owed_come_first_and_the_rest_are_quiet(self):
         from events.states import State

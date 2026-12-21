@@ -66,8 +66,8 @@ urlpatterns = [
     re_path(r'^balances/transfer/(?P<pk>\d+)/delete/$', views.transfer_delete,
             name="transfer-delete"),
     re_path(r'^balances/opening/$', views.opening_balances, name="opening-balances"),
-    re_path(r'^balances/close/(?P<fiscal_year>\d{4})/$', views.close_year, name="close-year"),
-    re_path(r'^balances/close/(?P<fiscal_year>\d{4})/reopen/$', views.reopen_year,
+    re_path(r'^balances/close/(?P<fiscal_year>[12]\d{3})/$', views.close_year, name="close-year"),
+    re_path(r'^balances/close/(?P<fiscal_year>[12]\d{3})/reopen/$', views.reopen_year,
             name="reopen-year"),
 
     # Funding requests

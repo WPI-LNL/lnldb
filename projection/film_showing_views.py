@@ -16,6 +16,7 @@ from django.views.decorators.http import require_POST
 
 from events.models import BaseEvent
 from events.visibility import visible_to
+from helpers.util import row_id, row_ids
 from projection import film_showings
 from projection.forms import EventFilmShowingForm, FilmShowingForm, NightForm
 from projection.models import FilmShowing, Night
@@ -31,7 +32,7 @@ def film_showing_list(request, errors=None):
     seen = Q(nights__in=visible_to(request.user, Night.objects.all(), 'event__'))
     found = FilmShowing.objects.annotate(first=Min('nights__event__datetime_start', filter=seen),
                                          last=Max('nights__event__datetime_start', filter=seen), count=Count('nights')) \
-        .order_by(F('last').desc(nulls_first=True), 'title')
+        .order_by(F('last').desc(nulls_first=True), 'title', 'pk')
     counts = {'all': FilmShowing.objects.count(), 'yes': FilmShowing.objects.filter(advertised=True).count()}
     counts['no'] = counts['all'] - counts['yes']
     advertised = request.GET.get('advertised') if request.GET.get('advertised') in ('yes', 'no') else ''
@@ -70,10 +71,7 @@ def _day(text):
 
 def _starting_from(request):
     """The event a new film is started from (``?from=<id>``), if the person may see it."""
-    pk = request.GET.get('from')
-    if not (pk and pk.isdigit()):
-        return None
-    return visible_to(request.user, BaseEvent.objects.filter(pk=pk)).first()
+    return visible_to(request.user, BaseEvent.objects.filter(pk=row_id(request.GET.get('from')))).first()
 
 
 @login_required
@@ -127,18 +125,16 @@ def film_showing_attach(request, pk):
     film's other showings (the same name but for the number), ticked."""
     film_showing = get_object_or_404(FilmShowing, pk=pk)
     if request.method == 'POST':
-        ids = [pk for pk in request.POST.getlist('event') if pk.isdigit()]
+        ids = row_ids(request.POST.getlist('event'))
         # Soonest first, the order any named from the film showing are numbered in
         n = film_showings.attach(film_showing, visible_to(request.user, BaseEvent.objects.filter(pk__in=ids))
                                  .order_by('datetime_start'))
         messages.success(request, "%d night%s attached." % (n, '' if n == 1 else 's'))
         return HttpResponseRedirect(film_showing.get_absolute_url())
     suggested = []
-    pk = request.GET.get('suggest')
-    if pk and pk.isdigit():
-        event = visible_to(request.user, BaseEvent.objects.filter(pk=pk)).first()
-        if event is not None:
-            suggested = film_showings.siblings(request.user, event)
+    event = visible_to(request.user, BaseEvent.objects.filter(pk=row_id(request.GET.get('suggest')))).first()
+    if event is not None:
+        suggested = film_showings.siblings(request.user, event)
     name = request.GET.get('name', '')
     start, end = _day(request.GET.get('from')), _day(request.GET.get('to'))
     found = list(film_showings.candidates(request.user, film_showing, name, start, end))
@@ -219,7 +215,7 @@ def fill_in(request):
         filled = 0
         for events in weeks:
             title = request.POST.get('title-%d' % events[0].pk, '').strip()
-            if not title or film_showings.is_tbd(title):
+            if not title or film_showings.is_tbd(film_showings.read_name(title)['title']):
                 continue
             try:
                 with transaction.atomic():

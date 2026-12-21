@@ -142,6 +142,8 @@ class HourViewSet(viewsets.ReadOnlyModelViewSet):
                 "day", OpenApiTypes.INT, OpenApiParameter.QUERY, False,
                 "The day of the week (0 = Sunday, 1 = Monday, etc.)", list(range(7))
             ),
+            OpenApiParameter("location", OpenApiTypes.STR, OpenApiParameter.QUERY, False,
+                             "Where they are held, or part of its name"),
             OpenApiParameter("start", OpenApiTypes.TIME, OpenApiParameter.QUERY, False, "The start time"),
             OpenApiParameter("end", OpenApiTypes.TIME, OpenApiParameter.QUERY, False, "The end time")
         ],

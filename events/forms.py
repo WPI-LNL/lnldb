@@ -28,7 +28,8 @@ from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from easymde.widgets import EasyMDEEditor
 
-from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, SavedLinesFirst, Section, form_footer
+from data.forms import (DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, SavedLinesFirst, Section,
+                        SplitDateTimeField, form_footer)
 from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent, CalendarNote, Category, CCReport, CrewNote, CrewSignup, Discount, Event,
                            Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
@@ -54,6 +55,14 @@ def get_qs_from_event(event):
 def services_offered(event):
     """The services that can be booked on a 2019 event: its price list's, or every one of today's without one."""
     return event.pricelist.services.all() if event.pricelist else Service.objects.filter(enabled_event2019=True)
+
+
+def keep_place(form, offered=Q(show_in_wo_form=True)):
+    """Offer the places in ``offered`` and the one the row already has, so one that was taken off the forms isn't lost at
+    the next save."""
+    if 'location' in form.fields:
+        form.fields['location'].queryset = Location.objects.filter(
+            offered | Q(pk=form.instance.location_id)).select_related('building')
 
 
 def check_worktag(worktag):
@@ -266,6 +275,17 @@ class IOrgVerificationForm(forms.ModelForm):
     verified_by = AutoCompleteSelectField('Officers')
 
 
+def check_order(form, start, end, hint="Is the end date the next day?"):
+    """Refuse an ``end`` before the ``start``, when either was changed: an old backwards one doesn't stop the rest from
+    being edited. The two may be the same."""
+    if {start, end} & set(form.errors) or not {start, end} & set(form.changed_data):
+        return
+    # A box someone can't change isn't in what was sent
+    starts, ends = (form.cleaned_data.get(name, getattr(form.instance, name)) for name in (start, end))
+    if starts and ends and ends < starts:
+        form.add_error(end if end in form.fields else start, "It ends before it starts. %s" % hint)
+
+
 class Times:
     """The date and time boxes on an event form. With "Time not known yet" ticked, only the dates are read: the event
     fills its whole days until real times are entered and the box is unticked."""
@@ -276,6 +296,11 @@ class Times:
             self.data = self.data.copy()
             self.data['datetime_start_1'], self.data['datetime_end_1'] = '00:00', '23:59'
             self.data['datetime_end_0'] = self.data.get('datetime_end_0') or self.data.get('datetime_start_0')
+
+    def clean(self):
+        cleaned = super().clean()
+        check_order(self, 'datetime_start', 'datetime_end')
+        return cleaned
 
 
 class EventApprovalForm(Times, forms.ModelForm):
@@ -340,10 +365,10 @@ class EventApprovalForm(Times, forms.ModelForm):
 
     org = AutoCompleteSelectMultipleField('Orgs', required=False, label='Clients')
     billing_org = AutoCompleteSelectField('Orgs', required=False, label='Payer')
-    datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Starts")
-    datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Ends")
-    datetime_setup_complete = forms.SplitDateTimeField(required=False, label="Setup complete by",
-                                                       help_text="Only when the client gave a real deadline.")
+    datetime_start = SplitDateTimeField(initial=timezone.now, label="Starts")
+    datetime_end = SplitDateTimeField(initial=timezone.now, label="Ends")
+    datetime_setup_complete = SplitDateTimeField(required=False, label="Setup complete by",
+                                                 help_text="Only when the client gave a real deadline.")
     lnl_contact = AutoCompleteSelectField('Members', label="LNL contact", required=False)
 
 
@@ -472,7 +497,7 @@ class CalendarNoteForm(forms.ModelForm):
         fields = ('title', 'start', 'end', 'audience')
         labels = {'start': "First day", 'end': "Last day", 'audience': "Who sees it"}
         help_texts = {'title': "Such as Spring break or Reading day.",
-                      'audience': "Public puts it on the public calendar and feeds too."}
+                      'audience': "Public shows it on the public calendar too."}
         widgets = {'start': forms.DateInput(attrs={'type': 'date'}), 'end': forms.DateInput(attrs={'type': 'date'})}
 
     def __init__(self, *args, **kwargs):
@@ -524,6 +549,7 @@ class EventGroupForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        keep_place(self)
         if not self.instance.pk:
             del self.fields['move_events']
         self.helper = FormHelper()
@@ -554,6 +580,7 @@ class EventLocationForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        keep_place(self)
         # The main place is the event's own Location box.
         self.fields['role'].queryset = LocationRole.objects.exclude(purpose=LocationRole.Purpose.MAIN)
 
@@ -680,6 +707,7 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
 
     def __init__(self, request_user, *args, **kwargs):
         super().__init__(request_user, *args, **kwargs)
+        keep_place(self)
         if not request_user.has_perm('events.edit_event_text'):
             for name in ('description', 'lighting_reqs', 'sound_reqs', 'proj_reqs', 'otherservice_reqs'):
                 limit_length(self.fields[name], getattr(self.instance, name))
@@ -831,11 +859,11 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
     lnl_contact = AutoCompleteSelectField('Members', required=False)
     org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Clients")
     billing_org = AutoCompleteSelectField('Orgs', required=False, label="Payer")
-    datetime_setup_complete = forms.SplitDateTimeField(
+    datetime_setup_complete = SplitDateTimeField(
         required=False, label="Setup complete by",
         help_text="Only when the client gave a real deadline. Plan LNL's own setup as an occurrence.")
-    datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Starts")
-    datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Ends")
+    datetime_start = SplitDateTimeField(initial=timezone.now, label="Starts")
+    datetime_end = SplitDateTimeField(initial=timezone.now, label="Ends")
     otherservices = ModelMultipleChoiceField(queryset=Service.objects.filter(enabled_event2012=True), required=False)
 
 
@@ -864,6 +892,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
 
     def __init__(self, request_user, *args, **kwargs):
         super().__init__(request_user, *args, **kwargs)
+        keep_place(self)
         if not request_user.has_perm('events.edit_event_text'):
             limit_length(self.fields['description'], self.instance.description)
         for name in ('datetime_start', 'datetime_end'):
@@ -1045,12 +1074,12 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
     billing_org = AutoCompleteSelectField(
         'Orgs', required=False, label="Payer", show_help_text=False,
         help_text="If not the client. Left empty on a new event, it's the payer its program or kind names, if any.")
-    datetime_setup_complete = forms.SplitDateTimeField(
+    datetime_setup_complete = SplitDateTimeField(
         required=False, label="Setup complete by",
         help_text="Only when the client gave a real deadline. Plan LNL's own setup as an occurrence.")
     # No starting value: a new event's times are chosen, never "now" because nobody changed them.
-    datetime_start = forms.SplitDateTimeField(label="Starts")
-    datetime_end = forms.SplitDateTimeField(label="Ends")
+    datetime_start = SplitDateTimeField(label="Starts")
+    datetime_end = SplitDateTimeField(label="Ends")
     cancelled_reason = forms.CharField(label="Reason for cancellation", required=False)
     # A 25Live reservation code: the year, a hyphen and six capital letters, for example 2022-ABNXQQ.
     reference_code = forms.CharField(
@@ -1302,6 +1331,8 @@ class WorkdayForm(forms.ModelForm):
 class MKHoursForm(forms.ModelForm):
     """One person's hours on an event, under a service or a category it has (``crew.categories_on``). A person can have
     only one row per category and service; the form refuses a second."""
+    going = ()  # the rows the same save removes (HoursFormSet)
+
     def __init__(self, event, *args, typed_by=None, **kwargs):
         from events.crew import categories_on
         self.event, self.typed_by = event, typed_by
@@ -1337,8 +1368,11 @@ class MKHoursForm(forms.ModelForm):
         if service is not None:
             same |= Q(service=service)  # the database allows one row per service, whatever its category says
         # An empty row is what an old check-in left behind. It holds nothing, so it gives way.
-        if self.event.hours.filter(same, user=user, hours__isnull=False).exclude(pk=self.instance.pk).exists():
+        if self.event.hours.filter(same, user=user, hours__isnull=False).exclude(pk__in=[self.instance.pk, *self.going]).exists():
             raise ValidationError("User already has hours for this category/service. Edit those instead")
+
+    def validate_unique(self):
+        """``clean`` asks this, and Django's own check doesn't know which rows give way."""
 
     def save(self, commit=True):
         obj = super().save(commit=False)
@@ -1348,7 +1382,8 @@ class MKHoursForm(forms.ModelForm):
         if self.has_changed():
             obj.typed_by = self.typed_by
         if commit:
-            self.event.hours.filter(user=obj.user, hours__isnull=True).exclude(pk=obj.pk).delete()
+            # The removed rows go first: a row above one of them can take its service
+            self.event.hours.filter(Q(user=obj.user, hours__isnull=True) | Q(pk__in=self.going)).exclude(pk=obj.pk).delete()
             obj.save()
         return obj
 
@@ -1365,6 +1400,14 @@ class MKHoursForm(forms.ModelForm):
 class HoursFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
     """Hours rows for one event. Refuses two rows for the same person and category sent together. Django refuses two for
     the same service itself, from the database's unique rule, which a row with no service is not covered by."""
+
+    def full_clean(self):
+        # Before the rows are checked, so one being removed doesn't refuse the one that takes its place
+        if self.is_bound:
+            going = [form.instance.pk for form in self.initial_forms if form['DELETE'].data]
+            for form in self.forms:
+                form.going = going
+        super().full_clean()
 
     def clean(self):
         super().clean()
@@ -1400,6 +1443,8 @@ class EditHoursForm(forms.ModelForm):
         model = Hours
         fields = ('hours',)
 
+    hours = forms.DecimalField(min_value=0, max_digits=7, decimal_places=2)
+
 
 #: One function for every row, so the table reads the parts once (``lnldb_tags.share_choices``).
 _part_name = attrgetter('name')
@@ -1416,8 +1461,8 @@ class PositionForm(forms.ModelForm):
                            help_text="Their job, such as LD or A1.")
     lead = forms.BooleanField(required=False, label="Lead",
                               help_text="In charge of the department. Crew chiefs only, and only a label.")
-    call_time = forms.SplitDateTimeField(required=False, label="Call time",
-                                         help_text="Optional. Leave it empty when nobody gave them a time.")
+    call_time = SplitDateTimeField(required=False, label="Call time",
+                                   help_text="Optional. Leave it empty when nobody gave them a time.")
 
     class Meta:
         model = Position
@@ -1477,7 +1522,9 @@ class PositionForm(forms.ModelForm):
         if cleaned.get('lead') and tier != Position.CHIEF:
             self.add_error('lead', "Only a crew chief can be the lead of a department.")
         person = cleaned.get('person')
-        if tier == Position.CHIEF and person is not None and not may_be_chief(person):
+        # A chief who has left the club since stays on the events they did
+        if tier == Position.CHIEF and person is not None and {'person', 'tier'} & set(self.changed_data) \
+                and not may_be_chief(person):
             self.add_error('person', NOT_A_CHIEF % person)
         return cleaned
 
@@ -1526,8 +1573,8 @@ class ChooseForm(forms.Form):
 
 class SignupForm(forms.ModelForm):
     """ "I'm coming": which parts of the event, whether they're there the whole time or late or leaving early (with the
-    time, picked as a time of day and put on the event's day by ``crew.on_the_day``), and a note for the crew chiefs.
-    The time boxes for a choice that doesn't need them are hidden by static/js/signup-times.js and ignored here."""
+    time, picked as a time of day and put on the day of those parts by ``crew.on_the_day``), and a note for the crew
+    chiefs. The time boxes for a choice that doesn't need them are hidden by static/js/signup-times.js and ignored here."""
     WHOLE, LATE, EARLY, BOTH = 'whole', 'late', 'early', 'both'
     PLANS = ((WHOLE, "The whole time"), (LATE, "I'll be late"), (EARLY, "I have to leave early"),
              (BOTH, "Late, and leaving early"))
@@ -1577,8 +1624,9 @@ class SignupForm(forms.ModelForm):
             self.add_error('arrive_time', "When will you get there?")
         if early and not cleaned.get('leave_time'):
             self.add_error('leave_time', "When do you have to leave?")
-        arrives = on_the_day(event, cleaned['arrive_time']) if late and cleaned.get('arrive_time') else None
-        leaves = on_the_day(event, cleaned['leave_time']) if early and cleaned.get('leave_time') else None
+        parts = cleaned.get('occurrences') or ()
+        arrives = on_the_day(event, cleaned['arrive_time'], parts) if late and cleaned.get('arrive_time') else None
+        leaves = on_the_day(event, cleaned['leave_time'], parts) if early and cleaned.get('leave_time') else None
         if arrives and leaves and leaves <= arrives:
             self.add_error('leave_time', "That's before you get there.")
         self.instance.arrives, self.instance.leaves = arrives, leaves
@@ -1589,7 +1637,7 @@ class SignupForm(forms.ModelForm):
         from events.crew import outside_the_event
         signup = self.instance
         return [moment for moment in (signup.arrives, signup.leaves)
-                if moment and outside_the_event(signup.event, moment)]
+                if moment and outside_the_event(signup.event, moment, signup.occurrences.all())]
 
 
 #: In an empty notes box. The notes are drawn with the "notes" markdown style, where a pasted link can be clicked.
@@ -1616,7 +1664,9 @@ class ServicesForm(forms.Form):
         services = services_offered(event)
         booked_extras = {}
         for booked in event.extrainstance_set.select_related('extra'):
-            booked_extras.setdefault(booked.extra_id, booked)
+            first = booked_extras.setdefault(booked.extra_id, booked)
+            if first is not booked:
+                first.quant += booked.quant  # an old event can hold one extra on two rows; the box says what is charged
         self.booked_extras = booked_extras
         offered = (pricelist.extras.all() if pricelist else Extra.objects.all()).filter(disappear=False)
         self.extras = list(Extra.objects.filter(Q(pk__in=offered) | Q(pk__in=booked_extras))
@@ -1767,7 +1817,8 @@ class ServicesForm(forms.Form):
     def _read_line(self, line):
         """Put a booked service's notes and place on it, not saved yet, and say whether either changed."""
         prefix, edited = 'line_%d_' % line.pk, False
-        if self.text and prefix + 'detail' in self.changed_data:
+        # A line booked since the page was opened has no boxes on it, which isn't the same as emptied ones
+        if self.text and prefix + 'detail' in self.data and prefix + 'detail' in self.changed_data:
             line.detail = self.cleaned_data[prefix + 'detail']
             edited = True
         order = self.cleaned_data.get(prefix + 'order')
@@ -1778,11 +1829,16 @@ class ServicesForm(forms.Form):
 
     def _change_service(self, line):
         """Swap a booked service for another in its category, if one was chosen, and save it. The old service's questions
-        don't fit the new one, so what was said moves into the notes."""
+        don't fit the new one, so what was said, as it is on the page now, moves into the notes."""
         new_service = self.cleaned_data.get('line_%d_service' % line.pk)
         if not self.charges or new_service is None or new_service.pk == line.service_id:
             return False
-        kept = ['%s %s' % (answer.prompt, answer.text) for answer in line.answers.select_related('prompt')]
+        said, kept = {answer.prompt_id: answer.text for answer in line.answers.all()}, []
+        for prompt in line.service.prompts.all():
+            name = 'line_%d_answer_%d' % (line.pk, prompt.pk)
+            text = self.cleaned_data.get(name) if name in self.data else said.get(prompt.pk)
+            if text:
+                kept.append('%s %s' % (prompt, text))
         line.detail = '\n\n'.join(part for part in [line.detail, '\n'.join(kept)] if part)
         line.answers.all().delete()
         line.service = new_service
@@ -1793,7 +1849,8 @@ class ServicesForm(forms.Form):
         """Save the answers that changed to a booked service's questions, and say whether any did. An emptied one goes."""
         if not self.text:
             return False
-        changed = [name for name in self.changed_data if name.startswith('line_%d_answer_' % line.pk)]
+        changed = [name for name in self.changed_data
+                   if name.startswith('line_%d_answer_' % line.pk) and name in self.data]
         for name in changed:
             prompt_id = int(name.rsplit('_', 1)[1])
             if self.cleaned_data[name]:
@@ -1804,7 +1861,7 @@ class ServicesForm(forms.Form):
         return bool(changed)
 
     def _save_extra(self, extra_id, value):
-        """Book, change or take away one extra. A new one goes where the page lists it."""
+        """Book, change or take away one extra. A new one goes where the page lists it, and one on two lines becomes one."""
         quant = (1 if value else 0) if isinstance(value, bool) else (value or 0)
         booked = self.booked_extras.get(extra_id)
         if not quant:
@@ -1813,9 +1870,10 @@ class ServicesForm(forms.Form):
             listed = [extra.pk for extra in self.extras]
             ExtraInstance.objects.create(event=self.event, extra_id=extra_id, quant=quant,
                                          order=listed.index(extra_id) + 1 if extra_id in listed else 0)
-        elif booked.quant != quant:
+        else:
             booked.quant = quant
             booked.save()
+            self.event.extrainstance_set.filter(extra_id=extra_id).exclude(pk=booked.pk).delete()
 
 
 class CopyForm(forms.Form):
@@ -1839,7 +1897,7 @@ class CopyForm(forms.Form):
                                help_text="Services, extras, sub-rentals and charges, at today's price list.")
     positions = forms.ChoiceField(label="Crew", initial='open', choices=(
         ('', "Don't copy them"), ('open', 'As wanted rows'), ('people', 'With the people in them')), required=False)
-    files = forms.BooleanField(required=False, label="Files, patch and pull list")
+    files = forms.BooleanField(required=False, label="Files and pull list")
     notes = forms.BooleanField(required=False, initial=True, label="Internal notes")
     repeat = forms.TypedChoiceField(coerce=int, empty_value=0, required=False, choices=(
         (0, "Just once"), (7, "Every week"), (14, "Every two weeks")), label="Repeat")
@@ -1877,9 +1935,10 @@ class CopyForm(forms.Form):
             for name in ('location', 'rescheduled', 'repeat', 'count'):
                 del self.fields[name]
         else:
-            self.fields['location'].queryset = (
-                self.fields['location'].queryset | Location.objects.filter(pk=event.location_id)).distinct()
-            self.fields['location'].initial = event.location_id
+            home = copying.home_of(event).pk  # not the rain place it may be in now
+            self.fields['location'].queryset = Location.objects.filter(
+                Q(show_in_wo_form=True) | Q(pk__in=[home, event.location_id])).select_related('building')
+            self.fields['location'].initial = home
             if event.state != State.CANCELLED:
                 del self.fields['rescheduled']
         if not user.has_perm('events.assign_positions'):
@@ -1971,7 +2030,8 @@ class PullItemForm(forms.ModelForm):
     ``priced`` is for an event whose kind is priced item by item: the line has a price too, which only someone who can
     change what the client pays (``adjust_event_charges``) may set, so for anyone else it is shown but can't be changed
     (``may_price``), and a Back box beside Pulled. They can't change how many there are of a line that has a price, or
-    remove it, either. On any other event the line has neither.
+    remove it, either. On any other event the line has neither. A saved line's Pulled and Back are ticked on the event's
+    page, never here, so saving the table can't undo what was ticked since it was opened.
     """
 
     def __init__(self, *args, priced=False, may_price=False, **kwargs):
@@ -1987,6 +2047,9 @@ class PullItemForm(forms.ModelForm):
                 for name in ('unit_price', 'per', 'periods'):
                     self.fields[name].disabled = True
                 self.fields['quantity'].disabled = self.price_is_fixed
+        for name in ('pulled', 'returned'):
+            if self.instance.pk and name in self.fields:
+                self.fields[name].disabled = True
         self.fields['source'].queryset = Location.objects.filter(
             Q(holds_equipment=True) | Q(pk=self.instance.source_id)).order_by('name')
         self.fields['source'].empty_label = "Not said"
@@ -2072,11 +2135,19 @@ class EventOccurrenceForm(forms.ModelForm):
         model = EventOccurrence
         fields = ('name', 'start', 'end', 'location', 'display_on_cal')
 
-    start = forms.SplitDateTimeField()
-    end = forms.SplitDateTimeField()
+    start = SplitDateTimeField()
+    end = SplitDateTimeField()
     location = GroupedModelChoiceField(
-        queryset=Location.objects.filter(Q(show_in_wo_form=True) | Q(setup_only=True)).select_related('building'),
-        required=False, group_by_field="building", group_label=lambda group: group.name)
+        queryset=Location.objects.all(), required=False, group_by_field="building", group_label=lambda group: group.name)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        keep_place(self, Q(show_in_wo_form=True) | Q(setup_only=True))
+
+    def clean(self):
+        cleaned = super().clean()
+        check_order(self, 'start', 'end')
+        return cleaned
 
 
 class SurveyForm(forms.Form):
@@ -2129,7 +2200,12 @@ class OfficeHoursForm(forms.ModelForm):
             )
         )
         super().__init__(*args, **kwargs)
-        self.fields['location'].queryset = Location.objects.filter(setup_only=True)
+        keep_place(self, Q(setup_only=True))
+
+    def clean(self):
+        cleaned = super().clean()
+        check_order(self, 'hour_start', 'hour_end', "If it ends at midnight, put 11:59 PM.")
+        return cleaned
 
     class Meta:
         model = OfficeHour
@@ -2155,8 +2231,8 @@ class CrewCheckinForm(forms.Form):
 
 class CrewCheckoutForm(forms.Form):
     """Check-out, step one: when you came and when you left. A check-out in the future is refused."""
-    checkin = forms.SplitDateTimeField(required=True, label="Came")
-    checkout = forms.SplitDateTimeField(required=True, label="Left")
+    checkin = SplitDateTimeField(required=True, label="Came")
+    checkout = SplitDateTimeField(required=True, label="Left")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

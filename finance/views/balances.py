@@ -11,6 +11,7 @@ import reversion
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -112,7 +113,7 @@ def checkpoint_new(request):
     """ Write down what Workday says an account holds. """
     initial = {}
     account = request.GET.get('account')
-    if account and account.isdigit():
+    if account and account.isdecimal():
         initial['account'] = account
     as_of = request.GET.get('as_of')
     if as_of:
@@ -235,8 +236,6 @@ def opening_balances(request):
         if own is None:
             skipped.append(account)
             continue
-        funds = [fund for fund in FundSource.objects.active().filter(account=account)
-                 .order_by('sort_order', 'name') if fund.pk != own.pk]
         existing = {}
         for transfer in books.transfers:
             if transfer.kind != FundTransfer.OPENING or transfer.account_id != account.pk:
@@ -247,6 +246,10 @@ def opening_balances(request):
             if transfer.from_fund_id != own.pk:
                 existing[transfer.from_fund_id] = (existing.get(transfer.from_fund_id, ZERO)
                                                    - amount)
+        # A fund with an opening stays on the page once retired or moved to
+        # another account: saving writes back only the funds shown.
+        funds = list(FundSource.objects.filter(Q(is_active=True, account=account) | Q(pk__in=existing))
+                     .exclude(pk=own.pk).order_by('sort_order', 'name'))
         cash = next((c.balance for c in books.checkpoints.get(account.code, [])
                      if c.as_of == night_before), None)
         accounts.append((account, own, funds, cash, existing))
@@ -261,6 +264,9 @@ def opening_balances(request):
                         account=account, as_of=night_before,
                         defaults={'balance': cash, 'entered_by': request.user,
                                   'note': 'Opening balance'})
+                else:
+                    # Cleared: the box shows the balance on file for that night.
+                    BalanceCheckpoint.objects.filter(account=account, as_of=night_before).delete()
                 FundTransfer.objects.filter(account=account,
                                             kind=FundTransfer.OPENING).delete()
                 for fund, amount in amounts.items():
@@ -305,11 +311,13 @@ def _year_checklist(year):
     first, last = fiscal_year_bounds(year.fiscal_year)
     lines = WorkdayTransaction.objects.filter(accounting_date__range=(first, last))
     unreconciled = lines.unreconciled().count()
-    pending_encumbrances = ParsedTransaction.objects.filter(
-        parent_transaction__isnull=True, status=TransactionStatus.PENDING,
-        effective_date__range=(first, last)).count()
+    # One left from an earlier year counts too: it is in this year's figures.
+    still_open = ParsedTransaction.objects.filter(
+        parent_transaction__isnull=True, status=TransactionStatus.PENDING, effective_date__lte=last)
+    pending_encumbrances = still_open.count()
+    older = still_open.filter(effective_date__lt=first).exists()
     queue = '%s?fy=%s' % (reverse('finance:queue'), year.fiscal_year)
-    ledger = '%s?fy=%s' % (reverse('finance:ledger'), year.fiscal_year)
+    ledger = '%s?fy=%s&kind=encumbrance' % (reverse('finance:ledger'), 'all' if older else year.fiscal_year)
 
     out = [
         (unreconciled == 0,
@@ -320,7 +328,7 @@ def _year_checklist(year):
          None if not unreconciled else queue),
         (pending_encumbrances == 0,
          "No encumbrances left open" if not pending_encumbrances else
-         "%s encumbrance%s from this year still open. They carry into next year as "
+         "%s encumbrance%s still open. They carry into next year as "
          "encumbrances." % (pending_encumbrances, '' if pending_encumbrances == 1 else 's'),
          None if not pending_encumbrances else ledger),
     ]

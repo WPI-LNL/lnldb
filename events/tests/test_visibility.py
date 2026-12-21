@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events.models import (BaseEvent, CalendarNote, CrewAttendanceRecord, CrewSignup, Event2019, EventGroup, EventKind, EventSubtype,
-                           Hours)
+                           Hours, LocationRole)
 from events.states import State
 from events.lists import needs_chief
 from events.visibility import Visibility, can_view, public, visible_to
@@ -226,6 +226,15 @@ class KindBoxTests(TestCase):
             default.purpose = purpose
             with self.assertRaisesMessage(ValidationError, 'it moves there from this one'):
                 default.full_clean()
+
+    def test_a_place_purpose_cannot_be_left_with_no_role(self):
+        """ Calling a rain plan was an error page with no main role. """
+        main = LocationRole.objects.get(purpose='main')
+        main.purpose = ''
+        with self.assertRaisesMessage(ValidationError, 'Give it to another role first'):
+            main.full_clean()
+        LocationRole.objects.create(name='Stage', purpose='main')
+        main.full_clean()
 
     def test_a_kind_with_no_crew_never_needs_a_chief(self):
         for name, wanted in (('Event', True), ('Rental', False)):

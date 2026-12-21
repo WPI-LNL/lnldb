@@ -25,14 +25,29 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+    const failed = document.createElement('div');
+    failed.className = 'invalid-feedback';
+    failed.setAttribute('role', 'alert');
+    pricelistSelect.insertAdjacentElement('afterend', failed);
+
+    function say(words) {
+        failed.textContent = words;
+        failed.classList.toggle('d-block', Boolean(words));
+    }
     function changePricelist(newPricelistId) {
+        const chosen = () => pricelistSelect.value === String(newPricelistId);  // not one chosen since
         fetch(`${loadPricelistUrl}?pricelist=${newPricelistId}`)
-            .then(response => response.json())
+            .then(response => {
+                if (!response.ok) throw new Error(response.status);
+                return response.json();
+            })
             .then(data => {
+                if (!chosen()) return;
+                say('');
                 refreshCheckboxes(data.fees, feesContainer);
                 refreshCheckboxes(data.discounts, discountsContainer);
             })
-            .catch(error => console.error('Error loading new pricelist:', error));
+            .catch(() => { if (chosen()) say("Couldn't load this price list's fees and discounts. Choose another, then this one again."); });
     }
 
     pricelistSelect.addEventListener('change', function () {

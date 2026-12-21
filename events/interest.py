@@ -9,13 +9,16 @@ import datetime
 from dataclasses import dataclass
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from events import crew
+from events.checkin import last_end
 from events.crew import NOT_A_CHIEF, may_be_chief
 from events.models import BaseEvent, Category, Position
 from events.states import AGREED, OFF, State
 from events.visibility import visible_to
+from helpers.util import row_id
 
 
 @dataclass
@@ -43,17 +46,19 @@ def describe(position):
 def missing_chiefs(event, projection=None):
     """The departments an event needs a crew chief for and has no row for, chief or wanted: each booked one no chief
     covers, or, with no chief and nothing booked, its first category (projection, for a film). ``[None]`` when it needs
-    a chief and there is no department to say. A list prefetches ``crew.CHIEFS_AND_SERVICES`` and hands over the
-    ``projection`` categories, so each event doesn't ask for them."""
+    a chief and there is no department to say, and nothing while a chief is wanted with no department said. A list
+    prefetches ``crew.CHIEFS_AND_SERVICES`` and hands over the ``projection`` categories, so each event doesn't ask for
+    them."""
     chiefs = [position for position in event.positions.all() if position.is_chief]
-    if any(chief.person_id is None for chief in chiefs):
-        return []  # a chief is already wanted; ask for that
-    if chiefs:
-        return crew.uncovered(event)
+    wanted = [{area.category_id for area in chief.areas.all()} for chief in chiefs if chief.person_id is None]
+    if not all(wanted):
+        return []  # a chief is wanted for whatever there is; ask for that
+    if chiefs or crew.booked(event):
+        return [category for category in crew.uncovered(event) if category.pk not in set().union(*wanted)]
     if projection is None:
         projection = Category.objects.filter(is_projection=True)
     # As crew.categories_on, once it is known that nothing is booked
-    found = crew.booked(event) or {*event.categories, *(projection if event.is_film else ()), *(
+    found = {*event.categories, *(projection if event.is_film else ()), *(
         area.category for position in event.positions.all() for area in position.areas.all())}
     return [min(found, key=lambda category: (category.order, category.name), default=None)]
 
@@ -61,8 +66,9 @@ def missing_chiefs(event, projection=None):
 def openings(user):
     """What is wanted on the confirmed events this person can see, soonest first, as dictionaries of the ``event`` and
     its ``openings``."""
+    now = timezone.now()
     events = list(visible_to(user, BaseEvent.objects.filter(
-        state=State.CONFIRMED, kind__needs_crew=True, datetime_end__gte=timezone.now()))
+        Q(datetime_end__gte=now) | Q(occurrences__end__gte=now), state=State.CONFIRMED, kind__needs_crew=True)).distinct()
         .select_related('location', 'kind').prefetch_related('occurrences', 'positions__occurrences',
                                                              'positions__interests', *crew.CHIEFS_AND_SERVICES)
         .order_by('datetime_start'))
@@ -83,13 +89,13 @@ def openings(user):
 def is_open(position):
     """Whether someone can still ask for a wanted row."""
     return position.person_id is None and position.event_id is not None and position.event.state == State.CONFIRMED \
-        and position.event.datetime_end >= timezone.now()
+        and last_end(position.event) >= timezone.now()
 
 
 def wants_chief(event, department=None):
     """Whether someone can ask to be crew chief of an event that is missing one, for ``department``: what ``openings``
     offers."""
-    return event.state == State.CONFIRMED and event.kind.needs_crew and event.datetime_end >= timezone.now() \
+    return event.state == State.CONFIRMED and event.kind.needs_crew and last_end(event) >= timezone.now() \
         and department in missing_chiefs(event)
 
 
@@ -111,7 +117,7 @@ def missing_chief(event, department=None):
 
 def department_from(value):
     """The department a form names by its key, or None."""
-    return Category.objects.filter(pk=value).first() if str(value or '').isdigit() else None
+    return Category.objects.filter(pk=row_id(value)).first()
 
 
 def assign(position, person):
@@ -166,5 +172,6 @@ def candidates(position, user):
                 'training__training_type') if record.is_valid()}),
             'week': list(visible_to(user, others, 'event__').select_related('event').order_by('event__datetime_start')),
             'coming': visible_to(user, person.crew_signups.filter(event__datetime_start__range=week).exclude(
-                event__positions__person=person), 'event__').select_related('event')})
+                event__positions__person=person).exclude(event=position.event_id).exclude(event__state__in=OFF),
+                'event__').select_related('event')})
     return found

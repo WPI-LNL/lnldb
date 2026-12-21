@@ -44,7 +44,7 @@ from finance.purchase_orders import (POLineIndex, apply_review, build_review, en
                                      give_back_to_encumbrance, obligations_check, open_po_lines,
                                      po_line_description, read_purchase_orders, workday_status)
 from finance.suggestions import (SUGGESTED_FIELDS, active_suggestion_rules, encumbrance_match_options,
-                                 open_encumbrances, suggest_all, suggest_refund_targets)
+                                 open_encumbrances, suggest_all, suggest_description, suggest_refund_targets)
 from finance.views.shared import name_a_few, say_form_errors, say_refused
 
 #: Where a staged upload's details live between the two halves of an import.
@@ -661,10 +661,10 @@ def _mark_paid_on_filing(request, entry):
     """
     if not request.user.has_perm('events.bill_event'):
         return ''
-    if entry.linked_multibill_id or request.POST.get('mark_multibill_paid', '').isdigit():
+    if entry.linked_multibill_id or request.POST.get('mark_multibill_paid', '').isdecimal():
         return _mark_multibill_paid_on_filing(request, entry)
     ticked = request.POST.get('mark_bill_paid', '')
-    if ticked.isdigit():
+    if ticked.isdecimal():
         bill = Billing.objects.select_related('event').filter(pk=ticked).first()
         if bill is None or bill.date_paid or bill.event.closed:
             return ''
@@ -699,7 +699,7 @@ def _mark_multibill_paid_on_filing(request, entry):
     now covers it and no box was offered.
     """
     ticked = request.POST.get('mark_multibill_paid', '')
-    if ticked.isdigit():
+    if ticked.isdecimal():
         bill = MultiBilling.objects.filter(pk=ticked).prefetch_related('events').first()
         if bill is None or bill.date_paid or bill_closed(bill):
             return ''
@@ -1113,7 +1113,7 @@ def _chosen_encumbrance(raw):
     """
     raw = (raw or '').strip()
     kind, dash, number = raw.rpartition('-')
-    if not number.isdigit() or (dash and kind not in ('all', 'po')):
+    if not number.isdecimal() or (dash and kind not in ('all', 'po')):
         return None, []
     lines = (ParsedTransaction.objects
              .filter(parent_transaction__isnull=True, status=TransactionStatus.PENDING)
@@ -1379,7 +1379,7 @@ def _bulk_entry(txn, answers, user):
         parent_transaction=txn,
         amount=txn.unallocated_amount or txn.net_amount,
         effective_date=txn.accounting_date,
-        description=(txn.journal_line_memo or txn.description)[:255],
+        description=(suggest_description(txn) or txn.description)[:255],
         fund_source=answers['fund_source'],
         lnl_spend_category=answers.get('lnl_spend_category'),
         project_tag=answers.get('project_tag'),
@@ -1551,7 +1551,7 @@ def bulk_match_purchase_orders(request):
     the order the money left. Each uses the same draw, stretch and warnings as
     a single *Match & settle*, and each can be undone on its own.
     """
-    ids = [int(pk) for pk in (request.POST.get('selected') or '').split(',') if pk.strip().isdigit()]
+    ids = [int(pk) for pk in (request.POST.get('selected') or '').split(',') if pk.strip().isdecimal()]
     if not ids:
         messages.warning(request, "Nothing was listed to match.")
         return _back_to_queue(request)
@@ -1567,6 +1567,8 @@ def bulk_match_purchase_orders(request):
         reversion.set_user(request.user)
         reversion.set_comment("Matched to their purchase orders from the ingestion queue")
         for txn, match in ready:
+            # Read again without the queue's sums, which are from before the draw.
+            txn = WorkdayTransaction.objects.get(pk=txn.pk)
             # Fresh, because an earlier bill on the same PO line drew on them.
             open_lines = open_po_lines([match.po_line]).get(match.po_line.pk, [])
             if not open_lines:

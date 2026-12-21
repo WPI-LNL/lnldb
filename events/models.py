@@ -114,7 +114,7 @@ class EventKind(models.Model):
 
     billable = models.BooleanField(default=True, help_text="Can have charges, quotes and invoices.")
     needs_crew = models.BooleanField(default=True, help_text="Listed where crew chiefs are found and assigned.")
-    client_facing = models.BooleanField(default=True, help_text="The client gets emails about it, and the survey.")
+    client_facing = models.BooleanField(default=True, help_text="The client gets the survey after it.")
     checkin_allowed = models.BooleanField(default=True, help_text="Crew can check in to it.")
     counts_for_activity = models.BooleanField(default=True, help_text="Its hours count toward member activation.")
     times_required = models.BooleanField(default=True, help_text="Confirming one without its times warns.")
@@ -614,25 +614,18 @@ class BaseEvent(PolymorphicModel):
         its bill is (To Be Billed, Awaiting Payment, Paid or No Bill Needed). A page that shows it for many events loads
         their bills first (``with_bills``), or each reviewed one asks for its own."""
         if self.state == State.REVIEWED and self.kind.billable:
-            return "Paid" if self.paid else "Awaiting Payment" if self.unpaid else \
-                "No Bill Needed" if hasattr(self, 'no_bill_needed') else "To Be Billed"
+            from finance.calculators import latest_bill  # finance imports this module
+            bill = latest_bill(self)
+            if bill is not None:
+                return "Paid" if bill.date_paid else "Awaiting Payment"
+            return "No Bill Needed" if hasattr(self, 'no_bill_needed') else "To Be Billed"
         return self.get_state_display()
-
-    def _bills(self):
-        """Its bills and multi-bills, from those loaded with it (``with_bills``) or else asked for. An event has a few at
-        most, so reading them all costs no more than asking about them."""
-        return list(self.billings.all()) + list(self.multibillings.all())
-
-    @property
-    def unpaid(self):
-        """True if a bill or multi-bill covering this event was sent and isn't paid."""
-        return any(bill.date_paid is None and bill.date_billed is not None for bill in self._bills())
 
     @property
     def paid(self):
         """True if any bill or multi-bill covering this event is marked paid. Finance measures payment against the
         latest bill (``latest_bill`` there); this older check only asks whether any is paid."""
-        return any(bill.date_paid is not None for bill in self._bills())
+        return any(bill.date_paid is not None for bill in (*self.billings.all(), *self.multibillings.all()))
 
     @property
     def over(self):
@@ -662,7 +655,7 @@ class BaseEvent(PolymorphicModel):
     @property
     def last_bill(self):
         """The newest bill of the event's own (multi-bills not included)."""
-        return max(self.billings.all(), key=lambda bill: (bill.date_billed, -bill.pk), default=None)
+        return max(self.billings.all(), key=lambda bill: (bill.date_billed, bill.pk), default=None)
 
     @property
     def term(self):
@@ -1047,6 +1040,8 @@ class Event2019(BaseEvent):
     billing reads ``cost_total`` and its parts, so a change to any of these changes bills.
     """
 
+    is_event2019 = True  # for a template, which can't ask the class
+
     # Where the client pays from in Workday. Billing confirms these with the client for every event.
     workday_fund = models.IntegerField(null=True, blank=True, choices=WORKDAY_FUNDS)
     worktag = models.CharField(max_length=10, null=True, blank=True)
@@ -1362,6 +1357,13 @@ class LocationRole(models.Model):
     def __str__(self):
         return self.name
 
+    def clean(self):
+        """Calling the rain plan needs a role for each purpose. Several may have the same one."""
+        had = LocationRole.objects.filter(pk=self.pk).values_list('purpose', flat=True).first()
+        if had and had != self.purpose and not LocationRole.objects.filter(purpose=had).exclude(pk=self.pk).exists():
+            raise ValidationError({'purpose': 'One role has to have "%s". Give it to another role first.'
+                                              % self.Purpose(had).label})
+
 
 @reversion.register()
 class EventLocation(models.Model):
@@ -1534,8 +1536,8 @@ class Category(models.Model):
         default=False, help_text="Someone needs hours on at least one event in this category, in the term, to be "
                                  "suggested for activation.")
     is_projection = models.BooleanField(
-        default=False, help_text="Services here are film projection: their events carry the purple mark, and the Head "
-                                 "Projectionist hears about changes to them.")
+        default=False, help_text="Its services are offered as film formats. An event has the purple mark, and the Head "
+                                 "Projectionist hears about it, because its kind is a film, not because of these.")
 
     class Meta:
         ordering = ['order', 'name']
@@ -2062,7 +2064,7 @@ class Position(models.Model):
     group = models.ForeignKey(EventGroup, on_delete=models.CASCADE, null=True, blank=True, related_name='positions')
     tier = models.CharField(max_length=8, choices=TIERS, default=ASSIGNED)
     role = models.CharField(max_length=64, blank=True,
-                            help_text="Their job, if any, such as LD or A1. Free text; the suggestions are edited in the admin.")
+                            help_text="Their job, if any, such as LD or A1.")
     person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
                                related_name='positions', help_text="Leave empty while somebody is still wanted.")
     call_time = models.DateTimeField(null=True, blank=True,
@@ -2295,7 +2297,8 @@ class PullItem(models.Model):
             return 1
         if self.periods:
             return self.periods
-        length = self.event.datetime_end - self.event.datetime_start
+        # By the clock on the wall: a week that has a clock change in it is still a week
+        length = timezone.make_naive(self.event.datetime_end) - timezone.make_naive(self.event.datetime_start)
         unit = datetime.timedelta(weeks=1) if self.per == self.WEEK else datetime.timedelta(days=1)
         return max(1, -(-length // unit))
 

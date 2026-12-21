@@ -112,8 +112,10 @@ def term_meetings(request, pk):
         copy_from = request.GET.get('copy')
         if copy_from and source and copy_from == str(source.pk):
             copying = True
-            initial = [{'meeting_type': row.meeting_type_id, 'day': row.day, 'start': row.start, 'end': row.end,
-                        'location': row.location_id} for row in TermMeeting.objects.filter(term=source)]
+            # Not when saving: a new row the same as the one it started from would be left out as untouched.
+            initial = [] if request.method == 'POST' else [
+                {'meeting_type': row.meeting_type_id, 'day': row.day, 'start': row.start, 'end': row.end,
+                 'location': row.location_id} for row in TermMeeting.objects.filter(term=source)]
         else:
             initial = [{'meeting_type': kind.pk} for kind in meeting_terms.public_types()]
     # Saved rows open with no blank one under them, as every table of lines does (its Add button makes one); with
@@ -128,9 +130,13 @@ def term_meetings(request, pk):
             form.instance.term = term
         formset.save()
         messages.success(request, "Saved %s's meetings." % term.code)
-        changed = {str(row.pk): before[row.pk] for row in TermMeeting.objects.filter(pk__in=before)
-                   if meeting_terms.moved(before[row.pk], row)
-                   and meeting_terms.moves(row, before[row.pk]).to_move}
+        waiting, changed = request.session.get(MOVES_KEY) or {}, {}
+        for row in TermMeeting.objects.filter(pk__in=before).select_related('term'):
+            # As it was before this save, or before an earlier one whose "Move them?" was never answered
+            for was in (before[row.pk], waiting.get(str(row.pk))):
+                if was and meeting_terms.moved(was, row) and meeting_terms.moves(row, was).to_move:
+                    changed[str(row.pk)] = was
+                    break
         if changed:
             request.session[MOVES_KEY] = changed
             return HttpResponseRedirect(reverse('accounts:secretary-term-move', args=[term.pk]))
@@ -181,13 +187,13 @@ def make_meetings(request, pk):
 @permission_required(EDIT_TERMS + ('meetings.edit_mtg',), raise_exception=True)
 def move_meetings(request, pk):
     """After a term's meetings were saved with a new day, time or room: the meetings yet to come that were made from
-    them and are still as they were, to move with them, and those someone changed by hand, which stay. Moving sends
+    them and are still as they were, to move with them, and those that stay (``terms.Moves``). Moving sends
     each moved meeting's update to its invitees."""
     term = get_object_or_404(Term, pk=pk)
     back = back_to(term)
     waiting = request.session.get(MOVES_KEY) or {}
     rows = TermMeeting.objects.filter(term=term, pk__in=[int(key) for key in waiting]).select_related(
-        'meeting_type', 'location')
+        'term', 'meeting_type', 'location')
     found = [meeting_terms.moves(row, waiting[str(row.pk)]) for row in rows]
     found = [each for each in found if each.to_move]
     if request.method == 'POST' or not found:

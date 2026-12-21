@@ -28,6 +28,7 @@ from django.urls.base import reverse
 from django.views.decorators.http import require_POST
 
 import reversion
+from finance.checks import record_overrides
 from finance.filters import FilterState, back_to, filter_context, get_filter_state
 from finance.forms import BulkActionForm
 from finance.locks import locks_books
@@ -267,7 +268,7 @@ def ledger(request):
         qs = qs.filter(fund_source__slug=fund)
 
     project = request.GET.get('project')
-    if project and project.isdigit():
+    if project and project.isdecimal():
         qs = qs.filter(project_tag_id=int(project))
 
     # Each type is exactly the rows whose Type column says it: "Expense"
@@ -352,7 +353,7 @@ def _event_filter(raw):
     from events.models import BaseEvent
 
     raw = (raw or '').strip()
-    if not raw.isdigit():
+    if not raw.isdecimal():
         return None
     return BaseEvent.objects.filter(pk=int(raw)).first()
 
@@ -360,7 +361,7 @@ def _event_filter(raw):
 def _multibill_filter(raw):
     """ The multi-bill a ``?multibill=<pk>`` names, or ``None`` for anything else. """
     raw = (raw or '').strip()
-    if not raw.isdigit():
+    if not raw.isdecimal():
         return None
     return MultiBilling.objects.filter(pk=int(raw)).prefetch_related('events').first()
 
@@ -418,6 +419,10 @@ def bulk_action(request):
                 refused.append(("Entry #%s" % entry.pk, exc))
                 continue
             entry.save()
+            if action == 'fund_source':
+                # Only the checks a fund decides: full_clean() doesn't ask the forms' own.
+                record_overrides([entry], '', request.user,
+                                 rules=('source-fund', 'sga-money-unnamed', 'sga-spending-no-line'))
             updated += 1
 
     if updated:

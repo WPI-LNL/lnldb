@@ -35,6 +35,8 @@ club. The Secretary usually does.
 
 5. Click `Send now`, or `Schedule` to send it at that time. A scheduled notice shows on the `Emails` tab as
    `Scheduled`, with `Edit` and `Cancel`, until it goes. It lists the events you ticked; to change them, click `Edit`.
+   If the mail server can't be reached, `Send now` schedules it too, and it is tried again every 15 minutes until the
+   meeting starts. One that never went shows as `Not sent`.
 
 .. note::
     The bylaws ask for a notice at least 24 hours before General and Exec meetings. If a meeting of either has no

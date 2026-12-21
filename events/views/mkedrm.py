@@ -27,6 +27,7 @@ from events.tell import following, later, slack
 from events.views.flow import check_can_view
 from finance.billing import sync_lnl_own
 from helpers.revision import changed_labels, set_revision_comment
+from helpers.util import row_id
 from slack.views import event_edited_notification
 
 
@@ -90,9 +91,8 @@ def _starting_values(request):
     """What a new event's form opens with: the default price list, and what the group or program it was started from shares
     (``?group=`` or ``?program=``). The kind's own defaults are filled in by ``static/js/event-kind.js`` as it is chosen."""
     values = {'pricelist': default_pricelist()}
-    group = EventGroup.objects.filter(pk=request.GET['group']).first() if request.GET.get('group', '').isdigit() else None
-    program = Program.objects.filter(pk=request.GET['program']).first() \
-        if request.GET.get('program', '').isdigit() else None
+    group = EventGroup.objects.filter(pk=row_id(request.GET.get('group'))).first()
+    program = Program.objects.filter(pk=row_id(request.GET.get('program'))).first()
     if group is not None:
         values.update(group=group, location=group.location_id, lnl_own=group.lnl_own)
     else:
@@ -137,8 +137,7 @@ def _sections(form):
 def _back_from_new(request):
     """Where Cancel goes on a new event, and its name: the group or program it was started from, else the event list."""
     for name, model, url in (('group', EventGroup, 'events:group'), ('program', Program, 'events:program')):
-        started_from = model.objects.filter(pk=request.GET[name]).first() \
-            if request.GET.get(name, '').isdigit() else None
+        started_from = model.objects.filter(pk=row_id(request.GET.get(name))).first()
         if started_from is not None:
             return reverse(url, args=[started_from.pk]), str(started_from)
     return reverse('events:list'), "Events"
@@ -253,7 +252,7 @@ def load_pricelist(request):
     """JSON of a price list's fees and discounts, so the event form can swap its choices when the price list changes.
     With no price list, all of them."""
     if request.GET.get('pricelist'):
-        pricelist = get_object_or_404(Pricelist, pk=request.GET['pricelist'] if request.GET['pricelist'].isdigit() else 0)
+        pricelist = get_object_or_404(Pricelist, pk=row_id(request.GET['pricelist']))
         fees, discounts = pricelist.fees, pricelist.discounts
     else:
         fees, discounts = Fee.objects, Discount.objects

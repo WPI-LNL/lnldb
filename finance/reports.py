@@ -41,6 +41,7 @@ from finance import activity, balances, brf, frrf
 from finance.billing import STAGES, stage_of
 from finance.calculators import (percent, billing_receivables, event_pnl_rows,
                                  event_pnl_totals, multibill_income, sga_receivables)
+from finance.filters import plausible_year
 from finance.models import (ZERO, ClientType, FiscalYearClose, FundBehaviour, ParsedTransaction,
                             RevenueSource, SpendCategory, WorkdayTransaction, books_start_date,
                             client_type_for, current_fiscal_year, dollars, fiscal_year_bounds, fiscal_year_for, money,
@@ -389,9 +390,12 @@ def parse_period(fiscal_year, raw_from='', raw_to='', today=None):
         except ValueError:
             error = "Give both dates, as YYYY-MM-DD, to report on a range of dates."
         else:
-            if first <= last:
+            if not (plausible_year(first.year) and plausible_year(last.year)):
+                error = "Those dates are outside any year the books could cover."
+            elif first <= last:
                 return Period(first, last), ''
-            error = "The first date comes after the last, so the range is empty."
+            else:
+                error = "The first date comes after the last, so the range is empty."
     if fiscal_year:
         return Period.for_fiscal_year(fiscal_year, today), error
     return Period(), error
@@ -982,8 +986,8 @@ def event_report(period, is_projection=None, today=None):
         notes.append("Events before the books start (%s) are left out: their payments were "
                      "never imported." % _day(start))
     if is_projection is not None:
-        notes.append("Only entries on the %s side count."
-                     % ('Projection' if is_projection else 'Event Production'))
+        notes.append("Only films. Every entry linked to one counts, on either side." if is_projection else
+                     "Films are left out. Every entry linked to the other events counts, on either side.")
 
     return Report('events', 'Events', period.label, period.dates, period.file_part,
                   columns, sections, stats, notes)

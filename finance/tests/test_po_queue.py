@@ -17,12 +17,13 @@ from django.urls import reverse
 from reversion.models import Version
 
 from finance.models import (Encumbrance, FRLineItem, FundingRequest, ParsedTransaction,
-                            PurchaseOrder, PurchaseOrderLine, TransactionStatus, WorkdayTransaction,
-                            fiscal_year_for)
-from finance.purchase_orders import POLineIndex, give_back_to_encumbrance, suggest_po_refund_target
+                            PurchaseOrder, PurchaseOrderLine, RuleOverride, TransactionStatus,
+                            WorkdayTransaction, fiscal_year_for)
+from finance.purchase_orders import (POLineIndex, give_back_to_encumbrance, ledger_charges, over_order_warning,
+                                     suggest_po_refund_target)
 from finance.suggestions import suggest_all
 from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, clear_caches, fund
+from finance.tests.util import category, clear_caches, fund, revenue_source
 
 MEMO = 'Border lenses, Lenses, (F.27.82)'
 
@@ -246,6 +247,65 @@ class DrawTests(POQueueTestCase):
         self.assertEqual(late.slices.get().amount, Decimal('-20.00'))
         self.assertFalse(stray.slices.exists())
         self.assertEqual(self.encumbered(), Decimal('0.00'))
+        # The one the encumbrance covered is settled, and only the other warns.
+        self.assertEqual(early.slices.get().status, TransactionStatus.SETTLED)
+        self.assertContains(response, 'more than was encumbered', count=1)
+
+    def test_part_of_an_encumbrance_is_drawn_when_its_line_is_pending_again(self):
+        """ The money was decided about when it was encumbered, whether the bill is for all of it or part. """
+        FRLineItem.objects.filter(pk=self.lenses.pk).update(amount_awarded=None)
+        bill = self.journal_line('Supplier Invoice: 2-SINV', '-30.00')
+        self.assertTrue(self.match(bill).json()['ok'])
+        self.assertEqual(self.encumbered(), Decimal('20.00'))
+
+
+class EditingTests(POQueueTestCase):
+
+    def test_a_line_belongs_to_the_year_of_its_order_and_not_of_the_upload(self):
+        old = FundingRequest.objects.create(name='Old kit', reference='F.26.82', fiscal_year=2026)
+        line = FRLineItem.objects.create(funding_request=old, name='Lenses', amount_awarded=Decimal('500.00'))
+        ParsedTransaction.objects.filter(pk=self.open.pk).update(
+            fr_line_target=line, effective_date=datetime.date(2026, 6, 15))
+        url = reverse('finance:encumbrance-edit', args=[self.header.pk])
+        form = self.client.get(url).context['formset'].forms[0]
+        self.assertFalse(form.initial.get('allow_cross_year_fr'))
+        response = self.client.post(url, {
+            'description': self.header.description, 'lines-TOTAL_FORMS': '1', 'lines-INITIAL_FORMS': '1',
+            'lines-MIN_NUM_FORMS': '0', 'lines-MAX_NUM_FORMS': '1000', 'lines-0-id': self.open.pk,
+            'lines-0-amount': '45.00', 'lines-0-fund_source': fund('sga_fr').pk, 'lines-0-fr_request': old.pk,
+            'lines-0-fr_line_target': line.pk, 'lines-0-lnl_spend_category': category('consumables').pk})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.encumbered(), Decimal('45.00'))
+        self.assertFalse(RuleOverride.objects.exists())
+
+
+class TwinLineTests(POQueueTestCase):
+    """ Two lines of one order with the same memo at the same price, billed on one invoice. """
+
+    def setUp(self):
+        super().setUp()
+        self.twins = [PurchaseOrderLine.objects.create(
+            purchase_order=self.order, line_number=number, memo='Clamps', obligation=Decimal('80.00'),
+            invoices=invoices(('Supplier Invoice', '7-SINV', '80'))) for number in (2, 3)]
+        self.bills = [self.journal_line('Supplier Invoice: 7-SINV', '-80.00', memo='Clamps') for _ in range(2)]
+
+    def test_each_is_charged_once(self):
+        charges = ledger_charges({line.pk: line for line in self.twins})
+        self.assertEqual([charges[line.pk] for line in self.twins], [[bill] for bill in self.bills])
+
+    def test_neither_is_charged_more_than_ordered(self):
+        self.assertEqual([over_order_warning(line) for line in self.twins], ['', ''])
+
+    def test_a_credit_is_offered_its_own_lines_purchase(self):
+        """ The other line's bill is charged to another fund, so counting both would offer neither. """
+        entries = [ParsedTransaction.objects.create(
+            parent_transaction=bill, amount=Decimal('-80.00'), status=TransactionStatus.SETTLED,
+            effective_date=bill.accounting_date, description='Clamps', **self.routing(slug))
+            for bill, slug in zip(self.bills, ('legacy', 'sga_fr'))]
+        self.twins[1].invoices += invoices(('Supplier Invoice Adjustment', '8-SINV', '80'))
+        self.twins[1].save()
+        credit = self.journal_line('Supplier Invoice Adjustment: 8-SINV', '80.00', memo='Clamps')
+        self.assertEqual(suggest_po_refund_target(credit).value, entries[1].pk)
 
 
 class GuardTests(POQueueTestCase):
@@ -353,6 +413,94 @@ class CreditTests(POQueueTestCase):
                                     HTTP_X_REQUESTED_WITH='XMLHttpRequest').json()
         self.assertIn('no longer encumbered', response['message'])
         self.assertEqual(self.encumbered(), Decimal('0.00'))
+
+    def refunded(self):
+        """ A $50 bill matched and credited in full: the bill's entry, and the refund's. """
+        bill = self.journal_line('Supplier Invoice: 2-SINV', '-50.00')
+        self.match(bill)
+        credit = self.journal_line('Supplier Invoice Adjustment: 3-SINV', '50.00')
+        self.settle_as_refund(credit, bill.slices.get())
+        self.assertEqual(self.encumbered(), Decimal('50.00'))
+        return bill.slices.get(), credit.slices.get()
+
+    def edit(self, entry, **changes):
+        data = {'amount': entry.amount, 'effective_date': entry.effective_date.isoformat(),
+                'description': entry.description, 'refund_of': entry.refund_of_id or ''}
+        data.update(changes)
+        return self.client.post(reverse('finance:entry-detail', args=[entry.pk]), data, follow=True)
+
+    def test_pointing_a_refund_at_another_purchase_moves_the_money(self):
+        drawn, refund = self.refunded()
+        response = self.edit(refund, refund_of=self.first_entry.pk)
+        self.assertContains(response, '$50.00 no longer encumbered')
+        self.assertEqual(self.encumbered(), Decimal('0.00'))
+        refund.refresh_from_db()
+        self.assertIsNone(refund.returned_to_encumbrance)
+
+        response = self.edit(refund, refund_of=drawn.pk)
+        self.assertContains(response, '$50.00 encumbered again')
+        self.assertEqual(self.encumbered(), Decimal('50.00'))
+
+    def test_an_edit_that_leaves_the_refund_alone_leaves_the_encumbrance_alone(self):
+        _, refund = self.refunded()
+        line = ParsedTransaction.objects.get(po_line=self.po_line, parent_transaction__isnull=True)
+        self.edit(refund, description='Wrong lenses')
+        line.refresh_from_db()
+        self.assertEqual(line.amount, Decimal('-50.00'))
+
+    def test_a_smaller_refund_leaves_a_later_bill_as_it_was(self):
+        """ What the credit put back was drawn by the next bill, so none of it is there to encumber twice. """
+        _, refund = self.refunded()
+        self.match(self.journal_line('Supplier Invoice: 4-SINV', '-50.00'))
+        self.assertEqual(self.encumbered(), Decimal('0.00'))
+        self.client.post(reverse('finance:txn-detail', args=[refund.parent_transaction_id]), {
+            'slices-TOTAL_FORMS': '2', 'slices-INITIAL_FORMS': '1', 'slices-MIN_NUM_FORMS': '0',
+            'slices-MAX_NUM_FORMS': '1000', 'slices-0-id': refund.pk, 'slices-0-amount': '40.00',
+            'slices-0-description': refund.description, 'slices-0-fund_source': refund.fund_source_id,
+            'slices-1-amount': '10.00', 'slices-1-description': 'Goodwill', 'slices-1-fund_source': fund('legacy').pk,
+            'slices-1-non_event_revenue_type': revenue_source('donations').pk})
+        self.assertEqual(self.encumbered(), Decimal('0.00'))
+        refund.refresh_from_db()
+        self.assertEqual((refund.amount, refund.returned_to_encumbrance), (Decimal('40.00'), Decimal('40.00')))
+
+    def test_a_refund_made_income_leaves_the_encumbrance(self):
+        _, refund = self.refunded()
+        first = self.edit(refund, refund_of='')
+        self.assertIn('non_event_revenue_type', first.context['form'].fields)
+        self.edit(refund, refund_of='', fund_source=fund('legacy').pk,
+                  non_event_revenue_type=revenue_source('donations').pk)
+        refund.refresh_from_db()
+        self.assertEqual((refund.entry_type, refund.fund_source, refund.lnl_spend_category),
+                         (ParsedTransaction.REVENUE, fund('legacy'), None))
+        self.assertEqual(self.encumbered(), Decimal('0.00'))
+
+    def test_a_credit_goes_back_on_a_line_that_is_pending_or_denied(self):
+        for awarded in (None, Decimal('0.00')):
+            with self.subTest(awarded=awarded):
+                bill = self.journal_line('Supplier Invoice: 2-SINV', '-50.00')
+                self.match(bill)
+                FRLineItem.objects.filter(pk=self.lenses.pk).update(amount_awarded=awarded)
+                credit = self.journal_line('Supplier Invoice Adjustment: 3-SINV', '50.00')
+                self.assertTrue(self.settle_as_refund(credit, bill.slices.get()).json()['ok'])
+                self.assertEqual(self.encumbered(), Decimal('50.00'))
+
+    def test_what_the_purchase_was_saved_past_goes_back_with_it(self):
+        ParsedTransaction.objects.filter(pk=self.open.pk).update(fr_line_target=None)
+        RuleOverride.objects.create(record=self.open, rule='sga-spending-no-line', message='No line',
+                                    fingerprint=fund('sga_fr').pk, reason='SGA will name it', created_by=self.user)
+        bill = self.journal_line('Supplier Invoice: 2-SINV', '-50.00')
+        self.match(bill)
+        credit = self.journal_line('Supplier Invoice Adjustment: 3-SINV', '50.00')
+        first = self.settle_as_refund(credit, bill.slices.get()).json()
+        box = first['checks']
+        name = 'txn%s-' % credit.pk
+        self.assertTrue(box['prefix'].startswith(name))
+        override = box['prefix'][len(name):]
+        done = self.reconcile(credit, refund_of=bill.slices.get().pk, **{
+            override + '-tokens': box['tokens'], override + '-confirm': 'on', override + '-reason': 'As the bill'})
+        self.assertTrue(done.json()['ok'])
+        line = ParsedTransaction.objects.get(po_line=self.po_line, parent_transaction__isnull=True)
+        self.assertEqual(RuleOverride.objects.get(object_id=line.pk).reason, 'SGA will name it')
 
     def test_a_credit_on_a_bill_that_never_drew_on_the_encumbrance_gives_nothing_back(self):
         credit = self.journal_line('Supplier Invoice Adjustment: 3-SINV', '50.00')

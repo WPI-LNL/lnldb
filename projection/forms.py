@@ -11,7 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 
-from data.forms import LinesInlineFormSet, Section, form_footer
+from data.forms import LinesInlineFormSet, Section, SplitDateTimeField, form_footer
 from events.fields import GroupedModelChoiceField
 from events.making import prepare, settle
 from events import terms
@@ -110,11 +110,12 @@ class BulkUpdateForm(forms.Form):
     pit_level = forms.ModelChoiceField(queryset=PITLevel.objects.all(), empty_label=None, label="PIT level")
 
     def create_updates(self):
-        """Record the PIT for each person picked."""
+        """Record the PIT for each person picked. Someone who has it already keeps their row and its date."""
         i = self.cleaned_data
         for user in i['users']:
             p, created = Projectionist.objects.get_or_create(user_id=user)
-            PitInstance.objects.create(projectionist=p, pit_level=i['pit_level'], created_on=i['date'])
+            if not PitInstance.objects.filter(projectionist=p, pit_level=i['pit_level']).update(valid=True):
+                PitInstance.objects.create(projectionist=p, pit_level=i['pit_level'], created_on=i['date'])
 
 
 PITFormset = inlineformset_factory(Projectionist, PitInstance, form=InstanceForm, formset=LinesInlineFormSet)
@@ -126,15 +127,19 @@ DAYS = (('monday', 'Mon', -5), ('tuesday', 'Tue', -4), ('wednesday', 'Wed', -3),
 
 
 def term_buttons(today=None):
-    """Buttons that fill the bulk form's first and last dates with a term's days of classes: the term on now and the
-    next two, A to D. Nothing when no term ahead is typed in."""
+    """Buttons that fill the bulk form's first and last dates with a term's days of classes, to the Saturday of its last
+    week, which is what gives that week a row: the term on now and the next two, A to D. Nothing when no term ahead is
+    typed in."""
     today = today or timezone.localdate()
     ahead = Term.objects.filter(term__in=terms.TEACHING, classes_end__gte=today).order_by('classes_start')[:3]
     if not ahead:
         return ''
+
+    def last(term):
+        return term.classes_end + datetime.timedelta(days=max(5 - term.classes_end.weekday(), 0))
     buttons = format_html_join(' ', '<button type="button" class="btn btn-sm btn-outline-secondary" data-fill-dates='
                                '"id_date_first id_date_second {} {}">{}</button>',
-                               ((max(t.classes_start, today).isoformat(), t.classes_end.isoformat(),
+                               ((max(t.classes_start, today).isoformat(), last(t).isoformat(),
                                  terms.code_of(t.term, t.year)) for t in ahead))
     return format_html('<div class="mb-3"><span class="form-label d-block">Fill the dates with a term</span>{}'
                        '</div>', buttons)
@@ -190,13 +195,10 @@ class BulkCreateForm(forms.Form):
                          'can be filled in later.</p>')),
             FormActions(Submit('save', 'Continue')))
 
-        last = Event2019.objects.filter(billed_in_bulk=True, serviceinstance__service__in=self.fields['service'].queryset) \
-            .order_by('-datetime_start').first()
         film = EventKind.for_purpose(EventKind.Purpose.FILM)
-        if film is not None and film.default_location_id:
-            self.fields['location'].initial = film.default_location_id
-        elif last is not None:
-            self.fields['location'].initial = last.location_id
+        if film is not None:  # one in a group: a film made by hand elsewhere says nothing about the next batch
+            self.fields['location'].initial = film.default_location_id or Event2019.objects.filter(
+                kind=film, group__isnull=False).order_by('-datetime_start', '-pk').values_list('location', flat=True).first()
 
     def clean(self):
         cleaned = super().clean()
@@ -410,7 +412,7 @@ class PITRequestForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
     level = forms.ModelChoiceField(queryset=PITLevel.objects.all(), empty_label=None, label="PIT")
-    scheduled_for = forms.SplitDateTimeField(label="Request date / time", required=False)
+    scheduled_for = SplitDateTimeField(label="Request date / time", required=False)
 
     class Meta:
         model = PitRequest
@@ -431,7 +433,7 @@ class PITRequestAdminForm(PITRequestForm):
             )
         )
 
-    scheduled_for = forms.SplitDateTimeField(label="Date / time", required=True)
+    scheduled_for = SplitDateTimeField(label="Date / time", required=True)
     approved = forms.BooleanField(label="Approve", required=False,
             help_text='Approves the request and schedules the PIT.')
 
@@ -449,13 +451,16 @@ class FilmShowingForm(forms.ModelForm):
 
     rename = forms.BooleanField(
         label="Rename its nights to match", required=False, initial=True,
-        help_text="Each night not yet closed or billed is named from the film, keeping its number: LNL Presents: "
-                  "Jaws in 35mm #1. Untick to keep names changed by hand.")
+        help_text="Each night not yet closed or billed is named from the film and numbered soonest first: LNL "
+                  "Presents: Jaws in 35mm #1. Untick to keep names changed by hand.")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['format'].queryset = film_showings.formats().order_by('longname')
-        self.fields['format'].empty_label = "Not chosen yet"
+        # A format no longer offered can't be picked again, but it stays until another is
+        now = self.instance.format
+        self.retired = now if now is not None and now not in self.fields['format'].queryset else None
+        self.fields['format'].empty_label = "%s (no longer offered)" % self.retired if self.retired else "Not chosen yet"
         shown = list(self.Meta.fields)
         if self.instance.pk and self.instance.nights.exists():
             shown.append('rename')  # a new film has no showings to rename yet
@@ -463,6 +468,11 @@ class FilmShowingForm(forms.ModelForm):
             del self.fields['rename']
         self.helper = FormHelper()
         self.helper.layout = Layout(*shown, form_footer("Save film"))
+
+    def save(self, commit=True):
+        if self.instance.format is None:
+            self.instance.format = self.retired
+        return super().save(commit)
 
 
 class EventFilmShowingForm(forms.Form):

@@ -1,7 +1,8 @@
+from django.http import HttpResponse
 from django.test import TestCase
 from django.urls import reverse
 from data.tests.util import ViewTestCase
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.forms.formsets import formset_factory
 from events.tests.generators import (CategoryFactory, LeadFactory, Event2019Factory, EventFactory, LocationFactory,
                                      ServiceFactory, ServiceInstanceFactory, UserFactory)
@@ -13,6 +14,7 @@ from django.utils import timezone
 from . import models, forms, views
 import datetime
 import logging
+from unittest import mock
 
 
 # Disable annoying permission warnings
@@ -411,13 +413,16 @@ class ProjViewTest(ViewTestCase):
         # Test posting of data (invalid and valid)
         resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue") %
                                 (reverse("projection:add-films"), self.user.pk), invalid_data)
-        self.assertNotContains(resp, "Events Added")
+        self.assertNotContains(resp, "Events added")
         self.assertOk(resp)
 
         resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue") %
-                                (reverse("projection:add-films"), self.user.pk), valid_data)
+                                (reverse("projection:add-films"), self.user.pk), valid_data, follow=True)
         self.assertContains(resp, "Events added")
         self.assertOk(resp)
+        made = Event2019.objects.count()
+        self.assertContains(self.client.get(resp.redirect_chain[-1][0]), "Test Film #2")  # opened again, it makes nothing
+        self.assertEqual(Event2019.objects.count(), made)
 
         # Check that event was automatically approved
         film = Event2019.objects.get(
@@ -445,7 +450,7 @@ class ProjViewTest(ViewTestCase):
         # test that events don't automatically get approved if we tell them not to
         valid_data['form-0-name'] = "Test Film 3"
         resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=False&save=Continue") %
-                                (reverse("projection:add-films"), self.user.pk), valid_data)
+                                (reverse("projection:add-films"), self.user.pk), valid_data, follow=True)
         self.assertContains(resp, "Events added")
         self.assertOk(resp)
         film = Event2019.objects.get(
@@ -459,7 +464,7 @@ class ProjViewTest(ViewTestCase):
         self.user.user_permissions.remove(permission)
         valid_data['form-0-name'] = "Test Film 2"
         resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue") %
-                                (reverse("projection:add-films"), self.user.pk), valid_data)
+                                (reverse("projection:add-films"), self.user.pk), valid_data, follow=True)
         self.assertContains(resp, "Events added")
         self.assertOk(resp)
         film = Event2019.objects.get(
@@ -480,7 +485,7 @@ class ProjViewTest(ViewTestCase):
         missing = forms.BulkCreateForm(data=dict(details, showing='client'))
         self.assertEqual(set(missing.errors), {'billing'})  # the service can be added on each event later
 
-        week = {'date': datetime.date(2030, 1, 5), 'name': 'Dune', 'saturday': True}
+        week = {'date': timezone.localdate() + datetime.timedelta(days=300), 'name': 'Dune', 'saturday': True}
 
         def make(**basics):
             return forms.DateEntryFormSetBase(data=week).save_objects(
@@ -706,6 +711,39 @@ class ProjViewTest(ViewTestCase):
 
         self.assertRedirects(self.client.post(reverse("projection:cancel-request", args=[2])),
                              reverse("projection:pit-schedule"))
+
+    def test_a_level_taken_away_is_not_licensed_and_nobody_is_listed_twice(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=['view_pits', 'edit_pits']))
+        level = models.PITLevel.objects.create(name_short="L", name_long="Licensed", ordering=9)
+        twice, revoked = [models.Projectionist.objects.create(user=person) for person in UserFactory.create_batch(2)]
+        for person, valid in ((twice, True), (twice, True), (revoked, False)):
+            models.PitInstance.objects.create(projectionist=person, pit_level=level, valid=valid,
+                                              created_on=timezone.localdate())
+        with mock.patch('pdfs.views.generate_pdf', side_effect=lambda data, *args: HttpResponse()) as drawn:
+            self.client.get(reverse('projection:pdf'))
+        self.assertEqual(list(drawn.call_args.args[0]['licensed_users']), [twice])
+        self.assertEqual(list(drawn.call_args.args[0]['unlicensed_users']), [revoked])
+        alumni = Group.objects.get_or_create(name='Alumni')[0]
+        alumni.user_set.add(twice.user, revoked.user)
+        with mock.patch('pdfs.views.generate_pdf', side_effect=lambda data, *args: HttpResponse()) as drawn:
+            self.client.get(reverse('projection:pdf'))
+        self.assertEqual(list(drawn.call_args.args[0]['alumni_users']), [twice])
+        alumni.user_set.clear()
+        self.assertEqual(list(self.client.get(reverse('projection:grid')).context['licensed_users']), [twice])
+        # Bulk entry gives it back on the row they have, and makes no second one
+        form = forms.BulkUpdateForm(data={'users': str(revoked.user.pk), 'date': timezone.localdate(),
+                                          'pit_level': str(level.pk)})
+        self.assertTrue(form.is_valid(), form.errors)
+        form.create_updates()
+        self.assertTrue(revoked.pitinstances.get().valid)
+
+    def test_completing_a_pit_with_no_date_records_today(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
+        person = models.Projectionist.objects.create(user=self.user)
+        level = models.PITLevel.objects.create(name_short="P2", name_long="PIT2", ordering=1)
+        request = models.PitRequest.objects.create(projectionist=person, level=level, approved=True)
+        self.client.post(reverse('projection:pit-complete', args=[request.pk]))
+        self.assertEqual(person.pitinstances.get().created_on, timezone.localdate())
 
     def test_completing_a_pit_they_have_rows_for_already(self):
         self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))

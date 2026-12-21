@@ -32,6 +32,7 @@ from pypdf import PdfWriter
 from events import crew, pricing
 from events.models import Category, BaseEvent, Event2019, Quote, rows_of, with_2012
 from events.visibility import can_view
+from helpers.util import row_ids
 from projection.models import PITLevel, Projectionist
 
 
@@ -164,10 +165,11 @@ def get_quote_data(event, document=None):
 def generate_projection_pdf(request):
     """The projectionist list as a PDF: unlicensed, licensed and alumni projectionists, with their PIT levels."""
     levels = PITLevel.objects.exclude(name_short__in=['PP', 'L']).order_by('ordering')
-    unlicensed_users = Projectionist.objects.exclude(pitinstances__pit_level__name_short__in=['L'])
-    licensed_users = Projectionist.objects.filter(pitinstances__pit_level__name_short__in=['L']).exclude(
-        user__groups__name="Alumni")
-    alumni_users = Projectionist.objects.filter(pitinstances__pit_level__name_short__in=['PP', 'L']).filter(
+    licensed = Projectionist.objects.filter(pitinstances__pit_level__name_short='L', pitinstances__valid=True).distinct()
+    unlicensed_users = Projectionist.objects.exclude(pk__in=licensed)
+    licensed_users = licensed.exclude(user__groups__name="Alumni")
+    alumni_users = Projectionist.objects.filter(
+        pitinstances__pit_level__name_short__in=['PP', 'L'], pitinstances__valid=True).filter(
         user__groups__name="Alumni").distinct()
     data = {'now': datetime.datetime.now(timezone.get_current_timezone()), 'levels': levels,
             'unlicensed_users': unlicensed_users, 'licensed_users': licensed_users, 'alumni_users': alumni_users}
@@ -195,7 +197,7 @@ def get_events_or_404(ids):
     ids = set(ids.split(','))
     if len(ids) > MOST_AT_ONCE:
         raise BadRequest("Pick %d events or fewer." % MOST_AT_ONCE)
-    events = list(BaseEvent.objects.filter(pk__in=ids).order_by('datetime_start'))
+    events = list(BaseEvent.objects.filter(pk__in=row_ids(ids)).order_by('datetime_start'))
     if not events:
         raise Http404("Could not find any matching events.")
     return events

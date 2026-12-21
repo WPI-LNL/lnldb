@@ -112,13 +112,19 @@
         });
     }
 
+    var firstTabs = [];  // open when the page came, before its address said otherwise
+
     document.addEventListener('shown.bs.tab', function (e) {
         var target = tabTarget(e.target);
+        if (!window.location.hash && firstTabs.indexOf(e.target) !== -1) { return; }  // Back opened it
         if (target && target.charAt(0) === '#' && window.location.hash !== target) {
             history.pushState(null, '', target);
         }
     });
-    window.addEventListener('popstate', showTabFromHash);
+    window.addEventListener('popstate', function () {
+        if (window.location.hash) { showTabFromHash(); return; }
+        firstTabs.forEach(function (el) { bootstrap.Tab.getOrCreateInstance(el).show(); });
+    });
 
     /* ---- Find in a list ------------------------------------------------------
        <input data-lnl-find="#some-table"> hides the table's body rows that don't
@@ -428,11 +434,9 @@
        abroad, "n/a") stays as typed, and opening a form never changes what it holds.
        The server does the same when it saves (data/phones.py). */
     function tidyPhone(text) {
-        var digits = text.replace(/\D/g, '');
         var plain = /^\s*(\+\s*1)?[\d\s().-]+$/.test(text);
-        if (digits.length === 11 && digits.charAt(0) === '1') { digits = digits.slice(1); }
-        if (!plain || digits.length !== 10) { return text; }
-        return '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6);
+        var us = /^\s*(?:\+\s*1|1(?=\D))?\D*([2-9]\d\d)\D*([2-9]\d\d)\D*(\d{4})\D*$/.exec(text);
+        return plain && us ? '(' + us[1] + ') ' + us[2] + '-' + us[3] : text;
     }
 
     document.addEventListener('change', function (e) {
@@ -563,19 +567,20 @@
                 hour = hour % 12 + (m[3].toLowerCase() === 'p' ? 12 : 0);
             }
             if (hour > 23 || minute > 59) { return undefined; }
-            var at = new Date();
-            at.setHours(hour, minute, 0, 0);
-            return at;
+            return new Date(2000, 0, 1, hour, minute);  // a day the clocks don't change, when every time exists
         }
         if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) { return calendarDay(+m[1], +m[2], +m[3]); }
         if ((m = /^(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{4}|\d{2}))?$/.exec(t))) {
             var year = !m[3] ? new Date().getFullYear() : m[3].length === 2 ? 2000 + +m[3] : +m[3];
             return calendarDay(year, +m[1], +m[2]);
         }
-        var named = new Date(t.replace(/^[a-z]+\.?,?\s+(?=[a-z])/i, ''));  // "Thu, Aug 13, 2026", "August 13"
-        if (isNaN(named) || !/[a-z]/i.test(t)) { return undefined; }
-        if (!/\d{4}/.test(t)) { named.setFullYear(new Date().getFullYear()); }
-        return named;
+        // "Thu, Aug 13, 2026", "August 13", "13 Aug 27". Not Date.parse, which reads nearly anything as some date.
+        var month = /(?:^|[^a-z])(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.exec(t), numbers = t.match(/\d+/g);
+        if (!month || !numbers || numbers.length > 2) { return undefined; }
+        if (numbers[0].length === 4) { numbers.reverse(); }
+        var y = !numbers[1] ? new Date().getFullYear() : numbers[1].length === 2 ? 2000 + +numbers[1] : +numbers[1];
+        var place = 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(month[1].toLowerCase()) / 3;
+        return calendarDay(y, place + 1, +numbers[0]);
     }
 
     // A date and a time side by side share one heading ("Starts"), so each says which of the two it is.
@@ -874,6 +879,9 @@
     /* ---- On load ---------------------------------------------------------- */
     document.addEventListener('DOMContentLoaded', function () {
         showChoice(savedChoice());
+        firstTabs = Array.prototype.filter.call(document.querySelectorAll(TABS), function (el) {
+            return el.classList.contains('active');
+        });
         showTabFromHash();
         document.querySelectorAll('[data-lnl-find]').forEach(function (el) { if (el.value) { findIn(el); } });
         document.querySelectorAll('form[data-lnl-quick]').forEach(quickSearch);
