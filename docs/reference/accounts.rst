@@ -63,8 +63,10 @@ on paper. ``User.repeater_ok`` is true for either kind of agreed.
 
 - New members are asked in onboarding and may choose *Not now*. Anyone in LNL can answer later on
   ``/db/members/mdc/agreement/`` (``accounts.views.repeater_agreement``), which Checkout links to.
-- Migration ``accounts`` 0030 counted everyone who already had an MDC as agreed on paper. Nobody already here is
-  asked.
+- Migration ``accounts`` 0030 counted everyone who already had an MDC as agreed on paper.
+- Anyone in LNL still *Not asked* sees a notice at the top of Home at every visit, with *Read and agree* and *Not
+  now*, until they answer (``events.views.indices.admin``, R17). That covers people already here with no MDC, and new
+  members who left onboarding before its last step.
 - One agreement lasts: nothing asks again when the guidelines change. The Repeater Manager (``accounts.edit_mdc``)
   can change anyone's answer on their profile.
 - Radio IDs lists, for whoever has ``accounts.edit_mdc``, the Officers, Active and Away members who agreed and have no
@@ -90,6 +92,9 @@ on it, which can't be edited.
   and a note, then every member's radio in use with its owner's MDC, and the log. The owner is told of each decision,
   and for a transfer the new owner too, by their notification preferences (``events.tell.tell_always``).
 - Home's Radios box counts members' radios to approve.
+- Neither log (``RadioChange``, nor ``RadioMove`` for LNL's radios) can be edited or deleted on its own. Deleting a
+  radio in the admin takes its logs with it, after the confirmation page lists them (``RadioAdmin`` and migration
+  ``accounts`` 0032); that is the deliberate way to remove a radio added by mistake.
 
 Radio checkout
 --------------

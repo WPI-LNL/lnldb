@@ -75,6 +75,13 @@ class RadioAdmin(admin.ModelAdmin):
     raw_id_fields = ('owner', 'transfer_to')
     readonly_fields = ('holder', 'since')
 
+    def get_deleted_objects(self, objs, request):
+        # Deleting a radio here is the deliberate way to take it and its logs away, listed on the confirmation page;
+        # the logs still can't be deleted on their own, and Edit radios won't delete a radio with a log.
+        deleted, counts, needed, protected = super().get_deleted_objects(objs, request)
+        logs = {RadioChange._meta.verbose_name, RadioMove._meta.verbose_name}
+        return deleted, counts, {name for name in needed if name not in logs}, protected
+
 
 @admin.register(RadioChange)
 class RadioChangeAdmin(admin.ModelAdmin):

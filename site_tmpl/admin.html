@@ -13,6 +13,17 @@
 {% endcomment %}
 {% block title %}Home | Lens and Lights at WPI{% endblock %}
 {% block page_top %}
+    {% if ask_repeater %}
+        {# Until they answer the LNL Repeater Guidelines (accounts.views.repeater_agreement). #}
+        <div class="alert alert-info d-flex flex-wrap align-items-center gap-2" role="alert">
+            <span class="me-auto">Please read the LNL Repeater Guidelines and tell us whether you agree. You need to before using LNL&rsquo;s radios.</span>
+            <a class="btn btn-primary" href="{% url 'accounts:radio-agreement' %}">Read and agree</a>
+            <form method="post" action="{% url 'accounts:radio-agreement' %}" class="m-0">
+                {% csrf_token %}
+                <button type="submit" name="answer" value="not-now" class="btn btn-outline-secondary">Not now</button>
+            </form>
+        </div>
+    {% endif %}
     {% if msg %}
         <div class="alert alert-info alert-dismissible fade show" role="alert">
             {{ msg }}

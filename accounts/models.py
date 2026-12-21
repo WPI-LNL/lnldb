@@ -312,7 +312,7 @@ class RadioChange(Model):
              (TRANSFER_TURNED_DOWN, 'Turned down transfer'))
 
     kind = CharField(max_length=24, choices=KINDS)
-    radio = ForeignKey(Radio, on_delete=PROTECT, related_name='changes')
+    radio = ForeignKey(Radio, on_delete=CASCADE, related_name='changes')  # deleted with it only in the admin
     by = ForeignKey(User, on_delete=PROTECT, related_name='+')
     to = ForeignKey(User, on_delete=PROTECT, null=True, blank=True, related_name='+',
                     help_text="Who a transfer is to.")
@@ -333,7 +333,7 @@ class RadioMove(Model):
     KINDS = ((OUT, "Checked out"), (IN, "Checked in"), (HAND_OFF, "Handed off"))
 
     kind = CharField(max_length=10, choices=KINDS)
-    radio = ForeignKey(Radio, on_delete=PROTECT, related_name='moves')
+    radio = ForeignKey(Radio, on_delete=CASCADE, related_name='moves')  # deleted with it only in the admin
     by = ForeignKey(User, on_delete=PROTECT, related_name='+')
     to = ForeignKey(User, on_delete=PROTECT, null=True, blank=True, related_name='+',
                     help_text="Who has the radio after; blank when it went back in the charger.")

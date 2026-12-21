@@ -36,6 +36,7 @@ Asked next, 2026-12-21: the paper repeater forms move online. New members agree 
 | R14 | **One list of radios.** Every radio has a manufacturer, model and serial; one with no owner is LNL's and sends its own MDC, a member's sends its owner's. LNL's radios stay as they are. (Phase 4) | 2026-12-21 |
 | R15 | **Members add their radios themselves, and the Repeater Manager approves each.** An owner retires their own radio at once; a transfer to another member waits for the Repeater Manager, since the radio is reprogrammed with the new owner's MDC. Any of these takes a note. (Phase 4) | 2026-12-21 |
 | R16 | **The owner is told** when their radio or transfer is approved or turned down, by their notification preferences. (Phase 4) | 2026-12-21 |
+| R17 | **Anyone in LNL still "Not asked" is prompted on Home at every visit** until they agree or choose Not now. This changes R11 and R12 for people already here with no MDC, and for new members who leave onboarding early. | 2026-12-21 |
 
 Decided while building:
 

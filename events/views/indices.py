@@ -48,6 +48,8 @@ def admin(request, msg=None):
         blocks.append((name, [s for s in context['role'] if s.block == name]))
     context['roles'] = [(title, chunk) for title, chunk in blocks if chunk]
     context['quick_links'] = QuickLink.objects.visible_to(request.user)
+    # Asked on every visit until they agree or choose Not now (docs/plans/radios.md, R17)
+    context['ask_repeater'] = request.user.is_lnl and request.user.repeater_agreement == ''
 
     return render(request, 'admin.html', context)
 

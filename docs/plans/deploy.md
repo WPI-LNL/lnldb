@@ -48,6 +48,7 @@ These need working out; each may become a plan of its own.
 - **Review that members' events belong on the calendar feed** (`calendar-feed.md`, C2, added 2026-12-18): `feed.ics` has no sign-in, so anyone with the address can read the events marked for members, as on production. Decide with the officers that this is fine, or keep the feed to Public events.
 - **Which visibility each event kind and subtype should have** (`calendar-feed.md`, question 3): ask the officers. The feed itself was decided and built 2026-12-18 (one `feed.ics` as on production, members' events); it follows whatever visibility is set.
 - **Check what each group may do, on the dev server** (bug sweep 2, decided 2026-12-18): list every group in the admin with its permissions and members, and compare with what each should hold. The membership groups and Officer are the base; each role group (AVP, AHP, ATD and the like) should hold less than Officer, and a group left from testing goes. The profile page lets anyone who changes memberships tick any group, so a group that holds too much is one tick away.
+- **Save the onboarding screens written in production's admin** (added 2026-12-21): migration `pages.0009` drops them and their records when this branch is deployed (`dead-code-cleanup.md`, Phase 6). Copy any screen's words worth keeping to the wiki, or into the onboarding wizard (`accounts/onboarding.py`), before the deploy.
 - More, still to be listed.
 
 ## The day of the deploy (checked by hand)

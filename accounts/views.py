@@ -492,8 +492,8 @@ def repeater_agreement(request):
     if request.method == 'POST' and form.is_valid():
         radio_moves.record_agreement(user, form.cleaned_data['answer'])
         messages.success(request, "Thanks for agreeing to the repeater guidelines." if user.repeater_ok else "Saved.")
-        return HttpResponseRedirect(reverse('accounts:radio-checkout') if user.has_perm('accounts.use_radio')
-                                    else reverse('home'))
+        return HttpResponseRedirect(reverse('accounts:radio-checkout') if user.repeater_ok and
+                                    user.has_perm('accounts.use_radio') else reverse('home'))
     sub = {user.AGREED: "You agreed on %s." % (user.repeater_agreed_on.strftime('%b %d %Y')
                                                 if user.repeater_agreed_on else 'an earlier date'),
            user.ON_PAPER: "You agreed on paper."}.get(user.repeater_agreement, '')

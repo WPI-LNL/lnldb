@@ -497,6 +497,24 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual([change.kind for change in models.RadioChange.objects.all()],
                          ['retired', 'transferred', 'transfer-asked', 'approved', 'added'])
 
+    def test_deleting_a_radio_in_the_admin_takes_its_logs(self):
+        """The admin is the deliberate way through; the logs themselves can't be deleted there."""
+        admin_user = UserFactory.create(is_superuser=True, is_staff=True)
+        self.client.force_login(admin_user)
+        radio = models.Radio.objects.create(manufacturer="Motorola", radio_model="CP200d", owner=admin_user,
+                                            status='asked')
+        models.RadioChange.objects.create(radio=radio, kind='added', by=admin_user)
+        delete = reverse("admin:accounts_radio_delete", args=[radio.pk])
+        self.assertNotContains(self.client.get(delete), "doesn&#x27;t have permission to delete")
+        self.client.post(delete, {'post': 'yes'})
+        self.assertFalse(models.Radio.objects.exists())
+        self.assertFalse(models.RadioChange.objects.exists())
+        kept = models.RadioChange.objects.create(radio=models.Radio.objects.create(name="Spare", mdc="0101"),
+                                                 kind='added', by=admin_user)
+        self.assertOk(self.client.post(reverse("admin:accounts_radiochange_delete", args=[kept.pk]), {'post': 'yes'}),
+                      403)
+        self.assertTrue(models.RadioChange.objects.filter(pk=kept.pk).exists())
+
     def test_the_mdc_page_warns_of_a_shared_mdc(self):
         self.setup()
         self.user.user_permissions.add(Permission.objects.get(codename="view_member"))

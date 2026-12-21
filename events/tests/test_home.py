@@ -360,6 +360,17 @@ class PresidentAndVPSectionTests(TestCase):
                          [("Members' radios to approve", 0), ('Out of the charger', 1), ('Missing from the charger', 1),
                           ('Radio IDs two share', 1)])
 
+    def test_home_asks_about_the_repeater_guidelines_until_answered(self):
+        """R17: a member still Not asked is prompted at every visit; Not now or agreeing ends it."""
+        someone = _member()
+        type(someone).objects.filter(pk=someone.pk).update(onboarded=True)
+        self.client.force_login(someone)
+        self.assertTrue(self.client.get(reverse('home')).context['ask_repeater'])
+        self.assertTrue(self.client.get(reverse('home')).context['ask_repeater'])  # again, next visit
+        self.assertRedirects(self.client.post(reverse('accounts:radio-agreement'), {'answer': 'not-now'}),
+                             reverse('home'))
+        self.assertFalse(self.client.get(reverse('home')).context['ask_repeater'])
+
     def test_card_access_counts_only_what_each_may_do(self):
         self.assertNotIn('access', _keys(_member()))
         counts = _section(_member('change_access'), 'access').counts
