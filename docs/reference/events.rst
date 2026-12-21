@@ -214,6 +214,18 @@ the wanted row's tier, its role if theirs has none, and its lead tick; someone i
 row. Filling a row, from here or anywhere else, closes the asking. The board is the same list full
 screen for a general body meeting, and names nobody.
 
+**Crew chief calls** (``events/calls.py``, ``docs/plans/cc-interest.md``) are how the VP asks who wants to be crew chief
+for a term's events, part of a term, or one event, in place of a form made fresh each time. Exec (``events.make_crew_calls``,
+the Officer group) makes a call, puts in Event Production's events still to come that need crew (films are left out,
+and an event in a group goes in as its group), and edits each card: what members tick (a department, with a role to
+split it, such as Sound with FOH and Monitors, and a pitch), the services it shows, a picture, the label of its one text
+box and its own questions. A new call starts with a copy of the standard questions kept in the admin (*Crew chief call
+questions*), seeded by migration 0098, so changing those never changes a call already made. A call moves from draft
+to published, open and closed (``calls.MOVES``); an open call past its closing time counts as closed, and reopening it
+clears that time. Only a draft can be deleted. A card warns exec when members can't see its event yet (it stays off
+their view of the call), when it isn't confirmed, and when it has nothing to tick. Pictures are private files under
+``eventuploads/calls/``. The site sends nothing about a call. Members' answers and choosing come in later phases.
+
 Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week that need a chief, saying
 which departments ("no Sound chief"): films to the Head Projectionist's list, the rest to the VP list. An event is listed each day until it has the chiefs it needs.
 
@@ -903,6 +915,11 @@ Open positions
 .. automodule:: events.interest
     :members:
 
+Crew chief calls
+----------------
+.. automodule:: events.calls
+    :members:
+
 Crew rules
 ----------
 .. automodule:: events.crew
@@ -943,6 +960,10 @@ Views
     :undoc-members:
 
 .. automodule:: events.views.my
+    :members:
+    :undoc-members:
+
+.. automodule:: events.views.calls
     :members:
     :undoc-members:
 

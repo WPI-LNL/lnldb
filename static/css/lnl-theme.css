@@ -1870,6 +1870,15 @@ span.flatpickr-weekday {
 .lnl-opening-ask[open] > summary { margin-bottom: .5rem; }
 .lnl-opening-ask .form-control { flex: 1 1 16rem; width: auto; }
 
+/* A card in a call for crew chiefs: the picture at the left on a wide screen, over the words on a phone; each thing
+   to tick with its pitch under it. */
+.lnl-call-card-body { display: flex; flex-wrap: wrap; gap: 1rem; }
+.lnl-call-card-body > div { flex: 1 1 18rem; }
+.lnl-call-picture { flex: 0 1 16rem; max-width: 100%; height: auto; object-fit: cover; aspect-ratio: 4 / 3; border-radius: var(--bs-border-radius); }
+.lnl-call-choices { margin: 0; }
+.lnl-call-choices dt { margin-top: .5rem; }
+.lnl-call-choices dd { margin: 0; color: var(--bs-secondary-color); }
+
 /* The one confirmation dialog (lnl.js, data-confirm): the question in the page's words, Cancel and the action. */
 .lnl-confirm-text { margin: 0; font-size: var(--lnl-fs-body); }
 

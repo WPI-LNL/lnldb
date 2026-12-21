@@ -1,0 +1,21 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    The questions asked once in a call for crew chiefs (events.views.calls.call_questions).
+{% endcomment %}
+
+{% block title %}Questions | {{ call.title }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ call.get_absolute_url }}">&larr; {{ call.title }}</a>{% endblock %}
+{% block page_title %}Questions{% endblock %}
+{% block page_sub %}Asked once in this call. A new call starts with the standard ones, kept in the admin.{% endblock %}
+
+{% block page %}
+    <form method="post">
+        {% csrf_token %}
+        {% formset_table formset add_label="Add a question" text="Question" kind="Answer" choices="Tick boxes, one per line" required="Required" %}
+        <div class="mt-3">
+            <button class="btn btn-primary" type="submit">Save</button>
+            <a class="btn btn-outline-secondary" href="{{ call.get_absolute_url }}">Cancel</a>
+        </div>
+    </form>
+{% endblock %}

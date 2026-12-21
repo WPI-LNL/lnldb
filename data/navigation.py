@@ -206,6 +206,8 @@ AREAS = [
         Tab('Calendar', 'events:calendar', 'events.view_events', paths=('/db/events/calendar/',), actions=[
             Link('Add notes', 'events:calendar-note-new', 'events.add_calendarnote', icon='plus-lg')]),
         Tab('Open positions', 'events:open-positions', 'events.view_events', paths=('/db/events/open-positions/',)),
+        Tab('Crew chief calls', 'events:calls', 'events.make_crew_calls', paths=('/db/events/calls/',), actions=[
+            Link('New call', 'events:call-new', 'events.make_crew_calls', icon='plus-lg')]),
         Tab('Programs', 'events:programs', 'events.view_events',
             paths=('/db/events/programs/', '/db/events/groups/'), actions=[
                 Link('New program', 'events:program-new', 'events.edit_event_groups', icon='folder-plus'),

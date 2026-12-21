@@ -167,7 +167,8 @@ class PrivateSettingTests(TwoFolders, TestCase):
         self.assertEqual({'%s.%s' % (model._meta.label, field.name) for model, field in private_fields()},
                          {'events.EventAttachment.attachment', 'events.Document.file', 'meetings.MtgAttachment.file',
                           'finance.Encumbrance.receipt_file', 'finance.ParsedTransaction.receipt_file',
-                          'finance.MultiBillingEmail.invoice', 'access.AccessRequest.file'})
+                          'finance.MultiBillingEmail.invoice', 'access.AccessRequest.file',
+                          'events.CallOption.picture'})
 
     def test_deploy_check_warns_about_a_public_folder(self):
         self.assertEqual(private_files_are_private(None), [])

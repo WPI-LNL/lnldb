@@ -1,0 +1,50 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    One call for crew chiefs as exec sees it: its cards, its questions and its next move (events.views.calls.call).
+{% endcomment %}
+
+{% block title %}{{ call.title }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'events:calls' %}">&larr; Crew chief calls</a>{% endblock %}
+{% block page_title %}{{ call.title }}{% endblock %}
+{% block page_sub %}{% include 'partials/_call_status.html' %}{% if call.closes %} · closes {{ call.closes }}{% endif %} · {{ cards|length }} event{{ cards|length|pluralize }}{% endblock %}
+{% block page_actions %}
+    {% for to, label in moves %}
+        <form method="post" action="{% url 'events:call-move' call.pk to %}" class="d-inline">
+            {% csrf_token %}<button class="btn {% if forloop.first %}btn-primary{% else %}btn-outline-secondary{% endif %}" type="submit">{{ label }}</button>
+        </form>
+    {% endfor %}
+    <a class="btn btn-outline-primary" href="{% url 'events:call-edit' call.pk %}">Edit</a>
+    {% if call.state == 'draft' %}
+        <form method="post" action="{% url 'events:call-delete' call.pk %}" class="d-inline" data-confirm="Delete this call?">
+            {% csrf_token %}<button class="btn btn-link text-danger" type="submit">Delete</button>
+        </form>
+    {% endif %}
+{% endblock %}
+
+{% block page %}
+    {% if call.intro %}<p>{{ call.intro|linebreaksbr }}</p>{% endif %}
+
+    <section class="lnl-section">
+        <div class="lnl-section-head">
+            <h2 class="lnl-section-title">Asked once <span class="lnl-count">{{ questions|length }}</span></h2>
+            <a href="{% url 'events:call-questions' call.pk %}">Edit questions</a>
+        </div>
+        {% if questions %}
+            <ol>{% for question in questions %}<li>{{ question.text }}{% if question.required %} <span class="text-body-secondary">(required)</span>{% endif %}</li>{% endfor %}</ol>
+        {% else %}
+            <p class="lnl-empty">No questions. Members only tick what they would chief.</p>
+        {% endif %}
+    </section>
+
+    <section class="lnl-section">
+        <div class="lnl-section-head">
+            <h2 class="lnl-section-title">Events <span class="lnl-count">{{ cards|length }}</span></h2>
+            <a class="btn btn-outline-primary" href="{% url 'events:call-add' call.pk %}">Add events</a>
+        </div>
+        {% for c in cards %}
+            {% include 'partials/_call_card.html' with edit=True %}
+        {% empty %}
+            <div class="lnl-empty-state">No events yet. Add the events and groups to ask about.</div>
+        {% endfor %}
+    </section>
+{% endblock %}

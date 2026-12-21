@@ -1,0 +1,31 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    Every call for crew chief interest, for exec (events.views.calls.call_list).
+{% endcomment %}
+
+{% block title %}Crew chief calls | Lens and Lights at WPI{% endblock %}
+{% block page_title %}Crew chief calls{% endblock %}
+{% block page_sub %}{{ calls|length }} call{{ calls|length|pluralize }}{% endblock %}
+{% block page_actions %}<a class="btn btn-primary" href="{% url 'events:call-new' %}">New call</a>{% endblock %}
+
+{% block page %}
+    {% if calls %}
+        <div class="lnl-table-wrap">
+            <table class="table table-hover lnl-table">
+                <thead><tr><th>Call</th><th>Status</th><th class="lnl-num">Events</th><th>Closes</th></tr></thead>
+                <tbody>
+                    {% for call in calls %}
+                        <tr>
+                            <td><a href="{{ call.get_absolute_url }}">{{ call.title }}</a></td>
+                            <td>{% include 'partials/_call_status.html' %}</td>
+                            <td class="lnl-num">{{ call.options.count }}</td>
+                            <td>{{ call.closes|default:"By hand" }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="lnl-empty-state">No calls yet. Make one to ask who wants to be crew chief for a term's events, or for one event.</div>
+    {% endif %}
+{% endblock %}

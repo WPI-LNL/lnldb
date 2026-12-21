@@ -6,7 +6,7 @@ from django.utils.text import format_lazy
 from django.views.generic import RedirectView
 
 from ..lists import LISTS
-from ..views import list as list_views, groups as group_views, crew as crew_views, documents as document_views, files as file_views, flow as flow_views, interest as interest_views, lines as line_views, reports as report_views, steps as step_views, mkedrm as mkedrm_views, copies as copy_views
+from ..views import list as list_views, groups as group_views, crew as crew_views, documents as document_views, files as file_views, flow as flow_views, interest as interest_views, calls as call_views, lines as line_views, reports as report_views, steps as step_views, mkedrm as mkedrm_views, copies as copy_views
 from ..views import notes as note_views
 from pdfs import views as pdf_views
 
@@ -113,6 +113,17 @@ urlpatterns = [
     re_path(r'^open-positions/(?P<position_id>[0-9]+)/ask/$', interest_views.ask, name="ask-for-position"),
     re_path(r'^open-positions/(?P<position_id>[0-9]+)/$', interest_views.choose, name="position-candidates"),
     re_path(r'^open-positions/chief/(?P<event_id>[0-9]+)/$', interest_views.ask, name="ask-to-chief"),
+    re_path(r'^calls/$', call_views.call_list, name="calls"),
+    re_path(r'^calls/new/$', call_views.call_edit, name="call-new"),
+    re_path(r'^calls/(?P<id>[0-9]+)/$', call_views.call, name="call"),
+    re_path(r'^calls/(?P<id>[0-9]+)/edit/$', call_views.call_edit, name="call-edit"),
+    re_path(r'^calls/(?P<id>[0-9]+)/questions/$', call_views.call_questions, name="call-questions"),
+    re_path(r'^calls/(?P<id>[0-9]+)/add/$', call_views.call_add, name="call-add"),
+    re_path(r'^calls/(?P<id>[0-9]+)/delete/$', call_views.call_delete, name="call-delete"),
+    re_path(r'^calls/(?P<id>[0-9]+)/move/(?P<to>published|open|closed|draft)/$', call_views.call_move, name="call-move"),
+    re_path(r'^calls/cards/(?P<id>[0-9]+)/$', call_views.option_edit, name="call-option"),
+    re_path(r'^calls/cards/(?P<id>[0-9]+)/remove/$', call_views.option_remove, name="call-option-remove"),
+    re_path(r'^calls/cards/(?P<id>[0-9]+)/picture/$', call_views.picture, name="call-picture"),
     re_path(r'^signup/(?P<id>[0-9]+)/$', crew_views.sign_up, name="sign-up"),
     re_path(r'^checkin/(?P<record_id>[0-9]+)/fix/$', crew_views.fix_checkout, name="fix-checkout"),
     re_path(r'^checkin/(?P<record_id>[0-9]+)/remove/$', crew_views.remove_checkin, name="remove-checkin"),

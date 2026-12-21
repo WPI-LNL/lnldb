@@ -1,0 +1,35 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags lnldb_tags %}
+{% comment %}
+    One card in a call for crew chiefs: what it shows, what members tick, and its own questions
+    (events.views.calls.option_edit).
+{% endcomment %}
+
+{% block title %}{{ option }} | {{ call.title }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ call.get_absolute_url }}">&larr; {{ call.title }}</a>{% endblock %}
+{% block page_title %}{{ option }}{% endblock %}
+{% block page_sub %}Its card in the call{% endblock %}
+
+{% block page %}
+    <form method="post" enctype="multipart/form-data" class="lnl-form-page">
+        {% csrf_token %}
+        <section class="lnl-section">
+            <h2 class="lnl-section-title">What members tick</h2>
+            <p class="form-text">Each is crew chief of a department. Give one a role to split it, such as Sound with FOH and Sound with Monitors. The pitch says what is special about it here.</p>
+            {% formset_table choices add_label="Add a department" department="Department" role="Role" pitch="Pitch" %}
+        </section>
+        <section class="lnl-section">
+            <h2 class="lnl-section-title">The card</h2>
+            {% crispy form %}
+        </section>
+        <section class="lnl-section">
+            <h2 class="lnl-section-title">Questions about this event</h2>
+            <p class="form-text">Asked only here, after what members tick.</p>
+            {% formset_table questions add_label="Add a question" text="Question" kind="Answer" choices="Tick boxes, one per line" required="Required" %}
+        </section>
+        <div class="mb-3">
+            <button class="btn btn-primary" type="submit">Save</button>
+            <a class="btn btn-outline-secondary" href="{{ call.get_absolute_url }}#option-{{ option.pk }}">Cancel</a>
+        </div>
+    </form>
+{% endblock %}

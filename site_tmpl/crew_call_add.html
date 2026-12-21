@@ -1,0 +1,42 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    Putting events and groups in a call for crew chiefs (events.views.calls.call_add).
+{% endcomment %}
+
+{% block title %}Add events to {{ call.title }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ call.get_absolute_url }}">&larr; {{ call.title }}</a>{% endblock %}
+{% block page_title %}Add events{% endblock %}
+{% block page_sub %}Event Production&rsquo;s events still to come that need crew. An event in a group comes with its group.{% endblock %}
+
+{% block page %}
+    <form method="get" class="lnl-filters">
+        <div class="lnl-filter"><label for="q">Name</label><input class="form-control" type="search" name="q" id="q" value="{{ asked }}"></div>
+        <button class="btn btn-outline-secondary" type="submit">Find</button>
+    </form>
+    <form method="post">
+        {% csrf_token %}
+        {% if groups %}
+            <h2 class="lnl-section-title">Groups</h2>
+            <ul class="list-unstyled">
+                {% for group in groups %}
+                    <li class="form-check">
+                        <input class="form-check-input" type="checkbox" name="groups" value="{{ group.pk }}" id="group-{{ group.pk }}">
+                        <label class="form-check-label" for="group-{{ group.pk }}">{{ group.name }} <span class="text-body-secondary">{{ group.starts|date:"D M j" }}{% if group.ends|date:"Ymd" != group.starts|date:"Ymd" %} to {{ group.ends|date:"D M j" }}{% endif %}</span></label>
+                    </li>
+                {% endfor %}
+            </ul>
+            <h2 class="lnl-section-title">Events</h2>
+        {% endif %}
+        <ul class="list-unstyled">
+            {% for event in events %}
+                <li class="form-check">
+                    <input class="form-check-input" type="checkbox" name="events" value="{{ event.pk }}" id="event-{{ event.pk }}">
+                    <label class="form-check-label" for="event-{{ event.pk }}">{{ event.event_name }} <span class="text-body-secondary">{{ event.datetime_nice }} · {{ event.location }}</span></label>
+                </li>
+            {% empty %}
+                <li class="lnl-empty">No event still to come matches.</li>
+            {% endfor %}
+        </ul>
+        {% if events or groups %}<button class="btn btn-primary" type="submit">Add the ticked ones</button>{% endif %}
+    </form>
+{% endblock %}

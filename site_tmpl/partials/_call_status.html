@@ -1,0 +1,2 @@
+{# A call's status as a tag: call. #}
+{% with state=call.state %}<span class="lnl-tag{% if state == 'open' %} lnl-tag-ok{% elif state == 'published' %} lnl-tag-info{% endif %}">{{ call.get_state_display }}</span>{% endwith %}

@@ -12,6 +12,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - `making.py`: what every new event starts with. `tell.py`: sending a message by email or Slack, as the person prefers.
 - `clients.py`: who to ask about adding to a client, and the warnings a client's category and fund give.
 - `interest.py`: wanted crew rows and who wants them.
+- `calls.py`: calls for crew chief interest, exec's cards of events and groups (`docs/plans/cc-interest.md`). `views/calls.py`: their pages. Duplicate doesn't copy an event's place in a call.
 - `crew.py`: the crew, stagehand sign-ups, who came, check-in and hours. `views/crew.py`: their pages. `checkin.py`: when check-in is open.
 - `pricing.py`: frozen prices and automatic discounts. `documents.py`: quotes and estimates as sent. `views/documents.py`: their pages. `views/lines.py`: the services page, where services, their questions and their extras are all edited.
 - `copying.py`: duplicating an event, a group or a series. A new field on an event, or a new table that points at one, needs a decision there: does a copy keep it?

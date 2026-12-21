@@ -2589,3 +2589,130 @@ class CrewAttendanceRecord(models.Model):
 
     def __str__(self):
         return '%s - %s' % (self.user.name, self.event.event_name if self.event else 'a deleted event')
+
+
+def call_picture_name(instance, filename):
+    """Where a call option's picture is stored: ``eventuploads/calls/<call id>/<random name>``, among the private
+    folders ``manage.py private_files`` moves."""
+    return '/'.join(['eventuploads', 'calls', str(instance.call_id), random_file_name(filename)])
+
+
+@reversion.register()
+class CrewCall(models.Model):
+    """A call for crew chief interest: events and groups exec picks, which members say they would chief, answering the
+    call's questions (``events/calls.py``, ``docs/plans/cc-interest.md``). The site sends nothing about a call; exec
+    announces it."""
+    DRAFT, PUBLISHED, OPEN, CLOSED = 'draft', 'published', 'open', 'closed'
+    STATUSES = ((DRAFT, 'Draft'), (PUBLISHED, 'Published'), (OPEN, 'Open'), (CLOSED, 'Closed'))
+    title = models.CharField(max_length=128)
+    intro = models.TextField("Introduction", blank=True, help_text="Shown above the events, for members.")
+    status = models.CharField(max_length=16, choices=STATUSES, default=DRAFT, editable=False)
+    closes = models.DateTimeField(null=True, blank=True, help_text="Answers stop at this time. Leave it empty to close "
+                                                                   "it by hand.")
+    made_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                editable=False, related_name='+')
+    made_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-made_on']
+        permissions = (('make_crew_calls', 'Make calls for crew chief interest'),)
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def state(self):
+        """The status, counting an open call past its closing time as closed."""
+        if self.status == self.OPEN and self.closes and self.closes <= timezone.now():
+            return self.CLOSED
+        return self.status
+
+    def get_state_display(self):
+        return dict(self.STATUSES)[self.state]
+
+    def get_absolute_url(self):
+        return reverse('events:call', args=[self.pk])
+
+
+@reversion.register()
+class CallOption(models.Model):
+    """One event or one group in a call, shown as a card. A group is one option for all its days: its crew chiefs go on
+    the group's crew."""
+    call = models.ForeignKey(CrewCall, on_delete=models.CASCADE, related_name='options')
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, null=True, blank=True, related_name='call_options')
+    group = models.ForeignKey(EventGroup, on_delete=models.CASCADE, null=True, blank=True, related_name='call_options')
+    order = models.PositiveSmallIntegerField(default=100, help_text="Where it comes in the call. Lowest first.")
+    services = models.ManyToManyField(Service, blank=True, related_name='+', help_text="The services the card shows.")
+    picture = PrivateFileField(upload_to=call_picture_name, blank=True)
+    note_label = models.CharField("Text box", max_length=255,
+                                  default="Why do you want to CC this, and which would you prefer?",
+                                  help_text="The question above the one text box members fill in for this event.")
+    added_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['order', 'pk']
+        constraints = [
+            models.CheckConstraint(condition=Q(event__isnull=True, group__isnull=False) |
+                                   Q(event__isnull=False, group__isnull=True), name='call_option_event_or_group'),
+            models.UniqueConstraint(fields=['call', 'event'], name='call_option_event_once'),
+            models.UniqueConstraint(fields=['call', 'group'], name='call_option_group_once'),
+        ]
+
+    def __str__(self):
+        return str(self.event or self.group)
+
+    def private_file_url(self):
+        return reverse('events:call-picture', args=[self.pk])
+
+
+@reversion.register()
+class CallChoice(models.Model):
+    """What members tick on an option: crew chief of a department, with an optional role ("Sound (Monitors)"). The
+    pitch says what is special about it on this event."""
+    option = models.ForeignKey(CallOption, on_delete=models.CASCADE, related_name='choices')
+    department = models.ForeignKey(Category, on_delete=models.PROTECT, related_name='+')
+    role = models.CharField(max_length=64, blank=True, help_text="Splits a department, such as FOH or Monitors. It "
+                                                                 "fills in the crew chief's role.")
+    pitch = models.TextField(blank=True)
+    order = models.PositiveSmallIntegerField(default=100)
+
+    class Meta:
+        ordering = ['order', 'pk']
+
+    def __str__(self):
+        return '%s (%s)' % (self.department, self.role) if self.role else str(self.department)
+
+
+@reversion.register()
+class CallQuestion(models.Model):
+    """A question in calls. With neither a call nor an option it is a standard question, edited in the admin and
+    copied into each new call, so changing it never changes a call already made. On a call it is asked once in that
+    call; on an option, only about that event or group."""
+    SHORT, LONG, TICKS, DEPARTMENTS = 'short', 'long', 'ticks', 'departments'
+    KINDS = ((SHORT, 'Short answer'), (LONG, 'Long answer'), (TICKS, 'Tick boxes'),
+             (DEPARTMENTS, 'Tick boxes of the departments'))
+    call = models.ForeignKey(CrewCall, on_delete=models.CASCADE, null=True, blank=True, related_name='questions')
+    option = models.ForeignKey(CallOption, on_delete=models.CASCADE, null=True, blank=True, related_name='questions')
+    text = models.CharField(max_length=255)
+    kind = models.CharField(max_length=16, choices=KINDS, default=SHORT)
+    choices = models.TextField(blank=True, help_text="For tick boxes: one per line.")
+    required = models.BooleanField(default=False)
+    order = models.PositiveSmallIntegerField(default=100, help_text="Lowest first.")
+    active = models.BooleanField(default=True, help_text="A standard question that is ticked is copied into new calls.")
+
+    class Meta:
+        ordering = ['order', 'pk']
+        verbose_name = 'crew chief call question'
+
+    def __str__(self):
+        return self.text
+
+    @property
+    def choice_list(self):
+        """What a tick box question offers."""
+        if self.kind == self.DEPARTMENTS:
+            return [str(department) for department in Category.objects.all()]
+        return [line.strip() for line in self.choices.splitlines() if line.strip()] if self.kind == self.TICKS else []
+
+
+delete_files_with_rows(CallOption, 'picture')

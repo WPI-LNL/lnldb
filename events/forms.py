@@ -27,14 +27,15 @@ from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from easymde.widgets import EasyMDEEditor
 
-from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, SavedLinesFirst, Section, form_footer
+from data.forms import (DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, LinesInlineFormSet, SavedLinesFirst,
+                        Section, form_footer)
 from events.fields import GroupedModelChoiceField
-from events.models import (BaseEvent, CalendarNote, Category, CCReport, CrewNote, CrewSignup, Discount, Event,
+from events.models import (BaseEvent, CalendarNote, CallChoice, CallOption, CallQuestion, Category, CCReport, CrewNote, CrewSignup, Discount, Event,
                            Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
                            EventSubtype, Extra, ExtraInstance, Fee, Hours, Location, LocationRole, OfficeHour,
                            Organization, OrganizationTransfer, OrgBillingVerificationEvent, Position, Pricelist,
                            Program, PullItem, Rental, Service, ServiceAnswer, ServiceInstance, StatusChange,
-                           SurveyAnswer, SurveyResponse, Term)
+                           SurveyAnswer, SurveyResponse, Term, CrewCall)
 from events.states import State
 from events.visibility import Visibility
 from helpers.form_text import markdown_at_msgs
@@ -2222,3 +2223,74 @@ class BulkCheckinForm(forms.Form):
             FormActions(Submit('save', 'Check in', css_class="d-none")),
         )
         super(BulkCheckinForm, self).__init__(*args, **kwargs)
+
+
+class CrewCallForm(forms.ModelForm):
+    """A call for crew chief interest: its title, introduction and closing time."""
+    closes = forms.SplitDateTimeField(required=False, label="Closes",
+                                      help_text="Answers stop at this time. Leave it empty to close it by hand.")
+
+    class Meta:
+        model = CrewCall
+        fields = ('title', 'intro', 'closes')
+        widgets = {'intro': forms.Textarea(attrs={'rows': 4})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.include_media = False
+
+
+class CallOptionForm(forms.ModelForm):
+    """An event's or group's card in a call: where it comes, the services it shows, its picture and the label of its
+    text box. Only services its events book are offered."""
+    picture = forms.ImageField(required=False)
+
+    class Meta:
+        model = CallOption
+        fields = ('order', 'services', 'picture', 'note_label')
+        widgets = {'services': forms.CheckboxSelectMultiple}
+
+    def __init__(self, *args, events=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['services'].queryset = Service.objects.filter(
+            Q(serviceinstance__event__in=[event.pk for event in events]) | Q(pk__in=self.instance.services.all())
+        ).distinct().order_by('category__order', 'longname')
+        self.fields['services'].help_text = "The services the card shows: all of them, or the core ones when the list " \
+                                            "is long."
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.include_media = False
+
+
+class CallChoiceForm(forms.ModelForm):
+    """One thing members tick on a card: a department, with a role when it is split, and its pitch."""
+
+    class Meta:
+        model = CallChoice
+        fields = ('department', 'role', 'pitch')
+        widgets = {'pitch': forms.Textarea(attrs={'rows': 2})}
+
+
+class CallQuestionForm(forms.ModelForm):
+    """A question in a call, or on one card. Tick boxes need their list."""
+
+    class Meta:
+        model = CallQuestion
+        fields = ('text', 'kind', 'choices', 'required')
+        widgets = {'choices': forms.Textarea(attrs={'rows': 2})}
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('kind') == CallQuestion.TICKS and not (cleaned.get('choices') or '').strip():
+            self.add_error('choices', "List what can be ticked, one per line.")
+        return cleaned
+
+
+CallChoiceFormSet = forms.inlineformset_factory(CallOption, CallChoice, form=CallChoiceForm,
+                                               formset=LinesInlineFormSet, extra=0)
+OptionQuestionFormSet = forms.inlineformset_factory(CallOption, CallQuestion, form=CallQuestionForm, fk_name='option',
+                                                   formset=LinesInlineFormSet, extra=0)
+CallQuestionFormSet = forms.inlineformset_factory(CrewCall, CallQuestion, form=CallQuestionForm, fk_name='call',
+                                                 formset=LinesInlineFormSet, extra=0)

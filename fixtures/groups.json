@@ -206,6 +206,11 @@
         "baseevent"
       ],
       [
+        "make_crew_calls",
+        "events",
+        "crewcall"
+      ],
+      [
         "send_event_documents",
         "events",
         "baseevent"
