@@ -547,6 +547,22 @@ class SwipeTests(Categories, ViewTestCase):
         self.assertEqual([(row.user, row.category, row.hours) for row in Hours.objects.all()],
                          [(self.helper, None, Decimal('1.5'))])
 
+    def test_more_than_a_day_is_asked_about(self):
+        """ Nobody at the door can say that a check-in from days ago is right, so the person does. """
+        LeadFactory.create(event=self.event, crew_chief=self.user)
+        BaseEvent.objects.filter(pk=self.event.pk).update(datetime_start=timezone.now() - 72 * HOUR)
+        record = CrewAttendanceRecord.objects.create(user=self.helper, event=self.event, checkin=timezone.now() - 48 * HOUR)
+        mail.outbox = []
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertContains(self.client.post(self.url, {'id': 123456789}), 'asked when they left')
+        self.assertFalse(Hours.objects.exists())
+        self.assertEqual(list(crew.forgotten(self.event)), [record])
+        self.assertIn(reverse('events:fix-checkout', args=[record.pk]), mail.outbox[0].body)
+        self.assertContains(self.client.post(self.url, {'id': 123456789}), 'Welcome')  # and in again
+        # The event is still on, so its end can't be what is filled in
+        page = self.client.get(reverse('events:fix-checkout', args=[record.pk]))
+        self.assertLessEqual(page.context['form'].initial['checkout'], timezone.now())
+
     def test_a_card_at_an_event_they_cannot_see(self):
         LeadFactory.create(event=self.event, crew_chief=self.user)
         BaseEvent.objects.filter(pk=self.event.pk).update(visibility='involved')
@@ -592,6 +608,21 @@ class ForgottenTests(Categories, ViewTestCase):
         self.assertEqual([(row.user, row.hours, row.typed_by) for row in Hours.objects.all()], [(self.user, 4, None)])
         self.assertFalse(crew.forgotten(self.event).exists())
         self.assertEqual(self.client.get(self.url).status_code, 404)
+
+    def test_more_than_a_day_is_filed_only_once_they_say_it_is_right(self):
+        start = timezone.now() - 720 * HOUR
+        BaseEvent.objects.filter(pk=self.event.pk).update(datetime_start=start, datetime_end=start + 2 * HOUR)
+        CrewAttendanceRecord.objects.update(checkin=start)
+        jobs.close_check_ins()
+        came, left = timezone.localtime(start), timezone.localtime(timezone.now() - HOUR)
+        page = self.client.post(self.url, {'checkin_0': came.date(), 'checkin_1': came.time(),
+                                           'checkout_0': left.date(), 'checkout_1': left.time()}, follow=True)
+        self.assertContains(page, "more than a day")
+        hours = str(page.context['form'].total_hrs)
+        self.assertContains(self.client.post(self.url, {'hours_general': hours}), 'This field is required')
+        self.assertFalse(Hours.objects.exists())
+        self.assertEqual(self.client.post(self.url, {'hours_general': hours, 'long_stay': 'on'}).status_code, 302)
+        self.assertEqual(Hours.objects.get().hours, Decimal(hours))
 
     def test_a_lead_answers_for_them(self):
         jobs.close_check_ins()

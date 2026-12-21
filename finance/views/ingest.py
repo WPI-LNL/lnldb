@@ -36,6 +36,7 @@ from finance.forms import (BulkEncumbranceForm, BulkReconcileForm, EncumbranceFo
                            WorkdayCSVUploadForm, rows_and_blank, share_row_choices)
 from finance.importers import (PURCHASE_ORDERS, ImportError_, discard_staged, export_kind,
                                import_workday_export, purge_stale_staged, read_staged, stage_upload)
+from finance.locks import lock_books, locks_books
 from finance.models import (ZERO, Billing, Encumbrance, FundingRequest, FundTransfer,
                             MultiBilling, ParsedTransaction, TransactionStatus, WorkdayTransaction,
                             dollars, fiscal_year_for, money)
@@ -501,10 +502,11 @@ def po_review(request):
     is recorded and the ticked groups' encumbrances are written, in one go. See
     :mod:`finance.purchase_orders`.
 
-    Posting the same page twice writes it once: :func:`apply_review` skips
-    what the first post encumbered, and when both posts created the same new
-    purchase order, the second's ``IntegrityError`` is caught here, has written
-    nothing, and sends the Treasurer back to the page rebuilt.
+    Posting the same page twice writes it once: the second post waits for the
+    first (:mod:`finance.locks`), then finds nothing left to propose. Should
+    two still create the same new purchase order, the second's
+    ``IntegrityError`` is caught here, has written nothing, and sends the
+    Treasurer back to the page rebuilt.
     """
     redirect_to = reverse('finance:queue')
     staged = request.session.get(PO_STAGED_SESSION_KEY) or {}
@@ -527,6 +529,9 @@ def po_review(request):
         _clear_staged_orders(request)
         messages.error(request, str(exc))
         return HttpResponseRedirect(redirect_to)
+    if request.method == 'POST':
+        # Not before the file is read, which a first click deletes once it is done with it.
+        lock_books()
     review = build_review(po_file)
 
     data = request.POST if request.method == 'POST' else None
@@ -722,6 +727,7 @@ def _mark_multibill_paid_on_filing(request, entry):
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
 @require_POST
+@locks_books
 def reconcile(request, pk):
     """
     Save the inline routing form for one bank line in the queue.
@@ -887,6 +893,7 @@ def suggestions_json(request, pk):
 
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
+@locks_books
 def encumbrance(request, pk=None):
     """
     Add (or change) an encumbrance: money set aside for a purchase Workday has
@@ -983,6 +990,7 @@ def encumbrance(request, pk=None):
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
 @require_POST
+@locks_books
 def encumbrance_delete(request, pk):
     """
     Cancel an encumbrance: its open lines stop counting as encumbered.
@@ -1004,6 +1012,7 @@ def encumbrance_delete(request, pk):
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
 @require_POST
+@locks_books
 def match_encumbrance(request, pk):
     """
     Attach a pending encumbrance to the bank line that turned out to be it.
@@ -1121,6 +1130,7 @@ def _chosen_encumbrance(raw):
 @login_required
 @permission_required('finance.settle_subledger', raise_exception=True)
 @require_POST
+@locks_books
 def settle(request, pk):
     """ Mark every slice of a fully-allocated bank line as Settled. """
     txn = get_object_or_404(WorkdayTransaction, pk=pk)
@@ -1136,6 +1146,7 @@ def settle(request, pk):
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
 @require_POST
+@locks_books
 def unreconcile(request, pk):
     """
     Put a bank line back in the queue: delete its entries, settled or not.
@@ -1242,6 +1253,7 @@ def _undone_message(txn, restored, taken_back, unpaid):
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
 @require_POST
+@locks_books
 def bulk_reconcile(request):
     """
     Settle every selected queue row with one set of answers.
@@ -1392,6 +1404,7 @@ def _bulk_entry(txn, answers, user):
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
 @require_POST
+@locks_books
 def bulk_match_encumbrance(request):
     """
     Draw one encumbrance down across every selected queue row.
@@ -1527,6 +1540,7 @@ def _say_ran_short(request, entry, covered, stretched, untouched):
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
 @require_POST
+@locks_books
 def bulk_match_purchase_orders(request):
     """
     *Match & settle all*: draw every listed bill from its PO line's encumbrance.

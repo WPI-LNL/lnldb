@@ -397,6 +397,17 @@ class StepPageTests(ViewTestCase):
         self.assertEqual(event.status_changes.get().called_off_by, 'client')
         self.assertEqual(mail.outbox[0].subject, 'Event canceled by the client: %s' % event.event_name)
 
+    def test_a_client_cannot_cancel_one_that_has_started(self):
+        event = event_at(S.CONFIRMED, contact=self.user, datetime_start=timezone.now() - HOUR)
+        self.assertNotContains(self.client.get(self.page('detail', event)), self.page('cancel', event))
+        self.assertContains(self.client.post(self.page('cancel', event), {'note': 'Never mind'}, follow=True),
+                            'has started')
+        self.assertEqual(self.state(event), S.CONFIRMED)
+        self.allow('cancel_event')
+        self.assertContains(self.client.get(self.page('detail', event)), self.page('cancel', event))
+        self.client.post(self.page('cancel', event), {'called_off_by': 'client', 'note': 'Power cut'})
+        self.assertEqual(self.state(event), S.CANCELLED)
+
     def test_chiefs_and_whoever_entered_it_cannot_cancel(self):
         event = event_at(S.CONFIRMED, submitted_by=self.user)
         LeadFactory.create(event=event, crew_chief=self.user)

@@ -26,7 +26,7 @@ from events.places import call_rain_plan
 from events.states import State
 from finance.models import Billing, ClientType, NoBillNeeded, client_type_for
 
-from .generators import (BuildingFactory, LeadFactory, Event2019Factory, LocationFactory, OrgFactory,
+from .generators import (BuildingFactory, EventFactory, LeadFactory, Event2019Factory, LocationFactory, OrgFactory,
                          ServiceInstanceFactory, UserFactory)
 
 
@@ -308,6 +308,70 @@ class ReadOnlyFormTests(ViewTestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.assertOk(self.client.post(reverse('events:edit', args=[event.pk]), {'event_name': 'Mine now'}), 403)
         self.assertEqual((BaseEvent.objects.get(pk=event.pk).event_name, mail.outbox), ('Spring Gala', []))
+
+
+class ClientEditTests(ViewTestCase):
+    """ What an event's own client and payer can and can't change on its form. """
+
+    def setUp(self):
+        super().setUp()
+        self.org = OrgFactory.create()
+        self.org.associated_users.add(self.user)
+        self.event = Event2019Factory.create(event_name='Spring Gala', state=State.CONFIRMED, contact=self.user,
+                                             billing_org=self.org)
+        self.url = reverse('events:edit', args=[self.event.pk])
+
+    def save(self, **values):
+        response = self.client.post(self.url, dict({
+            'event_name': 'Spring Gala', 'location': self.event.location_id, 'reference_code': '',
+            'datetime_start_0': '2030-04-05', 'datetime_start_1': '19:00',
+            'datetime_end_0': '2030-04-05', 'datetime_end_1': '21:00'}, **values))
+        return response, Event2019.objects.get(pk=self.event.pk)
+
+    def test_entered_into_workday_is_the_treasurers(self):
+        self.assertNotIn('entered_into_workday', self.client.get(self.url).context['form'].fields)
+        self.assertIs(self.save(entered_into_workday='on')[1].entered_into_workday, False)
+        self.user.user_permissions.add(Permission.objects.get(codename='bill_event'))
+        self.assertIs(self.save(entered_into_workday='on')[1].entered_into_workday, True)
+
+    def test_why_it_was_canceled_is_for_who_sees_internal_notes(self):
+        Event2019.objects.filter(pk=self.event.pk).update(state=State.CANCELLED, cancelled_reason='Between ourselves')
+        self.assertNotContains(self.client.get(self.url), 'Between ourselves')
+        self.user.user_permissions.add(Permission.objects.get(codename='event_view_sensitive'))
+        self.assertContains(self.client.get(self.url), 'Between ourselves')
+
+    def test_a_description_has_a_longest(self):
+        long = 'a line\n' * 4000
+        response, event = self.save(description=long)
+        self.assertContains(response, 'Keep it under 20,000', status_code=400)
+        self.assertFalse(event.description)
+        # One that is already there can be saved again, whichever way its lines end
+        Event2019.objects.filter(pk=self.event.pk).update(description=long)
+        response, event = self.save(event_name='Renamed', description=long.replace('\n', '\r\n'))
+        self.assertEqual((response.status_code, event.event_name), (302, 'Renamed'))
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_event_text'))
+        self.assertEqual(self.save(description=long + 'more')[0].status_code, 302)
+
+    def test_a_services_notes_have_a_longest_too(self):
+        line = ServiceInstanceFactory.create(event=self.event)
+        page = self.client.post(reverse('events:services', args=[self.event.pk]),
+                                {'line_%d_detail' % line.pk: 'a' * 20001})
+        self.assertContains(page, 'Keep it under 20,000', status_code=400)
+
+    def test_so_do_a_2012_events_requests(self):
+        event = EventFactory.create(state=State.CONFIRMED, contact=self.user)
+        self.url = reverse('events:edit', args=[event.pk])
+        self.assertContains(self.save(sound_reqs='a' * 20001)[0], 'Keep it under 20,000', status_code=400)
+
+    def test_an_event_that_has_started_keeps_its_start(self):
+        started = timezone.now() - datetime.timedelta(hours=3)
+        Event2019.objects.filter(pk=self.event.pk).update(datetime_start=started,
+                                                          datetime_end=started + datetime.timedelta(hours=8))
+        event = self.save()[1]
+        self.assertEqual((event.datetime_start, event.datetime_end), (started, local(2030, 4, 5, 21)))
+        self.assertEqual(self.save(time_unknown='on')[1].datetime_start, started)
+        LeadFactory.create(event=self.event, crew_chief=self.user)
+        self.assertEqual(self.save()[1].datetime_start, local(2030, 4, 5, 19))
 
 
 class PriceFieldTests(ViewTestCase):

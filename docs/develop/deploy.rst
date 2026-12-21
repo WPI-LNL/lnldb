@@ -26,12 +26,26 @@ These come from the operating system, not from ``pip``:
 Settings a server must have
 ---------------------------
 
-These go in ``.env``. Left out, the site still starts, with values meant for a developer's machine:
+These go in ``.env``. Left out, the site uses values meant for a developer's machine:
 
 - ``SECRET_KEY``: a long random value that is this server's alone. It signs sessions, password resets and the links in
-  bill and survey emails, so changing it signs everyone out and ends the links already sent.
-- ``DEBUG=False``: otherwise an error page shows the code and the settings to whoever caused it.
-- ``ALLOWED_HOSTS``, with ``lnl.wpi.edu`` first: full links are built from the first one.
+  bill and survey emails, so changing it signs everyone out and ends the links already sent. With ``DEBUG`` off, neither
+  the site nor ``manage.py`` starts without one, so a script or a test run started that way needs one too.
+- ``DEBUG=False``: otherwise an error page shows the code and the settings to whoever caused it. It also makes the
+  sign-in cookies https only (``SESSION_COOKIE_SECURE`` and ``CSRF_COOKIE_SECURE``) and links in emails and calendars
+  start with ``https://``, so the site has to be served over https. ``local_settings.py`` can set either cookie
+  otherwise, for a test server without https.
+- ``ALLOWED_HOSTS``, with ``lnl.wpi.edu`` first: full links are built from the first one, and Markdown shows
+  pictures only from it.
+
+Signing in through Microsoft (``SAML2_ENABLED``) has two more, which are right as they are unless WPI's setup changes:
+
+- ``SAML2_WANT_ASSERTIONS_SIGNED`` (on): Microsoft has to sign the part of its answer that says who is signing in.
+- ``SAML2_WANT_RESPONSE_SIGNED`` (off): it has to sign the whole answer.
+
+If every Microsoft sign-in is refused after a change at WPI, their setup may now sign only the whole answer: turn the
+second on and the first off. One is always on: with both off, in ``.env`` or in a ``SAML2_AUTH`` in
+``local_settings.py``, the site asks for the first.
 
 ``python manage.py check --deploy`` lists what else a server should set.
 
@@ -135,8 +149,8 @@ job that fails is marked there, the others still run, and cron mails the output 
      - Every 15 minutes
      - ``meetings/jobs.py``
    * - ``nudge-meeting-notices``
-     - Emails the Secretary's list about a General or Exec meeting (a type that needs 24 hours' notice) 48 hours away with no
-       notice written or scheduled, once per meeting
+     - Emails the Secretary's list about a General or Exec meeting (a type that needs 24 hours' notice) 48 hours away
+       with no notice written or scheduled, once per meeting
      - Every 15 minutes
      - ``meetings/jobs.py``
    * - ``mark-events-happened``
@@ -265,7 +279,8 @@ Checks after a release
 The tests mock everything that talks to an outside service, and real WeasyPrint only runs in CI, never against the
 server's own Pango. After a release that changes packages, check by hand:
 
-- Log out, and log in again through Microsoft.
+- Log out, and sign in once through Microsoft after the release, with a superuser ready at ``/local/login/`` in case it
+  is refused.
 - Open a 2025-style event invoice and a multi-bill invoice (both are drawn by WeasyPrint), and a Funding Request
   Report Form with a PDF receipt in it.
 - Add someone who has never logged in, by picking them from WPI's directory in a people picker, and check their account

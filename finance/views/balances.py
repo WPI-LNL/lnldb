@@ -23,6 +23,7 @@ from finance.checks import OverrideForm, acknowledge, record_overrides, saved_pa
 from finance.filters import filter_context, get_filter_state
 from finance.forms import (BalanceCheckpointForm, FundTransferForm, OpeningBalancesForm,
                            YearCloseForm)
+from finance.locks import locks_books
 from finance.models import (ZERO, BalanceCheckpoint, FiscalYearClose, FundSource,
                             FundTransfer, books_start_date, current_fiscal_year,
                             dollars, fiscal_year_bounds, fiscal_year_for, money,
@@ -106,6 +107,7 @@ def _render_form(request, form, title, intro, cancel_year, **extra):
 
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
+@locks_books
 def checkpoint_new(request):
     """ Write down what Workday says an account holds. """
     initial = {}
@@ -136,6 +138,7 @@ def checkpoint_new(request):
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
 @require_POST
+@locks_books
 def checkpoint_delete(request, pk):
     """ Remove a Workday balance that was copied down wrong. """
     checkpoint = get_object_or_404(BalanceCheckpoint, pk=pk)
@@ -148,6 +151,7 @@ def checkpoint_delete(request, pk):
 
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
+@locks_books
 def transfer_new(request):
     """ Move money from one fund to another inside one account. """
     books_start = books_start_date()
@@ -184,6 +188,7 @@ def transfer_new(request):
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
 @require_POST
+@locks_books
 def transfer_delete(request, pk):
     """
     Take back a transfer recorded by hand.
@@ -207,6 +212,7 @@ def transfer_delete(request, pk):
 
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
+@locks_books
 def opening_balances(request):
     """
     What each account held when the books started, and which fund held it.
@@ -342,6 +348,7 @@ def _year_checklist(year):
 
 @login_required
 @permission_required('finance.close_fiscalyear', raise_exception=True)
+@locks_books
 def close_year(request, fiscal_year):
     """
     Close one finished year: check it, square it, and record what it looked like.
@@ -415,6 +422,7 @@ def close_year(request, fiscal_year):
 @login_required
 @permission_required('finance.close_fiscalyear', raise_exception=True)
 @require_POST
+@locks_books
 def reopen_year(request, fiscal_year):
     """
     Undo a close: forget its snapshot and take back its year-end transfers.

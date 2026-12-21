@@ -17,7 +17,7 @@ from formtools.wizard.views import SessionWizardView
 
 from helpers.mixins import LoginRequiredMixin
 
-from . import radios
+from . import graph, radios
 from .forms import RepeaterAgreementForm
 from .ldap import get_student_id
 
@@ -46,7 +46,7 @@ def _hide_labels(form, *names):
 
 
 class OnboardingUserInfoForm(forms.ModelForm):
-    """Wizard step one: name, nickname, email, class year, student ID and WPI box."""
+    """Wizard step one: name, nickname, email, class year, student ID (while there is none on record) and WPI box."""
     first_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={'placeholder': 'First name'}))
     last_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={'placeholder': 'Last name'}))
     nickname = forms.CharField(max_length=32, required=False, widget=forms.TextInput(attrs={'placeholder': 'Nickname'}))
@@ -61,6 +61,8 @@ class OnboardingUserInfoForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         _hide_labels(self, 'first_name', 'last_name')
+        if self.instance.student_id:
+            del self.fields['student_id']
         self.helper = _helper(
             _section('Personal information'),
             HTML('<label class="form-label">Name<span class="asteriskField">*</span></label>'),
@@ -69,20 +71,19 @@ class OnboardingUserInfoForm(forms.ModelForm):
             'email',
             _section('Student information'),
             Row(Div('class_year', css_class='col-sm-4')),
-            Row(Div('student_id', css_class='col-sm-6'), Div('wpibox', css_class='col-sm-6')),
+            Row(*(Div(name, css_class='col-sm-6') for name in ('student_id', 'wpibox') if name in self.fields)),
         )
 
     def clean_class_year(self):
         return self.cleaned_data['class_year'] or None
 
     def clean_student_id(self):
-        if settings.SYNC_STUDENT_ID:
-            uid = get_student_id(self.instance.username)
-            if uid and (self.cleaned_data['student_id'] == uid or not self.cleaned_data['student_id']):
-                return int(uid)
-        if self.cleaned_data['student_id'] not in ['', None]:
-            return self.cleaned_data['student_id']
-        return None
+        student_id = graph.typed_wpi_id(self.instance, self.cleaned_data['student_id'])
+        if not student_id and settings.SYNC_STUDENT_ID:
+            uid = graph.wpi_id(get_student_id(self.instance.username))
+            if uid and not graph.taken(self.instance, uid):
+                return uid
+        return student_id
 
     class Meta:
         model = get_user_model()
@@ -139,10 +140,16 @@ def new_member_welcome(request):
 
 class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
     """The new member wizard: their details, their contact information, then the repeater guidelines, which someone
-    who has already agreed doesn't see."""
+    who has already agreed doesn't see. Someone whose profile is locked is sent back to Home."""
     template_name = 'onboarding.html'
     form_list = [OnboardingUserInfoForm, OnboardingContactInfoForm, RepeaterAgreementForm]
     condition_dict = {'2': lambda wizard: not wizard.request.user.repeater_ok}
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.locked:
+            messages.info(request, "Your profile is locked. Write to the Secretary to change it.")
+            return HttpResponseRedirect(reverse('home'))
+        return super().dispatch(request, *args, **kwargs)
 
     def get_form_instance(self, step):
         self.instance_dict = {'0': self.request.user}

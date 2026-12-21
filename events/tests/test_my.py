@@ -300,6 +300,9 @@ class MyViewTest(ViewTestCase):
 
     def test_accept_orgtransfer(self):
         user2 = UserFactory.create(password="123")
+        self.org.user_in_charge = user2
+        self.org.save()
+        self.org.associated_users.add(self.user)
         transfer = OrganizationTransfer.objects.create(initiator=self.user, uuid="6ab57f4a278e470b92e428b6a2594269",
                                                        new_user_in_charge=self.user, old_user_in_charge=user2,
                                                        org=self.org)
@@ -312,15 +315,13 @@ class MyViewTest(ViewTestCase):
         transfer.expiry = timezone.now() + timezone.timedelta(days=1)
         transfer.save()
 
-        # If initiator is the one who attempted to complete the transfer, make sure there is a hold in place
-        self.org.user_in_charge = user2
-        self.org.save()
-        self.assertContains(self.client.get(reverse("my:org-accept", args=[transfer.uuid])), "hold")
+        # Someone who isn't the current owner waits a day
+        self.assertContains(self.client.post(reverse("my:org-accept", args=[transfer.uuid])), "hold")
 
-        transfer.initiator = user2
-        transfer.save()
-
-        self.assertContains(self.client.get(reverse("my:org-accept", args=[transfer.uuid])), "Success")
+        OrganizationTransfer.objects.filter(pk=transfer.pk).update(created=timezone.now() - timezone.timedelta(days=2))
+        self.assertContains(self.client.post(reverse("my:org-accept", args=[transfer.uuid])), "Success")
+        self.org.refresh_from_db()
+        self.assertEqual(self.org.user_in_charge, self.user)
 
         # Now check that we get message when already completed
         self.assertContains(self.client.get(reverse("my:org-accept", args=[transfer.uuid])), "Already Completed")

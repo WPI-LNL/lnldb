@@ -13,7 +13,7 @@ from events.states import State
 from events.workflow import Refused, move
 from finance.billing import billing_items
 from finance.billing_forms import billable_events
-from finance.models import MultiBilling, NoBillNeeded
+from finance.models import MultiBilling, NoBillNeeded, ParsedTransaction
 
 from .generators import Event2019Factory, LocationFactory, OrgFactory, ServiceInstanceFactory, UserFactory
 
@@ -222,6 +222,42 @@ class GroupPageTests(ViewTestCase):
         page = self.client.post(reverse('events:group-leave', args=[event.pk]), follow=True)
         self.assertContains(page, 'It keeps its place and payer.')
         self.assertIsNone(again(event).group)
+
+    def test_acting_on_a_group_takes_seeing_its_events(self):
+        self.allow('edit_event_groups', 'review_event', 'add_raw_event')
+        loose = show('Secret Session', visibility='officers')
+        page = {name: reverse('events:group-' + name, args=[self.group.pk]) for name in ('add', 'edit', 'review', 'duplicate')}
+        self.assertNotContains(self.client.get(page['add'] + '?q=secret'), 'Secret Session')
+        self.client.post(page['add'], {'events': [loose.pk]})
+        self.assertIsNone(again(loose).group)
+        self.put(loose, show('Open Session'))
+        leave = reverse('events:group-leave', args=[loose.pk])
+        self.assertEqual(self.client.post(leave).status_code, 403)
+        self.assertEqual(again(loose).group, self.group)
+        for name in ('edit', 'review', 'duplicate'):
+            answer = self.client.get(page[name], follow=True)
+            self.assertContains(answer, 'hidden from you')
+            self.assertNotContains(answer, 'Secret Session')
+        self.client.post(page['review'], {'note': 'All good'})
+        self.assertEqual(again(loose).state, State.HAPPENED)
+        self.client.post(page['edit'], {'name': 'Renamed', 'payer': self.org.pk})
+        self.assertFalse(EventGroup.objects.filter(name='Renamed').exists())
+        self.allow('view_hidden_event')
+        self.assertOk(self.client.get(page['edit']))
+        for name in ('review', 'duplicate'):
+            self.assertContains(self.client.get(page[name]), 'Secret Session')
+        self.assertEqual(self.client.post(leave).status_code, 302)
+        self.assertIsNone(again(loose).group)
+
+    def test_costs_are_of_the_events_someone_can_see(self):
+        self.allow('view_event_billing')
+        hidden, seen = show('Secret Session', visibility='officers'), show('Open Session')
+        self.put(hidden, seen)
+        for event in (hidden, seen):
+            ParsedTransaction.objects.create(linked_event=event, amount=-20, description='Tape')
+        page = self.client.get(reverse('events:group', args=[self.group.pk]))
+        self.assertEqual([entry.linked_event.pk for entry in page.context['costs']], [seen.pk])
+        self.assertNotContains(page, 'Secret Session')
 
     def test_review_page(self):
         self.put(show('Session 1'), show('Session 2', State.CONFIRMED, over=False))

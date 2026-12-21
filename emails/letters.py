@@ -10,7 +10,8 @@ from dataclasses import dataclass, field
 
 from django.utils import timezone
 from django.utils.formats import date_format
-from markdown_deux import markdown
+
+from data.markdown import render
 
 PLACEHOLDER = re.compile(r'\{(\w+)\}')
 
@@ -215,7 +216,7 @@ _STYLES = {
 def to_html(text):
     """Markdown to an email's HTML: what was typed as HTML is shown as text, bare links and addresses are links, and each
     block has its style written on it (E2)."""
-    html = markdown(text, 'email')
+    html = render(text, 'email')
     return re.sub(r'<(%s)\b' % '|'.join(_STYLES), lambda m: '<%s style="%s"' % (m.group(1), _STYLES[m.group(1)]), html)
 
 

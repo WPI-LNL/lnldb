@@ -72,6 +72,7 @@ django==5.2.20
     #   django-storages
     #   djangorestframework
     #   drf-spectacular
+    #   drf-spectacular-sidecar
 django-ajax-selects==3.0.3
     # via -r requirements/base.in
 django-appconf==1.2.0
@@ -126,12 +127,15 @@ djangorestframework==3.18.3
     #   drf-spectacular
 drf-spectacular==0.30.0
     # via -r requirements/base.in
+drf-spectacular-sidecar==2026.10.1
+    # via -r requirements/base.in
 elementpath==4.8.0
     # via xmlschema
 et-xmlfile==2.0.0
     # via openpyxl
 html5lib==1.1
     # via
+    #   -r requirements/base.in
     #   weasyprint
     #   xhtml2pdf
 icalendar==7.3.3

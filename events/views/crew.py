@@ -2,6 +2,7 @@
 The rules are in ``events/crew.py``. The check-in pages are made for a phone first, since that is what crew have on them."""
 from datetime import datetime, timedelta
 
+from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -16,10 +17,11 @@ from django.views.decorators.http import require_GET, require_POST
 
 from data.templatetags.lnldb_tags import when
 from events import checkin as checkin_rules
-from events import crew
+from events import crew, groups
 from events.forms import (BulkCheckinForm, CheckoutHoursForm, CrewCheckinForm, CrewCheckoutForm, CrewFormSet,
                           PositionForm, SignupForm)
 from events.models import BaseEvent, CrewAttendanceRecord, CrewSignup, EventGroup, Position
+from events.visibility import can_view
 from events.workflow import Refused
 from helpers.challenges import is_officer
 from helpers.revision import set_revision_comment
@@ -56,7 +58,7 @@ def _rows(request):
 def positions(request, id):
     """Who is on an event's crew. Officers and any of the event's crew chiefs change all of it."""
     event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm('events.assign_positions', event):
+    if not request.user.has_perm('events.assign_positions', event) or not can_view(request.user, event):
         raise PermissionDenied
     if event.closed:
         messages.error(request, 'Event is closed.')
@@ -80,7 +82,7 @@ def positions(request, id):
 def group_positions(request, id):
     """The crew a group's events share. Each event gets a copy that it can change."""
     group = get_object_or_404(EventGroup, pk=id)
-    if not request.user.has_perm('events.assign_positions'):
+    if not request.user.has_perm('events.assign_positions') or not groups.sees_all(request.user, group):
         raise PermissionDenied
     mk = inlineformset_factory(EventGroup, Position, form=PositionForm, formset=CrewFormSet, fk_name='group')
     mk.form = curry_class(PositionForm, parent=group, departments=PositionForm.departments_for(group))
@@ -171,6 +173,8 @@ def _check_out(request, record, by=None):
     """The two steps of checking out: when you came and left, then how the time splits. ``by`` is a crew chief or officer
     answering for someone else.
 
+    More than a day (``crew.LONG_STAY``) is filed only with a tick that says it is right.
+
     What was posted says which step it answers: only step one sends the times. They are kept in the session for step two,
     and forgotten after ``KEEP_TIMES``, so a check-out someone walked away from starts again."""
     key = 'checkout_%d' % record.pk
@@ -192,7 +196,7 @@ def _check_out(request, record, by=None):
         request.session.pop(key, None)
     came, left, kept = (datetime.fromisoformat(moment) for moment in request.session.get(key, [EPOCH] * 3))
     if timezone.now() - kept > KEEP_TIMES:
-        left = checkin_rules.last_end(record.event) if record.forgot else timezone.now()
+        left = min(checkin_rules.last_end(record.event), timezone.now()) if record.forgot else timezone.now()
         form = CrewCheckoutForm(initial={'checkin': record.checkin, 'checkout': left})
         return page(form)
     posted = request.POST if request.method == 'POST' else None
@@ -200,6 +204,11 @@ def _check_out(request, record, by=None):
     categories, _ = crew.categories_for(record)
     form = CheckoutHoursForm(posted, categories=categories, total_hrs=total, retime=True,
                              split=crew.suggested_split(record, total))
+    if total > crew.LONG_STAY:
+        form.fields['long_stay'] = forms.BooleanField(
+            label="Yes, %s is right" % form.total_words,
+            help_text="That's more than a day. If it's a mistake, change the times.")
+        form.helper.layout.insert(len(form.categories) + 1, 'long_stay')
     if posted is None or not form.is_valid():
         return page(form)
     record.checkin = came
@@ -257,7 +266,7 @@ def share_hours(request, id):
 def remove_checkin(request, record_id):
     """ Take away a check-in that shouldn't be there. Hours already filed are corrected on the hours page. """
     record = get_object_or_404(CrewAttendanceRecord, pk=record_id, event__isnull=False)
-    if not request.user.has_perm('events.edit_event_hours', record.event):
+    if not request.user.has_perm('events.edit_event_hours', record.event) or not can_view(request.user, record.event):
         raise PermissionDenied
     record.delete()
     messages.info(request, "Removed %s's check-in." % record.user)
@@ -278,7 +287,7 @@ def bulk_checkin(request):
         result, name = None, ""
         if request.method == 'POST' and BulkCheckinForm(request.POST, result=None, user_name=None,
                                                         event=event.event_name).is_valid():
-            result, name = _swipe(event, request.POST['id'])
+            result, name = _swipe(request, event, request.POST['id'])
         form = BulkCheckinForm(result=result, user_name=name, event=event.event_name)
         return _step(request, form, "Bulk check-in", reverse("events:crew-bulk"), "Pick another event", sub=event)
     if not events.exists():
@@ -290,7 +299,7 @@ def bulk_checkin(request):
     return _step(request, form, "Bulk check-in")
 
 
-def _swipe(event, student_id):
+def _swipe(request, event, student_id):
     """One card: checks its owner out if they are in, or in if they aren't. Returns what to say and who to greet."""
     person = get_user_model().objects.filter(student_id=student_id).first()
     if person is None:
@@ -299,7 +308,9 @@ def _swipe(event, student_id):
     if record is not None and record.event_id != event.pk:
         return "checkin-fail", ""
     if record is not None:
-        crew.swipe_out(record)
+        if not crew.swipe_out(record):
+            messages.warning(request, "%s was checked in for more than a day, so they are asked when they left. "
+                                      "They get their hours once they answer." % person)
         return "checkout-success", ""
     try:
         crew.check_in(person, event)

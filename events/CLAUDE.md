@@ -59,4 +59,3 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 ## Known oddities (see "Known oddities" in the reference page)
 
 - Rentals are not in the price of an event on the old discount system.
-- On an event with several clients, only every other one's associated people are let in (`perms._leads_to`).

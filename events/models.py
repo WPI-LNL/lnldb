@@ -72,15 +72,9 @@ WORKDAY_FUNDS = (
 
 
 def get_host():
-    """The site's address, for links in calendar files and emails: the first allowed host, with ``https://`` where the
-    site redirects to it (``SECURE_SSL_REDIRECT``)."""
-    out = ''
-    if settings.SECURE_SSL_REDIRECT:
-        out += 'https://'
-    else:
-        out += 'http://'
-    out += settings.ALLOWED_HOSTS[0]
-    return out
+    """The site's address, for links in calendar files and emails: what ``get_base_url`` gives an email's template."""
+    from data.templatetags.lnldb_tags import get_base_url
+    return get_base_url({})
 
 
 def rows_of(relation, *related):

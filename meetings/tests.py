@@ -113,6 +113,11 @@ class MeetingsViewTest(ViewTestCase):
         # Check that if attachment event id does not match event id we throw permission denied
         self.assertOk(self.client.post(reverse("meetings:att-rm", args=[self.meeting2.pk, self.attachment.pk])), 403)
 
+        # A closed one also takes view_mtg_closed
+        models.MtgAttachment.objects.update(private=True)
+        self.assertOk(self.client.post(reverse("meetings:att-rm", args=[self.meeting.pk, self.attachment.pk])), 403)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_closed"))
+
         self.assertRedirects(self.client.post(reverse("meetings:att-rm", args=[self.meeting.pk, self.attachment.pk])),
                              reverse("meetings:detail", args=[self.meeting.pk]))
         self.assertFalse(models.MtgAttachment.objects.filter(pk=self.attachment.pk).exists())
@@ -146,6 +151,32 @@ class MeetingsViewTest(ViewTestCase):
             self.client.post(reverse("meetings:att-edit", args=[self.meeting.pk, self.attachment.pk]), valid_data),
             reverse("meetings:detail", args=[self.meeting.pk]) + "#attachments"
         )
+
+        # Closed now, so it takes view_mtg_closed
+        url = reverse("meetings:att-edit", args=[self.meeting.pk, self.attachment.pk])
+        self.assertOk(self.client.get(url), 403)
+        self.assertOk(self.client.post(url, {"name": "Test File"}), 403)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_closed"))
+        self.assertOk(self.client.get(url))
+
+    def test_the_admin_shows_closed_minutes_and_files_only_to_those_who_may_see_them(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=(
+            "view_meeting", "change_meeting", "view_mtgattachment", "change_mtgattachment")))
+        models.Meeting.objects.update(minutes="Open words", minutes_private="Closed words")
+        models.MtgAttachment.objects.update(name="Closed file", private=True)
+        meeting = reverse("admin:meetings_meeting_change", args=[self.meeting.pk])
+        files = reverse("admin:meetings_mtgattachment_changelist")
+        file = reverse("admin:meetings_mtgattachment_change", args=[self.attachment.pk])
+        self.assertContains(self.client.get(meeting), "Open words")
+        self.assertNotContains(self.client.get(meeting), "Closed words")
+        narrowed = {"minutes_private__contains": "Closed"}
+        self.assertOk(self.client.get(reverse("admin:meetings_meeting_changelist"), narrowed), 400)
+        self.assertContains(self.client.get(files), "0 mtg attachments")
+        self.assertOk(self.client.get(file), 302)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_closed"))
+        self.assertContains(self.client.get(meeting), "Closed words")
+        self.assertOk(self.client.get(reverse("admin:meetings_meeting_changelist"), narrowed))
+        self.assertContains(self.client.get(file), "Closed file")
 
     def test_viewattendance(self):
         # By default, should not have permission to view attendance
@@ -620,6 +651,21 @@ class MeetingEmailTest(ViewTestCase):
             self.assertEqual(message.bcc, [])
             # #602: the link to the meeting is in the description, which calendars show.
             self.assertIn(reverse('meetings:detail', args=[self.meeting.pk]), ics.split('DESCRIPTION')[1])
+
+    def test_invites_follow_who_may_see_the_meeting(self):
+        """ Outside LNL, only kinds on the public calendar are sent, without the agenda; a deactivated account gets none. """
+        from meetings.views import send_invite
+        client = UserFactory(password='x', email='client@example.com', is_superuser=False)
+        gone = UserFactory(password='x', email='gone@example.com', is_active=False)
+        self.subscribe(self.ann, client, gone)
+        send_invite(self.meeting)
+        self.assertEqual({m.to[0]: 'Vote on the console' in m.body for m in self.mail.outbox},
+                         {'ann@wpi.edu': True, 'client@example.com': False})
+        self.gbm.public_calendar = False
+        self.gbm.save()
+        self.mail.outbox.clear()
+        self.assertEqual(send_invite(models.Meeting.objects.get()), 1)
+        self.assertEqual(self.mail.outbox[0].to, ['ann@wpi.edu'])
 
     def test_every_kind_takes_in_a_kind_made_later(self):
         from meetings.views import send_invite

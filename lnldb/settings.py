@@ -15,6 +15,7 @@ import sys
 import tempfile
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 from django.urls import reverse, NoReverseMatch
 
 from lnldb.release import git_sha
@@ -113,6 +114,7 @@ DATABASES = {
 if TESTING and '--keepdb' in sys.argv and DATABASES['default']['ENGINE'] == 'django.db.backends.sqlite3':
     DATABASES['default']['TEST'] = {'NAME': 'default.sqlite3'}
 TEST_RUNNER = 'data.test_runner.TestRunner'
+# The default is for development only: at the end of this file, a site with DEBUG off refuses to start with it.
 SECRET_KEY = env.str("SECRET_KEY", "I am insecure.")
 
 GRAPH_API_AUTHORITY = env.str('GRAPH_API_AUTHORITY', '')
@@ -161,8 +163,10 @@ SAML2_AUTH = {
     'USE_JWT': False,
     'AUTHN_REQUESTS_SIGNED': False,
     'LOGOUT_REQUESTS_SIGNED': False,
-    'WANT_ASSERTIONS_SIGNED': False,
-    'WANT_RESPONSE_SIGNED': False,
+    # Microsoft signs the assertion (who is signing in) and leaves the response around it unsigned. If WPI's setup ever
+    # signs only the response, swap the two in .env. One of them is always on: see the end of this file.
+    'WANT_ASSERTIONS_SIGNED': env.bool('SAML2_WANT_ASSERTIONS_SIGNED', True),
+    'WANT_RESPONSE_SIGNED': env.bool('SAML2_WANT_RESPONSE_SIGNED', False),
     'TOKEN_REQUIRED': False,
     # Fills in a new account's WPI ID from the directory, once (accounts.graph.fill_wpi_id)
     'TRIGGER': {'CREATE_USER': 'accounts.graph.fill_wpi_id'},
@@ -188,7 +192,8 @@ for key in DATABASES:
 
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
-SESSION_ENGINE = 'django.contrib.sessions.backends.cached_db'
+# In the database only, so signing out ends a session in every process: the cache below is one per process.
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
 
 # Times are shown and typed in this zone; the database keeps them in UTC.
 TIME_ZONE = 'America/New_York'
@@ -282,6 +287,8 @@ TEMPLATES = [{
             'data.context_processors.analytics',
             'data.navigation.shell',
         ],
+        # The |markdown filter is ours, which cleans the HTML (data/markdown.py), under the name templates load.
+        'libraries': {'markdown_deux_tags': 'data.markdown'},
         'debug': DEBUG
     },
 }]
@@ -301,6 +308,7 @@ USE_WHITENOISE = env.bool("USE_WHITENOISE", default=False)
 WN_MIDDLEWARE = ('whitenoise.middleware.WhiteNoiseMiddleware',) if USE_WHITENOISE else tuple()
 MIDDLEWARE = (
                  'data.middleware.CompressTextMiddleware',  # first, so it packs what every other one has done
+                 'django.middleware.security.SecurityMiddleware',
                  'django.middleware.common.CommonMiddleware',
              ) + WN_MIDDLEWARE + (
                  'django.contrib.sessions.middleware.SessionMiddleware',
@@ -309,11 +317,15 @@ MIDDLEWARE = (
                  'reversion.middleware.RevisionMiddleware',
                  'django.contrib.auth.middleware.AuthenticationMiddleware',
                  'django.contrib.messages.middleware.MessageMiddleware',
+                 'django.middleware.clickjacking.XFrameOptionsMiddleware',
              ) + DEBUG_TOOLBAR_MIDDLEWARE + (
                  'data.middleware.SwappableRedirectMiddleware',
                  'data.middleware.HttpResponseNotAllowedMiddleware',
                  'hijack.middleware.HijackUserMiddleware',
              )
+
+# The email previews show LNLDB's own pages in a frame. No other site may.
+X_FRAME_OPTIONS = 'SAMEORIGIN'
 
 ROOT_URLCONF = 'lnldb.urls'
 
@@ -331,7 +343,6 @@ INSTALLED_APPS = (
     'django.contrib.admin',
     'django.contrib.admindocs',
     'django.forms',
-    'markdown_deux',
     'django_extensions',
 
     'accounts',
@@ -371,6 +382,9 @@ INSTALLED_APPS = (
 )
 if SAML2_ENABLED:
     INSTALLED_APPS += ('django_saml2_auth',)
+# Only the API reference page needs it, so the site still starts where requirements.txt hasn't been installed since.
+if importlib.util.find_spec('drf_spectacular_sidecar') is not None:
+    INSTALLED_APPS += ('drf_spectacular_sidecar',)
 if USE_DEBUG_TOOLBAR:
     INSTALLED_APPS += ('debug_toolbar',)
 
@@ -433,6 +447,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 AUTHENTICATION_BACKENDS = (
+    'data.backends.SignInLimitBackend',  # first, so it is asked before a password is
     'django.contrib.auth.backends.ModelBackend',  # default
     'data.backends.PermissionShimBackend',
     'permission.backends.PermissionBackend',
@@ -460,7 +475,10 @@ SPECTACULAR_SETTINGS = {
     },
     'SERVE_PUBLIC': False,
     'SERVE_PERMISSIONS': ['rest_framework.permissions.IsAuthenticated'],
-    'SERVE_INCLUDE_SCHEMA': False
+    'SERVE_INCLUDE_SCHEMA': False,
+    # The reference page's scripts come with drf-spectacular-sidecar and are served from here, never a CDN.
+    'SWAGGER_UI_DIST': 'SIDECAR',
+    'SWAGGER_UI_FAVICON_HREF': 'SIDECAR',
 }
 
 # How far ahead Home's "coming up" section looks, in hours.
@@ -538,7 +556,7 @@ MARKDOWN_DEUX_STYLES["notes"] = dict(
 )
 # A letter's body in an email (emails/letters.py): no @ links, which point into the site, but bare links and email
 # addresses become links, and a new line shows as one.
-_BARE_ADDRESS = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
+_BARE_ADDRESS = re.compile(r"\b[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+\b")
 MARKDOWN_DEUX_STYLES["email"] = dict(
     MARKDOWN_DEUX_STYLES["default"],
     link_patterns=[(_BARE_LINK, lambda m: m.group(0) if m.group(0).startswith("http") else "https://" + m.group(0)),
@@ -559,7 +577,10 @@ EASYMDE_OPTIONS = {
     'tabSize': 4,
     'sideBySideFullscreen': False,
     'minHeight': '80px',
-    'previewImagesInEditor': True,
+    'previewImagesInEditor': False,
+    # Preview shows typed HTML as text and drops javascript: links, as the page itself does (data/markdown.py). EasyMDE
+    # draws it with marked 4; marked dropped this option in version 8, so an EasyMDE upgrade needs another way.
+    'renderingConfig': {'markedOptions': {'sanitize': True}},
     # Left to itself EasyMDE fetches Font Awesome from a CDN for its toolbar, and the site never loads anything from one.
     # lnl-theme.css draws the toolbar's fa-* icons with Bootstrap Icons instead.
     'autoDownloadFontAwesome': False,
@@ -581,6 +602,17 @@ try:
     print("Successfully loaded local settings file", file=sys.stderr)
 except OSError:
     pass
+
+if not DEBUG and not TESTING and SECRET_KEY == "I am insecure.":
+    raise ImproperlyConfigured("DEBUG is off, so this site needs a SECRET_KEY of its own: a long random value, set in .env. "
+                               "See docs/develop/deploy.rst.")
+# Microsoft's answer is always signed, whatever .env or a SAML2_AUTH in local_settings.py says.
+if not SAML2_AUTH.get('WANT_RESPONSE_SIGNED', True):
+    SAML2_AUTH['WANT_ASSERTIONS_SIGNED'] = True
+# Worked out here because local_settings.py may be what turns DEBUG off. A browser sends these cookies only over https, so
+# a development server on http needs DEBUG on, or these two set to False in local_settings.py.
+SESSION_COOKIE_SECURE = globals().get('SESSION_COOKIE_SECURE', not DEBUG)
+CSRF_COOKIE_SECURE = globals().get('CSRF_COOKIE_SECURE', not DEBUG)
 
 if "STATIC_ROOT" in locals() and not os.path.exists(STATIC_ROOT):
     os.makedirs(STATIC_ROOT)

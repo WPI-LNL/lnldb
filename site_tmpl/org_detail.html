@@ -70,6 +70,7 @@
                         </a>
                     {% endpermission %}
                 </b></li>
+                {% permission request.user has 'events.list_org_members' of org %}
                 {% for u in org.associated_users.all %}{% if u != org.user_in_charge %}
                     <li>
                         {% permission request.user has 'accounts.view_member' %}
@@ -81,6 +82,7 @@
                         {% endpermission %}
                     </li>
                 {% endif %}{% endfor %}
+                {% endpermission %}
             </ul>
         </div>
         <div class="col-md-3">

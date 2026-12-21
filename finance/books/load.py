@@ -33,6 +33,7 @@ from events.models import BaseEvent, Category, Organization
 from finance import models as finance
 from finance.books import format as fmt
 from finance.books.upgrades import upgrade
+from finance.locks import lock_books
 from finance.models import BooksTransfer, fiscal_year_for
 
 #: What has to be empty before an import, unless the books are replaced. Reference data and bills may be there: a new
@@ -1010,6 +1011,7 @@ def _run(fileobj, options, keep=None):
     log = None
     try:
         with transaction.atomic():
+            lock_books()
             loader.run()
             if keep is None or not report.ok:
                 raise RolledBack()

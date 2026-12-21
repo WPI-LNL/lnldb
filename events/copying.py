@@ -195,12 +195,13 @@ def _copy_files(event, copy):
         new.for_service.set(attachment.for_service.all())
 
 
-def copy_pull_list(source, event):
+def copy_pull_list(source, event, may_price=True):
     """Add another event's pull list to this one's, unticked, after any lines it has. Returns how many lines came.
 
     Prices come along only to an event priced item by item, and how many weeks or days is worked out again from the
-    new event's dates."""
-    priced = event.kind.priced_by_gear
+    new event's dates. ``may_price`` is False for someone who may not change what the client pays: the lines come
+    without prices."""
+    priced = event.kind.priced_by_gear and may_price
     rows = list(source.pull_list.all())
     for row in rows:
         row.pk, row.event, row.pulled, row.returned, row.periods = None, event, False, False, None

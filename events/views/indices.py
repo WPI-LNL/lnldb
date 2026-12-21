@@ -16,6 +16,7 @@ from data.models import QuickLink
 from events import home
 from events.models import BaseEvent, SurveyQuestion
 from events.states import OVER
+from events.visibility import visible_to
 
 
 @login_required
@@ -58,11 +59,11 @@ def admin(request, msg=None):
 @login_required
 @permission_required('events.view_posteventsurveyresults', raise_exception=True)
 def survey_dashboard(request):
-    """ Dashboard for post-event survey results """
+    """ Dashboard for post-event survey results, over the events the person can see """
     now = timezone.now()
-    eligible = BaseEvent.objects.filter(
+    eligible = visible_to(request.user, BaseEvent.objects.filter(
         state__in=OVER, kind__counts_in_stats=True, kind__client_facing=True, kind__priced_by_gear=False, lnl_own=False,
-        datetime_start__gte=now - datetime.timedelta(days=365), datetime_end__lt=now)
+        datetime_start__gte=now - datetime.timedelta(days=365), datetime_end__lt=now))
     events = list(eligible.filter(Q(surveys__isnull=False) | Q(survey_responses__isnull=False)).distinct())
     answers = surveys.ratings(events)
     scores = [(event, surveys.composites(answers[event.pk])) for event in events]

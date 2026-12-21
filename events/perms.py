@@ -18,7 +18,7 @@ Who gets what on an event (``BaseEvent``):
 - the contact, the person who submitted it, and the client's associated people: view, edit text and times,
   attachments and billing details. They get ``edit_event_fund`` on it too, but the price list, fees and payer ask for
   that permission site-wide, so those stay with officers;
-- the contact and the client's people, not the person who submitted it: cancel, until the event has happened;
+- the contact and the client's people, not the person who submitted it: cancel, until the event starts (``views.steps.may_cancel``);
 - the client's owner: the same as the client's people. Changing an event's requester or clients is for officers;
 - the LNL contact: view it, and call its rain plan;
 - anyone with hours on it (``hours__user``): view it. They can leave a note about it too (``events.reports.may_note``);
@@ -52,12 +52,9 @@ def _leads_to(obj, path, user):
     if not rest:
         return rows.filter(pk=user.pk).exists() if rows._result_cache is None else user in rows
     rows = list(rows)
-    # Who gets in here has always depended on how many rows there are: a third step is only taken from a lone row, and
-    # of several rows with people of their own (an event's clients) every second one is passed over.
-    if '__' in rest:
-        rows = rows if len(rows) == 1 else []
-    elif rows and not hasattr(rows[0], rest + '_id'):
-        rows = rows[::2]
+    # A third step (the people of a client's associated clients) has always been taken only from a lone row.
+    if '__' in rest and len(rows) != 1:
+        return False
     return any(_leads_to(row, rest, user) for row in rows)
 
 

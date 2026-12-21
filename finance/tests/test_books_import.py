@@ -11,6 +11,7 @@ import shutil
 import tempfile
 import zipfile
 from decimal import Decimal
+from unittest import mock
 
 import reversion
 from django.contrib.auth.models import Permission
@@ -95,7 +96,9 @@ class RoundTripTests(ImportFixture, TestCase):
     def test_what_comes_back_exports_the_same_file(self):
         emptied()
         self.new_store()
-        report, log = load.load(self.books, load.Options(), file_name='lnl-books.zip')
+        with mock.patch('finance.books.load.lock_books') as lock:
+            report, log = load.load(self.books, load.Options(), file_name='lnl-books.zip')
+        lock.assert_called_once_with()  # nobody changes the books while they are read in
         self.assertTrue(report.ok, report.as_json())
         self.assertEqual(log.direction, BooksTransfer.IMPORT)
         again = zipfile.ZipFile(exported())

@@ -13,7 +13,7 @@ from io import BytesIO
 from django.conf import settings
 from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.staticfiles import finders
-from django.core.exceptions import PermissionDenied, SuspiciousFileOperation
+from django.core.exceptions import BadRequest, PermissionDenied, SuspiciousFileOperation
 from django.db.models import prefetch_related_objects
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
@@ -35,41 +35,44 @@ from events.visibility import can_view
 from projection.models import PITLevel, Projectionist
 
 
-def link_callback(uri, rel):
-    """Where the file behind an address in a PDF's HTML is on this machine, for xhtml2pdf. Empty, which leaves the picture
-    out, for anything that isn't one of the site's own static or media files: people put links in what they type."""
+#: The most events the pages that draw several in one PDF take at once. The event list shows 40 to a page.
+MOST_AT_ONCE = 50
+
+
+def _static_file(uri):
+    """Where the static file behind an address is on this machine, or '' when there isn't one."""
     surl = settings.STATIC_URL
     sroot = settings.STATIC_ROOT
-    murl = settings.MEDIA_URL
-    mroot = settings.MEDIA_ROOT
-    found = None
 
-    if murl and uri.startswith(murl):
-        path = os.path.join(mroot, uri.replace(murl, ""))
-    elif surl and uri.startswith(surl):
-        search_url = uri.replace(surl, "", 1)
-        try:
-            found = finders.find(search_url)
-            path = found or os.path.join(sroot, search_url)
-        except SuspiciousFileOperation:  # ../ and the like
-            return ''
-    else:
+    if not (surl and uri.startswith(surl)):
+        return ''
+    search_url = uri.replace(surl, "", 1)
+    try:
+        found = finders.find(search_url)
+    except SuspiciousFileOperation:  # ../ and the like
         return ''
 
-    path = os.path.realpath(path)
+    path = os.path.realpath(found or os.path.join(sroot, search_url))
     # finders.find looks only in the static folders, the apps' own included; joining a path by hand can climb out of one
-    inside = any(path.startswith(os.path.realpath(folder) + os.sep) for folder in (mroot, sroot) if folder)
+    inside = bool(sroot) and path.startswith(os.path.realpath(sroot) + os.sep)
     return path if (found or inside) and os.path.isfile(path) else ''
 
 
+def link_callback(uri, rel):
+    """Where the file behind an address in a PDF's HTML is on this machine, for xhtml2pdf. Only the site's own static
+    files are drawn: people put links in what they type, and a PDF can't ask who may see an uploaded file. Anything else
+    gets an empty address, which leaves the picture out: xhtml2pdf needs an answer to leave it out."""
+    return _static_file(uri) or 'data:,'
+
+
 def url_fetcher(url):
-    """Lets WeasyPrint read local static and media files (``file://`` URLs) and nothing from the internet. It says what
+    """Lets WeasyPrint read the site's static files (``file://`` URLs) and nothing from the internet. It says what
     kind of file each is: without that, WeasyPrint 52 hands a PNG to GDK-Pixbuf, which most Macs and some servers don't
     have, and the logo is left out."""
     if url.startswith("file://"):
-        path = link_callback(url[7:], "")
+        path = _static_file(url[7:])
         if not path:
-            raise Exception('%s is not a static or media file of this site' % url)
+            raise Exception('%s is not a static file of this site' % url)
         return {'file_obj': open(path, 'rb'), 'mime_type': mimetypes.guess_type(path)[0]}
     else:
         raise Exception('Non-local files are not implemented for safety reasons')
@@ -179,8 +182,8 @@ def check_can_view_workorder(user, event):
 
 
 def check_can_view_bill(user, event):
-    """Refuse (403) anyone who may not see this event's bill. Before approval that takes ``events.bill_event`` too."""
-    if not user.has_perm('events.view_event_billing', event):
+    """Refuse (403) anyone who may not see this event, or its bill. Before approval that takes ``events.bill_event`` too."""
+    if not user.has_perm('events.view_event_billing', event) or not can_view(user, event):
         raise PermissionDenied
     if not event.approved and not user.has_perm('events.bill_event', event):
         raise PermissionDenied
@@ -188,8 +191,11 @@ def check_can_view_bill(user, event):
 
 def get_events_or_404(ids):
     """The events in a comma-separated list of IDs, by start time. IDs that match nothing are skipped; if none
-    match, 404."""
-    events = list(BaseEvent.objects.filter(pk__in=ids.split(',')).order_by('datetime_start'))
+    match, 404. More than ``MOST_AT_ONCE`` are refused (400)."""
+    ids = set(ids.split(','))
+    if len(ids) > MOST_AT_ONCE:
+        raise BadRequest("Pick %d events or fewer." % MOST_AT_ONCE)
+    events = list(BaseEvent.objects.filter(pk__in=ids).order_by('datetime_start'))
     if not events:
         raise Http404("Could not find any matching events.")
     return events
@@ -259,18 +265,25 @@ def draw_document(about, kind, preview=False):
     return joined.getvalue()
 
 
+def sent_to_client(user, event):
+    """The latest document a client was sent for an event, which is what they read before it is reviewed rather than a
+    price LNL hasn't sent. None for whoever can see every event's billing, once it is reviewed, and when nothing was."""
+    if event.reviewed or user.has_perm('events.view_event_billing') \
+            or not user.has_perm('events.view_event_billing', event):
+        return None
+    from events.documents import history
+    return next((document for document in history(event) if document.counts), None)
+
+
 @login_required
 def generate_event_bill_pdf(request, event):
     """An event's quote (before review) or invoice (after), drawn as it stands now. Nothing is kept: what LNL makes for
     a client is a ``Document``. ``?estimate=1`` prints ESTIMATE in the quote's corner, and ``?raw=1`` gives the HTML.
     Before review, a client gets the latest document made, if there is one, so nobody reads a price LNL hasn't given."""
     event = get_object_or_404(BaseEvent, pk=event)
-    if not event.reviewed and not request.user.has_perm('events.view_event_billing') \
-            and request.user.has_perm('events.view_event_billing', event):
-        from events.documents import history
-        sent = next((document for document in history(event) if document.counts), None)
-        if sent is not None:
-            return HttpResponseRedirect(sent.private_file_url())
+    sent = sent_to_client(request.user, event)
+    if sent is not None:
+        return HttpResponseRedirect(sent.private_file_url())
     check_can_view_bill(request.user, event)
     word = document_word(event, estimate=bool(request.GET.get('estimate')))
     html = _event_html(event, word, request)
@@ -324,7 +337,7 @@ def write_weasyprint_pdf(html, pdf_file):
 def view_quote(request, id):
     """A quote or invoice saved before documents were, as it was when it was made."""
     quote = get_object_or_404(Quote, pk=id)
-    if not request.user.has_perm('events.view_event_billing', quote.event):
+    if not request.user.has_perm('events.view_event_billing', quote.event) or not can_view(request.user, quote.event):
         raise PermissionDenied
     if request.GET.get('raw'):
         return HttpResponse(quote.html)
@@ -369,7 +382,8 @@ def generate_event_pdf_multi(request, ids=None):
 def generate_event_bill_pdf_multi(request, ids=None):
     """Bills for several events in one PDF.
 
-    Each event needs the permission its own bill needs. One refusal refuses them all.
+    Each event needs the permission its own bill needs, and one refusal refuses them all. A client gets the latest
+    document they were sent for an event that isn't reviewed yet, as on its own page (``sent_to_client``).
     """
     if not ids:
         return HttpResponse("Should probably give some ids to return pdfs for.")
@@ -377,9 +391,16 @@ def generate_event_bill_pdf_multi(request, ids=None):
     for event in events:
         check_can_view_bill(request.user, event)
 
-    writer = PdfWriter()
+    writer, added = PdfWriter(), set()
     for event in events:
-        writer.append(generate_event_bill_pdf_standalone(event, request=request, return_stream=True))
+        sent = sent_to_client(request.user, event)
+        if sent is None:
+            writer.append(generate_event_bill_pdf_standalone(event, request=request, return_stream=True))
+        elif sent.pk not in added:  # a group's is one document for all of its events
+            added.add(sent.pk)
+            with sent.file.open('rb') as stored:
+                writer.append(BytesIO(stored.read()))
+
     output_file = BytesIO()
     writer.write(output_file)
 

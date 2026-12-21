@@ -194,7 +194,7 @@ def text_matches(qs, query_words, fields):
 EXCERPT_BEFORE = 60
 EXCERPT_LENGTH = 200
 
-_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+_LINK = re.compile(r"!?\[([^\[\]]*)\]\([^)]*\)")
 _MARKUP = re.compile(r"[*_`#>|~]+|<[^>]*>")
 _SPACE = re.compile(r"\s+")
 
@@ -731,6 +731,10 @@ def scopes_for(user):
     return [k for k in KINDS if k.allowed(user)]
 
 
+#: Only this many of the words typed are looked for: each one is more tables for the database to join.
+MOST_WORDS = 10
+
+
 def run(user, q, scope='all', params=None):
     """
     Search for ``q``. With ``scope`` "all", one section per kind that found
@@ -738,7 +742,7 @@ def run(user, q, scope='all', params=None):
     exactly). With a single kind, that kind's section only, with its filters.
     """
     params = params or {}
-    query_words = normalize(q).split()
+    query_words = normalize(q).split()[:MOST_WORDS]
     if not query_words:
         return []
     kinds = scopes_for(user)

@@ -59,6 +59,30 @@ class LaptopTestCase(ViewTestCase):
         retrieval = models.LaptopPasswordRetrieval.objects.get()
         self.assertEqual((retrieval.laptop, retrieval.user, retrieval.admin), (self.laptop, self.user, False))
 
+    def test_the_admin_sets_passwords_but_never_shows_them(self):
+        self.laptop.user_password, self.laptop.admin_password = 'Quiet-harbor', 'Slow-river'
+        self.laptop.save()
+        url = reverse('admin:devices_laptop_change', args=[self.laptop.pk])
+        self.user.user_permissions.add(Permission.objects.get(codename="view_laptop"))
+        page = self.client.get(url)
+        self.assertContains(page, 'Test Laptop')
+        self.assertNotContains(page, 'Quiet-harbor')
+        self.assertNotContains(page, 'Slow-river')
+        self.user.user_permissions.add(Permission.objects.get(codename="change_laptop"))
+        page = self.client.get(url)
+        self.assertContains(page, 'name="admin_password"')
+        self.assertNotContains(page, 'Quiet-harbor')
+        self.assertNotContains(page, 'Slow-river')
+        self.assertOk(self.client.get(reverse('admin:devices_laptop_changelist'), {'admin_password': 'Slow-river'}), 400)
+        # One left blank is kept
+        self.client.post(url, {'name': 'Test Laptop', 'user_password': '', 'admin_password': 'New-river'})
+        self.laptop.refresh_from_db()
+        self.assertEqual((self.laptop.user_password, self.laptop.admin_password), ('Quiet-harbor', 'New-river'))
+        # A new laptop needs both
+        self.user.user_permissions.add(Permission.objects.get(codename="add_laptop"))
+        page = self.client.post(reverse('admin:devices_laptop_add'), {'name': 'Another', 'user_password': 'x'})
+        self.assertEqual(list(page.context['adminform'].form.errors), ['admin_password'])
+
     def test_laptop_admin_password(self):
         url = reverse("laptops:admin-password", args=[self.laptop.pk])
         self.assertOk(self.client.get(url), 403)

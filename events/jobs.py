@@ -13,6 +13,7 @@ from data.jobs import daily, each, every, weekly
 from emails import letters
 from emails.generators import SurveyEmailGenerator
 from events import checkin, office_hours as officehours, reports, surveys
+from events.crew import leave_unanswered
 from events.live25 import LookupFailed, find_event_id
 from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, ReportReminder,
                            get_host, events_with_projection)
@@ -110,13 +111,7 @@ def close_check_ins():
     def close(record):
         if record.event is not None and checkin.closes_at(record.event) > now:
             return False
-        if not CrewAttendanceRecord.objects.filter(pk=record.pk, active=True).update(active=False, forgot=True):
-            return False
-        if record.event is not None:
-            tell_now([record.user], "You didn't check out of %s" % record.event.event_name,
-                     'You checked in to "%s" and never checked out, so your hours are missing. When did you leave?\n\n%s%s' % (
-                         record.event.event_name, get_host(), reverse('events:fix-checkout', args=[record.pk])))
-        return True
+        return leave_unanswered(record, tell_now)
 
     closed = each(CrewAttendanceRecord.objects.filter(active=True).select_related('event', 'user'), close)
     return plural(closed, 'check-in') + ' closed.' if closed else ''

@@ -15,7 +15,7 @@ from ajax_select.fields import AutoCompleteSelectField
 
 from data.forms import FieldAccessForm, FieldAccessLevel, LinesModelFormSet, Section
 from meetings.models import MeetingType
-from . import radios
+from . import graph, radios
 from .models import Officer, ProfilePhoto, Radio, RadioMove, event_fields, mdc_key, UserPreferences
 from .ldap import get_student_id
 
@@ -200,14 +200,16 @@ class UserEditForm(FieldAccessForm):
     """A person's profile form. Who can change what (``FieldAccess``):
 
     - the person themselves, unless their account is locked: their name, email and contact details, WPI box, class year,
-      nickname and pronouns;
-    - the person themselves, locked or not: their student ID, unless ``SYNC_STUDENT_ID`` is on and they have one;
-    - someone with ``accounts.change_user``: another person's name, email and contact details, WPI box and class year;
+      nickname and pronouns, and their student ID while it is blank;
+    - someone with ``accounts.change_user``: another person's name, contact details, WPI box, class year and student ID,
+      and their email when ``User.may_change_login`` allows it (a superuser's or an officer's is theirs or a superuser's
+      to change);
     - ``accounts.change_membership``: groups, away date and officer title;
     - ``accounts.edit_mdc``: the radio ID and the repeater guidelines answer (the Repeater Manager).
 
-    A username shows and nobody but a superuser changes it. People outside LNL never see the student and internal
-    fields. Choosing an officer title moves that position (and its photo) to this person.
+    On someone else's profile, a person with only the last two gets only the fields they may change. A username shows and
+    nobody but a superuser changes it. People outside LNL never see the student and internal fields. Choosing an officer
+    title moves that position (and its photo) to this person.
     """
     title = forms.ModelChoiceField(queryset=Officer.objects.filter(user__isnull=True), required=False,
                                    label="Officer title")
@@ -237,13 +239,18 @@ class UserEditForm(FieldAccessForm):
         self.fields['title'].queryset = Officer.objects.filter(Q(user__isnull=True) | Q(user=instance_user))
         self.fields['title'].initial = Officer.objects.filter(user=instance_user).first()
 
+        if request_user != instance_user and not request_user.has_perm('accounts.change_user', instance_user):
+            for name in [name for name, field in self.fields.items() if field.disabled]:
+                del self.fields[name]
+
     def clean_student_id(self):
-        """A member who leaves it blank gets their ID from WPI's servers, when ``SYNC_STUDENT_ID`` is on."""
-        student_id = self.cleaned_data.get('student_id', None)
+        """One ID, one account. A member who leaves it blank gets their ID from WPI's servers, when ``SYNC_STUDENT_ID``
+        is on."""
+        student_id = graph.typed_wpi_id(self.instance, self.cleaned_data.get('student_id'))
         if not student_id and self.instance.is_lnl and settings.SYNC_STUDENT_ID:
-            uid = get_student_id(self.instance.username)
-            if uid:
-                return int(uid)
+            uid = graph.wpi_id(get_student_id(self.instance.username))
+            if uid and not graph.taken(self.instance, uid):
+                return uid
         return student_id
 
     def save(self, commit=True):
@@ -287,7 +294,12 @@ class UserEditForm(FieldAccessForm):
         )
         hasperm = FieldAccessLevel(
             lambda user, instance: (user != instance) and user.has_perm('accounts.change_user', instance),
-            enable=('email', 'first_name', 'last_name', 'addr', 'wpibox', 'phone', 'class_year')
+            enable=('first_name', 'last_name', 'addr', 'wpibox', 'phone', 'class_year')
+        )
+        edit_email = FieldAccessLevel(
+            lambda user, instance: ((user != instance) and user.has_perm('accounts.change_user', instance)
+                                    and user.may_change_login(instance)),
+            enable=('email',)
         )
         edit_groups = FieldAccessLevel(
             lambda user, instance: user.has_perm('accounts.change_membership', instance),
@@ -298,7 +310,9 @@ class UserEditForm(FieldAccessForm):
             enable=('mdc', 'repeater_agreement')
         )
         edit_student_id = FieldAccessLevel(
-            lambda user, instance: (user == instance) and (not instance.student_id or not settings.SYNC_STUDENT_ID),
+            # One already on record changes only with accounts.change_user; your own can be filled in while blank.
+            lambda user, instance: not (user == instance and user.locked) and (
+                user.has_perm('accounts.change_user', instance) or (user == instance and not instance.student_id)),
             enable=('student_id',)
         )
         unaffiliated = FieldAccessLevel(
@@ -309,7 +323,8 @@ class UserEditForm(FieldAccessForm):
 
 class UserAddForm(UserCreationForm):
     """Make an account by hand. Rarely needed: accounts are made when someone first logs in with WPI, or is
-    picked from the WPI directory. The password is optional."""
+    picked from the WPI directory. Only a superuser gets the password boxes, as on the page that sets someone
+    else's password (``views.PasswordSetView``), and may leave them empty: the person then logs in with WPI."""
     error_messages = {
         'password_mismatch': "The two password fields didn't match.",
     }
@@ -318,7 +333,7 @@ class UserAddForm(UserCreationForm):
         model = get_user_model()
         fields = ['username', 'email', 'first_name', 'last_name']
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, request_user, *args, **kwargs):
         self.base_fields['password1'].required = False
         self.base_fields['password2'].required = False
         self.helper = FormHelper()
@@ -338,24 +353,26 @@ class UserAddForm(UserCreationForm):
             'username',
             'email',
             Row(Div('password1', css_class='col-md-6'),
-                Div('password2', css_class='col-md-6')),
+                Div('password2', css_class='col-md-6')) if request_user.is_superuser else
+            HTML('<p class="text-body-secondary">They log in with their WPI Microsoft account. For someone without one, '
+                 'ask the Webmaster to set a password on their profile.</p>'),
 
             FormActions(
                 Submit('save', 'Add user'),
             )
         )
         super().__init__(*args, **kwargs)
+        if not request_user.is_superuser:
+            del self.fields['password1'], self.fields['password2']
 
     # Passwords are optional: __init__ makes both boxes not required, and Django's own
     # validate_passwords only complains when both are filled in and differ.
 
     def save(self, commit=True):
-        """Save the account, setting a password only if one was typed. Skips UserCreationForm's save, which always
-        sets one."""
+        """Save the account with the password typed, or an unusable one if none was. Skips UserCreationForm's save, which
+        expects one."""
         user = forms.ModelForm.save(self, commit=False)
-
-        if self.cleaned_data['password1']:
-            user.set_password(self.cleaned_data["password1"])
+        user.set_password(self.cleaned_data.get('password1') or None)
         if commit:
             user.save()
         return user
@@ -409,6 +426,9 @@ class UserPreferencesForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         prefs = self.instance
+        if not prefs.user.has_perm('meetings.view_mtg'):  # the kinds send_invite would send them
+            kinds = self.fields['meeting_invite_subscriptions']
+            kinds.queryset = kinds.queryset.filter(public_calendar=True)
         added = list(prefs.cc_add_subscriptions or [])
         self.initial.update({
             'cc_add_email': 'email' in added, 'cc_add_slack': 'slack' in added,

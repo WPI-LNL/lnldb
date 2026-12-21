@@ -22,6 +22,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import prefetch_related_objects
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.utils.html import format_html
 
 from events.models import BaseEvent, Event2019, Organization
 from events.states import State
@@ -472,7 +473,8 @@ class BillWorktagForm(forms.Form):
             self.initial.setdefault('worktag', worktag)
             self.initial.setdefault('fund', fund)
         if source:
-            self.fields['worktag'].help_text = "Filled in: %s" % source
+            # A help text is HTML, so a name goes into one with format_html.
+            self.fields['worktag'].help_text = format_html("Filled in: {}", source)
         self.helper = finance_form_helper()
         self.helper.layout = Layout(*self.layout_fields())
 

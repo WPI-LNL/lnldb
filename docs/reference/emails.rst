@@ -18,18 +18,19 @@ How it works
   in ``events/surveys.py``; see "Survey" in :doc:`events`.
 - **Letters** (``letters.py``) are the emails whose words officers change on the site: the welcome email; the words a
   new meeting notice starts with (``meetings.forms``); the first-time crew chief's resources, the survey's subject and
-  opening line and the report reminder's paragraphs, which are *parts* drawn inside their own templates with
-  ``{% letter %}`` (``templatetags/letters.py``); and the plain-text drafts a bill starts from, for one event and for
-  several (``finance.views.billing``). Each kind is listed in code with its label, the permission that
-  edits it, its placeholders and the wording a new install starts from; the words are a ``Letter`` row, kept by
-  django-reversion. ``letters.words`` reads the row, or the starting wording if there is none, so a letter always goes.
-  A body is Markdown with placeholders such as ``{first_name}``, filled by ``letters.fill`` and never by Django's
-  templates; a list fills one ``- item`` line each. The Markdown style ``email`` (settings) shows typed HTML as text,
-  makes bare links and addresses into links and keeps new lines; ``letters.to_html`` writes the inline styles on each
-  block, and ``letters.to_text`` writes out links for the text part. Both go into ``emails/email_letter``. A subject is
-  filled by ``letters.fill_subject``, which keeps it to one line, since a list placeholder there would break the
-  email's header. ``{% letter %}`` fills its HTML with the values escaped (``letters.escape_markdown``), since they are
-  what people typed, such as an event's name, and must not make a link in an LNL email.
+  opening line and the report reminder's paragraphs, which are *parts* drawn inside their own templates with ``{% letter
+  %}`` (``templatetags/letters.py``); and the plain-text drafts a bill starts from, for one event and for several
+  (``finance.views.billing``). Each kind is listed in code with its label, the permission that edits it, its
+  placeholders and the wording a new install starts from; the words are a ``Letter`` row, kept by django-reversion.
+  ``letters.words`` reads the row, or the starting wording if there is none, so a letter always goes. A body is Markdown
+  with placeholders such as ``{first_name}``, filled by ``letters.fill`` and never by Django's templates; a list fills
+  one ``- item`` line each. The Markdown style ``email`` (settings, drawn by ``data.markdown.render``) shows typed HTML
+  as text, makes bare links and addresses into links and keeps new lines; ``letters.to_html`` writes the inline styles
+  on each block, and ``letters.to_text`` writes out links for the text part. Both go into ``emails/email_letter``. A
+  subject is filled by ``letters.fill_subject``, which keeps it to one line, since a list placeholder there would break
+  the email's header; every other email's subject goes through ``generators.one_line`` for the same reason. ``{% letter
+  %}`` fills its HTML with the values escaped (``letters.escape_markdown``), since they are what people typed, such as
+  an event's name, and must not make a link in an LNL email.
 - **The Emails page** (People, *Emails*, ``views.preview_list``) previews every email with invented data for officers.
   A letter has *Edit* for whoever has its permission (``views.letter_edit``): the subject and body, a preview that
   redraws as you type (``views.letter_draft``, ``static/js/letter-editor.js``), *Send me a test* to your own address,

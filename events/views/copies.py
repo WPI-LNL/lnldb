@@ -5,7 +5,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 
-from events import copying
+from events import copying, groups
 from events.forms import CopyForm
 from events.models import BaseEvent, Event2019, EventGroup
 from events.views.flow import check_can_view
@@ -62,6 +62,9 @@ def duplicate_group(request, id):
     if not (request.user.has_perm('events.add_raw_event') and request.user.has_perm('events.edit_event_groups')):
         raise PermissionDenied
     original = get_object_or_404(EventGroup, pk=id)
+    if not groups.sees_all(request.user, original):
+        messages.error(request, "Some of this group's events are hidden from you, so someone who can see them all has to copy it.")
+        return HttpResponseRedirect(original.get_absolute_url())
     events = copying.events_to_copy(original)
     if not events:
         messages.error(request, "No events to copy.")

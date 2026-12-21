@@ -8,16 +8,19 @@ from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 
 from data.views import serve_file
-from events import documents, pricing
+from events import documents, groups, pricing
 from events.forms import AcceptQuoteForm, MakeDocumentForm, RepriceForm
 from events.models import BaseEvent, Document, Event2019, EventGroup
+from events.visibility import can_view
 from events.workflow import Caution
 from helpers.revision import set_revision_comment
 
 
 def _sends(user, about):
-    return user.has_perm('events.send_event_documents') if isinstance(about, EventGroup) \
-        else user.has_perm('events.send_event_documents', about)
+    """Whoever sends documents, for an event they can see, or a group whose events they can all see."""
+    if isinstance(about, EventGroup):
+        return user.has_perm('events.send_event_documents') and groups.sees_all(user, about)
+    return user.has_perm('events.send_event_documents', about) and can_view(user, about)
 
 
 def _home(about, download=None):
@@ -72,10 +75,10 @@ def preview_document(request, id, kind, group=False):
 
 
 def can_read(user, document):
-    """A document is for whoever can see the event's billing: officers, its crew chiefs and its clients. A group's is
-    for those who can see the billing of any of its events."""
+    """A sent document is for whoever can see the event and its billing: officers, its crew chiefs and its clients. A
+    group's is for those who can see any one of its events and that event's billing."""
     events = [document.event] if document.event_id else document.group.events.all()
-    return any(user.has_perm('events.view_event_billing', event) for event in events)
+    return any(user.has_perm('events.view_event_billing', event) and can_view(user, event) for event in events)
 
 
 @login_required
@@ -110,7 +113,7 @@ def accept_document(request, document_id):
 def reprice(request, id):
     """Price an event from its price list again, after its prices were fixed by a quote or a bill."""
     event = get_object_or_404(Event2019, pk=id)
-    if not request.user.has_perm('events.adjust_event_charges', event):
+    if not request.user.has_perm('events.adjust_event_charges', event) or not can_view(request.user, event):
         raise PermissionDenied
     back = reverse('events:detail', args=[event.pk]) + '#billing'
     if event.closed or event.prices_frozen_on is None:

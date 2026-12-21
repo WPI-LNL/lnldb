@@ -363,8 +363,9 @@ class DocumentTests(Priced, ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename='bill_event'))
         Event2019.objects.filter(pk=self.event.pk).update(state=State.REVIEWED, billing_org=self.payer)
         bill = Billing.objects.create(event=self.event, amount=self.TOTAL, date_billed=timezone.localdate())
-        self.client.post(reverse('finance:bill-email', args=[self.event.pk, bill.pk]), {
-            'subject': 'Bill', 'message': 'Attached', 'email_to_orgs': [self.payer.pk]})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('finance:bill-email', args=[self.event.pk, bill.pk]), {
+                'subject': 'Bill', 'message': 'Attached', 'email_to_orgs': [self.payer.pk]})
         document = Document.objects.get()
         self.assertEqual((document.kind, document.total, document.sent_to), ('invoice', self.TOTAL, 'masque@example.com'))
 

@@ -11,6 +11,7 @@ from crispy_forms.utils import TEMPLATE_PACK, render_field
 from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import FileField
+from django.utils.functional import cached_property
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.text import slugify
@@ -110,6 +111,11 @@ class FieldAccessForm(forms.ModelForm):
                 field.disabled = True
                 field.required = False
                 field.value = getattr(instance, field_name, '')
+
+    @cached_property
+    def changed_data(self):
+        """Never a read-only field: a people picker counts as changed when the browser sends nothing for it."""
+        return [name for name in super().changed_data if not self.fields[name].disabled]
 
     def _clean_fields(self):
         for name, field in self.fields.items():

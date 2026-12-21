@@ -112,6 +112,8 @@ class AccessPageTests(ViewTestCase):
     def test_first_whose_then_several_levels_at_once(self):
         self.grant('view_access', 'add_access')
         self.assertContains(self.client.get(reverse('access:new')), 'Whose access is it?')
+        for odd in ('abc', '²', ''):  # no one's number: asked again
+            self.assertContains(self.client.get(reverse('access:new'), {'person': odd}), 'Whose access is it?')
         page = self.client.get(reverse('access:new'), {'person': self.person.pk, 'level': self.office.pk})
         self.assertContains(page, 'Former Exec: May 31, 2032')
         self.assertTrue(page.context['form']['take_%d' % self.office.pk].value())
@@ -461,6 +463,8 @@ class TempIDTests(ViewTestCase):
         self.assertContains(page, 'data-temp-id-ends="2030-04-13"')
         self.assertContains(page, 'js/temp-id-dates.js')
         self.assertNotIn('starts', self.client.get(reverse('access:temp-id-new')).context['form'].initial)
+        self.user.user_permissions.add(Permission.objects.get(codename='approve_tempidrequest'))
+        self.assertOk(self.client.get(reverse('access:temp-id-new'), {'event': '²', 'person': '²'}))
 
     def test_a_called_off_event_is_not_offered(self):
         self.assertContains(self.client.get(reverse('access:temp-id-new')), 'Spring Show')
@@ -839,6 +843,7 @@ class LockboxTests(ViewTestCase):
         event = BoxEvent.objects.get()
         self.assertEqual((list(event.in_box.all()), list(event.missing.all())), ([self.other], [self.third]))
         self.assertEqual(sorted(m.to[0] for m in mail.outbox), sorted(['officer@example.com', 'gr-lnl-vp-db@wpi.edu']))
+        self.assertOk(self.client.get(reverse('access:keys'), {'ring': '²', 'person': '²'}))
         page = self.client.get(reverse('access:keys'))
         # Out first, then missing, then the rest.
         self.assertEqual([(ring, missing) for ring, missing, _ in page.context['rings']],

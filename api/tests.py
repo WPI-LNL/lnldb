@@ -8,6 +8,7 @@ from django.contrib.auth.models import Group
 from django.contrib.sites.shortcuts import get_current_site
 from django.utils import timezone
 import datetime
+import re
 from .templatetags import path_safe
 from accounts.models import Officer
 from events.tests.generators import UserFactory, Event2019Factory, term_around
@@ -283,7 +284,7 @@ class APIViewTest(ViewTestCase):
 
 class AskingWronglyTests(ViewTestCase):
     def test_a_value_that_makes_no_sense_is_a_bad_request(self):
-        for address in ('/api/v1/events?id=abc', '/api/v1/events?start=abc', '/api/v1/events?start=abc&end=2027-01-01',
+        for address in ('/api/v1/events?id=abc', '/api/v1/events?id=' + '9' * 23, '/api/v1/events?start=abc', '/api/v1/events?start=abc&end=2027-01-01',
                         '/api/v1/office-hours?day=x', '/api/v1/office-hours?start=x'):
             self.assertEqual(self.client.get(address, follow=True).status_code, 400, address)
 
@@ -310,6 +311,13 @@ class AskingWronglyTests(ViewTestCase):
         one = count()
         Event2019Factory.create_batch(3, event_name='Show', state='confirmed')
         self.assertEqual(count(), one)
+
+
+class ReferencePageTests(ViewTestCase):
+    def test_it_loads_nothing_from_another_site(self):
+        page = self.client.get('/api/schema/swagger/').content.decode()
+        self.assertIn('swagger-ui-bundle.js', page)
+        self.assertEqual([address for address in re.findall(r'(?:src|href)="([^"]+)"', page) if '//' in address], [])
 
 
 class MeetingsAPITests(ViewTestCase):

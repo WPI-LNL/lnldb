@@ -23,6 +23,7 @@ from finance.checks import (OverrideForm, acknowledge, overrides_for, record_ove
 from finance.filters import back_to, filter_context, get_filter_state
 from finance.forms import (BudgetCategoryFormSet, FRLineItemFormSet, FundingRequestForm,
                            ProjectTagForm, kind_for, rows_and_blank)
+from finance.locks import locks_books
 from finance.models import (FRLineItem, FundingKind, FundingRequest, LineTotals,
                             ParsedTransaction, ProjectTag, budget_name, current_fiscal_year,
                             money, project_tag_costs)
@@ -410,6 +411,7 @@ def category_blocks(formset, categories):
 
 @login_required
 @permission_required('finance.manage_fundingrequest', raise_exception=True)
+@locks_books
 def funding_edit(request, pk=None):
     """
     Edit a funding request or a budget: the header and its lines together.

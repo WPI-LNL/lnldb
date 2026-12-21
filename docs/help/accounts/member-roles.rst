@@ -20,4 +20,8 @@ the foot of the screen.
 .. note::
     Making someone with no roles yet an associate member sends them the welcome email.
 
-`Last Modified: December 16, 2026`
+.. note::
+    Taking someone out of `Officer` also takes away their access to the admin site. If they still need it, tick `Staff
+    status` on their page there.
+
+`Last Modified: December 21, 2026`

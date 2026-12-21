@@ -13,7 +13,7 @@ from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.models import Group
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.views import LoginView, PasswordResetView as DjangoPasswordResetView
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q, Count, Sum
 from django.forms import modelformset_factory
@@ -25,6 +25,7 @@ from django.utils.formats import date_format
 from django.views import generic
 from django_saml2_auth.views import signin as saml_login
 
+from data.backends import WAIT, count_try, too_many_tries
 from data.forms import form_footer
 from emails import letters
 from events import office_hours, reports
@@ -46,7 +47,7 @@ from .models import Officer, ProfilePhoto, Radio, RadioChange, RadioMove, UserPr
 logger = logging.getLogger(__name__)
 
 
-class UserAddView(mixins.SetFormMsgMixin, mixins.HasPermMixin, generic.CreateView):
+class UserAddView(mixins.SetFormMsgMixin, mixins.HasPermMixin, mixins.ConditionalFormMixin, generic.CreateView):
     """Add a new user by hand. Rarely needed: someone's first WPI login makes their account."""
     form_class = forms.UserAddForm
     model = get_user_model()
@@ -59,7 +60,8 @@ class UserAddView(mixins.SetFormMsgMixin, mixins.HasPermMixin, generic.CreateVie
 
 
 class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, generic.UpdateView):
-    """Update user profile"""
+    """Update user profile. Open to the person themselves and to whoever may change any part of it
+    (``forms.UserEditForm``)."""
     slug_field = "username"
     slug_url_kwarg = "username"
     model = get_user_model()
@@ -68,7 +70,9 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
     perms = 'accounts.change_user'
 
     def user_passes_test(self, request, *args, **kwargs):
-        return request.user and request.user.pk == self.get_object().pk
+        person = self.get_object()
+        return request.user == person or any(request.user.has_perm(perm, person)
+                                             for perm in ('accounts.edit_mdc', 'accounts.change_membership'))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -103,13 +107,18 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
             messages.success(self.request, "Welcome email sent.")
 
     def follow_officers(self, old, new):
-        """Only an officer holds a position and is in exec's Slack channel, so keep both in step with their groups."""
+        """Only an officer holds a position and is in exec's Slack channel, and their staff status came with the office,
+        so keep all three in step with their groups."""
         exec_group = Group.objects.get(name="Officer")
         if exec_group not in new:
             position = Officer.objects.filter(user=self.object).first()
             if position:
                 position.user = position.img = None
                 position.save()
+            if exec_group in old and self.object.is_staff and not self.object.is_superuser:
+                self.object.is_staff = False
+                messages.info(self.request, "%s can no longer open the admin. Tick Staff status there if they still "
+                                            "need it." % self.object)
             slack_user = lookup_user(self.object.email)
             if slack_user and exec_group in old:
                 user_kick(settings.SLACK_TARGET_EXEC, slack_user)
@@ -283,6 +292,18 @@ def smart_login(request):
                              extra_context={'background_img': settings.LOGIN_BACKGROUND})(request)
 
 
+class PasswordResetView(DjangoPasswordResetView):
+    """Asks for a password reset email. One address can ask for the same email ten times in 15 minutes."""
+
+    def form_valid(self, form):
+        email = form.cleaned_data['email']
+        if too_many_tries('reset', self.request, email):
+            form.add_error(None, WAIT)
+            return self.form_invalid(form)
+        count_try('reset', self.request, email)
+        return super().form_valid(form)
+
+
 @login_required
 @permission_required('accounts.view_member', raise_exception=True)
 def mdc(request):
@@ -352,12 +373,12 @@ def radio_checkout(request):
                   key=lambda row: (row[0].holder_id is None, not row[1]))  # out, then missing, then the rest
     log = RadioMove.objects.select_related('radio', 'by', 'to').prefetch_related('missing')
     radio_id, person_id = request.GET.get('radio', ''), request.GET.get('person', '')
-    if radio_id.isdigit():
+    if radio_id.isdecimal():
         log = log.filter(radio=radio_id)
-    if person_id.isdigit():
+    if person_id.isdecimal():
         log = log.filter(Q(by=person_id) | Q(to=person_id))
     return render(request, 'users_radio_checkout.html', {
-        'rows': rows, 'log': log[:100], 'narrowed': radio_id.isdigit() or person_id.isdigit()})
+        'rows': rows, 'log': log[:100], 'narrowed': radio_id.isdecimal() or person_id.isdecimal()})
 
 
 def _member_only(request):

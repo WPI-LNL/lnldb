@@ -140,10 +140,11 @@ def assign(position, person):
     return theirs
 
 
-def candidates(position):
+def candidates(position, user):
     """Everyone who asked for a wanted row, first come first, each with what helps to choose: ``cannot``, why they
     can't have it (a chief's row for someone who can't be a chief), or "",
-    ``times`` they have done the same job, ``trainings`` that are valid, and ``week``, what else they are on that week."""
+    ``times`` they have done the same job, ``trainings`` that are valid, and ``week``, what else they are on that week,
+    of the events ``user``, who is choosing, can see."""
     start = timezone.localtime(position.event.datetime_start)
     monday = (start - datetime.timedelta(days=start.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
     week = (monday, monday + datetime.timedelta(days=7))
@@ -163,7 +164,7 @@ def candidates(position):
             'times': done.count(),
             'trainings': sorted({str(record.training.training_type) for record in person.trainings.select_related(
                 'training__training_type') if record.is_valid()}),
-            'week': list(others.select_related('event').order_by('event__datetime_start')),
-            'coming': person.crew_signups.filter(event__datetime_start__range=week).exclude(
-                event__positions__person=person).select_related('event')})
+            'week': list(visible_to(user, others, 'event__').select_related('event').order_by('event__datetime_start')),
+            'coming': visible_to(user, person.crew_signups.filter(event__datetime_start__range=week).exclude(
+                event__positions__person=person), 'event__').select_related('event')})
     return found

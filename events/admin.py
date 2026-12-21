@@ -56,6 +56,11 @@ def client_unarchive(modeladmin, request, queryset):
 
 client_unarchive.short_description = "UN-Set As Archived"
 
+# Django offers an action to whoever can see the list unless it says what it takes
+for action in (enable_show_in_wo_form, disable_show_in_wo_form, enable_setup_only, disable_setup_only, client_archive,
+               client_unarchive):
+    action.allowed_permissions = ('change',)
+
 
 class EventBillingInline(admin.TabularInline):
     model = Billing
@@ -277,7 +282,7 @@ class CalendarNoteAdmin(admin.ModelAdmin):
     date_hierarchy = 'start'
     actions = ['copy_to_next_year']
 
-    @admin.action(description="Copy to next year (same weekday)")
+    @admin.action(description="Copy to next year (same weekday)", permissions=['add'])
     def copy_to_next_year(self, request, queryset):
         """52 weeks on, so a Monday stays a Monday. A note already there is not made twice."""
         made = 0

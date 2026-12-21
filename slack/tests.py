@@ -142,6 +142,20 @@ class SlackViews(ViewTestCase):
         ServiceInstance.objects.create(event=self.event, service=service)
         self.cci = LeadFactory.create(event=self.event, crew_chief=self.user, call_time=setup_start)
 
+    def test_what_people_typed_is_shown_as_typed(self):
+        name = '<https://a.example/|Show> & <!here>'
+        shown = '&lt;https://a.example/|Show&gt; &amp; &lt;!here&gt;'
+        self.event.event_name = self.event.location.name = self.user.last_name = name
+        for blocks in (views.cc_add_notification(self.cci), views.cc_report_reminder(self.cci),
+                       views.event_edited_notification(self.event, self.user, ['location'])):
+            text = json.dumps(blocks)
+            self.assertIn(shown, text)
+            self.assertNotIn('<', text)
+        with self.settings(SLACK_TOKEN='token'), mock.patch('slack_sdk.WebClient.chat_postMessage') as post:
+            post.return_value = {'ok': True, 'message': {}}
+            api.slack_post('U1', text=name)
+        self.assertEqual(post.call_args.kwargs['text'], shown)
+
     def test_cc_add_message(self):
         expected = [
             {

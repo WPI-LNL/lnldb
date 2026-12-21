@@ -71,6 +71,20 @@ class BodyTests(ViewTestCase):
         self.assertIn('<a href="https://lnl.wpi.edu%s"' % reverse('projection:pit-schedule'), html)
 
 
+class NoticePageTests(ViewTestCase):
+    def test_an_address_with_no_notice_is_not_found(self):
+        for page in ('announce', 'announcecc'):
+            for slug in ('abc', '-', '00000000-0000-0000-0000-000000000000'):
+                self.assertEqual(self.client.get('/email/%s/%s/' % (page, slug)).status_code, 404, (page, slug))
+
+
+class SubjectTests(SimpleTestCase):
+    def test_a_subject_is_always_one_line(self):
+        message = generators.DefaultLNLEmailGenerator(subject='Canceled: Client\r\nshow', body='Hi')
+        message.send()
+        self.assertEqual(mail.outbox[0].subject, 'Canceled: Client show')
+
+
 class EmailLookTests(SimpleTestCase):
     """Every email renders on the shared base, its text part is real text, and nothing is loaded from elsewhere."""
 
@@ -163,6 +177,15 @@ class LetterTests(SimpleTestCase):
         self.assertIn('&lt;b&gt;bold&lt;/b&gt;', html)
         self.assertNotIn('<script', html)
         self.assertNotIn('javascript:', html)
+
+    def test_only_the_sites_own_html_is_in_a_letter(self):
+        html = letters.to_html('![x](y\\"class=big//) and ![Plan](https://a.example/b.png)')
+        self.assertNotIn('class=', html)
+        self.assertEqual(html.count('<img'), 1)
+
+    def test_styles_go_only_on_tags(self):
+        html = letters.to_html('[a](https://lnl.wpi.edu "<p <a")')
+        self.assertEqual(html.count('style='), 2)  # the paragraph's and the link's
 
     def test_links_and_addresses(self):
         html = letters.to_html('See https://lnl.wpi.edu/list. Write to lnl-s@wpi.edu or [us](https://lnl.wpi.edu/contact).')

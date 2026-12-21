@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from events.models import BaseEvent, CCReport, CrewAttendanceRecord, EventGroup, Position, rows_of
 from events.states import OFF, OVER
+from events.visibility import can_view
 
 #: The shortest report that can be handed in.
 SHORTEST = 20
@@ -157,8 +158,13 @@ def hand_in(report):
         report.draft, report.created_on = False, timezone.now()
 
 
+def adds_for_others(user, event):
+    """Officers add anyone's report, on the events they can see."""
+    return user.has_perm('events.add_event_report') and can_view(user, event)
+
+
 def may_note(user, event):
     """Crew notes are for whoever was on the crew, named on it, checked in or with hours, and for officers."""
-    return user.has_perm('events.add_event_report') \
+    return adds_for_others(user, event) \
         or event.positions.filter(person=user).exists() or event.hours.filter(user=user).exists() \
         or CrewAttendanceRecord.objects.filter(event=event.pk, user=user).exists()

@@ -5,8 +5,10 @@ import os
 import stat
 from urllib.parse import quote_plus
 
+from ajax_select import registry
+from ajax_select.views import ajax_lookup
 from django.contrib.auth.decorators import login_required
-from django.http import FileResponse, Http404, HttpResponseNotModified
+from django.http import FileResponse, Http404, HttpResponseNotModified, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
@@ -18,6 +20,16 @@ def maintenance(request):
     """Display maintenance page"""
     context = {'title': 'Down for maintenance', 'noindex': True}
     return render(request, 'maintenance.html', context)
+
+
+def lookup(request, channel):
+    """What a picker's box finds (``AJAX_LOOKUP_CHANNELS``). Each channel says who may ask. An empty search finds nothing,
+    and a channel there isn't is a 404."""
+    if not registry.is_registered(channel):
+        raise Http404
+    if not (request.POST if request.method == 'POST' else request.GET).get('term', '').strip():
+        return JsonResponse([], safe=False)
+    return ajax_lookup(request, channel)
 
 
 #: How many of each kind the "everything" results show before linking to the rest.

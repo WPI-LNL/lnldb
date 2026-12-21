@@ -2,7 +2,8 @@
 Files and the pull list
 =======================
 
-They're on the event's `Resources` tab. Keep anything about one event here. Documents for the whole club belong in SharePoint.
+They're on the event's `Resources` tab. Keep anything about one event here. Documents for the whole club belong in
+SharePoint.
 
 Add a file or a link
 --------------------
@@ -17,8 +18,8 @@ Deleting a file here deletes it for good. Clients can add files to their own req
 Pull list
 ---------
 
-The pull list is the gear to bring. Crew chiefs, assigned crew and officers can fill it in. It's split by where each thing is
-kept, so whoever is at the office or the booth sees only what to take from there.
+The pull list is the gear to bring. Crew chiefs, assigned crew and officers can fill it in. It's split by where each
+thing is kept, so whoever is at the office or the booth sees only what to take from there.
 
 - To add a line, type how many and what under the list, pick where it's pulled from, and click `Add`. The place
   starts at the one you used last.
@@ -49,7 +50,10 @@ Pricing a rental:
 - Give each line a `Price each` and say whether that's per week, per day or for the whole rental. `How many` weeks or
   days fills itself from the event's dates, rounded up; type a number to charge for a different length.
 - A line with no price isn't charged, so cables and other things that come along for free can stay on the list.
-- Setting prices takes the same permission as other charges. Anyone else sees them but can't change them.
+- Setting prices takes the same permission as other charges. Anyone else sees them but can't change them, or change how
+  many there are of a line with a price, or remove it.
+- Once a rental is confirmed, the renter can't change its dates, because they decide the price. A crew chief or an
+  officer can.
 - Anything else to charge, such as delivery, is a one-off on the `Billing` tab. An SGA-funded event isn't charged for
   gear, just as it isn't for services.
 - The quote and the bill list each priced line, with how long it's charged for, and end with a line saying the renter

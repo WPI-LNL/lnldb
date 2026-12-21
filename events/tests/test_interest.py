@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import interest
-from events.models import EventKind, Position, PositionInterest
+from events.models import CrewSignup, EventKind, Position, PositionInterest
 from events.states import State
 
 from .generators import crew_row, Event2019Factory, UserFactory
@@ -89,7 +89,7 @@ class InterestTests(ViewTestCase):
         crew_row(event=busy, roles=['A1'], person=active)
         for someone in (active, other):
             PositionInterest.objects.create(position=self.lead, person=someone)
-        first, second = interest.candidates(self.lead)
+        first, second = interest.candidates(self.lead, self.user)
         self.assertEqual((first['person'], first['times'], first['cannot']), (active, 2, ''))
         self.assertEqual([str(position.event) for position in first['week']], ['Other show'])
         self.assertIn("can't be a crew chief", second['cannot'])
@@ -107,6 +107,25 @@ class InterestTests(ViewTestCase):
         self.assertEqual([message.to for message in mail.outbox], [['active@example.com']])
         self.assertContains(self.client.post(reverse('events:ask-for-position', args=[self.lead.pk]), follow=True),
                             'just been filled')
+
+    def test_choosing_names_only_the_events_someone_can_see(self):
+        self.allow('see_crew_interest')
+        helper, start = UserFactory.create(), self.event.datetime_start
+        secret, other = (self.show(name, 0, visibility='officers', datetime_start=start, datetime_end=start + DAY / 8)
+                         for name in ('Secret Show', 'Secret Party'))
+        crew_row(event=secret, roles=['A1'], person=helper)
+        CrewSignup.objects.create(event=other, person=helper)
+        hidden = crew_row(event=secret, tier='chief')
+        for position in (self.lead, hidden):
+            PositionInterest.objects.create(position=position, person=helper)
+        url = reverse('events:position-candidates', args=[self.lead.pk])
+        self.assertNotContains(self.client.get(url), 'Secret')
+        url_hidden = reverse('events:position-candidates', args=[hidden.pk])
+        self.assertEqual(self.client.get(url_hidden).status_code, 403)
+        self.allow('view_hidden_event')
+        self.assertContains(self.client.get(url), 'Secret Show')
+        self.assertContains(self.client.get(url), 'Secret Party')
+        self.assertOk(self.client.get(url_hidden))
 
     def test_seeing_is_not_assigning(self):
         self.allow('see_crew_interest')

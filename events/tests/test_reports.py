@@ -194,7 +194,7 @@ class WritingTests(ViewTestCase):
                          (WORDS + ' Changed.', chief))
 
     def test_a_draft_handed_in_for_someone_else_is_theirs(self):
-        self.user.user_permissions.add(Permission.objects.get(codename='add_event_report'))
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('add_event_report', 'view_events')))
         self.client.post(self.url, {'autosave': 1, 'report': 'Typed before picking a name'})
         chief = person()
         CCReport.objects.create(event=self.event, crew_chief=chief, report='Their old unfinished draft', draft=True)
@@ -234,12 +234,24 @@ class WritingTests(ViewTestCase):
         self.assertRedirects(self.client.get(url), self.url)
 
     def test_a_report_is_edited_under_its_own_event_and_drafts_not_at_all(self):
-        self.user.user_permissions.add(Permission.objects.get(codename='change_ccreport'))
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('change_ccreport', 'view_events')))
         report = CCReportFactory.create(event=self.event, crew_chief=person(), report=WORDS)
         self.assertOk(self.client.get(reverse('events:reports:edit', args=[self.event.pk, report.pk])))
         self.assertEqual(self.client.get(reverse('events:reports:edit', args=[over().pk, report.pk])).status_code, 404)
         CCReport.objects.update(draft=True)
         self.assertEqual(self.client.get(reverse('events:reports:edit', args=[self.event.pk, report.pk])).status_code, 404)
+
+    def test_officers_pages_open_only_on_events_they_can_see(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=(
+            'add_event_report', 'change_ccreport', 'delete_ccreport', 'view_events')))
+        report = CCReportFactory.create(event=self.event, crew_chief=person(), report=WORDS)
+        pages = [self.url, reverse('events:note', args=[self.event.pk]), reverse('events:reports:new', args=[self.event.pk]),
+                 *(reverse('events:reports:' + name, args=[self.event.pk, report.pk]) for name in ('edit', 'remove'))]
+        for page in pages:
+            self.assertOk(self.client.get(page, follow=True))
+        BaseEvent.objects.filter(pk=self.event.pk).update(visibility='officers')
+        for page in pages:
+            self.assertEqual(self.client.get(page).status_code, 403, page)
 
     def test_crew_notes(self):
         url = reverse('events:note', args=[self.event.pk])

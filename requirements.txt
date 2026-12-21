@@ -91,6 +91,7 @@ django==5.2.20
     #   django-storages
     #   djangorestframework
     #   drf-spectacular
+    #   drf-spectacular-sidecar
     #   model-bakery
 django-ajax-selects==3.0.3
     # via -r requirements/base.in
@@ -152,6 +153,8 @@ docutils==0.22.4
     #   sphinx-rtd-theme
 drf-spectacular==0.30.0
     # via -r requirements/base.in
+drf-spectacular-sidecar==2026.10.1
+    # via -r requirements/base.in
 elementpath==4.8.0
     # via xmlschema
 et-xmlfile==2.0.0
@@ -164,6 +167,7 @@ flake8==7.5.0
     # via -r requirements/dev.in
 html5lib==1.1
     # via
+    #   -r requirements/base.in
     #   weasyprint
     #   xhtml2pdf
 icalendar==7.3.3

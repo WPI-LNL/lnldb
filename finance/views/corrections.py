@@ -14,6 +14,7 @@ from django.urls import reverse
 
 from finance.corrections import LineRemoval, SideMove, move_side, remove_workday_line, side_name
 from finance.filters import filter_context
+from finance.locks import locks_books
 from finance.models import FRLineItem, FundingRequest, WorkdayTransaction, dollars
 
 
@@ -34,6 +35,7 @@ class ReasonForm(forms.Form):
 
 @login_required
 @permission_required('finance.view_subledger', raise_exception=True)
+@locks_books
 def remove_line(request, pk):
     """ Take a Workday line imported by mistake out of the ledger, with its entries. """
     txn = get_object_or_404(WorkdayTransaction, pk=pk)
@@ -57,6 +59,7 @@ def remove_line(request, pk):
 
 @login_required
 @permission_required('finance.view_fundingrequest', raise_exception=True)
+@locks_books
 def move_to_other_side(request, pk, line_pk=None):
     """ Move a funding request, or a budget's line, to the other side with every entry on it. """
     funding = get_object_or_404(FundingRequest, pk=pk)

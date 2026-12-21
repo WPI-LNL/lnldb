@@ -20,10 +20,14 @@ How it works
 - **Invites** (``meetings.views.send_invite``) go to each subscriber as a separate message that names only them, so no
   one sees the other recipients (Outlook shows every ``ATTENDEE`` in a shared invite). A subscriber has the meeting's
   kind ticked in Preferences, or *Every kind of meeting* (``UserPreferences.meeting_invites_all``), which takes in kinds
-  made later. Nothing is sent when nobody is subscribed. New sends them after the meetings are saved, over one mail
+  made later. A deactivated account gets none. Someone who may not see meetings (``meetings.view_mtg``) gets them only
+  for kinds on the public calendar (``MeetingType.public_calendar``), without the agenda. Nothing is sent when nobody is
+  subscribed. New sends them after the meetings are saved, over one mail
   connection (``meetings.views.send_invites``); if a send fails, the meetings stay and the page warns which ones got no
   invite. Saving a new date, time or room sends an update, and ``DeleteMeeting.form_valid`` sends the cancellation.
   Calendar files carry a link back to the page (``events.cal.generate_ics``, shared with events).
+- **Closed minutes and closed attachments** need ``meetings.view_mtg_closed`` everywhere: on the meeting's page and its
+  edit form, in search, to open, change or remove a file, and in the admin, which leaves them out for anyone else.
 - **Events in notices** always pass through ``meetings.models.notice_events``, which keeps only Public events that are
   neither called off nor billed, and drops tests. The notice pickers use it, and so do saved notices when they are
   drawn again, in the email, on its web version and on the meeting page's *Emails* tab. That page's *Events* tab goes

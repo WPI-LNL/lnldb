@@ -6,9 +6,7 @@
 {% block page_sub %}{{ u.groups.all|join:", " }}{% if u.pronouns %}{% if u.groups.all %} · {% endif %}{{ u.pronouns }}{% endif %}{% endblock %}
 {% block page_actions %}
     {% if active != False %}
-        {% permission request.user has 'accounts.change_user' of u %}
-            <a class="btn btn-outline-primary" href="{% url "accounts:update" u.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit profile</a>
-        {% elpermission request.user == u %}
+        {% permission request.user == u or request.user has 'accounts.change_user' of u or request.user has 'accounts.edit_mdc' of u or request.user has 'accounts.change_membership' of u %}
             <a class="btn btn-outline-primary" href="{% url "accounts:update" u.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit profile</a>
         {% endpermission %}
         {% if request.user == u and request.user.is_lnl %}
@@ -91,6 +89,7 @@
                     <th>Email</th>
                     <td>{% if u.email %}<a href="mailto:{{ u.email }}">{{ u.email }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                 </tr>
+                {% if request.user == u or u.is_lnl or perms.accounts.view_user %}
                 <tr>
                     <th>Phone</th>
                     <td>{% if u.phone %}<a href="tel:{{ u.phone }}">{{ u.phone }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
@@ -105,6 +104,7 @@
                     <th>WPI Box</th>
                     <td>{{ u.wpibox|or_dash }}</td>
                 </tr>
+                {% endif %}
                 {% if u.is_lnl or u.mdc %}
                     <tr>
                         <th>MDC</th>

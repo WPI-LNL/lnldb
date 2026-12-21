@@ -20,7 +20,7 @@ from events.forms import CancelForm, EventApprovalForm, EventDenialForm, EventRe
 from events.models import BaseEvent, Event2019, StatusChange
 from events.reports import WHO_OWES
 from events.states import NOT_OFF, SETTLED, UNDECIDED, State
-from events.visibility import is_hidden
+from events.visibility import can_view, is_hidden
 from helpers.revision import set_revision_comment
 
 #: What each move is called on its button, and said to do on its page: ``(from, to): (button, sentence)``.
@@ -45,7 +45,7 @@ def _detail(event, tab=''):
 def _check(request, event, to, permission):
     """Refuse someone who may not make this move on this event, whatever its status. If they may but the event can't
     go there now, say so and return the page to send them to."""
-    if not request.user.has_perm(permission, event):
+    if not request.user.has_perm(permission, event) or not can_view(request.user, event):
         raise PermissionDenied
     if to not in workflow.moves(event):
         messages.error(request, "This event is %s, so that can't be done to it now." %
@@ -62,6 +62,13 @@ def _move(request, event, to, **details):
         messages.error(request, str(refusal))
         return False
     return True
+
+
+def may_cancel(user, event):
+    """Officers can cancel any event that hasn't happened. The contact and the client's people can cancel their own until
+    it starts; after that they ask LNL."""
+    return user.has_perm(workflow.CANCEL) or (
+        event.datetime_start > timezone.now() and user.has_perm(workflow.CANCEL, event))
 
 
 def buttons(user, event):
@@ -108,7 +115,7 @@ def buttons(user, event):
         more.append(button('Reopen', page('reopen')))
     if workflow.can_become_not_ours(event) and user.has_perm('events.edit_event_flags'):
         more.append(button('Not ours, keep on calendar', page('not-ours')))
-    if State.CANCELLED in can and state != State.REVIEWED:
+    if State.CANCELLED in can and state != State.REVIEWED and may_cancel(user, event):
         more.append(dict(button('Cancel event', page('cancel')), danger=True))
     return {'main': main, 'more': more}
 
@@ -253,11 +260,14 @@ def review(request, id):
 @login_required
 def cancel(request, id):
     """Call an event off. An officer can cancel any event before it has happened. The contact and the client's people
-    can cancel their own, and then the VP is told."""
+    can cancel their own until it starts (``may_cancel``), and then the VP is told."""
     event = get_object_or_404(BaseEvent, pk=id)
     refused = _check(request, event, State.CANCELLED, workflow.CANCEL)
     if refused:
         return refused
+    if not may_cancel(request.user, event):
+        messages.error(request, "This event has started, so ask LNL to cancel it.")
+        return _detail(event)
     officer = request.user.has_perm(workflow.CANCEL)
     form = CancelForm(request.POST or None, officer=officer)
     if request.method == 'POST' and form.is_valid():
@@ -280,7 +290,7 @@ def reopen(request, id):
     """Reopen a closed event (back to reviewed), or bring back a canceled or declined one (to the status it had, or
     an earlier one). The people assigned to an event that is back on are told."""
     event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm(workflow.REOPEN, event):
+    if not request.user.has_perm(workflow.REOPEN, event) or not can_view(request.user, event):
         raise PermissionDenied
     if event.state not in SETTLED:
         messages.error(request, "Only a closed, canceled or declined event can be reopened.")
@@ -315,7 +325,7 @@ def step(request, id, to):
     permission = workflow.moves(event).get(to)
     if permission is None:
         return _check(request, event, to, 'events.view_events') or _detail(event)
-    if not request.user.has_perm(permission, event):
+    if not request.user.has_perm(permission, event) or not can_view(request.user, event):
         raise PermissionDenied
     undoing = event.state == State.REVIEWED and to != State.CLOSED
     if not undoing:
@@ -346,6 +356,8 @@ def step(request, id, to):
 def mark_not_ours(request, id):
     """The client hired someone else, but the event still happens: keep it on the calendar as a placeholder."""
     event = get_object_or_404(BaseEvent, pk=id)
+    if not can_view(request.user, event):
+        raise PermissionDenied
     if not workflow.can_become_not_ours(event):
         messages.error(request, "Only an event LNL hasn't agreed to can be marked as not ours.")
         return _detail(event)

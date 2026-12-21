@@ -200,11 +200,16 @@ class ResultTests(ViewTestCase):
 
     def test_dashboard(self):
         past_event()
-        self.user.user_permissions.add(Permission.objects.get(codename='view_posteventsurveyresults'))
+        hidden = past_event(event_name='Secret Show', visibility='officers')
+        old_answers(hidden, hidden.contact, services_quality=0)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_posteventsurveyresults', 'view_events')))
         page = self.client.get(reverse('survey-dashboard'))
         self.assertOk(page)
         self.assertEqual((page.context['num_eligible_events'], page.context['num_events']), (2, 1))
         self.assertEqual([area['average'] for area in page.context['areas']], [None, 2.5, None, 1])
+        self.assertNotContains(page, 'Secret Show')
+        self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
+        self.assertContains(self.client.get(reverse('survey-dashboard')), 'Secret Show')
 
 
 class OtherJobTests(TestCase):

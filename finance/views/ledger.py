@@ -30,6 +30,7 @@ from django.views.decorators.http import require_POST
 import reversion
 from finance.filters import FilterState, back_to, filter_context, get_filter_state
 from finance.forms import BulkActionForm
+from finance.locks import locks_books
 from finance.models import (FundSource, MultiBilling, ParsedTransaction, ProjectTag, SpendCategory,
                             TransactionStatus, money)
 from finance.reports import Period, csv_cell
@@ -374,6 +375,7 @@ def _without(params, key):
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
 @require_POST
+@locks_books
 def bulk_action(request):
     """ Backs the slide-up bulk action bar. """
     form = BulkActionForm(request.POST)

@@ -630,7 +630,7 @@ Added 2026-12-09.
 | C14 | Decided: leads never have to confirm hours, walk-ups' included; they can correct them during post-event work. | 1.5 |
 | **From the second review (2026-12-10)** | | |
 | BR1 | Decided: each stage is built on a new branch made from `claudes-plan`. Where stages merge is decided later. | 0 |
-| CX1 | Decided: officers can cancel any event; the requester and members of its clients can cancel their own event before it has Happened, and exec is notified. Chiefs and the creator lose `cancel_event` on their events (`events/perms.py`). | 1.2 |
+| CX1 | Decided: officers can cancel any event; the requester and members of its clients can cancel their own event before it has Happened (since 2026-12-21, before it starts), and exec is notified. Chiefs and the creator lose `cancel_event` on their events (`events/perms.py`). | 1.2 |
 | V1 | Decided: moving back keeps the visibility as it is (it only changes automatically at Confirmed). A Canceled event drops off the public calendar and the API, and stays on members' pages marked Canceled. | 1.2 |
 | V1b | Decided: only the people who can see an Involved event (crew in positions, its client, officers who see hidden events) can check in to it; a lead can add hours for an extra helper afterwards. | 1.5 |
 | G10 | Decided: in a Group review, showings still to come are reviewed early, with the reason, and billed with the rest; Unreview covers a showing that is later canceled. | 1.4 |

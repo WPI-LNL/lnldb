@@ -13,14 +13,16 @@ How it works
   WeasyPrint's), then each event's own pages, joined by pypdf. WeasyPrint needs cairo and pango, which most Windows
   machines don't have, so local tests mock it and only CI runs it for real.
 - **Looking keeps nothing.** A quote or estimate is kept only when an officer makes one (``events/documents.py``, which
-  draws it with ``draw_document``), and a bill only when it is sent. ``view_quote`` shows the ones saved as HTML before that.
+  draws it with ``draw_document``), and a bill only when it is sent. ``view_quote`` shows the ones saved as HTML before
+  that.
 - **Checking a layout.** Add ``?raw=1`` to the address of a workorder, an event's bill or a multi-bill to get the HTML
   instead.
-- **Local files only.** ``link_callback`` and ``url_fetcher`` let the engines read static and media files and nothing
-  from the internet.
+- **Static files only.** ``link_callback`` and ``url_fetcher`` let the engines read the site's own static files: nothing
+  people uploaded, and nothing from the internet. Any other picture is left out.
 - **For emails**, ``generate_pdfs_standalone`` returns a workorder PDF as bytes to attach.
 - **Several events at once** (``generate_event_pdf_multi``, ``generate_event_bill_pdf_multi``) ask for the same
-  permission on every event as its own PDF does. One refusal refuses the whole PDF.
+  permission on every event as its own PDF does. One refusal refuses the whole PDF. They take 50 events at once
+  (``MOST_AT_ONCE``), and a client gets the documents they were sent (``sent_to_client``), as from each event's own page.
 
 Views
 -----

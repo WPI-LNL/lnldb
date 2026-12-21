@@ -14,6 +14,7 @@ from events import reports
 from events.forms import CrewNoteForm, ReportForm, LOCAL_COPY, report_prompts
 from events.models import BaseEvent, CCReport, CrewNote, EventGroup, Position
 from events.reminders import remind
+from events.visibility import can_view
 from helpers.mixins import HasPermOrTestMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.util import own_page
 
@@ -27,7 +28,7 @@ def my_report(request, eventid):
     """Write or change your own report on an event: a crew chief's, or an officer's."""
     event = get_object_or_404(BaseEvent, pk=eventid)
     started = event.ccreport_set.filter(crew_chief=request.user).exists()
-    if not (reports.is_chief(request.user, event) or started or request.user.has_perm('events.add_event_report')):
+    if not (reports.is_chief(request.user, event) or started or reports.adds_for_others(request.user, event)):
         raise PermissionDenied
     if not started and any(reports.writes_for_group(position) for position in event.positions.filter(
             person=request.user, tier=Position.CHIEF).select_related('from_group')):
@@ -39,7 +40,7 @@ def my_report(request, eventid):
 def add_report(request, event):
     """Add someone else's report. Until your own is in, this is your own page, where you can still pick someone else."""
     event = get_object_or_404(BaseEvent, pk=event)
-    if not request.user.has_perm('events.add_event_report'):
+    if not reports.adds_for_others(request.user, event):
         if reports.is_chief(request.user, event):
             return HttpResponseRedirect(reports.write_url(event=event))
         raise PermissionDenied
@@ -54,7 +55,7 @@ def edit_report(request, event, pk):
     report = get_object_or_404(CCReport, pk=pk, event=event, draft=False)
     if report.crew_chief_id == request.user.pk:
         return HttpResponseRedirect(reports.write_url(event=report.event))
-    if not request.user.has_perm('events.change_ccreport', report):
+    if not request.user.has_perm('events.change_ccreport', report) or not can_view(request.user, report.event):
         raise PermissionDenied
     return _write(request, event=report.event, report=report)
 
@@ -133,6 +134,12 @@ class CCRDelete(SetFormMsgMixin, HasPermOrTestMixin, LoginRequiredMixin, DeleteV
     def get_queryset(self):
         return CCReport.objects.filter(event=self.kwargs['event'], draft=False)
 
+    def get_object(self, queryset=None):
+        report = super().get_object(queryset)
+        if report.crew_chief_id != self.request.user.pk and not can_view(self.request.user, report.event):
+            raise PermissionDenied
+        return report
+
     def user_passes_test(self, request, *args, **kwargs):
         return request.user.has_perm(self.perms, self.get_object())
 
@@ -167,7 +174,7 @@ def crew_note(request, id, note_id=None):
 def _reminding(request, id):
     """The event to send reminders about, or the page to go back to."""
     event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm('events.review_event', event):
+    if not request.user.has_perm('events.review_event', event) or not can_view(request.user, event):
         raise PermissionDenied
     if not event.approved or event.cancelled:
         messages.error(request, "You can only send reminders about an event that is going ahead.")

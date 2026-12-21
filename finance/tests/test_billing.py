@@ -422,8 +422,11 @@ class BillingViewTests(ViewTestCase):
             "save": "Send Email"
         }
 
-        self.assertRedirects(self.client.post(reverse("finance:bill-email", args=[self.e.pk, b.pk]), valid_data),
-                             reverse("events:detail", args=[self.e.pk]) + "#billing")
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(reverse("finance:bill-email", args=[self.e.pk, b.pk]), valid_data),
+                                 reverse("events:detail", args=[self.e.pk]) + "#billing")
+        self.assertEqual(mail.outbox[-1].to, [self.user.email])
+        self.assertIsNotNone(b.billingemail_set.get().sent_at)
 
     def test_multibilling_email(self):
         self.setup()
@@ -453,7 +456,8 @@ class BillingViewTests(ViewTestCase):
             "save": "Send Email"
         }
 
-        with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page):
+        with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page), \
+                self.captureOnCommitCallbacks(execute=True):
             self.assertRedirects(self.client.post(reverse("finance:multibill-email", args=[b.pk]), valid_data),
                                  reverse("finance:multibill-detail", args=[b.pk]))
         self.assertIsNotNone(b.multibillingemail_set.get().sent_at)
@@ -473,7 +477,8 @@ class BillingViewTests(ViewTestCase):
         group = EventGroup.objects.create(name="Dune", payer=self.org)
         self.e.group = group
         self.e.save()
-        with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page):
+        with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page), \
+                self.captureOnCommitCallbacks(execute=True):
             self.client.post(reverse("finance:multibill-email", args=[b.pk]), valid_data)
         document = Document.objects.get()
         b.refresh_from_db()

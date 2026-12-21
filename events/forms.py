@@ -36,7 +36,7 @@ from events.models import (BaseEvent, CalendarNote, Category, CCReport, CrewNote
                            Organization, OrganizationTransfer, OrgBillingVerificationEvent, Position,
                            Program, PullItem, Rental, Service, ServiceAnswer, ServiceInstance, StatusChange,
                            SurveyAnswer, SurveyResponse, Term, rows_of)
-from events.states import State
+from events.states import UNDECIDED, State
 from events.visibility import Visibility
 from helpers.form_text import markdown_at_msgs
 from helpers.util import curry_class
@@ -63,6 +63,31 @@ def check_worktag(worktag):
         raise ValidationError('What you entered is not a valid worktag. Here are some examples of what a worktag '
                               'looks like: 1234-CC, 123-AG')
     return worktag
+
+
+#: The longest description or notes on a service a client may type, in characters. Anything longer goes in a file.
+LONGEST_TEXT = 20000
+
+
+def limit_length(field, before):
+    """Refuse more than ``LONGEST_TEXT`` in a form's text field, unless it is the text it had ``before``."""
+    def check(text):
+        if len(text) > LONGEST_TEXT and text.splitlines() != (before or '').strip().splitlines():
+            raise ValidationError("That's {:,} characters. Keep it under {:,}, and attach anything longer as a file.".format(
+                len(text), LONGEST_TEXT))
+    field.validators.append(check)
+
+
+def may_move(user, event, start=False):
+    """Whether someone may change an event's dates (its ``start``, or its end), for ``event`` or a new one (None). Being
+    the event's own client is enough (``edit_event_times``) except on two that are past undecided: the dates of a rental
+    of LNL's gear, which decide what it costs, and the start of an event that has started. Those take
+    ``adjust_event_charges``, which officers and the event's crew chiefs have."""
+    if not user.has_perm('events.edit_event_times', event):
+        return False
+    fixed = event is not None and event.state not in UNDECIDED and (
+        event.kind.priced_by_gear or (start and event.datetime_start <= timezone.now()))
+    return not fixed or user.has_perm('events.adjust_event_charges', event)
 
 
 class CustomAutoCompleteSelectMultipleField(AutoCompleteSelectMultipleField):
@@ -152,6 +177,9 @@ class IOrgForm(FieldAccessForm):
                         css_class='lnl-form-actions lnl-form-actions-sticky'),
         )
         super().__init__(request_user, *args, **kwargs)
+        if read_only == 'r':
+            for name in {'name', 'user_in_charge'} & set(self.fields):
+                self.fields[name].disabled = True  # for everyone, until it is unlocked in the admin
 
     def clean_worktag(self):
         return check_worktag(self.cleaned_data['worktag'])
@@ -652,6 +680,9 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
 
     def __init__(self, request_user, *args, **kwargs):
         super().__init__(request_user, *args, **kwargs)
+        if not request_user.has_perm('events.edit_event_text'):
+            for name in ('description', 'lighting_reqs', 'sound_reqs', 'proj_reqs', 'otherservice_reqs'):
+                limit_length(self.fields[name], getattr(self.instance, name))
         tabs = (
             Section(
                 'Name and location',
@@ -731,8 +762,11 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
 
         event_times = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.edit_event_times', instance),
-            enable=('datetime_start', 'datetime_setup_complete', 'datetime_end')
+            enable=('datetime_setup_complete',)
         )
+        move_start = FieldAccessLevel(lambda user, instance: may_move(user, instance, start=True),
+                                      enable=('datetime_start',))
+        move_end = FieldAccessLevel(may_move, enable=('datetime_end',))
 
         edit_descriptions = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.edit_event_text', instance),
@@ -811,8 +845,8 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
     ``SECTIONS`` lists them, so the form has no layout of its own.
 
     Fields open up by permission (``FieldAccess``): the kind, visibility, price list, fees, discounts and SGA-funded for
-    officers, times and the 25Live code with ``edit_event_times``, the payer with ``edit_event_fund``, the Workday flag with ``bill_event``, the survey switch until the
-    survey is sent, and the cancellation reason once the event is canceled.
+    officers, times and the 25Live code with ``edit_event_times`` (and see ``may_move``), the payer with ``edit_event_fund``, the Workday flag with the site-wide
+    ``bill_event``, the survey switch until the survey is sent, and the cancellation reason once the event is canceled, for whoever sees the internal notes.
     """
 
     # The sections of the page (site_tmpl/event_form.html), in order, and the fields in each. The page draws them; the
@@ -830,6 +864,12 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
 
     def __init__(self, request_user, *args, **kwargs):
         super().__init__(request_user, *args, **kwargs)
+        if not request_user.has_perm('events.edit_event_text'):
+            limit_length(self.fields['description'], self.instance.description)
+        for name in ('datetime_start', 'datetime_end'):
+            if self.fields[name].disabled and self.instance.pk \
+                    and request_user.has_perm('events.edit_event_times', self.instance):
+                self.fields[name].help_text = "Ask LNL to change this."
         if self.instance.pk:
             self.fields.pop('starts_as', None)  # its status changes on the event's page from here on
         else:
@@ -872,14 +912,16 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
 
         hide_internal_notes = FieldAccessLevel(
             lambda user, instance: not user.has_perm("events.event_view_sensitive", instance),
-            exclude=('internal_notes',)
+            exclude=('internal_notes', 'cancelled_reason')
         )
 
         event_times = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.edit_event_times', instance),
-            enable=('datetime_start', 'datetime_setup_complete', 'datetime_end', 'time_unknown',
-                'reference_code')
+            enable=('datetime_setup_complete', 'reference_code')
         )
+        move_start = FieldAccessLevel(lambda user, instance: may_move(user, instance, start=True),
+                                      enable=('datetime_start', 'time_unknown'))  # ticking it moves the start too
+        move_end = FieldAccessLevel(may_move, enable=('datetime_end',))
 
         edit_descriptions = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.edit_event_text', instance),
@@ -929,10 +971,11 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         starts_as = FieldAccessLevel(lambda user, instance: instance is None, enable=('starts_as',))
         started = FieldAccessLevel(lambda user, instance: instance is not None, exclude=('starts_as',))
 
-        change_entered_into_workday = FieldAccessLevel(
-            lambda user, instance: user.has_perm('events.bill_event', instance),
-            enable=('entered_into_workday',)
-        )
+        # For the Treasurer. The payer's people have bill_event on the event, to see their bill, so it asks site-wide.
+        change_entered_into_workday = FieldAccessLevel(lambda user, instance: user.has_perm('events.bill_event'),
+                                                       enable=('entered_into_workday',))
+        hide_entered_into_workday = FieldAccessLevel(lambda user, instance: not user.has_perm('events.bill_event'),
+                                                     exclude=('entered_into_workday',))
 
         survey_edit = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.view_posteventsurveyresults') and \
@@ -1638,6 +1681,8 @@ class ServicesForm(forms.Form):
         self.fields[prefix + 'detail'] = forms.CharField(
             label="Notes", initial=line.detail, required=False, disabled=not self.text,
             widget=forms.Textarea(attrs={'rows': 2, 'placeholder': NOTES_PLACEHOLDER}))
+        if not self.charges:
+            limit_length(self.fields[prefix + 'detail'], line.detail)
         row['detail'] = prefix + 'detail'
         return row
 
@@ -1925,11 +1970,13 @@ class PullItemForm(forms.ModelForm):
 
     ``priced`` is for an event whose kind is priced item by item: the line has a price too, which only someone who can
     change what the client pays (``adjust_event_charges``) may set, so for anyone else it is shown but can't be changed
-    (``may_price``), and a Back box beside Pulled. On any other event the line has neither.
+    (``may_price``), and a Back box beside Pulled. They can't change how many there are of a line that has a price, or
+    remove it, either. On any other event the line has neither.
     """
 
     def __init__(self, *args, priced=False, may_price=False, **kwargs):
         super().__init__(*args, **kwargs)
+        self.price_is_fixed = priced and not may_price and self.instance.charged
         if not priced:
             for name in ('unit_price', 'per', 'periods', 'returned'):
                 del self.fields[name]
@@ -1939,9 +1986,19 @@ class PullItemForm(forms.ModelForm):
             if not may_price:
                 for name in ('unit_price', 'per', 'periods'):
                     self.fields[name].disabled = True
+                self.fields['quantity'].disabled = self.price_is_fixed
         self.fields['source'].queryset = Location.objects.filter(
             Q(holds_equipment=True) | Q(pk=self.instance.source_id)).order_by('name')
         self.fields['source'].empty_label = "Not said"
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.price_is_fixed and cleaned.pop('DELETE', False):
+            # Taken out of what was sent too: the formset passes over the errors of a line it is told to remove
+            self.data = self.data.copy()
+            del self.data[self.add_prefix('DELETE')]
+            self.add_error(None, "This line has a price, so only a crew chief or an officer can remove it.")
+        return cleaned
 
     @classmethod
     def for_adding(cls, event):

@@ -288,11 +288,11 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
     )
     def list(self, request):
         try:
-            queryset = self.get_queryset()
-        except (ValidationError, ValueError):
+            events = list(self.get_queryset())
+        except (ValidationError, ValueError, OverflowError):  # OverflowError: an id too large for the database
             content = {'400': 'Bad request. Please ensure that the id is a number and that start and end are valid times.'}
             return Response(content, status=status.HTTP_400_BAD_REQUEST)
-        return _listed(queryset, EventSerializer, 'No events could be found with the specified parameters')
+        return _listed(events, EventSerializer, 'No events could be found with the specified parameters')
 
     def get_queryset(self):
         queryset = public(Event2019.objects.select_related('location')).order_by('id')

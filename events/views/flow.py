@@ -59,9 +59,9 @@ def check_can_view(user, event):
 
 
 def _refuse(request, event, permission):
-    """Refuse (403) someone who may not change this about the event. If they may but it is closed, say so and return the
-    event's page to send them to. None when they can go on."""
-    if not request.user.has_perm(permission, event):
+    """Refuse (403) someone who may not change this about the event, or not see it. If they may but it is closed, say so
+    and return the event's page to send them to. None when they can go on."""
+    if not request.user.has_perm(permission, event) or not can_view(request.user, event):
         raise PermissionDenied
     if event.closed:
         messages.error(request, 'Event is closed.')
@@ -69,9 +69,10 @@ def _refuse(request, event, permission):
     return None
 
 
-def _edit_rows(request, event, make_formset, comment):
+def _edit_rows(request, event, make_formset, comment, charges=None):
     """A page that edits one list of an event's (its extras, its schedule): the formset to draw, and whether it was just
-    saved. ``comment`` is what the event's history calls the change."""
+    saved. ``comment`` is what the event's history calls the change. ``charges`` names a list that changes what the event
+    costs, for ``_tell_of_charges``."""
     if request.method != 'POST':
         return make_formset(instance=event), False
     set_revision_comment(comment, None)
@@ -80,6 +81,8 @@ def _edit_rows(request, event, make_formset, comment):
         return formset, False
     formset.save()
     event.save()  # saving the event gives the change a revision in its history
+    if charges and formset.has_changed():
+        _tell_of_charges(event, request.user, charges)
     return formset, True
 
 
@@ -132,7 +135,7 @@ def hours_bulk_admin(request, id):
     """ Update crew member hours in bulk """
     event = get_object_or_404(BaseEvent, pk=id)
     # A closed event still takes hours: it may have closed by itself before everyone's were in.
-    if not request.user.has_perm('events.edit_event_hours', event):
+    if not request.user.has_perm('events.edit_event_hours', event) or not can_view(request.user, event):
         raise PermissionDenied
     return hours_bulk_page(request, event, event.get_absolute_url(), oldevent=isinstance(event, Event))
 
@@ -164,20 +167,26 @@ def assignattach(request, id):
         return refused
     context['event'] = event
 
+    # Officers and the event's crew chiefs keep every file. A client keeps the ones that came from clients.
+    ours = request.user.has_perm('events.event_attachments') or crew.chief_event(request.user, event.pk) is not None
+    files = EventAttachment.objects.all() if ours else EventAttachment.objects.filter(externally_uploaded=True)
     att_formset = inlineformset_factory(BaseEvent, EventAttachment, formset=LinesInlineFormSet, exclude=[])
     att_formset.form = curry_class(AttachmentForm, event=event)
 
     if request.method == 'POST':
         set_revision_comment("Edited attachments", None)
-        formset = att_formset(request.POST, request.FILES, instance=event)
+        formset = att_formset(request.POST, request.FILES, instance=event, queryset=files)
         if formset.is_valid():
             uploaded(formset, request.user)
+            if not ours:
+                EventAttachment.objects.filter(pk__in=[file.pk for file in formset.new_objects]).update(
+                    externally_uploaded=True)
             event.save()  # saving the event gives the change a revision in its history
-            if not event.is_test:
+            if formset.has_changed() and not event.is_test:
                 _tell_of_files(event, request.user)
             return redirect(event)
     else:
-        formset = att_formset(instance=event)
+        formset = att_formset(instance=event, queryset=files)
 
     context['formset'] = formset
 
@@ -256,6 +265,14 @@ def download_ics(request, pk):
     return response
 
 
+def _tell_of_charges(event, editor, label):
+    """After the charges on an event already reviewed for billing changed: tell the Treasurer and whoever else hears of
+    an edit. ``label`` is what the message says changed."""
+    if event.reviewed and not event.is_test:
+        from events.views.mkedrm import tell_of_edit  # which imports this module
+        tell_of_edit(event, editor, [], event.has_projection, [label])
+
+
 @login_required
 def extras(request, id):
     """A 2012 event's extras. A 2019 event's are on its services page (``lines.services``)."""
@@ -272,7 +289,7 @@ def extras(request, id):
 
     mk_extra_formset = inlineformset_factory(BaseEvent, ExtraInstance, form=ExtraForm, formset=LinesInlineFormSet)
 
-    context['formset'], saved = _edit_rows(request, event, mk_extra_formset, "Edited extras")
+    context['formset'], saved = _edit_rows(request, event, mk_extra_formset, "Edited extras", charges="Extras")
     if saved:
         return HttpResponseRedirect(event.get_absolute_url() + "#billing")
 
@@ -296,7 +313,8 @@ def oneoff(request, id):
 
     mk_oneoff_formset = inlineformset_factory(BaseEvent, EventArbitrary, formset=LinesInlineFormSet, exclude=[])
 
-    context['formset'], saved = _edit_rows(request, event, mk_oneoff_formset, "Edited billing charges")
+    context['formset'], saved = _edit_rows(request, event, mk_oneoff_formset, "Edited billing charges",
+                                           charges="One-off charges")
     if saved:
         return HttpResponseRedirect(event.get_absolute_url() + "#billing")
     return render(request, 'formset_crispy_arbitrary.html', context)
@@ -323,7 +341,7 @@ def rentals(request, id):
 
     mk_rental_formset = inlineformset_factory(BaseEvent, Rental, form=RentalForm, formset=LinesInlineFormSet)
 
-    context['formset'], saved = _edit_rows(request, event, mk_rental_formset, "Edited sub-rentals")
+    context['formset'], saved = _edit_rows(request, event, mk_rental_formset, "Edited sub-rentals", charges="Sub-rentals")
     if saved:
         return HttpResponseRedirect(event.get_absolute_url() + "#billing")
     return render(request, 'formset_crispy_rentals.html', context)
@@ -375,7 +393,7 @@ def rain_plan(request, id):
     """ Call the rain plan, or call it off. Officers and the event's LNL contact can. The crew are told; the client
     isn't, so whoever calls it should tell them. """
     event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm('events.call_rain_plan', event):
+    if not request.user.has_perm('events.call_rain_plan', event) or not can_view(request.user, event):
         raise PermissionDenied
     place = rain_place(event)
     if place is None or event.state not in (*UNDECIDED, State.CONFIRMED):
@@ -627,6 +645,10 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
         return initial
 
     def dispatch(self, request, *args, **kwargs):
+        # Nothing about the event is said until it is clear they may open the form; the mixins send the rest away.
+        if not (request.user.is_authenticated
+                and (request.user.has_perm(self.perms) or self.user_passes_test(request))):
+            return super().dispatch(request, *args, **kwargs)
         self.object = self.get_object()
         # What the client sent last time, read now: by the time form_valid runs, the form has already copied the new
         # values onto the event. Only this form sets the worktag, so a worktag on the event is what says the form was

@@ -28,6 +28,7 @@ from django.forms.utils import pretty_name
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.functional import cached_property
+from django.utils.html import format_html
 from mptt.forms import TreeNodeChoiceField
 
 from data.forms import LinesInlineFormSet
@@ -1114,12 +1115,15 @@ class BaseAllocationForm(forms.ModelForm):
         Two answers cover nearly every line, and the help says which is which:
         an SGA reimbursement repays a funding request, and everything else
         (event billing above all) is the account's own money.
+
+        Crispy prints a help text as it is, so the names typed in the admin go
+        in with ``format_html``, here and in :meth:`_apply_partition_default`.
         """
         own = own_fund_for_account(getattr(self.parent_transaction, 'partition_code_label', ''))
-        tail = (" Everything else on %s is %s." % (self.parent_transaction.partition_code_label, own)
+        tail = (format_html(" Everything else on {} is {}.", self.parent_transaction.partition_code_label, own)
                 if own is not None else "")
-        return ("The pot this money adds to. An SGA reimbursement goes to the fund that "
-                "spent it, which brings that fund back towards zero." + tail)
+        return format_html("The pot this money adds to. An SGA reimbursement goes to the fund that "
+                           "spent it, which brings that fund back towards zero.{}", tail)
 
     def _apply_partition_default(self):
         """
@@ -1145,14 +1149,14 @@ class BaseAllocationForm(forms.ModelForm):
         side = "Projection" if match['is_projection'] else "Event Production"
         other = "Event Production" if match['is_projection'] else "Projection"
         if match.get('crossing_requires_reason'):
-            field.help_text = (
-                "Paid out of %s, so it starts as %s spending. Counting it as %s is allowed "
-                "but has to be explained in the audit note." % (match['code'], side, other))
+            field.help_text = format_html(
+                "Paid out of {}, so it starts as {} spending. Counting it as {} is allowed "
+                "but has to be explained in the audit note.", match['code'], side, other)
         else:
-            field.help_text = (
-                "Paid out of %s, so it starts as %s spending. Change it if the money was "
-                "really for %s, which is normal when SGA reimburses this account."
-                % (match['code'], side, other))
+            field.help_text = format_html(
+                "Paid out of {}, so it starts as {} spending. Change it if the money was "
+                "really for {}, which is normal when SGA reimburses this account.",
+                match['code'], side, other)
 
     def clean(self):
         """
@@ -1183,7 +1187,31 @@ class BaseAllocationForm(forms.ModelForm):
         self._default_fund_from_source(cleaned)
         self._check_fund_and_fr_line(cleaned)
         self._default_event_expense_category(cleaned)
+        self._check_amount_seen(cleaned)
         return cleaned
+
+    def _remember_amount(self):
+        """
+        Send the amount the page was drawn with back beside the one typed, so
+        a page left open can't write an old figure over what a match has since
+        left of an encumbrance. See :meth:`_check_amount_seen`.
+        """
+        if self.instance.pk:
+            self.fields['amount_seen'] = forms.DecimalField(
+                required=False, max_digits=12, decimal_places=2, widget=forms.HiddenInput,
+                initial=self.instance.amount)
+
+    def _check_amount_seen(self, cleaned):
+        """
+        Refuse an amount typed over one that has changed since the page was
+        drawn. Typing what it is already is fine: a second click on Save does.
+        """
+        seen, typed = cleaned.get('amount_seen'), cleaned.get('amount')
+        if None not in (seen, typed) and money(self.instance.amount) not in (money(seen), money(typed)):
+            self.add_error('amount', (
+                "This was %s when you opened the page and is %s now: someone has drawn on it or changed it "
+                "since. Open the page again to change it."
+                % (dollars(abs(seen)), dollars(abs(self.instance.amount)))))
 
     def _default_fund_from_source(self, cleaned):
         """
@@ -1337,6 +1365,7 @@ class AllocationForm(BaseAllocationForm):
         explanation = self.fields.get('audit_explanation')
         if explanation is not None and not explanation.required:
             explanation.help_text = "Optional, but the first thing an auditor asks for."
+        self._remember_amount()
         self.helper = finance_form_helper(
             label_class='col-md-4', field_class='col-md-8', form_class='form-horizontal')
 
@@ -1582,6 +1611,7 @@ class EncumbranceLineForm(BaseAllocationForm):
         amount.attrs['step'] = '0.01'
         amount.attrs['class'] = (amount.attrs.get('class', '') + ' fin-line-amount').strip()
         name_boxes(self)
+        self._remember_amount()
 
     def _entry_fiscal_year(self):
         """ The encumbrance's year: a new line has no date of its own yet. """
@@ -1668,8 +1698,16 @@ class BaseEncumbranceLineFormSet(BaseInlineFormSet):
         return kwargs
 
     def clean(self):
-        """ An encumbrance with no money on it sets nothing aside. """
+        """
+        An encumbrance with no money on it sets nothing aside. And a line gone
+        from it since the page was drawn stops the save, which would otherwise
+        leave out what was typed on that line and say nothing.
+        """
         super().clean()
+        if any(form.instance.pk is None and not self._should_delete_form(form) for form in self.initial_forms):
+            raise ValidationError(
+                "A line here was matched to its Workday charge or removed since you opened the page. Open the "
+                "page again to change the rest.")
         if any(self.errors):
             return
         live = [form for form in self.forms
@@ -1881,6 +1919,14 @@ class BaseSplitFormSet(BaseInlineFormSet):
         parent = self.parent_transaction or self.instance
         if parent is None or parent.pk is None:
             return
+
+        # Entries written since the page was drawn aren't in the total below,
+        # so the line would come to more than Workday charged.
+        on_page = [form.instance.pk for form in self.forms if form.instance.pk]
+        if parent.slices.exclude(pk__in=on_page).exists():
+            raise ValidationError(
+                "This line has entries that weren't here when you opened the page. Open the page again to "
+                "change how it is split.")
 
         for form in self.forms:
             if not form.cleaned_data or not form.cleaned_data.get('DELETE') or form.instance.pk is None:

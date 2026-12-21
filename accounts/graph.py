@@ -9,7 +9,9 @@ import requests
 import msal
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import transaction
 
 
@@ -95,6 +97,7 @@ def search_or_create_users(q):
                     'first_name': given_name,
                     'last_name': last_name,
                     'class_year': class_year,
+                    'password': make_password(None),  # they log in with WPI
                 }
             )
             if created:  # an existing account with this username may not be this person
@@ -113,6 +116,19 @@ def wpi_id(value):
 def taken(user, number):
     """Whether another account already has this WPI ID. A card swipe finds people by it, so two can't share one."""
     return get_user_model().objects.filter(student_id=number).exclude(pk=user.pk).exists()
+
+
+def typed_wpi_id(user, typed):
+    """A WPI ID typed into a form for this person, as the LNLDB stores it, or None when left blank. Refuses one that
+    isn't an ID or is on another account. The one they already have always passes, so the rest of the form saves."""
+    if not typed:
+        return None
+    number = wpi_id(typed)
+    if number is None:
+        raise ValidationError("A WPI ID is nine digits.")
+    if number != user.student_id and taken(user, number):
+        raise ValidationError("That WPI ID is already on another account. Ask an officer to correct it.")
+    return number
 
 
 def _keep_wpi_id(user, number):

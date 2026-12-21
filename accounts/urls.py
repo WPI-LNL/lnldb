@@ -6,6 +6,7 @@ from django.urls import re_path
 from django.views.generic import RedirectView
 from django.contrib.auth import views as auth_views
 from django.urls.base import reverse_lazy
+from django.views.decorators.http import require_POST
 from django_saml2_auth.views import signout as saml_logout
 
 from . import forms, onboarding, secretary, views
@@ -18,9 +19,10 @@ each_member_pattern = [
 ]
 
 # Log out through Microsoft SSO when it is on, because only that really logs the person out (a local logout would
-# sign them straight back in). In development there is no SSO server, so log out locally.
+# sign them straight back in). In development there is no SSO server, so log out locally. Either way it
+# takes a POST, which the menu sends.
 if settings.SAML2_ENABLED:
-    best_logout_url = re_path(r'^logout/$', saml_logout, name="logout")
+    best_logout_url = re_path(r'^logout/$', require_POST(saml_logout), name="logout")
 else:
     best_logout_url = re_path(r'^logout/$', auth_views.LogoutView.as_view(template_name='registration/logout.html'),
                           name="logout")
@@ -93,7 +95,7 @@ urlpatterns = [
     re_path(r'^local/reset/', include(([
         # Each view is given its template here: as an extra URL argument it is ignored, and Django's
         # admin pages show instead.
-        re_path(r'^$', auth_views.PasswordResetView.as_view(
+        re_path(r'^$', views.PasswordResetView.as_view(
             success_url=reverse_lazy('accounts:reset:sent'),
             from_email=settings.DEFAULT_FROM_ADDR,
             email_template_name='registration/password_reset_email.txt',

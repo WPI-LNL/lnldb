@@ -77,7 +77,8 @@ Add One-Off Charges
     to adjust event charges. By default, only Officers and the event Crew Chiefs will have this permission.
 
 These are usually specific or custom charges that need to be added to a client's bill. To add one of these charges,
-go to the `Billing` tab, then click `Add one-off charges`.
+go to the `Billing` tab, then click `Add one-off charges`. Once the event is reviewed for billing, the Treasurer is
+emailed when its charges change.
 
 Rain Plans and Other Places
 ---------------------------

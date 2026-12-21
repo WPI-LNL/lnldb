@@ -18,12 +18,14 @@ from django.core.exceptions import PermissionDenied
 from django.http import FileResponse
 from django.template.response import TemplateResponse
 from django.urls import path
+from django.utils.decorators import method_decorator
 from django.forms.models import BaseInlineFormSet
 from django.utils.html import format_html
 from mptt.admin import MPTTModelAdmin
 from reversion.admin import VersionAdmin
 
 from finance.importers import COLUMN_ALIASES
+from finance.locks import locks_books
 from finance.models import (BalanceCheckpoint, Billing, BooksTransfer, BudgetCategory, ColumnAlias, FinanceSettings,
                             FiscalYearClose, FRLineItem, FundingRequest, FundSource, FundTransfer,
                             ParsedTransaction, PartitionCode, ProjectTag, RevenueSource,
@@ -188,6 +190,16 @@ class PartitionCodeAdmin(admin.ModelAdmin):
 # Ledger
 # ---------------------------------------------------------------------------
 
+class BooksAdmin(VersionAdmin):
+    """ The admin for records that figures are worked out from: a change here waits its turn, as on the finance pages. """
+    changeform_view = method_decorator(locks_books)(VersionAdmin.changeform_view)
+    changelist_view = method_decorator(locks_books)(VersionAdmin.changelist_view)
+    delete_view = method_decorator(locks_books)(VersionAdmin.delete_view)
+    # Going back to an old version writes it before the form is saved, so these can't leave it to changeform_view.
+    revision_view = method_decorator(locks_books)(VersionAdmin.revision_view)
+    recover_view = method_decorator(locks_books)(VersionAdmin.recover_view)
+
+
 @admin.register(WorkdayTransaction)
 class WorkdayTransactionAdmin(admin.ModelAdmin):
     """
@@ -261,7 +273,7 @@ class BudgetCategoryInline(admin.TabularInline):
 
 
 @admin.register(FundingRequest)
-class FundingRequestAdmin(VersionAdmin):
+class FundingRequestAdmin(BooksAdmin):
     """ SGA funding requests and budgets, versioned so changes to what was approved stay traceable. """
     list_display = ('name', 'kind', 'reference', 'fiscal_year', 'requested', 'approved',
                     'total_spent', 'total_remaining', 'total_received', 'awaiting_sga', 'closed')
@@ -303,7 +315,7 @@ class ProjectTagAdmin(MPTTModelAdmin, VersionAdmin):
 
 
 @admin.register(ParsedTransaction)
-class ParsedTransactionAdmin(VersionAdmin):
+class ParsedTransactionAdmin(BooksAdmin):
     """
     Raw access to ledger entries, for repairs the finance pages will not do.
 
@@ -424,7 +436,7 @@ class ColumnAliasAdmin(admin.ModelAdmin):
 # ---------------------------------------------------------------------------
 
 @admin.register(BalanceCheckpoint)
-class BalanceCheckpointAdmin(VersionAdmin):
+class BalanceCheckpointAdmin(BooksAdmin):
     """ What Workday said each account held, by day. """
     list_display = ('account', 'as_of', 'balance', 'note', 'entered_by')
     list_filter = ('account',)
@@ -434,7 +446,7 @@ class BalanceCheckpointAdmin(VersionAdmin):
 
 
 @admin.register(FundTransfer)
-class FundTransferAdmin(VersionAdmin):
+class FundTransferAdmin(BooksAdmin):
     """ Money moved between funds inside one account. """
     list_display = ('date', 'account', 'from_fund', 'to_fund', 'amount', 'kind', 'description')
     list_filter = ('kind', 'account', 'from_fund', 'to_fund')
@@ -444,7 +456,7 @@ class FundTransferAdmin(VersionAdmin):
 
 
 @admin.register(FiscalYearClose)
-class FiscalYearCloseAdmin(VersionAdmin):
+class FiscalYearCloseAdmin(BooksAdmin):
     """
     The record of each closed year. Read-only: closing and reopening happen on
     the balance page, which makes and takes back the year-end transfers with it.
@@ -462,7 +474,7 @@ class FiscalYearCloseAdmin(VersionAdmin):
 # keep their history now, so the admin shows it. Each event's own admin page
 # lists its bills too.
 @admin.register(Billing)
-class BillingAdmin(VersionAdmin):
+class BillingAdmin(BooksAdmin):
     """ Bills for one event. """
     list_select_related = ('event',)
 
@@ -522,18 +534,23 @@ class BooksTransferAdmin(admin.ModelAdmin):
             + super().get_urls()
 
     def export_view(self, request):
-        """ Ask whether to put the receipts and the history in, then send the books file. """
+        """
+        Ask whether to put the receipts and the history in, then send the books file. Only someone who may see
+        receipts can put them in.
+        """
         if not request.user.has_perm('finance.transfer_books'):
             raise PermissionDenied
+        may_have_files = request.user.has_perm('finance.view_subledger_receipts')
         if request.method == 'POST':
             from finance.books.export import file_name, write_books
             out = tempfile.TemporaryFile()
             name = file_name()
-            write_books(out, by=request.user, with_files=bool(request.POST.get('with_files')), name=name,
-                        with_history=bool(request.POST.get('with_history')))
+            write_books(out, by=request.user, with_files=may_have_files and bool(request.POST.get('with_files')),
+                        name=name, with_history=bool(request.POST.get('with_history')))
             return FileResponse(out, as_attachment=True, filename=name, content_type='application/zip')
         return TemplateResponse(request, 'finance/books/export.html', {
-            **self.admin_site.each_context(request), 'opts': self.model._meta, 'title': "Export the books"})
+            **self.admin_site.each_context(request), 'opts': self.model._meta, 'title': "Export the books",
+            'may_have_files': may_have_files})
 
     def import_view(self, request):
         """

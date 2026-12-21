@@ -1,17 +1,31 @@
-"""Admin for people, superusers, officer positions, radios and the two radio logs."""
+"""Admin for people, groups, superusers, officer positions, radios and the two radio logs."""
 from django.contrib import admin
-from django.contrib.auth.admin import UserAdmin
+from django.contrib.admin.utils import unquote
+from django.contrib.auth.admin import GroupAdmin, UserAdmin
+from django.contrib.auth.forms import UserChangeForm
+from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.utils.translation import gettext_lazy as _
 
 from helpers.admin import ReadOnlyAdmin
 
+from . import graph
 from .models import User, Officer, Radio, RadioChange, RadioMove
+
+
+class MemberChangeForm(UserChangeForm):
+    """A person's admin page, checking their WPI ID as the profile form does."""
+
+    def clean_student_id(self):
+        return graph.typed_wpi_id(self.instance, self.cleaned_data['student_id'])
 
 
 class MemberAdmin(UserAdmin):
     """People in the admin. Superuser status and single permissions are read-only here; superusers change those on
-    the Superusers page."""
+    the Superusers page. Only a superuser changes or deletes a superuser, and ``User.may_change_login`` says whose
+    username, email and password anyone else may change. Groups and staff status take ``accounts.change_membership``, as
+    groups do on the profile."""
+    form = MemberChangeForm
     readonly_fields = ["is_superuser", "user_permissions"]
 
     fieldsets = (
@@ -25,10 +39,27 @@ class MemberAdmin(UserAdmin):
         })
     )
 
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        if obj is not None and not request.user.may_change_login(obj):
+            fields += ['username', 'email']
+        if not request.user.has_perm('accounts.change_membership'):
+            fields += ['groups', 'is_staff']
+        return fields
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and self._not_above(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj) and self._not_above(request, obj)
+
+    @staticmethod
+    def _not_above(request, person):
+        return person is None or request.user.is_superuser or not person.is_superuser
+
     def user_change_password(self, request, id, form_url=''):
-        """Only a superuser sets a superuser's password."""
-        person = self.get_object(request, id)
-        if person is not None and person.is_superuser and not request.user.is_superuser:
+        person = self.get_object(request, unquote(id))  # as Django's page finds them
+        if person is not None and not request.user.may_change_login(person):
             raise PermissionDenied
         return super().user_change_password(request, id, form_url)
 
@@ -59,6 +90,23 @@ class SuperuserAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+admin.site.unregister(Group)
+
+
+@admin.register(Group)
+class SiteGroupAdmin(GroupAdmin):
+    """Groups, which only a superuser may add, change or delete: the code finds them by name, and their permissions
+    decide what everyone in them can do. Others with ``auth.change_group`` may look."""
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
 
 
 admin.site.register(User, MemberAdmin)

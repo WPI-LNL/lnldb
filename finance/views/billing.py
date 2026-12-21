@@ -29,6 +29,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, Max, Prefetch, Q
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -59,6 +60,7 @@ from finance.calculators import bill_payments, latest_bill
 from finance.checks import (OverrideForm, acknowledge, clear_overrides, overrides_for, record_overrides,
                             saved_past, stopped_page)
 from finance.filters import back_to, filter_context, get_filter_state
+from finance.locks import lock_books, locks_books
 from finance.models import (ZERO, Billing, BillingEmail, MultiBilling, MultiBillingCharge, MultiBillingEmail,
                             NoBillNeeded, books_start_date, dollars, money, no_bill_needed_for)
 from finance.views.shared import counted
@@ -70,6 +72,8 @@ from pdfs.views import generate_event_bill_pdf_standalone, write_weasyprint_pdf
 class BillingPageMixin:
     """ Puts a generic bill view in the finance pages: the top bar, the Billing tab and a way back. """
     back_label = "Billing"
+    # A bill is changed or deleted by posting its form, where the checks are.
+    http_method_names = ['get', 'post', 'head', 'options']
 
     def get_back_url(self):
         return reverse('finance:billing')
@@ -94,6 +98,8 @@ class BillingCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
         # without it, HasPermMixin refuses before any of the checks below.
         if not request.user.has_perm(self.perms):
             return super().dispatch(request, *args, **kwargs)
+        if request.method == 'POST':
+            lock_books()
         self.event = get_object_or_404(BaseEvent, pk=self.kwargs['event'])
         if self.event.closed:
             return _refuse_closed_event(request, self.event)
@@ -155,6 +161,8 @@ class BillingUpdate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
     def dispatch(self, request, *args, **kwargs):
         if not request.user.has_perm(self.perms):
             return super().dispatch(request, *args, **kwargs)    # refuses, saying nothing
+        if request.method == 'POST':
+            lock_books()
         self.event = get_object_or_404(BaseEvent, pk=self.kwargs['event'])
         if self.event.closed:
             return _refuse_closed_event(request, self.event)
@@ -266,6 +274,8 @@ class BillingDelete(DeleteBillMixin, BillingPageMixin, SetFormMsgMixin, HasPermM
     def dispatch(self, request, *args, **kwargs):
         if not request.user.has_perm(self.perms):
             return super().dispatch(request, *args, **kwargs)    # refuses, saying nothing
+        if request.method == 'POST':
+            lock_books()
         self.event = get_object_or_404(BaseEvent, pk=self.kwargs['event'])
         if self.event.closed:
             return _refuse_closed_event(request, self.event)
@@ -310,6 +320,8 @@ class MultiBillingDelete(DeleteBillMixin, BillingPageMixin, SetFormMsgMixin, Has
         """
         if not request.user.has_perm(self.perms):
             return super().dispatch(request, *args, **kwargs)    # refuses, saying nothing
+        if request.method == 'POST':
+            lock_books()
         bill = MultiBilling.objects.filter(pk=kwargs.get('pk')).first()
         if bill is not None and bill.subledger_entries.exists():
             messages.error(request, "%s has payments linked to it in the ledger, so it cannot be "
@@ -362,12 +374,15 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
     def form_valid(self, form):
         messages.success(self.request, "Bill emailed.", extra_tags='success')
         response = super().form_valid(form)
-        # send the email
-        i = form.instance
+        pdf_handle = generate_event_bill_pdf_standalone(self.billing.event, request=self.request)
+        transaction.on_commit(lambda: self.send(form.instance, pdf_handle))
+        return response
+
+    def send(self, i, pdf_handle):
+        """ Email the bill, once it is saved. See :meth:`MultiBillingEmailCreate.send`. """
         event = self.billing.event
         to = list(i.email_to_users.values_list('email', flat=True))
         to.extend(list(i.email_to_orgs.values_list('exec_email', flat=True)))
-        pdf_handle = generate_event_bill_pdf_standalone(event, request=self.request)
         filename = "%s-bill.pdf" % slugify(event.event_name)
         attachments = [{"file_handle": pdf_handle, "name": filename}]
         email = BillingEmailGenerator(event=event, subject=i.subject, body=i.message, to_emails=to, attachments=attachments)
@@ -376,7 +391,6 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
         i.save()
         # Kept as it was sent, with the event's quotes and estimates
         keep(event, Document.Kind.INVOICE, pdf_handle, self.billing.amount, self.request.user, to)
-        return response
 
     def get_success_url(self):
         return reverse("events:detail", args=(self.billing.event_id,)) + "#billing"
@@ -438,14 +452,24 @@ class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, L
     def form_valid(self, form):
         messages.success(self.request, "Bill emailed.", extra_tags='success')
         # The first time the client sees it, what they see is what is saved.
-        if sent_on(self.multibilling) is None and self.multibilling.recalculate() and self.multibilling.isd_differs:
-            messages.warning(self.request, isd_now_differs(self.multibilling))
+        if sent_on(self.multibilling) is None:
+            lock_books()
+            self.multibilling.refresh_from_db()
+            if self.multibilling.recalculate() and self.multibilling.isd_differs:
+                messages.warning(self.request, isd_now_differs(self.multibilling))
         response = super().form_valid(form)
-        # send the email
-        i = form.instance
+        # Drawn before the books are let go of, so the invoice and the total saved agree.
+        pdf_handle = multibill_invoice_pdf(self.multibilling, request=self.request)
+        transaction.on_commit(lambda: self.send(form.instance, pdf_handle))
+        return response
+
+    def send(self, i, pdf_handle):
+        """
+        Email the multi-bill, once it is saved and the books are let go of: a slow mail server would keep every other
+        change waiting. One that can't be sent shows an error, and the bill lists it as not sent.
+        """
         to = list(i.email_to_users.values_list('email', flat=True))
         to.extend(list(i.email_to_orgs.values_list('exec_email', flat=True)))
-        pdf_handle = multibill_invoice_pdf(self.multibilling, request=self.request)
         attachments = [{"file_handle": pdf_handle, "name": multibill_invoice_name(self.multibilling)}]
         email = DLEG(subject=i.subject, body=i.message, to_emails=to, reply_to=[settings.EMAIL_TARGET_T],
                      bcc=[settings.EMAIL_TARGET_T], attachments=attachments)
@@ -457,7 +481,6 @@ class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, L
         group = self.multibilling.group
         if group is not None:
             keep(group, Document.Kind.INVOICE, pdf_handle, self.multibilling.amount, self.request.user, to)
-        return response
 
     def get_success_url(self):
         return reverse("finance:multibill-detail", args=(self.multibilling.pk,))
@@ -581,6 +604,7 @@ def _note_saved_past(request, written):
 
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
+@locks_books
 def bill_worktag(request, event, pk):
     """ Record the worktag a client sent by email for their bill. """
     return _record_workday(request, get_object_or_404(Billing, pk=pk, event_id=event), BillWorktagForm)
@@ -588,6 +612,7 @@ def bill_worktag(request, event, pk):
 
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
+@locks_books
 def bill_isd(request, event, pk):
     """ Record the ISD created in Workday for a bill, or change or remove it. """
     return _record_workday(request, get_object_or_404(Billing, pk=pk, event_id=event), BillISDForm)
@@ -595,6 +620,7 @@ def bill_isd(request, event, pk):
 
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
+@locks_books
 def multibill_worktag(request, pk):
     """ Record the worktag a multi-bill's client sent back. """
     return _record_workday(request, get_object_or_404(MultiBilling, pk=pk), BillWorktagForm)
@@ -602,6 +628,7 @@ def multibill_worktag(request, pk):
 
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
+@locks_books
 def multibill_isd(request, pk):
     """ Record the ISD created in Workday for a multi-bill, or change or remove it. """
     return _record_workday(request, get_object_or_404(MultiBilling, pk=pk), BillISDForm)
@@ -609,6 +636,7 @@ def multibill_isd(request, pk):
 
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
+@locks_books
 def no_bill_needed(request, event):
     """
     Decide that an event reviewed for billing will not be billed, and why, or
@@ -643,6 +671,7 @@ def no_bill_needed(request, event):
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
 @require_POST
+@locks_books
 def no_bill_needed_undo(request, event):
     """ Undo deciding an event needs no bill, so it is ready to bill again. """
     decided = get_object_or_404(NoBillNeeded.objects.select_related('event'), event_id=event)
@@ -710,6 +739,7 @@ def billing_page(request):
 @permission_required('events.bill_event', raise_exception=True)
 @permission_required('events.close_event', raise_exception=True)
 @require_POST
+@locks_books
 def billing_close(request):
     """
     Close events from the Billing page's Paid and No bill needed tabs: the
@@ -837,6 +867,7 @@ def multibill_detail(request, pk):
 
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
+@locks_books
 def multibill_edit(request, pk=None):
     """
     Create a multi-bill, or change an unpaid one: its events, who it is billed
@@ -883,6 +914,7 @@ def multibill_edit(request, pk=None):
 
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
+@locks_books
 def multibill_charge(request, pk, charge_pk=None):
     """ Add one of a multi-bill's own charges, or change one. The total follows. """
     bill = get_object_or_404(MultiBilling, pk=pk)
@@ -915,6 +947,7 @@ def multibill_charge(request, pk, charge_pk=None):
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
 @require_POST
+@locks_books
 def multibill_charge_delete(request, pk, charge_pk):
     """ Take one of a multi-bill's own charges off it. The total follows. """
     bill = get_object_or_404(MultiBilling, pk=pk)
@@ -936,6 +969,7 @@ def multibill_charge_delete(request, pk, charge_pk):
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
 @require_POST
+@locks_books
 def multibill_update_total(request, pk):
     """
     Save what an unpaid multi-bill comes to now, after an event's price
@@ -959,6 +993,7 @@ def multibill_update_total(request, pk):
 
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
+@locks_books
 def multibill_mark_paid(request, pk):
     """ The *Mark paid* form for a multi-bill. See :func:`_mark_paid`. """
     bill = get_object_or_404(MultiBilling, pk=pk)
@@ -968,6 +1003,7 @@ def multibill_mark_paid(request, pk):
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
 @require_POST
+@locks_books
 def multibill_mark_unpaid(request, pk):
     """ Undo marking a multi-bill paid, so it can be changed again. """
     bill = get_object_or_404(MultiBilling, pk=pk)
@@ -976,6 +1012,7 @@ def multibill_mark_unpaid(request, pk):
 
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
+@locks_books
 def multibill_mark_sent(request, pk):
     """ The *Mark sent* form for a multi-bill. See :func:`_mark_sent`. """
     bill = get_object_or_404(MultiBilling, pk=pk)
@@ -1107,6 +1144,7 @@ def _mark_unpaid(request, bill):
 
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
+@locks_books
 def bill_mark_paid(request, event, pk):
     """ The *Mark paid* form for one event's bill. See :func:`_mark_paid`. """
     bill = get_object_or_404(Billing.objects.select_related('event'), event_id=event, pk=pk)
@@ -1115,6 +1153,7 @@ def bill_mark_paid(request, event, pk):
 
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
+@locks_books
 def bill_mark_sent(request, event, pk):
     """ The *Mark sent* form for one event's bill. See :func:`_mark_sent`. """
     bill = get_object_or_404(Billing.objects.select_related('event'), event_id=event, pk=pk)
@@ -1124,6 +1163,7 @@ def bill_mark_sent(request, event, pk):
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
 @require_POST
+@locks_books
 def bill_mark_unpaid(request, event, pk):
     """ Undo marking one event's bill paid. """
     bill = get_object_or_404(Billing.objects.select_related('event'), event_id=event, pk=pk)

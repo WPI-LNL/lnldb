@@ -1,6 +1,7 @@
 """People: profiles and the member lists, radio IDs and radios, the repeater guidelines, the Secretary's suggestions,
 Preferences, the people pickers, WPI's directory and WPI IDs, officer photos, the admin and the new member wizard."""
 from django import test
+from django.apps import apps
 from django.test.client import RequestFactory
 from django.urls.base import reverse
 from django.contrib.auth.models import Group, Permission
@@ -68,6 +69,14 @@ class AccountsTestCase(ViewTestCase):
                                                                                       args=[3]))
         self.assertRedirects(self.client.post(reverse("accounts:add"), no_pass), reverse("accounts:detail",
                                                                                          args=[4]))
+        # Only a superuser sets someone else's password; an account with none has an unusable one, not a blank one
+        self.assertNotIn('password1', self.client.get(reverse("accounts:add")).context['form'].fields)
+        for username in ('chiefsupervisor', 'person'):
+            self.assertFalse(models.User.objects.get(username=username).has_usable_password())
+        self.user.is_superuser = True
+        self.user.save()
+        self.client.post(reverse("accounts:add"), dict(data, username='outsider'))
+        self.assertTrue(models.User.objects.get(username='outsider').check_password('Password.1'))
 
     def test_user_update_view(self):
         self.setup()
@@ -160,6 +169,110 @@ class AccountsTestCase(ViewTestCase):
         self.assertContains(response, "the welcome email couldn't be sent".replace("'", "&#x27;"))
         self.assertNotContains(response, "Welcome email sent")
         self.assertTrue(self.user2.groups.filter(name="Associate").exists())
+
+    def edit(self, person, **changes):
+        """Send someone's profile form as the page would, with some fields changed."""
+        data = {'email': person.email, 'first_name': 'Pat', 'last_name': 'Example', 'phone': '', 'addr': '',
+                'wpibox': '', 'class_year': '', 'student_id': person.student_id or '', 'save': 'Save changes'}
+        page = self.client.post(reverse("accounts:update", args=[person.pk]), dict(data, **changes))
+        person.refresh_from_db()
+        return page
+
+    def test_an_officers_or_superusers_email_is_theirs_or_a_superusers_to_change(self):
+        self.setup()
+        self.associate.user_set.add(self.user)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("change_user", "view_user")))
+        officer, staff, member = (UserFactory.create(is_superuser=False, email='own@example.com', is_staff=staff)
+                                  for staff in (False, True, False))
+        self.officer.user_set.add(officer)
+        self.user2.email = 'own@example.com'
+        self.user2.save()
+        for person, email in ((self.user2, 'own@example.com'), (officer, 'own@example.com'),
+                              (staff, 'own@example.com'), (member, 'new@example.com')):
+            self.edit(person, email='new@example.com')
+            self.assertEqual((person.email, person.first_name), (email, 'Pat'))  # the rest is still saved
+        self.edit(self.user, email='mine@example.com')
+        self.assertEqual(self.user.email, 'mine@example.com')
+
+    def test_someone_who_changes_only_radio_ids_or_groups_gets_only_those_fields(self):
+        self.setup()
+        self.associate.user_set.add(self.user)
+        person = UserFactory.create(is_superuser=False, email='own@example.com', student_id=123456789)
+        self.active.user_set.add(person)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("edit_mdc", "view_member")))
+        url = reverse("accounts:update", args=[person.pk])
+        self.assertContains(self.client.get(reverse("accounts:detail", args=[person.pk])), url)
+        page = self.client.get(url)
+        self.assertEqual(list(page.context['form'].fields), ['mdc', 'repeater_agreement'])
+        self.assertNotContains(page, '123456789')
+        self.edit(person, mdc='0101', repeater_agreement='paper', email='new@example.com', groups=[self.officer.pk])
+        self.assertEqual((person.mdc, person.repeater_agreement, person.email), ('0101', 'paper', 'own@example.com'))
+        self.assertEqual(list(person.groups.all()), [self.active])
+        self.user.user_permissions.set([Permission.objects.get(codename="change_membership")])
+        self.assertEqual(set(self.client.get(url).context['form'].fields), {'groups', 'away_exp', 'title'})
+
+    def test_a_wpi_id_is_on_one_account_and_an_officer_corrects_it(self):
+        self.setup()
+        self.associate.user_set.add(self.user)
+        UserFactory.create(student_id=111111111)
+        self.assertContains(self.edit(self.user, student_id='111111111'), 'already on another account')
+        self.assertIsNone(self.user.student_id)
+        self.edit(self.user, student_id='222222222')
+        self.assertEqual(self.user.student_id, 222222222)
+        self.edit(self.user, student_id='333333333')  # one on record stays
+        self.assertEqual(self.user.student_id, 222222222)
+
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("change_user", "view_user")))
+        member = UserFactory.create(is_superuser=False, student_id=444444444)
+        self.assertContains(self.edit(member, student_id='111111111'), 'already on another account')
+        self.assertContains(self.edit(member, student_id='1234567890'), 'nine digits')
+        self.edit(member, student_id='555555555')
+        self.assertEqual(member.student_id, 555555555)
+        # Two accounts that already share one can still have the rest of their profile saved
+        models.User.objects.filter(pk=member.pk).update(student_id=111111111)
+        member.refresh_from_db()
+        self.edit(member, phone='5085550100')
+        self.assertEqual((member.phone, member.student_id), ('(508) 555-0100', 111111111))
+
+    def test_a_locked_profile_stays_as_it_is(self):
+        self.setup()
+        self.associate.user_set.add(self.user)
+        self.user.locked = True
+        self.user.save()
+        self.edit(self.user, email='new@example.com', student_id='222222222')
+        self.assertEqual((self.user.email, self.user.student_id), ('abc@foo.com', None))
+        self.assertRedirects(self.client.get(reverse("accounts:onboarding-wizard")), reverse("home"))
+        self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), {
+            'onboarding_wizard-current_step': '0', '0-first_name': 'New', '0-last_name': 'Name',
+            '0-email': 'new@example.com'}), reverse("home"))
+
+    def test_leaving_office_takes_staff_status_away(self):
+        self.setup()
+        self.associate.user_set.add(self.user)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("change_membership", "view_member")))
+        officer = UserFactory.create(is_superuser=False, is_staff=True)
+        boss = UserFactory.create(is_staff=True)
+        helper = UserFactory.create(is_superuser=False, is_staff=True)  # staff without the office: left alone
+        for person, staff in ((officer, False), (boss, True), (helper, True)):
+            if person != helper:
+                self.officer.user_set.add(person)
+            self.edit(person, groups=[self.active.pk])
+            self.assertEqual((person.is_staff, list(person.groups.all())), (staff, [self.active]))
+
+    def test_people_of_one_client_see_no_phone_or_address(self):
+        self.setup()
+        client, other = (UserFactory.create(is_superuser=False, phone='5085550100', addr='1 Example St')
+                         for _ in range(2))
+        OrgFactory.create(name='Example Club', user_in_charge=client).associated_users.add(other)
+        self.client.force_login(client)
+        page = self.client.get(reverse("accounts:detail", args=[other.pk]))
+        self.assertContains(page, other.email)
+        self.assertNotContains(page, '555-0100')
+        self.assertNotContains(page, '1 Example St')
+        self.assertContains(self.client.get(reverse("accounts:detail", args=[client.pk])), '555-0100')
+        self.client.force_login(self.user)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_user"))
+        self.assertContains(self.client.get(reverse("accounts:detail", args=[other.pk])), '555-0100')
 
     def test_user_detail_view(self):
         self.setup()
@@ -382,6 +495,7 @@ class AccountsTestCase(ViewTestCase):
         entry = models.RadioMove.objects.get()
         self.assertEqual((list(entry.in_charger.all()), list(entry.missing.all())), ([two], [three]))
         self.assertEqual(radios.flagged(), {three})
+        self.assertFalse(self.client.get(page, {'radio': '²', 'person': '²'}).context['narrowed'])  # nobody's number
         rows = self.client.get(page).context['rows']
         self.assertEqual(rows, [(one, False), (three, True), (two, False)])  # out, then missing, then the rest
 
@@ -753,7 +867,9 @@ class AccountsTestCase(ViewTestCase):
         self.user2.groups.add(self.active)
         self.assertRaises(ValueError, radios.move, radio, models.RadioMove.HAND_OFF, self.user, [], to=self.user2)
         # The Repeater Manager sets it on the profile
-        self.assertIn('repeater_agreement', forms.UserEditForm(request_user=self.user, instance=self.user2).fields)
+        self.user.user_permissions.add(Permission.objects.get(codename="edit_mdc"))
+        manager = models.User.objects.get(pk=self.user.pk)
+        self.assertIn('repeater_agreement', forms.UserEditForm(request_user=manager, instance=self.user2).fields)
 
     def test_user_preferences(self):
         self.setup()
@@ -852,6 +968,13 @@ class AccountsTestCase(ViewTestCase):
         prefs.refresh_from_db()
         self.assertFalse(prefs.meeting_invites_all)
         self.assertEqual(list(prefs.meeting_invite_subscriptions.all()), [general])
+
+    def test_kinds_off_the_public_calendar_are_offered_only_to_those_who_see_meetings(self):
+        from meetings.models import MeetingType
+        MeetingType.objects.create(name='Budget huddle', public_calendar=False)
+        self.assertNotContains(self.client.get(reverse("accounts:preferences")), 'Budget huddle')
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg"))
+        self.assertContains(self.client.get(reverse("accounts:preferences")), 'Budget huddle')
 
     def test_an_error_with_every_kind_ticked_keeps_the_saved_kinds(self):
         from meetings.models import MeetingType
@@ -1056,6 +1179,15 @@ class DirectoryTests(test.TestCase):
     def test_someone_with_no_address_on_file_gets_their_own(self):
         person, = self.search(value=[{'givenName': 'Pat', 'surname': 'Example', 'mail': None, 'onPremisesSamAccountName': 'pexample'}])
         self.assertEqual((person.email, person.class_year), ('pexample@wpi.edu', None))
+        self.assertFalse(person.has_usable_password())  # they log in with WPI
+
+    def test_accounts_with_a_blank_password_are_given_an_unusable_one(self):
+        blank, local = models.User.objects.create(username='pexample'), UserFactory.create()
+        importlib.import_module('accounts.migrations.0033_unusable_passwords').forward(apps, None)
+        blank.refresh_from_db()
+        local.refresh_from_db()
+        self.assertFalse(blank.has_usable_password())
+        self.assertTrue(local.check_password('12345'))
 
     def test_a_username_is_never_run_as_a_command(self):
         with mock.patch('subprocess.run') as run, mock.patch('os.popen') as shell:
@@ -1348,6 +1480,75 @@ class AdminTestCase(ViewTestCase):
         boss.refresh_from_db()
         self.assertFalse(boss.check_password('Quite-long-1'))
 
+    def change(self, person, **changes):
+        """Send someone's admin page as it stands, with some fields changed; answers the response's status."""
+        data = {'username': person.username, 'email': person.email, 'first_name': 'Pat', 'last_name': 'Example',
+                'is_active': 'on', 'date_joined_0': '2030-01-01', 'date_joined_1': '12:00:00'}
+        if person.is_staff:
+            data['is_staff'] = 'on'
+        status = self.client.post(reverse('admin:accounts_user_change', args=[person.pk]), dict(data, **changes)).status_code
+        person.refresh_from_db()
+        return status
+
+    def test_only_a_superuser_changes_or_deletes_a_superuser(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "change_user", "delete_user")))
+        boss = UserFactory.create(username='boss')
+        self.assertOk(self.client.get(reverse('admin:accounts_user_change', args=[boss.pk])))
+        self.assertEqual(self.change(boss, username='other', email='new@example.com', is_active=''), 403)
+        self.assertEqual((boss.username, boss.is_active), ('boss', True))
+        self.assertEqual(self.client.post(reverse('admin:accounts_user_delete', args=[boss.pk]), {'post': 'yes'}).status_code, 403)
+        self.client.post(reverse('admin:accounts_user_changelist'), {
+            'action': 'delete_selected', '_selected_action': [boss.pk], 'post': 'yes'})
+        self.assertTrue(models.User.objects.filter(pk=boss.pk).exists())
+        self.user.is_superuser = True
+        self.user.save()
+        self.assertEqual(self.change(boss, email='new@example.com'), 302)
+        self.assertEqual(boss.email, 'new@example.com')
+
+    def test_an_officers_login_is_theirs_or_a_superusers_to_change(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "change_user")))
+        officer = UserFactory.create(username='officer', email='own@example.com', is_superuser=False, is_staff=True)
+        member = UserFactory.create(username='member', is_superuser=False)
+        for person, login in ((officer, ('officer', 'own@example.com')), (member, ('renamed', 'new@example.com'))):
+            self.assertEqual(self.change(person, username='renamed', email='new@example.com'), 302)
+            self.assertEqual((person.username, person.email, person.first_name), (*login, 'Pat'))
+        password = {'password1': 'Quite-long-1', 'password2': 'Quite-long-1', 'usable_password': 'true'}
+        for person, status in ((officer, 403), (self.user, 302)):
+            for number in (person.pk, '%d_0A' % person.pk):  # however the address writes it
+                url = reverse('admin:auth_user_password_change', args=[number])
+                self.assertEqual(self.client.post(url, password).status_code, status)
+
+    def test_groups_and_staff_status_need_change_membership(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "change_user")))
+        officer = Group.objects.create(name="Officer")
+        member = UserFactory.create(is_superuser=False)
+        self.assertEqual(self.change(member, groups=[officer.pk], is_staff='on'), 302)
+        self.assertEqual((member.is_staff, member.groups.count()), (False, 0))
+        self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
+        self.assertEqual(self.change(member, groups=[officer.pk], is_staff='on'), 302)
+        self.assertEqual((member.is_staff, list(member.groups.all())), (True, [officer]))
+
+    def test_a_wpi_id_is_on_one_account(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "change_user")))
+        UserFactory.create(student_id=111111111)
+        member = UserFactory.create(is_superuser=False)
+        self.assertEqual(self.change(member, student_id='111111111'), 200)  # back with an error
+        self.assertIsNone(member.student_id)
+        self.assertEqual(self.change(member, student_id='222222222'), 302)
+        self.assertEqual(member.student_id, 222222222)
+
+    def test_only_a_superuser_changes_a_group(self):
+        self.user.user_permissions.add(*Permission.objects.filter(content_type__app_label='auth', content_type__model='group'))
+        group = Group.objects.create(name="Officer")
+        page = reverse('admin:auth_group_change', args=[group.pk])
+        self.assertOk(self.client.get(page))
+        for url in (page, reverse('admin:auth_group_add'), reverse('admin:auth_group_delete', args=[group.pk])):
+            self.assertEqual(self.client.post(url, {'name': 'Renamed', 'post': 'yes'}).status_code, 403)
+        self.user.is_superuser = True
+        self.user.save()
+        self.assertEqual(self.client.post(page, {'name': 'Renamed'}).status_code, 302)
+        self.assertTrue(Group.objects.filter(pk=group.pk, name='Renamed').exists())
+
     def test_superuser_permissions(self):
         self.user.is_staff = False
         self.user.user_permissions.add(Permission.objects.get(codename="view_user"))
@@ -1507,6 +1708,20 @@ class OnboardingTestCase(ViewTestCase):
         no_year = onboarding.OnboardingUserInfoForm(data=dict(valid_user_info, class_year=''), instance=self.user)
         self.assertTrue(no_year.is_valid())
         self.assertIsNone(no_year.cleaned_data['class_year'])
+
+    def test_onboarding_keeps_the_wpi_id_on_record_and_refuses_another_accounts(self):
+        UserFactory.create(student_id=111111111)
+        info = {'first_name': 'Pat', 'last_name': 'Example', 'email': 'pat@example.com', 'student_id': '111111111'}
+        self.assertIn('student_id', onboarding.OnboardingUserInfoForm(data=info, instance=self.user).errors)
+        self.user.refresh_from_db()
+        form = onboarding.OnboardingUserInfoForm(data=dict(info, student_id='222222222'), instance=self.user)
+        self.assertTrue(form.is_valid())
+        form.save()
+        form = onboarding.OnboardingUserInfoForm(data=dict(info, student_id='333333333'), instance=self.user)
+        self.assertNotIn('student_id', form.fields)
+        form.save()
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.student_id, 222222222)
 
     def test_onboarding_flow(self):
         step1 = {

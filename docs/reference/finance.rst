@@ -277,6 +277,7 @@ Where                                        What it holds
                                              one PDF a line and a zip of them all
 :mod:`finance.activity`                      What LNL's work was worth, priced from the events app
 :mod:`finance.filters`                       The filter bar: fiscal year and partition
+:mod:`finance.locks`                         One change to the books at a time; see *Two people at once*
 ``finance/views/``                           One module per tab, plus ``detail`` for the line and entry
                                              pages and ``billing`` for the bill and multi-bill pages
 :mod:`finance.lookups`                       The event and project autocompletes
@@ -1440,6 +1441,43 @@ and the only copy of those answers is the form still sitting in that row. The
 transaction detail page carries the same action without a time limit, for when
 it is noticed later.
 
+Two people at once
+~~~~~~~~~~~~~~~~~~
+
+Settling, matching, splitting, undoing, editing an encumbrance, marking a bill
+paid: each reads what is left of something and then writes it. So they take
+turns. A page that changes money starts by taking one lock
+(:mod:`finance.locks`), and whoever comes second waits until the first is saved,
+then works from what the first left: the encumbrance's new balance, or a line
+with nothing left to settle, which is refused in words.
+
+* **It is one lock for all of the books**, on the Finance Configuration row. A
+  change finds the rows it touches as it goes (a credit leads to its purchase,
+  then to the purchase's encumbrance, then to the bills a payment covered), and
+  with a lock on each of those, two people could each hold what the other waits
+  for. With one lock they can't. It is held until the request ends.
+* **A bill is emailed after the lock is let go of** (``transaction.on_commit``),
+  so a slow mail server keeps nobody else waiting. Its PDF is drawn before, so
+  the invoice and the total saved agree. An email that can't be sent shows an
+  error page, and the bill lists it as *Not sent*.
+* **A view that changes money is decorated** with
+  :func:`~finance.locks.locks_books`, under its permission checks. The bill
+  pages, which are classes, and the purchase order review, which reads its file
+  first, call :func:`~finance.locks.lock_books` themselves before they read any
+  figure. The admin pages for the same records take it, and so does importing a
+  books file. ``test_locks.py`` goes through every finance address: a new page
+  has to take the lock, or be listed there with why it needn't.
+* **It needs MySQL's READ COMMITTED isolation level**, where each read sees what
+  has been committed by then. Django asks for that level unless ``DATABASES``
+  says otherwise, so don't set another. SQLite has no row locks and ignores it.
+
+**A page left open** is the slower version of the same thing. An encumbrance's
+page and an entry's page send back the amount they were drawn with
+(``amount_seen``), and are refused, saying both figures, when it has changed
+since. An encumbrance's page is refused too when one of its lines has been
+matched whole or removed. The split page adds up the entries on it, so it is refused when the line
+has an entry that isn't on the page. Opening the page again is all either needs.
+
 What an entry has to have
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -1858,33 +1896,28 @@ by its raw field name (``apply-l-26000002-po-2``).
 
 **Applying the same page twice** (a double click, or the page applied in two
 tabs) writes each line once. Building the review is slow (``suggest_all`` and
-a form per line), so two quick POSTs both work out the same proposals before
-either writes. Three things stop the second POST from writing them again:
+a form per line), so a second click is easy to make. Three things stop it from
+writing the lines again:
 
 1. ``po_review.js`` disables Encumber on submit. It turns the button back on
    when the page is restored from the browser's back-forward cache, since the
    page would otherwise reappear with the button dead. The button has no
    ``name``, so disabling it changes nothing in the POST.
-2. :func:`~finance.purchase_orders.apply_review` first locks the report's
-   existing ``PurchaseOrder`` rows (``select_for_update``), before it reads
-   anything else. A second apply of the same report waits there until the
-   first commits. Taking the lock first matters on MySQL: under REPEATABLE READ
-   the snapshot starts at the first plain read, so a read before the lock would
-   keep seeing the ledger from before the first apply.
+2. The page takes the books' lock before it works the review out (*Two people at
+   once*), so the second POST waits for the first and then finds the lines
+   encumbered, with nothing left to propose. It names them in the warning.
 3. Each group that adds lines (*New*, *Needs you*, *Credited*, *Replaces*) is
    skipped and named when any of its PO lines already has an open encumbrance
    line (:func:`~finance.purchase_orders._encumbered_since`). The review only
    proposes such a group for a PO line with none, so one found now was written
-   after the page was drawn. The check is a locking read for the same snapshot
-   reason. *Changed* and *Finished* groups already had their own check, against
-   ``held-<key>`` and in ``_adjust``.
+   after the review was worked out. *Changed* and *Finished* groups have their
+   own check, against ``held-<key>`` and in ``_adjust``.
 
-A report's first apply has no ``PurchaseOrder`` rows to lock yet. Then both
-requests try to insert the same order, and the second fails on the unique
-number. ``apply_review`` is atomic, so that second request writes nothing, and
-``po_review`` catches the ``IntegrityError``, says the report was being applied
-elsewhere, and redirects to the page, which is rebuilt to show what is left.
-SQLite on a dev machine serializes writers anyway.
+Where the lock does nothing (SQLite), two requests can still try to insert the
+same new order, and the second fails on the unique number. ``apply_review`` is
+atomic, so that second request writes nothing, and ``po_review`` catches the
+``IntegrityError``, says the report was being applied elsewhere, and redirects
+to the page, which is rebuilt to show what is left.
 
 **Who made it.** An encumbrance created for a PO by an upload records the
 person applying it in ``created_by``, as a hand-made one does. The lines in it
@@ -2487,12 +2520,11 @@ Payments are taken to cover the oldest spending first, so what is still owed
 ages from the oldest charge SGA has not yet paid for
 (:meth:`~finance.models.FundingRequest.unreimbursed_since`).
 
-The *SGA Funding* tab opens with every request SGA owes on, across every year, since SGA routinely pays an FY26 request in FY27. It checks the total
-against the balance page: the fund that draws on funding requests should be
-exactly that far below zero. When the two disagree, the page says by how much.
-That is nearly always an opening balance entered on one side only, or a
-year-end write-off, which moves the fund but not the request. Each request's
-own page lists SGA's payments for it.
+The *SGA Funding* tab opens with every request SGA owes on, across every year, since SGA routinely pays an FY26 request
+in FY27. It checks the total against the balance page: the fund that draws on funding requests should be exactly that
+far below zero. When the two disagree, the page says by how much. That is nearly always an opening balance entered on
+one side only, or a year-end write-off, which moves the fund but not the request. Each request's own page lists SGA's
+payments for it.
 
 What clients owe
 ~~~~~~~~~~~~~~~~
@@ -3205,14 +3237,12 @@ without cairo installed.
 The Budget Report Form
 ~~~~~~~~~~~~~~~~~~~~~~
 
-SGA's proof of spending for a budget is a *payment request* for every line
-item, asking for what the line was used for, "Expense", SGA money and group
-funds spent, matching receipts, the date spent (the last day, if several) and
-the undergraduates who benefited (``FRLineItem.undergraduates``). A line with
-none is cut from next year's budget. SGA's form also asks how each was paid;
-the Treasurer doesn't need that from the app, so it isn't recorded. Whether SGA wants one request a line or one a purchase is not known,
-so :mod:`finance.brf` gives both: ``BudgetLineReport`` totals for each line and
-a ``BudgetPurchase`` for each entry under it.
+SGA's proof of spending for a budget is a *payment request* for every line item, asking for what the line was used for,
+"Expense", SGA money and group funds spent, matching receipts, the date spent (the last day, if several) and the
+undergraduates who benefited (``FRLineItem.undergraduates``). A line with none is cut from next year's budget. SGA's
+form also asks how each was paid; the Treasurer doesn't need that from the app, so it isn't recorded. Whether SGA wants
+one request a line or one a purchase is not known, so :mod:`finance.brf` gives both: ``BudgetLineReport`` totals for
+each line and a ``BudgetPurchase`` for each entry under it.
 
 **What is on it.** Every entry charged to a budget line that has reached
 Workday, settled or not, line by line in the budget's order (category by
@@ -3229,17 +3259,13 @@ beyond its SGA money and group funds. Approved lines nothing was bought on are
 ``frrf.receipt_pages``), numbered per line, as each line's PDF stands alone; a
 receipt shared by two lines goes into both.
 
-**The page** is the report ``budget-report-form`` (``takes='budget'``):
-``?budget=<pk>``, else the filter bar's year's budget, else the latest.
-``finance/partials/_budget_report.html`` draws it in place of the plain
-tables, with an *Undergraduates* box per line, saved by
-``views.reports.budget_report_save`` through ``brf.save_answers``; it needs
-``manage_fundingrequest``, and only this budget's lines are touched. The CSV comes from ``reports.budget_report_form`` as usual. It warns
-about unspent lines, purchases with no receipt, lines with no Request ID or
-count of undergraduates,
-receipts covering money charged elsewhere or that the PDF can't take,
-overspending, queue lines quoting a Request ID or tracked to the budget, and
-encumbrances.
+**The page** is the report ``budget-report-form`` (``takes='budget'``): ``?budget=<pk>``, else the filter bar's year's
+budget, else the latest. ``finance/partials/_budget_report.html`` draws it in place of the plain tables, with an
+*Undergraduates* box per line, saved by ``views.reports.budget_report_save`` through ``brf.save_answers``; it needs
+``manage_fundingrequest``, and only this budget's lines are touched. The CSV comes from ``reports.budget_report_form``
+as usual. It warns about unspent lines, purchases with no receipt, lines with no Request ID or count of undergraduates,
+receipts covering money charged elsewhere or that the PDF can't take, overspending, queue lines quoting a Request ID or
+tracked to the budget, and encumbrances.
 
 **The PDFs** need ``view_subledger_receipts``: ``?format=pdf&line=<pk>`` is
 one line (``brf.line_pdf``, drawn from ``finance/brf_pdf.html`` with its
@@ -3249,13 +3275,11 @@ every line with spending (``brf.all_pdfs``).
 What the work was worth
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-*Student organizations and departments* and *Event activity* read the events
-app, not the ledger. From FY27 an SGA-funded show is charged only for its
-rentals and one-off charges, so the ledger sees little or nothing of it, but
-it is the same work, on the same gear. These two reports price every
-approved show that has run, at its own prices (frozen once it was quoted or
-billed, its price list's otherwise), whether or not anybody was billed. Canceled and test events, and shows still to come, are left out. The
-Event Production / Projection switch does not apply; films count under the
+*Student organizations and departments* and *Event activity* read the events app, not the ledger. From FY27 an
+SGA-funded show is charged only for its rentals and one-off charges, so the ledger sees little or nothing of it, but it
+is the same work, on the same gear. These two reports price every approved show that has run, at its own prices (frozen
+once it was quoted or billed, its price list's otherwise), whether or not anybody was billed. Canceled and test events,
+and shows still to come, are left out. The Event Production / Projection switch does not apply; films count under the
 Projection service.
 
 **Service value** is what the events app would charge for LNL's own services and
@@ -3400,7 +3424,8 @@ Permissions
     *Receipt* column (not offered without it), and download the Funding
     Request Report Form's PDF, which has the receipts in it. Separate from
     ``view_subledger`` because a receipt is a scan of somebody's purchase,
-    which is a narrower thing to hand out than a ledger row.
+    which is a narrower thing to hand out than a ledger row. Exporting the
+    books file needs it to put the receipts in.
 
     The check is on the file, not only on the link. Every link to a receipt,
     the upload box's *Currently* link included, goes to the receipt page
@@ -3437,8 +3462,9 @@ Permissions
     transfers between funds needs only ``edit_subledger``.
 ``transfer_books``
     Export the books file from the admin (*Books transfers*), and see the log
-    of exports and imports. Importing one also needs a superuser. See *The
-    books file*.
+    of exports and imports. The file has the receipts in it only for someone
+    who also holds ``view_subledger_receipts``. Importing one also needs a
+    superuser. See *The books file*.
 
 Who holds them
 ~~~~~~~~~~~~~~
@@ -3517,13 +3543,12 @@ the books move off the Treasurer's laptop into production, and a copy that does
 not depend on lnldb. The plan is ``docs/plans/finance-books-transfer.md``. It is
 built for one move and is removed after the deploy.
 
-**Taking one.** In the admin, *Financial Subledger* > *Books transfers* >
-*Export the books*, with ``transfer_books``; or ``python manage.py finance_books
-export`` (``--output``, ``--without-files``, ``--without-history``, ``--as
-<username>`` to log it under someone; ``--settings`` goes before ``export``). Each export is a row in that log, with who, when, the file's SHA-256
-and its row counts. The file itself is not kept on the server. Exporting
-changes nothing else. A copy of another database is exported the same way:
-migrate the copy to this release, then run the command against it.
+**Taking one.** In the admin, *Financial Subledger* > *Books transfers* > *Export the books*, with ``transfer_books``
+(and ``view_subledger_receipts`` to put the receipts in); or ``python manage.py finance_books export`` (``--output``,
+``--without-files``, ``--without-history``, ``--as <username>`` to log it under someone; ``--settings`` goes before
+``export``). Each export is a row in that log, with who, when, the file's SHA-256 and its row counts. The file itself is
+not kept on the server. Exporting changes nothing else. A copy of another database is exported the same way: migrate the
+copy to this release, then run the command against it.
 
 **What is in it.**
 
@@ -4003,6 +4028,14 @@ Activity
 Filters
 ~~~~~~~
 .. automodule:: finance.filters
+    :members:
+    :undoc-members:
+
+-----
+
+Locks
+~~~~~
+.. automodule:: finance.locks
     :members:
     :undoc-members:
 

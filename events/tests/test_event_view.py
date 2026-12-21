@@ -7,6 +7,7 @@ from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.cache import cache
 from django.conf import settings
+from django.contrib.messages import get_messages
 from django.http import QueryDict
 from django.test import TestCase
 from django.test.client import RequestFactory
@@ -550,8 +551,7 @@ class EventBasicViewTest(ViewTestCase):
         # By default user should not have permission to do this
         self.assertOk(self.client.post(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])), 403)
 
-        permission = Permission.objects.get(codename="edit_event_hours")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("edit_event_hours", "view_events")))
 
         self.assertRedirects(self.client.post(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])),
                              reverse("events:add-crew", args=[self.e.pk]))
@@ -559,10 +559,7 @@ class EventBasicViewTest(ViewTestCase):
         # Check that crew member has been removed
         self.assertNotIn(self.user, self.e.crew.all())
 
-        # If event is closed, redirect to detail page (will need view_event permission)
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
-
+        # If event is closed, redirect to detail page
         mark(self.e, closed=True)
         self.e.save()
         self.assertRedirects(self.client.post(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])),
@@ -1017,6 +1014,43 @@ class EventBasicViewTest(ViewTestCase):
         event = self._billed_for_worktag(event_name='Nobody to bill')
         self.assertOk(self.client.get(reverse("events:worktag-form", args=[event.pk])))
 
+    def test_worktag_form_says_nothing_before_it_is_clear_who_is_asking(self):
+        sender = UserFactory.create(first_name='Pat', last_name='Example')
+        event = self._billed_for_worktag(event_name='Paid by Drama', billing_org=OrgFactory.create(), workday_fund=810,
+                                         worktag='1111-AG', workday_entered_by=sender)
+        url = reverse("events:worktag-form", args=[event.pk])
+        self.assertOk(self.client.get(url), 403)
+        self.client.logout()
+        response = self.client.get(url)
+        self.assertRedirects(response, '/login/?next=%s' % url, fetch_redirect_response=False)
+        self.assertEqual([str(message) for message in get_messages(response.wsgi_request)], [])
+        self.client.force_login(self.user)
+        self.assertNotContains(self.client.get(reverse("my:workorders")), 'Pat Example')
+        # The emailed link still opens it, and says who filled it in
+        self.assertContains(self.client.get(url, {'verification': event.workday_form_hash}), 'Pat Example')
+
+    def test_the_treasurer_hears_of_charges_changed_after_the_review(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'adjust_event_charges')))
+        event = Event2019Factory.create(event_name='Gala', approved=True, uses_new_discounts=True)
+
+        def post(page, prefix, **fields):
+            mail.outbox = []
+            data = {'%s-0-%s' % (prefix, name): value for name, value in fields.items()}
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(self.client.post(reverse('events:' + page, args=[event.pk]), dict({
+                    prefix + '-TOTAL_FORMS': 1 if fields else 0, prefix + '-INITIAL_FORMS': 0}, **data)).status_code, 302)
+            return [(message.subject, settings.EMAIL_TARGET_T in message.bcc) for message in mail.outbox]
+
+        charge = {'key_name': 'Credit', 'key_value': '-45.00', 'key_quantity': 1}
+        self.assertEqual(post('oneoffs', 'arbitraryfees', **charge), [])
+        mark(event, reviewed=True)
+        event.save()
+        told = [('Reviewed event edited', True)]
+        self.assertEqual(post('oneoffs', 'arbitraryfees', **charge), told)
+        self.assertIn('One-off charges', mail.outbox[0].body)
+        self.assertEqual(post('rentals', 'rentals', name='Truck', cost='80.00', quantity=1), told)
+        self.assertEqual(post('oneoffs', 'arbitraryfees'), [])  # nothing changed
+
     def test_workday_entry(self):
         self.setup()
 
@@ -1025,6 +1059,12 @@ class EventBasicViewTest(ViewTestCase):
 
         # Will need view_event permission for redirects
         permission = Permission.objects.get(codename="view_events")
+        self.user.user_permissions.add(permission)
+
+        # User will need permission (also only works with Event2019 objects)
+        self.assertOk(self.client.get(reverse("events:worktag-form", args=[self.e3.pk])), 403)
+
+        permission = Permission.objects.get(codename="edit_org_billing")
         self.user.user_permissions.add(permission)
 
         # Should redirect to detail page - Event must have been reviewed
@@ -1066,12 +1106,6 @@ class EventBasicViewTest(ViewTestCase):
 
         self.e3.entered_into_workday = False
         self.e3.save()
-
-        # User will need permission (also only works with Event2019 objects)
-        self.assertOk(self.client.get(reverse("events:worktag-form", args=[self.e3.pk])), 403)
-
-        permission = Permission.objects.get(codename="edit_org_billing")
-        self.user.user_permissions.add(permission)
 
         # Should load ok
         self.assertOk(self.client.get(reverse("events:worktag-form", args=[self.e3.pk])))

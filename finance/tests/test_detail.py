@@ -18,9 +18,10 @@ from django.test import override_settings
 from django.urls import reverse
 from reversion.models import Version
 
-from finance.models import Encumbrance, ParsedTransaction, TransactionStatus, WorkdayTransaction
+from finance.models import (Encumbrance, FundSource, ParsedTransaction, PartitionCode, TransactionStatus,
+                            WorkdayTransaction, reset_finance_cache)
 from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund
+from finance.tests.util import category, fund, revenue_source
 
 
 class TransactionDetailTests(FinanceViewTestCase):
@@ -406,6 +407,19 @@ class EntryDetailTests(FinanceViewTestCase):
 
     def test_it_renders(self):
         self.assertContains(self.client.get(self._url()), 'Gaff tape')
+
+    def test_names_typed_in_the_admin_are_shown_in_the_help_as_typed(self):
+        FundSource.objects.filter(slug='legacy').update(name='Legacy <i>& gifts</i>')
+        PartitionCode.objects.filter(code='226-AG').update(code='226-<u>AG')
+        reset_finance_cache()
+        self.addCleanup(reset_finance_cache)
+        gift = ParsedTransaction.objects.create(
+            parent_transaction=self.make_txn(op='OT-D3', amount='50.00', org='226-<u>AG'), amount=Decimal('50.00'),
+            description='Gift', fund_source=fund('legacy'), non_event_revenue_type=revenue_source('donations'))
+        page = self.client.get(reverse('finance:entry-detail', args=[gift.pk]))
+        self.assertContains(page, 'Everything else on 226-&lt;u&gt;AG is Legacy &lt;i&gt;&amp; gifts&lt;/i&gt;.')
+        self.assertContains(page, 'Paid out of 226-&lt;u&gt;AG, so it starts as')
+        self.assertNotContains(page, '226-<u>AG')
 
     def test_an_edit_is_saved(self):
         self._post(description='Spike tape')

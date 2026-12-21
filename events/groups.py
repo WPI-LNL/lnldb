@@ -39,6 +39,11 @@ def can_open(user, parent):
     return user.has_perm('events.edit_event_groups') or bool(visible_events_of(user, parent))
 
 
+def sees_all(user, parent):
+    """Whether this person can see every event under a Program or Group, which acting on all of them at once takes."""
+    return len(visible_events_of(user, parent)) == parent.events.count()
+
+
 def summary(events):
     """Where a Program or Group's events stand, such as "2 confirmed, 1 requested", since it has no status itself."""
     counts = Counter(event.state for event in events)

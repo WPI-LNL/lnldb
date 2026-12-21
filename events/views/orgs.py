@@ -9,10 +9,10 @@ import logging
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.http import HttpResponseRedirect
+from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
@@ -173,11 +173,12 @@ def orgedit(request, id):
 @login_required
 def org_mkxfer(request, id):
     """Start a transfer of ownership. The current owner and the client's exec address are emailed a link that works
-    for 7 days. If ``SEND_EMAIL_ORG_TRANSFER`` is off, nothing is sent and the message says so.
+    for 7 days. If ``SEND_EMAIL_ORG_TRANSFER`` is off, nothing is sent and the message says so. A locked client is
+    only for officers who may transfer any client.
     """
     context = {}
     org = get_object_or_404(Organization, pk=id)
-    if not request.user.has_perm('events.transfer_org_ownership', org):
+    if not request.user.has_perm('events.transfer_org_ownership', None if org.locked else org):
         raise PermissionDenied
     context.update(msg="Transfer ownership of %s" % org, back_url=reverse("orgs:detail", args=(org.id,)), back_label=org)
     user = request.user
@@ -215,15 +216,30 @@ def org_mkxfer(request, id):
     return render(request, 'mycrispy.html', context)
 
 
-def org_acceptxfer(request, idstr):
-    """Finish a transfer from its emailed link.
+def _still_stands(transfer):
+    """Whether the client is still as it was when the transfer was started: the same owner, whoever started it still
+    allowed to, and the new owner still one of its people."""
+    org = transfer.org
+    return (org.user_in_charge_id == transfer.old_user_in_charge_id
+            and transfer.initiator.has_perm('events.transfer_org_ownership', org)
+            and org.associated_users.filter(pk=transfer.new_user_in_charge_id).exists())
 
-    The person who started it has to wait 24 hours, unless they are the current owner, so they can't push it through
-    behind the owner's back. Anyone else with the link can accept at once; it is only emailed to the current owner,
-    the client's exec address and the Webmaster.
+
+@login_required
+def org_acceptxfer(request, idstr):
+    """Finish a transfer from its emailed link: the page says who the client goes to, and its button does it.
+
+    For the first 24 hours only the current owner can accept, or an officer who may transfer any client, so nobody can
+    push it through behind the owner's back. After that anyone signed in with the link can; it is only emailed to the
+    current owner, the client's exec address and the Webmaster. It stops working early when the client changes
+    (``_still_stands``), and a locked client is only for those officers.
     """
     context = {}
-    transfer = get_object_or_404(OrganizationTransfer, uuid=idstr)
+    try:
+        transfer = get_object_or_404(OrganizationTransfer, uuid=idstr)
+    except ValidationError:  # not an ID at all
+        raise Http404
+    officer = request.user.has_perm('events.transfer_org_ownership')
 
     if transfer.completed:
         context['msg'] = 'This transfer has been completed'
@@ -233,8 +249,20 @@ def org_acceptxfer(request, idstr):
     elif transfer.is_expired:
         context['msg'] = 'This transfer has expired, please make a new one (you had a week :-\\)'
         context['status'] = 'Expired'
+        context['msgclass'] = 'alert-warning'
 
-    elif not request.user == transfer.org.user_in_charge and request.user == transfer.initiator \
+    elif not _still_stands(transfer):
+        context['msg'] = 'The client or its people have changed since this transfer was started, so its link no longer ' \
+                         'works. Start a new one if it is still wanted.'
+        context['status'] = 'No longer valid'
+        context['msgclass'] = 'alert-warning'
+
+    elif transfer.org.locked and not officer:
+        context['msg'] = 'This client is locked, so only LNL can change its owner. Write to lnl-w@wpi.edu.'
+        context['status'] = 'Locked'
+        context['msgclass'] = 'alert-warning'
+
+    elif not officer and request.user != transfer.org.user_in_charge \
             and timezone.now() < transfer.created + timezone.timedelta(days=1):
         context['msg'] = 'We\'re sorry! The transfer could not be completed at this time. Since you are not the ' \
                          'current owner of the organization, this transfer has been placed on a temporary hold. This ' \
@@ -243,6 +271,9 @@ def org_acceptxfer(request, idstr):
                          'may try this link again once the hold expires.'
         context['status'] = 'Transfer Blocked'
         context['msgclass'] = 'alert-warning'
+
+    elif request.method != 'POST':
+        context['transfer'] = transfer
 
     else:
         with reversion.create_revision():

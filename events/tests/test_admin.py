@@ -99,6 +99,31 @@ class ClientSortingTests(ViewTestCase):
         self.user.is_staff = True
         self.user.save()
 
+    def test_archiving_takes_changing_clients(self):
+        from django.contrib.auth.models import Permission
+        from events.tests.generators import OrgFactory
+        org, url = OrgFactory.create(name='Invented Club'), reverse('admin:events_organization_changelist')
+        archive = {'action': 'client_archive', '_selected_action': [org.pk]}
+        self.user.is_superuser = False
+        self.user.save()
+        for codename, archived in (('view_organization', False), ('change_organization', True)):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+            self.client.post(url, archive)
+            org.refresh_from_db()
+            self.assertEqual(org.archived, archived, codename)
+
+    def test_copying_notes_to_next_year_takes_adding_them(self):
+        from django.contrib.auth.models import Permission
+        from events.models import CalendarNote
+        note = CalendarNote.objects.create(title='Invented holiday', start='2026-12-21', end='2026-12-31')
+        self.user.is_superuser = False
+        self.user.save()
+        for codename, count in (('view_calendarnote', 1), ('add_calendarnote', 2)):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+            self.client.post(reverse('admin:events_calendarnote_changelist'),
+                             {'action': 'copy_to_next_year', '_selected_action': [note.pk]})
+            self.assertEqual(CalendarNote.objects.filter(title='Invented holiday').count(), count, codename)
+
     def test_categories_are_set_from_the_list(self):
         from events.models import ClientCategory, Organization
         from events.tests.generators import OrgFactory

@@ -22,7 +22,7 @@ from data.images import CompressedImageField
 from data.phones import tidy
 from data.storage import OverwriteStorage
 from events.models import Organization
-from helpers.challenges import MEMBER_GROUPS, in_group
+from helpers.challenges import MEMBER_GROUPS, in_group, is_officer
 from meetings.models import MeetingType
 
 import os
@@ -115,6 +115,13 @@ class User(AbstractUser):
             return True
         else:
             return has_perm
+
+    def may_change_login(self, person):
+        """Whether this user may change someone's username, email or password: their own, or that of anyone who isn't a
+        superuser, an officer or another staff account. A superuser may change anyone's. The profile form and the
+        admin both ask this."""
+        return self.is_superuser or self == person or not (
+            person.is_superuser or person.is_staff or is_officer(person))
 
     @property
     def name(self):

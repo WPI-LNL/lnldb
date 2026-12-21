@@ -41,6 +41,8 @@
                     {% endpermission %}
                 </table>
             </div>
+            {# Hours alone open the page (events/perms.py), but how to reach the requester is for whoever sees events, is on this one's crew or signed up for it, or is its client #}
+            {% permission request.user has 'events.view_events' or request.user has 'events.view_hidden_event' of event or signed_up %}
             <div class="card">
                 <div class="card-header"><h2 class="card-title">Requester</h2></div>
                 <table class="lnl-facts-table table">
@@ -60,6 +62,7 @@
                     </tr>
                 </table>
             </div>
+            {% endpermission %}
         </div>
         <div class="col-lg-6">
             <div class="card">

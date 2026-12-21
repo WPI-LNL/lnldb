@@ -45,7 +45,14 @@ With ``DEBUG`` on, Django shows its own debug pages for a 404 and a 500. To look
 
 The Markdown editor (django-easymde, ``EASYMDE_OPTIONS`` in the settings) would fetch Font Awesome from a CDN for its
 toolbar. ``autoDownloadFontAwesome`` is off, and ``lnl-theme.css`` draws the toolbar's ``fa-*`` classes with Bootstrap
-Icons instead. A new toolbar button needs a rule there, or it has no icon.
+Icons instead. A new toolbar button needs a rule there, or it has no icon. Its *Preview* shows typed HTML as text
+(``renderingConfig``), as the page does.
+
+**Markdown** goes on a page only through the ``|markdown`` filter (``{% load markdown_deux_tags %}``), and in an email
+through ``letters.to_html``. Both call ``data.markdown.render``, which keeps the elements and attributes listed there and
+nothing else, makes a picture from another site a link to it, and shows a text too long or too tangled to format as it
+was typed. Never mark Markdown's HTML safe another way. A new extra in ``MARKDOWN_DEUX_STYLES`` that makes other HTML
+needs its elements added to that list.
 
 ``500.html`` is the one exception: Django renders it with no context while the site is failing, so it stands alone and
 loads only static files: ``bootstrap.min.css``, ``lnl-theme.css`` and ``centered.css``. It uses the other error pages'
@@ -152,9 +159,9 @@ A printed page looks like the desktop page, in its colors:
 - A Letter page is about 740px wide, under Bootstrap's md breakpoint, so Bootstrap alone would print the narrow layout.
   ``static/css/print-layout.css`` gives print Bootstrap's md and lg rules. It is generated: after upgrading Bootstrap,
   run ``python tools/print_layout.py``. A test fails while it is out of step.
-- Our own stylesheets do the same by hand: a ``min-width`` rule for 768px or 992px is written
-  ``@media print, (min-width: ...)``, and a ``max-width`` rule for narrower screens ``@media screen and (max-width: ...)``,
-  so a printed table never stacks like a phone's. ``data/tests/test_front_end.py`` checks this.
+- Our own stylesheets do the same by hand: a ``min-width`` rule for 768px or 992px is written ``@media print,
+  (min-width: ...)``, and a ``max-width`` rule for narrower screens ``@media screen and (max-width: ...)``, so a printed
+  table never stacks like a phone's. ``data/tests/test_front_end.py`` checks this.
 - A page open in dark mode switches to light while it prints (``lnl.js``, on ``beforeprint``) and back afterwards.
 
 
@@ -169,10 +176,10 @@ One way of writing each, everywhere but emails and client PDFs:
   ``Sun, Jun 9, 2019 · 1:00 PM`` and ``{{ value|day }}`` gives ``Sun, Jun 9, 2019``. A span is
   ``{{ start|daterange:end }}``: ``Sun, Jun 9, 2019 · 1:00 PM – 2:00 PM``, both days in full when it runs overnight.
 - The space before AM or PM is a non-breaking one in every format above, so a narrow cell never leaves "PM" alone on a
-  line. A template that wants a time alone uses the named format (``|date:"TIME_FORMAT"``, ``{% now "DATETIME_FORMAT" %}``),
-  never ``"g:i A"`` spelled out, and a test that reads a time writes the space as ``\u00a0``.
-  These are in ``lnldb_tags``; Python code uses ``lnldb_tags.format_range``. Under a heading that already names the
-  day, ``{{ start|timerange:end }}`` gives the times alone, ``1:00 PM – 2:00 PM``, with the end's day when it is another.
+  line. A template that wants a time alone uses the named format (``|date:"TIME_FORMAT"``, ``{% now "DATETIME_FORMAT"
+  %}``), never ``"g:i A"`` spelled out, and a test that reads a time writes the space as ``\u00a0``. These are in
+  ``lnldb_tags``; Python code uses ``lnldb_tags.format_range``. Under a heading that already names the day, ``{{
+  start|timerange:end }}`` gives the times alone, ``1:00 PM – 2:00 PM``, with the end's day when it is another.
 - A person: ``{{ person }}``, which is ``User.__str__``: ``First "Nickname" Last``, the nickname left out when it only
   repeats their name, and ``[username]`` with no name. Lists sort by last name but print the name this way. Public
   pages, client documents, the authorized list WPI dispatch reads and names copied out to Workday use
@@ -209,8 +216,8 @@ date> <last date>"`` (ISO dates) fills both, as the bulk film form's term button
 
 A box needed only for some choices takes ``data-shown-for``: ``"<radio name>:<value>"`` shows its field only while that
 radio choice is picked, ``"<tick box name>"`` only while that box is ticked, and several, space-separated, only while
-all of them hold (``"showing:client gets_rights"``). The server still has to ignore or refuse it for the other choices, as the
-bulk film form's name for its showings does.
+all of them hold (``"showing:client gets_rights"``). The server still has to ignore or refuse it for the other choices,
+as the bulk film form's name for its showings does.
 
 **Dropdowns** are Django's own select, drawn by ``site_tmpl/django/forms/widgets/select.html``: the same markup as
 Django's template, with each option written in it instead of in two more templates, so long dropdowns
@@ -225,7 +232,8 @@ own ×, above a box to add another. Nothing in a form says which: ``site_tmpl/aj
 widget templates (``lnl-picker-one`` and ``lnl-picker-many``, the chips before the box, and the box's words), the
 "Pickers" part of ``lnl-theme.css`` draws them, and the "Pickers" part of ``lnl.js`` turns the library's trash can
 into an × a keyboard can press and a screen reader names. Keep the ids in those templates as they are:
-``ajax_select.js`` finds the text box, the hidden value and the list of chosen names by id. The box's words ("Type to
+``ajax_select.js`` finds the text box, the hidden value and the list of chosen names by id. ``data.views.lookup`` answers
+the box: nothing for an empty search, and otherwise whatever the lookup channel finds. The box's words ("Type to
 search", "Type to add one or more", "Add another") stand in for the library's "Enter text to search."; give a picker
 its own ``help_text`` only when it says more than that, with ``show_help_text=False`` so crispy prints it once
 (``data/tests/test_pickers.py`` fails on a picker without it). The
@@ -239,8 +247,9 @@ The app shell
 
 Every members' page has the same frame: a bar of **areas** (Home, Events, People, Meetings, Equipment, Projection,
 Finance), the open area's **tabs**, and, for a family of lists, a row of **views** (Upcoming, Needs a chief, Closed...).
-All of it comes from one map, ``data/navigation.py``, read by the ``data.navigation.shell`` context processor and drawn by
-``site_tmpl/admin.nav.html``. To add a page to the menus, add it to the map; nothing in a template decides who sees what.
+All of it comes from one map, ``data/navigation.py``, read by the ``data.navigation.shell`` context processor and drawn
+by ``site_tmpl/admin.nav.html``. To add a page to the menus, add it to the map; nothing in a template decides who sees
+what.
 
 * A link's ``perm`` must be the permission its page checks, so nobody is shown a link that refuses them.
 * An area shows only if the user can open one of its tabs, and opens on the first one they can.
@@ -298,8 +307,8 @@ Shared pieces
 Use these rather than a page's own version. A template never carries a ``<style>`` block or a ``style=""`` for
 something a class can say; the exceptions are a table column's width and what a script shows or hides.
 
-- **Panels:** Bootstrap's ``card``, ``card-header`` and ``card-body``, which the theme draws flat. The header is a row, so
-  a second thing in it goes to the right: a link, a button, or a quiet note of class ``lnl-card-note``.
+- **Panels:** Bootstrap's ``card``, ``card-header`` and ``card-body``, which the theme draws flat. The header is a row,
+  so a second thing in it goes to the right: a link, a button, or a quiet note of class ``lnl-card-note``.
 - **Tables:** ``table`` (add ``table-hover lnl-table`` for a list of records, inside a ``lnl-table-wrap`` that scrolls
   sideways on a narrow screen). Column names go in a ``<thead>``, which draws them in small capitals on a quiet band; no
   cell borders. A column of figures has the class ``lnl-num`` on its heading and its cells, which sets it at the right.
@@ -325,12 +334,12 @@ something a class can say; the exceptions are a table column's width and what a 
   an event called off (canceled or declined), hollow and dashed with the slashed circle. A list that prints an event's
   status puts ``{{ event|off_mark }}`` before it (``{% load status_marks %}``), and the calendars draw one called off as
   a dashed outline struck through (``.cal-status-canceled``, ``.cal-status-declined``).
-- **Event Production and Projection:** blue and purple, with the same marks everywhere (``DESIGN.md``, "The two
-  sides"). The switch is a ``btn-group lnl-partition`` whose chosen button has ``active is-event`` or
-  ``active is-projection``; the event list and the Calendar page include ``partials/_projection_filter.html``. A Projection
-  row has the class ``lnl-row-projection``, on a ``tr``, an ``lnl-row`` or a block, which draws a thin purple bar at its
-  left. A lone tag is ``lnl-tag lnl-tag-projection``. For a list of events, ``{% load projection_marks %}`` finds the
-  films, which are projection, in one query, or none if the events came with their ``kind``::
+- **Event Production and Projection:** blue and purple, with the same marks everywhere (``DESIGN.md``, "The two sides").
+  The switch is a ``btn-group lnl-partition`` whose chosen button has ``active is-event`` or ``active is-projection``;
+  the event list and the Calendar page include ``partials/_projection_filter.html``. A Projection row has the class
+  ``lnl-row-projection``, on a ``tr``, an ``lnl-row`` or a block, which draws a thin purple bar at its left. A lone tag
+  is ``lnl-tag lnl-tag-projection``. For a list of events, ``{% load projection_marks %}`` finds the films, which are
+  projection, in one query, or none if the events came with their ``kind``::
 
       {% projection_rows events as films %}
       {% for event in events %}
@@ -372,9 +381,9 @@ something a class can say; the exceptions are a table column's width and what a 
   box around them. Straight after the header, the header's line moves under the filters, so they are part of it
   (finance's ``fin-topbar`` in ``page_bar`` too); anywhere else they are a plain row.
 - **An event's schedule:** ``events.views.flow.schedule_by_day`` gives the event page its parts day by day (the list a
-  phone and a printout show) and the blocks, days and hours of its hour-by-hour grid, which ``static/js/event-schedule.js``
-  draws with FullCalendar in the Schedule tab the first time it is shown. Times go to FullCalendar as local times with no
-  zone, as the calendar feeds send them.
+  phone and a printout show) and the blocks, days and hours of its hour-by-hour grid, which
+  ``static/js/event-schedule.js`` draws with FullCalendar in the Schedule tab the first time it is shown. Times go to
+  FullCalendar as local times with no zone, as the calendar feeds send them.
 - **Asking first:** ``data-confirm="Delete this note?"`` on a button, a link or a form opens the one confirmation dialog
   (``lnl.js``), never the browser's ``confirm()``, which ``data/tests/test_front_end.py`` refuses. Its button names the
   action, from ``data-confirm-button`` or the words on what was pressed (*Remove* for a row's ×), and is red with
@@ -382,9 +391,9 @@ something a class can say; the exceptions are a table column's width and what a 
   sends the POST once confirmed; without JavaScript the link opens that page, which stays. A delete page that says more
   than the question (a bill's ISD warning, a training session's count of people) stays the only step.
 - **Count pills:** ``lnl-count`` beside a heading or a tab's name.
-- **A record's tabs:** ``nav nav-tabs lnl-scroll-tabs``, then the ``tab-content`` straight after it, which gives every tab
-  the same space at its top and between its sections. Start each tab with an ``lnl-section-head``, its Edit button at
-  the right. Never float a button: it lands on the tab line.
+- **A record's tabs:** ``nav nav-tabs lnl-scroll-tabs``, then the ``tab-content`` straight after it, which gives every
+  tab the same space at its top and between its sections. Start each tab with an ``lnl-section-head``, its Edit button
+  at the right. Never float a button: it lands on the tab line.
 - **Groups in a table:** a row ``lnl-row-apart lnl-row-group`` with one ``th`` across it names the rows under it.
 - **Labels and values in a panel:** an ``lnl-facts-table`` straight inside the ``card``, with no ``card-body``.
 - **Calendars:** every calendar drawn from a feed is one piece, ``static/js/lnl-calendar.js``. Its page puts
@@ -490,8 +499,8 @@ phone or a tablet, whatever its width). A page needs to do nothing for it as lon
   nothing for a mouse.
 
 A mouse keeps the dense sizes. To make a new control easy to tap, add it to the list for its kind there rather than
-making it larger on the page. A box with no label of its own on screen (a date and time pair, a table's column) still needs
-a name for a screen reader; ``lnl.js`` gives a date or time box its column's or field's name.
+making it larger on the page. A box with no label of its own on screen (a date and time pair, a table's column) still
+needs a name for a screen reader; ``lnl.js`` gives a date or time box its column's or field's name.
 
 The rest of the phone layout
 ----------------------------
@@ -527,9 +536,10 @@ A long form is one page in sections instead (``lnl-form-section``, an ``h2.lnl-s
 form (``meeting_form.html``) and the event form (``event_form.html``). The event form adds two pieces a long form can
 use:
 
-- ``lnl-form-with-nav`` around a ``nav.lnl-form-nav`` and the form: from 992px up, the list of sections stays at the left,
-  each link a ``data-section`` naming its section's id, with an ``lnl-tag-danger`` saying how many boxes need fixing.
-  ``partials/_form_nav.html`` draws it, and ``lnl.js`` ("Forms in parts") marks the one on screen with ``aria-current``.
+- ``lnl-form-with-nav`` around a ``nav.lnl-form-nav`` and the form: from 992px up, the list of sections stays at the
+  left, each link a ``data-section`` naming its section's id, with an ``lnl-tag-danger`` saying how many boxes need
+  fixing. ``partials/_form_nav.html`` draws it, and ``lnl.js`` ("Forms in parts") marks the one on screen with
+  ``aria-current``.
 - ``details.lnl-fold``, a section folded under one line (``lnl-fold-sum``) with *Change* and *Hide*
   (``lnl-fold-show``, ``lnl-fold-hide``). Give it ``open`` when something in it has an error.
 
@@ -564,18 +574,17 @@ Search
 
 ``data/search.py`` is the search engine; ``data.views.search`` draws the results page (``/db/search?q=&in=``) and
 ``data.views.search_quick`` answers the top bar's drop-down as JSON. Each kind of record (pages, events, people,
-clients, meetings, CC reports) is a ``Kind`` with its own permission check, the words it is found by, its long text
-and its filters. Names and titles are matched word by word in memory with RapidFuzz, allowing one typo from four
-letters and two from seven (numbers and short words must be exact). Long text is matched exactly by the database:
-each kind lists it in ``text_fields(user)`` as ``(lookup, label, tab)``, and leaves out what that person's page would
-hide (closed minutes need ``meetings.view_mtg_closed``, an event's internal notes and reason for canceling need
-``events.event_view_sensitive``, a client's notes need ``events.view_org_notes``, CC reports need
-``events.view_event_reports``). A record found in its long text shows a short excerpt with the words marked, says
-which part it was found in, and links to that tab (``#closed``, ``#reports``). To make more text searchable, add it
-to the kind's ``text_fields`` with the same permission its page checks. Close matches are shown only for a kind with
-no exact match. The "Go to" pages come from
-``data.navigation.destinations``, the same map and permissions as the menus; add other words people use for a page to
-``data.navigation.SYNONYMS``.
+clients, meetings, CC reports) is a ``Kind`` with its own permission check, the words it is found by, its long text and
+its filters. Names and titles are matched word by word in memory with RapidFuzz, allowing one typo from four letters and
+two from seven (numbers and short words must be exact). Only the first ten words typed count. Long text is matched
+exactly by the database: each kind lists it in ``text_fields(user)`` as ``(lookup, label, tab)``, and leaves out what
+that person's page would hide (closed minutes need ``meetings.view_mtg_closed``, an event's internal notes and reason
+for canceling need ``events.event_view_sensitive``, a client's notes need ``events.view_org_notes``, CC reports need
+``events.view_event_reports``). A record found in its long text shows a short excerpt with the words marked, says which
+part it was found in, and links to that tab (``#closed``, ``#reports``). To make more text searchable, add it to the
+kind's ``text_fields`` with the same permission its page checks. Close matches are shown only for a kind with no exact
+match. The "Go to" pages come from ``data.navigation.destinations``, the same map and permissions as the menus; add
+other words people use for a page to ``data.navigation.SYNONYMS``.
 
 
 Upgrading a library

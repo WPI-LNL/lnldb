@@ -69,6 +69,8 @@ def rm_att(request, mtg_id, att_id):
     att = get_object_or_404(MtgAttachment, pk=att_id)
     if not att.meeting or att.meeting.pk != mtg.pk:
         raise PermissionDenied
+    if att.private and not request.user.has_perm('meetings.view_mtg_closed', mtg):
+        raise PermissionDenied
     att.delete()
     return HttpResponseRedirect(reverse('meetings:detail', args=(mtg.pk,)))
 
@@ -79,6 +81,8 @@ def modify_att(request, mtg_id, att_id):
     mtg = get_object_or_404(Meeting, pk=mtg_id)
     att = get_object_or_404(MtgAttachment, pk=att_id)
     if not (request.user.has_perm('meetings.edit_mtg', mtg) and att.meeting_id == mtg.pk):
+        raise PermissionDenied
+    if att.private and not request.user.has_perm('meetings.view_mtg_closed', mtg):
         raise PermissionDenied
 
     if request.method == 'POST':
@@ -393,7 +397,8 @@ def _close_quietly(connection):
 def send_invite(meeting, is_update=False, is_cancellation=False, connection=None):
     """
     Send the calendar invite for a meeting (separate from a meeting notice) to everyone subscribed to invites for its
-    type, and return how many were sent.
+    type, and return how many were sent. A deactivated account gets none. Someone who may not see meetings
+    (``meetings.view_mtg``) gets them only for kinds on the public calendar, without the agenda.
 
     Each subscriber gets their own message whose invite names only them: Outlook shows everyone an invite names, and
     replies go to all of them (#598). All messages go over one connection: ``connection`` when given, so a run of
@@ -401,16 +406,18 @@ def send_invite(meeting, is_update=False, is_cancellation=False, connection=None
     ``is_cancellation`` send an update or a cancellation instead.
     """
     wanted = Q(meeting_invites_all=True) | Q(meeting_invite_subscriptions=meeting.meeting_type, meeting_invites=True)
-    subscribers = [record.user for record in UserPreferences.objects.filter(wanted).select_related('user').distinct()
+    records = UserPreferences.objects.filter(wanted, user__is_active=True).select_related('user').distinct()
+    subscribers = [(record.user, record.user.has_perm('meetings.view_mtg', meeting)) for record in records
                    if record.user.email]
+    if not meeting.meeting_type.public_calendar:
+        subscribers = [(user, member) for user, member in subscribers if member]
     if not subscribers:
         return 0
     attending = set(meeting.attendance.values_list('pk', flat=True))
 
     body = ("You get this because you asked for invites to these LNL meetings. To stop them, change your "
             "preferences at https://lnl.wpi.edu" + reverse("accounts:preferences"))
-    if meeting.agenda:
-        body = "Agenda\n" + meeting.agenda + "\n\n" + body
+    agenda = "Agenda\n" + meeting.agenda + "\n\n" if meeting.agenda else ""
 
     subject = meeting.name
     if is_update:
@@ -419,10 +426,10 @@ def send_invite(meeting, is_update=False, is_cancellation=False, connection=None
         subject = "Canceled: " + meeting.name
 
     messages_out = []
-    for user in subscribers:
+    for user, member in subscribers:
         invite = notices.calendar_part(generate_ics(
             [meeting], [EventAttendee(meeting, user, user.pk in attending)], True, is_cancellation), 'REQUEST')
         email = DefaultLNLEmailGenerator(subject, to_emails=[user.email], from_email=settings.EMAIL_FROM_NOREPLY,
-                                         body=body, attachments=[invite])
+                                         body=agenda + body if member else body, attachments=[invite])
         messages_out.append(email.email)
     return (connection or get_connection()).send_messages(messages_out) or 0

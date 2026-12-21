@@ -14,7 +14,7 @@ from events.models import Event2019, EventArbitrary, EventKind, PullItem
 from events.states import State
 from events.views.mkedrm import _onward
 
-from .generators import Event2019Factory
+from .generators import Event2019Factory, LeadFactory
 
 
 class RentalTests(ViewTestCase):
@@ -64,15 +64,58 @@ class RentalTests(ViewTestCase):
         self.assertTrue(page.context['formset'].forms[0].fields['unit_price'].disabled)
         data = {'pull_list-TOTAL_FORMS': 1, 'pull_list-INITIAL_FORMS': 1, 'pull_list-0-id': line.pk,
                 'pull_list-0-quantity': 3, 'pull_list-0-item': 'Uplight', 'pull_list-0-unit_price': '99.00',
-                'pull_list-0-per': 'day'}
+                'pull_list-0-per': 'day', 'pull_list-0-note': 'From the shop'}
         self.assertEqual(self.client.post(url, data).status_code, 302)
         line.refresh_from_db()
-        self.assertEqual((line.quantity, line.unit_price, line.per), (3, Decimal('10.00'), PullItem.WEEK))
+        self.assertEqual((line.quantity, line.unit_price, line.per, line.note),
+                         (2, Decimal('10.00'), PullItem.WEEK, 'From the shop'))
+        # Nor can they remove it, and the row comes back as it was with the reason under it
+        page = self.client.post(url, dict(data, **{'pull_list-0-DELETE': 'on'}))
+        self.assertContains(page, 'only a crew chief or an officer can remove it')
+        self.assertFalse(page.context['formset'].forms[0]['DELETE'].value())
+        self.assertTrue(PullItem.objects.filter(pk=line.pk).exists())
         self.allow('adjust_event_charges')
         self.assertFalse(self.client.get(url).context['formset'].forms[0].fields['unit_price'].disabled)
         self.client.post(url, data)
         line.refresh_from_db()
-        self.assertEqual((line.unit_price, line.per), (Decimal('99.00'), PullItem.DAY))
+        self.assertEqual((line.quantity, line.unit_price, line.per), (3, Decimal('99.00'), PullItem.DAY))
+        self.client.post(url, dict(data, **{'pull_list-0-DELETE': 'on'}))
+        self.assertFalse(PullItem.objects.filter(pk=line.pk).exists())
+
+    def test_a_line_with_no_price_is_anybody_on_the_crews(self):
+        self.allow('view_events', 'assign_positions')
+        line = self.line(quantity=2)
+        url = reverse('events:pull-list', args=[self.event.pk])
+        data = {'pull_list-TOTAL_FORMS': 1, 'pull_list-INITIAL_FORMS': 1, 'pull_list-0-id': line.pk,
+                'pull_list-0-quantity': 3, 'pull_list-0-item': 'Uplight'}
+        self.client.post(url, data)
+        line.refresh_from_db()
+        self.assertEqual((line.quantity, line.unit_price), (3, None))
+        self.client.post(url, dict(data, **{'pull_list-0-DELETE': 'on'}))
+        self.assertFalse(PullItem.objects.filter(pk=line.pk).exists())
+
+    def test_the_dates_are_the_price_once_it_is_confirmed(self):
+        """ The client can move a rental they have only asked for. After that it takes changing charges. """
+        Event2019.objects.filter(pk=self.event.pk).update(contact=self.user)
+        url = reverse('events:edit', args=[self.event.pk])
+        data = {'event_name': 'Formal', 'location': self.event.location_id, 'reference_code': '',
+                'datetime_start_0': '2026-03-02', 'datetime_start_1': '09:00',
+                'datetime_end_0': '2026-03-03', 'datetime_end_1': '09:00'}
+
+        def moved():
+            self.assertEqual(self.client.post(url, data).status_code, 302)
+            end = Event2019.objects.get(pk=self.event.pk).datetime_end
+            Event2019.objects.filter(pk=self.event.pk).update(datetime_end=self.event.datetime_end)
+            return end != self.event.datetime_end
+
+        self.assertFalse(moved())
+        self.assertContains(self.client.get(url), 'Ask LNL to change this.')
+        Event2019.objects.filter(pk=self.event.pk).update(state=State.REQUESTED)
+        self.assertTrue(moved())
+        Event2019.objects.filter(pk=self.event.pk).update(state=State.REVIEWED)
+        self.assertFalse(moved())
+        LeadFactory.create(event=self.event, crew_chief=self.user)
+        self.assertTrue(moved())
 
     def test_only_a_priced_kind_has_prices_on_its_pull_list(self):
         self.allow('view_events', 'adjust_event_charges')
@@ -143,6 +186,12 @@ class RentalTests(ViewTestCase):
         copying.copy_pull_list(self.event, concert)
         self.assertEqual([(line.unit_price, line.periods) for line in again.pull_list.all()], [(Decimal('10.00'), None)])
         self.assertEqual([line.unit_price for line in concert.pull_list.all()], [None])
+
+    def test_copying_brings_no_prices_from_someone_who_may_not_set_them(self):
+        self.line(quantity=4, unit_price=Decimal('10.00'))
+        again = Event2019Factory.create(event_name='Formal again', kind=self.kind)
+        copying.copy_pull_list(self.event, again, may_price=False)
+        self.assertEqual([(line.quantity, line.unit_price) for line in again.pull_list.all()], [(4, None)])
 
     def test_freezing_fixes_how_many_weeks(self):
         line = self.line(quantity=4, unit_price=Decimal('10.00'))

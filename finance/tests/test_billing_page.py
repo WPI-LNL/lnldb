@@ -622,6 +622,12 @@ class WorktagAndISDTests(ViewTestCase):
                          ('1234-CC', 810, TODAY))
         self.assertEqual(item(self.gala).stage, billing.CREATE_ISD)
 
+    def test_a_clients_name_is_shown_as_it_was_typed(self):
+        self.client_org.name = 'Stage <b>&</b> Screen'
+        self.client_org.save()
+        for url in (self.worktag_url, self.isd_url):
+            self.assertContains(self.client.get(url), 'on file for Stage &lt;b&gt;&amp;&lt;/b&gt; Screen from their')
+
     def test_a_worktag_that_does_not_look_like_one_is_a_check(self):
         resp = self.client.post(self.worktag_url, {'worktag': 'spring budget', 'fund': '110'})
         self.assertContains(resp, "SPRINGBUDGET doesn&#x27;t look like a worktag. Worktags normally look like "
@@ -637,7 +643,7 @@ class WorktagAndISDTests(ViewTestCase):
         form = resp.context['form']
         self.assertEqual((form.initial['worktag'], form.initial['fund'], form.initial['amount'],
                           form.initial['entered_on']), ('7777-GF', 220, Decimal('250.00'), TODAY))
-        self.assertContains(resp, "Filled in: sent by the client through the bill's form.")
+        self.assertContains(resp, "Filled in: sent by the client through the bill&#x27;s form.")
         self.assertContains(resp, 'Lens and Lights services for Gala')
 
     def test_recording_the_isd_locks_the_clients_form(self):

@@ -12,10 +12,15 @@ def render_text(template, context):
     return re.sub(r'\n[ \t]*(\n[ \t]*)+\n', '\n\n', render_to_string(template, context)).strip() + '\n'
 
 
+def one_line(subject):
+    """A subject on one line. Django refuses to send one with a line break, and an event's name can hold one."""
+    return ' '.join(str(subject).split())
+
+
 def _email(template, subject, to, context, **headers):
     """An email from LNL with the text and HTML parts drawn from ``emails/<template>``."""
-    email = EmailMultiAlternatives(subject, render_text('emails/%s.txt' % template, context), settings.DEFAULT_FROM_ADDR,
-                                   to, **headers)
+    email = EmailMultiAlternatives(one_line(subject), render_text('emails/%s.txt' % template, context),
+                                   settings.DEFAULT_FROM_ADDR, to, **headers)
     email.attach_alternative(render_to_string('emails/%s.html' % template, context), "text/html")
     return email
 
@@ -70,6 +75,7 @@ class DefaultLNLEmailGenerator:
             context = {}
         if attachments is None:
             attachments = []
+        subject = one_line(subject)
         context['subject'] = subject
         if body:
             context['body'] = body

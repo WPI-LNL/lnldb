@@ -10,6 +10,9 @@ Slack signs every event callback with the app's signing secret. ``slack.api.hand
 its timestamp (five minutes at most) and refuses anything that doesn't verify. While ``SLACK_SIGNING_SECRET`` is not
 set it refuses every callback, so new members get no welcome until the server has it (see :doc:`../develop/deploy`).
 
+What people type (an event's name, a place) is shown in a message as it was typed. ``slack.views.typed`` escapes it for a
+block, and ``slack_post`` does it for a plain ``text``, so only blocks can hold a named link or a mention.
+
 API Methods
 -----------
 .. automodule:: slack.api

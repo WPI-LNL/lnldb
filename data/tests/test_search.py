@@ -316,6 +316,15 @@ class SearchPageTests(ViewTestCase):
 
 
 class QuickSearchTests(ViewTestCase):
+    def test_only_the_first_ten_words_are_looked_for(self):
+        perms(self.user, 'view_events', 'list_mtgs', 'view_mtg_attendance')
+        Event2019Factory.create(event_name='Spring Fling')
+        data = self.client.get(reverse('search-quick'), {'q': 'spring fling ' * 40}).json()
+        self.assertEqual([hit['label'] for hit in data['records']], ['Spring Fling'])
+
+    def test_brackets_in_an_excerpt(self):
+        self.assertEqual(engine.plain_text('[note [the plan](https://a.example/)'), '[note the plan')
+
     def test_a_report_on_a_whole_group(self):
         self.user.is_superuser = True
         self.user.save()

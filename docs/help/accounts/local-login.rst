@@ -22,6 +22,9 @@ Having trouble?
 ---------------
 
 Forgot it? On the login page, click `Forgot password?` under the password form, and we'll email you a link for setting a
-new one. If you're locked out or can't sign in, write to the `Webmaster <mailto:lnl-w@wpi.edu>`_.
+new one. After ten wrong passwords in 15 minutes the login page asks you to wait, and so does the password reset page
+after ten emails. Both work again within 15 minutes.
 
-`Last Modified: December 16, 2026`
+If you're locked out or can't sign in, write to the `Webmaster <mailto:lnl-w@wpi.edu>`_.
+
+`Last Modified: December 21, 2026`

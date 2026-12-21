@@ -59,11 +59,14 @@ def upload(attachment, filename, title=None, message=None, channels=None):
 def slack_post(channel, thread=None, text=None, content=None, username=None, icon_url=None, attachment=None):
     """
     Post a message on Slack. ``channel`` is the conversation's ID, ``thread`` the timestamp of a message to reply to,
-    ``text`` the message (https://api.slack.com/reference/surfaces/formatting) and ``content`` a list of blocks
-    (https://api.slack.com/block-kit). Give ``text`` even with ``content``, as a fallback. ``username`` and ``icon_url``
+    ``text`` the message as plain words, shown as they are typed, and ``content`` a list of blocks
+    (https://api.slack.com/block-kit), for anything with links or formatting. Give ``text`` even with ``content``, as a
+    fallback. ``username`` and ``icon_url``
     set the name and picture the bot posts as. ``attachment`` is a file, such as ``{'name': 'Example File', 'filepath':
     '/media/slack/example.pdf'}``. Returns Slack's response.
     """
+    if text:
+        text = views.typed(text)
     if attachment:
         filename = attachment['filepath'].split('/')[-1]
         return upload(attachment['filepath'], filename, attachment['name'], text, channel)

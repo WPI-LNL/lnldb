@@ -17,14 +17,19 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
+from django.urls import reverse
 from django.utils import timezone
 
 from events import checkin
 from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, Event2019, Hours, Position,
-                           PositionArea, ServiceInstance, rows_of)
+                           PositionArea, ServiceInstance, get_host, rows_of)
 from events.states import SETTLED, UNDECIDED, State
+from events.tell import tell
 from events.visibility import Visibility, can_view
 from events.workflow import Refused
+
+#: More hours than this at one event is usually a check-out someone forgot, so nobody gets them without saying so.
+LONG_STAY = 24
 
 
 def chiefs_of(user):
@@ -464,11 +469,29 @@ def finish(record, left_at, split, by=None):
 
 def swipe_out(record):
     """Check out by ID card, where there is nobody to ask how the hours split: all to the person's own category when
-    they have one, and otherwise to General, to correct later."""
+    they have one, and otherwise to General, to correct later. Nor is there anybody to say that more than a day
+    (``LONG_STAY``) is right, so that is left for them to answer (``leave_unanswered``). Returns whether they are out
+    with their hours."""
     left = timezone.now()
     total = checkin.hours_between(max(record.checkin, checkin.opens_at(record.event)), left)
+    if total > LONG_STAY:
+        leave_unanswered(record, tell)
+        return False
     _, theirs = categories_for(record)
     finish(record, left, {theirs[0] if len(theirs) == 1 else None: total})
+    return True
+
+
+def leave_unanswered(record, send):
+    """Close a check-in with no check-out and no hours, and ask its owner when they left, with ``send`` (``tell`` or, in a
+    job, ``tell_now``). Returns whether it was still open."""
+    if not CrewAttendanceRecord.objects.filter(pk=record.pk, active=True).update(active=False, forgot=True):
+        return False
+    if record.event is not None:
+        send([record.user], "You didn't check out of %s" % record.event.event_name,
+             'You checked in to "%s" and never checked out, so your hours are missing. When did you leave?\n\n%s%s' % (
+                 record.event.event_name, get_host(), reverse('events:fix-checkout', args=[record.pk])))
+    return True
 
 
 def forgotten(event):
@@ -479,8 +502,9 @@ def forgotten(event):
 
 
 def may_fix(user, record):
-    """Who can say when someone left: themselves, the event's crew chiefs, and officers."""
-    return record.user_id == user.pk or user.has_perm('events.edit_event_hours', record.event)
+    """Who can say when someone left: themselves, the event's crew chiefs, and officers who can see the event."""
+    return record.user_id == user.pk \
+        or user.has_perm('events.edit_event_hours', record.event) and can_view(user, record.event)
 
 
 def categories_to_share(user, event):

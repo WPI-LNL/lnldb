@@ -7,7 +7,8 @@ How it works
 ------------
 
 - Laptops (``Laptop``) are added, changed and *retired* in the admin. A retired one is off the list, and its password
-  and history pages are gone.
+  and history pages are gone. A password can be set in the admin but is never shown there, so looking one up always goes
+  through the Laptops page.
 - *Laptops* (``/db/laptops/``, under Equipment) lists the rest with ``devices.view_laptop``. Each has the buttons the
   person may use: *Password* (``devices.retrieve_user_password``), *Admin password*
   (``devices.retrieve_admin_password``) and *Who looked* (``devices.view_laptop_history``).

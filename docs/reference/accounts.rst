@@ -48,11 +48,43 @@ Preferences
   too*, off at first) sends invites for every kind, kinds made later included. While it is ticked the page shows every
   kind ticked and locked (``static/js/meeting-invites.js``), and the form keeps the kinds already saved, so unticking it
   brings back the person's own picks. ``meetings.views.send_invite`` sends to anyone with ``meeting_invites_all``, or
-  with ``meeting_invites`` and the meeting's kind ticked.
+  with ``meeting_invites`` and the meeting's kind ticked. Someone who may not see meetings (``meetings.view_mtg``)
+  is offered, and sent, only the kinds on the public calendar.
 
 Crew chief requests, LNL News and account notices are shown as fixed ticks: they are not stored here. ``theme`` is
 no longer on the page (light and dark mode are the top bar's switch, kept in the browser); the column stays.
 Saving returns to the same page.
+
+Who can change what
+-------------------
+
+A profile's edit page (``accounts.views.UserUpdateView``, ``forms.UserEditForm``) opens for the person themselves and
+for whoever may change any part of it: ``accounts.change_user`` for their details, ``accounts.change_membership`` for
+groups, away date and officer title, and ``accounts.edit_mdc`` for the radio ID and the repeater guidelines answer.
+Someone with only the last two gets only those fields. A locked person (``User.locked``) can change nothing of their
+own, on the profile or in onboarding.
+
+Usernames, emails and passwords are how people log in, so ``User.may_change_login`` asks more of them, on the site and
+in the admin:
+
+- everyone may change their own;
+- a superuser may change anyone's;
+- someone else with ``accounts.change_user`` may change a member's or a client's, but not those of a superuser, an
+  officer or another staff account.
+
+In the admin, only a superuser may change, deactivate or delete a superuser. Groups and staff status are read only
+there without ``accounts.change_membership``, and only a superuser may add, change or delete a group itself (whoever has
+``auth.change_group`` may look). Django's admin needs staff status, which is ticked there by hand for each officer. Taking
+someone out of the Officer group on their profile takes it away again, unless they are a superuser, and says so; it can
+be ticked again in the admin.
+
+A profile shows someone's phone number, address and WPI box to themselves, to whoever has ``accounts.view_user``, and,
+for people in LNL, to whoever may open the profile. People of the same client see each other's profile without them.
+
+An account made without a password (by a people picker, a WPI login or *Add user*) has an unusable one, so its person
+logs in with WPI, and can set a password from their profile. Only a superuser sets someone else's password on the site,
+on *Add user* or from the profile; for someone with no WPI login, that is how they get their first one. An officer can
+also set a member's or client's in the admin. After that, *Forgot password?* works for them.
 
 Radio IDs
 ---------
@@ -158,6 +190,7 @@ Home (``events.views.indices.admin``) sends an LNL member who hasn't been onboar
 minute of it, until they finish. It leads to the profile wizard (``/onboarding/wizard/``, ``OnboardingWizard``), which
 asks for their details, their contact information, and then whether they agree to the LNL Repeater Guidelines (above),
 a step left out for someone who already has. The phone number isn't checked. Finishing sets ``User.onboarded``.
+Someone whose profile is locked is sent back to Home instead.
 
 Anyone whose profile has no first name, last name or email (``User.is_complete``) sees a banner on every page saying
 they haven't finished it. It links to the wizard for a member who hasn't been onboarded, and to *Edit profile* for
@@ -189,13 +222,13 @@ A person's WPI ID (``User.student_id``, shown as *Student ID*) is how a card swi
   It also lists accounts whose username is a directory ``mailNickname`` but nobody's login name, which the pickers made
   before they used the login's username and may be a second account for someone.
 
-A WPI ID from the directory is digits only, nine at most (``graph.wpi_id``). None of these gives one ID to two accounts,
-since a swipe would find the wrong person; the login and the pickers leave it blank and log it, and the import lists it.
-Onboarding still asks for the ID, already filled in when the directory had it. An ID typed there or on *Edit profile*
-isn't checked against other accounts.
+A WPI ID is digits only, nine at most (``graph.wpi_id``). No path gives one ID to two accounts, since a swipe would find
+the wrong person: the login and the pickers leave it blank and log it, the import lists it, and the profile, onboarding
+and the admin refuse it (``graph.typed_wpi_id``). A person can fill in their own, on their profile or in onboarding, only
+while it is blank. After that it takes ``accounts.change_user``, so an officer corrects a wrong one.
 
 ``STUDENT_AUTO_ID`` (off unless set) is an older source: a server whose own accounts are WPI's fills in a blank ID
-from them (``accounts/ldap.py``), and a person can't then change an ID they have on *Edit profile*.
+from them (``accounts/ldap.py``).
 
 The Secretary page
 ------------------

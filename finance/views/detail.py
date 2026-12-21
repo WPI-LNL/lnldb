@@ -34,6 +34,7 @@ from finance.checks import (OverrideForm, acknowledge, note_override, overrides_
                             saved_past, stopped_page, take_formset_checks, unique_checks)
 from finance.encumbrances import guarding_match, withdraw_entry
 from finance.forms import AllocationForm, SplitFormSet, rows_and_blank
+from finance.locks import locks_books
 from finance.models import (ZERO, Encumbrance, MultiBilling, ParsedTransaction, TransactionStatus,
                             WorkdayTransaction, dollars, money, own_fund_for_account)
 from finance.purchase_orders import give_back_to_encumbrance
@@ -136,6 +137,7 @@ def _audit_trail(instance, limit=50):
 
 @login_required
 @permission_required('finance.view_subledger', raise_exception=True)
+@locks_books
 def transaction_detail(request, pk):
     """
     One bank line: immutable Workday data locked on the left, editable subledger
@@ -434,6 +436,7 @@ def _multibill_rows(txn, multibill):
 
 @login_required
 @permission_required('finance.view_subledger', raise_exception=True)
+@locks_books
 def entry_detail(request, pk):
     """ Focused edit of a single allocation slice, with its audit trail. """
     entry = get_object_or_404(
@@ -516,6 +519,7 @@ def _why_not_removable(request, entry):
 
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
+@locks_books
 def entry_delete(request, pk):
     """
     Remove an allocation slice. The parent bank line is never touched.

@@ -1327,12 +1327,9 @@ def _encumbered_since(po_lines):
     review only proposes a new line for a PO line that had none, so one there
     now was written after the page was drawn: by a second click, or another tab.
     """
-    # A locking read, so MySQL reads what another apply just committed rather
-    # than this transaction's snapshot.
-    return bool(list(ParsedTransaction.objects.select_for_update()
-                     .filter(po_line__in=[line.pk for line in po_lines],
-                             parent_transaction__isnull=True, status=TransactionStatus.PENDING)
-                     .values_list('pk', flat=True)[:1]))
+    return ParsedTransaction.objects.filter(
+        po_line__in=[line.pk for line in po_lines], parent_transaction__isnull=True,
+        status=TransactionStatus.PENDING).exists()
 
 
 @transaction.atomic
@@ -1343,13 +1340,11 @@ def apply_review(review, ticked_groups, user=None):
     Every group's forms must already be valid. A group whose hand-made
     encumbrance line was matched or removed since the page was drawn is skipped
     and named, rather than replaced, and so is one whose PO lines were
-    encumbered since: applying the same page twice writes it once.
+    encumbered since: applying the same page twice writes it once. The page
+    holds the books' lock (:mod:`finance.locks`) from before it works out the
+    review, so two applies can't both see a line as not encumbered yet.
     """
     result = ApplyResult()
-    # Two applies of one report wait for each other here, so the second sees
-    # what the first wrote. Taken first, before anything else is read.
-    list(PurchaseOrder.objects.select_for_update().filter(number__in=list(review.po_file.orders))
-         .values_list('pk', flat=True))
     with reversion.create_revision():
         reversion.set_user(user)
         reversion.set_comment("Encumbered from the purchase order report %s"
@@ -1366,8 +1361,8 @@ def apply_review(review, ticked_groups, user=None):
                 continue
             header = None
             if group.kind == ADOPT:
-                entry = (ParsedTransaction.objects.select_for_update()
-                         .filter(pk=group.replaces.pk, parent_transaction__isnull=True).first())
+                entry = ParsedTransaction.objects.filter(pk=group.replaces.pk,
+                                                         parent_transaction__isnull=True).first()
                 if entry is None:
                     result.skipped.append(group.replaces.description or str(group.replaces))
                     continue
@@ -1404,9 +1399,8 @@ def _adjust(group, result):
     """
     entries = []
     for adjustment in group.adjustments:
-        entry = (ParsedTransaction.objects.select_for_update()
-                 .filter(pk=adjustment.entry.pk, parent_transaction__isnull=True,
-                         status=TransactionStatus.PENDING).first())
+        entry = ParsedTransaction.objects.filter(pk=adjustment.entry.pk, parent_transaction__isnull=True,
+                                                 status=TransactionStatus.PENDING).first()
         if entry is None or abs(money(entry.amount)) != adjustment.old:
             result.skipped.append(group.lines_label)
             return

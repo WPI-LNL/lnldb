@@ -10,6 +10,7 @@ from django.urls.base import reverse
 from events import pricing
 from events.forms import ServicesForm
 from events.models import BaseEvent, Event2019, EventKind
+from events.visibility import can_view
 from helpers.revision import set_revision_comment
 
 
@@ -27,7 +28,7 @@ def services(request, id):
         return HttpResponseRedirect(reverse('events:pull-list', args=[event.pk]))
     charges = request.user.has_perm('events.adjust_event_charges', event)
     text = request.user.has_perm('events.edit_event_text', event)
-    if not (charges or text):
+    if not (charges or text) or not can_view(request.user, event):
         raise PermissionDenied
     if event.closed:
         messages.error(request, 'Event is closed.')

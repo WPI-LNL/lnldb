@@ -11,12 +11,49 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.template import Context, Template
 from django.test import TestCase
+from django.urls import reverse
+
+from data.forms import FieldAccessForm, FieldAccessLevel
+from events.models import Event2019
+from events.tests.generators import Event2019Factory
+from .util import ViewTestCase
 
 
 class PickerForm(forms.Form):
     requester = AutoCompleteSelectField('Users', required=False)
     crew = AutoCompleteSelectMultipleField('Users', required=False)
     payer = AutoCompleteSelectField('Users', required=False, help_text="Who is billed.")
+
+
+class ReadOnlyPickerForm(FieldAccessForm):
+    contact = AutoCompleteSelectField('Users', required=False)
+
+    class FieldAccess:
+        anyone = FieldAccessLevel(lambda user, event: True, enable=['description'])
+
+    class Meta:
+        model = Event2019
+        fields = ['description', 'contact']
+
+
+class LookupTests(ViewTestCase):
+    def ask(self, channel, term):
+        return self.client.get(reverse('ajax_lookup', args=[channel]), {'term': term})
+
+    def test_an_empty_search_finds_nothing(self):
+        self.user.is_superuser = True
+        self.user.save()
+        self.assertEqual([found['value'] for found in self.ask('Users', 'testuser').json()], [str(self.user)])
+        for channel in ('Users', 'Members', 'Orgs'):
+            self.assertEqual(self.ask(channel, '  ').json(), [], channel)
+
+    def test_a_channel_there_is_not(self):
+        self.assertEqual(self.ask('Nope', 'pat').status_code, 404)
+
+    def test_a_read_only_picker_never_counts_as_changed(self):
+        event = Event2019Factory.create(contact=self.user, description='Old')
+        form = ReadOnlyPickerForm(self.user, {'description': 'New'}, instance=event)
+        self.assertEqual(form.changed_data, ['description'])
 
 
 class PickerTests(TestCase):

@@ -71,8 +71,10 @@ def ask(request, position_id=None, event_id=None):
 def choose(request, position_id):
     """Who asked for a wanted row, with what helps to choose, and giving it to one of them."""
     position = get_object_or_404(Position, pk=position_id, event__isnull=False)
+    if not can_view(request.user, position.event):
+        raise PermissionDenied
     assigns = request.user.has_perm('events.assign_positions', position.event)
-    people = interest.candidates(position)
+    people = interest.candidates(position, request.user)
     form = ChooseForm(request.POST or None, people=people)
     if request.method == 'POST':
         if not assigns:

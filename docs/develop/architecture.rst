@@ -94,10 +94,12 @@ There are two layers of permission, and most views ask both at once.
    tied to it: a crew chief gets ``events.edit_event_text`` on their own event, a client's owner gets
    ``events.edit_org`` on their own client. ``events/perms.py`` lists who gets what.
 
-A view asks ``request.user.has_perm('events.edit_event_text', event)``. Three backends answer
-(``AUTHENTICATION_BACKENDS`` in settings):
+A view asks ``request.user.has_perm('events.edit_event_text', event)``. The backends in ``AUTHENTICATION_BACKENDS``
+(settings) answer:
 
 - Django's ``ModelBackend`` answers only the global question, so it says no to anything with an object.
+  ``data.backends.SignInLimitBackend`` before it answers the same, and is there for signing in: ten wrong passwords for a
+  username from one address, and that address waits 15 minutes.
 - ``data.backends.PermissionShimBackend`` answers the object question with the global permission. This is what lets
   an officer pass an object check for every event.
 - django-permission's backend answers from the object rules.

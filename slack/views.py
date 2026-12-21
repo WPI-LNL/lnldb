@@ -1,5 +1,8 @@
 """Slack messages, as Block Kit blocks: the welcome message, crew chief and report notifications, and event
-edit notices. Each function returns the blocks; ``slack.api.slack_post`` sends them."""
+edit notices. Each function returns the blocks; ``slack.api.slack_post`` sends them. A block's ``mrkdwn`` text holds what
+people typed only through ``typed``."""
+from html import escape
+
 from django.shortcuts import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -32,6 +35,12 @@ def _buttons(*buttons):
     return {"type": "actions", "elements": list(buttons)}
 
 
+def typed(text):
+    """What someone typed (an event's name, a place), for a message to show as it reads: Slack takes ``<`` and ``>`` for
+    links and mentions, and asks for these three characters to be escaped."""
+    return escape(str(text), quote=False)
+
+
 def welcome_message():
     """
     Blocks for the Welcome Message. This message will be displayed to new users joining the Slack workspace.
@@ -58,9 +67,9 @@ def cc_add_notification(position):
     crew row. Made with the Block Kit Builder (https://app.slack.com/block-kit-builder).
     """
     if position.is_chief:
-        text = "You've been added as a crew chief to the event *%s*." % position.event.event_name
+        text = "You've been added as a crew chief to the event *%s*." % typed(position.event.event_name)
     else:
-        text = "You've been added to the crew of the event *%s*: %s." % (position.event.event_name, position.job)
+        text = "You've been added to the crew of the event *%s*: %s." % (typed(position.event.event_name), typed(position.job))
     if position.call_time:
         text += " Be there at *%s*." % date_format(timezone.localtime(position.call_time), 'M j, Y \\a\\t g:i A')
 
@@ -83,7 +92,7 @@ def cc_report_reminder(reminder):
     return [
         _header("CC Report Reminder"),
         _section("You still owe a CC report for *%s*.\n\nWrite it and enter your crew's hours soon after the "
-                 "event, while you still remember it. Billing the event waits for the report." % event.event_name),
+                 "event, while you still remember it. Billing the event waits for the report." % typed(event.event_name)),
         DIVIDER,
         _buttons(_button(":page_facing_up:  Write report", reverse("my:report", args=[event.pk]),
                          "cc-report-%s" % event.pk, primary=True)),
@@ -101,12 +110,12 @@ def event_edited_notification(event, triggered_by, fields_changed):
         user = "@" + slack_user['user']['name']
 
     return [
-        _section("%s just edited this event" % user),
+        _section("%s just edited this event" % typed(user)),
         _section("*Fields changed*: %s\n\n> *%s*\n> _%s_\n> *Start*: %s\n> *End*: %s\n> *Services*: %s\n"
-                 "> *Client*: %s" % (', '.join(fields_changed), event.event_name, event.location,
+                 "> *Client*: %s" % (typed(', '.join(fields_changed)), typed(event.event_name), typed(event.location),
                                      date_format(timezone.localtime(event.datetime_start), 'M j, Y, g:i A'),
                                      date_format(timezone.localtime(event.datetime_end), 'M j, Y, g:i A'),
-                                     event.service_categories, event.org_to_be_billed)),
+                                     typed(event.service_categories), typed(event.org_to_be_billed))),
         _buttons(_button("View Event", reverse('events:detail', args=[event.pk]), "edited-event-%s" % event.pk,
                          primary=True)),
     ]

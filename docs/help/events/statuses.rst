@@ -41,8 +41,8 @@ Warnings and reasons
 --------------------
 
 The site warns you about things that look wrong, such as confirming an event with no client, but it never stops you.
-Some warnings ask for a reason. It is kept in the status log on the event's `History` tab, with what you were warned about,
-who did it and when.
+Some warnings ask for a reason. It is kept in the status log on the event's `History` tab, with what you were warned
+about, who did it and when.
 
 Closing an event whose bill isn't paid is one of them. The Treasurer normally closes events from the Billing page once
 they're paid, and the site closes the ones with nothing to bill.
@@ -51,7 +51,8 @@ Canceling, declining and reopening
 -----------------------------------
 
 - **Decline** is for saying no before LNL has said yes. After that, use `Cancel event`, which asks who called it off.
-- A client can cancel their own event until it has happened. The Vice President is emailed when they do.
+- A client can cancel their own event until it starts. The Vice President is emailed when they do. After that, an
+  officer cancels it.
 - Everyone on the crew or signed up is told when an event is canceled, and again if it is reopened, by email or Slack as
   they picked in their preferences.
 - A canceled event leaves the public calendar. Members still see it on theirs, marked *Canceled*, and `Events` > `Called
@@ -66,8 +67,8 @@ If a client hires someone else but the event still happens, choose `Not ours, ke
 Members still see it on their calendar, it drops off the crew, billing and request lists, and next year's search finds it
 with your reason. If it's LNL's after all, change its kind back on the `Edit` page.
 
-For something LNL was never going to do but members should know about, make a new event and pick *Placeholder* as its kind.
-It's on the members' calendar straight away.
+For something LNL was never going to do but members should know about, make a new event and pick *Placeholder* as its
+kind. It's on the members' calendar straight away.
 
 Reviewing
 ---------
@@ -76,4 +77,5 @@ Reviewing is the check on the price. If the event comes to $0, the page says so:
 closed without going to the Treasurer. Fix the services first if that isn't right. A wrong review can be undone with
 `Undo the review` until there is a bill.
 
-An event in a group is reviewed with the rest of its group, from the group's page. The event's own review page links there.
+An event in a group is reviewed with the rest of its group, from the group's page. The event's own review page links
+there.
