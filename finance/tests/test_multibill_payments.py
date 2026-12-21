@@ -41,7 +41,7 @@ from finance.tests.util import fund, revenue_source
 PAID_IN = datetime.date(2025, 10, 15)
 
 
-class MultibillFixture(object):
+class MultibillFixture:
     """ Two films on one $300 multi-bill, and a payment for it not yet filed. """
 
     def build(self):
@@ -70,7 +70,7 @@ class MultibillFixture(object):
 class RuleTests(MultibillFixture, CacheResetMixin, TestCase):
 
     def setUp(self):
-        super(RuleTests, self).setUp()
+        super().setUp()
         self.build()
 
     def entry(self, amount='300.00', **extra):
@@ -113,7 +113,7 @@ class RuleTests(MultibillFixture, CacheResetMixin, TestCase):
 class ShareTests(MultibillFixture, CacheResetMixin, TestCase):
 
     def setUp(self):
-        super(ShareTests, self).setUp()
+        super().setUp()
         self.build()
 
     def shares(self, entries=None):
@@ -196,7 +196,7 @@ class ShareTests(MultibillFixture, CacheResetMixin, TestCase):
 class SuggestionTests(MultibillFixture, CacheResetMixin, TestCase):
 
     def setUp(self):
-        super(SuggestionTests, self).setUp()
+        super().setUp()
         self.build()
 
     def test_the_isd_number_on_the_bill_fills_it_in(self):
@@ -235,7 +235,7 @@ class SuggestionTests(MultibillFixture, CacheResetMixin, TestCase):
 class PageTests(MultibillFixture, CacheResetMixin, FinanceViewTestCase):
 
     def setUp(self):
-        super(PageTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger', 'bill_event', 'view_events')
         self.build()
         self.bill.isd_number = '25100001-ISD'
@@ -292,7 +292,7 @@ class RefusedBeforeAnythingIsSaidTests(MultibillFixture, CacheResetMixin, TestCa
     """
 
     def setUp(self):
-        super(RefusedBeforeAnythingIsSaidTests, self).setUp()
+        super().setUp()
         self.build()
         self.linked()       # the multi-bill can't be deleted, which its page says by name
         closed = self.films[0]

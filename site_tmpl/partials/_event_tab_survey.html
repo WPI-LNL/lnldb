@@ -1,0 +1,44 @@
+{% load finance_extras %}
+{% load gpa_scale_emoji %}
+{% load lnldb_tags %}
+{% comment %}
+    The event page's Survey tab, for those who may see the answers. Drawn by uglydetail.html
+    (events.views.flow.viewevent). Needs `survey` (events.surveys.results), None when nobody has answered.
+{% endcomment %}
+<div id="survey" class="tab-pane">
+    <div class="lnl-section-head"><h2 class="lnl-section-title">Survey results</h2></div>
+    {% if survey %}
+        <h3 class="lnl-subsection-title">Composite results</h3>
+        <div class="lnl-stats">
+            <div class="lnl-stat"><div class="lnl-stat-label">VP</div><div class="lnl-stat-value {{ survey.composites.vp|gpa_scale_class }}">{{ survey.composites.vp|gpa_scale_clean }}</div></div>
+            <div class="lnl-stat"><div class="lnl-stat-label">Crew</div><div class="lnl-stat-value {{ survey.composites.crew|gpa_scale_class }}">{{ survey.composites.crew|gpa_scale_clean }}</div></div>
+            <div class="lnl-stat"><div class="lnl-stat-label">Price list</div><div class="lnl-stat-value {{ survey.composites.pricelist|gpa_scale_class }}">{{ survey.composites.pricelist|gpa_scale_clean }}</div></div>
+            <div class="lnl-stat"><div class="lnl-stat-label">LNL</div><div class="lnl-stat-value {{ survey.composites.overall|gpa_scale_class }}">{{ survey.composites.overall|gpa_scale_clean }}</div></div>
+        </div>
+        <h3 class="lnl-subsection-title">People who have taken the survey</h3>
+        <p>{% for person in survey.people %}<a href="{% url 'accounts:detail' person.id %}">{{ person }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+        <h3 class="lnl-subsection-title">Rating questions</h3>
+        <table class="table">
+            <thead><tr>
+                <th>Question</th>
+                <th>Average (4.0 scale)</th>
+                <th>Count</th>
+            </tr></thead>
+            <tbody>
+                {% for row in survey.ratings %}
+                    <tr>
+                        <td>{{ row.question }}</td>
+                        <td>{{ row.average|floatformat:2|or_dash }}</td>
+                        <td>{{ row.count }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% for question, answers in survey.written %}
+            <h3 class="lnl-subsection-title">{{ question }}</h3>
+            {% for answer in answers %}<p>{{ answer }}</p>{% empty %}<p class="text-body-secondary">Nobody answered this question.</p>{% endfor %}
+        {% endfor %}
+    {% else %}
+        <p class="lnl-empty">No survey answers yet.</p>
+    {% endif %}
+</div>

@@ -23,21 +23,11 @@ def get_default_email():
     return TargetEmailList.objects.filter(is_default=True).order_by('pk').values_list('pk', flat=True).first()
 
 
-# An idea never built: a through model on Meeting.attendance, to let chosen attendees see closed minutes.
-# class MeetingAttendee(models.Model):
-#     meeting = models.ForeignKey('Meeting')
-#     attendee = models.ForeignKey(User)
-#     closed_privy = models.BooleanField(default=False)
-#
-#     class Meta:
-#         unique_together = ('meeting', 'attendee')
-#         db_table = 'meetings_meeting_attendance'
-
-
 def notice_events(events):
     """
-    The events a meeting notice may list, soonest first: only Public events, since a notice has a web page anyone can open, and never a test (#732). Used both
-    for the events offered when writing a notice and for the events shown in one already sent.
+    The events a meeting notice may list, soonest first: only Public events, since a notice has a web page anyone can
+    open, and never a test (#732). Used both for the events offered when writing a notice and for the events shown in
+    one already sent.
     """
     return public(events).filter(kind__counts_in_stats=True).order_by('datetime_start')
 
@@ -86,10 +76,7 @@ class Meeting(models.Model):
 
     def cal_location(self):
         """The room, or nothing."""
-        if self.location:
-            return self.location.name
-        else:
-            return ""
+        return self.location.name if self.location else ""
 
     def cal_start(self):
         """Start time on calendars."""

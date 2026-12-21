@@ -138,11 +138,11 @@ def event_income(event, amount, date=datetime.date(2026, 5, 15)):
         status=TransactionStatus.SETTLED, linked_event=event, fund_source=fund('legacy'))
 
 
-class CacheResetMixin(object):
+class CacheResetMixin:
     """ Cached table reads outlive a test's rollback; start each test clean. """
 
     def setUp(self):
-        super(CacheResetMixin, self).setUp()
+        super().setUp()
         reset_finance_cache()
 
 
@@ -190,7 +190,7 @@ class SourceDecidesFundTests(CacheResetMixin, TestCase):
     """ SGA pays each kind of money into its own pot. """
 
     def setUp(self):
-        super(SourceDecidesFundTests, self).setUp()
+        super().setUp()
         self.txn = sga_line('FY27 SGA budget', '30000.00', tracking='SGA Budget')
 
     def _entry(self, **kwargs):
@@ -224,7 +224,7 @@ class SGAPaymentRuleTests(CacheResetMixin, TestCase):
     """ What SGA pays for a request names the request, and never one of its lines. """
 
     def setUp(self):
-        super(SGAPaymentRuleTests, self).setUp()
+        super().setUp()
         self.request = make_request()
 
     def test_a_reimbursement_names_the_request(self):
@@ -311,7 +311,7 @@ class AwaitingSGATests(CacheResetMixin, TestCase):
     """ Spending that reached Workday, less what SGA paid for it. """
 
     def setUp(self):
-        super(AwaitingSGATests, self).setUp()
+        super().setUp()
         self.request = make_request()
 
     def test_nothing_spent_is_nothing_owed(self):
@@ -427,7 +427,7 @@ class ReimbursementSuggestionTests(CacheResetMixin, TestCase):
     """ The number in SGA's memo fills the source, the request and the fund. """
 
     def setUp(self):
-        super(ReimbursementSuggestionTests, self).setUp()
+        super().setUp()
         self.request = make_request()
 
     def test_all_three_are_filled_in(self):
@@ -486,7 +486,7 @@ class SGAReturnSuggestionTests(CacheResetMixin, TestCase):
     """ SGA taking back a payment it made twice. """
 
     def setUp(self):
-        super(SGAReturnSuggestionTests, self).setUp()
+        super().setUp()
         self.request = make_request(reference='F.25.33', name='Gear', fiscal_year=2025)
         self.txn = sga_line('SGA FR F.25.33 was doubled paid to 226-AG', '-15000.00',
                             date=datetime.date(2025, 7, 1))
@@ -518,7 +518,7 @@ class ReconcileFormTests(CacheResetMixin, TestCase):
     """ The queue's revenue row. """
 
     def setUp(self):
-        super(ReconcileFormTests, self).setUp()
+        super().setUp()
         self.request = make_request()
         self.txn = sga_line('F.26.86 Film Posters and Concessions', '500.00')
 
@@ -599,7 +599,7 @@ class MultiBillSuggestionTests(CacheResetMixin, TestCase):
     """ One payment for a bill covering several shows. """
 
     def setUp(self):
-        super(MultiBillSuggestionTests, self).setUp()
+        super().setUp()
         self.org = OrgFactory(name='Orientation', shortname='NSO')
         self.concert = make_event('NSO Concert', when(2025, 8, 20))
         self.social = make_event('NSO Social', when(2025, 8, 21))
@@ -695,7 +695,7 @@ class EventPaymentStateTests(CacheResetMixin, TestCase):
     """ What lnldb says was billed and paid, against what the ledger received. """
 
     def setUp(self):
-        super(EventPaymentStateTests, self).setUp()
+        super().setUp()
         self.event = make_event('Spring Gala', when(2026, 4, 25))
         self.bill = Billing.objects.create(event=self.event, date_billed=datetime.date(2026, 4, 30),
                                            amount=Decimal('500.00'))
@@ -753,7 +753,7 @@ class FundingPageTests(CacheResetMixin, FinanceViewTestCase):
     """ What SGA owes, on the funding request pages. """
 
     def setUp(self):
-        super(FundingPageTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'view_fundingrequest', 'manage_fundingrequest')
         self.request = make_request()
         spend(self.request, '100.00', datetime.date(2025, 9, 1))
@@ -802,7 +802,7 @@ class QueuePageTests(CacheResetMixin, FinanceViewTestCase):
     """ The queue row for SGA's money. """
 
     def setUp(self):
-        super(QueuePageTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'manage_fundingrequest')
 
     def test_an_unknown_request_can_be_added_from_the_row(self):

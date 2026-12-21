@@ -41,7 +41,7 @@ class BooksStartTestCase(TestCase):
     """ Starts every test with clean caches, and cleans up after it. """
 
     def setUp(self):
-        super(BooksStartTestCase, self).setUp()
+        super().setUp()
         reset_finance_cache()
         self.addCleanup(reset_finance_cache)
 
@@ -54,7 +54,7 @@ class EveryLineTests(BooksStartTestCase):
     """ An old line is in the books like any other. """
 
     def setUp(self):
-        super(EveryLineTests, self).setUp()
+        super().setUp()
         self.older = old(datetime.date(2024, 9, 1), '-300.00', 'Old cable order')
         self.newer = old(datetime.date(2025, 9, 1), '-200.00', 'New cable order')
 
@@ -139,7 +139,7 @@ class PagesTests(FinanceViewTestCase):
     """ The queue, the dashboard and a line's page treat an old line as any other. """
 
     def setUp(self):
-        super(PagesTests, self).setUp()
+        super().setUp()
         reset_finance_cache()
         self.addCleanup(reset_finance_cache)
         self.grant('view_subledger', 'edit_subledger')

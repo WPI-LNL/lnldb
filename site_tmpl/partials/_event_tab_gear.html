@@ -1,0 +1,26 @@
+{% comment %}
+    The event page's Gear tab, in place of Services on a kind priced item by item (a rental of LNL's gear).
+    Drawn by uglydetail.html (events.views.flow.viewevent). Needs `event` and `request`, `tab_flags`, and what
+    _gear_tab gathers.
+{% endcomment %}
+<div id="gear" class="tab-pane">
+    {# A kind priced item by item (a rental of LNL's gear): no services, and the priced lines of the pull list are what it is charged for. #}
+    <div class="lnl-section-head">
+        <h2 class="lnl-section-title">Gear rented out</h2>
+        {% if edits_gear %}
+            <a class="btn btn-outline-primary" href="{% url "events:pull-list" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit gear and prices</a>
+        {% endif %}
+    </div>
+    {% if still_out %}
+        {# Gear that went out and hasn't been ticked Back: a warning once the return date has passed #}
+        <div class="alert {% if tab_flags.gear %}alert-warning{% else %}alert-info{% endif %}" role="status">
+            <i class="bi bi-{% if tab_flags.gear %}exclamation-triangle{% else %}box-arrow-up-right{% endif %}" aria-hidden="true"></i>
+            {% if tab_flags.gear %}Past its return and not back:{% else %}Out now:{% endif %}
+            {% for row in still_out %}{{ row.quantity }} &times; {{ row.item }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+        </div>
+    {% endif %}
+    {% include 'partials/_gear_lines.html' with event=event only %}
+    {% if on_crew or pull_places %}
+        {% include 'partials/_pull_list.html' with places=pull_places %}
+    {% endif %}
+</div>

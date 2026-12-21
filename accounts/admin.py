@@ -4,6 +4,8 @@ from django.contrib.auth.admin import UserAdmin
 from django.core.exceptions import PermissionDenied
 from django.utils.translation import gettext_lazy as _
 
+from helpers.admin import ReadOnlyAdmin
+
 from .models import User, Officer, Radio, RadioChange, RadioMove
 
 
@@ -30,11 +32,12 @@ class MemberAdmin(UserAdmin):
             raise PermissionDenied
         return super().user_change_password(request, id, form_url)
 
-# A model can have only one admin page, so a proxy of User gets a second one, where superusers manage superuser
-# status and single permissions.
+
 class Superuser(User):
+    """People again, for the Superusers page: a model can have only one admin page, so a second one needs a proxy."""
     class Meta:
         proxy = True
+
 
 class SuperuserAdmin(admin.ModelAdmin):
     """Superuser status and single permissions, for superusers only. Nobody can change their own status, so a
@@ -44,7 +47,7 @@ class SuperuserAdmin(admin.ModelAdmin):
     filter_horizontal = ("user_permissions",)
 
     fields = ["is_superuser", "user_permissions"]
-    
+
     def has_view_permission(self, request, obj=None):
         return request.user.is_superuser
 
@@ -52,14 +55,11 @@ class SuperuserAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
-        if not request.user.is_superuser: return False
-        
-        if obj and obj.pk == request.user.pk: return False
-
-        return True
+        return request.user.is_superuser and not (obj and obj.pk == request.user.pk)
 
     def has_delete_permission(self, request, obj=None):
         return False
+
 
 admin.site.register(User, MemberAdmin)
 admin.site.register(Officer)
@@ -84,35 +84,17 @@ class RadioAdmin(admin.ModelAdmin):
 
 
 @admin.register(RadioChange)
-class RadioChangeAdmin(admin.ModelAdmin):
+class RadioChangeAdmin(ReadOnlyAdmin):
     """The member radio log, to read only: it can't be edited."""
     list_display = ('on', 'kind', 'radio', 'by', 'to')
     list_filter = ('kind',)
 
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
 
 @admin.register(RadioMove)
-class RadioMoveAdmin(admin.ModelAdmin):
+class RadioMoveAdmin(ReadOnlyAdmin):
     """The radio log, to read only: it can't be edited."""
     list_display = ('on', 'kind', 'radio', 'by', 'to')
     list_filter = ('kind', 'radio')
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
 
 
 admin.site.register(Superuser, SuperuserAdmin)

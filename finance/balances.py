@@ -70,7 +70,7 @@ WAITING = 'waiting'
 BilledEvent = namedtuple('BilledEvent', 'event bill billed stopped payments')
 
 
-class UnpaidBill(object):
+class UnpaidBill:
     """ One bill not yet paid, as a fund row lists it: the event, its bill and what is still owed. """
 
     def __init__(self, event, bill, owed):
@@ -143,7 +143,7 @@ def account_code_for(worktags, codes=None):
     return None
 
 
-class Books(object):
+class Books:
     """
     Everything the arithmetic reads, loaded once.
 
@@ -476,7 +476,7 @@ class Books(object):
 # One year, laid out
 # ---------------------------------------------------------------------------
 
-class FundRow(object):
+class FundRow:
     """ One fund's line on an account's statement. """
 
     #: Whether this is the row of event costs waiting for their payment, and
@@ -654,7 +654,7 @@ class WaitingRow(FundRow):
 
     def __init__(self, opening, received, spent, transferred, closing, encumbered, year_over,
                  events):
-        super(WaitingRow, self).__init__(None, opening, received, spent, transferred, closing,
+        super().__init__(None, opening, received, spent, transferred, closing,
                                          encumbered, is_own=False, year_over=year_over)
         self.events = events
 
@@ -692,7 +692,7 @@ class WaitingRow(FundRow):
                         self.closing, self.encumbered))
 
 
-class CheckpointRow(object):
+class CheckpointRow:
     """ A Workday balance beside what the ledger says that day. """
 
     def __init__(self, checkpoint, computed, is_anchor):
@@ -706,7 +706,7 @@ class CheckpointRow(object):
         return money(self.checkpoint.balance) - self.computed
 
 
-class AccountStatement(object):
+class AccountStatement:
     """ One account's year: cash at each end, and the funds that make it up. """
 
     def __init__(self, account, first, last, rows, unfiled_opening, unfiled_closing,
@@ -817,7 +817,7 @@ class AccountStatement(object):
                 and not self.closing_cash)
 
 
-class Statement(object):
+class Statement:
     """ Every account's statement for one fiscal year, or the part of it booked. """
 
     def __init__(self, fiscal_year, first, last, accounts, books, year_over, before_books):

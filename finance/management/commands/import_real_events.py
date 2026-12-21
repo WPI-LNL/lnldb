@@ -177,7 +177,7 @@ class Command(BaseCommand):
         try:
             return datetime.datetime.strptime(text, '%Y-%m-%d').date()
         except ValueError:
-            raise CommandError('Dates must be YYYY-MM-DD; got "%s".' % text)
+            raise CommandError('Dates must be YYYY-MM-DD; got "%s".' % text) from None
 
     def _from_api(self, options):
         """
@@ -191,7 +191,7 @@ class Command(BaseCommand):
             import requests
         except ImportError:  # pragma: no cover - requests is in requirements.txt
             raise CommandError('The requests library is needed to read the API; '
-                               'use --file instead.')
+                               'use --file instead.') from None
 
         start, end = self._window(options)
         url = options['url'].rstrip('/') + '/api/v1/events'
@@ -201,7 +201,7 @@ class Command(BaseCommand):
         try:
             response = requests.get(url, params=params, timeout=options['timeout'])
         except Exception as error:
-            raise CommandError('Could not reach %s: %s' % (url, error))
+            raise CommandError('Could not reach %s: %s' % (url, error)) from error
 
         if response.status_code == 204:
             return []
@@ -210,7 +210,7 @@ class Command(BaseCommand):
         try:
             payload = response.json()
         except ValueError:
-            raise CommandError('%s did not return JSON. Is the URL right?' % url)
+            raise CommandError('%s did not return JSON. Is the URL right?' % url) from None
         if not isinstance(payload, list):
             return []
         return [self._from_api_row(row) for row in payload]
@@ -241,12 +241,12 @@ class Command(BaseCommand):
     def _from_file(self, path):
         """ Read either export shape out of ``path``. """
         try:
-            with open(path, 'r', encoding='utf-8') as handle:
+            with open(path, encoding='utf-8') as handle:
                 payload = json.load(handle)
-        except (IOError, OSError) as error:
-            raise CommandError('Could not read %s: %s' % (path, error))
+        except OSError as error:
+            raise CommandError('Could not read %s: %s' % (path, error)) from error
         except ValueError as error:
-            raise CommandError('%s is not valid JSON: %s' % (path, error))
+            raise CommandError('%s is not valid JSON: %s' % (path, error)) from error
 
         if not isinstance(payload, list):
             raise CommandError('%s should contain a list of events.' % path)

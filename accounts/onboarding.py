@@ -104,7 +104,7 @@ class OnboardingContactInfoForm(forms.Form):
         'placeholder': 'Phone number', 'inputmode': 'tel', 'autocomplete': 'tel'}))
 
     def __init__(self, has_address, *args, **kwargs):
-        super(OnboardingContactInfoForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         _hide_labels(self, 'address', 'line_2', 'city', 'state')
         address = 'address'
@@ -134,20 +134,7 @@ class OnboardingContactInfoForm(forms.Form):
 @login_required
 def new_member_welcome(request):
     """ Welcome message for new members that kicks off the onboarding process """
-    context = {
-        'format': 'title',
-        'page': {
-            'inverted': True,
-            'title': 'Welcome to Lens&nbsp;and&nbsp;Lights!',
-            'subtitle': 'Let\'s finish getting you set up',
-            'btn_color': 'yellow',
-            'btn_txt': 'Get started',
-            'skip_btn': True,
-            'skip_href': reverse('home')
-        },
-        'next_href': reverse('accounts:onboarding-wizard')
-    }
-    return render(request, 'onboarding.html', context)
+    return render(request, 'onboarding.html', {'inverted': True, 'next_href': reverse('accounts:onboarding-wizard')})
 
 
 class OnboardingWizard(LoginRequiredMixin, SessionWizardView):

@@ -725,7 +725,7 @@ class MultiBillPageTests(ViewTestCase):
     """ The multi-bill's pages, and when they refuse a change. """
 
     def setUp(self):
-        super(MultiBillPageTests, self).setUp()
+        super().setUp()
         self.user.user_permissions.add(Permission.objects.get(codename='bill_event'))
         self.org = OrgFactory(name='Social Committee', shortname='SocComm')
         self.first = priced_event('Film One', '500.00', org=self.org)
@@ -845,7 +845,7 @@ class MultiBillInvoiceDrawingTests(ViewTestCase):
     """
 
     def setUp(self):
-        super(MultiBillInvoiceDrawingTests, self).setUp()
+        super().setUp()
         self.user.user_permissions.add(Permission.objects.get(codename='bill_event'),
                                        Permission.objects.get(codename='view_event_billing'))
         self.socomm = OrgFactory(name='Social Committee', shortname='SocComm')

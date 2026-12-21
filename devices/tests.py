@@ -12,7 +12,7 @@ logging.disable(logging.WARNING)
 
 class LaptopTestCase(ViewTestCase):
     def setUp(self):
-        super(LaptopTestCase, self).setUp()
+        super().setUp()
         self.laptop = models.Laptop.objects.create(name="Test Laptop", user_password="User", admin_password="Admin")
         self.retired = models.Laptop.objects.create(name="Old Laptop", user_password="x", admin_password="y",
                                                     retired=True)

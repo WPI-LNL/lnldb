@@ -74,6 +74,9 @@ def buttons(user, event):
     def page(name):
         return reverse('events:' + name, args=[event.pk])
 
+    def to_state(state):
+        return reverse('events:step', args=[event.pk, state.value])
+
     main, more = [], []
     can = {to for to in workflow.moves(event) if workflow.allowed(user, event, to)}
     state = event.state
@@ -82,8 +85,7 @@ def buttons(user, event):
     if state in UNDECIDED and State.CONFIRMED in can:
         answers.append(button('Confirm', page('approve'), 'btn-primary'))
     if state in UNDECIDED and State.ACCEPTED in can:
-        answers.append(button('Accept', reverse('events:step', args=[event.pk, State.ACCEPTED.value]),
-                              'btn-outline-primary'))
+        answers.append(button('Accept', to_state(State.ACCEPTED), 'btn-outline-primary'))
     if state == State.REQUESTED and State.DECLINED in can:
         answers.append(button('Decline', page('deny'), 'btn-outline-danger'))
     if state in (State.CONFIRMED, State.HAPPENED) and State.REVIEWED in can:
@@ -93,13 +95,13 @@ def buttons(user, event):
             more.append(button('Review early', page('review')))
     for to in (State.REQUESTED, State.ACCEPTED, State.CONFIRMED, State.HAPPENED):
         if (state, to) in WORDS and to in can and not (to == State.ACCEPTED and state in UNDECIDED):
-            more.append(button(WORDS[state, to][0], reverse('events:step', args=[event.pk, to.value])))
+            more.append(button(WORDS[state, to][0], to_state(to)))
     if state == State.REVIEWED:
         if State.CLOSED in can:
-            main.append(button('Close event', reverse('events:step', args=[event.pk, State.CLOSED.value])))
+            main.append(button('Close event', to_state(State.CLOSED)))
         before = can - {State.CLOSED}
         if before:
-            more.append(button('Undo the review', reverse('events:step', args=[event.pk, before.pop().value])))
+            more.append(button('Undo the review', to_state(before.pop())))
     if state == State.CANCELLED and State.REVIEWED in can:
         more.append(button('Bill cancellation costs', page('review')))
     if state in SETTLED and user.has_perm(workflow.REOPEN, event):

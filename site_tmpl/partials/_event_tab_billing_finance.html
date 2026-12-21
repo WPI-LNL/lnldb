@@ -1,0 +1,127 @@
+{% load finance_extras %}
+{% load lnldb_tags %}
+{% load permissionif %}
+{% comment %}
+    The Finance part of the event page's Billing tab: what the subledger says this show brought in and cost,
+    beside what it was billed. Only for someone who can read the subledger: viewevent leaves `finance` out of
+    the context otherwise. The figures, and why the billed amount is the latest bill rather than the sum of
+    them, are finance.calculators.event_financials. Needs `event`, `finance` and `finance_entries`.
+{% endcomment %}
+<div class="lnl-section-head">
+    <h2 class="lnl-section-title">Finance</h2>
+    {% if finance_entries %}<a class="lnl-section-more" href="{% url 'finance:ledger' %}?event={{ event.pk }}">Open in the subledger &rsaquo;</a>{% endif %}
+</div>
+
+<div class="lnl-stats">
+    <div class="lnl-stat">
+        <div class="lnl-stat-label">Billed</div>
+        {% if finance.billed is not None %}
+            <div class="lnl-stat-value">{{ finance.billed|money }}</div>
+            {% if finance.billed_source == 'multibill' %}<div class="lnl-stat-sub">Share of a multi-bill</div>{% endif %}
+        {% else %}
+            <div class="lnl-stat-value"><span class="lnl-na" title="None">&mdash;</span></div>
+            <div class="lnl-stat-sub">Not billed</div>
+        {% endif %}
+    </div>
+    <div class="lnl-stat">
+        <div class="lnl-stat-label">Received</div>
+        <div class="lnl-stat-value">{{ finance.received|money }}</div>
+        <div class="lnl-stat-sub">{{ finance.payment_state_label }}</div>
+        {% if finance.owed %}
+            <div class="lnl-stat-sub">{{ finance.owed|money }} owed{% if finance.days_owed is not None %}, {{ finance.days_owed }} day{{ finance.days_owed|pluralize }}{% endif %}</div>
+        {% endif %}
+    </div>
+    <div class="lnl-stat">
+        <div class="lnl-stat-label">Direct costs</div>
+        <div class="lnl-stat-value">{{ finance.costs|money }}</div>
+        {% if finance.sga_funded %}<div class="lnl-stat-sub" title="Charged to a funding request or the SGA budget, so SGA pays for it and it does not count against the margin">{{ finance.sga_funded|money }} paid by SGA</div>{% endif %}
+        {% if finance.reserved %}<div class="lnl-stat-sub">+ {{ finance.reserved|money }} encumbered, not yet charged</div>{% endif %}
+    </div>
+    <div class="lnl-stat">
+        <div class="lnl-stat-label">Margin</div>
+        <div class="lnl-stat-value {% if finance.margin < 0 %}text-danger{% elif finance.margin > 0 %}text-success{% endif %}">{{ finance.margin|money }}</div>
+        {% if finance.margin_percent is not None %}<div class="lnl-stat-sub">{{ finance.margin_percent }}% of what was received</div>{% endif %}
+    </div>
+    {% if finance.rentals_billed or finance.passthrough_cost %}
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">Sub-rentals</div>
+            <div class="lnl-stat-value">{{ finance.rentals_recovered|money }}</div>
+            <div class="lnl-stat-sub">billed, against {{ finance.passthrough_cost|money }} cost</div>
+        </div>
+    {% endif %}
+</div>
+
+{% if finance.flags %}
+    {% comment %}
+        Danger when this show lost money; a warning for
+        everything else, which is the bill and the ledger
+        not yet agreeing. Not marked paid carries finance's
+        Mark paid form, which opens with the date the money
+        arrived filled in.
+    {% endcomment %}
+    <div class="alert event-finance-flags {% if 'loss' in finance.flag_keys or 'rental_under_billed' in finance.flag_keys %}alert-danger{% else %}alert-warning{% endif %}" role="alert">
+        <ul>
+            {% for key, label in finance.flags %}
+                <li>
+                    <span>
+                        <span class="bi {% if key == 'loss' or key == 'rental_under_billed' %}bi-exclamation-triangle{% else %}bi-exclamation-circle{% endif %}" aria-hidden="true"></span>{{ label }}
+                    </span>
+                    {% if key == 'not_marked_paid' and finance.can_mark_paid %}
+                        {% permission request.user has 'events.bill_event' %}
+                            <a href="{% if finance.billed_source == 'multibill' %}{% url 'finance:multibill-paid' finance.bill.pk %}{% else %}{% url 'finance:bill-paid' event.pk finance.bill.pk %}{% endif %}?next={{ request.get_full_path|urlencode }}%23billing"
+                               class="btn btn-outline-secondary"
+                               title="Mark the bill paid on the day the last of its payment reached Workday">Mark paid…</a>
+                        {% endpermission %}
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endif %}
+
+<h3 class="lnl-subsection-title">Linked subledger entries</h3>
+{% if finance_entries %}
+    <div class="lnl-table-wrap">
+        <table class="table lnl-stack-table">
+            <thead>
+            <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Payee</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th class="lnl-num">Amount</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for entry, share in finance_entries %}
+                <tr{% if entry.is_projection %} class="lnl-row-projection"{% endif %}>
+                    <td class="text-nowrap" data-label="Date">{{ entry.effective_date }}</td>
+                    <td data-label="Description">
+                        <a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:"(untitled)" }}</a>
+                        {% if share is not None %}
+                            <br><small class="text-muted">
+                                Paid on <a href="{% url 'finance:multibill-detail' entry.linked_multibill.pk %}">{{ entry.linked_multibill.display_name }}</a>;
+                                this event's share of {{ entry.amount|money }}
+                            </small>
+                        {% endif %}
+                    </td>
+                    <td data-label="Payee">
+                        {% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}
+                        {% else %}<span class="text-muted">encumbrance</span>{% endif %}
+                    </td>
+                    <td data-label="Type">{{ entry|entry_badge }}{% if entry.is_projection %} <span class="lnl-tag lnl-tag-projection" title="Counted on the Projection side">Projection</span>{% endif %}</td>
+                    <td data-label="Status">{{ entry|status_badge }}</td>
+                    {% if share is not None %}
+                        <td class="lnl-num {{ share|money_class }}" data-label="Amount">{{ share|money }}</td>
+                    {% else %}
+                        <td class="lnl-num {{ entry.amount|money_class }}" data-label="Amount">{{ entry.amount|money }}</td>
+                    {% endif %}
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% else %}
+    <p class="text-muted">Nothing linked yet.</p>
+{% endif %}

@@ -74,18 +74,22 @@ def url_fetcher(url):
         raise Exception('Non-local files are not implemented for safety reasons')
 
 
+def _xhtml2pdf(html):
+    """HTML drawn as a PDF with xhtml2pdf, in a ``BytesIO``."""
+    pdf_file = BytesIO()
+    pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback)
+    return pdf_file
+
+
 def generate_pdf(context, template, request):
     """Render a template to a PDF response with xhtml2pdf. ``?raw=1`` returns the HTML instead, for checking the
     layout in a browser."""
     html = render_to_string(template, context=context, request=request)
 
-    if 'raw' in request.GET and bool(request.GET['raw']):
+    if request.GET.get('raw'):
         return HttpResponse(html)
 
-    pdf_file = BytesIO()
-    pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback)
-
-    return HttpResponse(pdf_file.getvalue(), content_type='application/pdf')
+    return HttpResponse(_xhtml2pdf(html).getvalue(), content_type='application/pdf')
 
 
 def workorders_data(events):
@@ -155,28 +159,15 @@ def get_quote_data(event, document=None):
 @permission_required("projection.view_pits", raise_exception=True)
 def generate_projection_pdf(request):
     """The projectionist list as a PDF: unlicensed, licensed and alumni projectionists, with their PIT levels."""
-    data = {}
     levels = PITLevel.objects.exclude(name_short__in=['PP', 'L']).order_by('ordering')
     unlicensed_users = Projectionist.objects.exclude(pitinstances__pit_level__name_short__in=['L'])
     licensed_users = Projectionist.objects.filter(pitinstances__pit_level__name_short__in=['L']).exclude(
         user__groups__name="Alumni")
     alumni_users = Projectionist.objects.filter(pitinstances__pit_level__name_short__in=['PP', 'L']).filter(
         user__groups__name="Alumni").distinct()
-    now = datetime.datetime.now(timezone.get_current_timezone())
-
-    data['now'] = now
-    data['unlicensed_users'] = unlicensed_users
-    data['licensed_users'] = licensed_users
-    data['alumni_users'] = alumni_users
-    data['levels'] = levels
-
-    html = render_to_string('pdf_templates/projection.html', context=data, request=request)
-    if 'raw' in request.GET and bool(request.GET['raw']):
-        return HttpResponse(html)
-    pdf_file = BytesIO()
-    pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback)
-
-    return HttpResponse(pdf_file.getvalue(), content_type='application/pdf')
+    data = {'now': datetime.datetime.now(timezone.get_current_timezone()), 'levels': levels,
+            'unlicensed_users': unlicensed_users, 'licensed_users': licensed_users, 'alumni_users': alumni_users}
+    return generate_pdf(data, 'pdf_templates/projection.html', request)
 
 
 def check_can_view_workorder(user, event):
@@ -238,12 +229,11 @@ def _event_pdf(event, document=None, request=None):
 
 
 def _draw(event, html):
-    pdf_file = BytesIO()
     if isinstance(event, Event2019) and event.uses_new_discounts:
+        pdf_file = BytesIO()
         write_weasyprint_pdf(html, pdf_file)
-    else:
-        pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback)
-    return pdf_file
+        return pdf_file
+    return _xhtml2pdf(html)
 
 
 def draw_document(about, kind, preview=False):
@@ -335,7 +325,7 @@ def view_quote(request, id):
     quote = get_object_or_404(Quote, pk=id)
     if not request.user.has_perm('events.view_event_billing', quote.event):
         raise PermissionDenied
-    if 'raw' in request.GET and bool(request.GET['raw']):
+    if request.GET.get('raw'):
         return HttpResponse(quote.html)
     resp = HttpResponse(_draw(quote.event, quote.html).getvalue(), content_type='application/pdf')
     resp['Content-Disposition'] = 'inline; filename="%s-%s.pdf"' % (
@@ -351,18 +341,8 @@ def generate_event_bill_pdf_standalone(event, request=None, return_stream=False)
 
 def generate_pdfs_standalone(ids=None):
     """The workorder PDF of one or more events as bytes, to attach to an email."""
-    if ids is None:
-        ids = []
-    timezone.activate(timezone.get_current_timezone())
-
-    data = {'events_data': workorders_data(BaseEvent.objects.filter(pk__in=ids))}
-
-    html = render_to_string('pdf_templates/events.html', context=data)
-
-    pdf_file = BytesIO()
-    pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback)
-
-    return pdf_file.getvalue()
+    data = {'events_data': workorders_data(BaseEvent.objects.filter(pk__in=ids or []))}
+    return _xhtml2pdf(render_to_string('pdf_templates/events.html', context=data)).getvalue()
 
 
 @login_required
@@ -371,9 +351,6 @@ def generate_event_pdf_multi(request, ids=None):
 
     Each event needs the permission its own workorder needs, and one refusal refuses them all.
     """
-    # Draw times in local time, not UTC.
-    timezone.activate(timezone.get_current_timezone())
-
     if not ids:
         return HttpResponse("Should probably give some ids to return pdfs for.")
     events = get_events_or_404(ids)
@@ -401,9 +378,7 @@ def generate_event_bill_pdf_multi(request, ids=None):
 
     writer = PdfWriter()
     for event in events:
-        pdf = generate_event_bill_pdf_standalone(event, request=request, return_stream=True)
-        writer.append(pdf)
-    
+        writer.append(generate_event_bill_pdf_standalone(event, request=request, return_stream=True))
     output_file = BytesIO()
     writer.write(output_file)
 

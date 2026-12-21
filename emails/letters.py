@@ -257,4 +257,3 @@ def context(body, values):
     """What ``emails/email_letter`` needs to draw a body."""
     filled = fill(body, values)
     return {'letter_html': to_html(filled), 'letter_text': to_text(filled)}
-

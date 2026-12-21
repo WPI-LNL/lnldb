@@ -110,6 +110,7 @@ class Access(models.Model):
         return '%s: %s' % (self.person, self.level)
 
     def save(self, *args, **kwargs):
+        """Active access is in WPI's system until its end date, and removed access isn't, so what WPI has follows."""
         if self.status == self.ACTIVE:
             self.in_wpi, self.wpi_ends = True, self.ends
         elif self.status == self.REMOVED:
@@ -235,6 +236,7 @@ class TempIDSettings(models.Model):
 
     @classmethod
     def load(cls):
+        """The one row, made the first time it is asked for."""
         return cls.objects.get_or_create(pk=1)[0]
 
 

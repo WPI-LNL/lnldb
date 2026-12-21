@@ -58,6 +58,19 @@ EXCELLENCE_CHOICES = (
 )
 
 
+#: The Workday funds an event or a client can pay from, as the worktag form words them.
+WORKDAY_FUNDS = (
+    (810, 'Student Organization (810-FD)'),
+    (110, 'Operating (110-FD)'),
+    (220, 'Gift (220-FD)'),
+    (250, 'Gift (250-FD)'),
+    (500, 'Gift (500-FD)'),
+    (210, 'Grant (210-FD)'),
+    (900, 'Project (900-FD)'),
+    (120, 'Designated (120-FD)'),
+)
+
+
 def get_host():
     """The site's address (``https://`` plus the first allowed host), for links in calendar files and emails."""
     out = ''
@@ -80,7 +93,7 @@ class OptimizedEventManager(PolymorphicManager):
     """``Event.objects``: loads the three 2012 service levels in the same query."""
 
     def get_queryset(self):
-        return super(OptimizedEventManager, self).get_queryset()\
+        return super().get_queryset()\
                                                  .select_related('lighting')\
                                                  .select_related('sound')\
                                                  .select_related('projection')
@@ -692,11 +705,11 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def eventservices(self):
-        assert False, 'You did not implement eventservices in your subclass!'
+        raise NotImplementedError('You did not implement eventservices in your subclass!')
 
     @property
     def categories(self):
-        assert False, 'You did not implement categories in your subclass!'
+        raise NotImplementedError('You did not implement categories in your subclass!')
 
     @property
     def service_categories(self):
@@ -706,7 +719,7 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def eventcount(self):
-        assert False, 'You did not implement eventcount in your subclass!'
+        raise NotImplementedError('You did not implement eventcount in your subclass!')
 
     class Meta:
         verbose_name = 'Event'
@@ -836,7 +849,7 @@ class Event(BaseEvent):
         self.ccs_needed = self.eventcount
         if update_fields is not None:
             update_fields = {*update_fields, 'ccs_needed'}
-        super(Event, self).save(force_insert=force_insert, force_update=force_update, using=using,
+        super().save(force_insert=force_insert, force_update=force_update, using=using,
                                 update_fields=update_fields)
 
     @property
@@ -1039,16 +1052,7 @@ class Event2019(BaseEvent):
     """
 
     # Where the client pays from in Workday. Billing confirms these with the client for every event.
-    workday_fund = models.IntegerField(null=True, blank=True, choices=(
-        (810, 'Student Organization (810-FD)'),
-        (110, 'Operating (110-FD)'),
-        (220, 'Gift (220-FD)'),
-        (250, 'Gift (250-FD)'),
-        (500, 'Gift (500-FD)'),
-        (210, 'Grant (210-FD)'),
-        (900, 'Project (900-FD)'),
-        (120, 'Designated (120-FD)'),
-    ))
+    workday_fund = models.IntegerField(null=True, blank=True, choices=WORKDAY_FUNDS)
     worktag = models.CharField(max_length=10, null=True, blank=True)
     workday_form_comments = models.TextField(null=True, blank=True)
     workday_entered_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
@@ -1623,9 +1627,9 @@ class Pricelist(models.Model):
         if self.is_default_pricelist:
             with transaction.atomic():
                 Pricelist.objects.filter(is_default_pricelist=True).update(is_default_pricelist=False)
-                return super(Pricelist, self).save(*args, **kwargs)
+                return super().save(*args, **kwargs)
         else:
-            return super(Pricelist, self).save(*args, **kwargs)
+            return super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
@@ -1923,16 +1927,7 @@ class Organization(models.Model):
     address = models.TextField(null=True, blank=True)
     phone = models.CharField(max_length=32)
 
-    workday_fund = models.IntegerField(null=True, blank=True, choices=(
-        (810, 'Student Organization (810-FD)'),
-        (110, 'Operating (110-FD)'),
-        (220, 'Gift (220-FD)'),
-        (250, 'Gift (250-FD)'),
-        (500, 'Gift (500-FD)'),
-        (210, 'Grant (210-FD)'),
-        (900, 'Project (900-FD)'),
-        (120, 'Designated (120-FD)'),
-    ))
+    workday_fund = models.IntegerField(null=True, blank=True, choices=WORKDAY_FUNDS)
     worktag = models.CharField(max_length=10, null=True, blank=True)
 
     user_in_charge = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='orgowner')

@@ -77,7 +77,8 @@ def reprice(event):
 
 
 def price_after_repricing(event):
-    """What the event would come to if it were repriced now."""
+    """What the event would come to if it were repriced now. Repriced for real and rolled back, so the two can't
+    disagree."""
     with transaction.atomic():
         reprice(event)
         total = Event2019.objects.get(pk=event.pk).cost_total

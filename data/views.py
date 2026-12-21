@@ -3,6 +3,7 @@ the error pages. What search finds is decided in ``data/search.py``."""
 import mimetypes
 import os
 import stat
+from urllib.parse import quote_plus
 
 from django.contrib.auth.decorators import login_required
 from django.http import FileResponse, Http404, HttpResponseNotModified
@@ -10,7 +11,6 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import http_date
-from urllib.parse import quote_plus
 from django.views.static import was_modified_since
 
 
@@ -172,7 +172,7 @@ def serve_file(request, att_file, forced_name=None):
     try:
         statobj = os.stat(att_file.path)
     except FileNotFoundError:
-        raise Http404('The file is missing.')
+        raise Http404('The file is missing.') from None
     if not was_modified_since(request.META.get('HTTP_IF_MODIFIED_SINCE'),
                               statobj.st_mtime):
         return HttpResponseNotModified()

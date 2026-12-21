@@ -1,0 +1,38 @@
+{% load finance_extras %}
+{% load lnldb_tags %}
+{% load permissionif %}
+{% comment %}
+    The event page's Resources tab: its files and its pull list. Drawn by uglydetail.html
+    (events.views.flow.viewevent). Needs `event` and `request`, `on_crew`, and what _pull_list.html needs.
+{% endcomment %}
+<div id="files" class="tab-pane">
+    <div class="lnl-section-head">
+        <h2 class="lnl-section-title">Files</h2>
+        {% if not event.closed %}
+            {% permission request.user has 'events.event_attachments' of event %}
+                <a class="btn btn-outline-primary" href="{% url "events:files" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit files</a>
+            {% endpermission %}
+        {% endif %}
+    </div>
+    <div class="lnl-table-wrap">
+    <table class="table lnl-table lnl-stack-table">
+        <thead><tr>
+            <th scope="col">File</th>
+            <th scope="col">Note</th>
+            <th scope="col">From</th>
+        </tr></thead>
+        {% for a in event.attachments.all %}
+        <tr>
+            <td data-col="title" class="text-break"><a href="{{ a.address }}"{% if not a.attachment %} target="_blank" rel="noopener"{% endif %}><i class="bi bi-{% if a.attachment %}download{% else %}box-arrow-up-right{% endif %}" aria-hidden="true"></i> {{ a.file_name }}</a></td>
+            <td data-label="Note" class="text-break">{{ a.note|or_dash }}</td>
+            <td data-label="From">{% if a.externally_uploaded %}The client{% else %}{{ a.uploaded_by|or_dash }}{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3" class="text-body-secondary">No files yet.</td></tr>
+        {% endfor %}
+    </table>
+    </div>
+    {% if on_crew or pull_places %}
+        {% include 'partials/_pull_list.html' with places=pull_places %}
+    {% endif %}
+</div>

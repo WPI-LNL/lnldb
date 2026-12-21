@@ -78,7 +78,7 @@ def _scoped(queryset, fiscal_year=None, is_projection=None):
     return queryset
 
 
-def _percent(part, whole):
+def percent(part, whole):
     """
     ``part`` as a percentage of ``whole``, to one decimal place.
 
@@ -120,7 +120,7 @@ def spend_by_category(fiscal_year=None, is_projection=None):
         })
     grand = sum((r['amount'] for r in out), Decimal('0.00'))
     for row in out:
-        row['percent'] = _percent(row['amount'], grand)
+        row['percent'] = percent(row['amount'], grand)
     return out
 
 
@@ -277,14 +277,14 @@ def revenue_by_client(fiscal_year=None, is_projection=None, limit=8, rows=None):
     out = []
     for index, (label, amount) in enumerate(ordered[:limit]):
         out.append({'label': label, 'amount': amount, 'entries': shows[label],
-                    'color': series_color(index), 'percent': _percent(amount, grand)})
+                    'color': series_color(index), 'percent': percent(amount, grand)})
 
     remainder = ordered[limit:]
     if remainder:
         amount = sum((a for _, a in remainder), Decimal('0.00'))
         out.append({'label': '%s others' % len(remainder), 'amount': amount,
                     'entries': sum(shows[name] for name, _ in remainder),
-                    'color': '#BAB0AC', 'percent': _percent(amount, grand)})
+                    'color': '#BAB0AC', 'percent': percent(amount, grand)})
     return out
 
 
@@ -320,7 +320,7 @@ def client_type_breakdown(fiscal_year=None, is_projection=None, rows=None):
             'amount': amount,
             'shows': len(events_seen[kind]),
             'color': CLIENT_TYPE_COLORS.get(kind, '#BAB0AC'),
-            'percent': _percent(amount, grand),
+            'percent': percent(amount, grand),
         })
     return out
 
@@ -370,7 +370,7 @@ def service_mix(fiscal_year=None, is_projection=None, rows=None):
             'amount': amount,
             'shows': len(shows[name]),
             'color': service_colors().get(name, series_color(index + 3)),
-            'percent': _percent(amount, grand),
+            'percent': percent(amount, grand),
         })
     return out
 
@@ -649,18 +649,15 @@ def event_billed(event, _cache=None):
     """
     from finance.activity import Prices
 
-    bills = sorted(event.billings.all(), key=lambda b: (b.date_billed, b.pk))
-    if bills:
-        return money(bills[-1].amount), 'bill'
-
-    multis = sorted(event.multibillings.all(), key=lambda m: (m.date_billed, m.pk))
-    if multis:
-        latest = multis[-1]
-        cache = {} if _cache is None else _cache
-        if latest.pk not in cache:
-            cache[latest.pk] = multibill_shares(latest, cache.setdefault('prices', Prices()))
-        return cache[latest.pk].get(event.pk, ZERO), 'multibill'
-    return None, None
+    latest = latest_bill(event)
+    if latest is None:
+        return None, None
+    if not isinstance(latest, MultiBilling):
+        return money(latest.amount), 'bill'
+    cache = {} if _cache is None else _cache
+    if latest.pk not in cache:
+        cache[latest.pk] = multibill_shares(latest, cache.setdefault('prices', Prices()))
+    return cache[latest.pk].get(event.pk, ZERO), 'multibill'
 
 
 def payer_of(event):
@@ -729,6 +726,38 @@ def days_owed(bill, owed, today=None):
     return ((today or datetime.date.today()) - bill.date_billed).days
 
 
+def _share_of_bill_rentals(event, multibill, cache):
+    """
+    An event's share of the gear hired in on its multi-bill, fee included,
+    shared out as the bill is: a whole run of shows can be billed for it
+    once, rather than each show for its own.
+    """
+    from finance.activity import Prices
+
+    key = ('rentals', multibill.pk)
+    if key not in cache:
+        on_bill = multibill.rental_charges_total()
+        cache[key] = (split_by_price(multibill, on_bill, cache.setdefault('prices', Prices()))
+                      if on_bill else {})
+    return cache[key].get(event.pk, ZERO)
+
+
+def _payment_state(event, billed, received):
+    """ Where an event's payment stands, one of :data:`PAYMENT_STATES`. """
+    if billed is not None:
+        if received <= 0:
+            return 'awaiting'
+        return 'part' if received < billed else 'paid'
+    if received > 0:
+        return 'unbilled_income'
+    # A training or a placeholder is never billed at all, so it isn't revenue
+    # that went missing. The Treasurer deciding it is not billed is different
+    # from not having got round to it.
+    if not event.kind.billable:
+        return 'not_billable'
+    return 'no_bill_needed' if no_bill_needed_for(event) is not None else 'not_billed'
+
+
 def _event_figures(event, sums, multibill_cache=None, books_start=None, today=None):
     """
     One event's row, from its sums and the events app's own records.
@@ -737,7 +766,7 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     marked paid before then has no payment in the ledger to find, so it is not
     flagged for lacking one.
     """
-    from finance.activity import Prices, _rental_fee
+    from finance.activity import _rental_fee
 
     received = money(sums.get('received'))
     costs = -money(sums.get('costs'))
@@ -753,20 +782,10 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     # Asked only of a show that hired something in: its price list, which has
     # the fee, is loaded only for those.
     rental_fee = money(_rental_fee(event, rentals)) if rentals else ZERO
-    # Gear hired in for a whole run of shows can be billed once, on their
-    # multi-bill, rather than on each show. Each show is credited with its
-    # share of that, fee included, shared out as the bill is.
-    bill_rentals = ZERO
-    if billed_source == 'multibill':
-        multibill = latest_bill(event)
-        cache = {} if multibill_cache is None else multibill_cache
-        key = ('rentals', multibill.pk)
-        if key not in cache:
-            on_bill = multibill.rental_charges_total()
-            cache[key] = (split_by_price(multibill, on_bill, cache.setdefault('prices', Prices()))
-                          if on_bill else {})
-        bill_rentals = cache[key].get(event.pk, ZERO)
-        rentals_billed += bill_rentals
+    bill = latest_bill(event)
+    bill_rentals = (_share_of_bill_rentals(event, bill, {} if multibill_cache is None else multibill_cache)
+                    if billed_source == 'multibill' else ZERO)
+    rentals_billed += bill_rentals
 
     margin = received - lnl_costs
     org = client_of(event)
@@ -792,26 +811,8 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     # record; the ledger's is what actually arrived. Each is checked against
     # the other, and neither is changed here: marking a bill paid is a
     # button, pressed by a person.
-    bill = latest_bill(event)
     paid_on = getattr(bill, 'date_paid', None)
-    if billed is None:
-        if received > 0:
-            state = 'unbilled_income'
-        else:
-            # The Treasurer decided it is not billed, which is different from
-            # not having got round to it.
-            # A training or a placeholder is never billed at all, so it isn't
-            # revenue that went missing either.
-            if not event.kind.billable:
-                state = 'not_billable'
-            else:
-                state = 'no_bill_needed' if no_bill_needed_for(event) is not None else 'not_billed'
-    elif received <= 0:
-        state = 'awaiting'
-    elif received < billed:
-        state = 'part'
-    else:
-        state = 'paid'
+    state = _payment_state(event, billed, received)
     if state == 'paid' and bill is not None and paid_on is None:
         flags.append('not_marked_paid')
     in_books = books_start is None or local_day(event.datetime_start) >= books_start
@@ -831,7 +832,7 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
         'lnl_costs': lnl_costs,
         'reserved': reserved,
         'margin': margin,
-        'margin_percent': _percent(margin, received) if received > 0 else None,
+        'margin_percent': percent(margin, received) if received > 0 else None,
         'rentals_billed': rentals_billed,
         'rental_fee': rental_fee,
         'rentals_recovered': rentals_recovered,
@@ -1130,8 +1131,8 @@ def revenue_by_source(fiscal_year=None, is_projection=None):
         else:
             row['color'] = series_color(index)
             index += 1
-        row['percent'] = _percent(max(row['amount'], ZERO), grand)
-        row['bar'] = _percent(max(row['amount'], ZERO), biggest)
+        row['percent'] = percent(max(row['amount'], ZERO), grand)
+        row['bar'] = percent(max(row['amount'], ZERO), biggest)
     return rows
 
 
@@ -1155,7 +1156,7 @@ def event_billing_kept(fiscal_year=None, is_projection=None):
     passthrough = -money(sums['all']) + money(sums['sga'])
     kept = gross - passthrough
     return {'gross': gross, 'passthrough': passthrough, 'kept': kept,
-            'kept_percent': _percent(kept, gross) if gross > 0 else None}
+            'kept_percent': percent(kept, gross) if gross > 0 else None}
 
 
 def client_retention(fiscal_year=None, is_projection=None, rows=None, limit=5):
@@ -1315,7 +1316,7 @@ def project_composition(fiscal_year=None, is_projection=None, limit=6):
         segments.sort(key=lambda s: -s['amount'])
         for index, segment in enumerate(segments):
             segment['color'] = series_color(index)
-            segment['percent'] = _percent(segment['amount'], total)
+            segment['percent'] = percent(segment['amount'], total)
 
         projects.append({'node': root, 'label': root.name, 'total': total,
                          'segments': segments})

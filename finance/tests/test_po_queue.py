@@ -35,7 +35,7 @@ def invoices(*listed):
 class POQueueTestCase(FinanceViewTestCase):
 
     def setUp(self):
-        super(POQueueTestCase, self).setUp()
+        super().setUp()
         clear_caches()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.request = FundingRequest.objects.create(name='Lens kit', reference='F.27.82', fiscal_year=2027)
@@ -251,7 +251,7 @@ class DrawTests(POQueueTestCase):
 class GuardTests(POQueueTestCase):
 
     def setUp(self):
-        super(GuardTests, self).setUp()
+        super().setUp()
         self.bill = self.journal_line('Supplier Invoice: 2-SINV', '-50.00')
         self.fields = {'fund_source': fund('legacy').pk, 'lnl_spend_category': category('consumables').pk}
 

@@ -1,0 +1,180 @@
+{% load finance_extras %}
+{% load lnldb_tags %}
+{% load markdown_deux_tags %}
+{% load permissionif %}
+{% comment %}
+    The event page's Billing tab: the price, the documents made and the bills sent. Drawn by uglydetail.html
+    (events.views.flow.viewevent). Needs `event` and `request`, `priced_by_gear`, and what _billing_tab and
+    _books gather.
+{% endcomment %}
+<div id="billing" class="tab-pane">
+    {% comment %}
+        Where the bill stands and what comes next, from the finance
+        app's Billing stages. Empty until the event is reviewed. Asked
+        of the site-wide permission, not the event's: the client's own
+        billing contacts hold it for their events, and this is the
+        Treasurer's.
+    {% endcomment %}
+    {% permission request.user has 'events.bill_event' %}
+        {% billing_next_step event %}
+    {% endpermission %}
+    <div class="lnl-section-head">
+        <h2 class="lnl-section-title">Price breakdown</h2>
+        {% if not event.closed %}
+            {% permission request.user has 'events.adjust_event_charges' of event %}
+                <div class="d-flex flex-wrap gap-1">
+                    {% if event.uses_new_discounts %}
+                        <a class="btn btn-outline-primary" href="{% url "events:rentals" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit sub-rentals</a>
+                    {% endif %}
+                    <a class="btn btn-outline-primary" href="{% url "events:oneoffs" event.id %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add one-off charges</a>
+                </div>
+            {% endpermission %}
+        {% endif %}
+    </div>
+    {% if event.worktag %}
+        <p class="text-body-secondary">Charge from {{ event.worktag }}</p>
+    {% endif %}
+    {% if event.late %}
+        <div class="alert alert-warning" role="alert">
+            <span class="bi bi-exclamation-circle" aria-hidden="true"></span>
+            <b>Late booked event:</b>
+            This event was booked {% if event.submitted_on < event.datetime_start %}{{ event.submitted_on|timesince:event.datetime_start }} before its start{% else %}after it started{% endif %}.
+        </div>
+    {% endif %}
+    {% if not event.approved %}
+        <p class="text-danger-emphasis">This is not a quote. It is what the {% if priced_by_gear %}gear{% else %}services{% endif %} entered so far would come to, and Lens and Lights hasn't agreed to it. A quote is made by an officer, and is listed here once it is.</p>
+    {% endif %}
+
+    {% for problem in price_problems %}<div class="alert alert-danger" role="alert">{{ problem }}</div>{% endfor %}
+    {% if sga_warning %}<div class="alert alert-warning" role="status">{{ sga_warning }}</div>{% endif %}
+    {% include "price_breakdown.html" with event=event only %}
+
+    {% if loose_lines %}<div class="alert alert-info" role="status">Added or changed since the prices were fixed {{ event.prices_frozen_on|when }}, so at today's price: {{ loose_lines|join:", " }}.</div>{% endif %}
+    <div class="d-flex flex-wrap gap-1">
+    {% if event.reviewed %}
+        <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download invoice</a>
+    {% elif sends_documents %}
+        <form method="post" class="d-flex flex-wrap gap-1">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary" formaction="{% url 'events:make-document' 'quote' event.id %}">Make a quote</button>
+            <button type="submit" class="btn btn-outline-secondary" formaction="{% url 'events:make-document' 'estimate' event.id %}">Make an estimate</button>
+            <a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="{% url 'events:preview-document' 'quote' event.id %}">Preview</a>
+        </form>
+    {% elif event.approved %}
+        <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download quote</a>
+    {% endif %}
+    {% if event.prices_frozen_on and not event.closed %}{% permission request.user has 'events.adjust_event_charges' of event %}
+        <a class="btn btn-outline-secondary" href="{% url 'events:reprice' event.id %}">Reprice</a>
+    {% endpermission %}{% endif %}
+    </div>
+    {% if documents %}
+        <div class="lnl-section-head" id="documents"><h2 class="lnl-section-title">Quotes and estimates</h2></div>
+    {% include 'partials/_documents.html' with about=event sends=sends_documents %}
+    {% endif %}
+
+    {% permission request.user has 'events.bill_event' of event %}
+        {% if event.quotes.exists %}
+            <div class="lnl-section-head"><h2 class="lnl-section-title">Older quotes</h2></div>
+            <table class="table">
+                {% for quote in event.quotes.all %}
+                    <tr>
+                        <td><a href="{% url "events:view-quote" quote.id %}">{{ quote.date_generated }}</a></td>
+                    </tr>
+                {% endfor %}
+            </table>
+        {% endif %}
+    {% endpermission %}
+
+    {% if event.billings.exists or event.multibillings.exists %}
+        <div class="lnl-section-head"><h2 class="lnl-section-title">Bills</h2></div>
+        <div class="lnl-table-wrap">
+        <table class="table lnl-stack-table">
+            <thead>
+            <tr>
+                <th>Date billed</th>
+                <th>Date paid</th>
+                <th>Amount</th>
+                {% permission request.user has 'events.bill_event' of event %}
+                    <th>Email sent</th>
+                    <th><span class="visually-hidden">Actions</span></th>
+                {% endpermission %}
+            </tr>
+            </thead>
+            {% for billing in event.billings.all %}
+                <tr>
+                    <td class="text-nowrap" data-label="Date billed">{{ billing.date_billed }}</td>
+                    <td class="text-nowrap" data-label="Date paid">{{ billing.date_paid|or_dash }}</td>
+                    <td data-label="Amount">{{ billing.amount|money }}</td>
+                    {% permission request.user has 'events.bill_event' of event %}
+                        <td data-label="Email sent">
+                            {% for email in billing.billingemail_set.all %}
+                                {% if email.sent_at %}
+                                    {{ email.sent_at }}<br>
+                                {% else %}
+                                    <span class="bi bi-exclamation-circle" title="There is no record of it being sent"></span> Never<br>
+                                {% endif %}
+                            {% endfor %}
+                            {% if billing.sent_on %}
+                                {{ billing.sent_on }}, not by email{% if billing.sent_note %}: {{ billing.sent_note }}{% endif %}<br>
+                            {% elif not billing.billingemail_set.all %}{{ None|or_dash }}
+                            {% endif %}
+                        </td>
+                        <td data-col="actions">
+                            {% comment %}
+                                The site-wide permission, which the bill
+                                pages check, as for Create bill above.
+                            {% endcomment %}
+                            {% permission request.user has 'events.bill_event' %}
+                            {% if not event.closed and not billing.date_paid %}
+                                <div class="text-nowrap">
+                                    <a class="btn btn-link" href="{% url "finance:bill-paid" event.id billing.id %}">Mark paid…</a>
+                                    <a class="btn btn-link" href="{% url "finance:bill-edit" event.id billing.id %}">Edit</a>
+                                    <a class="btn btn-link text-danger" href="{% url "finance:bill-delete" event.id billing.id %}">Delete</a>
+                                </div>
+                            {% endif %}
+                            {% endpermission %}
+                        </td>
+                    {% endpermission %}
+                </tr>
+            {% endfor %}
+            {% for multibilling in event.multibillings.all %}
+                <tr>
+                    <td class="text-nowrap" data-label="Date billed">{{ multibilling.date_billed }}</td>
+                    <td class="text-nowrap" data-label="Date paid">{{ multibilling.date_paid|or_dash }}</td>
+                    <td data-label="Amount">
+                        {% permission request.user has 'events.view_event_billing' %}
+                            <a href="{% url 'finance:multibill-pdf' multibilling.id %}">See invoice</a>
+                        {% else %}
+                            On a multi-bill
+                        {% endpermission %}
+                    </td>
+                    {% permission request.user has 'events.bill_event' of event %}
+                        <td data-label="Email sent">
+                            {% for email in multibilling.multibillingemail_set.all %}
+                                {% if email.sent_at %}
+                                    {{ email.sent_at }}<br>
+                                {% else %}
+                                    <span class="bi bi-exclamation-circle" title="There is no record of it being sent"></span> Never<br>
+                                {% endif %}
+                            {% endfor %}
+                            {% if multibilling.sent_on %}
+                                {{ multibilling.sent_on }}, not by email{% if multibilling.sent_note %}: {{ multibilling.sent_note }}{% endif %}<br>
+                            {% elif not multibilling.multibillingemail_set.all %}{{ None|or_dash }}
+                            {% endif %}
+                        </td>
+                        <td data-col="actions"><span class="lnl-tag">Multi-bill</span></td>
+                    {% endpermission %}
+                </tr>
+            {% endfor %}
+        </table>
+        </div>
+    {% endif %}
+
+    {% include 'partials/_event_costs.html' %}
+    {% if finance %}{% include 'partials/_event_tab_billing_finance.html' %}{% endif %}
+
+    {% permission request.user has 'events.event_view_sensitive' of event %}
+        <div class="lnl-section-head"><h2 class="lnl-section-title">Internal notes</h2></div>
+        {% if event.internal_notes %}<div class="text-break">{{ event.internal_notes|markdown }}</div>{% else %}<p><span class="lnl-na" title="None">&mdash;</span></p>{% endif %}
+    {% endpermission %}
+</div>

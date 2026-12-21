@@ -41,6 +41,7 @@ class Duty:
 
 
 def write_url(event=None, group=None):
+    """The page where someone writes their own report on an event, or on a whole group."""
     return reverse('my:report', args=[event.pk]) if event is not None else reverse('my:group-report', args=[group.pk])
 
 
@@ -114,7 +115,7 @@ def missing_on(event):
 
 def is_chief(user, about):
     """Whether someone is a crew chief on this event or group, so a report on it is theirs to write."""
-    return about.positions.filter(person=user, tier='chief').exists()
+    return about.positions.filter(person=user, tier=Position.CHIEF).exists()
 
 
 def shame():

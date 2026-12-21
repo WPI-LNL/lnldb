@@ -33,34 +33,36 @@ from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent, CalendarNote, Category, CCReport, CrewNote, CrewSignup, Discount, Event,
                            Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
                            EventSubtype, Extra, ExtraInstance, Fee, Hours, Location, LocationRole, OfficeHour,
-                           Organization, OrganizationTransfer, OrgBillingVerificationEvent, Position, Pricelist,
+                           Organization, OrganizationTransfer, OrgBillingVerificationEvent, Position,
                            Program, PullItem, Rental, Service, ServiceAnswer, ServiceInstance, StatusChange,
                            SurveyAnswer, SurveyResponse, Term, rows_of)
 from events.states import State
 from events.visibility import Visibility
 from helpers.form_text import markdown_at_msgs
+from helpers.util import curry_class
+
 
 def get_qs_from_event(event):
-    """The services booked on an event, 2012 or 2019, as one ``Service`` queryset. Pickers for crew chiefs, hours
-    and attachments offer these."""
+    """The services booked on an event, 2012 or 2019, as one ``Service`` queryset, which typing in hours picks from."""
     if isinstance(event, Event):
-        if event.lighting:
-            lighting_id = event.lighting.id
-        else:
-            lighting_id = None
-        if event.sound:
-            sound_id = event.sound.id
-        else:
-            sound_id = None
-        if event.projection:
-            proj_id = event.projection.id
-        else:
-            proj_id = None
-
-        return Service.objects.filter(Q(id__in=[lighting_id]) | Q(id__in=[sound_id]) | Q(id__in=[proj_id]) | Q(
-            id__in=[i.id for i in event.otherservices.all()]))
+        booked = [event.lighting, event.sound, event.projection, *event.otherservices.all()]
+        return Service.objects.filter(pk__in=[service.pk for service in booked if service])
     elif isinstance(event, Event2019):
         return Service.objects.filter(pk__in=event.serviceinstance_set.values_list('service', flat=True))
+
+
+def services_offered(event):
+    """The services that can be booked on a 2019 event: its price list's, or every one of today's without one."""
+    return event.pricelist.services.all() if event.pricelist else Service.objects.filter(enabled_event2019=True)
+
+
+def check_worktag(worktag):
+    """A worktag is digits, a hyphen and two capital letters (``1234-CC``), or blank where the form lets it be. Returns
+    it, or refuses anything else."""
+    if worktag and re.fullmatch('[0-9]+-[A-Z][A-Z]', worktag) is None:
+        raise ValidationError('What you entered is not a valid worktag. Here are some examples of what a worktag '
+                              'looks like: 1234-CC, 123-AG')
+    return worktag
 
 
 class CustomAutoCompleteSelectMultipleField(AutoCompleteSelectMultipleField):
@@ -91,7 +93,7 @@ class CrewAssign(forms.ModelForm):
                 Submit('save', 'Save changes'),
             )
         )
-        super(CrewAssign, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     class Meta:
         model = Event
@@ -149,23 +151,16 @@ class IOrgForm(FieldAccessForm):
             FormActions(Submit('save', 'Save changes' if getattr(kwargs.get('instance'), 'pk', None) else 'Add client'),
                         css_class='lnl-form-actions lnl-form-actions-sticky'),
         )
-        super(IOrgForm, self).__init__(request_user, *args, **kwargs)
+        super().__init__(request_user, *args, **kwargs)
 
     def clean_worktag(self):
-        """A worktag is digits, a hyphen and two capital letters (``1234-CC``), or blank."""
-        pattern = re.compile('[0-9]+-[A-Z][A-Z]')
-        if pattern.fullmatch(self.cleaned_data['worktag']) is None and self.cleaned_data['worktag'] not in [None, '']:
-            raise ValidationError('What you entered is not a valid worktag. Here are some examples of what a worktag '
-                                  'looks like: 1234-CC, 123-AG')
-        return self.cleaned_data['worktag']
+        return check_worktag(self.cleaned_data['worktag'])
 
     class Meta:
         model = Organization
         fields = ('name', 'category', 'exec_email', 'address', 'phone', 'associated_orgs',
                   'workday_fund', 'worktag', 'user_in_charge', 'associated_users', 'notes', 'delinquent')
 
-    # associated_orgs = make_ajax_field(Organization,'associated_orgs','Orgs',plugin_options = {'minLength':2})
-    # associated_users = make_ajax_field(Organization,'associated_users','Users',plugin_options = {'minLength':3})
     user_in_charge = AutoCompleteSelectField('Users')
     associated_orgs = AutoCompleteSelectMultipleField('Orgs', required=False)
     associated_users = AutoCompleteSelectMultipleField('Users', required=False)
@@ -173,9 +168,6 @@ class IOrgForm(FieldAccessForm):
     notes = forms.CharField(widget=EasyMDEEditor(), label="Internal notes", required=False)
 
     class FieldAccess:
-        def __init__(self):
-            pass
-
         internal_notes_view = FieldAccessLevel(
             lambda user, instance: not user.has_perm("events.view_org_notes", instance),
             exclude=('notes', 'delinquent')
@@ -230,10 +222,10 @@ class IOrgVerificationForm(forms.ModelForm):
                 Submit('save', 'Verify'),
             )
         )
-        super(IOrgVerificationForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     def save(self, commit=True):
-        obj = super(IOrgVerificationForm, self).save(commit=False)
+        obj = super().save(commit=False)
         obj.org = self.org
         if commit:
             obj.save()
@@ -251,18 +243,11 @@ class Times:
     fills its whole days until real times are entered and the box is unticked."""
 
     def __init__(self, *args, **kwargs):
-        position = 1 if args and not hasattr(args[0], 'keys') else 0  # a FieldAccessForm takes the person first
-        data = kwargs.get('data') if 'data' in kwargs else args[position] if len(args) > position else None
-        if data and data.get('time_unknown'):
-            data = data.copy()
-            for name, time in (('datetime_start', '00:00'), ('datetime_end', '23:59')):
-                data[name + '_1'] = time
-            data['datetime_end_0'] = data.get('datetime_end_0') or data.get('datetime_start_0')
-            if 'data' in kwargs:
-                kwargs['data'] = data
-            else:
-                args = (*args[:position], data, *args[position + 1:])
         super().__init__(*args, **kwargs)
+        if self.data.get('time_unknown'):
+            self.data = self.data.copy()
+            self.data['datetime_start_1'], self.data['datetime_end_1'] = '00:00', '23:59'
+            self.data['datetime_end_0'] = self.data.get('datetime_end_0') or self.data.get('datetime_start_0')
 
 
 class EventApprovalForm(Times, forms.ModelForm):
@@ -270,7 +255,7 @@ class EventApprovalForm(Times, forms.ModelForm):
     service levels on a 2012 event. A 2019 event's services are a formset beside this form."""
 
     def __init__(self, *args, **kwargs):
-        super(EventApprovalForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         if self.instance.group_id:  # its group decides who pays, and bills them together
             del self.fields['billing_org'], self.fields['billed_in_bulk']
         tabs = (
@@ -596,7 +581,7 @@ class EventDenialForm(forms.ModelForm):
                 Submit('save', 'Decline event'),
             ),
         )
-        super(EventDenialForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     class Meta:
         model = BaseEvent
@@ -624,8 +609,9 @@ class KindAndVisibility:
                 self.initial['kind'] = EventKind.for_purpose(EventKind.Purpose.DEFAULT)
 
     def clean_kind(self):
-        return self.cleaned_data.get('kind') or self.instance.kind_id and self.instance.kind \
-            or EventKind.for_purpose(EventKind.Purpose.DEFAULT)
+        if self.cleaned_data.get('kind'):
+            return self.cleaned_data['kind']
+        return self.instance.kind if self.instance.kind_id else EventKind.for_purpose(EventKind.Purpose.DEFAULT)
 
     def clean_visibility(self):
         return self.cleaned_data.get('visibility') or self.instance.visibility
@@ -665,7 +651,7 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
     (``FieldAccess``)."""
 
     def __init__(self, request_user, *args, **kwargs):
-        super(InternalEventForm, self).__init__(request_user, *args, **kwargs)
+        super().__init__(request_user, *args, **kwargs)
         tabs = (
             Section(
                 'Name and location',
@@ -733,9 +719,6 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
         self.helper.layout = Layout(*tabs)
 
     class FieldAccess(KindAccess):
-        def __init__(self):
-            pass
-
         internal_notes_write = FieldAccessLevel(
             lambda user, instance: user.has_perm("events.event_view_sensitive", instance),
             enable=('internal_notes',)
@@ -782,7 +765,6 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
             lambda user, instance: user.has_perm('events.edit_event_lnl_contact', instance),
             enable=('lnl_contact',)
         )
-        
 
     class Meta:
         model = Event
@@ -847,7 +829,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
     )
 
     def __init__(self, request_user, *args, **kwargs):
-        super(InternalEventForm2019, self).__init__(request_user, *args, **kwargs)
+        super().__init__(request_user, *args, **kwargs)
         if self.instance.pk:
             self.fields.pop('starts_as', None)  # its status changes on the event's page from here on
         else:
@@ -858,7 +840,6 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
             # The group decides these for all its events.
             for name in ('billing_org', 'billed_in_bulk', 'lnl_own', 'program'):
                 self.fields.pop(name, None)
-
 
     def clean(self):
         cleaned = super().clean()
@@ -884,9 +865,6 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
             self.instance.state = self.cleaned_data['starts_as']
 
     class FieldAccess(KindAccess):
-        def __init__(self):
-            pass
-
         internal_notes_write = FieldAccessLevel(
             lambda user, instance: user.has_perm("events.event_view_sensitive", instance),
             enable=('internal_notes',)
@@ -936,7 +914,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
             lambda user, instance: user.has_perm('events.edit_event_lnl_contact', instance),
             enable=('lnl_contact',)
         )
-        
+
         group_edit = FieldAccessLevel(lambda user, instance: user.has_perm('events.edit_event_groups'),
                                       enable=('group', 'program'))
         group_hide = FieldAccessLevel(lambda user, instance: not user.has_perm('events.edit_event_groups'),
@@ -1067,7 +1045,7 @@ class EventReviewForm(forms.ModelForm):
                     % event.id),
             ),
         )
-        super(EventReviewForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         # One nobody is billed for, such as a training or LNL's own film, may have no client.
         self.fields['org'].required = event.kind.billable and not event.lnl_own
         if event.group_id:
@@ -1173,18 +1151,13 @@ class ExternalOrgUpdateForm(forms.ModelForm):
                 Submit('save', 'Save changes'),
             )
         )
-        super(ExternalOrgUpdateForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     associated_users = AutoCompleteSelectMultipleField('Users', required=True)
     worktag = forms.CharField(required=False, help_text='Ends in two letters, such as -AG, -CC, -GF, -GR or -DE')
 
     def clean_worktag(self):
-        """Same rule as ``IOrgForm.clean_worktag``."""
-        pattern = re.compile('[0-9]+-[A-Z][A-Z]')
-        if pattern.fullmatch(self.cleaned_data['worktag']) is None and self.cleaned_data['worktag'] not in [None, '']:
-            raise ValidationError('What you entered is not a valid worktag. Here are some examples of what a worktag '
-                                  'looks like: 1234-CC, 123-AG')
-        return self.cleaned_data['worktag']
+        return check_worktag(self.cleaned_data['worktag'])
 
     class Meta:
         model = Organization
@@ -1211,12 +1184,12 @@ class OrgXFerForm(forms.ModelForm):
                 Submit('save', 'Submit transfer'),
             )
         )
-        super(OrgXFerForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         self.fields['new_user_in_charge'].queryset = org.associated_users.exclude(id=org.user_in_charge_id)
 
     def save(self, commit=True):
-        obj = super(OrgXFerForm, self).save(commit=False)
+        obj = super().save(commit=False)
         obj.initiator = self.user
         obj.old_user_in_charge = self.org.user_in_charge
         obj.org = self.org
@@ -1247,7 +1220,7 @@ class SelfServiceOrgRequestForm(forms.Form):
                 Submit('save', 'Submit request'),
             )
         )
-        super(SelfServiceOrgRequestForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     client_name = forms.CharField(max_length=128, label="Client name", help_text='Such as Lens & Lights.')
     email = forms.EmailField(help_text='Your exec board alias, such as lnl@wpi.edu.')
@@ -1268,17 +1241,13 @@ class WorkdayForm(forms.ModelForm):
                 Submit('submit', 'Pay'),
             )
         )
-        super(WorkdayForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.fields['workday_fund'].label = 'Funding source'
         self.fields['workday_fund'].required = True
         self.fields['workday_form_comments'].label = 'Comments'
 
     def clean_worktag(self):
-        pattern = re.compile('[0-9]+-[A-Z][A-Z]')
-        if pattern.fullmatch(self.cleaned_data['worktag']) is None:
-            raise ValidationError('What you entered is not a valid worktag. Here are some examples of what a worktag '
-                                  'looks like: 1234-CC, 123-AG')
-        return self.cleaned_data['worktag']
+        return check_worktag(self.cleaned_data['worktag'])
 
     class Meta:
         model = Event2019
@@ -1304,7 +1273,7 @@ class MKHoursForm(forms.ModelForm):
                 Submit('save', 'Save changes'),
             )
         )
-        super(MKHoursForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.fields['service'].queryset = get_qs_from_event(event)
         if isinstance(event, Event2019):
             # The same ones check-out offers, and the one the row has already, so old hours can always be saved again.
@@ -1312,7 +1281,7 @@ class MKHoursForm(forms.ModelForm):
                 Q(pk__in=categories_on(event).order_by().values('pk')) | Q(pk=self.instance.category_id))
 
     def clean(self):
-        super(MKHoursForm, self).clean()
+        super().clean()
         category = self.cleaned_data.get('category')
         service = self.cleaned_data.get('service')
         user = self.cleaned_data.get('user')
@@ -1329,7 +1298,7 @@ class MKHoursForm(forms.ModelForm):
             raise ValidationError("User already has hours for this category/service. Edit those instead")
 
     def save(self, commit=True):
-        obj = super(MKHoursForm, self).save(commit=False)
+        obj = super().save(commit=False)
         if obj.category is None and obj.service is not None:
             obj.category = obj.service.category
         obj.event = self.event
@@ -1382,7 +1351,7 @@ class EditHoursForm(forms.ModelForm):
                 Submit('save', 'Save changes'),
             )
         )
-        super(EditHoursForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     class Meta:
         model = Hours
@@ -1601,7 +1570,7 @@ class ServicesForm(forms.Form):
         self.lines = list(event.serviceinstance_set.select_related('service__category').prefetch_related(
             'answers', 'service__prompts'))
         pricelist = event.pricelist
-        services = pricelist.services.all() if pricelist else Service.objects.filter(enabled_event2019=True)
+        services = services_offered(event)
         booked_extras = {}
         for booked in event.extrainstance_set.select_related('extra'):
             booked_extras.setdefault(booked.extra_id, booked)
@@ -1628,7 +1597,6 @@ class ServicesForm(forms.Form):
         for extra in self.extras:
             extras_in.setdefault(extra.category_id, []).append(self._extra(extra, prices))
         offered_in = {service.category_id for service in listed.values()}
-        from helpers.util import curry_class
         self.groups, self.new_services = [], []
         for category in Category.objects.filter(pk__in=offered_in | set(lines_in) | set(extras_in)):
             extras = extras_in.get(category.pk, [])
@@ -1717,45 +1685,25 @@ class ServicesForm(forms.Form):
         """Make the changes, and say whether anything changed and which services now have questions to answer: new ones,
         and those changed to another service."""
         changed, to_answer = False, []
+
+        def asks(line):
+            if line.service.prompts.filter(active=True).exists():
+                to_answer.append(line)
+
         for line in self.lines:
-            prefix = 'line_%d_' % line.pk
-            if self.charges and self.cleaned_data.get(prefix + 'remove'):
+            if self.charges and self.cleaned_data.get('line_%d_remove' % line.pk):
                 line.delete()
                 changed = True
                 continue
-            edited = False
-            if self.text and prefix + 'detail' in self.changed_data:
-                line.detail = self.cleaned_data[prefix + 'detail']
-                edited = True
-            order = self.cleaned_data.get(prefix + 'order')
-            if self.charges and order is not None and order != line.order:
-                line.order = order
-                edited = True
-            new_service = self.cleaned_data.get(prefix + 'service')
-            if self.charges and new_service is not None and new_service.pk != line.service_id:
-                # The old service's questions don't fit the new one, so what was said moves into the notes
-                kept = ['%s %s' % (answer.prompt, answer.text) for answer in line.answers.select_related('prompt')]
-                line.detail = '\n\n'.join(part for part in [line.detail, '\n'.join(kept)] if part)
-                line.answers.all().delete()
-                line.service = new_service
-                line.save()
+            edited = self._read_line(line)
+            if self._change_service(line):
                 changed = True
-                if new_service.prompts.filter(active=True).exists():
-                    to_answer.append(line)
+                asks(line)
                 continue
             if edited:
                 line.save()
+            if self._save_answers(line) or edited:
                 changed = True
-            if self.text:
-                for name in self.changed_data:
-                    if name.startswith(prefix + 'answer_'):
-                        prompt_id = int(name.rsplit('_', 1)[1])
-                        if self.cleaned_data[name]:
-                            ServiceAnswer.objects.update_or_create(line=line, prompt_id=prompt_id,
-                                                                   defaults={'text': self.cleaned_data[name]})
-                        else:
-                            ServiceAnswer.objects.filter(line=line, prompt_id=prompt_id).delete()
-                        changed = True
         if self.charges:
             for name in self.changed_data:
                 if name.startswith('extra_'):
@@ -1768,9 +1716,47 @@ class ServicesForm(forms.Form):
                     line.event, line.order = self.event, last
                     line.save()
                     changed = True
-                    if line.service.prompts.filter(active=True).exists():
-                        to_answer.append(line)
+                    asks(line)
         return changed, to_answer
+
+    def _read_line(self, line):
+        """Put a booked service's notes and place on it, not saved yet, and say whether either changed."""
+        prefix, edited = 'line_%d_' % line.pk, False
+        if self.text and prefix + 'detail' in self.changed_data:
+            line.detail = self.cleaned_data[prefix + 'detail']
+            edited = True
+        order = self.cleaned_data.get(prefix + 'order')
+        if self.charges and order is not None and order != line.order:
+            line.order = order
+            edited = True
+        return edited
+
+    def _change_service(self, line):
+        """Swap a booked service for another in its category, if one was chosen, and save it. The old service's questions
+        don't fit the new one, so what was said moves into the notes."""
+        new_service = self.cleaned_data.get('line_%d_service' % line.pk)
+        if not self.charges or new_service is None or new_service.pk == line.service_id:
+            return False
+        kept = ['%s %s' % (answer.prompt, answer.text) for answer in line.answers.select_related('prompt')]
+        line.detail = '\n\n'.join(part for part in [line.detail, '\n'.join(kept)] if part)
+        line.answers.all().delete()
+        line.service = new_service
+        line.save()
+        return True
+
+    def _save_answers(self, line):
+        """Save the answers that changed to a booked service's questions, and say whether any did. An emptied one goes."""
+        if not self.text:
+            return False
+        changed = [name for name in self.changed_data if name.startswith('line_%d_answer_' % line.pk)]
+        for name in changed:
+            prompt_id = int(name.rsplit('_', 1)[1])
+            if self.cleaned_data[name]:
+                ServiceAnswer.objects.update_or_create(line=line, prompt_id=prompt_id,
+                                                       defaults={'text': self.cleaned_data[name]})
+            else:
+                ServiceAnswer.objects.filter(line=line, prompt_id=prompt_id).delete()
+        return bool(changed)
 
     def _save_extra(self, extra_id, value):
         """Book, change or take away one extra. A new one goes where the page lists it."""
@@ -1918,10 +1904,10 @@ class AttachmentForm(forms.ModelForm):
 
     def __init__(self, event, *args, **kwargs):
         self.event = event
-        super(AttachmentForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     def save(self, commit=True):
-        obj = super(AttachmentForm, self).save(commit=False)
+        obj = super().save(commit=False)
         obj.event = self.event
         if commit:
             obj.save()
@@ -1983,24 +1969,7 @@ class RentalForm(forms.ModelForm):
 
 
 class ExtraForm(forms.ModelForm):
-    """One extra row in the extras formset. A 2019 event with a price list offers only that list's extras."""
-
-    def __init__(self, event, *args, **kwargs):
-        self.event = event
-        super(ExtraForm, self).__init__(*args, **kwargs)
-
-        if isinstance(self.event, Event2019):
-            pricelist = None
-            if not self.event:
-                try:
-                    pricelist = Pricelist.objects.get(is_default_pricelist=True)
-                except (Pricelist.DoesNotExist, Pricelist.MultipleObjectsReturned):
-                    pricelist = Pricelist.objects.last()
-            elif self.event and self.event.pricelist:
-                pricelist = self.event.pricelist
-
-            if pricelist:
-                self.fields['extra'].queryset = pricelist.extras.all()
+    """One extra row in a 2012 event's extras formset. A 2019 event's extras are on its services page."""
 
     class Meta:
         model = ExtraInstance
@@ -2020,8 +1989,8 @@ class NewServiceForm(forms.ModelForm):
     def __init__(self, event, *args, category, **kwargs):
         self.event = event
         super().__init__(*args, **kwargs)
-        offered = event.pricelist.services.all() if event.pricelist else Service.objects.filter(enabled_event2019=True)
-        self.fields['service'].queryset = Service.objects.filter(pk__in=offered.filter(category=category).values('pk'))
+        self.fields['service'].queryset = Service.objects.filter(
+            pk__in=services_offered(event).filter(category=category).values('pk'))
 
     def save(self, commit=True):
         line = super().save(commit=False)
@@ -2102,7 +2071,7 @@ class OfficeHoursForm(forms.ModelForm):
                 Submit('save', 'Save changes'),
             )
         )
-        super(OfficeHoursForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.fields['location'].queryset = Location.objects.filter(setup_only=True)
 
     class Meta:
@@ -2115,7 +2084,7 @@ class CrewCheckinForm(forms.Form):
     """Pick the event to check in to, from the events on now. With one, it is already picked."""
 
     def __init__(self, *args, events, title, **kwargs):
-        super(CrewCheckinForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         options = [(str(event.pk), event.event_name) for event in events]
         self.fields['event'] = forms.ChoiceField(choices=options, label="Select event", widget=forms.RadioSelect,
                                                  initial=options[0][0] if len(options) == 1 else None)
@@ -2133,7 +2102,7 @@ class CrewCheckoutForm(forms.Form):
     checkout = forms.SplitDateTimeField(required=True, label="Left")
 
     def __init__(self, *args, **kwargs):
-        super(CrewCheckoutForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.form_class = "lnl-checkin-form"
         self.helper.form_method = "post"
@@ -2144,7 +2113,7 @@ class CrewCheckoutForm(forms.Form):
             FormActions(Submit('save', 'Next', css_class='w-100')))
 
     def clean(self):
-        cleaned_data = super(CrewCheckoutForm, self).clean()
+        cleaned_data = super().clean()
         came, left = cleaned_data.get('checkin'), cleaned_data.get('checkout')
         if left and left > timezone.now():
             raise ValidationError('Ha, nice try. Unless you\'ve figured out time travel, you cannot submit a '
@@ -2160,7 +2129,7 @@ class CheckoutHoursForm(forms.Form):
     hours out again afterwards."""
 
     def __init__(self, *args, categories, total_hrs, split=None, retime=False, **kwargs):
-        super(CheckoutHoursForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.total_hrs = total_hrs
         self.categories = {'hours_%d' % category.pk: category for category in categories}
         self.categories['hours_general'] = None
@@ -2193,7 +2162,7 @@ class CheckoutHoursForm(forms.Form):
                 if self.cleaned_data.get(name)}
 
     def clean(self):
-        cleaned_data = super(CheckoutHoursForm, self).clean()
+        cleaned_data = super().clean()
         if not self.errors and sum(self.split().values()) != self.total_hrs:
             raise ValidationError('These have to add up to %s.' % self.total_words)
         return cleaned_data
@@ -2233,4 +2202,4 @@ class BulkCheckinForm(forms.Form):
             Field('id'),
             FormActions(Submit('save', 'Check in', css_class="d-none")),
         )
-        super(BulkCheckinForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)

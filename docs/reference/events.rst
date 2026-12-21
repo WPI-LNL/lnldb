@@ -659,7 +659,7 @@ Pages
        and the choice is remembered in a cookie.
      - ``views/list.py``
    * - ``/db/events/view/<id>/``
-     - The event page (template ``uglydetail.html``)
+     - The event page (template ``uglydetail.html``, with a partial for each tab, ``partials/_event_tab_*.html``)
      - ``flow.viewevent``
    * - ``/db/events/status/<id>/<to>/`` and ``approve``, ``deny``, ``review``, ``cancel``, ``reopen``
      - One status change each

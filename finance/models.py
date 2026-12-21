@@ -308,7 +308,7 @@ class FinanceSettings(models.Model):
         # ...so objects.create() on an already-configured site is an edit of
         # that row, not an insert that collides with it.
         kwargs.pop('force_insert', None)
-        return super(FinanceSettings, self).save(*args, **kwargs)
+        return super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
         """ Refuse: half the app reads these values on every request. """
@@ -369,7 +369,7 @@ def finance_settings():
     # The fallback is built only when it is needed. Built as the argument to
     # _cached, it was a model instance made and thrown away on every call,
     # and fiscal_year_for() calls this for every row of every page.
-    config = _cached('config', lambda: FinanceSettings.load(), None)
+    config = _cached('config', FinanceSettings.load, None)
     return config if config is not None else FinanceSettings(pk=1)
 
 
@@ -694,10 +694,8 @@ def client_type_for(event):
     Deliberately a free function rather than a method. The same question is
     asked from two directions (of a slice, through
     :attr:`ParsedTransaction.client_type`, and of a bare event, by the
-    dashboard calculators) and it used to be answered by two separate
-    implementations of the same four rules. Two copies of a classification rule
-    is two answers the day one of them is updated, and the symptom would be a
-    dashboard that disagrees with the ledger about who paid for something.
+    dashboard calculators), and the dashboard and the ledger must never
+    disagree about who paid for something.
     """
     if event is None:
         return ClientType.UNKNOWN
@@ -767,9 +765,9 @@ def _services_of(event):
 # ---------------------------------------------------------------------------
 # Editable vocabularies
 #
-# These replace what used to be TextChoices classes. They share a shape
-# (a human name, a stable slug, a display order and an active flag) so the
-# admin, the forms and the URL filters can treat them identically.
+# They share a shape (a human name, a stable slug, a display order and an
+# active flag) so the admin, the forms and the URL filters can treat them
+# identically.
 #
 # The slug is what appears in querystrings (``?category=consumables``) and what
 # code refers to when it needs a specific row. Renaming a category is therefore
@@ -815,7 +813,7 @@ class Vocabulary(models.Model):
         """ Derive the slug from the name the first time, then leave it alone. """
         if not self.slug:
             self.slug = slugify(self.name)[:48]
-        return super(Vocabulary, self).save(*args, **kwargs)
+        return super().save(*args, **kwargs)
 
 
 class SpendCategory(Vocabulary):
@@ -1135,11 +1133,6 @@ class PartitionCode(models.Model):
             ' (crossing needs a reason)' if self.crossing_requires_reason else '')
 
 
-def reset_partition_cache():
-    """ Kept as its own name because tests that create codes call it directly. """
-    reset_finance_cache('codes')
-
-
 def partition_codes():
     """
     The partition codes as plain dicts, cached.
@@ -1271,12 +1264,10 @@ class SuggestionRule(models.Model):
         (MEMO, 'Memo text'),
     )
 
-    # How the pattern is compared. This used to be implied by the column
-    # (ledger accounts matched their start, everything else matched
-    # anywhere) which left "the finest code Workday gives us" and "a word
-    # that happens to appear in some prose" indistinguishable to whatever
-    # consumed the result. Saying it out loud is what lets a match be trusted
-    # enough to fill a box in rather than merely offer a chip to click.
+    # How the pattern is compared. Said on each rule, because it is what tells
+    # "the finest code Workday gives us" from "a word that happens to appear in
+    # some prose", and so whether a match can be trusted enough to fill a box
+    # in rather than merely offer a chip to click.
     EXACT = 'exact'
     STARTS = 'starts'
     CONTAINS = 'contains'
@@ -1856,7 +1847,7 @@ class FundingRequest(models.Model):
         The type and the side, once money depends on them, are fixed rules:
         every entry took them when it was saved.
         """
-        super(FundingRequest, self).clean()
+        super().clean()
         if self.pk is not None:
             saved = (FundingRequest.objects.filter(pk=self.pk)
                      .values('kind', 'is_projection').first())
@@ -2358,7 +2349,7 @@ class FRLineItem(models.Model):
         its side from the line when it was saved, and moving them all would
         reach into settled entries, closed years included.
         """
-        super(FRLineItem, self).clean()
+        super().clean()
         if self.pk is None:
             return
         saved = FRLineItem.objects.filter(pk=self.pk).values_list('is_projection', flat=True).first()
@@ -2486,7 +2477,7 @@ class FRLineItem(models.Model):
                                  self.balance_label)
 
 
-class LineTotals(object):
+class LineTotals:
     """
     The figures of a set of lines (a budget's, one side of it, one category
     of it) under the same names :class:`FundingRequest` gives its own, so a
@@ -2545,7 +2536,7 @@ class WorkdayTransactionQuerySet(models.QuerySet):
         Deliberate escape hatch for backing out a bad import. Cascades to the
         allocation slices, so it does undo the whole thing.
         """
-        return super(WorkdayTransactionQuerySet, self).delete()
+        return super().delete()
 
     def with_allocation(self):
         """
@@ -2579,7 +2570,7 @@ class WorkdayTransactionQuerySet(models.QuerySet):
 WorkdayTransactionManager = models.Manager.from_queryset(WorkdayTransactionQuerySet)
 
 
-class AccountLine(object):
+class AccountLine:
     """
     Which account a line from Workday belongs to, read off its worktags.
 
@@ -2772,7 +2763,7 @@ class WorkdayTransaction(AccountLine, models.Model):
                 "re-import, or adjust its entries instead.")
         if not self.row_fingerprint:
             self.assign_identity()
-        return super(WorkdayTransaction, self).save(*args, **kwargs)
+        return super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
         """ Refuse. Delete the slices instead, or use the queryset escape hatch. """
@@ -3073,11 +3064,6 @@ class PurchaseOrderLine(AccountLine, models.Model):
     def extras(self):
         """ Freight, tax and other charges together: what the line costs beyond its goods. """
         return money(self.freight) + money(self.tax) + money(self.other)
-
-    @property
-    def invoice_numbers(self):
-        """ The supplier invoice numbers Workday lists on the line, e.g. ``26000004-SINV``. """
-        return [invoice.get('number') for invoice in self.invoices or [] if invoice.get('number')]
 
     # -- what a Workday journal line shows the suggestion engine ------------
     employee = ''
@@ -3499,15 +3485,11 @@ class ParsedTransaction(models.Model):
         """
         How this line reads in a dropdown that offers other people's rows.
 
-        ``__str__`` is "Expense -129.00", which is what the Refund-of picker
-        used to show: thirty options, all of them the word Expense and a
-        number, with nothing to say which purchase each one was. Picking the
-        right one meant opening the ledger in another tab.
-
-        So the label carries what actually identifies a purchase to the person
-        choosing, when it was, who was paid, what it was for, and how much of
-        it is still refundable, since a partly-credited line is the single
-        easiest one to pick by mistake.
+        ``__str__`` is "Expense -129.00", which doesn't say which purchase it
+        was. The label carries what identifies one to the person choosing: when
+        it was, who was paid, what it was for, and how much of it is still
+        refundable, since a partly-credited line is the easiest one to pick by
+        mistake.
         """
         parts = []
         if self.effective_date:
@@ -3769,12 +3751,12 @@ class ParsedTransaction(models.Model):
         marked at once. The amount is the exception: with no amount there is
         no direction, and every rule below depends on knowing the direction.
 
-        Each rule has a heading comment below. The three original ones keep
-        the numbers ``test_models`` uses for them (Rule 1, a split balances
-        before it settles; Rule 2, revenue and expense routing are mutually
-        exclusive; Rule 3, a refund reverses a real expense) and the ones
-        added since (funding requests, the partition) are headed
-        by name.
+        Each rule is a method below, which adds what it finds to ``errors``.
+        They run in this order: the funding rules fill in a blank fund, and
+        the partition is settled before the rules that depend on it. Three
+        keep the numbers ``test_models`` uses for them (Rule 1, a split
+        balances before it settles; Rule 2, revenue and expense routing are
+        mutually exclusive; Rule 3, a refund reverses a real expense).
 
         Database constraints (see ``Meta``) back up the simplest of these
         (a non-zero amount, routing on the right side, a positive refund, an
@@ -3791,8 +3773,26 @@ class ParsedTransaction(models.Model):
 
         # A refund's routing is its purchase's, so the rules below check that.
         self._take_routing_from_purchase()
+        self._check_routing_side(errors)
+        self._check_refund(errors)
+        self._check_funding(errors)
+        self._check_sga_payment(errors)
 
-        # -- Rule 2: revenue and expense routing are mutually exclusive -----
+        # An SGA award was heard as either a Projection request or an Event
+        # Production one, and that decision is more specific than the account
+        # the money happened to leave from. So the award settles the side
+        # rather than arguing with it: buying Projection gear out of 226-AG on
+        # a Projection funding request is the normal way LNL does it.
+        self._apply_partition_default()
+        self._adopt_partition_from_funding_request()
+        self._check_partition_crossing(errors)
+        self._check_split_balances(errors)
+
+        if errors:
+            raise ValidationError(errors)
+
+    def _check_routing_side(self, errors):
+        """ Rule 2: revenue and expense routing are mutually exclusive. """
         if self.entry_type == self.REVENUE:
             for field in self.EXPENSE_FIELDS:
                 if getattr(self, field) is not None:
@@ -3817,7 +3817,11 @@ class ParsedTransaction(models.Model):
                 if getattr(self, field) is not None:
                     errors[field] = "Expense entries cannot carry revenue routing."
 
-        # -- Rule 3: refunds must point at a real expense ------------------
+    def _check_refund(self, errors):
+        """
+        Rule 3: a refund points at a real expense, and no more comes back
+        against a purchase than was spent on it.
+        """
         if self.refund_of_id is not None:
             original = self.refund_of
             if original.pk == self.pk:
@@ -3850,23 +3854,24 @@ class ParsedTransaction(models.Model):
                     "%s has been credited back against this purchase, so it can't come to less "
                     "than that. Reduce or remove the refund first." % dollars(credited))
 
-        # -- Funding request lines, and SGA's payments for them -------------
-        # A fund flagged requires_funding_request is money awarded for a named
-        # purpose, so spending from it has to burn down one of that request's
-        # lines; every other fund is forbidden from naming one, or an FR's
-        # balance would change without any award behind it.
-        #
-        # SGA's own payments into and out of that fund name the request rather
-        # than a line: what SGA reimbursed, or took back. Without the request a
-        # reimbursement is money in the fund that no request can be credited
-        # with, and what SGA still owes for each one cannot be worked out.
-        #
-        # All but two of these are checks the Treasurer can save past
-        # (finance.checks): SGA pays into the wrong account, lumps two requests
-        # into one deposit, or approves a line after the money was spent. The
-        # two fixed rules (a line and a request named together, and SGA's
-        # payment that hasn't reached Workday) would leave the entry saying
-        # two contradictory things.
+    def _check_funding(self, errors):
+        """
+        The fund, and the funding request line or request that goes with it.
+
+        A fund flagged requires_funding_request is money awarded for a named
+        purpose, so spending from it has to burn down one of that request's
+        lines; every other fund is forbidden from naming one, or an FR's
+        balance would change without any award behind it.
+
+        SGA's own payments into and out of that fund name the request rather
+        than a line: what SGA reimbursed, or took back. Without the request a
+        reimbursement is money in the fund that no request can be credited
+        with, and what SGA still owes for each one cannot be worked out.
+
+        All of these are checks the Treasurer can save past (finance.checks):
+        SGA pays into the wrong account, lumps two requests into one deposit,
+        or approves a line after the money was spent.
+        """
         fund = self.fund_source
         payment_for = self.funding_request
         if self.entry_type == self.REVENUE:
@@ -3914,6 +3919,14 @@ class ParsedTransaction(models.Model):
                     % (line.label, "pending SGA approval" if line.is_waiting else "denied by SGA")),
                     fingerprint=line.pk)
 
+    def _check_sga_payment(self, errors):
+        """
+        What an entry naming a request as SGA's own payment has to be. Two
+        are fixed rules, because breaking one would leave the entry saying two
+        contradictory things: a line and a request named together, and a
+        payment that hasn't reached Workday.
+        """
+        fund, payment_for = self.fund_source, self.funding_request
         if payment_for is not None and 'funding_request' not in errors:
             word = "budget" if payment_for.is_budget else "funding request"
             noun = "budget" if payment_for.is_budget else "request"
@@ -3933,15 +3946,8 @@ class ParsedTransaction(models.Model):
                     "%s: name it on the entry once its Workday line is imported."
                     % ("deposit or a return" if payment_for.is_budget else "reimbursement"))
 
-        # -- The partition -------------------------------------------------
-        # An SGA award was heard as either a Projection request or an Event
-        # Production one, and that decision is more specific than the account
-        # the money happened to leave from. So the award settles the side
-        # rather than arguing with it: buying Projection gear out of 226-AG on
-        # a Projection funding request is the normal way LNL does it.
-        self._apply_partition_default()
-        self._adopt_partition_from_funding_request()
-
+    def _check_partition_crossing(self, errors):
+        """ Money counted on the other side from an account where that has to be explained. """
         parent = self.parent_transaction
         if parent is not None and self.crosses_partition and parent.crossing_requires_reason:
             explanation = ' '.join((self.audit_explanation or '').split())
@@ -3962,7 +3968,9 @@ class ParsedTransaction(models.Model):
                         "Projection" if self.is_projection else "Event Production",
                         parent.partition_code_label))
 
-        # -- Rule 1: a split must balance exactly before anything settles ---
+    def _check_split_balances(self, errors):
+        """ Rule 1: a split must balance exactly before anything settles. """
+        parent = self.parent_transaction
         if self.status == TransactionStatus.SETTLED:
             if parent is None:
                 errors['status'] = (
@@ -3978,9 +3986,6 @@ class ParsedTransaction(models.Model):
                         "add up to the line exactly: put any difference on an entry of its own."
                         % (dollars(allocated), dollars(parent.net_amount)))
 
-        if errors:
-            raise ValidationError(errors)
-
     def __init__(self, *args, **kwargs):
         """
         Remember whether anyone actually chose a side.
@@ -3992,7 +3997,7 @@ class ParsedTransaction(models.Model):
         else gets the org code's answer; see :meth:`_apply_partition_default`.
         """
         self._partition_was_stated = bool(args) or 'is_projection' in kwargs
-        super(ParsedTransaction, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     def state_partition(self):
         """
@@ -4037,13 +4042,12 @@ class ParsedTransaction(models.Model):
         # well as in clean(): bulk actions and shell writes skip full_clean(),
         # and an award silently paid from the wrong partition corrupts two
         # burndowns at once. The org code, by contrast, is only ever a starting
-        # position: overwriting a deliberate answer with it is the bug this
-        # replaced.
+        # position, and must never overwrite a deliberate answer.
         self._adopt_partition_from_funding_request()
         if self.parent_transaction_id is not None and not self.effective_date:
             self.effective_date = self.parent_transaction.accounting_date
         adding = self._state.adding
-        result = super(ParsedTransaction, self).save(*args, **kwargs)
+        result = super().save(*args, **kwargs)
         # Only spending that was already saved can have been refunded.
         if not adding and self.amount is not None and money(self.amount) < 0:
             self._carry_routing_to_refunds()
@@ -4225,7 +4229,7 @@ class FundTransfer(models.Model):
 
     def clean(self):
         """ Refuse moving money to the fund it is already in. """
-        super(FundTransfer, self).clean()
+        super().clean()
         if (self.from_fund_id and self.to_fund_id
                 and self.from_fund_id == self.to_fund_id):
             raise ValidationError({'to_fund': "Pick two different funds."})

@@ -4,7 +4,6 @@ Most values come from the environment or a ``.env`` file at the repository root 
 ``local_settings.py`` beside this file, if there is one, runs last and can change anything. ``manage.py`` always uses
 this module; to point a command elsewhere, pass ``--settings=<module>``.
 """
-from __future__ import print_function
 
 import atexit
 import importlib.util
@@ -14,10 +13,12 @@ import re
 import shutil
 import sys
 import tempfile
+
 import environ
 from django.urls import reverse, NoReverseMatch
 
 from lnldb.release import git_sha
+
 
 def here(*x):
     """A path inside ``lnldb/``."""
@@ -57,8 +58,6 @@ if SENTRY_DSN:
 
 SNIPE_URL = env.str('SNIPE_URL', '')
 SNIPE_API_KEY = env.str('SNIPE_API_KEY', '')
-
-
 
 TESTING = sys.argv[1:2] == ['test']
 if TESTING:
@@ -131,6 +130,8 @@ SLACK_SIGNING_SECRET = env.str('SLACK_SIGNING_SECRET', '')
 # Whether the Slack bot joins each new channel as it is made.
 SLACK_AUTO_JOIN = env.bool('SLACK_AUTO_JOIN', default=False)
 
+# The channels the site knows. Only exec's is used so far; the others wait for the Slack integration
+# (docs/plans/deploy.md).
 SLACK_TARGET_GENERAL = env.str('SLACK_TARGET_GENERAL', None)
 SLACK_TARGET_EXEC = env.str('SLACK_TARGET_EXEC', None)
 SLACK_TARGET_ACTIVE = env.str('SLACK_TARGET_ACTIVE', None)
@@ -179,9 +180,7 @@ for key in DATABASES:
 
     # MySQL: strict mode, and full Unicode (utf8mb4) so names with any character save.
     if db['ENGINE'] == 'django.db.backends.mysql':
-        if not 'OPTIONS' in db:
-            db['OPTIONS'] = {}
-        db['OPTIONS'].update({
+        db.setdefault('OPTIONS', {}).update({
             'sql_mode': 'TRADITIONAL',
             'charset': 'utf8mb4',
             'init_command': 'SET NAMES utf8mb4'
@@ -278,7 +277,6 @@ DATA_UPLOAD_MAX_NUMBER_FIELDS = 10000
 STATICFILES_FINDERS = (
     'django.contrib.staticfiles.finders.FileSystemFinder',
     'django.contrib.staticfiles.finders.AppDirectoriesFinder',
-    # 'django.contrib.staticfiles.finders.DefaultStorageFinder',
 )
 
 _tmpl_loaders = [
@@ -403,26 +401,16 @@ MIGRATION_MODULES = {'redirects': 'data.redirects_migrations'}
 GA_ID = env.str("GA_ID", "")
 
 # Logging goes to the console. Django's own and the object permission checks (events.perms, verbose under DEBUG)
-# are logged; errors are reported to Sentry (above). The mail_admins handler is defined but no logger uses it.
+# are logged; errors are reported to Sentry (above).
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
-    'filters': {
-        'require_debug_false': {
-            '()': 'django.utils.log.RequireDebugFalse'
-        }
-    },
     'formatters': {
         'console': {
             'format': '%(asctime)s %(name)s [%(levelname)s] %(message)s'
         }
     },
     'handlers': {
-        'mail_admins': {
-            'level': 'ERROR',
-            'filters': ['require_debug_false'],
-            'class': 'django.utils.log.AdminEmailHandler'
-        },
         'console': {
             'level': 'DEBUG' if DEBUG else 'INFO',
             'formatter': 'console',
@@ -515,8 +503,6 @@ SEND_EMAIL_ORG_TRANSFER = True
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/db/"
 
-AIRPLANE_MODE = True
-
 # crispy_forms
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
 CRISPY_TEMPLATE_PACK = 'bootstrap5'
@@ -584,7 +570,7 @@ MARKDOWN_DEUX_STYLES["email"] = dict(
 EASYMDE_OPTIONS = {
     'status': False,
     'forceSync': True,
-    'parsingConfig' : { 'allowAtxHeaderWithoutSpace': True, },
+    'parsingConfig': {'allowAtxHeaderWithoutSpace': True},
     'promptURLs': True,
     'spellChecker': False,
     'inputStyle': 'contenteditable',
@@ -598,7 +584,6 @@ EASYMDE_OPTIONS = {
     # Left to itself EasyMDE fetches Font Awesome from a CDN for its toolbar, and the site never loads anything from one.
     # lnl-theme.css draws the toolbar's fa-* icons with Bootstrap Icons instead.
     'autoDownloadFontAwesome': False,
-
 }
 
 CACHES = {
@@ -612,11 +597,10 @@ MPTT_ADMIN_LEVEL_INDENT = 20
 
 # local_settings.py, if present, runs last and can override anything above.
 try:
-    local_settings_file = open(here('local_settings.py'), 'r')
-    local_settings_script = local_settings_file.read()
-    exec (local_settings_script)
+    with open(here('local_settings.py')) as local_settings:
+        exec(local_settings.read())
     print("Successfully loaded local settings file", file=sys.stderr)
-except IOError:
+except OSError:
     pass
 
 if "STATIC_ROOT" in locals() and not os.path.exists(STATIC_ROOT):

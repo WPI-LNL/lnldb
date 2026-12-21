@@ -20,7 +20,6 @@ class MeetingNoticeMail(models.Model):
     sent = models.BooleanField(default=False)
 
 
-
 @reversion.register()
 class Letter(models.Model):
     """The words of one letter officers edit on the site: its subject and Markdown body, with placeholders. Which

@@ -62,7 +62,7 @@ class MeetingsModelTest(TestCase):
 
 class MeetingsViewTest(ViewTestCase):
     def setUp(self):
-        super(MeetingsViewTest, self).setUp()
+        super().setUp()
         self.meeting_type1 = models.MeetingType.objects.create(name='Exec')
         self.meeting = models.Meeting.objects.create(datetime=timezone.now(), meeting_type=self.meeting_type1)
         self.meeting2 = models.Meeting.objects.create(datetime=timezone.now(), meeting_type=self.meeting_type1)

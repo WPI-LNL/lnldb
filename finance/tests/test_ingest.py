@@ -41,7 +41,7 @@ class ImportReportingTests(FinanceViewTestCase):
     """ What an import tells the Treasurer about the file they just chose. """
 
     def setUp(self):
-        super(ImportReportingTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'import_workdaytransaction')
 
     def _upload(self, body, **extra):
@@ -196,7 +196,7 @@ class RevenueExportTests(FinanceViewTestCase):
             'Contributions - Operating,,226-AG Lens & Light Club,920 Agencies,')
 
     def setUp(self):
-        super(RevenueExportTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'import_workdaytransaction')
 
     def _import(self):
@@ -249,7 +249,7 @@ class StagedImportTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(StagedImportTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'import_workdaytransaction')
 
     def _choose(self):
@@ -388,7 +388,7 @@ class EncumbranceViewTests(FinanceViewTestCase):
     """ Encumbering funds for a purchase the bank feed has not seen yet. """
 
     def setUp(self):
-        super(EncumbranceViewTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
 
     def _post(self, url, lines=None, existing=0, **overrides):
@@ -586,7 +586,7 @@ class SettleViewTests(FinanceViewTestCase):
     """ Marking a fully-allocated bank line settled. """
 
     def setUp(self):
-        super(SettleViewTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.txn = self.make_txn(op='OT-S1', amount='-500.00')
 
@@ -677,7 +677,7 @@ class QueueSuggestionEndpointTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(QueueSuggestionEndpointTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
 
     def test_it_reports_the_direction(self):
@@ -729,7 +729,7 @@ class RerunSuggestionsTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(RerunSuggestionsTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
 
     def _row(self, txn):
@@ -777,7 +777,7 @@ class QueueRefundTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(QueueRefundTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
         self.request = FundingRequest.objects.create(name='Shop Tools', fiscal_year=2026)
         self.line = FRLineItem.objects.create(
@@ -943,7 +943,7 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(EncumbranceMatchingTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.request = FundingRequest.objects.create(name='Fall Load-ins', fiscal_year=2026)
         self.line = FRLineItem.objects.create(
@@ -1265,7 +1265,7 @@ class WholeEncumbranceMatchingTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(WholeEncumbranceMatchingTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         request = FundingRequest.objects.create(name='Fall Load-ins', fiscal_year=2026)
         self.fr_line = FRLineItem.objects.create(
@@ -1405,7 +1405,7 @@ class EncumbranceDrawdownTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(EncumbranceDrawdownTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.author = get_user_model().objects.create_user(
             username='crew', email='crew@wpi.edu', password='x')
@@ -1684,7 +1684,7 @@ class UndoingAMatchTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(UndoingAMatchTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         request = FundingRequest.objects.create(name='Fall Load-ins', fiscal_year=2026)
         self.fr_line = FRLineItem.objects.create(

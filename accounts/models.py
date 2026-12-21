@@ -22,7 +22,7 @@ from data.images import CompressedImageField
 from data.phones import tidy
 from data.storage import OverwriteStorage
 from events.models import Organization
-from helpers.challenges import in_group
+from helpers.challenges import MEMBER_GROUPS, in_group
 from meetings.models import MeetingType
 
 import os
@@ -57,12 +57,6 @@ class User(AbstractUser):
     AGREED, ON_PAPER, NOT_NOW = 'agreed', 'paper', 'not-now'
     REPEATER_AGREEMENT = (('', 'Not asked'), (NOT_NOW, 'Not now'), (AGREED, 'Agreed'), (ON_PAPER, 'Agreed on paper'))
 
-    def save(self, *args, **kwargs):
-        """Save; a new account with no email gets ``<username>@wpi.edu``."""
-        if not self.pk and not self.email:
-            self.email = "%s@wpi.edu" % self.username
-        super(User, self).save(*args, **kwargs)
-    
     def clean(self):
         """A class year can be at most six years ahead."""
         if self.class_year is not None and self.class_year > timezone.now().year + 6:
@@ -130,7 +124,7 @@ class User(AbstractUser):
     @property
     def is_lnl(self):
         """True for anyone in an LNL member group: Alumni, Active, Officer, Associate, Away or Inactive."""
-        return in_group(self, 'Alumni', 'Active', 'Officer', 'Associate', 'Away', 'Inactive')
+        return in_group(self, *MEMBER_GROUPS)
 
     @property
     def repeater_ok(self):
@@ -143,7 +137,7 @@ class User(AbstractUser):
         False until the person has a first name, last name and email. Until then every page asks them to finish
         their profile. Class year doesn't count.
         """
-        return self.first_name and self.last_name and self.email
+        return bool(self.first_name and self.last_name and self.email)
 
     @property
     def group_str(self):

@@ -9,5 +9,3 @@ parallel = True
 concurrency = multiprocessing
 omit =
     */migrations/*
-    slack/api.py
-    inventory/*

@@ -65,7 +65,7 @@ class VocabularyAdmin(admin.ModelAdmin):
         # would fail anyway: better to not offer it.
         if obj is not None and getattr(obj, self.usage_related_name).exists():
             return False
-        return super(VocabularyAdmin, self).has_delete_permission(request, obj)
+        return super().has_delete_permission(request, obj)
 
 
 class SuggestionRuleInline(admin.TabularInline):
@@ -226,7 +226,7 @@ class FRLineItemInlineFormSet(BaseInlineFormSet):
     """ Holds a budget's lines to one Request ID each, as the budget's own form does. """
 
     def clean(self):
-        super(FRLineItemInlineFormSet, self).clean()
+        super().clean()
         if any(self.errors) or not self.instance.is_budget:
             return
         check_request_ids(((form.cleaned_data.get('number'), form.cleaned_data.get('name'))
@@ -252,7 +252,7 @@ class FRLineItemInline(admin.TabularInline):
             parent = getattr(request, '_finance_admin_parent', None)
             kwargs['queryset'] = (BudgetCategory.objects.filter(funding_request=parent)
                                   if parent is not None else BudgetCategory.objects.none())
-        return super(FRLineItemInline, self).formfield_for_foreignkey(db_field, request, **kwargs)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 class BudgetCategoryInline(admin.TabularInline):
@@ -273,7 +273,7 @@ class FundingRequestAdmin(VersionAdmin):
 
     def get_queryset(self, request):
         """ The list adds up every request in its one query. A request's own page adds up its own, as it is then. """
-        queryset = super(FundingRequestAdmin, self).get_queryset(request)
+        queryset = super().get_queryset(request)
         listing = request.resolver_match.url_name.endswith('_changelist')
         return queryset.with_totals() if listing else queryset
 
@@ -288,7 +288,7 @@ class FundingRequestAdmin(VersionAdmin):
     def get_form(self, request, obj=None, **kwargs):
         """ Remember which request is open, so the line inline offers only its categories. """
         request._finance_admin_parent = obj
-        return super(FundingRequestAdmin, self).get_form(request, obj, **kwargs)
+        return super().get_form(request, obj, **kwargs)
 
 
 @admin.register(ProjectTag)
@@ -328,7 +328,7 @@ class ParsedTransactionAdmin(VersionAdmin):
         named_after = {'fr_line_target': 'funding_request', 'po_line': 'purchase_order'}.get(db_field.name)
         if named_after:
             kwargs['queryset'] = db_field.remote_field.model.objects.select_related(named_after)
-        return super(ParsedTransactionAdmin, self).formfield_for_foreignkey(db_field, request, **kwargs)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -416,7 +416,7 @@ class ColumnAliasAdmin(admin.ModelAdmin):
                 label=db_field.verbose_name.capitalize(),
                 help_text=db_field.help_text,
                 widget=admin.widgets.AdminRadioSelect(attrs={'class': 'inline'}))
-        return super(ColumnAliasAdmin, self).formfield_for_dbfield(db_field, request, **kwargs)
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
 
 
 # ---------------------------------------------------------------------------

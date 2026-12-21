@@ -1,4 +1,14 @@
 """Small helpers used across apps."""
+from django.utils.http import url_has_allowed_host_and_scheme
+
+
+def own_page(request, address, default):
+    """``address`` if it is a page of this site, else ``default``. For an address the browser sent, such as ``?next=``,
+    which could otherwise send someone on to a look-alike site."""
+    if address and url_has_allowed_host_and_scheme(address, allowed_hosts={request.get_host()},
+                                                   require_https=request.is_secure()):
+        return address
+    return default
 
 
 def curry_class(cls, *args, **kwargs):

@@ -104,6 +104,9 @@ Two more pieces build on this:
 - **View mixins** in ``helpers/mixins.py``: ``HasPermMixin`` (global permission) and ``HasPermOrTestMixin`` (the
   view's own test, usually an object permission, or else the global permission).
 
+An address the browser sent, such as ``?next=``, is followed only through ``helpers.util.own_page``, which allows pages
+of this site. A log that is only read in the admin uses ``helpers.admin.ReadOnlyAdmin``.
+
 Who someone is
 ==============
 

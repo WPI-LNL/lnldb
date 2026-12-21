@@ -6,9 +6,9 @@ so the two controls behave identically on every finance page and survive
 navigation via querystring.
 """
 from django.db.models import Q
-from django.utils.http import url_has_allowed_host_and_scheme
 
 from finance.models import current_fiscal_year, fiscal_year_bounds, fiscal_year_choices
+from helpers.util import own_page
 
 PARTITION_ALL = 'all'
 PARTITION_EVENT = 'event'
@@ -20,7 +20,7 @@ VALID_PARTITIONS = (PARTITION_ALL, PARTITION_EVENT, PARTITION_PROJECTION)
 ALL_YEARS = 'all'
 
 
-class FilterState(object):
+class FilterState:
     """ The resolved state of the global filter bar for one request. """
 
     def __init__(self, fiscal_year, partition):
@@ -91,9 +91,7 @@ class FilterState(object):
         A bank line has no side of its own: only the account it came out of,
         which is what the queue is asking about, since nothing there has been
         filed yet. The codes and the worktag they live in come from the
-        :class:`finance.models.PartitionCode` table; this used to hard-code
-        ``315-AG`` and read it from Ledger Account, which is not the column real
-        exports put it in, so the Projection filter matched nothing at all.
+        :class:`finance.models.PartitionCode` table.
         """
         from finance.models import partition_codes
 
@@ -133,11 +131,7 @@ def _plausible_year(year):
 
 def back_to(request, default):
     """ Where to go after a save: the page that asked, if it is one of ours. """
-    target = request.POST.get('next') or request.GET.get('next')
-    if target and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()},
-                                                  require_https=request.is_secure()):
-        return target
-    return default
+    return own_page(request, request.POST.get('next') or request.GET.get('next'), default)
 
 
 def get_filter_state(request):

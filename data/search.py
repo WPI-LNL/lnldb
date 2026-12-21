@@ -59,6 +59,7 @@ from rapidfuzz import process
 from rapidfuzz.distance import OSA
 
 from data.dates import midnight
+from helpers.challenges import MEMBER_GROUPS
 
 #: Word lengths that may carry one typo, and two (the Typesense defaults).
 ONE_TYPO_FROM = 4
@@ -70,9 +71,6 @@ TEXT_ONLY = 89
 #: Score of a word one typo away; each further typo costs this much more.
 TYPO = 80
 TYPO_STEP = 10
-
-#: The groups that make someone an LNL member, as accounts.models.User.is_lnl has them.
-MEMBER_GROUPS = ('Alumni', 'Active', 'Officer', 'Associate', 'Away', 'Inactive')
 
 _SPLIT = re.compile(r"[^0-9a-z]+")
 
@@ -96,6 +94,7 @@ def _words(text):
 
 
 def words_of(*texts):
+    """ The words of these texts, normalized. """
     out = []
     for t in texts:
         if t:
@@ -109,6 +108,7 @@ def _words_by_pk(qs, *fields):
 
 
 def typos_allowed(word):
+    """ How many typos a typed word may have and still be found. """
     # A year, a date or a number is either right or a different one: 2023 is not a typo of 2024.
     if any(c.isdigit() for c in word):
         return 0
@@ -151,7 +151,7 @@ def word_scores(word, vocabulary):
 
 
 def word_score(word, tokens):
-    """ How well one typed word is found among one record's words, 0-100 (0: not found). """
+    """ How well one typed word is found among one record's words, 0-100 (0: not found). The tests check the rule with it. """
     scores = word_scores(word, set(tokens))
     return max(scores.values()) if scores else 0
 
@@ -173,7 +173,7 @@ def _score_rows(query_words, rows):
 
 
 def record_score(query_words, tokens):
-    """ ``None`` if some word is not found; else the mean word score. """
+    """ ``None`` if some word is not found; else the mean word score. The tests check the rule with it. """
     scored = _score_rows(query_words, [(None, tokens)])
     return scored[0][1] if scored else None
 
@@ -247,7 +247,7 @@ def _words_in(text, words):
     return sum(1 for w in set(words) if w in low)
 
 
-class Hit(object):
+class Hit:
     """ One record found: the record (filled in later), how well it matched, and how to sort it. """
 
     def __init__(self, pk, score, when=None, name=''):
@@ -308,7 +308,9 @@ def _rank(query_words, rows, text_ids=()):
 
 # -- Kinds of record -----------------------------------------------------------
 
-class Kind(object):
+class Kind:
+    """ One kind of record: who may search it, what of it is searched, and how a hit is shown. ``Events``, ``People`` and
+    the rest below each fill one in. """
     key = ''
     title = ''
     noun = ''        # "event", for "3 events"
@@ -322,6 +324,7 @@ class Kind(object):
     always_excerpt = False
 
     def allowed(self, user):
+        """ Whether this person may open the kind's pages, and so search it. """
         raise NotImplementedError
 
     def text_fields(self, user):
@@ -383,12 +386,15 @@ class Kind(object):
                 h.where, h.anchor = best[1], best[2]
 
     def objects(self, pks):
+        """ ``{pk: record}``, with what the results page shows of each. """
         raise NotImplementedError
 
     def filters_from(self, params):
+        """ The kind's filters, as chosen in the page's address. """
         return {}
 
     def filter_choices(self):
+        """ The filters the results page offers. """
         return []
 
 
@@ -699,7 +705,7 @@ KINDS = [Pages(), Events(), People(), Clients(), Meetings(), Reports()]
 KINDS_BY_KEY = {k.key: k for k in KINDS}
 
 
-class Section(object):
+class Section:
     """ What one kind of record contributed to a search. """
 
     def __init__(self, kind, hits):
@@ -750,6 +756,7 @@ def run(user, q, scope='all', params=None):
 
 
 def url(q, scope='all', **params):
+    """ The address of the results page for a search. """
     query = {'q': q}
     if scope != 'all':
         query['in'] = scope

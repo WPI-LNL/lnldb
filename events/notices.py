@@ -10,10 +10,11 @@ from here: a decline or a cancellation is told to them by a person (maintainer's
 from collections import namedtuple
 
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from events.models import StatusChange
 from events.states import OFF, PATH, UNDECIDED, State
-from events.tell import later, link_to, tell, tell_exec_now, tell_now
+from events.tell import following, later, link_to, tell, tell_exec_now, tell_now
 
 #: Who a notice goes to.
 EXEC, CREW, FOLLOWERS = 'exec', 'crew', 'followers'
@@ -70,7 +71,7 @@ def announce(change):
 def _send(notice, change):
     event = change.event
     words = {
-        'event': event.event_name, 'when': timezone.localtime(event.datetime_start).strftime('%A, %B %d, %Y').replace(' 0', ' '),
+        'event': event.event_name, 'when': date_format(timezone.localtime(event.datetime_start), 'l, F j, Y'),
         'by': change.by or 'The site', 'reason': 'Reason: %s' % change.reason if change.reason else '',
         'status': State(change.to).label.lower()}
     subject, body = notice.subject.format(**words), notice.body.format(**words)
@@ -80,19 +81,8 @@ def _send(notice, change):
     elif notice.to == CREW:
         tell_now(crew_of(event), subject, linked)
     else:
-        tell_now({position.person: following(position.person, change.by)
+        tell_now({position.person: following(position.person, change.by, ['event_status'])
                   for position in event.positions.filter(person__isnull=False).select_related('person')}, subject, linked)
-
-
-def following(person, by):
-    """How someone wants to hear that the status of an event they are on changed: some of ``email`` and ``slack``, or
-    nothing."""
-    from accounts.models import UserPreferences
-    prefs, _ = UserPreferences.objects.get_or_create(user=person)
-    if 'event_status' not in (prefs.event_edited_field_subscriptions or []) or person == by and prefs.ignore_user_action:
-        return []
-    how = prefs.event_edited_notification_methods
-    return ['email', 'slack'] if how == 'all' else [how]
 
 
 def crew_of(event):

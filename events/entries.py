@@ -106,6 +106,8 @@ def office_hours(first, last):
 
 
 def for_feed():
+    """The feed anyone can subscribe to: the events and meetings from ``FEED_BACK`` ago on, without what isn't settled
+    yet, was called off, is a test or was only billed for being canceled."""
     first = timezone.localdate() - FEED_BACK
     events = (BaseEvent.objects.filter(visibility__in=LISTED, datetime_end__gte=midnight(first), costs_billed=False)
               .exclude(state__in=(*UNDECIDED, *OFF)).exclude(kind__purpose=EventKind.Purpose.TEST))
@@ -146,6 +148,7 @@ def for_members(user, first=None, last=None):
 
 
 def for_exec(user, first=None, last=None):
+    """``for_members`` with the events still being decided too, for those who confirm them."""
     if not (user.has_perm('events.view_events') and user.has_perm('events.approve_event')):
         return []
     # A request that was called off before anyone else could see it is only clutter.

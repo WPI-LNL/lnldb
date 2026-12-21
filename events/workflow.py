@@ -65,7 +65,7 @@ def status_before(event):
 def reopen_choices(event):
     """What a canceled or declined event can be reopened to: the status it had, or any earlier one."""
     before = status_before(event)
-    return [state for state in reversed(PATH[:PATH.index(before) + 1])]
+    return list(reversed(PATH[:PATH.index(before) + 1]))
 
 
 def is_billed(event):
@@ -91,70 +91,89 @@ def allowed(user, event, to):
 
 def warnings_for(event, to):
     """What to say before a move. It can always go ahead; some ask why."""
-    from events import clients, pricing
-    from events.documents import accepted_quote, stale_quote
     found = []
     if to == State.CONFIRMED and event.state in (*UNDECIDED, *OFF):
-        if event.kind.billable and not event.billing_org_id and not event.lnl_own:
-            # An empty payer means the first client pays (``org_to_be_billed``, and finance's ``client_of``), so only
-            # an event with no client either has nobody to bill. With several, which one is first is worth a look.
-            on_it = list(event.org.all()[:2])
-            if not on_it:
-                found.append(Caution('It has no payer and no client, so there is nobody to bill.', True))
-            elif len(on_it) > 1:
-                found.append(Caution('No payer is set, so %s, the first client, will be billed.' % event.org_to_be_billed,
-                                     False))
-        if event.time_unknown and event.kind.times_required:
-            found.append(Caution("Its times aren't known yet.", True))
-        if event.lnl_contact_id is None and event.kind.needs_crew:
-            found.append(Caution('It has no LNL contact.', True))
-        if event.kind.billable and not event.lnl_own and not accepted_quote(event):
-            # A note is welcome but not required: until clients are used to accepting quotes, this is most confirmations.
-            found.append(Caution("The client hasn't accepted a quote, so this is confirmed on an estimate. If you know how "
-                                 "they agreed, say so in the note.", False))
-        sga = clients.sga_warning(event)
-        if sga:
-            found.append(Caution(sga, False))
-        stale = event.kind.billable and stale_quote(event)
-        if stale:
-            quote, now = stale
-            found.append(Caution("The price has changed since quote %d (${:,.2f}, now ${:,.2f}), so the client hasn't "
-                                 "seen it. Make a new quote.".format(quote.total, now) % quote.version, False))
+        found += _before_confirming(event)
     if to == State.REVIEWED and event.state != State.CLOSED:
-        found += [Caution(problem, True) for problem in pricing.problems(event)]
-        if event.state == State.CANCELLED:
-            found.append(Caution("It was canceled. Only what is still owed belongs on the bill: remove the rest "
-                                 "first.", True))
-        elif event.datetime_end > timezone.now():
-            found.append(Caution("This event hasn't happened yet.", True))
-        missing = event.num_crew_needing_reports if event.state != State.CANCELLED else 0
-        if missing:
-            found.append(Caution('%d CC report%s missing.' % (missing, '' if missing == 1 else 's'), False))
-        if event.kind.needs_crew and event.state != State.CANCELLED and not event.hours.filter(hours__gt=0).exists():
-            found.append(Caution('No hours entered.', False))
-        if hasattr(event, 'crew_attendance'):
-            forgot = event.crew_attendance.filter(checkout__isnull=True).count()
-            if forgot:
-                found.append(Caution('%d %s never checked out, so their hours are missing.' % (
-                    forgot, 'person' if forgot == 1 else 'people'), False))
+        found += _before_review(event)
     if to == State.CLOSED:
-        from finance.billing import money_left
-        left = money_left(event)
-        if left:
-            found.append(Caution(left, True))
-        if checkin.not_over(BaseEvent.objects.filter(pk=event.pk)).exists():
-            found.append(Caution("It isn't over yet. Once it's closed, nobody can sign up for it, check in or check out.",
-                                 True))
+        found += _before_closing(event)
     if event.state == State.CLOSED and event.paid:
         found.append(Caution('It has a paid bill. Reopening unlocks the event but changes nothing about the bill.',
                              True))
     return found
 
 
+def _before_confirming(event):
+    from events import clients
+    from events.documents import accepted_quote, stale_quote
+    found = []
+    if event.kind.billable and not event.billing_org_id and not event.lnl_own:
+        # An empty payer means the first client pays (``org_to_be_billed``, and finance's ``client_of``), so only
+        # an event with no client either has nobody to bill. With several, which one is first is worth a look.
+        on_it = list(event.org.all()[:2])
+        if not on_it:
+            found.append(Caution('It has no payer and no client, so there is nobody to bill.', True))
+        elif len(on_it) > 1:
+            found.append(Caution('No payer is set, so %s, the first client, will be billed.' % event.org_to_be_billed,
+                                 False))
+    if event.time_unknown and event.kind.times_required:
+        found.append(Caution("Its times aren't known yet.", True))
+    if event.lnl_contact_id is None and event.kind.needs_crew:
+        found.append(Caution('It has no LNL contact.', True))
+    if event.kind.billable and not event.lnl_own and not accepted_quote(event):
+        # A note is welcome but not required: until clients are used to accepting quotes, this is most confirmations.
+        found.append(Caution("The client hasn't accepted a quote, so this is confirmed on an estimate. If you know how "
+                             "they agreed, say so in the note.", False))
+    sga = clients.sga_warning(event)
+    if sga:
+        found.append(Caution(sga, False))
+    stale = event.kind.billable and stale_quote(event)
+    if stale:
+        quote, now = stale
+        found.append(Caution("The price has changed since quote {} (${:,.2f}, now ${:,.2f}), so the client hasn't "
+                             "seen it. Make a new quote.".format(quote.version, quote.total, now), False))
+    return found
+
+
+def _before_review(event):
+    from events import pricing
+    cancelled = event.state == State.CANCELLED
+    found = [Caution(problem, True) for problem in pricing.problems(event)]
+    if cancelled:
+        found.append(Caution("It was canceled. Only what is still owed belongs on the bill: remove the rest first.",
+                             True))
+    elif event.datetime_end > timezone.now():
+        found.append(Caution("This event hasn't happened yet.", True))
+    missing = 0 if cancelled else event.num_crew_needing_reports
+    if missing:
+        found.append(Caution('%d CC report%s missing.' % (missing, '' if missing == 1 else 's'), False))
+    if event.kind.needs_crew and not cancelled and not event.hours.filter(hours__gt=0).exists():
+        found.append(Caution('No hours entered.', False))
+    if hasattr(event, 'crew_attendance'):
+        forgot = event.crew_attendance.filter(checkout__isnull=True).count()
+        if forgot:
+            found.append(Caution('%d %s never checked out, so their hours are missing.' % (
+                forgot, 'person' if forgot == 1 else 'people'), False))
+    return found
+
+
+def _before_closing(event):
+    from finance.billing import money_left
+    found = []
+    left = money_left(event)
+    if left:
+        found.append(Caution(left, True))
+    if checkin.not_over(BaseEvent.objects.filter(pk=event.pk)).exists():
+        found.append(Caution("It isn't over yet. Once it's closed, nobody can sign up for it, check in or check out.",
+                             True))
+    return found
+
+
 def logged(note, cautions):
     """What the log keeps when someone goes ahead: their reason, and what they were warned about."""
-    return '\n'.join(part for part in (note, 'Warned: ' + ' '.join(caution.text for caution in cautions) if cautions else '')
-                     if part)
+    warned = 'Warned: ' + ' '.join(caution.text for caution in cautions) if cautions else ''
+    return '\n'.join(part for part in (note, warned) if part)
 
 
 def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, quiet=False,
@@ -227,6 +246,7 @@ def _undo_review(event):
 
 
 def can_become_not_ours(event):
+    """Only while LNL hasn't agreed to it. After that it is canceled instead."""
     return event.state in (State.EXPECTED, State.REQUESTED) and event.kind.purpose != EventKind.Purpose.NOT_OURS
 
 

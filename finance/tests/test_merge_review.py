@@ -76,7 +76,7 @@ def formset_data(formset):
     return data
 
 
-class Entry(object):
+class Entry:
     """ A settled $100 purchase on a bank line, for the tests to change around it. """
 
     def entry(self, amount='-100.00', **routing):
@@ -113,7 +113,7 @@ class MessagesAreEscapedTests(FinanceViewTestCase):
     """ #1: a client's event name reached the Treasurer's page as markup. """
 
     def setUp(self):
-        super(MessagesAreEscapedTests, self).setUp()
+        super().setUp()
         self.grant('bill_event')
 
     def test_an_event_name_in_a_message_is_not_markup(self):
@@ -163,7 +163,7 @@ class SavedValuesStayOnOfferTests(Entry, FinanceViewTestCase):
     """ #3: something retired since was dropped by the next save of the entry. """
 
     def setUp(self):
-        super(SavedValuesStayOnOfferTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
 
     def test_an_archived_project_survives_fixing_a_typo(self):
@@ -225,7 +225,7 @@ class BlankSplitRowsTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(BlankSplitRowsTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.txn = self.make_txn(op='OT-1', amount='-100.00', memo='Test line')
         self.url = reverse('finance:txn-detail', args=[self.txn.pk])
@@ -251,7 +251,7 @@ class ClosedRequestTests(Entry, FinanceViewTestCase):
     """ #7: closing a request after SGA paid froze every entry charged to it. """
 
     def setUp(self):
-        super(ClosedRequestTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.request = FundingRequest.objects.create(name='Fall lights', fiscal_year=2026)
         self.line = FRLineItem.objects.create(funding_request=self.request, name='Gels',
@@ -286,7 +286,7 @@ class BulkDrawUndoTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(BulkDrawUndoTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         from finance.tests.util import encumbrance
         self.header = encumbrance('Kit build', datetime.date(2025, 8, 1))
@@ -349,7 +349,7 @@ class EventDatesTests(FinanceViewTestCase):
     """ #5 and #15: an evening show is the next day in UTC, and MySQL needs help with __date. """
 
     def setUp(self):
-        super(EventDatesTests, self).setUp()
+        super().setUp()
         self.late = show('Late show')
         # 11pm on Sep 30 in Worcester, which is Oct 1 in UTC.
         self.late.datetime_start = timezone.make_aware(datetime.datetime(2025, 9, 30, 23, 0))
@@ -391,7 +391,7 @@ class DashboardSpendingTests(Entry, FinanceViewTestCase):
     """ #6: money only encumbered was on the dashboard as spent. """
 
     def setUp(self):
-        super(DashboardSpendingTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger')
         ParsedTransaction.objects.create(
             amount=Decimal('-750.00'), status=TransactionStatus.PENDING, effective_date=SEP,
@@ -419,7 +419,7 @@ class DeletingABillWithAnISDTests(FinanceViewTestCase):
     """ #8: the deleted bill's ISD left the worktag form locked, with no way to unlock it. """
 
     def setUp(self):
-        super(DeletingABillWithAnISDTests, self).setUp()
+        super().setUp()
         self.grant('bill_event')
         self.event = show('Spring Fest', client=OrgFactory())
 
@@ -492,7 +492,7 @@ class CrossYearOnTheSplitPageTests(Entry, FinanceViewTestCase):
     """ #9: the split page insisted on a tick box it did not have. """
 
     def setUp(self):
-        super(CrossYearOnTheSplitPageTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         request = FundingRequest.objects.create(name='Last year', fiscal_year=2025)
         self.line = FRLineItem.objects.create(funding_request=request, name='Gels', amount_awarded=Decimal('500.00'))
@@ -576,7 +576,7 @@ class ClientWorktagOnFileTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(ClientWorktagOnFileTests, self).setUp()
+        super().setUp()
         self.grant('edit_org_billing', 'view_events')
         self.org = OrgFactory(workday_fund=810, worktag='1111-AA')
         self.event = show('Spring Fest', client=self.org)

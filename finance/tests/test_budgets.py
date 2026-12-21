@@ -451,7 +451,7 @@ class BudgetFormTests(TestCase):
 class FundingPageTests(FinanceViewTestCase):
 
     def setUp(self):
-        super(FundingPageTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'view_fundingrequest', 'manage_fundingrequest')
 
     def test_tab_is_sga_funding_with_one_new_button_on_the_page(self):
@@ -709,7 +709,7 @@ def workday(memo, amount, date=None, supplier='Amazon Capital Services, Inc.', j
         supplier=supplier, memo=memo, worktags_json=tags)
 
 
-class BudgetWorld(object):
+class BudgetWorld:
     """ This year's budget: Gaff tape under Consumables, Film rights on Projection. """
 
     def make_world(self):
@@ -994,7 +994,7 @@ class BudgetPagesTests(BudgetWorld, FinanceViewTestCase):
     """ The dashboard's burndown and the ledger show budget lines. """
 
     def setUp(self):
-        super(BudgetPagesTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'view_fundingrequest')
         self.make_world()
         self.entry(self.gaff).save()
@@ -1180,7 +1180,7 @@ class MoneyGoingBackInReportsTests(BudgetWorld, TestCase):
 class BudgetDashboardTests(BudgetWorld, FinanceViewTestCase):
 
     def setUp(self):
-        super(BudgetDashboardTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'view_fundingrequest')
         self.make_world()
 
@@ -1202,7 +1202,7 @@ class BudgetDashboardTests(BudgetWorld, FinanceViewTestCase):
 class BudgetWordingTests(BudgetWorld, FinanceViewTestCase):
 
     def setUp(self):
-        super(BudgetWordingTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.make_world()
 
@@ -1319,7 +1319,7 @@ class DeniedLineBarTests(BudgetWorld, FinanceViewTestCase):
     """ A denied line has nothing to burn down, so it has no bar, least of all a red one. """
 
     def setUp(self):
-        super(DeniedLineBarTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'view_fundingrequest')
         self.make_world()
 

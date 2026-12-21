@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from events import checkin
@@ -34,8 +34,7 @@ def chiefs_of(user):
 
 def chief_event(user, event_id):
     """The event with this id if the person is a crew chief on it, or None."""
-    position = chiefs_of(user).filter(event=event_id).select_related('event').first()
-    return position and BaseEvent.objects.get(pk=position.event_id)
+    return BaseEvent.objects.get(pk=event_id) if chiefs_of(user).filter(event=event_id).exists() else None
 
 
 @dataclass
@@ -230,7 +229,6 @@ def chief_gaps(event):
 def needs_chief_filter():
     """``chief_gaps`` as a filter on events: no crew chief, a booked department no chief covers, or a chief still
     wanted. Leaves the kind to the caller."""
-    from django.db.models import Exists, OuterRef
     chiefs = Position.objects.filter(event=OuterRef('pk'), tier=Position.CHIEF)
     covered = PositionArea.objects.filter(position__event=OuterRef(OuterRef('pk')), position__tier=Position.CHIEF,
                                           position__person__isnull=False).values('category')
@@ -347,6 +345,7 @@ def events_for(user, now=None):
 
 
 def current_check_in(user):
+    """Their open check-in, or None. There is never more than one (``check_in``)."""
     return CrewAttendanceRecord.objects.filter(user=user, active=True).select_related('event').first()
 
 
@@ -511,4 +510,5 @@ def outside_the_event(event, moment):
 def can_sign_up(user, event):
     """Signing up as a stagehand says who to expect. It holds nobody to anything, and nobody needs it to turn up. It opens
     as soon as the person can see the event, and closes once it is over or called off."""
-    return event.state in (*UNDECIDED, State.CONFIRMED) and event.kind.checkin_allowed and checkin.last_end(event) > timezone.now() and may_check_in(user, event)
+    return (event.state in (*UNDECIDED, State.CONFIRMED) and event.kind.checkin_allowed
+            and checkin.last_end(event) > timezone.now() and may_check_in(user, event))

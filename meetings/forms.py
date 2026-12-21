@@ -120,7 +120,7 @@ class MeetingAdditionForm(FieldAccessForm):
         )
 
     def __init__(self, *args, **kwargs):
-        super(MeetingAdditionForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.is_new = self.instance.pk is None
         if self.is_new:
             # Nothing to record yet on a meeting that hasn't happened.
@@ -144,7 +144,7 @@ class MeetingAdditionForm(FieldAccessForm):
 
     def clean(self):
         """Work out the stored start and duration from the date, start and end, and the repeat dates."""
-        cleaned = super(MeetingAdditionForm, self).clean()
+        cleaned = super().clean()
         if not self._times_editable():
             return cleaned
         date, start, end = cleaned.get('date'), cleaned.get('start'), cleaned.get('end')
@@ -190,7 +190,7 @@ class MeetingAdditionForm(FieldAccessForm):
 
     def save(self, commit=True):
         """Save the meeting with the start and duration worked out in ``clean``."""
-        meeting = super(MeetingAdditionForm, self).save(commit=False)
+        meeting = super().save(commit=False)
         if 'datetime' in self.cleaned_data:
             meeting.datetime = self.cleaned_data['datetime']
             meeting.duration = self.cleaned_data['duration']
@@ -206,7 +206,7 @@ class MtgAttachmentEditForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.add_input(Submit('submit', 'Save changes'))
-        super(MtgAttachmentEditForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         # Sends this form to the delete page instead of saving it. The file goes with it, so it asks first.
         delete = Button('delete', 'Delete', css_class='btn-link text-danger', formnovalidate='formnovalidate',
                         formaction=reverse('meetings:att-rm', args=(self.instance.meeting.pk, self.instance.pk)),

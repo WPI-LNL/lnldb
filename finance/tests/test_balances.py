@@ -80,7 +80,7 @@ def row_for(statement, code, slug):
     raise AssertionError("%s has no %s row" % (code, slug))
 
 
-class LedgerFixture(object):
+class LedgerFixture:
     """
     A year of 226-AG, small enough to add up by hand.
 
@@ -1101,7 +1101,7 @@ class RevenueExportLineTests(LedgerFixture, TestCase):
 class BalancePageTests(LedgerFixture, FinanceViewTestCase):
 
     def setUp(self):
-        super(BalancePageTests, self).setUp()
+        super().setUp()
         self.build_year()
 
     def test_the_figures_come_first_and_the_key_is_folded_away(self):
@@ -1245,7 +1245,7 @@ class BalancePageTests(LedgerFixture, FinanceViewTestCase):
 class BalanceInputTests(LedgerFixture, FinanceViewTestCase):
 
     def setUp(self):
-        super(BalanceInputTests, self).setUp()
+        super().setUp()
         self.build_year()
         self.grant('view_subledger', 'edit_subledger')
 
@@ -1344,7 +1344,7 @@ class BalanceInputTests(LedgerFixture, FinanceViewTestCase):
 class CloseYearTests(LedgerFixture, FinanceViewTestCase):
 
     def setUp(self):
-        super(CloseYearTests, self).setUp()
+        super().setUp()
         self.build_year()
         self.grant('view_subledger', 'edit_subledger', 'close_fiscalyear')
         self.main = account('226-AG')

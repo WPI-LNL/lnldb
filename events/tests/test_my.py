@@ -18,7 +18,7 @@ logging.disable(logging.WARNING)
 
 class MyViewTest(ViewTestCase):
     def setUp(self):
-        super(MyViewTest, self).setUp()
+        super().setUp()
         self.e = EventFactory.create(event_name="Test Event")
         self.e2 = EventFactory.create(event_name="Other Test Event")
         self.e3 = Event2019Factory.create(event_name="2019 Event")

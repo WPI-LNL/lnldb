@@ -263,7 +263,7 @@ class IncomeAndSpendingTests(CacheResetMixin, TestCase):
     """
 
     def setUp(self):
-        super(IncomeAndSpendingTests, self).setUp()
+        super().setUp()
         department, student = client('Admissions'), client('SAB', student=True)
         self.consumables = cost('400.00', datetime.date(2025, 9, 10))
         refund_line = line(datetime.date(2025, 10, 10), '50.00', 'Credit')
@@ -604,7 +604,7 @@ class OwedToLNLTests(CacheResetMixin, TestCase):
     """ SGA owes $600 on F.26.86, since June; Admissions owes $500 on a bill. """
 
     def setUp(self):
-        super(OwedToLNLTests, self).setUp()
+        super().setUp()
         self.request = make_request()
         spend(self.request, '1000.00', datetime.date(2026, 6, 1))
         reimburse(self.request, '400.00', datetime.date(2026, 7, 1))
@@ -714,7 +714,7 @@ class CSVTests(TestCase):
 class ReportPageTests(FinanceViewTestCase):
 
     def setUp(self):
-        super(ReportPageTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger')
 
     def test_the_reports_tab_needs_the_view_permission(self):
@@ -777,7 +777,7 @@ class LedgerDownloadTests(FinanceViewTestCase):
     """ The ledger's CSV: every row the filters select, every column. """
 
     def setUp(self):
-        super(LedgerDownloadTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger')
 
     def download(self, **params):

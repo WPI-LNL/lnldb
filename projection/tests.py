@@ -747,7 +747,7 @@ class FilmsTests(ViewTestCase):
     """ Projection > Films: the films, upcoming or past. Only films are projection, whatever services an event books. """
 
     def setUp(self):
-        super(FilmsTests, self).setUp()
+        super().setUp()
         self.film = ServiceFactory.create(category=CategoryFactory(name="Projection", is_projection=True))
         self.sound = ServiceFactory.create(category=CategoryFactory(name="Sound"))
         self.url = reverse("projection:films")

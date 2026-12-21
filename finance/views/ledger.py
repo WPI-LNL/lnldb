@@ -29,11 +29,12 @@ from django.views.decorators.http import require_POST
 
 import reversion
 from finance.filters import FilterState, back_to, filter_context, get_filter_state
-from finance.forms import BulkActionForm, bulk_refusal
+from finance.forms import BulkActionForm
 from finance.models import (FundSource, MultiBilling, ParsedTransaction, ProjectTag, SpendCategory,
                             TransactionStatus, money)
 from finance.reports import Period, csv_cell
 from finance.views.reports import csv_response
+from finance.views.shared import say_form_errors, say_refused
 
 # Every column the spreadsheet can show: ``(key, label, shown by default)``.
 # The key matches ``data-col`` in the template. ledger.js remembers each
@@ -379,9 +380,7 @@ def bulk_action(request):
     redirect_to = back_to(request, reverse('finance:ledger'))
 
     if not form.is_valid():
-        for errors in form.errors.values():
-            for error in errors:
-                messages.error(request, error)
+        say_form_errors(request, form)
         return HttpResponseRedirect(redirect_to)
 
     ids = form.selected_ids
@@ -397,8 +396,39 @@ def bulk_action(request):
     if action == 'status' and not request.user.has_perm('finance.settle_subledger'):
         messages.error(request, "You don't have permission to change whether entries are settled.")
         return HttpResponseRedirect(redirect_to)
-    entries = list(ParsedTransaction.objects.filter(pk__in=ids))
 
+    entries = _entries_to_change(request, list(ParsedTransaction.objects.filter(pk__in=ids)), action, value)
+    if not entries:
+        return HttpResponseRedirect(redirect_to)
+
+    with reversion.create_revision():
+        reversion.set_user(request.user)
+        reversion.set_comment("Bulk %s via ledger" % action.replace('_', ' '))
+        updated, refused = 0, []
+        for entry in entries:
+            setattr(entry, action, value)
+            try:
+                # Validate each row rather than trusting the selection: a bulk
+                # action must never be the thing that writes an entry the rest
+                # of the app would have rejected.
+                entry.full_clean()
+            except ValidationError as exc:
+                refused.append(("Entry #%s" % entry.pk, exc))
+                continue
+            entry.save()
+            updated += 1
+
+    if updated:
+        messages.success(request, "Updated %s entr%s." % (updated, 'y' if updated == 1 else 'ies'))
+    say_refused(request, refused, cause='change')
+    return HttpResponseRedirect(redirect_to)
+
+
+def _entries_to_change(request, entries, action, value):
+    """
+    The ticked ``entries`` the bulk bar can set ``action`` to ``value`` on,
+    saying which it leaves alone and why.
+    """
     # A refund is charged wherever its purchase is, and saving one puts it back
     # there, so changing its routing here could only be undone silently. One
     # whose purchase is ticked too moves with it, and isn't reported.
@@ -444,46 +474,14 @@ def bulk_action(request):
     if action == 'status' and value == TransactionStatus.SETTLED:
         # Settling in bulk still has to respect the balance rule, so anything
         # that doesn't add up is reported rather than silently skipped.
-        blocked = []
-        allowed = []
+        blocked, allowed = [], []
         for entry in entries:
             parent = entry.parent_transaction
-            if parent is None or not parent.is_fully_allocated:
-                blocked.append(entry)
-            else:
-                allowed.append(entry)
+            (allowed if parent is not None and parent.is_fully_allocated else blocked).append(entry)
         if blocked:
             messages.warning(
                 request,
                 "%s entr%s left Pending: their Workday lines still have money left to settle."
                 % (len(blocked), 'y was' if len(blocked) == 1 else 'ies were'))
         entries = allowed
-
-    if not entries:
-        return HttpResponseRedirect(redirect_to)
-
-    with reversion.create_revision():
-        reversion.set_user(request.user)
-        reversion.set_comment("Bulk %s via ledger" % action.replace('_', ' '))
-        updated, refused = 0, []
-        for entry in entries:
-            setattr(entry, action, value)
-            try:
-                # Validate each row rather than trusting the selection: a bulk
-                # action must never be the thing that writes an entry the rest
-                # of the app would have rejected.
-                entry.full_clean()
-            except ValidationError as exc:
-                refused.append((entry, exc))
-                continue
-            entry.save()
-            updated += 1
-
-    if updated:
-        messages.success(request, "Updated %s entr%s." % (updated, 'y' if updated == 1 else 'ies'))
-    for entry, exc in refused[:5]:
-        messages.warning(request, "Entry #%s unchanged: %s" % (entry.pk, bulk_refusal(exc)))
-    if len(refused) > 5:
-        messages.warning(request, "...and %s more the change would have invalidated."
-                         % (len(refused) - 5))
-    return HttpResponseRedirect(redirect_to)
+    return entries

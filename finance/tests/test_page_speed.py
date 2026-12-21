@@ -31,7 +31,7 @@ RAN = datetime.date(2025, 9, 10)
 PAID_IN = datetime.date(2025, 10, 15)
 
 
-class SeasonFixture(object):
+class SeasonFixture:
     """ Shows billed every way there is, a few of each at a time. """
 
     def build(self):
@@ -87,7 +87,7 @@ class SeasonFixture(object):
 
 class PageQueryTests(SeasonFixture, CacheResetMixin, FinanceViewTestCase):
     def setUp(self):
-        super(PageQueryTests, self).setUp()
+        super().setUp()
         self.build()
         self.user.is_superuser = True
         self.user.save()
@@ -149,7 +149,7 @@ class PageQueryTests(SeasonFixture, CacheResetMixin, FinanceViewTestCase):
 
 class WorkedOutAtOnceTests(SeasonFixture, CacheResetMixin, FinanceViewTestCase):
     def setUp(self):
-        super(WorkedOutAtOnceTests, self).setUp()
+        super().setUp()
         self.build()
         for number in range(2):
             self.season(number)

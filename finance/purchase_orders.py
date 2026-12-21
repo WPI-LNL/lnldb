@@ -112,7 +112,7 @@ def parse_worktags(cell):
     return out
 
 
-class POFile(object):
+class POFile:
     """
     One upload of the report: its PO lines, de-duplicated, as unsaved model
     instances, and the rows that could not be read.
@@ -328,7 +328,7 @@ COMMON_WORDS = frozenset((
 ))
 
 
-class ProposalRow(object):
+class ProposalRow:
     """ One encumbrance line an upload proposes, before its form is built. """
 
     def __init__(self, prefix, po_line, amount, suggestions, initial=None):
@@ -340,7 +340,7 @@ class ProposalRow(object):
         self.form = None
 
 
-class Adjustment(object):
+class Adjustment:
     """
     One open encumbrance line a later upload changes: what it holds now and
     what it would hold, both as positive amounts. ``new`` of zero releases it.
@@ -356,7 +356,7 @@ class Adjustment(object):
         return self.new - self.old
 
 
-class ProposalGroup(object):
+class ProposalGroup:
     """
     What applying one tick box does: one PO line encumbered, one hand-made
     encumbrance line replaced by its PO's lines, or the open encumbrance lines
@@ -443,7 +443,7 @@ class ProposalGroup(object):
         return self.po_lines[0].partition_code_label
 
 
-class Review(object):
+class Review:
     """ Everything one upload of the report would change, for the review page. """
 
     def __init__(self, po_file):
@@ -1073,6 +1073,62 @@ def _charged_already(done_lines, charges, exclude):
     return out
 
 
+def _adoption_group(entry, owed, ambiguous, transactions, left_cache):
+    """
+    The group that offers to take over ``entry``, an encumbrance made by hand,
+    with the PO lines it looks like: ``owed`` is ``[(PO line, amount)]``. Not
+    ticked when it is ``ambiguous``: as much like other lines of the upload.
+    """
+    lines = [line for line, _ in owed]
+    group = ProposalGroup(ADOPT, _key('h', entry.pk), lines, ticked=not ambiguous, replaces=entry)
+    kept = _kept_suggestions(entry)
+    initial = {'project_tag': entry.project_tag_id, 'is_projection': entry.is_projection}
+    for index, (line, amount) in enumerate(owed):
+        group.rows.append(ProposalRow('%s-%s' % (group.key, index), line, amount, kept, initial))
+    difference = group.total - abs(money(entry.amount))
+    if difference:
+        extras = sum((line.extras for line in lines), ZERO)
+        group.notes.append(
+            "Your encumbrance holds %s; the PO's line%s come%s to %s%s."
+            % (dollars(abs(money(entry.amount))), 's' if len(lines) > 1 else '',
+               '' if len(lines) > 1 else 's', dollars(group.total),
+               ", %s of it freight, tax and other charges" % dollars(extras)
+               if any(line.extras for line in lines) else ''))
+    if ambiguous:
+        group.warnings.append("It looks just as much like other lines of this upload, so it "
+                              "isn't ticked. Check it is the right order before applying.")
+    if entry.fr_line_target_id:
+        # The line already counts what was encumbered by hand; only the
+        # difference is new.
+        over = _over_warning(entry.fr_line_target_id, difference, left_cache, waiting_in_queue(transactions))
+        if over:
+            group.warnings.append(over)
+    return group
+
+
+def _new_group(key, line, owed, suggestions, day, transactions, left_cache):
+    """
+    The group that proposes a new encumbrance of ``owed`` for one PO line,
+    dated ``day``: under *Needs you*, and not ticked, when its memo doesn't
+    say enough to fill it in.
+    """
+    problem = _needs_you(line, suggestions, day)
+    group = ProposalGroup(NEEDS_YOU if problem else NEW, _key('l', key[0], key[1]), [line],
+                          ticked=not problem)
+    group.warnings.extend(said for said in (problem, _fund_note(line, suggestions)) if said)
+    if owed < money(line.obligation):
+        group.notes.append("%s of the line is already charged in the ledger, so only the %s "
+                           "still to come is encumbered."
+                           % (dollars(money(line.obligation) - owed), dollars(owed)))
+    target = suggestions.get('fr_line_target')
+    if target is not None and target.is_lookup:
+        over = _over_warning(target.value, owed, left_cache, waiting_in_queue(transactions))
+        if over:
+            group.warnings.append(over)
+    group.rows = [ProposalRow(group.key + '-0', line, owed, suggestions)]
+    return group
+
+
 def build_review(po_file):
     """
     Work out what an upload proposes, without writing anything.
@@ -1129,42 +1185,13 @@ def build_review(po_file):
             open_lines[key] = line
 
     # Keyed by the line's key: an unsaved model instance can't be a dict key.
-    suggestions = {}
-    for key in list(open_lines) + credited:
-        suggestions[key] = suggest_all(po_file.lines[key], rules=rules)
-
-    def waiting(keys):
-        return sum((waiting_in_queue(charges.get(key, [])) for key in keys), ZERO)
+    suggestions = {key: suggest_all(po_file.lines[key], rules=rules) for key in list(open_lines) + credited}
 
     taken, adopted = set(), set()
     for entry, keys, ambiguous in _adoptions(open_lines, amounts, suggestions):
-        group = ProposalGroup(ADOPT, _key('h', entry.pk), [open_lines[key] for key in keys],
-                              ticked=not ambiguous, replaces=entry)
-        kept = _kept_suggestions(entry)
-        initial = {'project_tag': entry.project_tag_id, 'is_projection': entry.is_projection}
-        for index, key in enumerate(keys):
-            line = open_lines[key]
-            group.rows.append(ProposalRow('%s-%s' % (group.key, index), line, amounts[key], kept,
-                                          initial))
-        difference = group.total - abs(money(entry.amount))
-        if difference:
-            group.notes.append(
-                "Your encumbrance holds %s; the PO's line%s come%s to %s%s."
-                % (dollars(abs(money(entry.amount))), 's' if len(keys) > 1 else '',
-                   '' if len(keys) > 1 else 's', dollars(group.total),
-                   ", %s of it freight, tax and other charges"
-                   % dollars(sum((line.extras for line in group.po_lines), ZERO))
-                   if any(line.extras for line in group.po_lines) else ''))
-        if ambiguous:
-            group.warnings.append("It looks just as much like other lines of this upload, so it "
-                                  "isn't ticked. Check it is the right order before applying.")
-        if entry.fr_line_target_id:
-            # The line already counts what was encumbered by hand; only the
-            # difference is new.
-            over = _over_warning(entry.fr_line_target_id, difference, left_cache, waiting(keys))
-            if over:
-                group.warnings.append(over)
-        review.groups.append(group)
+        owed = [(open_lines[key], amounts[key]) for key in keys]
+        transactions = [txn for key in keys for txn in charges.get(key, [])]
+        review.groups.append(_adoption_group(entry, owed, ambiguous, transactions, left_cache))
         taken.update(keys)
         adopted.add(entry.pk)
 
@@ -1174,29 +1201,11 @@ def build_review(po_file):
     for key, line in open_lines.items():
         if key in taken:
             continue
-        line_suggestions = suggestions[key]
         order = line.purchase_order
         if order.number not in dates:
             dates[order.number] = encumbrance_date(order)
-        problem = _needs_you(line, line_suggestions, dates[order.number])
-        group = ProposalGroup(NEEDS_YOU if problem else NEW, _key('l', key[0], key[1]), [line],
-                              ticked=not problem)
-        if problem:
-            group.warnings.append(problem)
-        note = _fund_note(line, line_suggestions)
-        if note:
-            group.warnings.append(note)
-        if amounts[key] < money(line.obligation):
-            group.notes.append("%s of the line is already charged in the ledger, so only the %s "
-                               "still to come is encumbered."
-                               % (dollars(money(line.obligation) - amounts[key]), dollars(amounts[key])))
-        target = line_suggestions.get('fr_line_target')
-        if target is not None and target.is_lookup:
-            over = _over_warning(target.value, amounts[key], left_cache, waiting([key]))
-            if over:
-                group.warnings.append(over)
-        group.rows = [ProposalRow(group.key + '-0', line, amounts[key], line_suggestions)]
-        review.groups.append(group)
+        review.groups.append(_new_group(key, line, amounts[key], suggestions[key], dates[order.number],
+                                        charges.get(key, []), left_cache))
 
     for key in credited:
         line = po_file.lines[key]
@@ -1264,7 +1273,7 @@ def save_purchase_orders(po_file, user=None):
     return out
 
 
-class ApplyResult(object):
+class ApplyResult:
     """ What applying a review did, for the message afterwards. """
 
     def __init__(self):
@@ -1544,7 +1553,7 @@ def invoice_number(txn):
     return found.group(1) if found else ''
 
 
-class POMatch(object):
+class POMatch:
     """
     The PO line one journal line belongs to.
 
@@ -1623,7 +1632,7 @@ def open_po_lines(po_lines):
     return out
 
 
-class POLineIndex(object):
+class POLineIndex:
     """
     PO lines looked up by invoice and by memo, so a page of journal lines is
     matched without a query each. :meth:`for_transaction` loads just what one

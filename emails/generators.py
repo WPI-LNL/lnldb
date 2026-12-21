@@ -6,85 +6,47 @@ from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 
-DEFAULT_TO_ADDR = settings.DEFAULT_TO_ADDR
-
 
 def render_text(template, context):
     """An email's plain-text part: the template rendered, with the blank lines its tags leave cut to one."""
     return re.sub(r'\n[ \t]*(\n[ \t]*)+\n', '\n\n', render_to_string(template, context)).strip() + '\n'
 
 
+def _email(template, subject, to, context, **headers):
+    """An email from LNL with the text and HTML parts drawn from ``emails/<template>``."""
+    email = EmailMultiAlternatives(subject, render_text('emails/%s.txt' % template, context), settings.DEFAULT_FROM_ADDR,
+                                   to, **headers)
+    email.attach_alternative(render_to_string('emails/%s.html' % template, context), "text/html")
+    return email
+
+
 def generate_notice_email(notice):
     """The email for a meeting notice (a ``MeetingAnnounce``)."""
-    subject = notice.subject
-    from_email = settings.DEFAULT_FROM_ADDR
-    reply_to_email = settings.EMAIL_TARGET_S
-    to_email = notice.email_to.email
-
-    context = {'object': notice}
-
-    cont_html = render_to_string('emails/email_notice.html', context)
-    cont_text = render_text('emails/email_notice.txt', context)
-
-    email = EmailMultiAlternatives(subject, cont_text, from_email, [to_email], reply_to=[reply_to_email])
-    email.attach_alternative(cont_html, "text/html")
-
-    return email
+    return _email('email_notice', notice.subject, [notice.email_to.email], {'object': notice},
+                  reply_to=[settings.EMAIL_TARGET_S])
 
 
 def generate_notice_cc_email(notice):
     """The email with a crew chief meeting's crew list (a ``CCNoticeSend``)."""
-    subject = notice.subject
-    from_email = settings.DEFAULT_FROM_ADDR
-    to_email = notice.email_to.email
-
-    context = {'object': notice}
-
-    cont_html = render_to_string('emails/email_notice_cc.html', context)
-    cont_text = render_text('emails/email_notice_cc.txt', context)
-
-    email = EmailMultiAlternatives(subject, cont_text, from_email, [to_email])
-    email.attach_alternative(cont_html, "text/html")
-
-    return email
+    return _email('email_notice_cc', notice.subject, [notice.email_to.email], {'object': notice})
 
 
 def generate_transfer_email(orgtransfer):
     """The email with the link that completes a client's handover (an ``OrganizationTransfer``)."""
     subject = "Client handover: %s" % orgtransfer.org.name
-    from_email = settings.DEFAULT_FROM_ADDR
-    to_emails = [orgtransfer.old_user_in_charge.email, orgtransfer.org.exec_email]
-    to_emails = [e for e in to_emails if e is not None]
-    bcc = [settings.EMAIL_TARGET_W]
-
-    context = {'object': orgtransfer, 'subject': subject}
-
-    cont_html = render_to_string('emails/email_transfer.html', context)
-    cont_text = render_text('emails/email_transfer.txt', context)
-
-    email = EmailMultiAlternatives(subject, cont_text, from_email, to_emails, bcc=bcc)
-    email.attach_alternative(cont_html, "text/html")
-
-    return email
+    to = [email for email in (orgtransfer.old_user_in_charge.email, orgtransfer.org.exec_email) if email is not None]
+    return _email('email_transfer', subject, to, {'object': orgtransfer, 'subject': subject},
+                  bcc=[settings.EMAIL_TARGET_W])
 
 
 def generate_selfservice_notice_email(context):
     """The email telling LNL that someone asked for a new client, from the form's data."""
     subject = "Client request"
-    from_email = settings.DEFAULT_FROM_ADDR
-    to_email = [settings.EMAIL_TARGET_W, settings.EMAIL_TARGET_VP]
-    context = dict(context, subject=subject)
-
-    cont_html = render_to_string('emails/email_selfservice.html', context)
-    cont_text = render_text('emails/email_selfservice.txt', context)
-
-    email = EmailMultiAlternatives(subject, cont_text, from_email, to_email)
-    email.attach_alternative(cont_html, "text/html")
-
-    return email
+    return _email('email_selfservice', subject, [settings.EMAIL_TARGET_W, settings.EMAIL_TARGET_VP],
+                  dict(context, subject=subject))
 
 
-class DefaultLNLEmailGenerator(object):
+class DefaultLNLEmailGenerator:
     """An LNL email: a text part and (unless ``build_html`` is off) an HTML part, both from
     ``<template_basename>.txt`` and ``.html``. Attachments are dicts with ``name`` and ``file_handle`` (a PDF), or
     ready-made MIME parts such as a calendar invite. The subclasses below fill in the template and context for one
@@ -135,199 +97,43 @@ class DefaultLNLEmailGenerator(object):
 class EventEmailGenerator(DefaultLNLEmailGenerator):
     """An email about one event, with the event's details under the message."""
 
-    def __init__(self,
-                 event=None,
-                 subject="LNL Event",
-                 to_emails=settings.DEFAULT_TO_ADDR,
-                 cc=None,
-                 bcc=None,
-                 from_email=settings.DEFAULT_FROM_ADDR,
-                 reply_to=None,
-                 context=None,
-                 template_basename="emails/email_event",
-                 build_html=True,
-                 body=None,
-                 attachments=None):
-        if context is None:
-            context = {}
-        context['event'] = event
-        super(EventEmailGenerator, self).__init__(
-            subject=subject,
-            to_emails=to_emails,
-            cc=cc,
-            bcc=bcc,
-            from_email=from_email,
-            reply_to=reply_to,
-            context=context,
-            template_basename=template_basename,
-            build_html=build_html,
-            body=body,
-            attachments=attachments)
+    def __init__(self, event=None, subject="LNL Event", template_basename="emails/email_event", context=None, **kwargs):
+        super().__init__(subject=subject, template_basename=template_basename,
+                         context={**(context or {}), 'event': event}, **kwargs)
 
 
 class CcAddEmailGenerator(DefaultLNLEmailGenerator):
     """"You're on the crew": sent to a new crew chief or assigned crew member with the workorder and a calendar invite."""
 
-    def __init__(self,
-                 position=None,
-                 subject=None,
-                 to_emails=None,
-                 cc=None,
-                 bcc=None,
-                 from_email=settings.DEFAULT_FROM_ADDR,
-                 reply_to=None,
-                 context=None,
-                 template_basename="emails/email_ccadd",
-                 build_html=True,
-                 attachments=None):
-        if to_emails is None:
-            to_emails = [position.person.email]
-        if subject is None:
-            subject = "You're a crew chief" if position.is_chief else "You're on the crew: %s" % position.job
-        if context is None:
-            context = {}
-        context.update(position=position, event=position.event)
-        super(CcAddEmailGenerator, self).__init__(
-            subject=subject,
-            to_emails=to_emails,
-            cc=cc,
-            bcc=bcc,
-            from_email=from_email,
-            reply_to=reply_to,
-            context=context,
-            template_basename=template_basename,
-            build_html=build_html,
-            body=None,
-            attachments=attachments)
+    def __init__(self, position, context=None, **kwargs):
+        super().__init__(
+            subject="You're a crew chief" if position.is_chief else "You're on the crew: %s" % position.job,
+            to_emails=[position.person.email], template_basename="emails/email_ccadd",
+            context={**(context or {}), 'position': position, 'event': position.event}, **kwargs)
 
 
 class ReportReminderEmailGenerator(DefaultLNLEmailGenerator):
     """A reminder to write a crew chief report, from a ``ReportReminder``."""
 
-    def __init__(self,
-                 reminder=None,
-                 subject="Crew chief report reminder",
-                 to_emails=None,
-                 cc=None,
-                 bcc=None,
-                 from_email=settings.DEFAULT_FROM_ADDR,
-                 reply_to=None,
-                 context=None,
-                 template_basename="emails/email_reportreminder",
-                 build_html=True,
-                 attachments=None):
-        if to_emails is None:
-            to_emails = [reminder.crew_chief.email]
-        if context is None:
-            context = {}
-        context['reminder'] = reminder
-        super(ReportReminderEmailGenerator, self).__init__(
-            subject=subject,
-            to_emails=to_emails,
-            cc=cc,
-            bcc=bcc,
-            from_email=from_email,
-            reply_to=reply_to,
-            context=context,
-            template_basename=template_basename,
-            build_html=build_html,
-            body=None,
-            attachments=attachments)
+    def __init__(self, reminder, context=None, **kwargs):
+        super().__init__(subject="Crew chief report reminder", to_emails=[reminder.crew_chief.email],
+                         template_basename="emails/email_reportreminder",
+                         context={**(context or {}), 'reminder': reminder}, **kwargs)
 
 
-class BillingEmailGenerator(DefaultLNLEmailGenerator):
-    """A bill sent to a client."""
+class BillingEmailGenerator(EventEmailGenerator):
+    """A bill sent to a client. The Treasurer gets a copy, and any reply."""
 
-    def __init__(self,
-                 event=None,
-                 subject="Invoice for LNL Services",
-                 to_emails=settings.DEFAULT_TO_ADDR,
-                 cc=None,
-                 bcc=[settings.EMAIL_TARGET_T],
-                 from_email=settings.DEFAULT_FROM_ADDR,
-                 reply_to=[settings.EMAIL_TARGET_T],
-                 context=None,
-                 template_basename="emails/email_billing",
-                 build_html=True,
-                 body=None,
-                 attachments=None):
-        if context is None:
-            context = {}
-        context['event'] = event
-        super(BillingEmailGenerator, self).__init__(
-            subject=subject,
-            to_emails=to_emails,
-            cc=cc,
-            bcc=bcc,
-            from_email=from_email,
-            reply_to=reply_to,
-            context=context,
-            template_basename=template_basename,
-            build_html=build_html,
-            body=body,
-            attachments=attachments)
+    def __init__(self, event=None, subject="Invoice for LNL Services", **kwargs):
+        super().__init__(event, subject, template_basename="emails/email_billing", bcc=[settings.EMAIL_TARGET_T],
+                         reply_to=[settings.EMAIL_TARGET_T], **kwargs)
 
 
-class SurveyEmailGenerator(DefaultLNLEmailGenerator):
-    """The post-event survey invitation."""
+class SurveyEmailGenerator(EventEmailGenerator):
+    """The post-event survey invitation. ``EMAIL_TARGET_VP_DB`` gets a copy."""
 
-    def __init__(self,
-                 event=None,
-                 subject="Post-event survey for your recent event",
-                 to_emails=settings.DEFAULT_TO_ADDR,
-                 cc=None,
-                 bcc=[settings.EMAIL_TARGET_VP_DB],
-                 from_email=settings.DEFAULT_FROM_ADDR,
-                 reply_to=None,
-                 context=None,
-                 template_basename="emails/email_survey",
-                 build_html=True,
-                 attachments=None):
-        if context is None:
-            context = {}
+    def __init__(self, event, subject="Post-event survey for your recent event", context=None, **kwargs):
         from events.surveys import key_for
-        context['event'] = event
-        context['survey_key'] = key_for(event)
-        super(SurveyEmailGenerator, self).__init__(
-            subject=subject,
-            to_emails=to_emails,
-            cc=cc,
-            bcc=bcc,
-            from_email=from_email,
-            reply_to=reply_to,
-            context=context,
-            template_basename=template_basename,
-            build_html=build_html,
-            body=None,
-            attachments=attachments)
+        super().__init__(event, subject, template_basename="emails/email_survey", bcc=[settings.EMAIL_TARGET_VP_DB],
+                         context={**(context or {}), 'survey_key': key_for(event)}, **kwargs)
 
-
-class GenericEmailGenerator(DefaultLNLEmailGenerator):
-    """Any message in the plain LNL layout."""
-
-    def __init__(self,
-                 subject=None,
-                 to_emails=settings.DEFAULT_TO_ADDR,
-                 cc=None,
-                 bcc=None,
-                 from_email=settings.DEFAULT_FROM_ADDR,
-                 reply_to=None,
-                 context=None,
-                 build_html=True,
-                 body=None,
-                 attachments=None):
-        if context is None:
-            context = {}
-        super(GenericEmailGenerator, self).__init__(
-            subject=subject,
-            to_emails=to_emails,
-            cc=cc,
-            bcc=bcc,
-            from_email=from_email,
-            reply_to=reply_to,
-            context=context,
-            template_basename="emails/email_generic",
-            build_html=build_html,
-            body=body,
-            attachments=attachments
-        )

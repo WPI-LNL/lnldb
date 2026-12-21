@@ -29,6 +29,7 @@ def needs_card(person):
 
 
 def may_ask_for_others(user):
+    """Whoever approves temp IDs may ask for one for someone else."""
     return user.has_perm('access.approve_tempidrequest')
 
 
@@ -92,6 +93,7 @@ def asked(request):
 
 @transaction.atomic
 def approve(request, user):
+    """Approve a request, and tell the person and, unless it is a physical card, whoever puts temp IDs in."""
     request.status, request.decided_by, request.decided_on = TempIDRequest.APPROVED, user, timezone.now()
     request.save()
     if request.physical:
@@ -109,6 +111,7 @@ def approve(request, user):
 
 @transaction.atomic
 def decline(request, user, because):
+    """Turn a request down, and tell the person why."""
     request.status, request.decided_by, request.decided_on = TempIDRequest.DECLINED, user, timezone.now()
     request.declined_because = because
     request.save()

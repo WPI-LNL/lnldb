@@ -11,8 +11,9 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import dateformat, timezone
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
+
+from helpers.util import own_page
 
 from .forms import AddPeopleForm, ReasonForm, TraineeForm, TrainingEditForm, TrainingForm
 from .models import TrainingType, Training, Trainee, current_standing
@@ -46,13 +47,10 @@ def training_list_all(request):
     """ The old address of the everyone list """
     return HttpResponseRedirect(reverse('members:training:list') + '?who=all')
 
+
 def _next_or(request, default):
     """ Where to go after an action: the page it was started from (``next``, if on this site), else ``default`` """
-    nxt = request.POST.get('next') or request.GET.get('next')
-    if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()},
-                                               require_https=request.is_secure()):
-        return nxt
-    return default
+    return own_page(request, request.POST.get('next') or request.GET.get('next'), default)
 
 
 def _session_url(training):
@@ -287,7 +285,6 @@ def authorization(request):
     they sign in with their own WPI accounts, which hold no LNL permissions. The menu lists it under Training
     (data/navigation.py).
     """
-    context = {}
     standing = current_standing(
         Trainee.objects.filter(training__training_type__authorizes_above_stage=True)
         .select_related('training', 'person__exec_position'))
@@ -296,11 +293,11 @@ def authorization(request):
     for trainee in standing.values():
         if trainee.is_valid():
             authorized.setdefault(trainee.person_id, trainee)
-    context['batten_users'] = sorted(authorized.values(),
-                                     key=lambda t: (t.person.last_name.lower(), t.person.first_name.lower()))
-    context['callers'] = get_user_model().objects.filter(Q(is_active=True, groups__name="Officer") | 
-                                                         Q(is_active=True, groups__name__contains="Facilities Liaison") |
-                                                         Q(is_active=True, groups__name__contains="Authorized Caller")
-                                                         ).select_related('exec_position').distinct()
-    context['fl'] = get_user_model().objects.filter(is_active=True, groups__name__contains="Facilities Liaison").distinct()
-    return render(request, 'traininglist_authorization.html', context)
+    active = get_user_model().objects.filter(is_active=True)
+    return render(request, 'traininglist_authorization.html', {
+        'batten_users': sorted(authorized.values(),
+                               key=lambda t: (t.person.last_name.lower(), t.person.first_name.lower())),
+        'callers': active.filter(Q(groups__name="Officer") | Q(groups__name__contains="Facilities Liaison")
+                                 | Q(groups__name__contains="Authorized Caller"))
+        .select_related('exec_position').distinct(),
+        'fl': active.filter(groups__name__contains="Facilities Liaison").distinct()})

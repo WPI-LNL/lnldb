@@ -18,7 +18,7 @@ from django.utils import timezone
 from events import crew
 from events.making import prepare, settle
 from events.models import (BaseEvent, Event2019, EventAttachment, EventGroup, EventLocation, EventOccurrence,
-                           EventArbitrary, ExtraInstance, Position, PullItem, Rental, ServiceAnswer,
+                           EventArbitrary, ExtraInstance, LocationRole, Position, PullItem, Rental, ServiceAnswer,
                            ServiceInstance, ServicePrice)
 from events.states import OFF, State
 from events.tell import link_to, tell as send
@@ -105,7 +105,7 @@ def copy_event(event, days, what, user, name=None, location=None, group=None, re
         if what.places:
             EventLocation.objects.bulk_create(
                 EventLocation(event=copy, location=place.location, role=place.role, active=False)
-                for place in event.places.exclude(role__purpose='main'))
+                for place in event.places.exclude(role__purpose=LocationRole.Purpose.MAIN))
         parts = {}
         if what.occurrences and what.times:
             for part in event.occurrences.all():
@@ -126,8 +126,8 @@ def copy_event(event, days, what, user, name=None, location=None, group=None, re
 
 def _home(event):
     """Where an event is without its rain plan."""
-    main = event.places.filter(role__purpose='main').select_related('location').first()
-    rain = event.places.filter(role__purpose='rain', active=True).exists()
+    main = event.places.filter(role__purpose=LocationRole.Purpose.MAIN).select_related('location').first()
+    rain = event.places.filter(role__purpose=LocationRole.Purpose.RAIN, active=True).exists()
     return main.location if main and rain else event.location
 
 

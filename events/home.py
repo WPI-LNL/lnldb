@@ -39,7 +39,7 @@ from django.utils import timezone
 from data.models import HOME_SECTIONS, HomeSection
 from data.templatetags.lnldb_tags import day, when
 from events import reports
-from events.models import HAS_PROJECTION, BaseEvent, EventKind, with_bills
+from events.models import HAS_PROJECTION, BaseEvent, EventKind, Position, with_bills
 from events.lists import LISTS, events_url
 from events.states import NOT_OFF, UNDER_WAY, State
 from events.visibility import visible_to
@@ -58,8 +58,7 @@ MEETING_HISTORY = datetime.timedelta(days=180)
 GENERAL_MEETING = 'General'
 
 
-
-class Section(object):
+class Section:
     """ One block of Home: a heading, its rows, and where the full list is. """
 
     def __init__(self, key, title, rows=(), total=None, more_url=None, more_label=None, empty=None, counts=None,
@@ -89,6 +88,11 @@ def _first(events):
     return {'rows': rows, 'total': len(rows) if len(rows) < SHOW else events.count()}
 
 
+def _top(rows):
+    """ The first few of a list already read, and how many there are in all. """
+    return {'rows': rows[:SHOW], 'total': len(rows)}
+
+
 def _my_next_events(user, now):
     """ Events this person chiefs or crews that have not ended yet, soonest first. """
     events = BaseEvent.objects.filter(NOT_OFF, datetime_end__gte=now).exclude(state=State.CLOSED)\
@@ -113,9 +117,9 @@ def _owed_after_events(user, now):
     """
     rows = {}
     for duty in reports.missing(person=user, event__state=State.HAPPENED):
-        rows[duty.event.pk if duty.event else duty.group] = {'event': duty.event, 'group': duty.group, 'report': duty.url, 'hours': False,
-                            'ended': duty.ended}
-    led = BaseEvent.objects.filter(state=State.HAPPENED, positions__tier='chief', positions__person=user) \
+        rows[duty.event.pk if duty.event else duty.group] = {
+            'event': duty.event, 'group': duty.group, 'report': duty.url, 'hours': False, 'ended': duty.ended}
+    led = BaseEvent.objects.filter(state=State.HAPPENED, positions__tier=Position.CHIEF, positions__person=user) \
         .annotate(worked=Count('hours', filter=Q(hours__hours__gt=0), distinct=True)).filter(worked=0).distinct()
     for event in led:
         rows.setdefault(event.pk, {'event': event, 'group': None, 'report': None, 'ended': event.datetime_end})
@@ -315,7 +319,8 @@ def _soon(user, now):
     events = visible_to(user, BaseEvent.objects.filter(
         Q(datetime_start__range=(today_min, end_max)) | Q(datetime_end__range=(today_min, end_max))))\
         .filter(UNDER_WAY)\
-        .select_related('location', 'kind').prefetch_related('org', 'positions__areas__category', 'positions__person').order_by('datetime_start')
+        .select_related('location', 'kind').prefetch_related('org', 'positions__areas__category', 'positions__person')\
+        .order_by('datetime_start')
     return events, max(round(hours / 24), 2)
 
 
@@ -433,64 +438,66 @@ def build(user, now=None):
     """ Every section Home shows this user, sorted by column order. Each section's place says where it sits. """
     now = now or timezone.now()
     allowed, place = _allowed(user)
-    sections = []
+    sections = [place(section) for sections_for in (_for_members, _for_running_events, _for_treasurer, _for_projection,
+                                                    _for_secretary, _for_other_officers, _for_billing, _for_clients)
+                for section in sections_for(user, now, allowed)]
+    sections.sort(key=lambda s: s.order)       # stable: sections with the same order keep the order above
+    return sections
 
-    def add(section):
-        sections.append(place(section))
 
-    if user.is_lnl:
-        if allowed('checkin'):
-            checkin = _checkin(user, now)
-            if checkin:
-                add(Section('checkin', 'Check in', rows=[checkin]))
-        if allowed('owed'):
-            owed = _owed_after_events(user, now)
-            if owed:
-                add(Section('owed', 'To do after your events', owed[:SHOW], total=len(owed),
-                            more_url=reverse('my:events'), more_label='All your events'))
-        if allowed('next'):
-            rows, total = _my_next_events(user, now)
-            add(Section('next', 'Your next events', rows, total=total, more_url=reverse('my:events'),
-                        more_label='All your events', empty="You're not on a crew for anything coming up."))
-        if allowed('meeting'):
-            meetings = _next_meetings(user, now)
-            if meetings:
-                can_open = user.has_perm('meetings.view_mtg_attendance')
-                add(Section('meeting', 'Next meeting' if len(meetings) == 1 else 'Next meetings',
-                            [{'meeting': m, 'url': m.get_absolute_url() if can_open else None} for m in meetings]))
-        if allowed('term'):
-            term, counts = _this_term(user, now)
-            if term is not None:
-                add(Section('term', 'This term', counts=counts,
-                            note='%s term, since %s %d' % (term.code, term.first.strftime('%b'), term.first.day)))
-        if allowed('soon'):
-            events, days = _soon(user, now)
-            calendar = reverse('events:calendar') if user.has_perm('events.view_events') else None
-            add(Section('soon', 'Happening in the next %d days' % days, events, more_url=calendar,
-                        more_label='Calendar', empty='Nothing is on in the next %d days.' % days))
+# Each of these gives the sections of one kind of reader, in the order Home shows them unless the admin says otherwise.
+# ``allowed`` is the admin's Home sections (``_allowed``); the permission beside it is the one the section's page asks for.
 
+def _for_members(user, now, allowed):
+    if not user.is_lnl:
+        return
+    if allowed('checkin'):
+        checkin = _checkin(user, now)
+        if checkin:
+            yield Section('checkin', 'Check in', rows=[checkin])
+    if allowed('owed'):
+        owed = _owed_after_events(user, now)
+        if owed:
+            yield Section('owed', 'To do after your events', **_top(owed), more_url=reverse('my:events'),
+                          more_label='All your events')
+    if allowed('next'):
+        rows, total = _my_next_events(user, now)
+        yield Section('next', 'Your next events', rows, total=total, more_url=reverse('my:events'),
+                      more_label='All your events', empty="You're not on a crew for anything coming up.")
+    if allowed('meeting'):
+        meetings = _next_meetings(user, now)
+        if meetings:
+            can_open = user.has_perm('meetings.view_mtg_attendance')
+            yield Section('meeting', 'Next meeting' if len(meetings) == 1 else 'Next meetings',
+                          [{'meeting': m, 'url': m.get_absolute_url() if can_open else None} for m in meetings])
+    if allowed('term'):
+        term, counts = _this_term(user, now)
+        if term is not None:
+            yield Section('term', 'This term', counts=counts,
+                          note='%s term, since %s %d' % (term.code, term.first.strftime('%b'), term.first.day))
+    if allowed('soon'):
+        events, days = _soon(user, now)
+        calendar = reverse('events:calendar') if user.has_perm('events.view_events') else None
+        yield Section('soon', 'Happening in the next %d days' % days, events, more_url=calendar, more_label='Calendar',
+                      empty='Nothing is on in the next %d days.' % days)
+
+
+def _for_running_events(user, now, allowed):
+    """ What coming events still need: an answer, a chief, crew, door access, a payer. """
     if allowed('chief') and user.has_perm('events.can_chief_event') and user.has_perm('events.view_events'):
-        add(Section('chief', 'Needs a chief in the next three weeks', **_first(_needs_chief(user, now)),
-                    more_url=events_url('needs-chief'),
-                    more_label='Every event that needs a chief',
-                    empty='Every event in the next three weeks has its chiefs.'))
-
+        yield Section('chief', 'Needs a chief in the next three weeks', **_first(_needs_chief(user, now)),
+                      more_url=events_url('needs-chief'), more_label='Every event that needs a chief',
+                      empty='Every event in the next three weeks has its chiefs.')
     if allowed('approve') and user.has_perm('events.approve_event'):
-        add(Section('approve', 'Requests waiting for an answer', **_first(_awaiting_approval(user, now)),
-                    more_url=events_url('requested'), more_label='Requested events',
-                    empty='No requests waiting.'))
-
+        yield Section('approve', 'Requests waiting for an answer', **_first(_awaiting_approval(user, now)),
+                      more_url=events_url('requested'), more_label='Requested events', empty='No requests waiting.')
     if allowed('chief-week') and user.has_perm('events.view_events'):
-        events = _missing_chief_this_week(user, now)
-        add(Section('chief-week', 'Missing a chief this week', events[:SHOW], total=len(events),
-                    more_url=events_url('needs-chief'), more_label='Every event that needs a chief',
-                    empty='Every event this week has its chiefs.'))
-
+        yield Section('chief-week', 'Missing a chief this week', **_top(_missing_chief_this_week(user, now)),
+                      more_url=events_url('needs-chief'), more_label='Every event that needs a chief',
+                      empty='Every event this week has its chiefs.')
     if allowed('crew') and user.has_perm('events.view_events'):
-        rows = _crew_wanted(user)
-        add(Section('crew', 'Crew wanted', rows[:SHOW], total=len(rows), more_url=reverse('events:open-positions'),
-                    more_label='Open positions', empty='No crew is wanted on coming events.'))
-
+        yield Section('crew', 'Crew wanted', **_top(_crew_wanted(user)), more_url=reverse('events:open-positions'),
+                      more_label='Open positions', empty='No crew is wanted on coming events.')
     if allowed('access'):
         from access.bulk import waiting
         from access.models import TempIDRequest
@@ -501,136 +508,139 @@ def build(user, now=None):
             counts.append(('Temp IDs to approve', TempIDRequest.objects.filter(status=TempIDRequest.ASKED).count(),
                            reverse('access:temp-ids')))
         if counts:
-            add(Section('access', 'Card access', counts=counts))
-
+            yield Section('access', 'Card access', counts=counts)
     if allowed('payers') and user.has_perm('events.view_events'):
         from events.jobs import without_payer
         events = visible_to(user, without_payer(now)).select_related('location', 'kind')
-        add(Section('payers', 'No payer yet', **_first(events),
-                    empty='Every event in the next three weeks has someone to pay for it.'))
+        yield Section('payers', 'No payer yet', **_first(events),
+                      empty='Every event in the next three weeks has someone to pay for it.')
 
-    if user.has_perm('finance.view_subledger') and (allowed('unpaid') or allowed('year')):
-        from finance.calculators import billing_receivables, event_pnl_rows
-        from finance.models import current_fiscal_year, dollars
-        if allowed('unpaid'):
-            rows = billing_receivables()
-            owed = sum((row['owed'] for row in rows), 0)
-            add(Section('unpaid', 'Unpaid bills', rows[:SHOW], total=len(rows),
-                        note='%s owed, longest first' % dollars(owed) if rows else None,
-                        more_url=reverse('finance:events') + '?fy=all&flag=billed_not_received&show=all',
-                        more_label='Every unpaid bill', empty='Every bill is paid.'))
-        if allowed('year'):
-            # Each event counts in the year it ran in, multi-bill shares included (finance.calculators). Received is
-            # what came in against the bills, so the three add up: money beyond a bill is on the finance pages.
-            year = current_fiscal_year()
-            rows = event_pnl_rows(year, include_unlinked=True)
-            billed = sum((row['billed'] or 0 for row in rows), 0)
-            owed = sum((row['owed'] or 0 for row in rows), 0)
-            url = reverse('finance:events') + '?fy=%d' % year
-            add(Section('year', 'This fiscal year', note='FY%s so far' % str(year)[-2:], money=True, counts=[
-                ('Billed', billed, url), ('Received against bills', billed - owed, url), ('Still owed', owed, url)]))
 
+def _for_treasurer(user, now, allowed):
+    if not user.has_perm('finance.view_subledger') or not (allowed('unpaid') or allowed('year')):
+        return
+    from finance.calculators import billing_receivables, event_pnl_rows
+    from finance.models import current_fiscal_year, dollars
+    if allowed('unpaid'):
+        rows = billing_receivables()
+        owed = sum((row['owed'] for row in rows), 0)
+        yield Section('unpaid', 'Unpaid bills', **_top(rows),
+                      note='%s owed, longest first' % dollars(owed) if rows else None,
+                      more_url=reverse('finance:events') + '?fy=all&flag=billed_not_received&show=all',
+                      more_label='Every unpaid bill', empty='Every bill is paid.')
+    if allowed('year'):
+        # Each event counts in the year it ran in, multi-bill shares included (finance.calculators). Received is
+        # what came in against the bills, so the three add up: money beyond a bill is on the finance pages.
+        year = current_fiscal_year()
+        rows = event_pnl_rows(year, include_unlinked=True)
+        billed = sum((row['billed'] or 0 for row in rows), 0)
+        owed = sum((row['owed'] or 0 for row in rows), 0)
+        url = reverse('finance:events') + '?fy=%d' % year
+        yield Section('year', 'This fiscal year', note='FY%s so far' % str(year)[-2:], money=True, counts=[
+            ('Billed', billed, url), ('Received against bills', billed - owed, url), ('Still owed', owed, url)])
+
+
+def _for_projection(user, now, allowed):
     if user.has_perm('projection.view_filmshowing'):
         if allowed('film-details'):
-            rows = _films_needing_details(user, now)
-            add(Section('film-details', 'Films needing details', rows[:SHOW], total=len(rows),
-                        more_url=reverse('projection:film-showings'), more_label='Film showings',
-                        empty='Every coming film has its title, poster, year, runtime and rating.'))
+            yield Section('film-details', 'Films needing details', **_top(_films_needing_details(user, now)),
+                          more_url=reverse('projection:film-showings'), more_label='Film showings',
+                          empty='Every coming film has its title, poster, year, runtime and rating.')
         if allowed('unadvertised'):
             rows = _not_advertised(user, now)
             if rows:
-                add(Section('unadvertised', 'Not on the films page yet', rows[:SHOW], total=len(rows),
-                            more_url=reverse('projection:film-showings'), more_label='Film showings'))
-
+                yield Section('unadvertised', 'Not on the films page yet', **_top(rows),
+                              more_url=reverse('projection:film-showings'), more_label='Film showings')
     if user.has_perm('events.view_events'):
         if allowed('projectionists'):
-            rows = _projectionists_needed(user, now)
-            add(Section('projectionists', 'Projectionists needed in the next three weeks', rows[:SHOW],
-                        total=len(rows), more_url=reverse('events:open-positions'), more_label='Open positions',
-                        empty='Every film in the next three weeks has its crew.'))
+            yield Section('projectionists', 'Projectionists needed in the next three weeks',
+                          **_top(_projectionists_needed(user, now)), more_url=reverse('events:open-positions'),
+                          more_label='Open positions', empty='Every film in the next three weeks has its crew.')
         if allowed('film-week'):
-            add(Section('film-week', 'Film nights this week', **_first(_film_nights_this_week(user, now)),
-                        empty='No films this week.'))
+            yield Section('film-week', 'Film nights this week', **_first(_film_nights_this_week(user, now)),
+                          empty='No films this week.')
 
+
+def _for_secretary(user, now, allowed):
     notices, unattended, no_minutes = _secretarys_meetings(now)
     if allowed('notices') and user.has_perm('meetings.send_mtg_notice'):
-        add(Section('notices', 'Meeting notices to write', notices, empty='Every meeting this week has its notice.'))
+        yield Section('notices', 'Meeting notices to write', notices, empty='Every meeting this week has its notice.')
     if user.has_perm('meetings.edit_mtg'):
         if allowed('attendance'):
-            add(Section('attendance', 'Attendance to record', unattended, more_url=reverse('meetings:list'),
-                        more_label='Meetings', empty='Every meeting in the last 30 days has its attendance.'))
+            yield Section('attendance', 'Attendance to record', unattended, more_url=reverse('meetings:list'),
+                          more_label='Meetings', empty='Every meeting in the last 30 days has its attendance.')
         if allowed('minutes'):
-            add(Section('minutes', 'Minutes to write', no_minutes, more_url=reverse('meetings:list'),
-                        more_label='Meetings', empty='Every meeting in the last 30 days has its minutes.'))
-
+            yield Section('minutes', 'Minutes to write', no_minutes, more_url=reverse('meetings:list'),
+                          more_label='Meetings', empty='Every meeting in the last 30 days has its minutes.')
     if allowed('membership') and user.has_perm('accounts.change_membership'):
         from accounts.views import membership_changes
         changes = membership_changes()
         url = reverse('accounts:secretary_dashboard')
-        add(Section('membership', 'Active status changes', note='Suggested on the Secretary dashboard', counts=[
+        yield Section('membership', 'Active status changes', note='Suggested on the Secretary dashboard', counts=[
             (label, len(changes[key]), url) for label, key in (
                 ('To activate', 'members_to_activate'), ('Waiting on PIT 1', 'members_waiting_on_pit1'),
                 ('Missing a required category', 'members_missing_categories'),
                 ('To deactivate', 'members_to_deactivate'), ('To associate', 'members_to_associate'),
-                ('On Away', 'members_on_away'))]))
+                ('On Away', 'members_on_away'))])
 
+
+def _for_other_officers(user, now, allowed):
+    """ The Advisor's, the Webmaster's, the trainers' and the Repeater Manager's. """
     if allowed('put-in') and user.has_perm('access.put_in_tempidrequest'):
-        rows = _temp_ids_to_put_in()
-        add(Section('put-in', "Temp IDs to put in", rows[:SHOW], total=len(rows), more_url=reverse('access:temp-ids'),
-                    more_label='Temp IDs', empty="No temp ID is waiting to be put into WPI's system."))
+        yield Section('put-in', "Temp IDs to put in", **_top(_temp_ids_to_put_in()), more_url=reverse('access:temp-ids'),
+                      more_label='Temp IDs', empty="No temp ID is waiting to be put into WPI's system.")
     if allowed('trainings') and user.has_perm('members.view_training'):
-        rows = _trainings_expiring(now)
-        add(Section('trainings', 'Trainings expiring in the next month', rows[:SHOW], total=len(rows),
-                    more_url=reverse('members:training:list'), more_label='Trainings',
-                    empty="No active member's training runs out in the next month."))
+        yield Section('trainings', 'Trainings expiring in the next month', **_top(_trainings_expiring(now)),
+                      more_url=reverse('members:training:list'), more_label='Trainings',
+                      empty="No active member's training runs out in the next month.")
     if allowed('jobs') and user.has_perm('data.view_jobrun'):
-        add(Section('jobs', 'Scheduled jobs', _job_problems(now), empty='Every scheduled job is running as it should.'))
+        yield Section('jobs', 'Scheduled jobs', _job_problems(now), empty='Every scheduled job is running as it should.')
     if allowed('member-details') and user.has_perm('accounts.view_member'):
-        rows = _members_missing_details()
-        add(Section('member-details', 'Members missing details', rows[:SHOW], total=len(rows),
-                    empty='Every active member and officer has a WPI ID, name and email.'))
-
+        yield Section('member-details', 'Members missing details', **_top(_members_missing_details()),
+                      empty='Every active member and officer has a WPI ID, name and email.')
     if allowed('radios') and user.has_perm('accounts.edit_mdc'):
         from accounts import radios
         from accounts.models import Radio
         from accounts.views import not_agreed, shared_mdcs, waiting_for_mdc
         checkout, ids = reverse('accounts:radio-checkout'), reverse('accounts:mdc')
-        add(Section('radios', 'Radios', counts=[
+        yield Section('radios', 'Radios', counts=[
             ("Members' radios to approve", radios.waiting().count(), reverse('accounts:radio-requests')),
             ('Out of the charger', Radio.objects.filter(holder__isnull=False).count(), checkout),
             ('Missing from the charger', len(radios.flagged()), checkout),
             ('Radio IDs two share', len(shared_mdcs()), ids),
             ('Agreed, waiting for a radio ID', waiting_for_mdc().count(), ids),
             ("Haven't agreed to the guidelines", not_agreed().count(), ids),
-        ]))
+        ])
 
-    if allowed('money'):
-        counts = []
-        if user.has_perm('events.review_event'):
-            n = visible_to(user, LISTS['pending-review'].events()).count()
-            counts.append(('Waiting for billing review', n, events_url('pending-review')))
-        if user.has_perm('events.bill_event'):
-            from finance.billing import CREATE_ISD, READY, billing_items, by_stage
-            from finance.views.billing import billing_url
-            stages = by_stage(billing_items(user))
-            counts.append(('Ready to bill', len(stages[READY]), billing_url(READY)))
-            counts.append(('ISDs to create', len(stages[CREATE_ISD]), billing_url(CREATE_ISD)))
-            # Closing paid events is tidying up, not a task waiting on someone, and
-            # years of it make a number that means nothing at a glance. It stays on
-            # the Billing page's Paid tab.
-        if user.has_perm('finance.edit_subledger'):
-            from finance.models import WorkdayTransaction
-            counts.append(('Workday lines to settle', WorkdayTransaction.objects.unreconciled().count(),
-                           reverse('finance:queue')))
-        if counts:
-            add(Section('money', 'Billing and money', counts=counts))
 
+def _for_billing(user, now, allowed):
+    if not allowed('money'):
+        return
+    counts = []
+    if user.has_perm('events.review_event'):
+        n = visible_to(user, LISTS['pending-review'].events()).count()
+        counts.append(('Waiting for billing review', n, events_url('pending-review')))
+    if user.has_perm('events.bill_event'):
+        from finance.billing import CREATE_ISD, READY, billing_items, by_stage
+        from finance.views.billing import billing_url
+        stages = by_stage(billing_items(user))
+        counts.append(('Ready to bill', len(stages[READY]), billing_url(READY)))
+        counts.append(('ISDs to create', len(stages[CREATE_ISD]), billing_url(CREATE_ISD)))
+        # Closing paid events is tidying up, not a task waiting on someone, and
+        # years of it make a number that means nothing at a glance. It stays on
+        # the Billing page's Paid tab.
+    if user.has_perm('finance.edit_subledger'):
+        from finance.models import WorkdayTransaction
+        counts.append(('Workday lines to settle', WorkdayTransaction.objects.unreconciled().count(),
+                       reverse('finance:queue')))
+    if counts:
+        yield Section('money', 'Billing and money', counts=counts)
+
+
+def _for_clients(user, now, allowed):
     if allowed('requests') and not user.is_lnl:
         requests = with_bills(user.submitter.filter(NOT_OFF, datetime_end__gte=now))\
             .select_related('location').order_by('datetime_start')
-        add(Section('requests', 'Your upcoming requests', requests[:10], total=requests.count(),
-                    more_url=reverse('my:workorders'), more_label='My workorders',
-                    empty='You have no upcoming events with LNL.'))
-
-    sections.sort(key=lambda s: s.order)       # stable: sections with the same order keep the order above
-    return sections
+        yield Section('requests', 'Your upcoming requests', requests[:10], total=requests.count(),
+                      more_url=reverse('my:workorders'), more_label='My workorders',
+                      empty='You have no upcoming events with LNL.')

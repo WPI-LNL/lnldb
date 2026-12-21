@@ -29,8 +29,6 @@ def _app():
 def acquire_graph_access_token():
     """A Microsoft Graph token for the LNLDB itself (not for a person), from the cache or a new one. None if
     Microsoft refuses; the reason is printed."""
-    result = None
-
     # account=None: the token is for the app, not for a signed-in person.
     app = _app()
     result = app.acquire_token_silent([settings.GRAPH_API_SCOPE], account=None)
@@ -47,6 +45,7 @@ def acquire_graph_access_token():
         print(result.get("correlation_id"))  # Microsoft asks for this in bug reports
         return None
 
+
 def search_users(q):
     """Search WPI's directory (Microsoft Graph) by display name."""
     token = acquire_graph_access_token()
@@ -58,12 +57,12 @@ def search_users(q):
         },
         params={
             '$select': 'givenName,surname,mail,onPremisesSamAccountName,employeeId,OnPremisesExtensionAttributes',
-            #'$search': f'displayName:{q}'
             '$search': "\"displayName:" + q.replace('"', '') + "\""
         },
         timeout=10
     )
     return results
+
 
 def search_or_create_users(q):
     """Search WPI's directory and make an account for each person found who doesn't have one yet, so they can be

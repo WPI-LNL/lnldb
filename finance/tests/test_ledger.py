@@ -28,7 +28,7 @@ class LedgerRowsTestCase(FinanceViewTestCase):
     """ A few entries of each kind, for the facet and the sort tests to read. """
 
     def setUp(self):
-        super(LedgerRowsTestCase, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
 
         self.tag = ProjectTag.objects.create(name='New Equipment List 2026')
@@ -204,7 +204,7 @@ class LedgerSortTests(LedgerRowsTestCase):
     """
 
     def setUp(self):
-        super(LedgerSortTests, self).setUp()
+        super().setUp()
         self._refund()
         self._encumbrance()
 
@@ -273,7 +273,7 @@ class BulkActionGuardTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(BulkActionGuardTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
         expense_txn = self.make_txn(op='OT-G1', amount='-120.00')
         self.expense = ParsedTransaction.objects.create(
@@ -466,7 +466,7 @@ class LedgerReceiptTests(FinanceViewTestCase):
     """ A receipt is a scan of somebody's purchase: only for those allowed to see receipts. """
 
     def setUp(self):
-        super(LedgerReceiptTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger')
         txn = self.make_txn(op='OT-R1', amount='-120.00')
         entry = ParsedTransaction.objects.create(

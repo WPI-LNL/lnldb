@@ -1,8 +1,7 @@
 """Projection forms: projectionists, PITs, PIT requests, and adding a term's showings."""
-from __future__ import division
 import datetime
 
-from ajax_select.fields import (AutoCompleteSelectField, AutoCompleteSelectMultipleField)
+from ajax_select.fields import AutoCompleteSelectField, AutoCompleteSelectMultipleField
 from crispy_forms.bootstrap import FormActions, InlineCheckboxes
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import HTML, Field, Layout, Submit
@@ -32,14 +31,12 @@ class ProjectionistUpdateForm(forms.ModelForm):
         self.helper.form_action = ''
         self.helper.form_tag = False
         self.helper.layout = Layout(
-
-            # 'pit_level',
             'license_number',
             Field('license_expiry', css_class="datepick"),
             # Empties the expiry (form_crispy_projection.html); under the box, where it can't crowd it.
             HTML('<button type="button" id="resetdate" class="btn btn-outline-secondary mb-3">Reset date</button>'),
         )
-        super(ProjectionistUpdateForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     class Meta:
         model = Projectionist
@@ -55,14 +52,13 @@ class ProjectionistForm(forms.ModelForm):
         self.helper.form_action = ''
         self.helper.layout = Layout(
             'user',
-            # 'pit_level',
             'license_number',
             Field('license_expiry', css_class="datepick"),
             FormActions(
                 Submit('save', 'Add projectionist'),
             )
         )
-        super(ProjectionistForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     user = AutoCompleteSelectField('Users', required=True, plugin_options={
         'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
@@ -84,7 +80,7 @@ class InstanceForm(forms.ModelForm):
             Field('valid'),
             HTML('<hr>'),
         )
-        super(InstanceForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     created_on = forms.DateField()  # the site's date box (helpers/widgets.py), with its calendar
 
@@ -106,7 +102,7 @@ class BulkUpdateForm(forms.Form):
                 Submit('save', 'Save changes'),
             )
         )
-        super(BulkUpdateForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     users = AutoCompleteSelectMultipleField('Users', required=True, plugin_options={
         'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
@@ -172,7 +168,7 @@ class BulkCreateForm(forms.Form):
     FOR_ANOTHER = ('billing', 'sga_funded', 'gets_rights', 'rights_cost', 'service')
 
     def __init__(self, *args, user=None, **kwargs):
-        super(BulkCreateForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         if not (user and user.has_perm('events.approve_event')):
             del self.fields['auto_approve']
         self.fields['date_second'].widget.attrs['data-not-before'] = 'id_date_first'
@@ -290,7 +286,7 @@ class DateEntryFormSetBase(forms.Form):
             *self.days
         )
 
-        super(DateEntryFormSetBase, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         self.fields['date'].widget.attrs['readonly'] = True
         for field in self.fields.values():
@@ -330,35 +326,26 @@ class DateEntryFormSetBase(forms.Form):
         if not self.is_valid():
             return []
         title, series = self.cleaned_data['name'], (basics.get('series') or '').strip()
-        saturday = self.cleaned_data['date']
-        nights = [datetime.timedelta(days=days) for name, days in self.days.items() if self.cleaned_data[name]]
+        nights = sorted(datetime.timedelta(days=days) for name, days in self.days.items() if self.cleaned_data[name])
         if not nights:
             return []
         lnl_own, payer = basics.get('showing') == BulkCreateForm.LNL, basics.get('billing')
         film = EventKind.for_purpose(EventKind.Purpose.FILM)
-        start = datetime.datetime.combine(saturday, basics.get('time') or showing_time(film))
+        start = datetime.datetime.combine(self.cleaned_data['date'], basics.get('time') or showing_time(film))
         end = start + showing_length(film)
         film_showing = film_showings.run_for(title, series) if title else None
-
-        def name(n):
-            n = n if len(nights) > 1 else None
-            if film_showing is not None:
-                return film_showings.night_name(film_showing, n)
-            if series:
-                return film_showings.series_name(series)
-            return film_showings.TBD_NAME + (' #%d' % n if n else '')
 
         out = []
         with transaction.atomic():
             if film_showing is not None:
                 film_showing.save()
             group = EventGroup.objects.create(
-                name=(film_showings.series_name(series, film_showing and film_showing.title) if series
-                      else film_showing.title if film_showing else film_showings.TBD_NAME)[:128],
-                program=program, payer=None if lnl_own else payer, lnl_own=lnl_own, location=basics['location'])
-            for n, offset in enumerate(sorted(nights), start=1):
+                name=_group_name(film_showing, series)[:128], program=program, payer=None if lnl_own else payer,
+                lnl_own=lnl_own, location=basics['location'])
+            for n, offset in enumerate(nights, start=1):
                 event = prepare(Event2019(
-                    kind=film, event_name=name(n), contact=basics['contact'], location=basics['location'], program=program,
+                    kind=film, event_name=_night_name(film_showing, series, n if len(nights) > 1 else None),
+                    contact=basics['contact'], location=basics['location'], program=program,
                     lnl_own=lnl_own, is_sga_funded=bool(basics.get('sga_funded')) and not lnl_own, send_survey=False,
                     datetime_start=timezone.make_aware(start + offset), datetime_end=timezone.make_aware(end + offset)),
                     user, ip)
@@ -369,18 +356,39 @@ class DateEntryFormSetBase(forms.Form):
                 if payer is not None:
                     event.org.add(payer)
                 if not lnl_own:
-                    if basics.get('service') and not event.serviceinstance_set.filter(service=basics['service']).exists():
-                        event.serviceinstance_set.create(service=basics['service'])
-                    if basics.get('gets_rights') and not out:
-                        # Passed on at cost, so with no LNL fee on it
-                        event.rentals.create(name=film_showings.rights_name(film_showing or film_showings.TBD_NAME),
-                                             cost=basics['rights_cost'], rental_fee_applied=False)
+                    _charge_client(event, basics, film_showing, first=n == 1)
                 settle(event, user, group)
                 # Confirmed here, since there is no way to confirm many events at once.
                 if basics.get('auto_approve') and user.has_perm('events.approve_event'):
                     move(event, State.CONFIRMED, user, note='Added by the bulk film form.', quiet=True)
                 out.append(event)
         return out
+
+
+def _group_name(film_showing, series):
+    """What a week's group is called: its film, or the batch's own name (``series``) with the film after it."""
+    if series:
+        return film_showings.series_name(series, film_showing and film_showing.title)
+    return film_showing.title if film_showing else film_showings.TBD_NAME
+
+
+def _night_name(film_showing, series, n):
+    """What one night's event is called. ``n`` is its number in the week, None when it is the only one."""
+    if film_showing is not None:
+        return film_showings.night_name(film_showing, n)
+    if series:
+        return film_showings.series_name(series)
+    return film_showings.TBD_NAME + (' #%d' % n if n else '')
+
+
+def _charge_client(event, basics, film_showing, first):
+    """What another organization pays for on a night: the service, if one was chosen, and on the first the rights."""
+    if basics.get('service') and not event.serviceinstance_set.filter(service=basics['service']).exists():
+        event.serviceinstance_set.create(service=basics['service'])
+    if basics.get('gets_rights') and first:
+        # Passed on at cost, so with no LNL fee on it
+        event.rentals.create(name=film_showings.rights_name(film_showing or film_showings.TBD_NAME),
+                             cost=basics['rights_cost'], rental_fee_applied=False)
 
 
 class PITRequestForm(forms.ModelForm):
@@ -398,7 +406,7 @@ class PITRequestForm(forms.ModelForm):
                 Submit('save', 'Submit request'),
             )
         )
-        super(PITRequestForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     level = forms.ModelChoiceField(queryset=PITLevel.objects.all(), empty_label=None, label="PIT")
     scheduled_for = forms.SplitDateTimeField(label="Request date / time", required=False)
@@ -412,7 +420,7 @@ class PITRequestAdminForm(PITRequestForm):
     """The Head Projectionist's version: also approve and schedule."""
 
     def __init__(self, *args, **kwargs):
-        super(PITRequestAdminForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper.layout = Layout(
             Field('level'),
             Field('scheduled_for', css_class="form-control"),
@@ -444,7 +452,7 @@ class FilmShowingForm(forms.ModelForm):
                   "Jaws in 35mm #1. Untick to keep names changed by hand.")
 
     def __init__(self, *args, **kwargs):
-        super(FilmShowingForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.fields['format'].queryset = film_showings.formats().order_by('longname')
         self.fields['format'].empty_label = "Not chosen yet"
         shown = list(self.Meta.fields)
@@ -461,7 +469,7 @@ class EventFilmShowingForm(forms.Form):
     film_showing = forms.ModelChoiceField(queryset=FilmShowing.objects.all())
 
     def __init__(self, *args, **kwargs):
-        super(EventFilmShowingForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.layout = Layout('film_showing', form_footer("Attach"))
 
@@ -474,6 +482,6 @@ class NightForm(forms.ModelForm):
         fields = ('mywpi_url',)
 
     def __init__(self, *args, **kwargs):
-        super(NightForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.layout = Layout('mywpi_url', form_footer("Save changes"))

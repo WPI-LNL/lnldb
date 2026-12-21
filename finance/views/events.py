@@ -1,10 +1,9 @@
 """
 What each event made or lost.
 
-The question a Treasurer gets asked after a big show: "we hired a video wall
-for that, did we come out ahead?" used to need the ledger, the events app and
-a calculator. This page answers it for every event in the selected year at
-once, from the entries linked to each event and the bill the events app holds.
+The question a Treasurer gets asked after a big show is "we hired a video wall
+for that, did we come out ahead?" This page answers it for every event in the
+selected year at once, from the entries linked to each event and its bill.
 The arithmetic, and the three decisions inside it, live in
 :func:`finance.calculators.event_pnl_rows`.
 """

@@ -16,7 +16,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - `pricing.py`: frozen prices and automatic discounts. `documents.py`: quotes and estimates as sent. `views/documents.py`: their pages. `views/lines.py`: the services page, where services, their questions and their extras are all edited.
 - `copying.py`: duplicating an event, a group or a series. A new field on an event, or a new table that points at one, needs a decision there: does a copy keep it?
 - `reports.py`: who owes a crew chief report. `views/reports.py`: writing them, crew notes and reminders. `reminders.py`: sending one.
-- `views/flow.py`: details, hours, the event page (`viewevent`, template `uglydetail.html`), and the client's Workday form. `jobs.py`: the scheduled jobs.
+- `views/flow.py`: details, hours, the event page (`viewevent`, template `uglydetail.html`, a partial per tab in `partials/_event_tab_*.html`), and the client's Workday form. `jobs.py`: the scheduled jobs.
 - `views/mkedrm.py`: New and Edit (one view, `eventnew`). Neither has services: a new event goes on to the services page, or a rental of LNL's gear (a kind with `priced_by_gear`) to its pull list, where its lines are priced. `views/copies.py`: Duplicate. `views/list.py`: the event list. `views/my.py`: `/my/` pages. `views/orgs.py`: clients. `views/indices.py` and `home.py`: Home.
 - `office_hours.py`: officers' office hours, one set per term, and who shows (only people on exec). The calendars, the profile page and the API all ask it.
 - `terms.py`: WPI's terms, which term a day counts in (breaks included), and the terms and breaks on calendars. Ask `terms.term_for`, never compare dates to term letters yourself.
@@ -44,7 +44,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - **Hours are written at check-out**, by `crew.file_hours`, one row per person, event and category. What they can go under is `crew.categories_on`, for check-out and typed hours alike. Checking in makes none. Use it rather than `Hours.objects.create`: the database can't enforce that rule for rows with no service.
 - **Leave drafts out of everything.** A `CCReport` with `draft` set belongs to its author alone and counts as missing. Use `event.submitted_reports`, or filter `draft=False`. A report can be on a group, with no event.
 - **Category names are looked up in code** (Lighting, Sound, Projection, Misc, Rigging, Power): the old discount, service icons. Renaming one in the admin changes prices and pages.
-- **Edits notify people.** Editing an event emails the VP list, the Head Projectionist for a film, the Treasurer once reviewed, and chiefs subscribed to the changed fields (`mkedrm.clear_to_send`, the person's Preferences). Test events notify nobody.
+- **Edits notify people.** Editing an event emails the VP list, the Head Projectionist for a film, the Treasurer once reviewed, and chiefs subscribed to the changed fields (`tell.following`, the person's Preferences). Test events notify nobody.
 - **Imports from finance go inside functions** (finance imports events at the top). `events/admin.py` is the one top-level exception.
 - **django-reversion:** every event model is registered. A new model saved through these views must be registered too.
 

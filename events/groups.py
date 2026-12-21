@@ -10,6 +10,7 @@ called off keeps what it had.
 from collections import Counter
 
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 
 from events import pricing
@@ -143,7 +144,6 @@ def review(group, user, note=''):
 
 def bill_address(group):
     """Finance's new multi-bill page with this Group's events ticked, or None before it is reviewed or once billed."""
-    from django.urls import reverse
     from finance.billing_forms import billable_events
 
     if not group.reviewed_on or group.is_billed:

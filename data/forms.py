@@ -75,7 +75,7 @@ class FieldAccessForm(forms.ModelForm):
     """
 
     def __init__(self, request_user, *args, **kwargs):
-        super(FieldAccessForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.user = request_user
         if self.user.is_superuser:
             return

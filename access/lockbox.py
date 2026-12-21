@@ -21,6 +21,7 @@ def may_set_reminder(user, ring):
 
 
 def may_hold(user):
+    """Whether they are in a group whose members may take a ring."""
     return user.groups.filter(name__in=GROUPS).exists()
 
 
@@ -30,6 +31,7 @@ def expected_in_box(ring):
 
 
 def allowed(ring, kind):
+    """Whether the ring is where the move needs it: in the box to go out, out to come back or change hands."""
     return (ring.holder is None) == (kind == BoxEvent.OUT)
 
 

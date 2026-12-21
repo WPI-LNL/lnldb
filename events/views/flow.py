@@ -18,7 +18,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Prefetch, prefetch_related_objects
 from django.forms.models import inlineformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
@@ -29,12 +29,9 @@ from reversion.models import Version
 from accounts.models import UserPreferences
 from data.views import serve_file
 from data.forms import LinesInlineFormSet
-from emails.generators import (EventEmailGenerator)
-from events.forms import (
-    AttachmentForm, CrewAssign, ExtraForm, PullItemForm, RentalForm, MKHoursForm,
-                          WorkdayForm, EventLocationForm,
-                          EventLocationFormSet, EventOccurrenceForm, HoursFormSet
-)
+from emails.generators import EventEmailGenerator
+from events.forms import (AttachmentForm, CrewAssign, EventLocationForm, EventLocationFormSet, EventOccurrenceForm,
+                          ExtraForm, HoursFormSet, MKHoursForm, PullItemForm, RentalForm, WorkdayForm)
 from events.notices import tell_crew
 from events import checkin as checkin_rules
 from events import clients, crew, documents, pricing, reports, surveys
@@ -46,8 +43,7 @@ from events.visibility import can_view
 from events.models import (BaseEvent, CrewNote, CrewSignup, Event,
                            Event2019, EventArbitrary, EventAttachment, EventLocation, LocationRole, ExtraInstance, Hours,
                            Position, Rental, EventOccurrence, ServiceInstance, StatusChange, rows_of, with_2012)
-from helpers.mixins import (HasPermOrTestMixin,
-                            LoginRequiredMixin)
+from helpers.mixins import HasPermOrTestMixin, LoginRequiredMixin
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
 from .files import uploaded
@@ -62,17 +58,39 @@ def check_can_view(user, event):
         raise PermissionDenied
 
 
+def _refuse(request, event, permission):
+    """Refuse (403) someone who may not change this about the event. If they may but it is closed, say so and return the
+    event's page to send them to. None when they can go on."""
+    if not request.user.has_perm(permission, event):
+        raise PermissionDenied
+    if event.closed:
+        messages.error(request, 'Event is closed.')
+        return redirect(event)
+    return None
+
+
+def _edit_rows(request, event, make_formset, comment):
+    """A page that edits one list of an event's (its extras, its schedule): the formset to draw, and whether it was just
+    saved. ``comment`` is what the event's history calls the change."""
+    if request.method != 'POST':
+        return make_formset(instance=event), False
+    set_revision_comment(comment, None)
+    formset = make_formset(request.POST, request.FILES, instance=event)
+    if not formset.is_valid():
+        return formset, False
+    formset.save()
+    event.save()  # saving the event gives the change a revision in its history
+    return formset, True
+
+
 @login_required
 @require_POST
 def rmcrew(request, id, user):
     """Take someone off the list of crew who came to an event (2012 events only)."""
     event = get_object_or_404(Event, pk=id)
-    if not (request.user.has_perm('events.edit_event_hours') or
-            request.user.has_perm('events.edit_event_hours', event)):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+    refused = _refuse(request, event, 'events.edit_event_hours')
+    if refused:
+        return refused
     event.crew.remove(user)
     return HttpResponseRedirect(reverse("events:add-crew", args=(event.id,)))
 
@@ -89,21 +107,18 @@ def assigncrew(request, id):
 
     # 2019 events keep crew in Hours and check-in, shown on the event page.
     if isinstance(event, Event2019):
-        return HttpResponseRedirect(reverse('events:detail', args=[event.id]) + "#crew")
+        return HttpResponseRedirect(event.get_absolute_url() + "#crew")
 
-    if not (request.user.has_perm('events.edit_event_hours') or
-            request.user.has_perm('events.edit_event_hours', event)):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+    refused = _refuse(request, event, 'events.edit_event_hours')
+    if refused:
+        return refused
     context['event'] = event
 
     if request.method == 'POST':
         formset = CrewAssign(request.POST, instance=event)
         if formset.is_valid():
             formset.save()
-            return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+            return redirect(event)
     else:
         formset = CrewAssign(instance=event)
 
@@ -115,29 +130,27 @@ def assigncrew(request, id):
 @login_required
 def hours_bulk_admin(request, id):
     """ Update crew member hours in bulk """
-    context = {'msg': "Bulk hours entry"}
-
     event = get_object_or_404(BaseEvent, pk=id)
-    if not (request.user.has_perm('events.edit_event_hours') or
-            request.user.has_perm('events.edit_event_hours', event)):
-        raise PermissionDenied
     # A closed event still takes hours: it may have closed by itself before everyone's were in.
-    context['event'] = event
-    context['oldevent'] = isinstance(event, Event)
+    if not request.user.has_perm('events.edit_event_hours', event):
+        raise PermissionDenied
+    return hours_bulk_page(request, event, event.get_absolute_url(), oldevent=isinstance(event, Event))
 
+
+def hours_bulk_page(request, event, back, **context):
+    """Hours for many people at once, for an officer here and for a crew chief in ``my.hours_bulk``, who each check who
+    may open it. Saving goes ``back``."""
     mk_hours_formset = inlineformset_factory(BaseEvent, Hours, formset=HoursFormSet, exclude=[])
     mk_hours_formset.form = curry_class(MKHoursForm, event=event, typed_by=request.user)
-
     if request.method == 'POST':
         formset = mk_hours_formset(request.POST, instance=event)
         if formset.is_valid():
             formset.save()
-            return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+            return HttpResponseRedirect(back)
     else:
         formset = mk_hours_formset(instance=event)
-
-    context['formset'] = formset
-    return render(request, 'formset_hours_bulk.html', context)
+    return render(request, 'formset_hours_bulk.html', {'msg': "Bulk hours entry", 'event': event, 'formset': formset,
+                                                       **context})
 
 
 @login_required
@@ -146,12 +159,9 @@ def assignattach(request, id):
     context = {}
 
     event = get_object_or_404(BaseEvent, pk=id)
-    if not (request.user.has_perm('events.event_attachments') or
-            request.user.has_perm('events.event_attachments', event)):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+    refused = _refuse(request, event, 'events.event_attachments')
+    if refused:
+        return refused
     context['event'] = event
 
     att_formset = inlineformset_factory(BaseEvent, EventAttachment, formset=LinesInlineFormSet, exclude=[])
@@ -163,20 +173,9 @@ def assignattach(request, id):
         if formset.is_valid():
             uploaded(formset, request.user)
             event.save()  # saving the event gives the change a revision in its history
-            should_send_email = not event.is_test
-            if should_send_email:
-                to = [settings.EMAIL_TARGET_VP_DB]
-                if event.has_projection:
-                    to.append(settings.EMAIL_TARGET_HP)
-                for lead in {lead.person for lead in event.chiefs}:
-                    if lead.email:
-                        prefs, created = UserPreferences.objects.get_or_create(user=lead)
-                        if not prefs.ignore_user_action or lead != request.user:
-                            to.append(lead.email)
-                subject = "Event files changed"
-                email_body = "%s changed this event's files." % request.user.get_full_name()
-                later(EventEmailGenerator(event=event, subject=subject, to_emails=to, body=email_body).send)
-            return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+            if not event.is_test:
+                _tell_of_files(event, request.user)
+            return redirect(event)
     else:
         formset = att_formset(instance=event)
 
@@ -185,22 +184,33 @@ def assignattach(request, id):
     return render(request, 'formset_crispy_attachments.html', context)
 
 
+def _tell_of_files(event, editor):
+    """Email the VP, the Head Projectionist if it is a film, and the crew chiefs that the event's files changed. The
+    editor hears too, unless they turned off emails about what they do themselves."""
+    to = [settings.EMAIL_TARGET_VP_DB]
+    if event.has_projection:
+        to.append(settings.EMAIL_TARGET_HP)
+    for lead in {lead.person for lead in event.chiefs}:
+        if lead.email:
+            prefs, _ = UserPreferences.objects.get_or_create(user=lead)
+            if not prefs.ignore_user_action or lead != editor:
+                to.append(lead.email)
+    later(EventEmailGenerator(event=event, subject="Event files changed", to_emails=to,
+                              body="%s changed this event's files." % editor.get_full_name()).send)
+
+
 @login_required
 def assignattach_external(request, id):
     """ Update attachments for an event (client-view) """
     context = {}
 
     event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm('events.event_attachments', event):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-
+    refused = _refuse(request, event, 'events.event_attachments')
+    if refused:
+        return refused
     context['event'] = event
 
     mk_att_formset = inlineformset_factory(Event, EventAttachment, formset=LinesInlineFormSet, exclude=[])
-    # mk_att_formset.queryset = mk_att_formset.queryset.filter(externally_uploaded=True)
     mk_att_formset.form = curry_class(AttachmentForm, event=event)
 
     if request.method == 'POST':
@@ -255,33 +265,20 @@ def extras(request, id):
     if isinstance(event, Event2019):
         return HttpResponseRedirect(reverse('events:services', args=[event.pk]))
 
-    if not (request.user.has_perm('events.adjust_event_charges') or
-            request.user.has_perm('events.adjust_event_charges', event)):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+    refused = _refuse(request, event, 'events.adjust_event_charges')
+    if refused:
+        return refused
     context['event'] = event
 
-    mk_extra_formset = inlineformset_factory(BaseEvent, ExtraInstance, formset=LinesInlineFormSet, exclude=[])
-    mk_extra_formset.form = curry_class(ExtraForm, event=event)
+    mk_extra_formset = inlineformset_factory(BaseEvent, ExtraInstance, form=ExtraForm, formset=LinesInlineFormSet)
 
-    if request.method == 'POST':
-        set_revision_comment("Edited extras", None)
-        formset = mk_extra_formset(request.POST, request.FILES, instance=event)
-        if formset.is_valid():
-            formset.save()
-            event.save()  # saving the event gives the change a revision in its history
-            return HttpResponseRedirect(reverse('events:detail', args=(event.id,)) + "#billing")
-    else:
-        formset = mk_extra_formset(instance=event)
-
-    context['formset'] = formset
+    context['formset'], saved = _edit_rows(request, event, mk_extra_formset, "Edited extras")
+    if saved:
+        return HttpResponseRedirect(event.get_absolute_url() + "#billing")
 
     if any(event.extrainstance_set.values_list('extra__disappear', flat=True)):
-        messages.add_message(request, messages.ERROR, "Some of this event's extras are no longer offered. Delete "
-                                                      "those rows before changing its extras. If that looks wrong, "
-                                                      "contact the webmaster.")
+        messages.error(request, "Some of this event's extras are no longer offered. Delete those rows before changing "
+                                "its extras. If that looks wrong, contact the webmaster.")
     return render(request, 'formset_crispy_extras.html', context)
 
 
@@ -293,27 +290,15 @@ def oneoff(request, id):
     event = get_object_or_404(BaseEvent, pk=id)
     context['event'] = event
 
-    if not (request.user.has_perm('events.adjust_event_charges') or
-            request.user.has_perm('events.adjust_event_charges', event)):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+    refused = _refuse(request, event, 'events.adjust_event_charges')
+    if refused:
+        return refused
 
     mk_oneoff_formset = inlineformset_factory(BaseEvent, EventArbitrary, formset=LinesInlineFormSet, exclude=[])
 
-    if request.method == 'POST':
-        set_revision_comment("Edited billing charges", None)
-        formset = mk_oneoff_formset(request.POST, request.FILES, instance=event)
-        if formset.is_valid():
-            formset.save()
-            event.save()  # saving the event gives the change a revision in its history
-            return HttpResponseRedirect(reverse('events:detail', args=(event.id,)) + "#billing")
-    else:
-        formset = mk_oneoff_formset(instance=event)
-
-    context['formset'] = formset
-
+    context['formset'], saved = _edit_rows(request, event, mk_oneoff_formset, "Edited billing charges")
+    if saved:
+        return HttpResponseRedirect(event.get_absolute_url() + "#billing")
     return render(request, 'formset_crispy_arbitrary.html', context)
 
 
@@ -326,34 +311,21 @@ def rentals(request, id):
     event = get_object_or_404(BaseEvent, pk=id)
     context['event'] = event
 
-    if not (request.user.has_perm('events.adjust_event_charges') or
-            request.user.has_perm('events.adjust_event_charges', event)):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+    refused = _refuse(request, event, 'events.adjust_event_charges')
+    if refused:
+        return refused
     if not isinstance(event, Event2019):
-        messages.add_message(request, messages.ERROR, "Can't add sub-rentals to 2012 events")
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+        messages.error(request, "Can't add sub-rentals to 2012 events")
+        return redirect(event)
     if not event.uses_new_discounts:
-        messages.add_message(request, messages.ERROR, 'Sub-rentals need the new discounts and fees turned on for '
-                                                      'this event.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+        messages.error(request, 'Sub-rentals need the new discounts and fees turned on for this event.')
+        return redirect(event)
 
     mk_rental_formset = inlineformset_factory(BaseEvent, Rental, form=RentalForm, formset=LinesInlineFormSet)
 
-    if request.method == 'POST':
-        set_revision_comment("Edited sub-rentals", None)
-        formset = mk_rental_formset(request.POST, request.FILES, instance=event)
-        if formset.is_valid():
-            formset.save()
-            event.save()  # saving the event gives the change a revision in its history
-            return HttpResponseRedirect(reverse('events:detail', args=(event.id,)) + "#billing")
-    else:
-        formset = mk_rental_formset(instance=event)
-
-    context['formset'] = formset
-
+    context['formset'], saved = _edit_rows(request, event, mk_rental_formset, "Edited sub-rentals")
+    if saved:
+        return HttpResponseRedirect(event.get_absolute_url() + "#billing")
     return render(request, 'formset_crispy_rentals.html', context)
 
 
@@ -365,28 +337,16 @@ def occurrences(request, id):
     event = get_object_or_404(BaseEvent, pk=id)
     context['event'] = event
 
-    if not (request.user.has_perm('events.edit_event_times') or
-            request.user.has_perm('events.edit_event_times', event)):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+    refused = _refuse(request, event, 'events.edit_event_times')
+    if refused:
+        return refused
 
     mk_occurrence_formset = inlineformset_factory(BaseEvent, EventOccurrence, formset=LinesInlineFormSet, exclude=[],
                                                  form=EventOccurrenceForm)
 
-    if request.method == 'POST':
-        set_revision_comment("Edited occurrences", None)
-        formset = mk_occurrence_formset(request.POST, request.FILES, instance=event)
-        if formset.is_valid():
-            formset.save()
-            event.save()  # saving the event gives the change a revision in its history
-            return HttpResponseRedirect(reverse('events:detail', args=(event.id,)) + "#schedule")
-    else:
-        formset = mk_occurrence_formset(instance=event)
-
-    context['formset'] = formset
-
+    context['formset'], saved = _edit_rows(request, event, mk_occurrence_formset, "Edited occurrences")
+    if saved:
+        return HttpResponseRedirect(event.get_absolute_url() + "#schedule")
     return render(request, 'formset_crispy_occurrences.html', context)
 
 
@@ -394,11 +354,9 @@ def occurrences(request, id):
 def places(request, id):
     """ The other places an event uses: rain, alternate, load-in, storage """
     event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm('events.edit_event_text', event):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+    refused = _refuse(request, event, 'events.edit_event_text')
+    if refused:
+        return refused
     mk_places = inlineformset_factory(BaseEvent, EventLocation, form=EventLocationForm, formset=EventLocationFormSet,
                                       exclude=[])
     shown = event.places.exclude(role__purpose=LocationRole.Purpose.MAIN)
@@ -407,7 +365,7 @@ def places(request, id):
         set_revision_comment("Edited places", None)
         formset.save()
         event.save()  # saving the event gives the change a revision in its history
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)) + "#schedule")
+        return HttpResponseRedirect(event.get_absolute_url() + "#schedule")
     return render(request, 'formset_crispy_places.html', {'msg': "Places", 'event': event, 'formset': formset})
 
 
@@ -421,17 +379,17 @@ def rain_plan(request, id):
         raise PermissionDenied
     place = rain_place(event)
     if place is None or event.state not in (*UNDECIDED, State.CONFIRMED):
-        messages.add_message(request, messages.ERROR, "No rain plan to call.")
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+        messages.error(request, "No rain plan to call.")
+        return redirect(event)
     on = request.POST.get('on') == '1'
     if place.active != on:
         set_revision_comment("Rain plan called" if on else "Rain plan called off", None)
         now_in = call_rain_plan(event, request.user, on)
         tell_crew(event, "%s: %s" % ("Rain plan" if on else "Rain plan called off", event.event_name),
                   '"%s" is now in %s.' % (event.event_name, now_in))
-        messages.add_message(request, messages.INFO, "The event is now in %s. The crew are being told. The client "
-                                                     "isn't, so tell them." % now_in)
-    return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+        messages.info(request, "The event is now in %s. The crew are being told. The client isn't, so tell them."
+                      % now_in)
+    return redirect(event)
 
 
 def schedule_by_day(event):
@@ -489,13 +447,30 @@ def schedule_by_day(event):
 
 @login_required
 def viewevent(request, id):
-    """ View event details """
-    context = {}
+    """The event page. Its tabs are ``partials/_event_tab_*.html``, and each function below gathers what one of
+    them draws."""
     event = get_object_or_404(BaseEvent.objects.select_related(
         'kind', 'location__building', 'contact', 'submitted_by', 'lnl_contact', 'billing_org'), pk=id)
-    check_can_view(request.user, event)
-    sees_prices = request.user.has_perm('events.view_event_billing', event)
-    # What the page reads again and again, loaded once. It only shows the event, so nothing here can go stale.
+    user = request.user
+    check_can_view(user, event)
+    sees_prices = user.has_perm('events.view_event_billing', event)
+    _load_event_page(event, sees_prices)
+    context = {
+        'event': event, 'next_step': next_step(event), 'steps': buttons(user, event), 'tab_flags': tab_flags(event),
+        # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
+        'history': Version.objects.get_for_object(event).select_related('revision__user').defer('serialized_data'),
+        **_when_and_where(user, event), **_crew_tab(user, event), **_services_tab(user, event), **_gear_tab(user, event),
+        **_reports_tab(user, event), **_books(user, event)}
+    if sees_prices:
+        context.update(_billing_tab(user, event))
+    context['sees_survey'] = surveys.may_see_results(user, event)
+    if context['sees_survey']:
+        context['survey'] = surveys.results(event)
+    return render(request, 'uglydetail.html', context)
+
+
+def _load_event_page(event, sees_prices):
+    """Load once what the event page reads again and again. It only shows the event, so nothing here can go stale."""
     prefetch_related_objects(
         [event], 'org', 'occurrences__location', 'ccreport_set', 'billings__billingemail_set',
         'multibillings__multibillingemail_set', 'pull_list__source',
@@ -513,58 +488,44 @@ def viewevent(request, id):
         pricing.load([event])
     with_2012([event])
 
-    context['event'] = event
-    context['next_step'] = next_step(event)
-    context['steps'] = buttons(request.user, event)
-    context['rain'] = rain_place(event)
-    if event.rescheduled and event.copied_from and can_view(request.user, event.copied_from):
+
+def _when_and_where(user, event):
+    """The Schedule tab, the rain plan, and the events this one replaced or was replaced by."""
+    days, grid = schedule_by_day(event)
+    context = {'schedule_days': days, 'schedule_grid': grid, 'rain': rain_place(event),
+               'can_call_rain': event.state in (*UNDECIDED, State.CONFIRMED),
+               'replaced_by': [copy for copy in event.copies.filter(rescheduled=True) if can_view(user, copy)]}
+    if event.rescheduled and event.copied_from and can_view(user, event.copied_from):
         context['replaces'] = event.copied_from
-    context['replaced_by'] = [copy for copy in event.copies.filter(rescheduled=True) if can_view(request.user, copy)]
-    context['can_call_rain'] = event.state in (*UNDECIDED, State.CONFIRMED)
-    context['tab_flags'] = tab_flags(event)
-    context['schedule_days'], context['schedule_grid'] = schedule_by_day(event)
-    # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
-    context['history'] = Version.objects.get_for_object(event).select_related('revision__user').defer('serialized_data')
-    context['hours'] = event.hours.select_related('user', 'category', 'service__category', 'typed_by')
-    context['positions'] = list(event.positions.all())
-    came = {row.person.pk: row for row in crew.turnout(event)} if isinstance(event, Event2019) else {}
-    context['chief_rows'] = [(row, came.get(row.person_id)) for row in context['positions'] if row.is_chief]
-    context['assigned_rows'] = [(row, came.get(row.person_id)) for row in context['positions'] if not row.is_chief]
-    context['stagehand_rows'] = [(signup, came.get(signup.person_id)) for signup in event.signups.all()]
-    context['walk_ups'] = [row for row in came.values() if row.who == 'walk-up']
-    context['checkin_open'] = isinstance(event, Event2019) and checkin_rules.opens_at(event) <= timezone.now()
-    context['edits_services'] = not event.closed and (request.user.has_perm('events.adjust_event_charges', event)
-                                                      or request.user.has_perm('events.edit_event_text', event))
-    # A rental of LNL's gear has no services: its Gear tab lists what it is charged for instead
-    context['priced_by_gear'] = isinstance(event, Event2019) and event.kind.priced_by_gear
-    context['out_and_back'] = context['priced_by_gear']
-    context['still_out'] = crew.still_out(event) if context['priced_by_gear'] else []
-    context['edits_gear'] = context['priced_by_gear'] and not event.closed and \
-        request.user.has_perm('events.adjust_event_charges', event)
-    context['can_sign_up'] = crew.can_sign_up(request.user, event)
-    context['signed_up'] = any(signup.person_id == request.user.pk for signup in event.signups.all())
-    context['on_crew'] = crew.on_crew(request.user, event)
-    context['pull_places'] = crew.pull_list_by_place(event)
-    context['can_pull'] = context['on_crew'] and not event.closed
-    if context['can_pull']:
-        context['pull_form'] = PullItemForm.for_adding(event)
-    # One button for reports: a chief's own until it is in, then the Edit beside it is the way back. Officers add
-    # anyone's, their own included, on the same page. A report on the whole group has no Edit here, so the button stays.
-    own_in = any(report.crew_chief_id == request.user.pk and not report.draft for report in event.ccreport_set.all())
-    if reports.is_chief(request.user, event) and not own_in:
-        context['report_button'] = ('Write your report', reports.write_url(event=event), 'pencil')
-    elif request.user.has_perm('events.add_event_report'):
-        context['report_button'] = ('Add report', reverse('events:reports:new', args=[event.pk]), 'plus-lg')
-    context['can_note'] = reports.may_note(request.user, event)
-    context['my_note'] = next((note for note in event.crew_notes.all() if note.author_id == request.user.pk), None)
-    if event.group_id and event.datetime_end < timezone.now():
-        context['group_reports'] = [duty for duty in reports.missing(event__group=event.group_id) if duty.group]
-    if isinstance(event, Event2019):
+    return context
+
+
+def _crew_tab(user, event):
+    """Who is assigned, signed up and checked in, each with what they turned up for, and everyone's hours."""
+    is_event2019 = isinstance(event, Event2019)
+    positions = list(event.positions.all())
+    came = {row.person.pk: row for row in crew.turnout(event)} if is_event2019 else {}
+    context = {
+        'hours': event.hours.select_related('user', 'category', 'service__category', 'typed_by'),
+        'positions': positions,
+        'chief_rows': [(row, came.get(row.person_id)) for row in positions if row.is_chief],
+        'assigned_rows': [(row, came.get(row.person_id)) for row in positions if not row.is_chief],
+        'stagehand_rows': [(signup, came.get(signup.person_id)) for signup in event.signups.all()],
+        'walk_ups': [row for row in came.values() if row.who == 'walk-up'],
+        'checkin_open': is_event2019 and checkin_rules.opens_at(event) <= timezone.now(),
+        'can_sign_up': crew.can_sign_up(user, event),
+        'signed_up': any(signup.person_id == user.pk for signup in event.signups.all())}
+    if is_event2019:
         context['checked_in'] = event.crew_attendance.filter(active=True).select_related('user')
         context['forgotten'] = crew.forgotten(event)
+    return context
 
+
+def _services_tab(user, event):
+    """What is booked, as ``(services, extras)`` for each category that has either."""
+    context = {'edits_services': not event.closed and (user.has_perm('events.adjust_event_charges', event)
+                                                       or user.has_perm('events.edit_event_text', event))}
     if event.serviceinstance_set.all():
-        # (services, extras) for each category that has either.
         booked = {}
         for line in event.serviceinstance_set.all():
             booked.setdefault(line.service.category, ([], []))[0].append(line)
@@ -572,39 +533,70 @@ def viewevent(request, id):
             booked.setdefault(line.extra.category, ([], []))[1].append(line)
         context['categorized_services_and_extras'] = {
             category.name: booked[category] for category in sorted(booked, key=lambda c: (c.order, c.name))}
-    context['sees_survey'] = surveys.may_see_results(request.user, event)
-    if context['sees_survey']:
-        context['survey'] = surveys.results(event)
+    return context
 
-    # What the subledger says this show brought in and cost. Imported here
-    # rather than at the top: finance already imports the events models, and
-    # this is the only place the events app looks the other way.
-    if request.user.has_perm('finance.view_subledger'):
+
+def _gear_tab(user, event):
+    """The pull list. A rental of LNL's gear has no services: its Gear tab lists what it is charged for instead, going
+    out and coming back."""
+    priced_by_gear = isinstance(event, Event2019) and event.kind.priced_by_gear
+    on_crew = crew.on_crew(user, event)
+    context = {'priced_by_gear': priced_by_gear, 'out_and_back': priced_by_gear,
+               'still_out': crew.still_out(event) if priced_by_gear else [],
+               'edits_gear': priced_by_gear and not event.closed and user.has_perm('events.adjust_event_charges', event),
+               'on_crew': on_crew, 'pull_places': crew.pull_list_by_place(event),
+               'can_pull': on_crew and not event.closed}
+    if context['can_pull']:
+        context['pull_form'] = PullItemForm.for_adding(event)
+    return context
+
+
+def _reports_tab(user, event):
+    """The crew chief reports and crew notes, with one button for reports: a chief's own until it is in, then the Edit
+    beside it is the way back. Officers add anyone's, their own included, on the same page. A report on the whole group
+    has no Edit here, so the button stays."""
+    context = {'can_note': reports.may_note(user, event),
+               'my_note': next((note for note in event.crew_notes.all() if note.author_id == user.pk), None)}
+    own_in = any(report.crew_chief_id == user.pk and not report.draft for report in event.ccreport_set.all())
+    if reports.is_chief(user, event) and not own_in:
+        context['report_button'] = ('Write your report', reports.write_url(event=event), 'pencil')
+    elif user.has_perm('events.add_event_report'):
+        context['report_button'] = ('Add report', reverse('events:reports:new', args=[event.pk]), 'plus-lg')
+    if event.group_id and event.datetime_end < timezone.now():
+        context['group_reports'] = [duty for duty in reports.missing(event__group=event.group_id) if duty.group]
+    return context
+
+
+def _books(user, event):
+    """What the subledger says this show brought in and cost: all of it for those who see the books, only the costs for
+    those who see every event's billing. Imported here because finance imports the events models."""
+    if user.has_perm('finance.view_subledger'):
         from finance.calculators import event_entries, event_financials
-        context['finance'] = event_financials(event)
-        context['finance_entries'] = event_entries(event)
-    elif request.user.has_perm('events.view_event_billing'):
+        return {'finance': event_financials(event), 'finance_entries': event_entries(event)}
+    if user.has_perm('events.view_event_billing'):
         from finance.calculators import costs_of
-        context['costs'] = costs_of([event])
-    if sees_prices:
-        context['documents'] = documents.history(event)
-        context['revised_quote'] = documents.revised_quote(event)
-        context['stale_quote'] = documents.stale_quote(event)
-        context['sends_documents'] = request.user.has_perm('events.send_event_documents') and documents.can_quote(event)
-        context['price_problems'] = pricing.problems(event)
-        if request.user.has_perm('events.edit_event_fund'):
-            context['sga_warning'] = clients.sga_warning(event)
-        context['loose_lines'] = pricing.loose_lines(event)
+        return {'costs': costs_of([event])}
+    return {}
 
-    return render(request, 'uglydetail.html', context)
+
+def _billing_tab(user, event):
+    """The quotes and invoices sent, and what is off about the prices, for those who see them."""
+    context = {'documents': documents.history(event), 'revised_quote': documents.revised_quote(event),
+               'stale_quote': documents.stale_quote(event),
+               'sends_documents': user.has_perm('events.send_event_documents') and documents.can_quote(event),
+               'price_problems': pricing.problems(event), 'loose_lines': pricing.loose_lines(event)}
+    if user.has_perm('events.edit_event_fund'):
+        context['sga_warning'] = clients.sga_warning(event)
+    return context
 
 
 class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
     """The client's bill payment form: which Workday fund and worktag LNL should charge for an event.
 
     Open to anyone who may edit the client's billing, or to anyone with the link the bill email carries
-    (``?verification=`` plus ``Event2019.workday_form_hash``). Sending it adds nobody to the client. Only for an event that is reviewed and billed, not yet
-    paid, and not yet entered into Workday. Saving emails the Treasurer and updates the client's fund and worktag on
+    (``?verification=`` plus ``Event2019.workday_form_hash``). Sending it adds
+    nobody to the client. Only for an event that is reviewed and billed, not yet paid, and not yet entered into Workday
+    (``why_not``). Saving emails the Treasurer and updates the client's fund and worktag on
     file, unless the new fund would switch the client between student org and department.
     """
     model = Event2019
@@ -621,11 +613,10 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
         """
         The client's fund and worktag on file, for an event that has none of its own yet.
 
-        Built on a copy (``super().get_initial()``): ``self.initial`` is the class's own dict, shared by every
-        request the worker serves, so writing into it showed one client's fund and worktag on the next client's
-        form, over that event's own.
+        Always write into the copy ``super().get_initial()`` returns. ``self.initial`` is the class's own dict, shared
+        by every request the worker serves, so a client's fund written there shows on the next client's form.
         """
-        initial = super(WorkdayEntry, self).get_initial()
+        initial = super().get_initial()
         org = self.object.org_to_be_billed
         if org is None:
             return initial
@@ -642,27 +633,29 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
         # filled out before. The fund alone can be on the event without one.
         self.previous = {name: getattr(self.object, name) for name in WorkdayForm.Meta.fields}
         self.previous_entered_by = self.object.workday_entered_by
-        self.is_update = is_update = bool(self.object.worktag)
+        self.is_update = bool(self.object.worktag)
+        why_not = self.why_not()
+        if why_not:
+            messages.error(request, why_not)
+            return HttpResponseRedirect(self.get_success_url())
+        if self.is_update:
+            messages.info(request, 'This bill payment form has already been filled out by {}. '
+                                   'You are editing it.'.format(self.object.workday_entered_by))
+        return super().dispatch(request, *args, **kwargs)
+
+    def why_not(self):
+        """Why the event can't take a fund and worktag now, in the words the client reads, or ``None`` if it can."""
         if self.object.closed:
-            messages.add_message(request, messages.ERROR, 'Event is closed.')
-            return HttpResponseRedirect(self.get_success_url())
+            return 'Event is closed.'
         if not self.object.reviewed:
-            messages.add_message(request, messages.ERROR, 'Event has not been reviewed for billing.')
-            return HttpResponseRedirect(self.get_success_url())
+            return 'Event has not been reviewed for billing.'
         if not self.object.billings.exists():
-            messages.add_message(request, messages.ERROR, 'Event has not yet been billed.')
-            return HttpResponseRedirect(self.get_success_url())
+            return 'Event has not yet been billed.'
         if self.object.paid:
-            messages.add_message(request, messages.ERROR, 'Event has already been paid.')
-            return HttpResponseRedirect(self.get_success_url())
+            return 'Event has already been paid.'
         if self.object.entered_into_workday:
-            messages.add_message(request, messages.ERROR, 'The Internal Service Delivery is already in Workday, so '
-                                                          'the worktag can no longer be changed here.')
-            return HttpResponseRedirect(self.get_success_url())
-        if is_update:
-            messages.add_message(request, messages.INFO, 'This bill payment form has already been filled out by {}. '
-                                                         'You are editing it.'.format(self.object.workday_entered_by))
-        return super(WorkdayEntry, self).dispatch(request, *args, **kwargs)
+            return 'The Internal Service Delivery is already in Workday, so the worktag can no longer be changed here.'
+        return None
 
     def form_valid(self, form):
         # Imported here rather than at the top: finance already imports the events models.
@@ -683,7 +676,7 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
         self.object.workday_entered_by = self.request.user
         messages.success(self.request, 'Billing info received. Approve the Internal Service Delivery in Workday when '
                                        'it arrives.', extra_tags='success')
-        return super(WorkdayEntry, self).form_valid(form)
+        return super().form_valid(form)
 
     def email_treasurer(self, form):
         """

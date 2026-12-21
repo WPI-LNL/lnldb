@@ -68,14 +68,14 @@ def attach(owner, name, data):
     owner.receipt_file.save(name, ContentFile(data), save=True)
 
 
-class FormMixin(object):
+class FormMixin:
     """
     F.27.16, with two lines: Posters, then Concessions. Receipts are stored
     in a folder of their own for each test.
     """
 
     def setUp(self):
-        super(FormMixin, self).setUp()
+        super().setUp()
         media = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, media, True)
         storage = override_settings(MEDIA_ROOT=media)
@@ -427,7 +427,7 @@ class PDFTests(FormMixin, CacheResetMixin, TestCase):
 class ReportFormPageTests(FormMixin, CacheResetMixin, FinanceViewTestCase):
 
     def setUp(self):
-        super(ReportFormPageTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger')
         self.url = reverse('finance:report', args=['fr-report-form'])
 

@@ -1,5 +1,8 @@
 """Quick checks on who someone is."""
 
+#: The groups that make someone an LNL member. Anyone in none of them is a client or unaffiliated.
+MEMBER_GROUPS = ('Alumni', 'Active', 'Officer', 'Associate', 'Away', 'Inactive')
+
 
 def in_group(user, *names):
     """Whether they are in any of these groups. It reads all their groups, so once a page has prefetched them (the menus

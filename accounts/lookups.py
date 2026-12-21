@@ -8,9 +8,8 @@ look someone up in WPI's directory and make them an account, so every channel
 refuses whoever may not search.
 
 ``check_auth`` must **raise** ``PermissionDenied``. ``ajax_select`` calls it
-and throws away what it returns, so a check that returns ``False`` (or, as
-these did, ``True`` or nothing) protects nothing. ``finance/lookups.py`` has
-the longer story.
+and throws away what it returns, so a check that returns ``False`` protects
+nothing. ``finance/lookups.py`` has the longer story.
 """
 from ajax_select import LookupChannel
 from django.contrib.auth import get_user_model
@@ -74,17 +73,17 @@ class UserLookup(LookupChannel):
         return self.format_item_display(obj)
 
     def format_item_display(self, obj):
-        if obj.groups.all():
-            return '&nbsp;<strong>%s</strong> <i>(%s)</i>' % \
-                (self.get_result(obj), ", ".join(map(str, obj.groups.all())))
-        return '&nbsp;<strong>%s</strong>' % self.get_result(obj)
+        groups = ", ".join(map(str, obj.groups.all()))
+        if groups:
+            return format_html('&nbsp;<strong>{}</strong> <i>({})</i>', self.get_result(obj), groups)
+        return format_html('&nbsp;<strong>{}</strong>', self.get_result(obj))
 
 
 class AttendeeLookup(UserLookup):
     """
     ``Attendees``, for taking attendance at a meeting: matches first and last names only, never nicknames or
-    usernames (#1007: typing one member's first name put a different member, nicknamed that, at the top). Nicknames
-    are still shown. Only when no real name matches does it fall back to the wider search, which can also find
+    usernames, so typing one member's first name never puts someone else, nicknamed that, at the top (#1007).
+    Nicknames are still shown. Only when no real name matches does it fall back to the wider search, which can also find
     someone new in the WPI directory.
     """
 
@@ -99,42 +98,20 @@ class AttendeeLookup(UserLookup):
         qs = Q()
         for term in terms:
             qs &= (Q(first_name__istartswith=term) | Q(last_name__istartswith=term))
-        results = get_user_model().objects.filter(qs)             .annotate(is_prioritized=Count("groups", filter=Q(groups__name="Active")))             .order_by("-is_prioritized", "first_name", "last_name", "class_year")             .prefetch_related('groups').distinct()
+        results = get_user_model().objects.filter(qs) \
+            .annotate(is_prioritized=Count("groups", filter=Q(groups__name="Active"))) \
+            .order_by("-is_prioritized", "first_name", "last_name", "class_year") \
+            .prefetch_related('groups').distinct()
         if results.exists():
             return results
-        return super(AttendeeLookup, self).get_query(q, request, search_ldap)
-
-    def format_item_display(self, obj):
-        groups = ", ".join(map(str, obj.groups.all()))
-        if groups:
-            return format_html('&nbsp;<strong>{}</strong> <i>({})</i>', self.get_result(obj), groups)
-        return format_html('&nbsp;<strong>{}</strong>', self.get_result(obj))
-
-
-class OfficerLookup(LookupChannel):
-    """``Officers``: people in the Officer group, by the first word typed."""
-    model = get_user_model()
-
-    def check_auth(self, request):
-        require_member(request)
-
-    def get_query(self, q, request):
-        for term in q.split():
-            return get_user_model().objects.filter(
-                Q(username__icontains=term) | Q(first_name__icontains=term) |
-                Q(nickname__icontains=term) | Q(last_name__icontains=term)
-            ).filter(groups__name="Officer").distinct()
-
-    def format_match(self, obj):
-        return self.format_item_display(obj)
-
-    def format_item_display(self, obj):
-        return '&nbsp;<strong>%s</strong>' % self.get_result(obj)
+        return super().get_query(q, request, search_ldap)
 
 
 class MemberLookup(LookupChannel):
-    """``Members``: Active members, officers and alumni, by the first word typed."""
+    """``Members``: Active members, officers and alumni, by the first word typed. The pickers below it look in other
+    ``groups``."""
     model = get_user_model()
+    groups = ('Alumni', 'Active', 'Officer')
 
     def check_auth(self, request):
         require_member(request)
@@ -144,34 +121,20 @@ class MemberLookup(LookupChannel):
             return get_user_model().objects.filter(
                 Q(username__icontains=term) | Q(first_name__icontains=term) |
                 Q(nickname__icontains=term) | Q(last_name__icontains=term)
-            ).filter(Q(groups__name="Alumni") | Q(groups__name="Active") | Q(groups__name="Officer")).distinct()
+            ).filter(groups__name__in=self.groups).distinct()
 
     def format_match(self, obj):
         return self.format_item_display(obj)
 
     def format_item_display(self, obj):
-        return '&nbsp;<strong>%s</strong>' % self.get_result(obj)
+        return format_html('&nbsp;<strong>{}</strong>', self.get_result(obj))
 
 
-class AssocMemberLookup(LookupChannel):
-    """``AssocMembers``: members as above plus Associates, by the first word typed."""
-    model = get_user_model()
+class OfficerLookup(MemberLookup):
+    """``Officers``: people in the Officer group."""
+    groups = ('Officer',)
 
-    def check_auth(self, request):
-        require_member(request)
 
-    def get_query(self, q, request):
-        for term in q.split():
-            return get_user_model().objects.filter(
-                Q(username__icontains=term) | Q(first_name__icontains=term) |
-                Q(nickname__icontains=term) | Q(last_name__icontains=term)
-            ).filter(
-                Q(groups__name="Associate") | Q(groups__name="Alumni") |
-                Q(groups__name="Active") | Q(groups__name="Officer")
-            ).distinct()
-
-    def format_match(self, obj):
-        return self.format_item_display(obj)
-
-    def format_item_display(self, obj):
-        return '&nbsp;<strong>%s</strong>' % self.get_result(obj)
+class AssocMemberLookup(MemberLookup):
+    """``AssocMembers``: members as above plus Associates."""
+    groups = ('Associate', *MemberLookup.groups)

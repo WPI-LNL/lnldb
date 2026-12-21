@@ -12,7 +12,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.http import Http404, HttpResponseRedirect
+from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
@@ -125,17 +125,11 @@ def addeditorgs(request, org_id=None):
 @login_required
 def orgdetail(request, org_id):
     """A client's page: details, history and events."""
-    context = {}
-    perms = ('events.view_org',)
-    try:
-        org = Organization.objects.prefetch_related('associated_users').get(pk=org_id)
-    except (Organization.DoesNotExist, Organization.MultipleObjectsReturned):
-        raise Http404('No Organization matches the given query.')
-    if not (request.user.has_perms(perms) or
-            request.user.has_perms(perms, org)):
+    org = get_object_or_404(Organization.objects.prefetch_related('associated_users'), pk=org_id)
+    if not request.user.has_perm('events.view_org', org):
         raise PermissionDenied
-    context['org'] = org
-    context['history'] = Version.objects.get_for_object(org).select_related('revision__user').defer('serialized_data')
+    context = {'org': org, 'history': Version.objects.get_for_object(org).select_related('revision__user')
+               .defer('serialized_data')}
     if request.user.has_perm('events.show_org_billing', org):
         context['fund_mismatch'] = clients.fund_mismatch(org)
     events = BaseEvent.objects.filter(org=org)
@@ -276,7 +270,7 @@ class OrgVerificationCreate(SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, C
     perms = ('events.create_verifications',)
 
     def get_form_kwargs(self):
-        kwargs = super(OrgVerificationCreate, self).get_form_kwargs()
+        kwargs = super().get_form_kwargs()
         org = get_object_or_404(Organization, pk=self.kwargs['org_id'])
         kwargs['org'] = org
         return kwargs
@@ -289,7 +283,7 @@ class OrgVerificationCreate(SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, C
 
     def form_valid(self, form):
         messages.success(self.request, "Client billing marked as valid.", extra_tags='success')
-        return super(OrgVerificationCreate, self).form_valid(form)
+        return super().form_valid(form)
 
     def get_success_url(self):
         return reverse("orgs:detail", args=(self.kwargs['org_id'],))

@@ -13,7 +13,8 @@ from events.crew import still_out
 from events.states import State
 
 
-def _plural(n, word):
+def plural(n, word):
+    """How many of something, in words: ``1 event``, ``3 events``. The scheduled jobs count with it too."""
     return '%d %s%s' % (n, word, '' if n == 1 else 's')
 
 
@@ -79,7 +80,7 @@ def next_step(event, now=None):
         sentence = ('Ended %s ago. Needs billing review.' % timesince(event.datetime_end, now)
                     if event.datetime_end < now else 'Over. Needs billing review.')
         if missing:
-            sentence += ' %s missing.' % _plural(missing, 'CC report')
+            sentence += ' %s missing.' % plural(missing, 'CC report')
         return 'attention', sentence
     from finance.billing import NO_BILL_NEEDED, STAGE_HELP, WAITING_ON_APPROVAL, WAITING_ON_CLIENT, stage_of
     stage = stage_of(event)

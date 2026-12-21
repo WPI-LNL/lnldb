@@ -14,6 +14,7 @@
 What goes on each is decided in ``events/entries.py``. Anything that goes on a calendar has the ``cal_*`` methods
 (``cal_name``, ``cal_desc``, ``cal_start``, ``cal_end``, ``cal_location``, ``cal_link``, ``cal_guid``) and ``cal_kind``.
 """
+import datetime
 import json
 from collections import namedtuple
 from urllib.parse import urlsplit
@@ -27,7 +28,6 @@ from django.http import HttpResponse
 from django.template.defaultfilters import slugify
 from django.urls.base import reverse
 from django.utils import timezone
-import datetime
 from django.utils.decorators import method_decorator
 from django.views.generic.base import View
 from django.views.decorators.cache import cache_page
@@ -185,7 +185,7 @@ class BaseFeed(ICalFeed):
 
     @method_decorator(cache_page(15 * 60))
     def __call__(self, *args, **kwargs):
-        return super(BaseFeed, self).__call__(*args, **kwargs)
+        return super().__call__(*args, **kwargs)
 
     def item_title(self, item):
         return item.cal_name()
@@ -277,79 +277,103 @@ def _day(moment):
     return timezone.localtime(moment).date() if isinstance(moment, datetime.datetime) else moment
 
 
+#: What the entries say about their events, asked for all of them at once: the ids of the films and of those that need a
+#: crew chief, how many parts each shows, and the names of their groups by id.
+About = namedtuple('About', 'films wanting parts groups')
+
+
 def _fields(found, public=False, edit_notes=False, chiefs=False):
     """What the calendar script draws, for anything with the ``cal_*`` methods. ``public`` is for the public calendar,
-    which leaves out group names. Words are plain text: the script writes them as text, never as HTML. With ``edit_notes``, clicking a calendar note opens its edit page. With ``chiefs``,
-    an event that needs a crew chief, and its parts, say ``needsChief``.
+    which leaves out group names, and where a meeting links nowhere, as its page is for members. With ``edit_notes``,
+    clicking a calendar note opens its edit page. With ``chiefs``, an event that needs a crew chief, and its parts, say
+    ``needsChief``. Words are plain text: the script writes them as text, never as HTML.
 
-    Each entry says its ``kind`` and has its ``cal-kind-*`` class. An event and its parts share ``together``, their
-    group's when the event is in one, so the calendar can mark them as one. A part carries its own name and its event's,
-    an event how many parts it shows, and the tooltip starts with what each goes with. A meeting is named by its type.
-
-    For the partition switch a film and its parts say ``projection`` (``projection_filter``'s Projection side; every
-    other event is Event Production's). Each says its
-    ``stage``, which the Events menu ticks, and a meeting its ``meetingType``, its box in the Meetings menu. On the public
-    calendar a meeting links nowhere, as its page is for members."""
+    Each entry says its ``kind`` and has its ``cal-kind-*`` class."""
     ids = [entry.pk if isinstance(entry, BaseEvent) else entry.event_id for entry in found
            if isinstance(entry, (BaseEvent, EventOccurrence))]
-    films = events_with_projection(ids)
-    parts = dict(EventOccurrence.objects.filter(event__in=ids, display_on_cal=True).order_by()
-                 .values_list('event').annotate(Count('pk')))
-    groups = {} if public else dict(EventGroup.objects.filter(events__in=ids).values_list('pk', 'name').distinct())
-    wanting = set(needs_chief(BaseEvent.objects.filter(pk__in=ids)).values_list('pk', flat=True)) if chiefs and ids else set()
-    named = None
+    about = About(
+        films=events_with_projection(ids),
+        wanting=set(needs_chief(BaseEvent.objects.filter(pk__in=ids)).values_list('pk', flat=True))
+        if chiefs and ids else set(),
+        parts=dict(EventOccurrence.objects.filter(event__in=ids, display_on_cal=True).order_by()
+                   .values_list('event').annotate(Count('pk'))),
+        groups={} if public else dict(EventGroup.objects.filter(events__in=ids).values_list('pk', 'name').distinct()))
+    named = set()
+    if any(entry.cal_kind == 'meeting' for entry in found):
+        from meetings.terms import public_types
+        named = set(public_types().values_list('pk', flat=True))
     out = []
     for entry in found:
-        event = entry.event if isinstance(entry, EventOccurrence) else entry
-        is_event, description = isinstance(event, BaseEvent), entry.cal_desc() or ''
-        if entry is event and is_event:
-            description = '%s (%s). %s' % (event.location.name, event.location.building.shortname, description)
-        if is_event:
-            url = reverse('events:detail', args=[event.pk])
+        if isinstance(entry, (BaseEvent, EventOccurrence)):
+            out.append(_event_fields(entry, about))
         elif isinstance(entry, CalendarNote):
             url = reverse('events:calendar-note', args=[entry.pk]) if edit_notes else ''
-        else:
-            url = urlsplit(entry.cal_link() or '').path
-        title, classes = entry.cal_name(), 'cal-kind-' + entry.cal_kind
-        if is_event:
-            classes += ' ' + _cal_classes(event, films)
-            together = [_occurrence_of(event.event_name, parts.get(event.pk, 0)) if entry is not event
-                        else _occurrences(parts[event.pk]) if parts.get(event.pk) else '',
-                        'In %s' % groups[event.group_id] if event.group_id in groups else '']
-            if any(together):
-                description = ' · '.join(line for line in together if line) + '\n' + description
-        elif isinstance(entry, CalendarNote):
-            classes += ' cal-note'
+            out.append(_drawn(entry, entry.cal_name(), url, classes=' cal-note'))
         elif entry.cal_kind == 'meeting':
-            kind = entry.meeting_type.name
-            title = kind if 'meeting' in kind.lower() else '%s meeting' % kind
-            if public:
-                url = ''
-        out.append({
-            'id': entry.cal_guid(), 'title': title, 'description': description, 'url': url,
-            'className': classes,
-            'allDay': entry is event and is_event and event.time_unknown or not isinstance(
-                entry.cal_start(), datetime.datetime),
-            'start': _iso(entry.cal_start()), 'end': _iso(entry.cal_end()), 'kind': entry.cal_kind})
-        if entry.cal_kind == 'meeting':
-            if named is None:
-                from meetings.terms import public_types
-                named = set(public_types().values_list('pk', flat=True))
-            out[-1]['meetingType'] = meeting_key(entry.meeting_type_id, named)
-        if is_event:
-            out[-1]['together'] = 'group-%d' % event.group_id if event.group_id else 'event-%d' % event.pk
-            out[-1]['stage'] = stage_of(event)
-            if event.pk in wanting:
-                out[-1]['needsChief'] = True
-            if event.pk in films:
-                out[-1]['projection'] = True
-            if event.group_id in groups:
-                out[-1]['groupName'] = groups[event.group_id]
-            if entry is not event:
-                out[-1].update(partName=entry.name, eventName=event.event_name)
-            elif parts.get(event.pk):
-                out[-1]['parts'] = parts[event.pk]
+            out.append(_meeting_fields(entry, named, public))
+        else:
+            out.append(_drawn(entry, entry.cal_name(), _path(entry)))
     return out
+
+
+def _path(entry):
+    return urlsplit(entry.cal_link() or '').path
+
+
+def _drawn(entry, title, url, description=None, classes='', all_day=False):
+    """What every entry says. One whose start is a plain date is all day anyway."""
+    start = entry.cal_start()
+    return {
+        'id': entry.cal_guid(), 'title': title,
+        'description': (entry.cal_desc() or '') if description is None else description, 'url': url,
+        'className': 'cal-kind-' + entry.cal_kind + classes,
+        'allDay': all_day or not isinstance(start, datetime.datetime),
+        'start': _iso(start), 'end': _iso(entry.cal_end()), 'kind': entry.cal_kind}
+
+
+def _event_fields(entry, about):
+    """An event, or one part of one. They share ``together``, their group's when the event is in one, so the calendar can
+    mark them as one. A part carries its own name and its event's, an event how many parts it shows, and the tooltip
+    starts with what each goes with.
+
+    For the partition switch a film and its parts say ``projection`` (``projection_filter``'s Projection side; every
+    other event is Event Production's). Each says its ``stage``, which the Events menu ticks."""
+    is_part = isinstance(entry, EventOccurrence)
+    event = entry.event if is_part else entry
+    count, group = about.parts.get(event.pk, 0), about.groups.get(event.group_id)
+    description = entry.cal_desc() or ''
+    if is_part:
+        goes_with = [_occurrence_of(event.event_name, count)]
+    else:
+        description = '%s (%s). %s' % (event.location.name, event.location.building.shortname, description)
+        goes_with = [_occurrences(count)] if count else []
+    if event.group_id in about.groups:
+        goes_with.append('In %s' % group)
+    if goes_with:
+        description = ' · '.join(goes_with) + '\n' + description
+    fields = _drawn(entry, entry.cal_name(), reverse('events:detail', args=[event.pk]), description,
+                    ' ' + _cal_classes(event, about.films), all_day=not is_part and event.time_unknown)
+    fields['together'] = 'group-%d' % event.group_id if event.group_id else 'event-%d' % event.pk
+    fields['stage'] = stage_of(event)
+    if event.pk in about.wanting:
+        fields['needsChief'] = True
+    if event.pk in about.films:
+        fields['projection'] = True
+    if event.group_id in about.groups:
+        fields['groupName'] = group
+    if is_part:
+        fields.update(partName=entry.name, eventName=event.event_name)
+    elif count:
+        fields['parts'] = count
+    return fields
+
+
+def _meeting_fields(entry, named, public):
+    """A meeting, named by its type. ``meetingType`` is its box in the Meetings menu."""
+    kind = entry.meeting_type.name
+    fields = _drawn(entry, kind if 'meeting' in kind.lower() else '%s meeting' % kind, '' if public else _path(entry))
+    fields['meetingType'] = meeting_key(entry.meeting_type_id, named)
+    return fields
 
 
 def _occurrences(count):
@@ -366,14 +390,9 @@ def _note_fields(notes, first, last):
         notes = notes.filter(end__gte=_day(first))
     if last:
         notes = notes.filter(start__lte=_day(last))
-    found = []
-    for note in notes:
-        entry = {"id": note.cal_guid(), "title": note.cal_name(), "allDay": True,
-                 "className": "cal-kind-academic cal-note", "start": note.cal_start().isoformat(),
-                 "end": note.cal_end().isoformat(),
-                 "description": "", "kind": note.cal_kind}
-        found.append(entry)
-    return found
+    return [{"id": note.cal_guid(), "title": note.cal_name(), "allDay": True,
+             "className": "cal-kind-academic cal-note", "start": note.cal_start().isoformat(),
+             "end": note.cal_end().isoformat(), "description": "", "kind": note.cal_kind} for note in notes]
 
 
 def _between(events, first, last):
@@ -404,7 +423,7 @@ def moment_from(text):
         return None
 
 
-class EventAttendee(object):
+class EventAttendee:
     """
     Used when generating an iCalendar event. The 'attendee' field should be an instance of the default User class.
     Set 'required' to False to list the attendee as an optional participant.
@@ -427,10 +446,7 @@ class EventAttendee(object):
     @property
     def role(self):
         """ iCalendar ROLE parameter """
-        if self.required:
-            return "REQ-PARTICIPANT"
-        else:
-            return "OPT-PARTICIPANT"
+        return "REQ-PARTICIPANT" if self.required else "OPT-PARTICIPANT"
 
 
 def generate_ics(events, attendees, request=False, cancel=False):

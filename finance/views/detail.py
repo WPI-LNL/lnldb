@@ -28,16 +28,16 @@ from reversion.errors import RevertError
 from reversion.models import Version
 
 from finance.billing import bill_closed, bills_paid_from, mark_paid_from_payments, payment_offer, unpay_uncovered
-from finance.calculators import bill_payments
+from finance.calculators import bill_payments, multibill_income, split_by_price
 from finance.filters import filter_context
-from finance.checks import (TICKED_RULES, OverrideForm, acknowledge, note_override,
-                            overrides_for, record_overrides, take_checks, take_formset_checks,
-                            unique_checks)
+from finance.checks import (OverrideForm, acknowledge, note_override, overrides_for, record_overrides,
+                            saved_past, stopped_page, take_formset_checks, unique_checks)
+from finance.encumbrances import guarding_match, withdraw_entry
 from finance.forms import AllocationForm, SplitFormSet, rows_and_blank
 from finance.models import (ZERO, Encumbrance, MultiBilling, ParsedTransaction, TransactionStatus,
                             WorkdayTransaction, dollars, money, own_fund_for_account)
-from finance.purchase_orders import give_back_to_encumbrance, take_back_from_encumbrance
-from finance.views.ingest import _guarding_match, _name_a_few, _put_back_on_encumbrance
+from finance.purchase_orders import give_back_to_encumbrance
+from finance.views.shared import name_a_few
 
 
 #: The models that hold a receipt, by the name the receipt page's address gives them (their ``receipt_kind``).
@@ -62,8 +62,8 @@ def receipt(request, kind, pk):
         raise Http404('No receipt is attached.')
     try:
         handle = holder.receipt_file.open('rb')
-    except (FileNotFoundError, OSError):
-        raise Http404('The receipt file is missing.')
+    except OSError:
+        raise Http404('The receipt file is missing.') from None
     name = os.path.basename(holder.receipt_file.name)
     content_type = mimetypes.guess_type(name)[0] or 'application/octet-stream'
     return FileResponse(handle, filename=name, content_type=content_type,
@@ -96,9 +96,8 @@ def _audit_trail(instance, limit=50):
     versions = list(Version.objects.get_for_object(instance).select_related('revision__user')[:limit])
     entries = []
     # Keyed by *attname* as well as name: reversion snapshots a foreign key as
-    # ``lnl_spend_category_id``, so a map keyed only by ``lnl_spend_category``
-    # missed every relation and the trail read "Lnl Spend Category Id"; the
-    # column name, shown to someone who has only ever seen the field's label.
+    # ``lnl_spend_category_id``, and the trail must show the field's label,
+    # not the column's name.
     field_labels = {}
     for field in instance._meta.get_fields():
         label = getattr(field, 'verbose_name', None)
@@ -153,124 +152,19 @@ def transaction_detail(request, pk):
 
     # The double-count guard, as in the queue: a bill on a PO line with money
     # encumbered is matched there, unless this charge isn't that encumbrance.
-    guard = _guarding_match(txn) if can_edit else None
+    guard = guarding_match(txn) if can_edit else None
 
     if request.method == 'POST' and can_edit:
-        can_settle = request.user.has_perm('finance.settle_subledger')
-        formset = SplitFormSet(request.POST, request.FILES, instance=txn,
-                               parent_transaction=txn, can_settle=can_settle)
+        formset = SplitFormSet(request.POST, request.FILES, instance=txn, parent_transaction=txn,
+                               can_settle=request.user.has_perm('finance.settle_subledger'))
         posted = OverrideForm(request.POST, prefix='override')
         acknowledge([form.instance for form in formset.forms], posted.acknowledged())
-        anyway = bool(request.POST.get('settle_anyway'))
-        adds = any(form.has_changed() and not form.instance.pk and form.cleaned_data
-                   and not form.cleaned_data.get('DELETE')
-                   for form in formset.forms) if formset.is_valid() else False
-        if guard is not None and adds and not anyway:
+        # Only a new entry could count a guarded purchase twice.
+        past_guard = guard if guard is not None and _adds_an_entry(formset) else None
+        if past_guard is not None and not request.POST.get('settle_anyway'):
             messages.error(request, guard.guard_message)
         elif formset.is_valid():
-            # Read from the database: SplitLineForm.clean() has set every row
-            # to Pending, so that they are weighed together.
-            before = list(txn.slices.all())
-            was_settled = {entry.pk for entry in before if entry.status == TransactionStatus.SETTLED}
-            paid = bills_paid_from(before)
-            restored, gave_back, taken_back = {}, {}, {}
-            with transaction.atomic(), reversion.create_revision():
-                reversion.set_user(request.user)
-                count = len([f for f in formset.forms if f.cleaned_data and not f.cleaned_data.get('DELETE')])
-                reversion.set_comment(
-                    "Split purchase across %s entries, despite open encumbrance on %s"
-                    % (count, guard.po_line.reference) if guard is not None and adds
-                    else "Split purchase across %s entries" % count)
-                entries = formset.save(commit=False)
-                for entry in entries:
-                    entry.parent_transaction = txn
-                    if entry.created_by_id is None:
-                        entry.created_by = request.user
-                    if not entry.effective_date:
-                        entry.effective_date = txn.accounting_date
-                    entry.full_clean()
-                    # Changing a settled entry doesn't unsettle it for someone
-                    # who can't settle, as on its own page. Checked above as
-                    # Pending, against the other rows' new amounts; the formset
-                    # has made the whole line add up, which is all Settled asks.
-                    if not can_settle and entry.pk in was_settled:
-                        entry.status = TransactionStatus.SETTLED
-                    new_refund = entry.pk is None and entry.refund_of_id
-                    if guard is not None and adds and entry.pk is None:
-                        note_override(entry, 'po-double-count', guard.guard_message,
-                                      fingerprint=guard.po_line.reference,
-                                      reason="Ticked Settle anyway: this charge isn't that "
-                                             "encumbrance")
-                    entry.save()
-                    if new_refund:
-                        amount, header = give_back_to_encumbrance(entry, request.user)
-                        if amount:
-                            gave_back[header] = gave_back.get(header, ZERO) + amount
-                for obj in formset.deleted_objects:
-                    if obj.encumbrance_id is None:
-                        amount, header = take_back_from_encumbrance(
-                            ParsedTransaction.objects.get(pk=obj.pk))
-                        if amount:
-                            taken_back[header] = taken_back.get(header, ZERO) + amount
-                        obj.delete()
-                        continue
-                    # As Undo does: the money goes back on the encumbrance it
-                    # came from, rather than the encumbrance going with it.
-                    # Fetched again, without what the deleted row had typed in.
-                    entry = ParsedTransaction.objects.select_related('encumbrance').get(pk=obj.pk)
-                    header = entry.encumbrance
-                    restored[header] = restored.get(header, ZERO) + _put_back_on_encumbrance(entry)
-                unpaid = unpay_uncovered(paid, request.user)
-                # Every check on every entry ran in this save.
-                written = record_overrides([form.instance for form in formset.forms],
-                                           posted.reason_given, request.user)
-            saved_past = [item for item in written if item.rule not in TICKED_RULES]
-            if saved_past:
-                messages.warning(request, "Saved past %s. %s on the entr%s and on the "
-                                          "Overrides report." % (
-                                              "a check" if len(saved_past) == 1
-                                              else "%s checks" % len(saved_past),
-                                              "It is" if len(saved_past) == 1 else "They are",
-                                              "y" if len(saved_past) == 1 else "ies"))
-            # It cannot be saved unless it balances, so it is finished: settled
-            # now, as the queue settles a line it files whole. Left Pending for
-            # someone without the permission, which keeps it in the queue.
-            if can_settle:
-                # Fetched with its slices prefetched, so it still believes it
-                # has the ones it had before this save.
-                txn.refresh_from_db()
-                txn.settle()
-                messages.success(request, 'Split saved and settled.')
-            elif not txn.slices.filter(status=TransactionStatus.PENDING).exists():
-                messages.success(request, 'Split saved, and it stays settled.')
-            elif was_settled:
-                messages.success(request, 'Split saved. Settled entries stay settled; the rest stay Pending until '
-                                          'someone who can settle the line clicks Mark settled.')
-            else:
-                messages.success(request, 'Split saved. It stays Pending until someone who can settle it clicks Mark '
-                                          'settled.')
-            if restored:
-                messages.warning(request, "%s encumbered again on %s: the entries removed came from "
-                                          "%s, so their money was put back rather than deleted."
-                                 % (dollars(abs(sum(restored.values(), ZERO))),
-                                    _name_a_few("“%s”" % header.description for header in restored),
-                                    "it" if len(restored) == 1 else "them"))
-            if gave_back:
-                messages.warning(request, "%s encumbered again on %s: the purchase credited was drawn "
-                                          "from it, and Workday still holds its order open, so the "
-                                          "supplier should bill again."
-                                 % (dollars(sum(gave_back.values(), ZERO)),
-                                    _name_a_few("“%s”" % header.description for header in gave_back)))
-            if taken_back:
-                messages.warning(request, "%s no longer encumbered on %s: the credit removed had put "
-                                          "it back there."
-                                 % (dollars(sum(taken_back.values(), ZERO)),
-                                    _name_a_few("“%s”" % header.description for header in taken_back)))
-            for note in unpaid:
-                messages.warning(request, note)
-            paid = _mark_paid_on_split(request, txn)
-            if paid:
-                messages.info(request, paid)
+            _save_split(request, txn, formset, past_guard, posted.reason_given)
             return HttpResponseRedirect(txn.get_absolute_url())
         else:
             checks = unique_checks(take_formset_checks(formset))
@@ -278,25 +172,17 @@ def transaction_detail(request, pk):
                 messages.error(request, error)
             override = posted.for_page(checks)
             override.missing_reason = bool(posted.ticked_without_reason and checks)
+            # Not stopped_page(): a row being removed has nothing to fix.
             fixes_needed = bool(any(formset.errors) or formset.non_form_errors())
             offered = request.POST.get('bill_offered', '')
             if offered.isdigit():
                 bill_offer = _split_bill_offer(request, txn, MultiBilling.objects.filter(pk=offered).first())
     else:
-        formset = SplitFormSet(instance=txn, parent_transaction=txn)
         multibill = _multibill_to_split(request, txn)
-        if multibill is not None:
-            shares = _multibill_rows(txn, multibill)
-            # Laid out as unsaved rows to check, one per show. The POST builds
-            # its formset without them, so what is saved is what was submitted.
-            formset = SplitFormSet(instance=txn, parent_transaction=txn, initial=shares)
-            formset.extra = len(shares)
-            on_bill = len(multibill.events.all())
-            across = ("the %s events" % on_bill if len(shares) == on_bill
-                      else "%s of the %s events (the others come to $0)" % (len(shares), on_bill))
-            messages.info(request, "Laid out across %s on %s, the multi-bill sent %s, "
-                                   "each by its share. Check the amounts, then save."
-                          % (across, multibill.display_name, date_format(multibill.date_billed, 'M j, Y')))
+        if multibill is None:
+            formset = SplitFormSet(instance=txn, parent_transaction=txn)
+        else:
+            formset = _lay_out_multibill(request, txn, multibill)
             bill_offer = _split_bill_offer(request, txn, multibill)
 
     slices = list(txn.slices.select_related(
@@ -324,11 +210,147 @@ def transaction_detail(request, pk):
         'override': override,
         'fixes_needed': fixes_needed,
         'overrides': overrides_for(slices),
-        'worktags': sorted((k.replace('_', ' ').title(), v)
-                           for k, v in (txn.worktags_json or {}).items()),
+        'worktags': _worktags(txn),
     }
     context.update(filter_context(request))
     return render(request, 'finance/transaction_detail.html', context)
+
+
+def _worktags(txn):
+    """ A bank line's worktags as ``[(label, value)]`` for its card, by label; none without a line. """
+    tags = (txn.worktags_json or {}) if txn is not None else {}
+    return sorted((key.replace('_', ' ').title(), value) for key, value in tags.items())
+
+
+def _adds_an_entry(formset):
+    """ Whether a split that can be saved has a new row in it. """
+    return formset.is_valid() and any(
+        form.has_changed() and not form.instance.pk and form.cleaned_data
+        and not form.cleaned_data.get('DELETE')
+        for form in formset.forms)
+
+
+def _save_split(request, txn, formset, past_guard, reason):
+    """
+    Save a valid split of ``txn``, settle it when this person can, and say
+    everything that changed besides.
+
+    ``past_guard`` is the PO match whose encumbrance the new rows were saved
+    past, if any, and ``reason`` the *Save anyway* box's.
+    """
+    can_settle = request.user.has_perm('finance.settle_subledger')
+    # Read from the database: SplitLineForm.clean() has set every row
+    # to Pending, so that they are weighed together.
+    before = list(txn.slices.all())
+    was_settled = {entry.pk for entry in before if entry.status == TransactionStatus.SETTLED}
+    paid = bills_paid_from(before)
+    restored, gave_back, taken_back = {}, {}, {}
+    with transaction.atomic(), reversion.create_revision():
+        reversion.set_user(request.user)
+        comment = "Split purchase across %s entries" % len(
+            [f for f in formset.forms if f.cleaned_data and not f.cleaned_data.get('DELETE')])
+        if past_guard is not None:
+            comment += ", despite open encumbrance on %s" % past_guard.po_line.reference
+        reversion.set_comment(comment)
+        for entry in formset.save(commit=False):
+            entry.parent_transaction = txn
+            if entry.created_by_id is None:
+                entry.created_by = request.user
+            entry.full_clean()
+            # Changing a settled entry doesn't unsettle it for someone
+            # who can't settle, as on its own page. Checked above as
+            # Pending, against the other rows' new amounts; the formset
+            # has made the whole line add up, which is all Settled asks.
+            if not can_settle and entry.pk in was_settled:
+                entry.status = TransactionStatus.SETTLED
+            is_new = entry.pk is None
+            if past_guard is not None and is_new:
+                note_override(entry, 'po-double-count', past_guard.guard_message,
+                              fingerprint=past_guard.po_line.reference,
+                              reason="Ticked Settle anyway: this charge isn't that encumbrance")
+            entry.save()
+            if is_new and entry.refund_of_id:
+                amount, header = give_back_to_encumbrance(entry, request.user)
+                if amount:
+                    gave_back[header] = gave_back.get(header, ZERO) + amount
+        for removed in formset.deleted_objects:
+            # Fetched again, without what the deleted row had typed in.
+            entry = ParsedTransaction.objects.select_related('encumbrance').get(pk=removed.pk)
+            put_back, taken, header = withdraw_entry(entry)
+            if removed.encumbrance_id is not None:
+                restored[header] = restored.get(header, ZERO) + put_back
+                continue
+            # Deleted, which is how record_overrides knows to pass it by.
+            removed.pk = None
+            if taken:
+                taken_back[header] = taken_back.get(header, ZERO) + taken
+        unpaid = unpay_uncovered(paid, request.user)
+        # Every check on every entry ran in this save.
+        written = record_overrides([form.instance for form in formset.forms], reason, request.user)
+
+    past = saved_past(written)
+    if past:
+        messages.warning(request, "Saved past %s. %s on the entr%s and on the Overrides report." % (
+            "a check" if len(past) == 1 else "%s checks" % len(past),
+            "It is" if len(past) == 1 else "They are",
+            "y" if len(past) == 1 else "ies"))
+    # It cannot be saved unless it balances, so it is finished: settled
+    # now, as the queue settles a line it files whole. Left Pending for
+    # someone without the permission, which keeps it in the queue.
+    if can_settle:
+        # Fetched with its slices prefetched, so it still believes it
+        # has the ones it had before this save.
+        txn.refresh_from_db()
+        txn.settle()
+        messages.success(request, 'Split saved and settled.')
+    elif not txn.slices.filter(status=TransactionStatus.PENDING).exists():
+        messages.success(request, 'Split saved, and it stays settled.')
+    elif was_settled:
+        messages.success(request, 'Split saved. Settled entries stay settled; the rest stay Pending until '
+                                  'someone who can settle the line clicks Mark settled.')
+    else:
+        messages.success(request, 'Split saved. It stays Pending until someone who can settle it clicks Mark '
+                                  'settled.')
+    if restored:
+        messages.warning(request, "%s encumbered again on %s: the entries removed came from "
+                                  "%s, so their money was put back rather than deleted."
+                         % (dollars(abs(sum(restored.values(), ZERO))),
+                            name_a_few("“%s”" % header.description for header in restored),
+                            "it" if len(restored) == 1 else "them"))
+    if gave_back:
+        messages.warning(request, "%s encumbered again on %s: the purchase credited was drawn "
+                                  "from it, and Workday still holds its order open, so the "
+                                  "supplier should bill again."
+                         % (dollars(sum(gave_back.values(), ZERO)),
+                            name_a_few("“%s”" % header.description for header in gave_back)))
+    if taken_back:
+        messages.warning(request, "%s no longer encumbered on %s: the credit removed had put "
+                                  "it back there."
+                         % (dollars(sum(taken_back.values(), ZERO)),
+                            name_a_few("“%s”" % header.description for header in taken_back)))
+    for note in unpaid:
+        messages.warning(request, note)
+    marked_paid = _mark_paid_on_split(request, txn)
+    if marked_paid:
+        messages.info(request, marked_paid)
+
+
+def _lay_out_multibill(request, txn, multibill):
+    """
+    The split form with one unsaved row to check for each show on
+    ``multibill``. The POST builds its formset without them, so what is saved
+    is what was submitted.
+    """
+    shares = _multibill_rows(txn, multibill)
+    formset = SplitFormSet(instance=txn, parent_transaction=txn, initial=shares)
+    formset.extra = len(shares)
+    on_bill = len(multibill.events.all())
+    across = ("the %s events" % on_bill if len(shares) == on_bill
+              else "%s of the %s events (the others come to $0)" % (len(shares), on_bill))
+    messages.info(request, "Laid out across %s on %s, the multi-bill sent %s, "
+                           "each by its share. Check the amounts, then save."
+                  % (across, multibill.display_name, date_format(multibill.date_billed, 'M j, Y')))
+    return formset
 
 
 def _split_bill_offer(request, txn, multibill):
@@ -400,8 +422,6 @@ def _multibill_rows(txn, multibill):
     show whose share is $0 (one SGA pays for, with nothing to charge) gets
     no row: a slice cannot be $0, so its row could only be refused.
     """
-    from finance.calculators import split_by_price
-
     shares = split_by_price(multibill, txn.net_amount)
     fund = own_fund_for_account(txn.partition_code_label)
     rows = []
@@ -439,7 +459,7 @@ def entry_detail(request, pk):
                 obj.save()
                 unpaid = unpay_uncovered(paid, request.user)
                 written = record_overrides([obj], posted.reason_given, request.user)
-            if [item for item in written if item.rule not in TICKED_RULES]:
+            if saved_past(written):
                 messages.warning(request, "Saved past a check. It is on this page and on the "
                                           "Overrides report.")
             else:
@@ -447,10 +467,7 @@ def entry_detail(request, pk):
             for note in unpaid:
                 messages.warning(request, note)
             return HttpResponseRedirect(entry.get_absolute_url())
-        checks = unique_checks(take_checks(form))
-        override = posted.for_page(checks)
-        override.missing_reason = bool(posted.ticked_without_reason and checks)
-        fixes_needed = bool(form.errors)
+        override, fixes_needed = stopped_page(posted, form)
     else:
         form = AllocationForm(instance=entry, parent_transaction=entry.parent_transaction)
 
@@ -462,9 +479,7 @@ def entry_detail(request, pk):
         'audit_trail': _audit_trail(entry),
         'can_edit': can_edit,
         'can_view_receipts': request.user.has_perm('finance.view_subledger_receipts'),
-        'worktags': sorted((k.replace('_', ' ').title(), v) for k, v in
-                           ((entry.parent_transaction.worktags_json or {}).items()
-                            if entry.parent_transaction else [])),
+        'worktags': _worktags(entry.parent_transaction),
         'multibill_shares': _multibill_shares_of(entry),
         'override': override,
         'fixes_needed': fixes_needed,
@@ -480,8 +495,6 @@ def _multibill_shares_of(entry):
     credited, as :func:`finance.calculators.multibill_income` shares it out.
     Empty for any other entry.
     """
-    from finance.calculators import multibill_income
-
     if not entry.linked_multibill_id:
         return []
     shares = multibill_income(ParsedTransaction.objects.filter(pk=entry.pk))
@@ -546,22 +559,20 @@ def entry_delete(request, pk):
             messages.error(request, blocked)
             return HttpResponseRedirect(reverse('finance:entry-delete', args=[entry.pk]))
         paid = bills_paid_from([entry])
+        last_line, put_back, taken, taken_from = False, ZERO, ZERO, None
         with transaction.atomic(), reversion.create_revision():
             reversion.set_user(request.user)
             reversion.set_comment("Encumbrance line removed" if open_line else "Entry removed")
             if open_line:
                 entry.delete()
-                header_gone = not header.lines.exists()
-                if header_gone:
+                last_line = not header.lines.exists()
+                if last_line:
                     header.delete()
-            elif header is None:
-                taken, taken_from = take_back_from_encumbrance(entry)
-                entry.delete()
             else:
-                restored = _put_back_on_encumbrance(entry)
+                put_back, taken, taken_from = withdraw_entry(entry)
             unpaid = unpay_uncovered(paid, request.user)
         if open_line:
-            if header_gone:
+            if last_line:
                 messages.success(request, "Deleted the encumbrance “%s”: %s is no longer encumbered."
                                  % (header.description, dollars(abs(money(entry.amount)))))
             else:
@@ -577,7 +588,7 @@ def entry_delete(request, pk):
         else:
             messages.warning(request, "Entry removed, and its money put back on the encumbrance "
                                       "“%s”: %s is encumbered again. The Workday line itself is "
-                                      "untouched." % (header.description, dollars(abs(restored))))
+                                      "untouched." % (header.description, dollars(abs(put_back))))
         for note in unpaid:
             messages.warning(request, note)
         return HttpResponseRedirect(

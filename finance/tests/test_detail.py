@@ -27,7 +27,7 @@ class TransactionDetailTests(FinanceViewTestCase):
     """ The immutable Workday record on the left, the split interface on the right. """
 
     def setUp(self):
-        super(TransactionDetailTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.txn = self.make_txn(op='OT-D1', amount='-1000.00')
 
@@ -243,7 +243,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
     _split = TransactionDetailTests._split
 
     def setUp(self):
-        super(SplitLeavesTheQueueTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.txn = self.make_txn(op='OT-D95', amount='-7324.72')
 
@@ -382,7 +382,7 @@ class EntryDetailTests(FinanceViewTestCase):
     """ One slice, its form, and its history. """
 
     def setUp(self):
-        super(EntryDetailTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'view_subledger_receipts')
         self.txn = self.make_txn(op='OT-D2', amount='-120.00')
         self.entry = ParsedTransaction.objects.create(
@@ -489,7 +489,7 @@ class EntryDeleteTests(FinanceViewTestCase):
     """ Removing one slice. The bank line it belonged to is never touched. """
 
     def setUp(self):
-        super(EntryDeleteTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
         self.txn = self.make_txn(op='OT-D3', amount='-120.00')
         self.entry = ParsedTransaction.objects.create(
@@ -568,7 +568,7 @@ class RemovingGuardTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(RemovingGuardTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.txn = self.make_txn(op='OT-RG1', amount='-100.00')
         self.purchase = ParsedTransaction.objects.create(
@@ -662,7 +662,7 @@ class RefundRoutingTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(RefundRoutingTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.txn = self.make_txn(op='OT-RR1', amount='-100.00')
         self.purchase = ParsedTransaction.objects.create(
@@ -768,7 +768,7 @@ class ReceiptPageTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(ReceiptPageTests, self).setUp()
+        super().setUp()
         media = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, media, True)
         storage = override_settings(MEDIA_ROOT=media)

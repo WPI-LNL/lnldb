@@ -106,7 +106,8 @@ The queue                 Every line that is not settled, however old   ``Workda
                                                                         ``.unreconciled``
 Encumbrance               Money set aside for a purchase Workday has    An ``Encumbrance``; each of its
                           not shown yet, drawn down when it does. One   lines is a ``ParsedTransaction``
-                          or more lines, each on its own fund           with no ``parent_transaction``
+                          or more lines, each on its own fund           with no ``parent_transaction``;
+                                                                        ``finance.encumbrances``
 Purchase order (PO)       A Workday order to a supplier, from the       ``PurchaseOrder``,
                           Purchase Order Status report. Its open lines  ``PurchaseOrderLine``,
                           are proposed as encumbrances                  ``finance.purchase_orders``
@@ -638,7 +639,7 @@ Two had none, and now do:
 * *Remove this line* on a Workday line's page (``LineRemoval``,
   ``remove_workday_line``; ``finance:txn-remove``). Each entry is withdrawn as
   *Remove entry* withdraws one (back onto its encumbrance
-  (``_put_back_on_encumbrance``), a credit's give-back taken off
+  (``put_back_on_encumbrance``), a credit's give-back taken off
   (``take_back_from_encumbrance``), bills paid from it unpaid when no longer
   covered (``unpay_uncovered``)) refunds before their purchases, then the
   line is ``hard_delete()``-d. It needs ``import_workdaytransaction`` and
@@ -1334,10 +1335,9 @@ this bar, and an empty slot keeps the amounts in their column.
 Undoing settling
 ~~~~~~~~~~~~~~~~
 
-A line settled wrong is usually noticed right after the click. Until :func:`finance.views.ingest.unreconcile` existed, the way back
-was to leave the queue, find the line in the ledger, open each slice and delete
-it through a confirmation page: five navigations to take back one click, which
-in practice meant the wrong answer stayed.
+A line settled wrong is usually noticed right after the click, so taking it back
+is one click too (:func:`finance.views.ingest.unreconcile`), rather than opening
+each slice and deleting it through a confirmation page.
 
 Undo deletes every slice of one bank line, settled or not; slices are marked
 Settled in the same click that writes them whenever the line balances, so an
@@ -1361,7 +1361,7 @@ blank.
 
 An entry that came from an encumbrance (it names one in ``encumbrance``) is not
 deleted but put back on it, by
-:func:`~finance.views.ingest._put_back_on_encumbrance`. Deleting it would take the
+:func:`~finance.encumbrances.put_back_on_encumbrance`. Deleting it would take the
 encumbrance with it: the money somebody set aside weeks ago, and why, none of
 which came from the bank line. The two shapes a match writes go back differently:
 
@@ -1461,7 +1461,7 @@ indented under it (:func:`~finance.suggestions.encumbrance_match_options`)::
 
 Choosing the whole encumbrance divides the bank line the way its lines are
 divided, line by line in the order they were written
-(:func:`finance.views.ingest.draw_whole_encumbrance`). Only the last line may
+(:func:`finance.encumbrances.draw_whole_encumbrance`). Only the last line may
 stretch over an estimate's difference: if each could, a $480 line would stretch
 over a $500 charge on its own and leave the $20 line beside it encumbered for
 money already spent. Choosing one line matches only that line, for an order
@@ -1499,7 +1499,7 @@ Drawing down
 One encumbrance usually pays for more than one bank line. It is often
 written for a job and Workday then delivers it as ten invoice lines weeks
 apart, so the encumbrance is not consumed by the first line that matches it: it
-is *drawn down*, and :func:`finance.views.ingest.draw_from_encumbrance` decides
+is *drawn down*, and :func:`finance.encumbrances.draw_from_encumbrance` decides
 how much each line takes. Three shapes, and the arithmetic has to tell them
 apart because charging the wrong one to a budget line is invisible afterwards:
 
@@ -1516,7 +1516,7 @@ Line larger **by a lot**      The encumbrance covers only what it says. The rest
 ============================  =========================================================
 
 Both of the last two are a warning, however small the difference
-(:func:`~finance.views.ingest._over_encumbered`): the message says how much more
+(:func:`~finance.encumbrances.over_encumbered`): the message says how much more
 the line needed than was encumbered, and either where the stretch was charged or
 what is left to settle. A stretch is money nobody encumbered, even when it is
 estimate noise, and it should be seen every time rather than absorbed unnoticed. The queue row's note turns amber for it.
@@ -1740,7 +1740,7 @@ loads only the PO lines naming the invoice or the memo.
   the *Already encumbered?* picker, selected, with a caption naming the
   invoice; a near match is first but not selected.
   :func:`~finance.views.ingest.match_encumbrance` draws a ``po-`` choice with
-  :func:`~finance.views.ingest.draw_po_line`, which divides the charge between
+  :func:`~finance.encumbrances.draw_po_line`, which divides the charge between
   the PO line's open lines in proportion (each line stretches by the same
   fraction, within ``ENCUMBRANCE_CLOSE_ENOUGH``) and warns when the PO line is
   charged past its order (:func:`~finance.purchase_orders.over_order_warning`).
@@ -2850,8 +2850,8 @@ permission site-wide. Finance's *Mark bill paid* on the event P&L copied the
 payment's date across in one click; its button now opens the form with that
 date filled in. The bill's edit form no longer has a paid date. Outside
 finance, the *Mark Paid* buttons on the event lists (``site_tmpl/events.html``)
-and on the event's bills (``site_tmpl/uglydetail.html``) became links to the
-form. Those templates, and *Create bill*, *Edit* and *Delete* beside them,
+and on the event's bills (``site_tmpl/partials/_event_tab_billing.html``) became
+links to the form. Those templates, and *Create bill*, *Edit* and *Delete* beside them,
 check ``bill_event`` site-wide, as the bill pages do, so a client's own
 members see the event's bills but none of the links; the multi-bill's *See
 invoice* link checks ``view_event_billing`` site-wide, as its view does.
@@ -2926,7 +2926,7 @@ bill does not stop needing work when the year turns, so each tab also says how
 many more are waiting in other years, with a link to them. The partition puts
 the films (``events.models.HAS_PROJECTION``, whatever services they book) on
 Projection's side and everything else on Event Production's
-(:func:`~finance.billing.projection_event_ids`); a multi-bill is Projection's
+(:func:`~events.models.events_with_projection`); a multi-bill is Projection's
 when every event on it is. The old lists had two overlapping projection
 filters, *hide* and *only*, and a show with a screen and lighting passed both.
 
@@ -3900,6 +3900,14 @@ Calculators
 
 -----
 
+Settling against encumbrances
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.. automodule:: finance.encumbrances
+    :members:
+    :undoc-members:
+
+-----
+
 Billing stages
 ~~~~~~~~~~~~~~
 .. automodule:: finance.billing
@@ -3987,6 +3995,10 @@ Views
     :undoc-members:
 
 .. automodule:: finance.views.reports
+    :members:
+    :undoc-members:
+
+.. automodule:: finance.views.shared
     :members:
     :undoc-members:
 

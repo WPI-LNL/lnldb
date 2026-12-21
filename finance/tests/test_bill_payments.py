@@ -68,7 +68,7 @@ class ISDNumberTests(CacheResetMixin, TestCase):
     """ Reading the ISD a payment names, and the bill it is recorded on. """
 
     def setUp(self):
-        super(ISDNumberTests, self).setUp()
+        super().setUp()
         self.gala = show('Spring Gala', start=days_ago(40))
         self.bill = recorded(bill(self.gala, '500.00'), '26090179-ISD')
 
@@ -125,7 +125,7 @@ class QueueMarkPaidTests(CacheResetMixin, FinanceViewTestCase):
     """ The queue's *Mark bill paid* box, and filing a payment with it. """
 
     def setUp(self):
-        super(QueueMarkPaidTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger', 'bill_event', 'view_events')
         self.gala = show('Spring Gala', start=days_ago(40))
         self.bill = recorded(bill(self.gala, '500.00', billed_days_ago=30), '26090179-ISD')
@@ -224,7 +224,7 @@ class SplitMarkPaidTests(CacheResetMixin, FinanceViewTestCase):
     """ Splitting a multi-bill's payment, and marking the bill paid with it. """
 
     def setUp(self):
-        super(SplitMarkPaidTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'bill_event')
         self.films = [show('Film %s' % n, start=days_ago(40)) for n in (1, 2)]
         self.bill = recorded(multibill(self.films), '26090200-ISD')
@@ -261,7 +261,7 @@ class SplitMarkPaidTests(CacheResetMixin, FinanceViewTestCase):
         free = show('Free Film', start=days_ago(40))
         self.bill.events.add(free)
         shares = {self.films[0].pk: Decimal('300.00'), self.films[1].pk: ZERO, free.pk: ZERO}
-        with mock.patch('finance.calculators.split_by_price', return_value=shares):
+        with mock.patch('finance.views.detail.split_by_price', return_value=shares):
             rows = _multibill_rows(self.line, MultiBilling.objects.get(pk=self.bill.pk))
         self.assertEqual([(row['linked_event'], row['amount']) for row in rows],
                          [(self.films[0].pk, Decimal('300.00'))])
@@ -280,7 +280,7 @@ class MarkPaidFormTests(CacheResetMixin, FinanceViewTestCase):
     """ Marking either kind of bill paid by hand, and unpaid again. """
 
     def setUp(self):
-        super(MarkPaidFormTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'bill_event', 'view_events', 'view_event_billing')
         self.gala = show('Spring Gala', start=days_ago(40))
         self.bill = bill(self.gala, '500.00', billed_days_ago=30)
@@ -476,7 +476,7 @@ class PaymentTakenBackTests(CacheResetMixin, FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(PaymentTakenBackTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger', 'bill_event', 'view_events')
         self.gala = show('Spring Gala', start=days_ago(40))
         self.bill = bill(self.gala, '500.00', billed_days_ago=30, paid_days_ago=2)
@@ -567,7 +567,7 @@ class PnLMarkPaidTests(CacheResetMixin, FinanceViewTestCase):
     """ The Events P&L flags a bill paid in full and not marked, and opens the form. """
 
     def setUp(self):
-        super(PnLMarkPaidTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'bill_event')
         self.gala = show('Spring Gala', start=datetime.date(2026, 4, 25))
         self.bill = Billing.objects.create(event=self.gala, date_billed=datetime.date(2026, 4, 30),
@@ -606,7 +606,7 @@ class SharedFiguresTests(CacheResetMixin, FinanceViewTestCase):
     """ Received, owed and days owed, the same on the Billing page and the report. """
 
     def setUp(self):
-        super(SharedFiguresTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'bill_event', 'view_events', 'view_event_billing')
         # The books start at least a year before these shows, whatever today is.
         payment('26000001-ISD', '1.00', days_ago(400))

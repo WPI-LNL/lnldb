@@ -356,14 +356,15 @@ class DesignRuleTests(SimpleTestCase):
         self.assertEqual(found, [], 'lnl-theme.css stripes every .table already')
 
     def test_no_green_or_amber_buttons(self):
-        """ Blue is the one main action, outline any other, red only the last step of a delete. """
+        """ Blue is the one main action, outline any other, red only the last step of a delete. The new member's welcome
+        screen (onboarding.html), a dark page outside the members' app, keeps its one amber button. """
         color = re.compile(r'(?<![\w-])btn-(?:success|warning|info|outline-success|outline-warning|outline-info)(?![\w-])')
         found = []
         for path, rel in our_templates():
             with open(path, encoding='utf-8') as f:
                 text = f.read()
             for value in class_values(text):
-                if color.search(value):
+                if color.search(value) and rel != 'onboarding.html':
                     found.append('%s: %s' % (rel, value))
         self.assertEqual(found, [])
 

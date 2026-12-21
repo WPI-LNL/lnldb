@@ -57,17 +57,23 @@ def is_late(meeting, when):
     return meeting.meeting_type.notice_required and meeting.datetime - when < BYLAWS_NOTICE
 
 
+def calendar_part(calendar, method):
+    """The email attachment for a calendar file from ``generate_ics``, in the form Outlook accepts. ``method`` is
+    ``PUBLISH`` for one to add by hand, or ``REQUEST`` for an invite to answer."""
+    part = MIMEBase('text', "calendar", method=method, name='meeting.ics')
+    part.set_payload(calendar)
+    encode_base64(part)
+    part.add_header('Content-Description', 'Add to Calendar')
+    part.add_header('Content-Class', "urn:content-classes:calendarmessage")
+    part.add_header('Filename', 'meeting.ics')
+    part.add_header('Path', 'meeting.ics')
+    return part
+
+
 def send_notice(notice):
     """Send a meeting notice, with the meeting's calendar file attached, and log it. Whether it went."""
     email = generate_notice_email(notice)
-    invite = MIMEBase('text', "calendar", method="PUBLISH", name='meeting.ics')
-    invite.set_payload(generate_ics([notice.meeting], None))
-    encode_base64(invite)
-    invite.add_header('Content-Description', 'Add to Calendar')
-    invite.add_header('Content-Class', "urn:content-classes:calendarmessage")
-    invite.add_header('Filename', 'meeting.ics')
-    invite.add_header('Path', 'meeting.ics')
-    email.attach(invite)
+    email.attach(calendar_part(generate_ics([notice.meeting], None), 'PUBLISH'))
     success = email.send() == 1
     AnnounceSend.objects.create(announce=notice, sent_success=success)
     return success

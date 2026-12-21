@@ -51,7 +51,7 @@ def show(name, start, client=None, model=Event2019Factory, **fields):
     return event
 
 
-class Catalog(object):
+class Catalog:
     """ The events app's categories and a few services, priced in round numbers. """
 
     def build_catalog(self):
@@ -533,7 +533,7 @@ class ActivityTrendTests(Catalog, TestCase):
 class ActivityPageTests(Catalog, FinanceViewTestCase):
 
     def setUp(self):
-        super(ActivityPageTests, self).setUp()
+        super().setUp()
         self.build_catalog()
         self.grant('view_subledger')
         self.book(show('Fall Show', when(2025, 9, 10), self.student), self.l2)

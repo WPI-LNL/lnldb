@@ -190,7 +190,7 @@ class LoginForm(AuthenticationForm):
     """The local login form (for accounts with an LNLDB password)."""
 
     def __init__(self, *args, **kwargs):
-        super(LoginForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.add_input(Submit('submit', 'Log in', css_class="w-100"))
 
@@ -230,7 +230,7 @@ class UserEditForm(FieldAccessForm):
             ])
         layout.append(FormActions(Submit('save', 'Save changes'), css_class='lnl-form-actions lnl-form-actions-sticky'))
         self.helper.layout = Layout(*layout)
-        super(UserEditForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         self.fields['title'].queryset = Officer.objects.filter(Q(user__isnull=True) | Q(user=instance_user))
         self.fields['title'].initial = Officer.objects.filter(user=instance_user).first()
@@ -248,7 +248,7 @@ class UserEditForm(FieldAccessForm):
         if 'repeater_agreement' in self.changed_data:
             self.instance.repeater_agreed_on = timezone.localdate() \
                 if self.instance.repeater_agreement == self.instance.AGREED else None
-        super(UserEditForm, self).save(commit)
+        super().save(commit)
 
         if 'title' in self.changed_data:
             officer_info = Officer.objects.filter(user=self.instance).first()
@@ -342,7 +342,7 @@ class UserAddForm(UserCreationForm):
                 Submit('save', 'Add user'),
             )
         )
-        super(UserAddForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     # Passwords are optional: __init__ makes both boxes not required, and Django's own
     # validate_passwords only complains when both are filled in and differ.
@@ -481,7 +481,7 @@ class OfficerPhotoForm(forms.ModelForm):
                         'data-confirm="Remove this photo?" data-confirm-button="Remove" data-confirm-danger>')]
                   if kwargs.get('instance') else []))
         )
-        super(OfficerPhotoForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     class Meta:
         model = ProfilePhoto

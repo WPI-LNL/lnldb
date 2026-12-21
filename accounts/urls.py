@@ -91,8 +91,8 @@ urlpatterns = [
 
     # Password resets, for local accounts.
     re_path(r'^local/reset/', include(([
-        # Each view is given its template here: as an extra URL argument, as these once were, it is ignored and
-        # Django's admin pages show instead.
+        # Each view is given its template here: as an extra URL argument it is ignored, and Django's
+        # admin pages show instead.
         re_path(r'^$', auth_views.PasswordResetView.as_view(
             success_url=reverse_lazy('accounts:reset:sent'),
             from_email=settings.DEFAULT_FROM_ADDR,

@@ -21,7 +21,7 @@ from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBase, ProjectionistForm,
                               ProjectionistUpdateForm, PITRequestForm, PITRequestAdminForm, PITFormset)
 from projection.models import PITLevel, Projectionist, PitRequest, PitInstance
-from emails.generators import GenericEmailGenerator
+from emails.generators import DefaultLNLEmailGenerator
 from events.models import BaseEvent, HAS_PROJECTION, Program
 from events.tell import later
 from events.views.list import paginate_helper
@@ -59,14 +59,9 @@ def films(request):
 @permission_required('projection.view_pits', raise_exception=True)
 def plist(request):
     """ List all projectionists """
-    context = {}
     users = Projectionist.objects.select_related('user').prefetch_related(
         'user__groups', 'pitinstances__pit_level').order_by('user__last_name')
-
-    context['users'] = users
-    context['h2'] = "Projectionists"
-
-    return render(request, 'projectionlist.html', context)
+    return render(request, 'projectionlist.html', {'users': users, 'h2': "Projectionists"})
 
 
 @login_required
@@ -99,8 +94,6 @@ def plist_detail(request):
 def projection_update(request, id):
     """ Update a projectionist's license and / or PIT records """
     projectionist = get_object_or_404(Projectionist, pk=id)
-    context = {'msg': "Edit %s" % projectionist.user, 'pk': id}
-
     if request.method == "POST":
         form = ProjectionistUpdateForm(request.POST, instance=projectionist, prefix="main")
         formset = PITFormset(request.POST, instance=projectionist, prefix="nested")
@@ -108,48 +101,17 @@ def projection_update(request, id):
             form.save()
             formset.save()
             return HttpResponseRedirect(reverse("projection:grid"))
-        else:
-            context['form'] = form
-            context['formset'] = formset
     else:
         form = ProjectionistUpdateForm(instance=projectionist, prefix="main")
         formset = PITFormset(instance=projectionist, prefix="nested")
-        context['form'] = form
-        context['formset'] = formset
 
-    return render(request, 'form_crispy_projection.html', context)
+    return render(request, 'form_crispy_projection.html', {
+        'msg': "Edit %s" % projectionist.user, 'pk': id, 'form': form, 'formset': formset})
 
 
 class ProjectionCreate(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, CreateView):
     """ Add a new projectionist """
     perms = 'projection.edit_pits'
-
-    def get_context_data(self, **kwargs):
-        context = super(ProjectionCreate, self).get_context_data(**kwargs)
-        context['type'] = "hide"
-        # The PIT formset was taken off this page:
-        # if self.request.POST:
-        #     context['formset'] = PITFormset(self.request.POST)
-        # else:
-        #     context['formset'] = PITFormset()
-        #     f = context['form']
-        #     f.helper.layout.pop(-1)
-        #     f.helper.form_tag = False
-        #     context['form'] = f
-
-        return context
-
-    # def form_valid(self, form):
-    #     context = self.get_context_data()
-    #     pitform = context['formset']
-    #
-    #     if form.is_valid() and pitform.is_valid():
-    #         self.object = form.save()
-    #         pitform.instance = self.object
-    #         pitform.save()
-    #         return HttpResponseRedirect(self.success_url)
-    #     else:
-    #         return self.render_to_response(self.get_context_data(form=form))
 
     model = Projectionist
     template_name = "form_crispy.html"
@@ -174,7 +136,7 @@ class BulkUpdateView(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, FormView
 
     def form_valid(self, form):
         form.create_updates()
-        return super(BulkUpdateView, self).form_valid(form)
+        return super().form_valid(form)
 
 
 class ProjectionistDelete(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteView):
@@ -278,7 +240,7 @@ def send_request_notification(form, update=False):
         requested_date = requested_date.strftime('%b %d, %Y, %I:%M %p')
     message = "Projectionist: %s\nPIT level: %s\nRequested date: %s\n\nReview it at https://lnl.wpi.edu%s" % (
         name, pit, requested_date, reverse("projection:pit-schedule"))
-    email = GenericEmailGenerator(subject="PIT Request Updated" if update else "New PIT Request",
+    email = DefaultLNLEmailGenerator(subject="PIT Request Updated" if update else "New PIT Request",
                                   to_emails=settings.EMAIL_TARGET_HP, body=message)
     later(email.send)
 
@@ -291,40 +253,30 @@ class PITRequest(LoginRequiredMixin, HasPermMixin, FormView):
     form_class = PITRequestForm
 
     def get_context_data(self, **kwargs):
-        context = super(PITRequest, self).get_context_data(**kwargs)
+        context = super().get_context_data(**kwargs)
         context['title'] = "Request PIT"
         context['desc'] = 'Pick a level, and a date and time if you want one.'
         context['NO_FOOT'] = True
         return context
 
     def form_valid(self, form):
-        if self.request.POST:
-            projectionist = Projectionist.objects.filter(user=self.request.user).first()
-            if projectionist is None:
-                projectionist = Projectionist.objects.create(user=self.request.user)
-            form.instance.projectionist = projectionist
-            form.save()
-            send_request_notification(form)
-            messages.add_message(self.request, messages.SUCCESS, 'Requested. '
-                                                                 'The Head Projectionist will be in touch.')
-            return HttpResponseRedirect(reverse('projection:grid'))
+        projectionist = Projectionist.objects.filter(user=self.request.user).first()
+        if projectionist is None:
+            projectionist = Projectionist.objects.create(user=self.request.user)
+        form.instance.projectionist = projectionist
+        form.save()
+        send_request_notification(form)
+        messages.success(self.request, 'Requested. The Head Projectionist will be in touch.')
+        return HttpResponseRedirect(reverse('projection:grid'))
 
 
 @login_required
 @permission_required('projection.edit_pits', raise_exception=True)
 def pit_schedule(request):
     """ List all PIT requests """
-    context = {}
-
     requests = PitRequest.objects.select_related('projectionist__user', 'level')
-    approved = requests.filter(approved=True)
-    pending = requests.filter(approved=False)
-
-    context['approved'] = approved
-    context['pending'] = pending
-    context['NO_FOOT'] = True
-
-    return render(request, 'projection_pit_schedule.html', context)
+    return render(request, 'projection_pit_schedule.html', {
+        'approved': requests.filter(approved=True), 'pending': requests.filter(approved=False), 'NO_FOOT': True})
 
 
 @login_required
@@ -365,12 +317,12 @@ class CancelPITRequest(LoginRequiredMixin, HasPermMixin, DeleteView):
     perms = 'projection.view_pits'
 
     def get_object(self, *args, **kwargs):
-        pit_request = super(CancelPITRequest, self).get_object(*args, **kwargs)
+        pit_request = super().get_object(*args, **kwargs)
         check_can_change_request(self.request.user, pit_request)
         return pit_request
 
     def get_context_data(self, **kwargs):
-        return super(CancelPITRequest, self).get_context_data(**kwargs, **pit_requests_page(self.request.user))
+        return super().get_context_data(**kwargs, **pit_requests_page(self.request.user))
 
     def get_success_url(self):
         return pit_requests_page(self.request.user)['back_url']
@@ -383,22 +335,18 @@ def pit_request_update(request, id):
     pit_request = get_object_or_404(PitRequest, pk=id)
     check_can_change_request(request.user, pit_request)
 
-    context = dict(pit_requests_page(request.user), title="Update PIT request", pit_request=pit_request)
-
+    back = pit_requests_page(request.user)
     if request.method == "POST":
         form = PITRequestForm(request.POST, instance=pit_request, prefix="main")
         if form.is_valid():
             form.save()
             send_request_notification(form, True)
-            return HttpResponseRedirect(context['back_url'])
-        else:
-            context['form'] = form
+            return HttpResponseRedirect(back['back_url'])
     else:
         form = PITRequestForm(instance=pit_request, prefix="main")
-        context['form'] = form
-        context['pk'] = id
 
-    return render(request, 'projection_pit_request.html', context)
+    return render(request, 'projection_pit_request.html', {
+        'title': "Update PIT request", 'pit_request': pit_request, 'form': form, **back})
 
 
 @login_required
@@ -406,8 +354,6 @@ def pit_request_update(request, id):
 def manage_pit_request(request, id):
     """ Edit or approve a PIT request (not accessible by trainee) """
     pit_request = get_object_or_404(PitRequest, pk=id)
-
-    context = dict(pit_requests_page(request.user), title="Manage PIT request", pit_request=pit_request)
 
     if request.method == "POST":
         form = PITRequestAdminForm(request.POST, instance=pit_request, prefix="main")
@@ -420,16 +366,13 @@ def manage_pit_request(request, id):
                        "Reschedule: https://lnl.wpi.edu%s\nCancel: https://lnl.wpi.edu%s" % (
                            pit, requested_date, reverse("projection:edit-request", args=[id]),
                            reverse("projection:cancel-request", args=[id])))
-            email = GenericEmailGenerator(to_emails=user, subject="PIT Scheduled", body=message,
+            email = DefaultLNLEmailGenerator(to_emails=user, subject="PIT Scheduled", body=message,
                                           reply_to=[settings.EMAIL_TARGET_HP])
             if form.instance.approved is True:
                 later(email.send)
             return HttpResponseRedirect(reverse("projection:pit-schedule"))
-        else:
-            context['form'] = form
     else:
         form = PITRequestAdminForm(instance=pit_request, prefix="main")
-        context['form'] = form
-        context['pk'] = id
 
-    return render(request, 'projection_pit_request.html', context)
+    return render(request, 'projection_pit_request.html', {
+        'title': "Manage PIT request", 'pit_request': pit_request, 'form': form, **pit_requests_page(request.user)})

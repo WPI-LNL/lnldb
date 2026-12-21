@@ -1,7 +1,16 @@
 from django import forms
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase
 
-from .util import curry_class
+from .util import curry_class, own_page
+
+
+class OwnPageTests(SimpleTestCase):
+    def test_only_a_page_of_this_site_is_followed(self):
+        request = RequestFactory().get('/')
+        for address, expected in (('/db/events/', '/db/events/'), ('http://testserver/db/', 'http://testserver/db/'),
+                                  ('https://example.com/db/', '/db/'), ('//example.com', '/db/'), ('', '/db/'),
+                                  (None, '/db/')):
+            self.assertEqual(own_page(request, address, '/db/'), expected, address)
 
 
 class EventForm(forms.Form):

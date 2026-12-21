@@ -128,7 +128,7 @@ def new_run(name):
         film_showing.clean_fields(exclude=['format'])
     except ValidationError as error:  # too long to save, such as a sentence in the brackets
         raise ValidationError(['%s: %s' % (FilmShowing._meta.get_field(field).verbose_name.capitalize(), message)
-                               for field, said in error.message_dict.items() for message in said])
+                               for field, said in error.message_dict.items() for message in said]) from error
     last = FilmShowing.objects.filter(title__iexact=read['title'])
     if 'year' in read:
         last = last.filter(year=read['year'])

@@ -9,8 +9,8 @@ def getattribute(value, arg):
 
     try:
         return getattr(value, str(arg))
-    except AttributeError:
-        raise AssertionError("Invalid %s in %s" % (arg, value))
+    except AttributeError as error:
+        raise AssertionError("Invalid %s in %s" % (arg, value)) from error
 
 
 register.filter('getattribute', getattribute)

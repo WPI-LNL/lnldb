@@ -73,7 +73,7 @@ STAGING_DIR = 'finance/books_staged'
 STAGING_HOURS = 24
 
 
-class Options(object):
+class Options:
     """
     The choices on the check page. ``people`` is what to do with a username the target does not have: ``stop``,
     ``blank`` (leave those rows with no one) or ``credit`` (give them to ``credit_to``). ``replace`` clears the
@@ -92,7 +92,7 @@ class Options(object):
                 'take_billing': self.take_billing}
 
 
-class Report(object):
+class Report:
     """What a check or an import found. ``problems`` stop it; everything else is for reading."""
 
     def __init__(self):
@@ -112,7 +112,7 @@ class Report(object):
             'figures', 'balances')}
 
 
-class BooksFile(object):
+class BooksFile:
     """A books file opened and read: its manifest, its sheets as lists of row dicts, and its stored files."""
 
     def __init__(self, fileobj, report):
@@ -194,7 +194,7 @@ class RolledBack(Exception):
     """Raised inside the transaction to undo a check, or an import that found a problem after it started."""
 
 
-class Loader(object):
+class Loader:
     """One check or import under way."""
 
     def __init__(self, books, options, report):

@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-from __future__ import unicode_literals
 from data.tests.util import ViewTestCase
 from django.contrib.auth.models import Permission
 from django.core import mail

@@ -15,7 +15,7 @@ logging.disable(logging.WARNING)
 
 class TrainingTests(ViewTestCase):
     def setUp(self):
-        super(TrainingTests, self).setUp()
+        super().setUp()
         self.user2 = UserFactory.create(password="123")
         self.training_type = models.TrainingType.objects.create(name="Truss Training", description="It's in the name")
         self.training = models.Training.objects.create(

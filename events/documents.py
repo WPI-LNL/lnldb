@@ -11,6 +11,7 @@ When the client says yes, an officer records it. Exec is told, and nothing is co
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
+from django.utils.text import slugify
 
 from events import pricing
 from events.models import BaseEvent, Document, Event2019
@@ -36,6 +37,7 @@ def can_quote(about):
 
 
 def total_of(about):
+    """What the event, or all of a group's events, come to today."""
     events = events_of(about)
     if not isinstance(about, BaseEvent):
         pricing.load(events)  # read only here
@@ -110,41 +112,44 @@ def snapshot(about):
     """What a document says, one entry for each event with its lines in sections, as it was made and never what the event
     comes to today. Kept with each estimate and quote, though nothing shows it yet. Amounts are strings with two
     decimals."""
-    found = []
-    for event in events_of(about):
-        sections = []
-        for category in sorted(event.categories | {line.extra.category for line in event.extrainstance_set.all()},
-                               key=lambda category: (category.order, category.name)):
-            rows = [_row(line.service, 1, line.cost, line.cost, line.service.help_desc)
-                    for line in event.serviceinstance_set.filter(service__category=category)]
-            rows += [_row(line.extra, line.quant, line.cost, line.totalcost)
-                     for line in event.extrainstance_set.filter(extra__category=category)]
-            if rows:
-                sections.append({'title': category.name, 'rows': rows, 'covered': event.is_sga_funded})
-        # Over everything they cover rather than by category, where each rounding could leave the total a cent out
-        rows = [_row('%s (%g%%)' % (fee, percent), None, None, value) for (fee, percent), value in event.fee_values.items()]
-        rows += [_row('%s (%g%%)' % (discount, percent), None, None, -value)
-                 for (discount, percent), value in event.discount_values.items()]
-        if event.discount_applied:
-            rows.append(_row('Lighting and sound together (15%)', None, None, -event.discount_value))
+    return [{'name': event.event_name, 'when': event.datetime_nice, 'where': str(event.location),
+             'sections': _sections(event), 'total': '%.2f' % event.cost_total} for event in events_of(about)]
+
+
+def _sections(event):
+    """An event's lines, in the sections its document has. ``covered`` is whether SGA pays for one."""
+    sections = []
+
+    def add(title, rows, covered):
         if rows:
-            sections.append({'title': 'Fees and discounts', 'rows': rows, 'covered': event.is_sga_funded})
-        # LNL's own gear rented out: the unit is each item for the whole time, and SGA-funded doesn't pay it
-        gear = [_row(line.item, line.quantity, line.each_total, line.totalcost, line.terms)
-                for line in event.gear_lines]
-        if gear:
-            sections.append({'title': 'Gear', 'rows': gear, 'covered': event.is_sga_funded})
+            sections.append({'title': title, 'rows': rows, 'covered': covered})
+
+    funded = event.is_sga_funded
+    for category in sorted(event.categories | {line.extra.category for line in event.extrainstance_set.all()},
+                           key=lambda category: (category.order, category.name)):
+        add(category.name,
+            [_row(line.service, 1, line.cost, line.cost, line.service.help_desc)
+             for line in event.serviceinstance_set.filter(service__category=category)]
+            + [_row(line.extra, line.quant, line.cost, line.totalcost)
+               for line in event.extrainstance_set.filter(extra__category=category)], funded)
+    # Over everything they cover rather than by category, where each rounding could leave the total a cent out
+    off = [_row('%s (%g%%)' % (fee, percent), None, None, value) for (fee, percent), value in event.fee_values.items()]
+    off += [_row('%s (%g%%)' % (discount, percent), None, None, -value)
+            for (discount, percent), value in event.discount_values.items()]
+    if event.discount_applied:
+        off.append(_row('Lighting and sound together (15%)', None, None, -event.discount_value))
+    add('Fees and discounts', off, funded)
+    # LNL's own gear rented out: the unit is each item for the whole time, and SGA-funded doesn't pay it
+    add('Gear', [_row(line.item, line.quantity, line.each_total, line.totalcost, line.terms)
+                 for line in event.gear_lines], funded)
+    if event.uses_new_discounts:
         rentals = [_row(rental.name, rental.quantity, rental.cost, rental.totalcost) for rental in event.rentals.all()]
-        if rentals and event.uses_new_discounts:
-            if event.rental_fee_total and not event.is_sga_funded:
-                rentals.append(_row('LNL sub-rental fee (%g%%)' % event.rental_fee_percent, None, None, event.rental_fee_total))
-            sections.append({'title': 'Sub-rentals', 'rows': rentals, 'covered': False})
-        oneoffs = [_row(oneoff.key_name, oneoff.key_quantity, oneoff.key_value, oneoff.totalcost) for oneoff in event.oneoffs]
-        if oneoffs:
-            sections.append({'title': 'Other charges', 'rows': oneoffs, 'covered': False})
-        found.append({'name': event.event_name, 'when': event.datetime_nice, 'where': str(event.location),
-                      'sections': sections, 'total': '%.2f' % event.cost_total})
-    return found
+        if rentals and event.rental_fee_total and not funded:
+            rentals.append(_row('LNL sub-rental fee (%g%%)' % event.rental_fee_percent, None, None, event.rental_fee_total))
+        add('Sub-rentals', rentals, False)
+    add('Other charges', [_row(oneoff.key_name, oneoff.key_quantity, oneoff.key_value, oneoff.totalcost)
+                          for oneoff in event.oneoffs], False)
+    return sections
 
 
 def keep(about, kind, pdf, total, user=None, sent_to=()):
@@ -171,7 +176,7 @@ def make(about, kind, user):
 
 
 def file_name(document):
-    from django.utils.text import slugify
+    """What a document's PDF is called when it is saved, such as ``fall-concert-quote-2.pdf``."""
     return '%s-%s-%d.pdf' % (slugify(str(document.about)), document.kind, document.version)
 
 

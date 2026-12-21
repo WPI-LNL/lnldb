@@ -102,6 +102,8 @@ def film_showing_new(request):
 @login_required
 @permission_required('projection.change_filmshowing', raise_exception=True)
 def film_showing_edit(request, pk):
+    """Change a film showing. A new format is booked on its nights that can still change, and its nights are renamed if that
+    was ticked."""
     film_showing = get_object_or_404(FilmShowing, pk=pk)
     old = film_showing.format
     before = FilmShowing(title=film_showing.title, presents=film_showing.presents, format=film_showing.format)

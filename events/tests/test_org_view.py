@@ -32,7 +32,7 @@ class HiddenEventTests(ViewTestCase):
 
 class OrgViewTest(ViewTestCase):
     def setUp(self):
-        super(OrgViewTest, self).setUp()
+        super().setUp()
         self.o1 = OrgFactory.create(name="ababab")
 
     def test_list(self):

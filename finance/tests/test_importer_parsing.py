@@ -174,7 +174,7 @@ class DecodingTests(TestCase):
                          'Accounting Date')
 
     def test_plain_utf8(self):
-        self.assertEqual(_decode(io.BytesIO('Café'.encode('utf-8'))), 'Café')
+        self.assertEqual(_decode(io.BytesIO('Café'.encode())), 'Café')
 
     def test_windows_codepage(self):
         """ What Excel writes on a Windows machine when asked for CSV. """

@@ -102,7 +102,7 @@ WORKTAG_SENT_COMMENT = "Entered Workday billing info"
 WORKDAY_ENTERED_COMMENT = "Marked entered into Workday"
 
 
-class BillItem(object):
+class BillItem:
     """
     One row of the Billing page: an event billed on its own, or a multi-bill
     with every event on it.
@@ -561,26 +561,18 @@ def stage_of(event, bill=None):
     return event_item(event, bill).stage
 
 
-def projection_event_ids(event_ids):
-    """
-    Of these events, the ones on Projection's side of the partition: the
-    films (``events.models.HAS_PROJECTION``), whatever services they book.
-    """
-    from events.models import events_with_projection
-
-    return events_with_projection(event_ids)
-
-
 def filter_items(items, fiscal_year=None, is_projection=None):
     """
     The items in a fiscal year (by the day their first event started) and on
     one side of the partition, as the finance filter bar asks. A multi-bill
-    is Projection's when every event on it is.
+    is Projection's when every event on it is a film.
     """
+    from events.models import events_with_projection
+
     if fiscal_year:
         items = [item for item in items if item.fiscal_year == fiscal_year]
     if is_projection is not None:
-        films = projection_event_ids({event.pk for item in items for event in item.events})
+        films = events_with_projection({event.pk for item in items for event in item.events})
         items = [item for item in items
                  if bool(item.events) and all(e.pk in films for e in item.events) == is_projection]
     return items

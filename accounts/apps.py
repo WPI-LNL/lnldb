@@ -1,11 +1,7 @@
 """Accounts app setup: registers people with django-watson, which nothing searches through any more (site search
 is ``data/search.py``)."""
 from django.apps import AppConfig
-
-try:
-    from watson import search
-except:
-    import watson as search
+from watson import search
 
 
 class AcctConfig(AppConfig):

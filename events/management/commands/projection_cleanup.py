@@ -37,6 +37,7 @@ def version_of(event):
 
 
 def services_of(event):
+    """What the event books, for the list: its services, or for a 2012 event the kinds of service."""
     lines = getattr(event, 'serviceinstance_set', None)
     if lines is not None:
         return ', '.join(str(line.service) for line in lines.all())

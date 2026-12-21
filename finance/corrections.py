@@ -10,14 +10,12 @@ balances*. Two were not, and live here:
 
 * **Removing a Workday line.** A line is Workday's record and never changes.
   But an import can still be wrong (the wrong file, a line read with its
-  columns shifted, one doubled) and the only way to take one out was
-  ``hard_delete()``.
+  columns shifted, one doubled).
   :func:`remove_workday_line` does it from the line's page: its entries are
   withdrawn the way *Remove entry* withdraws one, then the line goes.
 * **Moving a funding request, or a budget line, to the other side with its
   money.** A side is fixed once money is charged to it, because every entry
-  took its side from it. Changing it meant moving every entry off, changing the
-  side and moving them all back. :func:`move_side` does it in one step.
+  took its side from it. :func:`move_side` moves it and every entry in one step.
 
 Both need a reason, and both are recorded as a
 :class:`~finance.models.RuleOverride` (``line-removed``, ``side-moved``), so
@@ -47,7 +45,7 @@ def _year_names(years):
 # Removing a Workday line
 # ---------------------------------------------------------------------------
 
-class LineRemoval(object):
+class LineRemoval:
     """
     What removing ``txn`` would do, for the page that asks first, and whether
     ``user`` may.
@@ -106,8 +104,7 @@ def remove_workday_line(txn, reason, user):
     :returns: what to tell the person, as a list of sentences.
     """
     from finance.billing import bills_paid_from, unpay_uncovered
-    from finance.purchase_orders import take_back_from_encumbrance
-    from finance.views.ingest import _put_back_on_encumbrance
+    from finance.encumbrances import withdraw_entry
 
     notes = []
     with transaction.atomic():
@@ -122,16 +119,14 @@ def remove_workday_line(txn, reason, user):
         # refuses to orphan it.
         entries.sort(key=lambda entry: entry.refund_of_id is None)
         for entry in entries:
-            if entry.encumbrance_id is not None:
-                restored = _put_back_on_encumbrance(entry)
+            from_encumbrance = entry.encumbrance_id is not None
+            put_back, taken, header = withdraw_entry(entry)
+            if from_encumbrance:
                 notes.append("%s is encumbered again on “%s”."
-                             % (dollars(abs(restored)), entry.encumbrance.description))
-                continue
-            taken, taken_from = take_back_from_encumbrance(entry)
-            if taken:
+                             % (dollars(abs(put_back)), header.description))
+            elif taken:
                 notes.append("%s is no longer encumbered on “%s”: this credit had put it back there."
-                             % (dollars(taken), taken_from.description))
-            entry.delete()
+                             % (dollars(taken), header.description))
         WorkdayTransaction.objects.filter(pk=txn.pk).hard_delete()
         notes.extend(unpay_uncovered(paid, user))
     return notes
@@ -145,7 +140,7 @@ def side_name(is_projection):
     return 'Projection' if is_projection else 'Event Production'
 
 
-class SideMove(object):
+class SideMove:
     """
     What moving ``record`` (a funding request, or a budget's line) to the
     other side would do, and whether ``user`` may.

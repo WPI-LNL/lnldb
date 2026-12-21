@@ -28,7 +28,6 @@ from finance.models import dollars
 register = template.Library()
 
 
-
 @register.simple_tag
 def asset(path):
     """

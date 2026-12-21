@@ -60,7 +60,7 @@ OLD_DISCOUNT_CATEGORIES = ('Lighting', 'Sound', 'Rigging', 'Power')
 OLD_DISCOUNT_RATE = decimal.Decimal('.15')
 
 
-class PriceBook(object):
+class PriceBook:
     """ Every price-list price, discount and fee rate, loaded once. """
 
     def __init__(self):
@@ -120,7 +120,7 @@ def priced_shows(*filters, related=()):
                                   'priced_otherservices__category', 'priced_extrainstance_set__extra__category'))
 
 
-class Line(object):
+class Line:
     """
     One priced thing on a show: a service, or an extra and how many of it.
 
@@ -244,9 +244,8 @@ def _lines_legacy(event):
               for instance in event.priced_extrainstance_set
               if instance.extra.category.name in ('Lighting', 'Sound', 'Projection', 'Misc')]
     if event.lighting is not None and event.sound is not None:
-        pair = [line for line in lines[:2]]
         discount = money((event.lighting.base_cost + event.sound.base_cost) * OLD_DISCOUNT_RATE)
-        _share_out(pair, discount, -1)
+        _share_out(lines[:2], discount, -1)
     return lines
 
 
@@ -286,8 +285,7 @@ def event_price(event, book):
                      if service is not None), ZERO)
         total += sum((service.base_cost for service in event.priced_otherservices), ZERO)
         total += sum((instance.quant * instance.extra.cost for instance in event.priced_extrainstance_set
-                      if instance.extra.category is not None and
-                      instance.extra.category.name in ('Lighting', 'Sound', 'Projection', 'Misc')),
+                      if instance.extra.category.name in ('Lighting', 'Sound', 'Projection', 'Misc')),
                      ZERO)
         if event.lighting is not None and event.sound is not None:
             total -= (decimal.Decimal(event.sound.base_cost + event.lighting.base_cost)
@@ -300,7 +298,7 @@ def event_price(event, book):
 # Every show in a stretch of time
 # ---------------------------------------------------------------------------
 
-class Work(object):
+class Work:
     """ One show: who it was for, what LNL brought to it, and what that was worth. """
 
     def __init__(self, event, lines, billed):

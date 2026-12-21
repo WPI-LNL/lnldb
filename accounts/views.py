@@ -21,7 +21,6 @@ from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import generic
 from django_saml2_auth.views import signin as saml_login
 
@@ -35,7 +34,8 @@ from events.visibility import visible_to
 from meetings import terms as meeting_terms
 from meetings.models import Meeting
 from helpers import mixins, challenges
-from projection.models import PITLevel, PitInstance
+from helpers.util import own_page
+from projection.models import PITLevel, PitInstance, Projectionist
 from slack.api import find_user, lookup_user, check_presence, user_add, user_kick
 
 from . import forms, radios as radio_moves
@@ -46,7 +46,7 @@ logger = logging.getLogger(__name__)
 
 
 class UserAddView(mixins.SetFormMsgMixin, mixins.HasPermMixin, generic.CreateView):
-    """Add a new user manually (should rarely be used - LDAP does this for us)"""
+    """Add a new user by hand. Rarely needed: someone's first WPI login makes their account."""
     form_class = forms.UserAddForm
     model = get_user_model()
     perms = 'accounts.add_user'
@@ -70,53 +70,52 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
         return request.user and request.user.pk == self.get_object().pk
 
     def get_context_data(self, **kwargs):
-        context = super(UserUpdateView, self).get_context_data(**kwargs)
+        context = super().get_context_data(**kwargs)
         context['msg'] = "Edit profile: %s" % self.object
         return context
 
     def form_valid(self, form):
-        # if the person was just changed from unaffiliated to an associate member, send them an email.
         if 'groups' in form.changed_data and 'groups' in form.cleaned_data:
-            oldgroups = form.initial['groups']
-            newgroups = form.cleaned_data['groups']
-            if not oldgroups and Group.objects.get(name='Associate') in newgroups:
-                # The Secretary's words (emails/letters.py), with the term's meetings as the Secretary set them.
-                email = letters.email('welcome', letters.welcome_values(self.object, meeting_terms.public_meetings()),
-                                      [self.object.email], bcc=[settings.EMAIL_TARGET_S],
-                                      reply_to=[settings.EMAIL_TARGET_S])
-                try:
-                    email.send()
-                except OSError:
-                    logger.exception("The welcome email could not be sent")
-                    messages.warning(self.request, "The membership is saved, but the welcome email couldn't be sent. Send %s "
-                                                   "a welcome yourself." % self.object.email)
-                else:
-                    messages.success(self.request, "Welcome email sent.")
-
-            exec_group = Group.objects.get(name="Officer")
-            if exec_group not in newgroups:
-                # Ensure that title is stripped when no longer an officer
-                officer_info = Officer.objects.filter(user=self.object).first()
-                if officer_info:
-                    officer_info.user = None
-                    officer_info.img = None
-                    officer_info.save()
-
-                # Kick user from exec chat in Slack (if applicable)
-                slack_user = lookup_user(self.object.email)
-                if slack_user and exec_group in oldgroups:
-                    user_kick(settings.SLACK_TARGET_EXEC, slack_user)
-            elif exec_group not in oldgroups:
-                # Attempt to add user to exec chat in Slack
-                slack_user = lookup_user(self.object.email)
-                if slack_user:
-                    user_add(settings.SLACK_TARGET_EXEC, slack_user)
-
+            old, new = form.initial['groups'], form.cleaned_data['groups']
+            if not old and Group.objects.get(name='Associate') in new:
+                self.send_welcome()
+            self.follow_officers(old, new)
             # Not done: putting new active members in the active Slack channel (and taking others out) waits for the Slack
             # integration, a long-term project (docs/plans/deploy.md).
 
         messages.success(self.request, "Profile saved.", extra_tags='success')
-        return super(UserUpdateView, self).form_valid(form)
+        return super().form_valid(form)
+
+    def send_welcome(self):
+        """Email someone who was unaffiliated and is now an associate member: the Secretary's words
+        (``emails/letters.py``), with the term's meetings as the Secretary set them."""
+        email = letters.email('welcome', letters.welcome_values(self.object, meeting_terms.public_meetings()),
+                              [self.object.email], bcc=[settings.EMAIL_TARGET_S],
+                              reply_to=[settings.EMAIL_TARGET_S])
+        try:
+            email.send()
+        except OSError:
+            logger.exception("The welcome email could not be sent")
+            messages.warning(self.request, "The membership is saved, but the welcome email couldn't be sent. Send %s "
+                                           "a welcome yourself." % self.object.email)
+        else:
+            messages.success(self.request, "Welcome email sent.")
+
+    def follow_officers(self, old, new):
+        """Only an officer holds a position and is in exec's Slack channel, so keep both in step with their groups."""
+        exec_group = Group.objects.get(name="Officer")
+        if exec_group not in new:
+            position = Officer.objects.filter(user=self.object).first()
+            if position:
+                position.user = position.img = None
+                position.save()
+            slack_user = lookup_user(self.object.email)
+            if slack_user and exec_group in old:
+                user_kick(settings.SLACK_TARGET_EXEC, slack_user)
+        elif exec_group not in old:
+            slack_user = lookup_user(self.object.email)
+            if slack_user:
+                user_add(settings.SLACK_TARGET_EXEC, slack_user)
 
     def get_success_url(self):
         return reverse('accounts:detail', args=(self.object.id,))
@@ -138,16 +137,15 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
 
     def user_passes_test(self, request, *args, **kwargs):
         # members looking at other members is fine, and you should always be able to look at yourself.
-        object = self.get_object()
-        if request.user == object:
+        person = self.get_object()
+        if request.user == person:
             return True
-        if object.is_lnl:
+        if person.is_lnl:
             return request.user.has_perm('accounts.view_member')
-        else:
-            return request.user.has_perm('accounts.view_user', object)
+        return request.user.has_perm('accounts.view_user', person)
 
     def get_context_data(self, **kwargs):
-        context = super(UserDetailView, self).get_context_data(**kwargs)
+        context = super().get_context_data(**kwargs)
         context['u'] = u = self.object
         hours = u.hours.filter(hours__isnull=False).select_related('event', 'service__category', 'category')
         chiefed = chiefs_of(u).select_related('event').order_by('-event__datetime_start')
@@ -168,7 +166,6 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
             'training__training_type__name', '-training__date')
         # Their highest valid PIT, as the projectionist lists show it (#724).
         if self.request.user.has_perm('projection.view_pits'):
-            from projection.models import Projectionist
             context['projectionist'] = Projectionist.objects.filter(user=u).prefetch_related(
                 'pitinstances__pit_level').first()
 
@@ -179,38 +176,36 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
             context['slack_active'] = check_presence(slack_user['id'])
 
         context['pending_reports'] = reports.missing(person=u, event__state=State.HAPPENED)
-
         context['active'] = u.is_active
-
         context['filmsccd'] = Event2019.objects.filter(
             HAS_PROJECTION, pk__in=chiefs_of(u).values('event'), kind__counts_in_stats=True).count()
-
-        hours = office_hours.showing().filter(officer=u).order_by('day', 'hour_start')
-        output = []
-        for hour in hours:
-            output.append((hour.get_day, hour.hour_start, hour.hour_end))
-        context['office_hours'] = output
-
+        context['office_hours'] = [(hour.get_day, hour.hour_start, hour.hour_end) for hour in
+                                   office_hours.showing().filter(officer=u).order_by('day', 'hour_start')]
         return context
 
 
 class BaseUserList(mixins.HasPermMixin, generic.ListView):
-    """Basic structure for user lists"""
+    """One list of people: everyone in ``group``, or in a ``queryset`` of the list's own."""
     model = get_user_model()
     context_object_name = 'users'
     template_name = 'users.html'
+    perms = ['accounts.view_member']
     name = "User List"
-    perms = ['accounts.view_user']
+    group = None
+    positions = False
+    accounts_disabled_column = False
 
     def get_queryset(self):
         # By surname, the way people look each other up. Only what the page shows, since a list can hold thousands.
-        people = super(BaseUserList, self).get_queryset().order_by('last_name', 'first_name', 'username')
+        people = super().get_queryset().order_by('last_name', 'first_name', 'username')
+        if self.group:
+            people = people.filter(groups__name=self.group)
         shown = ['first_name', 'last_name', 'nickname', 'username', 'email', 'class_year', 'is_active']
         return people.select_related('exec_position').only(*shown, 'exec_position') if self.positions \
             else people.only(*shown)
 
     def get_context_data(self, **kwargs):
-        context = super(BaseUserList, self).get_context_data(**kwargs)
+        context = super().get_context_data(**kwargs)
         context['h2'] = self.name
         context['accounts_disabled_column'] = self.accounts_disabled_column
         context['positions_column'] = self.positions
@@ -219,121 +214,85 @@ class BaseUserList(mixins.HasPermMixin, generic.ListView):
 
 class OfficerList(BaseUserList):
     """Lists LNL officers"""
-    perms = ['accounts.view_member']
-    queryset = get_user_model().objects.filter(groups__name="Officer")
+    group = "Officer"
     name = "Officers"
-    accounts_disabled_column = False
     positions = True
 
 
 class ActiveList(BaseUserList):
     """Lists active LNL members"""
-    perms = ['accounts.view_member']
-    queryset = get_user_model().objects.filter(groups__name="Active")
+    group = "Active"
     name = "Active members"
-    accounts_disabled_column = False
-    positions = False
 
 
 class AwayList(BaseUserList):
     """Lists LNL members on away status"""
-    perms = ['accounts.view_member']
-    queryset = get_user_model().objects.filter(groups__name="Away")
-    name = "Away"
-    accounts_disabled_column = False
-    positions = False
+    group = name = "Away"
 
 
 class AssociateList(BaseUserList):
     """Lists associate LNL members"""
-    perms = ['accounts.view_member']
-    queryset = get_user_model().objects.filter(groups__name="Associate")
+    group = "Associate"
     name = "Associate members"
-    accounts_disabled_column = False
-    positions = False
 
 
 class AlumniList(BaseUserList):
     """Lists LNL alumni"""
-    perms = ['accounts.view_member']
-    queryset = get_user_model().objects.filter(groups__name="Alumni")
-    name = "Alumni"
-    accounts_disabled_column = False
-    positions = False
+    group = name = "Alumni"
 
 
 class InactiveList(BaseUserList):
     """Lists inactive LNL members"""
-    perms = ['accounts.view_member']
-    queryset = get_user_model().objects.filter(groups__name="Inactive")
+    group = "Inactive"
     name = "Inactive members"
     accounts_disabled_column = True
-    positions = False
 
 
 class AllMembersList(BaseUserList):
     """Lists all LNL members"""
-    perms = ['accounts.view_member']
     queryset = get_user_model().objects.filter(groups__isnull=False).distinct()
     name = "All members"
-    accounts_disabled_column = False
-    positions = False
 
 
 class LimboList(BaseUserList):
     """Lists unassociated users"""
+    perms = ['accounts.view_user']
     queryset = get_user_model().objects.filter(groups__isnull=True)
     name = "Unaffiliated users"
-    accounts_disabled_column = False
-    positions = False
 
 
 class MeDirectView(mixins.LoginRequiredMixin, generic.RedirectView):
     """Redirects to a user's profile page"""
     def get_redirect_url(self, *args, **kwargs):
-        return super(MeDirectView, self).get_redirect_url(self.request.user.pk, *args, **kwargs)
+        return super().get_redirect_url(self.request.user.pk, *args, **kwargs)
 
 
 def smart_login(request):
     """
-    Intelligent signin handler. Presents the `Sign in with Microsoft` option if enabled. If already logged in,
-    redirects to the requested page if it is on this site, else Home (can be used to check for an active session). Also checks for the `Prefer SAML`
-    cookie and automatically attempts to log in via Microsoft SSO if present. Falls back on Django's native login form
-    otherwise.
+    The login page. Someone already logged in goes on to the page they asked for if it is on this site, else Home
+    (which also makes this a check for an active session). With Microsoft SSO on, ``?force_saml=true`` or the
+    ``prefer_saml`` cookie goes straight to it. Everyone else gets the page itself, which offers SSO when it is on and
+    Django's own login form.
     """
-    pref_saml = request.COOKIES.get('prefer_saml', None)
-    use_saml = request.GET.get('force_saml', None)
-
-    next_url = request.GET.get('next', reverse('home'))
-    if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()},
-                                           require_https=request.is_secure()):
-        next_url = reverse('home')
     if request.user.is_authenticated:
-        return HttpResponseRedirect(next_url)
-    if settings.SAML2_ENABLED and use_saml == "true":
+        return HttpResponseRedirect(own_page(request, request.GET.get('next'), reverse('home')))
+    if settings.SAML2_ENABLED and "true" in (request.GET.get('force_saml'), request.COOKIES.get('prefer_saml')):
         return saml_login(request)
-    if settings.SAML2_ENABLED and pref_saml == "true":
-        return saml_login(request)
-    else:
-        return LoginView.as_view(template_name='registration/login.html', authentication_form=forms.LoginForm,
-                                 extra_context={'background_img': settings.LOGIN_BACKGROUND})(request)
+    return LoginView.as_view(template_name='registration/login.html', authentication_form=forms.LoginForm,
+                             extra_context={'background_img': settings.LOGIN_BACKGROUND})(request)
 
 
 @login_required
 @permission_required('accounts.view_member', raise_exception=True)
 def mdc(request):
     """The radio IDs (MDCs) of members and of LNL's own radios, and any MDC two of them share."""
-    context = {}
-    users_with_mdc = _with_mdc().order_by('last_name', 'first_name', 'mdc')
-
-    context['users'] = users_with_mdc
-    context['radios'] = Radio.objects.lnl()
-    context['shared'] = shared_mdcs()
-    context['waiting_for_mdc'] = waiting_for_mdc().order_by('first_name', 'last_name')
-    context['not_agreed'] = not_agreed().order_by('first_name', 'last_name')
-    context['h2'] = "Radio IDs"
-
-    return render(request, 'users_mdc.html', context)
+    return render(request, 'users_mdc.html', {
+        'users': _with_mdc().order_by('last_name', 'first_name', 'mdc'),
+        'radios': Radio.objects.lnl(),
+        'shared': shared_mdcs(),
+        'waiting_for_mdc': waiting_for_mdc().order_by('first_name', 'last_name'),
+        'not_agreed': not_agreed().order_by('first_name', 'last_name'),
+        'h2': "Radio IDs"})
 
 
 def _with_mdc():
@@ -497,8 +456,7 @@ def radio_decide(request, pk, decision):
 def repeater_agreement(request):
     """Agreeing to the LNL Repeater Guidelines, or not now, for anyone in LNL who skipped it at onboarding or joined
     before it was asked (docs/plans/radios.md, R12)."""
-    if not request.user.is_lnl:
-        raise PermissionDenied
+    _member_only(request)
     user = request.user
     answer = user.repeater_agreement if user.repeater_agreement in (user.AGREED, user.NOT_NOW) else None
     form = forms.RepeaterAgreementForm(request.POST or None, initial={'answer': answer})
@@ -523,8 +481,7 @@ def radio_move(request, pk, kind):
         messages.info(request, "Agree to the repeater guidelines first, then check the radio out.")
         return HttpResponseRedirect(reverse('accounts:radio-agreement'))
     if not radio_moves.allowed(radio, kind):
-        messages.error(request, "%s is %s." % (radio, "out" if radio.holder_id else "in the charger"
-                                               if radio.checkout else "not one that can be checked out"))
+        messages.error(request, radio_moves.where_it_is(radio))
         return HttpResponseRedirect(back)
     form = forms.RadioMoveForm(radio, kind, request.POST if request.method == 'POST' else None)
     if request.method == 'POST' and form.is_valid():
@@ -687,10 +644,9 @@ def membership_changes():
         & _with_at_least(3, attended.filter(meeting__datetime__gte=semester_ago), 'meeting')).order_by('pk')
     # PIT 1 or anything above it, which implies PIT 1.
     pit1 = PITLevel.objects.filter(name_short='P1').order_by('ordering').first()
-    pit1_holders = PitInstance.objects.filter(valid=True, pit_level__ordering__gte=pit1.ordering) \
-        .values('projectionist__user') if pit1 else PitInstance.objects.none().values('projectionist__user')
+    holders = set(PitInstance.objects.filter(valid=True, pit_level__ordering__gte=pit1.ordering)
+                  .values_list('projectionist__user', flat=True)) if pit1 else set()
     missing = missing_activation_categories(activation_candidates, semester_ago)
-    holders = set(pit1_holders.values_list('projectionist__user', flat=True))
     members_to_activate, members_waiting_on_pit1, members_missing_categories = [], [], []
     for member in activation_candidates:
         if missing[member.pk]:
@@ -726,11 +682,9 @@ def secretary_dashboard(request):
     """
     context = membership_changes()
     num_active = get_user_model().objects.filter(groups__name='Active').count()
-    simple_majority = int(math.floor(num_active / 2.0)) + 1
-    two_thirds_majority = int(math.ceil(num_active * 2 / 3.0))
     context['num_active'] = num_active
-    context['simple_majority'] = simple_majority
-    context['two_thirds_majority'] = two_thirds_majority
+    context['simple_majority'] = num_active // 2 + 1
+    context['two_thirds_majority'] = math.ceil(num_active * 2 / 3)
     context['required_categories'] = Category.objects.filter(required_for_activation=True)
     context['to_book'], context['typed_in_to'] = meeting_terms.rooms_to_book()
 
@@ -743,9 +697,7 @@ def shame(request):
     """
     The Hall of Shame: active members who owe crew chief reports on events that are over (``events.reports.shame``).
     """
-    context = {}
-    context['members'] = reports.shame()
-    return render(request, 'users_shame.html', context)
+    return render(request, 'users_shame.html', {'members': reports.shame()})
 
 
 class PasswordSetView(mixins.SetFormMsgMixin, generic.FormView):
@@ -759,17 +711,16 @@ class PasswordSetView(mixins.SetFormMsgMixin, generic.FormView):
         form.save()
         if self.user == self.request.user:
             update_session_auth_hash(self.request, self.user)  # or their own new password would sign them out
-        return super(PasswordSetView, self).form_valid(form)
+        return super().form_valid(form)
 
     def get_success_url(self):
         return reverse('accounts:detail', args=[self.user.pk])
 
     def get_context_data(self, **kwargs):
-        context = super(PasswordSetView, self).get_context_data(**kwargs)
+        context = super().get_context_data(**kwargs)
         # The header links back to their profile, which says whose password it is.
         context.update(back_url=self.get_success_url(), back_label=self.user)
-        form = self.get_form()
-        context['form'] = form
+        form = context['form']
         form.helper = FormHelper(form)
         form.helper.layout.fields.append(form_footer("Set password"))
         return context
@@ -777,22 +728,18 @@ class PasswordSetView(mixins.SetFormMsgMixin, generic.FormView):
     def get_form_class(self):
         if self.request.user.is_superuser:
             return SetPasswordForm
-        elif self.request.user == self.user:
-            if self.user.has_usable_password():
-                return PasswordChangeForm
-            else:
-                return SetPasswordForm
-        else:
+        if self.request.user != self.user:
             raise PermissionDenied
+        return PasswordChangeForm if self.user.has_usable_password() else SetPasswordForm
 
     def get_form_kwargs(self):
-        kwargs = super(PasswordSetView, self).get_form_kwargs()
+        kwargs = super().get_form_kwargs()
         kwargs['user'] = self.user
         return kwargs
 
     def dispatch(self, request, pk, *args, **kwargs):
         self.user = get_object_or_404(get_user_model(), pk=int(pk))
-        return super(PasswordSetView, self).dispatch(request, pk, *args, **kwargs)
+        return super().dispatch(request, pk, *args, **kwargs)
 
 
 @login_required
@@ -817,28 +764,20 @@ def user_preferences(request):
 @permission_required('accounts.change_membership', raise_exception=True)
 def officer_photos(request, pk=None):
     """Update officer headshot (displayed on the main LNL website about page)"""
-    context = {}
-    context['msg'] = "Update officer photo"
-    if pk is None:
-        pk = request.user.pk
-    officer = get_object_or_404(get_user_model(), pk=pk)
+    officer = get_object_or_404(get_user_model(), pk=request.user.pk if pk is None else pk)
     if not challenges.is_officer(officer):
-        messages.add_message(request, messages.ERROR, 'This feature is not available for this user.')
+        messages.error(request, 'This feature is not available for this user.')
         return HttpResponseRedirect(reverse("home"))
 
-    context['officer'] = officer
-    # The header links back to their profile, which says whose photo it is.
-    context.update(back_url=reverse("accounts:detail", args=[officer.pk]), back_label=officer)
+    profile = reverse("accounts:detail", args=[officer.pk])
     img = ProfilePhoto.objects.filter(officer=officer).first()
-    form = forms.OfficerPhotoForm(instance=img)
-
+    form = forms.OfficerPhotoForm(request.POST or None, request.FILES or None, instance=img)
     if request.method == "POST":
-        form = forms.OfficerPhotoForm(request.POST, request.FILES, instance=img)
         if request.POST.get('save') == "Remove":
             if img is not None:
                 img.delete()
                 messages.success(request, "Profile photo removed.", extra_tags='success')
-            return HttpResponseRedirect(reverse("accounts:detail", args=[officer.pk]))
+            return HttpResponseRedirect(profile)
         if form.is_valid():
             form.instance.officer = officer
             photo = form.save()
@@ -847,9 +786,7 @@ def officer_photos(request, pk=None):
                 officer_info.img = photo
                 officer_info.save()
             messages.success(request, "Profile photo saved.", extra_tags='success')
-            return HttpResponseRedirect(reverse("accounts:detail", args=[officer.pk]))
-        else:
-            context['form'] = form
-    else:
-        context['form'] = form
-    return render(request, 'form_crispy.html', context)
+            return HttpResponseRedirect(profile)
+    # The header links back to their profile, which says whose photo it is.
+    return render(request, 'form_crispy.html', {
+        'form': form, 'msg': "Update officer photo", 'officer': officer, 'back_url': profile, 'back_label': officer})

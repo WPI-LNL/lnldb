@@ -44,6 +44,8 @@ class SecondarySubmit(Submit):
 
 
 class BillingForm(forms.ModelForm):
+    """ A new bill for one event, filled in with its price as it is now. """
+
     def __init__(self, event, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_method = "post"
@@ -57,13 +59,13 @@ class BillingForm(forms.ModelForm):
                 SecondarySubmit('save-and-make-email', 'Save and make email'),
             )
         )
-        super(BillingForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         self.fields['amount'].initial = "%.2f" % event.cost_total
         self.fields['date_billed'].initial = datetime.date.today()
 
     def save(self, commit=True):
-        obj = super(BillingForm, self).save(commit=False)
+        obj = super().save(commit=False)
         obj.event = self.event
         if commit:
             obj.save()
@@ -92,12 +94,10 @@ class BillingUpdateForm(forms.ModelForm):
                 Submit('save', 'Save changes'),
             )
         )
-        super(BillingUpdateForm, self).__init__(*args, **kwargs)
-
-        self.fields['amount'].initial = str(event.cost_total)
+        super().__init__(*args, **kwargs)
 
     def save(self, commit=True):
-        obj = super(BillingUpdateForm, self).save(commit=False)
+        obj = super().save(commit=False)
         obj.event = self.event
         if commit:
             obj.save()
@@ -180,7 +180,7 @@ class MultiBillForm(forms.ModelForm):
                    'description': forms.Textarea(attrs={'rows': 3})}
 
     def __init__(self, *args, include_unmarked=False, **kwargs):
-        super(MultiBillForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.fields['events'].queryset = billable_events(self.instance, include_unmarked)
         self.fields['events'].help_text = (
             "Reviewed events with no bill yet. Events already on another multi-bill are not listed."
@@ -220,7 +220,7 @@ class MultiBillForm(forms.ModelForm):
         return client_tally(self.fields['events'].queryset.filter(pk__in=pks)) if pks else []
 
     def clean(self):
-        cleaned = super(MultiBillForm, self).clean()
+        cleaned = super().clean()
         events = cleaned.get('events')
         if not events:
             return cleaned
@@ -243,7 +243,7 @@ class MultiBillForm(forms.ModelForm):
         return cleaned
 
     def save(self, commit=True):
-        bill = super(MultiBillForm, self).save(commit=False)
+        bill = super().save(commit=False)
         if bill.amount is None:
             bill.amount = ZERO
         if commit:
@@ -268,7 +268,7 @@ class MultiBillChargeForm(forms.ModelForm):
         labels = {'unit_price': "Price each", 'percent': "Percent"}
 
     def __init__(self, *args, **kwargs):
-        super(MultiBillChargeForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         rate = self.instance.rental_fee_percent
         if rate is None:
             rate = default_rental_fee_percent()
@@ -282,7 +282,7 @@ class MultiBillChargeForm(forms.ModelForm):
         self.helper.layout = Layout('kind', 'description', 'quantity', 'unit_price', 'add_rental_fee', 'percent')
 
     def clean(self):
-        cleaned = super(MultiBillChargeForm, self).clean()
+        cleaned = super().clean()
         kind = cleaned.get('kind')
         if kind == MultiBillingCharge.PERCENT:
             percent = cleaned.get('percent')
@@ -317,7 +317,7 @@ class MultiBillChargeForm(forms.ModelForm):
         return cleaned
 
     def save(self, commit=True):
-        charge = super(MultiBillChargeForm, self).save(commit=False)
+        charge = super().save(commit=False)
         if not self.cleaned_data.get('add_rental_fee'):
             charge.rental_fee_percent = None
         elif charge.rental_fee_percent is None:
@@ -342,7 +342,7 @@ class BillSentForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         self.bill = kwargs.pop('bill')
-        super(BillSentForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = finance_form_helper()
 
     #: The checks this form asks, for clearing ones it no longer trips.
@@ -385,7 +385,7 @@ class BillPaidForm(forms.Form):
     def __init__(self, *args, **kwargs):
         covered = kwargs.pop('covered', False)
         self.bill = kwargs.pop('bill')
-        super(BillPaidForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = finance_form_helper()
         note = self.fields['paid_note']
         if covered:
@@ -464,7 +464,7 @@ class BillWorktagForm(forms.Form):
     RULES = ('worktag-format',)
 
     def __init__(self, *args, bill=None, events=(), **kwargs):
-        super(BillWorktagForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.bill = bill
         self.events = list(events)
         self.fields['fund'].choices = _fund_choices()
@@ -513,7 +513,7 @@ class BillISDForm(BillWorktagForm):
     RULES = ('worktag-format', 'isd-format', 'isd-twice', 'isd-after-today')
 
     def __init__(self, *args, **kwargs):
-        super(BillISDForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         bill = self.bill
         if not self.is_bound:
             self.initial.setdefault('amount', money(bill.isd_amount if bill.isd_amount is not None else bill.amount))
@@ -634,7 +634,7 @@ class NoBillNeededForm(forms.ModelForm):
         widgets = {'note': forms.Textarea(attrs={'rows': 3}), 'reason': forms.RadioSelect}
 
     def __init__(self, *args, suggested=False, **kwargs):
-        super(NoBillNeededForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.fields['reason'].choices = NoBillNeeded.REASONS  # no "---------" among the radio buttons
         if suggested and not self.is_bound and not self.instance.pk:
             self.initial['reason'] = NoBillNeeded.SGA_FUNDED
@@ -644,7 +644,7 @@ class NoBillNeededForm(forms.ModelForm):
         self.helper.layout = Layout('reason', 'note')
 
     def clean(self):
-        cleaned = super(NoBillNeededForm, self).clean()
+        cleaned = super().clean()
         if cleaned.get('reason') == NoBillNeeded.OTHER and not (cleaned.get('note') or '').strip():
             self.add_error('note', "Say why, when the reason is Other.")
         return cleaned
@@ -663,9 +663,34 @@ def client_recipients(events, payer=None):
     return Organization.objects.filter(pk__in=pks)
 
 
-class BillingEmailForm(forms.ModelForm):
+class BillEmailRecipientsForm(forms.ModelForm):
+    """ Who an emailed bill goes to, people and clients: at least one, and each with an address to send to. """
+    email_to_users = AutoCompleteSelectMultipleField('Users', required=False, label="User recipients")
+    email_to_orgs = CustomOrganizationEmailModelMultipleChoiceField(
+        queryset=Organization.objects.all(),
+        widget=forms.CheckboxSelectMultiple(attrs={'class': 'checkbox'}),
+        required=False, label="Client recipients",
+        help_text="The client's exec email alias on file."
+    )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if not cleaned_data.get('email_to_users', None) and not cleaned_data.get('email_to_orgs', None):
+            raise ValidationError('No recipients')
+        for user_id in cleaned_data.get('email_to_users', []):
+            user = get_user_model().objects.get(id=user_id)
+            if not user.email:
+                raise ValidationError('User %s has no email address on file' % user.get_full_name())
+        for org in cleaned_data.get('email_to_orgs', []):
+            if not org.exec_email:
+                raise ValidationError('Organization %s has no email address on file' % org.name)
+        return cleaned_data
+
+
+class BillingEmailForm(BillEmailRecipientsForm):
+    """ The email an event's bill goes out in. """
     def __init__(self, billing, *args, **kwargs):
-        super(BillingEmailForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.billing = billing
         orgs = client_recipients([billing.event])
         self.fields["email_to_orgs"].queryset = orgs
@@ -686,20 +711,8 @@ class BillingEmailForm(forms.ModelForm):
             )
         )
 
-    def clean(self):
-        cleaned_data = super(BillingEmailForm, self).clean()
-        if not cleaned_data.get('email_to_users', None) and not cleaned_data.get('email_to_orgs', None):
-            raise ValidationError('No recipients')
-        for user in map(lambda id: get_user_model().objects.get(id=id), cleaned_data.get('email_to_users', [])):
-            if not user.email:
-                raise ValidationError('User %s has no email address on file' % user.get_full_name())
-        for org in cleaned_data.get('email_to_orgs', []):
-            if not org.exec_email:
-                raise ValidationError('Organization %s has no email address on file' % org.name)
-        return cleaned_data
-
     def save(self, commit=True):
-        instance = super(BillingEmailForm, self).save(commit=False)
+        instance = super().save(commit=False)
         instance.billing = self.billing
         if commit:
             instance.save()
@@ -710,18 +723,11 @@ class BillingEmailForm(forms.ModelForm):
         model = BillingEmail
         fields = ('subject', 'message', 'email_to_users', 'email_to_orgs')
 
-    email_to_users = AutoCompleteSelectMultipleField('Users', required=False, label="User recipients")
-    email_to_orgs = CustomOrganizationEmailModelMultipleChoiceField(
-        queryset=Organization.objects.all(),
-        widget=forms.CheckboxSelectMultiple(attrs={'class': 'checkbox'}),
-        required=False, label="Client recipients",
-        help_text="The client's exec email alias on file."
-    )
 
-
-class MultiBillingEmailForm(forms.ModelForm):
+class MultiBillingEmailForm(BillEmailRecipientsForm):
+    """ The email a multi-bill goes out in. """
     def __init__(self, multibilling, *args, **kwargs):
-        super(MultiBillingEmailForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.multibilling = multibilling
         events = multibilling.events.all()
         prefetch_related_objects(events, 'org')
@@ -743,20 +749,8 @@ class MultiBillingEmailForm(forms.ModelForm):
             )
         )
 
-    def clean(self):
-        cleaned_data = super(MultiBillingEmailForm, self).clean()
-        if not cleaned_data.get('email_to_users', None) and not cleaned_data.get('email_to_orgs', None):
-            raise ValidationError('No recipients')
-        for user in map(lambda id: get_user_model().objects.get(id=id), cleaned_data.get('email_to_users', [])):
-            if not user.email:
-                raise ValidationError('User %s has no email address on file' % user.get_full_name())
-        for org in cleaned_data.get('email_to_orgs', []):
-            if not org.exec_email:
-                raise ValidationError('Organization %s has no email address on file' % org.name)
-        return cleaned_data
-
     def save(self, commit=True):
-        instance = super(MultiBillingEmailForm, self).save(commit=False)
+        instance = super().save(commit=False)
         instance.multibilling = self.multibilling
         if commit:
             instance.save()
@@ -766,11 +760,3 @@ class MultiBillingEmailForm(forms.ModelForm):
     class Meta:
         model = MultiBillingEmail
         fields = ('subject', 'message', 'email_to_users', 'email_to_orgs')
-
-    email_to_users = AutoCompleteSelectMultipleField('Users', required=False, label="User recipients")
-    email_to_orgs = CustomOrganizationEmailModelMultipleChoiceField(
-        queryset=Organization.objects.all(),
-        widget=forms.CheckboxSelectMultiple(attrs={'class': 'checkbox'}),
-        required=False, label="Client recipients",
-        help_text="The client's exec email alias on file."
-    )

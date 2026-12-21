@@ -325,7 +325,6 @@ class FilterTests(TestCase):
         self.assertEqual([found.name for found in billing.filter_items(items, is_projection=True)], ['Film'])
         self.assertEqual(sorted(found.name for found in billing.filter_items(items, is_projection=False)),
                          ['Concert with a screen', 'Film on the quad'])
-        self.assertEqual(billing.projection_event_ids([quad.pk]), set())
 
     def test_a_multibill_is_projections_when_every_event_on_it_is(self):
         films = [show('Film %s' % n, kind=film_kind()) for n in (1, 2)]
@@ -363,7 +362,7 @@ class ReadySectionTests(TestCase):
 class BillingPageTests(ViewTestCase):
 
     def setUp(self):
-        super(BillingPageTests, self).setUp()
+        super().setUp()
         grant(self.user, 'bill_event')
         self.url = reverse('finance:billing')
 
@@ -552,7 +551,7 @@ class MultiBillFromTickedEventsTests(ViewTestCase):
     """ The Ready to bill tab's ticked events open the new multi-bill form already ticked. """
 
     def setUp(self):
-        super(MultiBillFromTickedEventsTests, self).setUp()
+        super().setUp()
         grant(self.user, 'bill_event')
         self.soccomm = OrgFactory.create(name='SocComm')
 
@@ -592,7 +591,7 @@ class MultiBillFromTickedEventsTests(ViewTestCase):
 class WorktagAndISDTests(ViewTestCase):
 
     def setUp(self):
-        super(WorktagAndISDTests, self).setUp()
+        super().setUp()
         grant(self.user, 'bill_event')
         self.client_org = OrgFactory.create(name='Admissions', worktag='5555-DE', workday_fund=110)
         self.gala = show('Gala', self.client_org)
@@ -724,7 +723,7 @@ class WorktagAndISDTests(ViewTestCase):
 class NoBillNeededTests(ViewTestCase):
 
     def setUp(self):
-        super(NoBillNeededTests, self).setUp()
+        super().setUp()
         grant(self.user, 'bill_event', 'view_events')
         self.gala = show('Gala')
         self.url = reverse('finance:no-bill-needed', args=[self.gala.pk])
@@ -779,7 +778,7 @@ class NoBillNeededTests(ViewTestCase):
 class NextStepBoxTests(ViewTestCase):
 
     def setUp(self):
-        super(NextStepBoxTests, self).setUp()
+        super().setUp()
         grant(self.user, 'view_events', 'view_event_billing', 'bill_event')
 
     def page(self, event):

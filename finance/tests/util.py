@@ -10,7 +10,7 @@ import datetime
 from django.utils import timezone
 
 from finance.models import (Encumbrance, FundSource, RevenueSource, SpendCategory,
-                            reset_partition_cache)
+                            reset_finance_cache)
 
 
 def category(slug='consumables'):
@@ -47,4 +47,4 @@ def clear_caches():
     invalidate that cache, so a test creating its own codes would otherwise
     leak them into the next one.
     """
-    reset_partition_cache()
+    reset_finance_cache('codes')

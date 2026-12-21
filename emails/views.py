@@ -62,7 +62,7 @@ def preview(request, key):
     try:
         subject, _, text = previews.build(key, _saved(key))
     except StopIteration:
-        raise Http404
+        raise Http404 from None
     label = next(sample[1] for sample in previews.SAMPLES if sample[0] == key)
     kind = letters.KINDS.get(key)
     return render(request, 'emails/preview.html', {'key': key, 'label': label, 'subject': subject, 'text': text,
@@ -77,7 +77,7 @@ def preview_html(request, key):
     try:
         _, html, _ = previews.build(key, _saved(key))
     except StopIteration:
-        raise Http404
+        raise Http404 from None
     if request.GET.get('nostyle'):
         html = re.sub(r'<style>.*?</style>', '', html, flags=re.S)
     response = HttpResponse(html)

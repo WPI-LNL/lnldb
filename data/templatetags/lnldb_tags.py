@@ -121,25 +121,6 @@ def lnl_caps(text):
     return re.sub(r'lnl', 'LNL', text, flags=re.IGNORECASE)
 
 
-# Semantic UI color names, still stored on onboarding screens and passed by views, to Bootstrap 5 buttons.
-_BUTTON_COLORS = {
-    'primary': 'btn-primary', 'blue': 'btn-primary', 'teal': 'btn-info', 'green': 'btn-success',
-    'olive': 'btn-success', 'yellow': 'btn-warning', 'orange': 'btn-warning', 'red': 'btn-danger',
-    'secondary': 'btn-secondary', 'grey': 'btn-secondary', 'gray': 'btn-secondary', 'black': 'btn-dark',
-}
-
-
-@register.filter()
-def lnl_button_class(color):
-    """A color name ("yellow", "green", or a Bootstrap name like "success") as a Bootstrap 5 button class."""
-    color = (color or '').strip().lower()
-    if color in _BUTTON_COLORS:
-        return _BUTTON_COLORS[color]
-    if color in ('success', 'danger', 'warning', 'info', 'light', 'dark'):
-        return 'btn-' + color
-    return 'btn-primary'
-
-
 def pager_context(request, page, window=2):
     """
     What the page links under a long list need: first and last, the pages either

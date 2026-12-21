@@ -299,11 +299,10 @@
         var key = 'lnl-cols:' + box.getAttribute('data-lnl-columns-key');
         var heads = Array.prototype.slice.call(table.querySelectorAll('thead th[data-col]'));
         if (heads.length < 2) { return; }
+        var usual = (box.getAttribute('data-lnl-columns-hidden') || '').split(',').filter(Boolean);
         var hidden;
         try { hidden = JSON.parse(localStorage.getItem(key)); } catch (e) { hidden = null; }
-        if (!Array.isArray(hidden)) {
-            hidden = (box.getAttribute('data-lnl-columns-hidden') || '').split(',').filter(Boolean);
-        }
+        if (!Array.isArray(hidden)) { hidden = usual; }
         var style = document.createElement('style');
         document.head.appendChild(style);
 
@@ -339,7 +338,7 @@
         reset.textContent = 'Show the usual columns';
         reset.addEventListener('click', function () {
             try { localStorage.removeItem(key); } catch (e) {}
-            hidden = (box.getAttribute('data-lnl-columns-hidden') || '').split(',').filter(Boolean);
+            hidden = usual;
             menu.querySelectorAll('input').forEach(function (c, n) {
                 c.checked = hidden.indexOf(heads[n].getAttribute('data-col')) === -1;
             });
@@ -830,10 +829,8 @@
         });
     }
 
-    /* ---- A row of tabs that scrolls sideways ----------------------------------
-       On a narrow screen the shell's tab and view rows scroll (lnl-theme.css), and
-       the open one may start out of sight. Scroll the row, not the page, to it. */
-    /* An email's preview (emails/preview.html, letter_edit.html) grows to the email's height each time it loads, so
+    /* ---- An email's preview ------------------------------------------------------
+       Its frame (emails/preview.html, letter_edit.html) grows to the email's height each time it loads, so
        the page scrolls once rather than a box inside it. The preview is this site's own page, so it can be measured. */
     function fitFrame(frame) {
         function fit() {
@@ -846,6 +843,9 @@
         if (frame.contentDocument && frame.contentDocument.readyState === 'complete') { fit(); }
     }
 
+    /* ---- A row of tabs that scrolls sideways ----------------------------------
+       On a narrow screen the shell's tab and view rows scroll (lnl-theme.css), and
+       the open one may start out of sight. Scroll the row, not the page, to it. */
     function showOpenTab(row) {
         var open = row.querySelector('.active');
         if (!open || row.scrollWidth <= row.clientWidth) { return; }
@@ -857,7 +857,6 @@
         }
     }
 
-    /* ---- On load ---------------------------------------------------------- */
     /* ---- A document just made ------------------------------------------
        Making a quote or an estimate comes back to the event with ?download=
        and a hidden [data-auto-download] link (partials/_documents.html). The
@@ -870,6 +869,7 @@
         window.location.href = link.href;
     }
 
+    /* ---- On load ---------------------------------------------------------- */
     document.addEventListener('DOMContentLoaded', function () {
         showChoice(savedChoice());
         showTabFromHash();

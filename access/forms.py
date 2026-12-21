@@ -20,6 +20,16 @@ from .models import (Access, AccessLevel, AccessReason, BoxEvent, KeyRing, TempC
 from .tempids import may_ask, suggest
 
 
+def end_date(typed, reasons, person):
+    """The end date typed, or else the one the reasons suggest: None only when one of them never ends. A
+    ValidationError when they can't suggest one."""
+    date = typed or suggest_end(reasons, person, datetime.date.today())
+    if date is None and not any(reason.ends == AccessReason.NEVER for reason in reasons):
+        raise forms.ValidationError("Type an end date: these reasons can't suggest one%s." % (
+            '' if person.class_year else ", and %s has no class year" % person))
+    return date
+
+
 class AccessForm(forms.ModelForm):
     """A change to someone's access (new access is ``AddAccessForm``): its reasons, end date and note. The person and
     level are fixed, and the status moves on its own: a new end date on active access goes on the next request to WPI,
@@ -50,12 +60,11 @@ class AccessForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
-        person, reasons = self.instance.person, data.get('reasons')
-        if reasons and not data.get('ends'):
-            data['ends'] = suggest_end(reasons, person, datetime.date.today())
-            if data['ends'] is None and not any(r.ends == AccessReason.NEVER for r in reasons):
-                self.add_error('ends', "Type an end date: these reasons can't suggest one%s." % (
-                    '' if person.class_year else ", and %s has no class year" % person))
+        if data.get('reasons'):
+            try:
+                data['ends'] = end_date(data.get('ends'), data['reasons'], self.instance.person)
+            except forms.ValidationError as error:
+                self.add_error('ends', error)
         if self.instance.status == Access.REQUESTED and 'ends' in data and data['ends'] != self.was_ending:
             # WPI was sent the old date, and marking the request done would record the new one as WPI's.
             self.add_error('ends', "This access is on a request waiting for WPI, which was sent the date it has now. "
@@ -64,6 +73,7 @@ class AccessForm(forms.ModelForm):
 
     @property
     def sends_new_date(self):
+        """Whether the end date changed and WPI has still to be sent it."""
         return ('wpi' in self.fields and self.cleaned_data.get('wpi') != self.RECORD and 'ends' in self.cleaned_data
                 and self.cleaned_data['ends'] != self.was_ending)
 
@@ -132,7 +142,7 @@ class AddAccessForm(forms.Form):
 
     def clean(self):
         data = super().clean()
-        self.taken, today = [], datetime.date.today()
+        self.taken = []
         for level in self.levels:
             take, reasons, ends = ('%s_%d' % (name, level.pk) for name in ('take', 'reasons', 'ends'))
             if not data.get(take):
@@ -142,10 +152,10 @@ class AddAccessForm(forms.Form):
             if not data.get(reasons):
                 self.add_error(reasons, "Tick at least one reason.")
                 continue
-            date = data.get(ends) or suggest_end(data[reasons], self.person, today)
-            if date is None and not any(r.ends == AccessReason.NEVER for r in data[reasons]):
-                self.add_error(ends, "Type an end date: these reasons can't suggest one%s." % (
-                    '' if self.person.class_year else ", and %s has no class year" % self.person))
+            try:
+                date = end_date(data.get(ends), data[reasons], self.person)
+            except forms.ValidationError as error:
+                self.add_error(ends, error)
                 continue
             self.taken.append((level, list(data[reasons]), date))
         if not self.taken and not self.errors:

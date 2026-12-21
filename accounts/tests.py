@@ -1446,7 +1446,7 @@ class OnboardingTestCase(ViewTestCase):
     """The new member's welcome page and profile wizard (``accounts/onboarding.py``)."""
 
     def setUp(self):
-        super(OnboardingTestCase, self).setUp()
+        super().setUp()
         self.user.onboarded = False
         self.user.save()
 

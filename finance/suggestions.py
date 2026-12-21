@@ -81,7 +81,7 @@ def active_suggestion_rules():
                 .select_related('spend_category'))
 
 
-class Suggestion(object):
+class Suggestion:
     """
     One proposed value for one field, and why it is being proposed.
 
@@ -193,7 +193,7 @@ def _without_reference(segment):
     return _collapse(re.sub(r'[()\[\]]', ' ', FR_REFERENCE.sub(' ', segment)))
 
 
-class MemoFields(object):
+class MemoFields:
     """
     What a Workday memo turned out to be carrying.
 
@@ -725,6 +725,53 @@ def match_budget_line(budget, fields):
     return _line_by_wording(lines, fields)
 
 
+def _charged_to_quoted_line(budget, line, fields):
+    """
+    ``(request, line, warning, label)`` for a memo quoting the Request ID of
+    ``line``. Not filled in when SGA hasn't approved the line, and a guess to
+    check when the memo's words name something else.
+    """
+    number = fields.budget_line
+    fr_request = Suggestion(budget.pk, HIGH, 'Memo quotes Request ID %s' % number,
+                            budget.short_label, source=MEMO)
+    if not line.amount_awarded:
+        state = 'pending SGA approval' if line.is_waiting else 'denied'
+        return (fr_request, None,
+                'The memo quotes Request ID %s, %s, which is %s: nothing can be charged '
+                'to it.' % (number, line.label, state), '%s %s' % (number, state))
+    if hint_fits_line(line, fields.line_hint):
+        fr_line = Suggestion(line.pk, HIGH, 'Memo quotes Request ID %s: %s' % (number, line.name),
+                             line.picker_label, source=MEMO)
+    else:
+        fr_line = Suggestion(
+            line.pk, MEDIUM, 'Memo quotes Request ID %s (%s), but says "%s". Check it'
+            % (number, line.name, fields.line_hint), line.picker_label, source=MEMO)
+    return fr_request, fr_line, '', ''
+
+
+def _charged_to_tracked_budget(txn, budget, fields):
+    """
+    The same for a line only its Tracking worktag ties to the budget: a
+    Request ID the budget doesn't have is said out loud, and with none quoted
+    the memo's words may point to one line, to check.
+    """
+    number = fields.budget_line
+    tracking = 'Workday Tracking "%s"' % txn.worktag('tracking')
+    if number:
+        return (Suggestion(budget.pk, HIGH, '%s; Request ID %s is none of its lines' % (tracking, number),
+                           budget.short_label, source=EXPORT), None,
+                'The memo quotes Request ID %s, which is not a line of %s. Add the line '
+                'to the budget, or route this line by hand.' % (number, budget.name),
+                'Unknown Request ID %s' % number)
+    fr_line = None
+    guess = match_budget_line(budget, fields)
+    if guess is not None:
+        fr_line = Suggestion(
+            guess.pk, MEDIUM, 'Tracked to the budget; the memo\'s words point to its %s '
+            'line. Check it' % guess.label, guess.picker_label, source=MEMO)
+    return Suggestion(budget.pk, HIGH, tracking, budget.short_label, source=EXPORT), fr_line, '', ''
+
+
 def _budget_spending(txn, fields, rules):
     """
     :func:`suggest_all` for spending charged to a budget line, or ``None``
@@ -799,36 +846,9 @@ def _budget_spending(txn, fields, rules):
                    % (budget.name, line.label if line is not None else 'its lines'))
         label = '%s budget closed' % short
     elif line is not None:
-        fr_request = Suggestion(budget.pk, HIGH, 'Memo quotes Request ID %s' % number,
-                                budget.short_label, source=MEMO)
-        if not line.amount_awarded:
-            state = 'pending SGA approval' if line.is_waiting else 'denied'
-            warning = ('The memo quotes Request ID %s, %s, which is %s: nothing can be charged '
-                       'to it.' % (number, line.label, state))
-            label = '%s %s' % (number, state)
-        elif hint_fits_line(line, fields.line_hint):
-            fr_line = Suggestion(line.pk, HIGH, 'Memo quotes Request ID %s: %s' % (number, line.name),
-                                 line.picker_label, source=MEMO)
-        else:
-            fr_line = Suggestion(
-                line.pk, MEDIUM, 'Memo quotes Request ID %s (%s), but says "%s". Check it'
-                % (number, line.name, fields.line_hint), line.picker_label, source=MEMO)
+        fr_request, fr_line, warning, label = _charged_to_quoted_line(budget, line, fields)
     else:
-        if number:
-            reason = 'Workday Tracking "%s"; Request ID %s is none of its lines' % (
-                txn.worktag('tracking'), number)
-            warning = ('The memo quotes Request ID %s, which is not a line of %s. Add the line '
-                       'to the budget, or route this line by hand.' % (number, budget.name))
-            label = 'Unknown Request ID %s' % number
-        else:
-            reason = 'Workday Tracking "%s"' % txn.worktag('tracking')
-        fr_request = Suggestion(budget.pk, HIGH, reason, budget.short_label, source=EXPORT)
-        if not number:
-            guess = match_budget_line(budget, fields)
-            if guess is not None:
-                fr_line = Suggestion(
-                    guess.pk, MEDIUM, 'Tracked to the budget; the memo\'s words point to its %s '
-                    'line. Check it' % guess.label, guess.picker_label, source=MEMO)
+        fr_request, fr_line, warning, label = _charged_to_tracked_budget(txn, budget, fields)
 
     spend_category = suggest_spend_category(
         txn, rules=rules, fr_line=line if fr_line is not None and line is not None else None,
@@ -1648,9 +1668,8 @@ def suggest_expense_event(txn, spend_category=None):
     * **A resemblance.** On a line that looks like an event cost (filed to the
       pass-through category, or a memo that says "rental") the events either
       side of the date whose names share a distinctive word with the memo. One
-      chip at most, and only when one event leads outright: the queue used to
-      offer five scored guesses under the revenue box, and five guesses is a
-      puzzle rather than a shortcut. An event that billed its client for
+      chip at most, and only when one event leads outright: several guesses are
+      a puzzle rather than a shortcut. An event that billed its client for
       hired-in gear scores higher, and higher again when that gear was billed
       at about this price, because a pass-through is exactly that.
 
@@ -2260,7 +2279,7 @@ ENCUMBRANCE_LOOKAHEAD_DAYS = 30
 #: not put a warning on each other, or the warning stops being read.
 #:
 #: It is also how far an encumbrance stretches over a charge bigger than it
-#: (see :func:`finance.views.ingest._encumbrance_draw`). Stretching is never
+#: (see :func:`finance.encumbrances.encumbrance_draw`). Stretching is never
 #: silent: any charge over what was encumbered is reported as a warning.
 ENCUMBRANCE_CLOSE_ENOUGH = Decimal('0.25')
 
@@ -2282,7 +2301,7 @@ def encumbrance_match_score(entry, txn):
 
     1. **What it fails to cover**, ignoring a shortfall small enough that the
        reservation will stretch over it; see
-       :func:`finance.views.ingest.draw_from_encumbrance`, which does the
+       :func:`finance.encumbrances.draw_from_encumbrance`, which does the
        stretching, and :data:`ENCUMBRANCE_CLOSE_ENOUGH`, which bounds it.
     2. **Whether the payee is named** in what somebody typed.
     3. **How much would be left over**, so the tightest sufficient reservation

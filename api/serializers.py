@@ -15,7 +15,7 @@ from meetings.models import TermMeeting
 )
 class OfficerSerializer(serializers.ModelSerializer):
     def __init__(self, *args, **kwargs):
-        super(OfficerSerializer, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         if self.context.get('request', None):
             fields = self.context['request'].query_params.get('options')

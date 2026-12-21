@@ -5,10 +5,7 @@ save. It goes in a later phase of ``docs/plans/dead-code-cleanup.md``.
 """
 from django.apps import AppConfig
 
-try:
-    from watson import search
-except:
-    import watson as search
+from watson import search
 
 __author__ = 'Jake'
 

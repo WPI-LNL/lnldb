@@ -185,6 +185,7 @@ def start_of(row, day):
 
 
 def length_of(row):
+    """How long the row's meeting is."""
     return datetime.datetime.combine(datetime.date.min, row.end) - datetime.datetime.combine(datetime.date.min, row.start)
 
 

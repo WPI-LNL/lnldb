@@ -26,23 +26,18 @@ import re
 import zipfile
 from io import BytesIO
 
-from django.db.models import F, Sum
-from django.template.loader import render_to_string
-from django.utils import timezone
-from pypdf import PdfWriter
-from xhtml2pdf import pisa
+from django.db.models import F
 
-from finance.frrf import Receipt, receipt_pages
+from finance.frrf import Purchase, Receipt, receipt_for, still_encumbered, with_receipts
 from finance.models import (ZERO, FundBehaviour, ParsedTransaction, WorkdayTransaction,
                             fiscal_year_for, fund_source_for_tracking, money)
 from finance.suggestions import parse_memo
-from pdfs.views import link_callback
 
 #: What the Undergraduates box takes: plain digits, few enough for its column.
 UNDERGRADUATES = re.compile(r'^[0-9]{1,9}$')
 
 
-class BudgetPurchase(object):
+class BudgetPurchase(Purchase):
     """
     One entry charged to a budget line: a payment SGA may ask a request for.
 
@@ -54,19 +49,11 @@ class BudgetPurchase(object):
     """
 
     def __init__(self, entry, group=ZERO, receipt=None):
-        self.entry = entry
-        self.receipt = receipt
-        txn = entry.parent_transaction
-        self.line = entry.fr_line_target
-        self.date = entry.effective_date
-        self.payee = entry.payee_label
-        self.description = entry.description or (txn.memo or '')[:80]
-        self.workday = txn.reference.split(':', 1)[-1].strip()
-        self.sga = -money(entry.amount)
+        super().__init__(entry, receipt)
+        self.sga = self.amount
         self.group = group
         self.amount = self.sga + group
-        self.receipt_total = -money(txn.net_amount)
-        self.is_refund = entry.refund_of_id is not None
+        self.receipt_total = -money(entry.parent_transaction.net_amount)
 
     @property
     def charged_elsewhere(self):
@@ -74,7 +61,7 @@ class BudgetPurchase(object):
         return self.receipt_total - self.amount if not self.is_refund else ZERO
 
 
-class BudgetLineReport(object):
+class BudgetLineReport:
     """ One budget line's payment request: its purchases, receipts and totals. """
 
     def __init__(self, line, purchases, receipts):
@@ -125,7 +112,7 @@ class BudgetLineReport(object):
                                            self.file_part)
 
 
-class BudgetReportForm(object):
+class BudgetReportForm:
     """
     Everything the form says about one budget.
 
@@ -239,13 +226,8 @@ def gather(budget):
         if entry.parent_transaction_id not in counted:
             counted.add(entry.parent_transaction_id)
             group = group_by_parent.get(entry.parent_transaction_id, ZERO)
-        file, from_encumbrance = entry.receipt_file, False
-        if not file:
-            file = shared.get(entry.parent_transaction_id)
-        if not file and entry.encumbrance is not None and entry.encumbrance.receipt_file:
-            file, from_encumbrance = entry.encumbrance.receipt_file, True
         purchase = BudgetPurchase(entry, group)
-        purchase.receipt_file = (file, from_encumbrance) if file else None
+        purchase.receipt_file, purchase.from_encumbrance = receipt_for(entry, shared)
         by_line.setdefault(entry.fr_line_target_id, []).append(purchase)
 
     lines = []
@@ -254,23 +236,19 @@ def gather(budget):
         receipts = {}
         ordered = []
         for purchase in purchases:
-            if purchase.receipt_file is None:
+            file = purchase.receipt_file
+            if file is None:
                 continue
-            file, from_encumbrance = purchase.receipt_file
             receipt = receipts.get(file.name)
             if receipt is None:
-                receipt = receipts[file.name] = Receipt(len(ordered) + 1, file, from_encumbrance)
+                receipt = receipts[file.name] = Receipt(len(ordered) + 1, file, purchase.from_encumbrance)
                 ordered.append(receipt)
             receipt.purchases.append(purchase)
             purchase.receipt = receipt
         lines.append(BudgetLineReport(line, purchases, ordered))
 
-    encumbered = -money(ParsedTransaction.objects
-                        .filter(fr_line_target__funding_request=budget,
-                                parent_transaction__isnull=True)
-                        .aggregate(t=Sum('amount'))['t'])
     numbers = {line.line.number for line in lines if line.line.number}
-    return BudgetReportForm(budget, lines, encumbered, unsettled_lines(budget, numbers))
+    return BudgetReportForm(budget, lines, still_encumbered(budget), unsettled_lines(budget, numbers))
 
 
 # ---------------------------------------------------------------------------
@@ -282,22 +260,8 @@ def line_pdf(form, line, request=None):
     One line's payment request as PDF bytes: what SGA's form asks for, the
     purchases, then each of the line's receipts in number order.
     """
-    html = render_to_string('finance/brf_pdf.html', {
-        'form': form,
-        'budget': form.budget,
-        'item': line,
-        'generated_on': timezone.localdate(),
-    }, request=request)
-    front = BytesIO()
-    pisa.CreatePDF(html, dest=front, link_callback=link_callback)
-    writer = PdfWriter()
-    writer.append(front)
-    for receipt in line.receipts:
-        for page in receipt_pages(receipt, len(line.receipts)):
-            writer.add_page(page)
-    out = BytesIO()
-    writer.write(out)
-    return out.getvalue()
+    return with_receipts('finance/brf_pdf.html', {'form': form, 'budget': form.budget, 'item': line},
+                         line.receipts, request)
 
 
 def all_pdfs(form, request=None):

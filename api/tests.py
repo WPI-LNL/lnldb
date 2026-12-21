@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-from __future__ import unicode_literals
 from data.tests.util import ViewTestCase
 from django.db import connection
 from django.test.client import RequestFactory

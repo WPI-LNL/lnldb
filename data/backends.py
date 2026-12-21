@@ -8,15 +8,12 @@ chief without it passes only for their own events.
 """
 
 
-class PermissionShimBackend(object):
-    supports_object_permissions = True
+class PermissionShimBackend:
+    """See the top of this file."""
 
     def has_perm(self, user, perm, obj=None):
         """For an object, the user's global permission; without one, nothing (ModelBackend answers that)."""
-        if obj is not None:
-            return user.has_perm(perm)
-        else:
-            return False
+        return obj is not None and user.has_perm(perm)
 
     def has_module_perms(self, user_obj, app_label):
         return False

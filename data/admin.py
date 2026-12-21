@@ -16,7 +16,6 @@ class RedirectAdmin(admin.ModelAdmin):
     """Old addresses and where they go. Replaces Django's own redirects admin."""
 
 
-admin.site.index_template = "admin/index.html"
 admin.site.unregister(BaseRedirect)
 admin.site.register(ResizedRedirect, RedirectAdmin)
 admin.site.register(Notification)

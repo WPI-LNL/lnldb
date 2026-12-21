@@ -105,7 +105,7 @@ class Check(ValidationError):
     def __init__(self, rule, message, record, fingerprint=''):
         if rule not in RULES:
             raise ValueError("Unknown check %r: add it to finance.checks.RULES." % rule)
-        super(Check, self).__init__(message, code='check')
+        super().__init__(message, code='check')
         self.rule = rule
         self.record = record
         self.fingerprint = str(fingerprint)[:255]
@@ -314,7 +314,7 @@ class OverrideForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         self.checks = kwargs.pop('checks', ())
-        super(OverrideForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     def acknowledged(self):
         """

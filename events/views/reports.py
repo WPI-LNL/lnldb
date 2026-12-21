@@ -6,16 +6,16 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.db import transaction
 from django.views.generic import DeleteView
 
 from events import reports
 from events.forms import CrewNoteForm, ReportForm, LOCAL_COPY, report_prompts
-from events.models import BaseEvent, CCReport, CrewNote, EventGroup
+from events.models import BaseEvent, CCReport, CrewNote, EventGroup, Position
 from events.reminders import remind
 from helpers.mixins import HasPermOrTestMixin, LoginRequiredMixin, SetFormMsgMixin
+from helpers.util import own_page
 
 
 # --- Writing and changing them -------------------------------------------------------------------------------------
@@ -30,7 +30,7 @@ def my_report(request, eventid):
     if not (reports.is_chief(request.user, event) or started or request.user.has_perm('events.add_event_report')):
         raise PermissionDenied
     if not started and any(reports.writes_for_group(position) for position in event.positions.filter(
-            person=request.user, tier='chief').select_related('from_group')):
+            person=request.user, tier=Position.CHIEF).select_related('from_group')):
         return HttpResponseRedirect(reports.write_url(group=event.group))
     return _write(request, event=event)
 
@@ -80,17 +80,7 @@ def _write(request, event=None, group=None, report=None):
     # Whose it is is said once, when it is made: a report already handed in keeps its author
     choose = event is not None and user.has_perm('events.add_event_report') and (report.pk is None or report.draft)
     if request.method == 'POST' and ('autosave' in request.POST or 'save_draft' in request.POST):
-        # Only your own report is a draft: one written in someone else's name is saved for real or not at all
-        if not drafting or request.POST.get('crew_chief') not in (None, '', str(user.pk)):
-            if 'autosave' in request.POST:
-                return JsonResponse({'draft': False}, status=409)
-            messages.error(request, "Only your own report can be saved as a draft.")
-            return HttpResponseRedirect(request.path)
-        report = reports.save_draft(user, request.POST.get('report', ''), event=event, group=group)
-        if 'autosave' in request.POST:
-            return JsonResponse({'draft': report.draft})
-        messages.success(request, "Saved as a draft. Only you can see it until you submit it.")
-        return HttpResponseRedirect(request.path)
+        return _save_draft(request, event, group, drafting)
     form = ReportForm(request.POST or None, instance=report, choose=choose, someone_else=not own)
     if request.method == 'POST' and form.is_valid():
         whose = (form.cleaned_data.get('crew_chief') if choose else None) or \
@@ -112,6 +102,22 @@ def _write(request, event=None, group=None, report=None):
         'prompts': report_prompts(), 'local_copy': LOCAL_COPY, 'back_url': back})
 
 
+def _save_draft(request, event, group, drafting):
+    """The page's own ``autosave``, which its script reads as JSON, and the button that does the same. Only your own report
+    is a draft (``drafting``): one written in someone else's name is saved for real or not at all."""
+    by_script = 'autosave' in request.POST
+    if not drafting or request.POST.get('crew_chief') not in (None, '', str(request.user.pk)):
+        if by_script:
+            return JsonResponse({'draft': False}, status=409)
+        messages.error(request, "Only your own report can be saved as a draft.")
+        return HttpResponseRedirect(request.path)
+    report = reports.save_draft(request.user, request.POST.get('report', ''), event=event, group=group)
+    if by_script:
+        return JsonResponse({'draft': report.draft})
+    messages.success(request, "Saved as a draft. Only you can see it until you submit it.")
+    return HttpResponseRedirect(request.path)
+
+
 class CCRDelete(SetFormMsgMixin, HasPermOrTestMixin, LoginRequiredMixin, DeleteView):
     """ Delete a report, while its event is open """
     model = CCReport
@@ -122,7 +128,7 @@ class CCRDelete(SetFormMsgMixin, HasPermOrTestMixin, LoginRequiredMixin, DeleteV
     def dispatch(self, request, *args, **kwargs):
         if get_object_or_404(BaseEvent, pk=kwargs['event']).closed:
             raise PermissionDenied
-        return super(CCRDelete, self).dispatch(request, *args, **kwargs)
+        return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
         return CCReport.objects.filter(event=self.kwargs['event'], draft=False)
@@ -161,7 +167,7 @@ def crew_note(request, id, note_id=None):
 def _reminding(request, id):
     """The event to send reminders about, or the page to go back to."""
     event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm('events.review_event', event) and not request.user.has_perm('events.review_event'):
+    if not request.user.has_perm('events.review_event', event):
         raise PermissionDenied
     if not event.approved or event.cancelled:
         messages.error(request, "You can only send reminders about an event that is going ahead.")
@@ -176,7 +182,7 @@ def reviewremind(request, id, uid):
     event, away = _reminding(request, id)
     if away:
         return away
-    chief = event.positions.filter(person_id=uid, tier='chief').first()
+    chief = event.positions.filter(person_id=uid, tier=Position.CHIEF).first()
     if chief is None:
         messages.error(request, "They aren't a crew chief of this event.")
     else:
@@ -200,6 +206,5 @@ def remindall(request, id):
         remind(person, event=event, by=request.user)
     messages.info(request, 'Reminders sent to everyone who still owes a report.' if owing else
                   'All crew chiefs have submitted their reports.')
-    if url_has_allowed_host_and_scheme(request.GET.get('next'), allowed_hosts={request.get_host()}):
-        return HttpResponseRedirect(request.GET['next'])
-    return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#reports')
+    return HttpResponseRedirect(own_page(request, request.GET.get('next'),
+                                         reverse('events:detail', args=[event.pk]) + '#reports'))

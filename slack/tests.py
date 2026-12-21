@@ -125,7 +125,7 @@ class SlackTemplateTags(TestCase):
 
 class SlackViews(ViewTestCase):
     def setUp(self):
-        super(SlackViews, self).setUp()
+        super().setUp()
         self.user.first_name = "Test"
         self.user.last_name = "User"
 

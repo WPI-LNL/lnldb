@@ -17,14 +17,13 @@ from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 
-from accounts.models import UserPreferences
 from emails.generators import EventEmailGenerator
 from events import clients
 from events.forms import AddToClientsForm, InternalEventForm, InternalEventForm2019
 from events.groups import join
 from events.making import default_pricelist, prepare, settle
 from events.models import BaseEvent, Discount, Event2019, EventGroup, EventKind, Fee, Pricelist, Program
-from events.tell import later, slack
+from events.tell import following, later, slack
 from events.views.flow import check_can_view
 from finance.billing import sync_lnl_own
 from helpers.revision import changed_labels, set_revision_comment
@@ -194,14 +193,14 @@ def _onward(request, event, then):
 
 
 def tell_of_edit(event, editor, changed, had_projection, labels):
-    """After an edit (here, or the services page with ``changed`` of ``['services']``): email the VP, the Head Projectionist if it is or was a film, the Treasurer once it is reviewed, and tell each
-    crew chief who asked to hear about one of the fields that changed, by email, Slack or both. ``labels`` is what the
-    message calls those fields."""
+    """After an edit (here, or the services page with ``changed`` of ``['services']``): email the VP, the Head
+    Projectionist if it is or was a film, the Treasurer once it is reviewed, and tell each crew chief who asked to hear
+    about one of the fields that changed, by email, Slack or both. ``labels`` is what the message calls those fields."""
     bcc = [settings.EMAIL_TARGET_VP_DB]
     if had_projection or event.has_projection:
         bcc.append(settings.EMAIL_TARGET_HP)
     for lead in {lead.person for lead in event.chiefs}:
-        methods = clear_to_send(lead, editor, changed)
+        methods = following(lead, editor, changed)
         if lead.email and 'email' in methods:
             bcc.append(lead.email)
         if 'slack' in methods:
@@ -216,7 +215,7 @@ def tell_of_edit(event, editor, changed, had_projection, labels):
     body = "%s edited this event%s." % (editor.get_full_name(), when)
     if labels:
         body += "\nFields changed: " + ", ".join(labels)
-    to = [editor.email] if editor.email and 'email' in clear_to_send(editor, editor, changed) else []
+    to = [editor.email] if editor.email and 'email' in following(editor, editor, changed) else []
     later(lambda: EventEmailGenerator(event=event, subject=subject, to_emails=to, body=body, bcc=bcc).send())
 
 
@@ -259,29 +258,3 @@ def load_pricelist(request):
     else:
         fees, discounts = Fee.objects, Discount.objects
     return JsonResponse({'fees': list(fees.values('id', 'name')), 'discounts': list(discounts.values('id', 'name'))})
-
-
-def clear_to_send(to, triggered_by, fields_edited):
-    """
-    How a person should hear that an event was edited: ``['email']``, ``['slack']``, both, or ``[]`` for not at all.
-
-    Nobody hears about their own edit if they turned that off (``ignore_user_action``), and only edits to a field they
-    subscribe to count. ``fields_edited`` are the fields' names.
-    """
-
-    prefs, created = UserPreferences.objects.get_or_create(user=to)
-    if to == triggered_by and prefs.ignore_user_action:
-        return []
-
-    subscribed = False
-    for field in fields_edited:
-        if field in prefs.event_edited_field_subscriptions:
-            subscribed = True
-
-    methods = []
-    if subscribed and prefs.event_edited_notification_methods in ['email', 'all']:
-        methods.append('email')
-    if subscribed and prefs.event_edited_notification_methods in ['slack', 'all']:
-        methods.append('slack')
-
-    return methods

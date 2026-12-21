@@ -148,7 +148,7 @@ class ReadingTests(PurchaseOrderTestCase):
         self.assertEqual(po_file.row_count, len(ROWS))
         self.assertEqual(len(po_file), len(ROWS) - 1)
         line = po_file.lines[('26100002-PO', 1)]
-        self.assertEqual(line.invoice_numbers, ['26100500-SINV', '26100501-SINV'])
+        self.assertEqual([invoice['number'] for invoice in line.invoices], ['26100500-SINV', '26100501-SINV'])
 
     def test_money_and_worktags(self):
         line = read_purchase_orders(io.BytesIO(report()), 'po.xlsx').lines[('26100001-PO', 1)]

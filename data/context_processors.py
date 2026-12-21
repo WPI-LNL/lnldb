@@ -3,9 +3,8 @@ from django.conf import settings
 
 
 def flags(request):
-    """Site switches templates read: airplane mode and whether WPI login (SAML) is on."""
-    return {'AIRPLANE_MODE': settings.AIRPLANE_MODE,
-            'SAML2_ENABLED': settings.SAML2_ENABLED}
+    """Site switches templates read: whether WPI login (SAML) is on."""
+    return {'SAML2_ENABLED': settings.SAML2_ENABLED}
 
 
 def analytics(request):

@@ -94,7 +94,7 @@ class FormatTests(TestCase):
             self.assertEqual(fmt.decode(field, text), value)
 
 
-class BooksFixture(object):
+class BooksFixture:
     """Invented books: a settled payment for a billed event, a receipt, a multi-bill and an emailed bill."""
 
     def build(self):

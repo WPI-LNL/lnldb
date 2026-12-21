@@ -4,7 +4,7 @@ The members' app shell: which areas exist, which tabs each has, and who sees the
 Everything that draws navigation reads this one map (the top bar, the tab row
 under it and the row of views a list family offers) so a page cannot be in a
 menu but missing from its tabs, or the other way round. A link is shown when the
-user holds its permission, the same rule the old drop-down menus used.
+user holds its permission.
 
 How a request finds its place:
 
@@ -51,7 +51,7 @@ def all_of(*perms):
     return allowed
 
 
-class Link(object):
+class Link:
     """ One place to go: a named URL (or an outside address) and who may see it. """
 
     def __init__(self, label, url_name=None, perm=None, names=(), paths=(), href=None,
@@ -69,6 +69,7 @@ class Link(object):
         self.group = group                # views in one group sit together; groups are divided
 
     def url(self):
+        """ Where it goes, or None if its page isn't mounted (some are only with a setting on). """
         if self.href:
             return self.href
         try:
@@ -89,7 +90,7 @@ class Tab(Link):
     """ A tab in an area's tab row. A tab with ``views`` is a family of lists. """
 
     def __init__(self, label, url_name=None, perm=None, views=(), actions=None, carry=(), **kwargs):
-        super(Tab, self).__init__(label, url_name, perm, **kwargs)
+        super().__init__(label, url_name, perm, **kwargs)
         # Filters that stay put when you switch between this tab's views (the
         # dates you chose apply to every list).
         self.carry = tuple(carry)
@@ -117,7 +118,9 @@ class Tab(Link):
         return self.url()
 
 
-class Area(object):
+class Area:
+    """ A part of the site in the top bar, with its tab row. ``paths`` are the address prefixes it covers. """
+
     def __init__(self, key, label, paths, tabs, actions=(), icon=None):
         self.key = key
         self.label = label
@@ -127,6 +130,7 @@ class Area(object):
         self.icon = icon
 
     def path_score(self, path):
+        """ Length of the longest prefix of ``path`` this area covers, or 0. """
         return max((len(p) for p in self.paths if path.startswith(p)), default=0)
 
 
@@ -220,7 +224,7 @@ AREAS = [
             ]),
         Tab('Clients', 'orgs:list', 'events.view_org', paths=('/db/clients/',), actions=[
             Link('Add client', 'orgs:add', ADD_CLIENT, icon='plus-lg'),
-            # Someone who may see clients but not add one asks for one, as before.
+            # Someone who may see clients but not add one asks for one.
             Link('Request a client', 'my:org-request', lambda u: not ADD_CLIENT(u), icon='plus-lg'),
         ]),
         Tab('Surveys', 'survey-dashboard', 'events.view_posteventsurveyresults', actions=[]),
@@ -343,7 +347,7 @@ AREAS = [
 
 # -- Resolving a request -------------------------------------------------------
 
-class _Item(object):
+class _Item:
     """ A link as drawn for one user: label, address, and whether it is the current one. """
 
     def __init__(self, label, url, active=False, external=False, icon=None):
@@ -372,6 +376,7 @@ def find_area(path, view_name=None):
 
 
 def find_tab(area, path, view_name):
+    """ The area's tab a page is in, by the rules at the top of this file, or None. """
     if area is None:
         return None
     for tab in area.tabs:
@@ -513,7 +518,7 @@ SYNONYMS = {
 }
 
 
-class Destination(object):
+class Destination:
     """ A page someone can go to by typing its name. """
 
     def __init__(self, label, url, area='', where='', icon=None):

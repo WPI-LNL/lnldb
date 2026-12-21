@@ -39,6 +39,7 @@ class Job:
 
     @property
     def description(self):
+        """The first line of the function's docstring, for the command's list and the admin."""
         return (self.function.__doc__ or '').strip().split('\n')[0]
 
     def is_due(self, last, now):

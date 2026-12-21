@@ -1151,7 +1151,7 @@ class EventBasicViewTest(ViewTestCase):
 
 class EventListBasicViewTest(ViewTestCase):
     def setUp(self):
-        super(EventListBasicViewTest, self).setUp()
+        super().setUp()
         # The old list addresses now redirect to the one event list (?status=...); follow them there.
         get = self.client.get
         self.client.get = lambda *args, **kwargs: get(*args, **dict({'follow': True}, **kwargs))

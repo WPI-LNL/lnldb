@@ -36,7 +36,7 @@ def spend(txn, amount=None, **values):
 class RemoveALineTests(CacheResetMixin, FinanceViewTestCase):
 
     def setUp(self):
-        super(RemoveALineTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger', 'import_workdaytransaction',
                    'bill_event', 'view_events')
         self.txn = workday('Imported twice', '-42.00')
@@ -134,7 +134,7 @@ class RemoveALineTests(CacheResetMixin, FinanceViewTestCase):
 class MoveToTheOtherSideTests(CacheResetMixin, FinanceViewTestCase):
 
     def setUp(self):
-        super(MoveToTheOtherSideTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger', 'view_fundingrequest',
                    'manage_fundingrequest')
         self.request = FundingRequest.objects.create(name='Film fest', reference='F.%s.4' % yy(), fiscal_year=year())
