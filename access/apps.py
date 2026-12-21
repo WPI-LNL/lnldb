@@ -1,4 +1,5 @@
-"""The access app: card access levels and who holds them (``docs/reference/access.rst``)."""
+"""The access app: card access levels and who holds them, temp IDs and cards, and the lockbox
+(``docs/reference/access.rst``)."""
 from django.apps import AppConfig
 
 

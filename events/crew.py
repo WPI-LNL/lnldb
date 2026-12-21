@@ -1,12 +1,12 @@
 """Crew: who is on an event, signing up, checking in and out, and the hours that come of it.
 
-Three ways to be on an event. **Crew chiefs** and **assigned crew** are ``Position`` rows, one per person, put on ahead of
-time; each covers one or more departments, and a chief can be marked the lead of one, which is only a label.
+Three ways to be on an event. **Crew chiefs** and **assigned crew** are ``Position`` rows, one per person and department,
+put on ahead of time; a chief can be marked the lead of the department, which is only a label.
 **Stagehands** have no row: they say they're coming (``CrewSignup``) or just turn up, check in and get hours like
 everyone else. ``turnout`` says who was expected and who came.
 
 Checking in records only the check-in. The hours are written at check-out, so an empty hours row never exists and a
-forgotten check-out never blocks anything: a scheduled job closes it, and the person or a lead says when they left.
+forgotten check-out never blocks anything: a scheduled job closes it, and the person or a crew chief says when they left.
 
 ``events/checkin.py`` has when an event is open for check-in.
 """
@@ -367,7 +367,8 @@ def check_in(user, event):
 
 def categories_on(event):
     """What hours on an event can go under, in the categories' own order: what is booked on it, what its positions are
-    for, and projection at a film, since LNL's own showings book no service. Check-out and typed hours both offer these."""
+    for, and projection at a film, since one with no title yet may book no service. Check-out and typed hours both offer
+    these."""
     # Each part is its own small subquery: joined together, positions times services made it take over a second on a
     # big event, once per row of its hours page.
     found = Q(pk__in=PositionArea.objects.filter(position__event=event).values('category'))
@@ -427,7 +428,7 @@ def split_of(user, event):
 
 def share_out(event, user, split):
     """Share someone's hours on an event out again, ``{category or None: hours}``. The total has to stay what it was: what
-    they worked is for a lead to correct, what they worked on is theirs to say."""
+    they worked is for a crew chief or officer to correct, what they worked on is theirs to say."""
     with transaction.atomic():
         get_user_model().objects.select_for_update().get(pk=user.pk)
         if sum(split.values()) != sum(split_of(user, event).values()):
@@ -478,7 +479,7 @@ def forgotten(event):
 
 
 def may_fix(user, record):
-    """Who can say when someone left: themselves, the event's leads, and officers."""
+    """Who can say when someone left: themselves, the event's crew chiefs, and officers."""
     return record.user_id == user.pk or user.has_perm('events.edit_event_hours', record.event)
 
 

@@ -1,4 +1,4 @@
-"""Template tags that mark the rows of a list whose event has projection, with the site's purple bar.
+"""Template tags that mark the rows of a list whose event is Projection's (a film), with the site's purple bar.
 
 One query covers a whole list, or none when its events came with their ``kind``, so call ``projection_rows`` once, before
 the loop::

@@ -1,6 +1,6 @@
 """
-Page 4: one bank line and the entries posted against it, and one entry on
-a page of its own.
+One bank line and the entries posted against it, and one entry on a page of
+its own.
 
 Two things make these more than templates. The first is splitting, on the
 bank line's page: a single Workday line frequently pays for several
@@ -138,7 +138,7 @@ def _audit_trail(instance, limit=50):
 @permission_required('finance.view_subledger', raise_exception=True)
 def transaction_detail(request, pk):
     """
-    Page 4: immutable Workday data locked on the left, editable subledger
+    One bank line: immutable Workday data locked on the left, editable subledger
     metadata and the split interface on the right.
     """
     lines = WorkdayTransaction.objects.prefetch_related('slices__project_tag')

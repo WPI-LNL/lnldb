@@ -9,9 +9,10 @@ Microsoft is down or if you prefer it. Set one yourself, or ask our Webmaster.
 Set the password yourself
 -------------------------
 
-Log in with your WPI Microsoft account, click your name at the top right, then `Edit profile`. In the `Name and login`
-part, click `Set a password for non-SSO login` and enter the password. It needs at least 8 characters, and can't be
-only numbers, a common password such as "password123", or close to your name, username or email address.
+Log in with your WPI Microsoft account, click your name at the top right, choose `Profile`, then click `Edit profile`.
+In the `Name and login` part, click `Set a password for non-SSO login`, enter the password twice and click `Set
+password`. If you already have one, it asks for the old one first. It needs at least 8 characters, and can't be only
+numbers, a common password such as "password123", or close to your name, username or email address.
 
 .. seealso::
     `Update my profile <https://lnl.wpi.edu/me>`_
@@ -20,6 +21,7 @@ only numbers, a common password such as "password123", or close to your name, us
 Having trouble?
 ---------------
 
-If you're locked out or can't sign in, write to the `Webmaster <mailto:lnl-w@wpi.edu>`_.
+Forgot it? On the login page, click `Forgot password?` under the password form, and we'll email you a link for setting a
+new one. If you're locked out or can't sign in, write to the `Webmaster <mailto:lnl-w@wpi.edu>`_.
 
 `Last Modified: December 16, 2026`

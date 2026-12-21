@@ -171,7 +171,7 @@ class FRLineChoiceIterator(ModelChoiceIterator):
     request, the way the project pickers nest a sub-project under its parent::
 
         FY26 · F.26.6 A Term Films
-            └ Film Rights — $5000.00 left
+            └ Film Rights — $5,000.00 left
             └ Concessions — $120.00 left
 
     Requests come in the order their lines first appear, which
@@ -357,10 +357,8 @@ class RefundTargetChoiceField(forms.ModelChoiceField):
     The "Refund of" picker.
 
     Its options are other people's purchases, and a ``ParsedTransaction``
-    stringifies as "Expense -129.00", so this dropdown was thirty rows of the
-    word Expense and a number, with nothing to say which purchase each one was.
-    See :attr:`finance.models.ParsedTransaction.picker_label` for what it says
-    instead.
+    stringifies as "Expense -129.00", which doesn't say which purchase it is.
+    So each option is its :attr:`finance.models.ParsedTransaction.picker_label`.
     """
 
     def __init__(self, *args, **kwargs):
@@ -460,10 +458,10 @@ class RevenueSourceSelect(forms.Select):
 
 class FundSourceSelect(forms.Select):
     """
-    Tags each option with whether that fund needs a funding request line, so
-    the browser can show or hide the FR picker without a round trip. The
-    server re-checks regardless; this only saves the Treasurer from being
-    offered a field that cannot legally be filled in.
+    Tags each option with whose lines that fund is charged to, if any, so the
+    browser can show or hide the line picker without a round trip. The server
+    re-checks regardless; this only saves the Treasurer from being offered a
+    field that shouldn't be filled in.
     """
 
     def create_option(self, name, value, *args, **kwargs):
@@ -479,10 +477,6 @@ class FundSourceSelect(forms.Select):
             option['attrs']['data-draws-on'] = fund.draws_on
         return option
 
-
-# ---------------------------------------------------------------------------
-# Global filter bar
-# ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
 # Uploading a Workday export (CSV or .xlsx)
@@ -704,10 +698,9 @@ class BaseAllocationForm(forms.ModelForm):
         Put ``form-control`` on every text-like widget, ``form-select`` on a select.
 
         Django renders a bare ``<select>``, crispy adds the class itself, and
-        django-ajax-selects does its own thing, so the same three fields came
-        out looking like three different form libraries depending on which page
-        they were on. Checkboxes and file inputs are left alone: Bootstrap's
-        ``form-control`` is wrong for both. A select needs Bootstrap 5's
+        django-ajax-selects does its own thing, so without this the same field
+        would look different from page to page. Checkboxes and file inputs are
+        left alone: Bootstrap's ``form-control`` is wrong for both. A select needs Bootstrap 5's
         ``form-select``, which draws its arrow; ``form-control`` hides it.
         """
         for field in self.fields.values():
@@ -808,8 +801,8 @@ class BaseAllocationForm(forms.ModelForm):
 
         Two of the three are not model fields, and a ModelForm puts declared
         extras after every model field, so on a page crispy renders whole,
-        the box that narrows the line picker and the one that widens it came
-        out at the bottom of the form, under the receipt. The queue and the
+        the box that narrows the line picker and the one that widens it would
+        come out at the bottom of the form, under the receipt. The queue and the
         split modal place each field by hand, and are unaffected.
         """
         if 'fr_line_target' not in self.fields:
@@ -960,7 +953,7 @@ class BaseAllocationForm(forms.ModelForm):
 
         A filled-in fund is marked whatever answered it, for rule 5: choosing
         the kind of income decides the fund, and a fund nobody chose by hand
-        must give way to that rather than be refused on save.
+        must give way to that rather than be stopped by a check on save.
         """
         if (suggestion.source != AWARD
                 and name not in ('fund_source', 'lnl_spend_category')):
@@ -1199,7 +1192,7 @@ class BaseAllocationForm(forms.ModelForm):
         SGA pays each of its three kinds of money into its own fund, so the
         source and the fund are one answer given twice. routing.js fills the
         box in the browser; this covers a form posted without it. Only a blank
-        is filled: a fund that disagrees is the model's to refuse, by name.
+        is filled: a fund that disagrees is for the model's check to stop, by name.
         """
         if 'fund_source' not in self.fields or cleaned.get('fund_source'):
             return
@@ -1368,7 +1361,7 @@ class AllocationForm(BaseAllocationForm):
 
 class ReconcileForm(BaseAllocationForm):
     """
-    The fast single-line form used in the ingestion queue (Page 3).
+    The fast single-line form used in the queue.
 
     Amount and date are inherited from the bank line, so the Treasurer only
     supplies routing.
@@ -2170,7 +2163,7 @@ class BulkReconcileForm(BulkSelectionForm):
 
 
 class OpenEncumbranceChoiceField(forms.ModelChoiceField):
-    """ Open reservations, labeled with what is left rather than what was asked for. """
+    """ Open encumbrance lines, labeled with what is left rather than what was asked for. """
 
     def label_from_instance(self, obj):
         """ ``Spring gear order · Lights — $296.45 still encumbered · Aug 20, 2025``. """
@@ -2181,16 +2174,16 @@ class OpenEncumbranceChoiceField(forms.ModelChoiceField):
 
 class BulkEncumbranceForm(BulkSelectionForm):
     """
-    Draw one reservation down across a whole selection of queue rows.
+    Draw one encumbrance down across a whole selection of queue rows.
 
     The case this exists for: a single encumbrance is written for a job, and
     Workday then delivers it as ten separate invoice lines. Matching them one
-    at a time works (the reservation survives each draw) but it is the same
+    at a time works (the encumbrance survives each draw) but it is the same
     ten-times-over interaction the bulk bar exists to remove, and the balance to
     keep track of between clicks is the thing most likely to be got wrong.
 
     No routing fields, unlike :class:`BulkReconcileForm`: the answer to "where
-    does this money go" is already written on the reservation, and asking it
+    does this money go" is already written on the encumbrance, and asking it
     again here would let a bulk action contradict the thing it is drawing from.
     """
     encumbrance = OpenEncumbranceChoiceField(
@@ -2198,7 +2191,7 @@ class BulkEncumbranceForm(BulkSelectionForm):
         label="Encumbrance", empty_label="Draw from encumbrance…")
 
     def build_fields(self):
-        """ Resolve the open reservations per instance, newest first. """
+        """ Resolve the open encumbrances per instance, newest first. """
         self.fields['encumbrance'].queryset = (
             ParsedTransaction.objects
             .filter(parent_transaction__isnull=True,

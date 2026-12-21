@@ -24,7 +24,7 @@ The rows in the copy that your work replaces (the seeded reference data) are
 deleted first, and everything is loaded in one transaction: it all lands or
 none of it does. It then checks row counts and every linked event's name.
 
-Run it from the lnldb folder (finance branch, migrated on both files):
+Run it from the lnldb folder, with both files migrated:
 
     python <lnldb>/tools/devdata/move_finance_work.py runtime/lnldb.db \
         runtime/prod-copy.db --user treasurer

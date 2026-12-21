@@ -34,7 +34,7 @@ to Workday's figure. The arithmetic, for one account on one day:
 
 * **What billed events will pay in** is shown beside the funds, not in them:
   no cash has moved. Every payment for an event lands in the Event Production
-  account's own fund (Legacy in 226-AG) (a Projection showing's too) so
+  account's own fund, Legacy in 226-AG, a Projection showing's too, so
   each bill not yet paid is listed there with what is still owed on it, and
   *free once paid* says what Legacy will have when they all are: the payments
   come in, and the costs waiting for those same events move in with them. See

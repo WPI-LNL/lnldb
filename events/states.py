@@ -5,6 +5,7 @@ from django.db.models import Q
 
 
 class State(models.TextChoices):
+    """The seven statuses of an event's life, in order, then the two that call it off."""
     EXPECTED = 'expected', 'Expected'      # we know it is coming; the client hasn't asked yet
     REQUESTED = 'requested', 'Requested'   # the client has asked; LNL hasn't committed
     ACCEPTED = 'accepted', 'Accepted'      # LNL will do it; the client hasn't committed yet

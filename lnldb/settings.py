@@ -190,30 +190,22 @@ DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
 SESSION_ENGINE = 'django.contrib.sessions.backends.cached_db'
 
-# Local time zone for this installation. Choices can be found here:
-# http://en.wikipedia.org/wiki/List_of_tz_zones_by_name
-# although not all choices may be available on all operating systems.
-# In a Windows environment this must be set to your system time zone.
+# Times are shown and typed in this zone; the database keeps them in UTC.
 TIME_ZONE = 'America/New_York'
 
-# Language code for this installation. All choices can be found here:
-# http://www.i18nguy.com/unicode/language-identifiers.html
 LANGUAGE_CODE = 'en-us'
 
 SITE_ID = 1
 
-# If you set this to False, Django will make some optimizations so as not
-# to load the internationalization machinery.
+# The site is in English only, so nothing is translated.
 USE_I18N = False
 
-# Set the default formatting for localized input fields (i.e. time)
+# How dates and times are written, and what a typed one may look like (lnldb/formats/en/formats.py).
 FORMAT_MODULE_PATH = ['lnldb.formats']
 
-# If you set this to False, Django will not use timezone-aware datetimes.
 USE_TZ = True
 
-# Where uploaded files go. STORAGES replaced DEFAULT_FILE_STORAGE, which Django 5.1 ignores
-# without a word: with the old setting, a server on S3 would quietly save uploads to its own disk.
+# Where uploaded files go, and how static files are named (data/storage.py).
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
     # Tests use the plain names, whatever collectstatic has left in this machine's runtime folder.
@@ -231,9 +223,7 @@ if env.str("AWS_ACCESS_KEY_ID", ""):
     STORAGES['private'] = STORAGES['default']
     PRIVATE_MEDIA_ROOT = ''
 else:
-    # Absolute filesystem path to the directory that will hold user-uploaded files.
-    # Example: "/home/media/media.lawrence.com/media/"
-    # noinspection PyUnresolvedReferences
+    # The public uploads: film posters and officers' photos.
     print("Warning: using local storage for a file store", file=sys.stderr)
     MEDIA_ROOT = env.str("MEDIA_ROOT", from_runtime('media/'))
     MEDIA_URL = '/media/'
@@ -247,23 +237,13 @@ if TESTING:
     MEDIA_ROOT, PRIVATE_MEDIA_ROOT = tempfile.mkdtemp(prefix='lnldb-test-media-'), ''
     atexit.register(shutil.rmtree, MEDIA_ROOT, ignore_errors=True)
 
-# Absolute path to the directory static files should be collected to.
-# Don't put anything in this directory yourself; store your static files
-# in apps' "static/" subdirectories and in STATICFILES_DIRS.
-# Example: "/home/media/media.lawrence.com/static/"
-# noinspection PyUnresolvedReferences
+# The folder collectstatic fills and the web server serves. Edit the files in static/ instead, never here.
 STATIC_ROOT = env.str("STATIC_ROOT", from_runtime('static'))
 
-# URL prefix for static files.
-# Example: "http://media.lawrence.com/static/"
 STATIC_URL = '/static/'
 
-# Additional locations of static files
-# noinspection PyUnresolvedReferences
+# Our own styles, scripts and pictures.
 STATICFILES_DIRS = (
-    # Put strings here, like "/home/html/static" or "C:/www/django/static".
-    # Always use forward slashes, even on Windows.
-    # Don't forget to use absolute paths, not relative paths.
     from_root("static"),
 )
 FILE_UPLOAD_PERMISSIONS = 0o644
@@ -272,8 +252,7 @@ FILE_UPLOAD_PERMISSIONS = 0o644
 # a budget can run past a hundred lines, so the limit has to clear that comfortably.
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 10000
 
-# List of finder classes that know how to find static files in
-# various locations.
+# The folder above, and each installed app's own static/ (the admin's, the form widgets').
 STATICFILES_FINDERS = (
     'django.contrib.staticfiles.finders.FileSystemFinder',
     'django.contrib.staticfiles.finders.AppDirectoriesFinder',
@@ -338,7 +317,7 @@ MIDDLEWARE = (
 
 ROOT_URLCONF = 'lnldb.urls'
 
-# Python dotted path to the WSGI application used by Django's runserver.
+# What runserver runs. The server loads passenger_wsgi.py instead.
 WSGI_APPLICATION = 'lnldb.wsgi.application'
 
 INSTALLED_APPS = (

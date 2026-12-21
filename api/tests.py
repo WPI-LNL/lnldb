@@ -1,3 +1,4 @@
+"""The public API: what each endpoint answers and leaves out, with no login."""
 from data.tests.util import ViewTestCase
 from django.db import connection
 from django.test.client import RequestFactory
@@ -19,7 +20,6 @@ import logging
 logging.disable(logging.WARNING)
 
 
-# Create your tests here.
 class APIViewTest(ViewTestCase):
     def test_path_safe(self):
         string = "Home/LNL/Directory"

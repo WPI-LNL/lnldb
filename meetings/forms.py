@@ -1,4 +1,5 @@
-"""Meeting forms: new and edit (one form, with repeats), attachments, and the two kinds of notice."""
+"""Meeting forms: new and edit (one form, with repeats), attachments, the two kinds of notice, and a term's weekly
+meetings."""
 import datetime
 
 from ajax_select.fields import AutoCompleteSelectMultipleField
@@ -20,7 +21,7 @@ from meetings.models import (CCNoticeSend, Meeting, MeetingAnnounce, MeetingType
                              get_default_email)
 
 
-#: The most meetings one "repeat" may make, so a wrong "until" date cannot fill a year.
+#: The most meetings one "repeat" may make after the first, so a wrong "until" date cannot fill a year.
 REPEAT_LIMIT = 30
 REPEAT_CHOICES = (('', 'Does not repeat'), ('1', 'Every week'), ('2', 'Every 2 weeks'))
 
@@ -274,8 +275,8 @@ class _SentNowOrLater(forms.ModelForm):
 
 
 class AnnounceSendForm(_SentNowOrLater):
-    """A meeting notice. Offers events from 4 days before the meeting to 9 days after, never sensitive
-    or test events."""
+    """A meeting notice. Offers Public events from 4 days before the meeting to 9 days after, never a test
+    (``notices.offered``)."""
     days_after = notices.NOTICE_DAYS
     events = forms.ModelMultipleChoiceField(queryset=Event2019.objects.none(), required=False,
                                             widget=forms.CheckboxSelectMultiple)
@@ -289,8 +290,8 @@ class AnnounceSendForm(_SentNowOrLater):
 
 
 class AnnounceCCSendForm(_SentNowOrLater):
-    """A crew list notice. Offers events from 4 days before the meeting to 17 days after, never
-    sensitive or test events."""
+    """A crew list notice. Offers Public events from 4 days before the meeting to 17 days after, never a test
+    (``notices.offered``)."""
     days_after = notices.CREW_LIST_DAYS
 
     class Meta:

@@ -17,7 +17,7 @@ Deleting a file here deletes it for good. Clients can add files to their own req
 Pull list
 ---------
 
-The pull list is the gear to bring. Crew chiefs and assigned crew can fill it in. It's split by where each thing is
+The pull list is the gear to bring. Crew chiefs, assigned crew and officers can fill it in. It's split by where each thing is
 kept, so whoever is at the office or the booth sees only what to take from there.
 
 - To add a line, type how many and what under the list, pick where it's pulled from, and click `Add`. The place

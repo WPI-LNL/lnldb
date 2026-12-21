@@ -1,3 +1,5 @@
+"""People: profiles and the member lists, radio IDs and radios, the repeater guidelines, the Secretary's suggestions,
+Preferences, the people pickers, WPI's directory and WPI IDs, officer photos, the admin and the new member wizard."""
 from django import test
 from django.test.client import RequestFactory
 from django.urls.base import reverse

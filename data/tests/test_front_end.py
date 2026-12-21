@@ -179,7 +179,7 @@ class FrontEndTests(SimpleTestCase):
         self.assertEqual(found, [])
 
     def test_no_semantic_ui_form_layouts(self):
-        """ Forms lay themselves out with crispy's FormHelper; django-semanticui-forms is gone. """
+        """ Forms lay themselves out with crispy's FormHelper, not Semantic UI's field lists. """
         found = []
         for app in settings.INSTALLED_APPS:
             path = os.path.join(REPO, app.split('.')[0], 'forms.py')
@@ -427,8 +427,7 @@ class DesignRuleTests(SimpleTestCase):
                 self.assertGreaterEqual(ratio, 4.5, '%s in %s mode' % (side, ('light', 'dark')[mode]))
 
     def test_no_style_blocks_in_page_templates(self):
-        """ Styles live in the stylesheets. The exceptions: finance's no-script fallback, and a public page's own
-        styles kept in the database ({{ styles }}). """
+        """ Styles live in the stylesheets. The exception is finance's no-script fallback. """
         allowed = {'finance/base_finance.html'}
         found = []
         for path, rel in our_templates():

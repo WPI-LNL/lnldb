@@ -1,3 +1,5 @@
+"""Trainings: who sees and changes what, each person's own expiry, the record that counts, the trainer check, revoking
+and restoring, and the CPD authorization page."""
 import logging
 from datetime import date, timedelta
 from django.utils import timezone

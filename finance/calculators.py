@@ -397,15 +397,13 @@ def service_mix(fiscal_year=None, is_projection=None, rows=None):
 #
 # A cost filed to a fund SGA pays (a funding request, or a budget) is still
 # a cost of the event, but it is not LNL's: SGA pays for it, whether before
-# the spending or after. From FY27 LNL bills only departments, and a student
-# organization's show is funded through LNL's funding requests instead, so a
-# show with a $2,000 hire on a request and no bill has not lost $2,000. The
-# margin is therefore what came in less what LNL itself paid, and the part
-# SGA paid for is reported beside it.
+# the spending or after. So a show with a $2,000 hire on a request and no bill
+# has not lost $2,000. The margin is what came in less what LNL itself paid, and
+# the part SGA paid for is reported beside it.
 # ---------------------------------------------------------------------------
 
-#: The three ways a linked entry can bear on an event (money in, a cost, a
-#: reservation) as filters over ParsedTransaction, plus the pass-through
+#: The three ways a linked entry can bear on an event (money in, a cost, an
+#: encumbrance) as filters over ParsedTransaction, plus the pass-through
 #: part of the costs. Kept in one place so the single-event figure and the
 #: whole-year table cannot disagree about what a cost is.
 _EVENT_REVENUE = Q(amount__gt=0, refund_of__isnull=True)

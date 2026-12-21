@@ -1,4 +1,6 @@
-/* Site-wide behavior shared by every page: color mode, tabs kept across reloads, tooltips. */
+/* Site-wide behavior shared by every page. Each part has a heading below: color mode and printing, tabs kept across
+   reloads, tooltips, the find box, search's drop-down, the Columns menu, pickers, dates and times, the confirmation
+   dialog, a form sent once, forms in parts, and the smaller helpers. */
 (function () {
     'use strict';
 

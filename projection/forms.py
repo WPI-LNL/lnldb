@@ -155,13 +155,14 @@ def showing_length(film):
 
 
 class BulkCreateForm(forms.Form):
-    """Step one of adding a term's showings, in three parts. The showings: on the films page (a film for each week) or
-    not (named events only, with the name for them), and the program. Who and billing: who is showing them, requester,
-    payer, rights and service. When and where: place, date range, days, time, and (for people who confirm events)
-    whether to confirm them. The place starts as the last bulk showing's; the service starts empty.
+    """Step one of adding a term's showings, in three parts. The showings: on the films page or not (then with a name
+    for them, and not advertised; each week with a title gets a film showing either way), and the program. Who and
+    billing: who is showing them, requester, payer, rights and service. When and where: place, date range, days, time,
+    and (for people who confirm events) whether to confirm them. The place starts as the usual one for films (the Film
+    kind's), else the last bulk showing's; the service starts empty.
 
-    LNL's own films bill nobody: they need no payer and book no service. Another organization pays for the service
-    chosen, or has it covered by SGA, and pays for the rights at cost when LNL gets them."""
+    LNL's own films bill nobody: they need no payer, and book only each film's format. Another organization pays for the
+    service chosen, or has it covered by SGA, and pays for the rights at cost when LNL gets them."""
     LNL, CLIENT = 'lnl', 'client'
     LISTED, UNLISTED = 'listed', 'unlisted'
     #: Only for another organization's films: shown only then, and dropped for LNL's own.
@@ -312,11 +313,11 @@ class DateEntryFormSetBase(forms.Form):
         return name
 
     def save_objects(self, user, basics, ip=None, program=None):
-        """Make an event for each ticked day, from what step one was told (``basics``, its ``cleaned_data``), at its time.
-        The week's showings go in a group, under ``program`` if there is one. LNL's own bill nobody and book no service.
-        Otherwise they are billed together to the payer, with the service, if one was chosen, on each and the rights, if
-        LNL gets them, on the first. They are confirmed if that was asked and allowed. A week with no day ticked makes
-        nothing.
+        """Make an event for each ticked day, from what step one was told (``basics``, its ``cleaned_data``), at its
+        time. The week's showings go in a group, under ``program`` if there is one. LNL's own bill nobody and book only
+        the film's format. Otherwise they are billed together to the payer, with the service, if one was chosen, on each
+        and the rights, if LNL gets them, on the first. They are confirmed if that was asked and allowed. A week with no
+        day ticked makes nothing.
 
         With a title, the week is a run: a new film showing (``film_showings.run_for``), its showings attached and named
         from it, numbered from 1 when there is more than one (``LNL Presents: Die Hard in 35mm #1``). With none, they

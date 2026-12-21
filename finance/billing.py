@@ -938,7 +938,7 @@ def digest():
     * ``waiting_on_client``: bills the client has not answered at least
       ``client_days`` days after they were last sent (14 to start);
     * ``waiting_on_approval``: ISDs still waiting at least ``approval_days``
-      days after they were recorded (21 to start);
+      days after the day each was created in Workday (21 to start);
     * ``to_close``: events paid, or needing no bill, that are still open.
       Each item's ``close_refusal`` says why the Billing page will not close
       it, if it will not.

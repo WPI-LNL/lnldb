@@ -1,4 +1,5 @@
-"""Forms for people: login, the profile form, adding an account, Preferences and officer photos."""
+"""Forms for people: LNL's radios and members', the repeater guidelines, login, the profile form, adding an account,
+Preferences and officer photos."""
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import HTML, Div, Field, Layout, Row, Submit
@@ -198,14 +199,15 @@ class LoginForm(AuthenticationForm):
 class UserEditForm(FieldAccessForm):
     """A person's profile form. Who can change what (``FieldAccess``):
 
-    - the person themselves, unless their account is locked: their name, email and contact details, class year,
-      nickname and pronouns, and their student ID if it isn't synced from WPI;
-    - someone with ``accounts.change_user``: another person's name, email and contact details;
+    - the person themselves, unless their account is locked: their name, email and contact details, WPI box, class year,
+      nickname and pronouns;
+    - the person themselves, locked or not: their student ID, unless ``SYNC_STUDENT_ID`` is on and they have one;
+    - someone with ``accounts.change_user``: another person's name, email and contact details, WPI box and class year;
     - ``accounts.change_membership``: groups, away date and officer title;
     - ``accounts.edit_mdc``: the radio ID and the repeater guidelines answer (the Repeater Manager).
 
-    People outside LNL never see the student and internal fields. Choosing an officer title moves that position
-    (and its photo) to this person.
+    A username shows and nobody but a superuser changes it. People outside LNL never see the student and internal
+    fields. Choosing an officer title moves that position (and its photo) to this person.
     """
     title = forms.ModelChoiceField(queryset=Officer.objects.filter(user__isnull=True), required=False,
                                    label="Officer title")

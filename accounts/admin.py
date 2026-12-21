@@ -1,4 +1,4 @@
-"""Admin for people and officer positions."""
+"""Admin for people, superusers, officer positions, radios and the two radio logs."""
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.core.exceptions import PermissionDenied
@@ -67,8 +67,9 @@ admin.site.register(Officer)
 
 @admin.register(Radio)
 class RadioAdmin(admin.ModelAdmin):
-    """LNL's own radios. Usually edited on the Checkout page's *Edit radios*, which checks for a shared MDC. Who has a
-    radio changes only through the Checkout page, so each move is logged."""
+    """Every radio, LNL's own and members'. LNL's are usually edited on the Checkout page's *Edit radios*, which checks
+    for a shared MDC, and members add theirs on *My radios*. Who has a radio changes only through the Checkout page, so
+    each move is logged."""
     list_display = ('__str__', 'owner', 'status', 'mdc', 'checkout', 'holder', 'notes')
     list_filter = ('status', 'checkout')
     search_fields = ('name', 'mdc', 'serial', 'manufacturer', 'radio_model')

@@ -1,7 +1,8 @@
 """When crew can check in to an event, and how long they worked.
 
 Check-in is on the event, never on one of its occurrences. It opens at the earliest start among the event and its
-occurrences, and closes five hours after the latest end among them. There is no extra time before the earliest start: for crew to check in at setup, the event needs a Setup occurrence.
+occurrences, and closes five hours after the latest end among them. There is no extra time before
+the earliest start: for crew to check in at setup, the event needs a Setup occurrence.
 """
 import datetime
 from decimal import Decimal

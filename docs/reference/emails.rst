@@ -7,8 +7,9 @@ How it works
 ------------
 
 - **One generator per kind of email** in ``generators.py``. ``DefaultLNLEmailGenerator`` takes a template base name
-  and renders ``<name>.txt`` and ``<name>.html`` from ``site_tmpl/emails/``; the subclasses (event, crew chief added,
-  report reminder, bill, survey, generic) fill in the template and context.
+  and renders ``<name>.txt`` and ``<name>.html`` from ``site_tmpl/emails/``; the subclasses (event, added to an
+  event's crew, report reminder, bill, survey) fill in the template and context. Used as it is, it draws the plain
+  ``email_generic``.
 - **Attachments** are dicts with a ``name`` and a PDF ``file_handle``, or ready-made MIME parts such as a calendar
   invite.
 - **Meeting notices** have web versions at ``/email/announce/<uuid>/`` and ``/email/announcecc/<uuid>/`` (no login),

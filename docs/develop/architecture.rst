@@ -23,22 +23,26 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
      - The Treasurer's books: bills and multi-bills, the Workday import queue, funds, SGA funding requests and
        budgets, encumbrances, balances and reports. See :doc:`../reference/finance` and ``finance/CLAUDE.md``.
    * - ``accounts``
-     - People (the ``User`` model), Preferences, officer positions, member lists, the radio (MDC) lists, LNL's own radios and their checkout, login.
+     - People (the ``User`` model), Preferences, officer positions, member lists, radio IDs, LNL's own radios and
+       their checkout, members' own radios, the Secretary's pages, the new member wizard, login. See
+       :doc:`../reference/accounts`.
    * - ``members``
      - Trainings: types, sessions and each person's record.
    * - ``access``
      - Card access: LNL's levels in WPI's system and who holds each, why and until when; temp IDs and cards; the
-       lockbox. See
-       :doc:`../reference/access`.
+       lockbox. See :doc:`../reference/access`.
    * - ``meetings``
      - Meetings, attendance, minutes, attachments, meeting notices and crew lists.
    * - ``projection``
-     - Projectionists, their licenses and PIT levels, and adding a term's film showings at once.
+     - Projectionists, their licenses and PIT levels, film showings (one at a time or a term's at once), and the public
+       films page.
    * - ``data``
      - What the whole site shares: navigation (``navigation.py``), search (``search.py``), Home's quick links and
-       sections, template tags, the permission shim, redirects.
+       sections, template tags, the permission shim, redirects, the scheduled jobs (``jobs.py``), and where uploads
+       and static files are kept (``storage.py``). See :doc:`../reference/data`.
    * - ``emails``
-     - Building and sending emails (``generators.py``), and web versions of meeting notices.
+     - Building and sending emails (``generators.py``), the letters officers edit on the site (``letters.py``), the
+       preview of every email, and web versions of meeting notices.
    * - ``pdfs``
      - Workorder, quote and bill PDFs.
    * - ``slack``
@@ -50,7 +54,8 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
    * - ``inventory``
      - Only a Snipe-IT client, kept so equipment checkout can be rebuilt on it.
    * - ``helpers``
-     - View mixins, form widgets, reversion comments, test helpers.
+     - View mixins, form widgets, reversion comments, the read-only admin, safe ``?next=`` links, and which special
+       groups someone is in (``challenges.py``).
    * - ``spotify`` and ``pages``
      - Empty; kept until production applies the migrations that drop their tables. The public pages ``pages`` held
        moved to the static website; its new member wizard is in ``accounts``.
@@ -71,9 +76,12 @@ From address to page
 
 Most views are functions. Each checks permission itself (see below), builds a context, and renders a template from
 ``site_tmpl/``. Every members' page extends ``base_admin.html``, which builds on ``base.html`` to draw the app shell:
-the top bar, the area's tab row, and the page header. The shell comes from one map, ``data/navigation.py``, read by the ``data.navigation.shell``
-context processor. A page never builds its own menu; give a new page a ``Link`` in that map, with the same
-permission the page checks. :doc:`front-end` has the details.
+the top bar, the area's tab row, and the page header. The shell comes from one map, ``data/navigation.py``, read by the
+``data.navigation.shell`` context processor. A page never builds its own menu; give a new page a ``Link`` in that map,
+with the same permission the page checks. :doc:`front-end` has the details.
+
+``data/middleware.py`` works on every request: it compresses pages, sends an old address on to its new one
+(``ResizedRedirect``, edited in the admin) and draws the page for a wrong request method.
 
 Who can do what
 ===============
@@ -100,7 +108,7 @@ So ``has_perm(perm, obj)`` is true for anyone with the global permission or tied
 Two more pieces build on this:
 
 - **Forms that change by person.** ``data.forms.FieldAccessForm`` makes each field editable, read-only or hidden
-  depending on the person's permissions on the object. The event form, client form and profile form use it.
+  depending on the person's permissions on the object. The event, client, meeting and profile forms use it.
 - **View mixins** in ``helpers/mixins.py``: ``HasPermMixin`` (global permission) and ``HasPermOrTestMixin`` (the
   view's own test, usually an object permission, or else the global permission).
 
@@ -122,16 +130,16 @@ History
 
 django-reversion keeps a history of the models registered with ``@reversion.register``. Its middleware wraps every
 POST in one revision, and ``helpers.revision.set_revision_comment`` adds a comment such as "Approved - Fields changed:
-Description", naming each field by its label on the form. A model saved through a view must be registered, or saving fails with ``RegistrationError``. Event and
-client pages show this history.
+Description", naming each field by its label on the form. A model saved through a view must be registered, or saving
+fails with ``RegistrationError``. Event and client pages show this history.
 
 How the apps depend on each other
 =================================
 
 - **Events is the hub.** Finance, meetings, accounts, pdfs, emails, slack and the API all read the events models.
-  Events reads finance in a few places (Home's billing counts, the event page's money summary and next step, the
-  Workday form), each with an import inside the function, because finance already imports events. The one
-  top-level import is ``events/admin.py``, which shows bills on an event in the admin.
+  Events reads finance too (Home's billing counts, the event page's money and next step, reviewing and closing an
+  event, groups, clients), with the import inside the function, because finance already imports events. Three files
+  import it at the top: ``events/admin.py``, ``events/views/mkedrm.py`` and the ``price_drift`` command.
 - **Finance owns billing.** Bills and multi-bills are ``finance.models.Billing`` and ``MultiBilling``, pointing at
   ``events.BaseEvent``. Once an event is reviewed, its billing is finance's. Before changing the events models, read
   ``docs/plans/events-overhaul-dependencies.md``.

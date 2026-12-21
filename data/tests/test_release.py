@@ -1,3 +1,4 @@
+"""The build number in the footer (``lnldb/release.py``)."""
 import os
 import tempfile
 

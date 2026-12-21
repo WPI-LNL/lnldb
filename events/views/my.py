@@ -1,7 +1,7 @@
 """The "My" pages (``/my/...``): a person's own events, clients, crew chief reports, hours, office hours and the
 client's post-event survey.
 
-Crew chief pages here check that the person leads the event (``crew.chief_event``) rather than a permission, so a
+Crew chief pages here check that the person is a crew chief of the event (``crew.chief_event``) rather than a permission, so a
 chief can do these things for their own events only.
 """
 import datetime
@@ -36,8 +36,7 @@ logger = logging.getLogger(__name__)
 
 
 def _led_by(user, eventid):
-    """The event, for one of its crew chiefs while they can still change its hours (``crew.chief_event``). Refuses (403)
-    everyone else."""
+    """The event, for one of its crew chiefs (``crew.chief_event``). Refuses (403) everyone else."""
     event = chief_event(user, eventid)
     if event is None:
         raise PermissionDenied("You aren't a crew chief of this event, or it's closed.")
@@ -113,7 +112,7 @@ def myevents(request):
 
 @login_required
 def eventfiles(request, eventid):
-    """Old address for an event's files; sends people to the Files part of the event page."""
+    """Old address for an event's files; sends people to the Resources tab of the event page."""
     return redirect(reverse('events:detail', args=[eventid]) + '#files')
 
 
@@ -122,7 +121,7 @@ def hours_list(request, eventid):
     """The hours recorded on an event the person chiefs."""
     event = _led_by(request.user, eventid)
     # The one-person form only works for pre-2019 events; newer ones add hours on
-    # the crew form, which takes one person as well as many (#582).
+    # the bulk hours form, which takes one person as well as many.
     return render(request, 'myhours.html', {'event': event, 'single_add': isinstance(event, Event),
                                             'hours': event.hours.all()})
 

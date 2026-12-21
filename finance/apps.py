@@ -29,7 +29,7 @@ class FinanceConfig(AppConfig):
         local to this method, so a weak reference would be all that held it
         once this method returned, and it would be collected. In development
         Django's own check of the receiver's arguments happens to keep it
-        alive, which is why that only ever showed with ``DEBUG`` off.
+        alive, so leaving this out would only show with ``DEBUG`` off.
 
         A signal only reaches the worker that saved the row. The others catch
         up when their copy expires; see ``_cached``.

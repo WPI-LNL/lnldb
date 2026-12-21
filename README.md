@@ -15,12 +15,13 @@ Each area of the site is its own Django app:
 | `finance` | The Treasurer's books: bills, the Workday import, funds, SGA funding requests and budgets, encumbrances, balances and reports |
 | `accounts` | People, Preferences, officer positions, member lists, radios and login |
 | `members` | Trainings only (see the note below the table) |
+| `access` | Card access: who holds which level and until when, temp IDs and cards, and the lockbox's key rings |
 | `meetings` | Meetings, attendance, minutes, meeting notices and crew lists |
 | `projection` | Projectionists, their licenses, and film showings |
 | `emails`, `pdfs`, `slack` | Sending emails, drawing PDFs (workorders, quotes, bills) and posting to Slack |
 | `api` | Public, read-only data for the club's website |
 | `devices` | Shared laptop passwords and who looked them up |
-| `data`, `helpers` | What the whole site shares: menus, search, template tags, test helpers |
+| `data`, `helpers` | What the whole site shares: menus, search, template tags, scheduled jobs, file storage, test helpers |
 
 Despite its name, `members` holds only trainings: training types, sessions and each person's record. Everything else about members (the `User` model, profiles, member lists, groups) is in `accounts`. The name stays because Django stores it in the table names, the permissions (`members.view_training`) and the committed migrations.
 
@@ -121,11 +122,11 @@ python manage.py test --parallel 16 --keepdb
 - New code comes with tests, and GitHub runs the whole suite on every push.
 - Add an app name (`python manage.py test finance ...`) to run one app's tests.
 - `--keepdb` keeps the test database in `default.sqlite3` so later runs skip about a minute of migrations. Delete that file after switching to a branch with fewer or different migrations.
-- On Windows, a few tests in `emails`, `slack`, `pdfs` and `accounts` always fail (date formats, path separators, WeasyPrint). Compare against a clean checkout before blaming your change.
+- On Windows, three tests always fail: two in `pdfs` (WeasyPrint) and one in `accounts` (path separators). Compare against a clean checkout before blaming your change.
 
 ### PDFs and WeasyPrint
 
-Invoices are drawn by WeasyPrint, which needs the Cairo and Pango libraries. Most Linux desktops have them, macOS gets them with `brew install pango`, and on Ubuntu run `sudo apt-get install libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0`. Most Windows machines don't have them, and the site loads WeasyPrint when it starts. The tests don't need it, because they mock the PDF writer; CI is the one place real PDFs get drawn.
+Invoices are drawn by WeasyPrint, which needs the Cairo and Pango libraries. Most Linux desktops have them, macOS gets them with `brew install pango`, and on Ubuntu run `sudo apt-get install libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0`. Most Windows machines don't have them, and the site loads WeasyPrint when it starts. Nearly all the tests mock the PDF writer, so without it only the two in `pdfs` above fail. CI is the one place real PDFs get drawn.
 
 ### Checking pages and migrations
 

@@ -192,7 +192,7 @@ class DirectionRuleTests(TestCase):
         self.assertNotIn('allow_cross_year_fr', revenue.fields)
 
     def test_an_encumbrance_is_always_an_expense(self):
-        """ It reserves money for a purchase; there is no revenue reading. """
+        """ It sets money aside for a purchase; there is no revenue reading. """
         form = EncumbranceLineForm()
         self.assertNotIn('non_event_revenue_type', form.fields)
         self.assertIn('fund_source', form.fields)

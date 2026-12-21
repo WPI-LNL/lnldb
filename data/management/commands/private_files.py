@@ -5,7 +5,8 @@ private folder has been checked. ``docs/develop/deploy.rst`` ("Private files") h
   files uploaded since.
 - ``check`` opens every row's file from the folder the site uses now, and lists any that are missing.
 - ``delete-public`` deletes the copies left in the public folder, each only if the private copy is identical.
-- ``orphans`` lists files in either folder that no row points at. It deletes nothing.
+- ``orphans`` lists attachments and finance's files (``FOLDERS``) in either folder that no row points at. It deletes
+  nothing.
 """
 import filecmp
 import os
@@ -16,7 +17,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from data.storage import private_fields, private_storage
 
-#: The folders private files are stored under. Nothing public is ever saved in them.
+#: Where ``orphans`` looks. Private files are also kept in ``eventdocuments`` and ``access-requests``, which it leaves out.
 FOLDERS = ('eventuploads', 'meeting_uploads', 'finance')
 
 

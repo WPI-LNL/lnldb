@@ -26,13 +26,14 @@ Folder                         What it is for
                                Bootstrap's own tooltip.
 =============================  =====================================================================================
 
-``site_tmpl/partials/_vendor_assets.html`` loads them, in that order, and every base template includes it:
+``site_tmpl/partials/_vendor_assets.html`` loads all of them but FullCalendar, and every base template includes it:
 ``base.html`` (the members' app) and ``base_centered.html`` (the full-screen pages: the new member welcome and
 wizard, maintenance, the error pages through ``base_error.html``, and the signed-out pages through
-``base_account.html``). Both take their icons from ``partials/_icons.html``. ``base_account.html`` is a card with LNL's
-mark, a title, a line under it and the form, for logging in, logging out, the password reset steps and Microsoft SSO's
-signed-out and refused pages; give a new signed-out page its blocks rather than a layout of its own. A page never loads its own copy of a library; ``data/tests/test_front_end.py`` fails if one
-does, or if Bootstrap 3 or 4 markup comes back.
+``base_account.html``). Both take the site's own icon (the browser tab's) from ``partials/_icons.html``.
+``base_account.html`` is a card with LNL's mark, a title, a line under it and the form, for logging in, logging out, the
+password reset steps and Microsoft SSO's signed-out and refused pages; give a new signed-out page its blocks rather than
+a layout of its own. A page never loads its own copy of a library; ``data/tests/test_front_end.py`` fails if one does,
+or if Bootstrap 3 or 4 markup comes back.
 
 Nothing comes from the public website. Its files live under ``/assets/``, which production serves beside LNLDB from the
 static site's own repository; a dev server doesn't, and LNLDB must not need it. Every icon, logo and style is in
@@ -69,7 +70,8 @@ server does:
   block, never in ``base.html``.
 - **Icons are a small font.** ``tools/icon_font.py`` writes ``css/icons.css`` and ``fonts/icons.woff2`` with the icons
   our code names, 13 KB in place of 130. Any other icon still shows, from the whole font, which only a page with such
-  an icon downloads. Run the script after using an icon for the first time; the tests say when.
+  an icon downloads. After using an icon for the first time, run
+  ``uv run --no-project --with fonttools --with brotli python tools/icon_font.py``; the tests say when.
 - **Files are kept.** ``collectstatic`` names each file after its contents (``data.storage.HashedStaticStorage``), so a
   browser never has to ask again for one it has. Always name a file with ``{% static %}`` (or finance's
   ``{% asset %}``), never by its address.
@@ -92,11 +94,13 @@ Our own styles and scripts
 ==========================
 
 ``static/css/lnl-theme.css``
-    Adjusts Bootstrap through its CSS variables rather than a Sass build. Its top holds the site's look: the color tokens (``--lnl-*``, once per mode, with Bootstrap's own variables pointed at them), the type
-    scale (``--lnl-fs-label`` 11px, ``-caption`` 12, ``-body`` 13, ``-panel`` 14, ``-section`` 16, ``-title`` 20, ``-record`` 26 for an event's name),
-    buttons sized by where they sit (30px, or 24px in a table row, a list row, a card heading or an alert, so
-    ``btn-sm`` and ``btn-lg`` change nothing; larger on a touch screen, see "On a touch screen"), flat alerts, dense tables with column names in small capitals, and quiet
-    panels. Then LNL's navbar colors, the app shell, and small classes Bootstrap 5 no longer has:
+    Adjusts Bootstrap through its CSS variables rather than a Sass build. Its top holds the site's look: the color
+    tokens (``--lnl-*``, once per mode, with Bootstrap's own variables pointed at them), the type scale
+    (``--lnl-fs-label`` 11px, ``-caption`` 12, ``-body`` 13, ``-panel`` 14, ``-section`` 16, ``-title`` 20, ``-record``
+    26 for an event's name), buttons sized by where they sit (30px, or 24px in a table row, a list row, a card heading
+    or an alert, so ``btn-sm`` and ``btn-lg`` change nothing; larger on a touch screen, see "On a touch screen"), flat
+    alerts, dense tables with column names in small capitals, and quiet panels. Then LNL's navbar colors, the app
+    shell, and small classes Bootstrap 5 no longer has:
     ``lnl-form-inline``, ``lnl-check``, ``lnl-tick-tiles`` (a crispy field's ``wrapper_class``: its tick boxes as tiles
     to tap on a phone), ``lnl-has-error``, ``lnl-accordion`` and ``lnl-icon-2x`` to ``lnl-icon-7x``.
     It also gives third-party widgets (jQuery UI, the Markdown editor, the calendar) their dark-mode colors.
@@ -105,9 +109,19 @@ Our own styles and scripts
     Page styles for the app, for finance and for ``base_centered.html``. ``finance.css`` holds only what no other page
     has (the queue's rows, the burndown bars, the bulk bar); its panels, tiles, tables and tags are the shared ones.
 
+``static/css/survey.css``
+    The client's post-event survey, loaded only there (``CCSS`` is ``'survey'``).
+
+``static/css/icons.css``, ``static/css/print-layout.css``
+    Generated, never edited by hand: the small icon font (``tools/icon_font.py``, "Light on slow wifi") and the printed
+    layout (``tools/print_layout.py``, "Printing").
+
 ``static/js/lnl.js``
-    The color-mode switch, keeping the open tab in the URL, tooltips and popovers, and ``lnlThemeCharts()``, which
-    gives Chart.js the mode's colors.
+    What every page's script does, a part per heading: the color-mode switch and ``lnlThemeCharts()``, which gives
+    Chart.js the mode's colors; printing; keeping the open tab in the URL; the find box; the search drop-down; the
+    Columns menu; the Markdown editor; Cancel beside Save; phone numbers; pickers; dates and times; the confirmation
+    dialog; a form sent once; a form's list of parts; tooltips and popovers. The sections below say what a page has to
+    write to use each.
 
 
 Color modes
@@ -184,8 +198,9 @@ it with the tokens in both modes. flatpickr hides the real box, which still hold
 its own after it, written the site's way (*Thu, Aug 13, 2026*, *1:00 PM*) with a calendar or clock icon. A label for the
 real box is moved to the shown one. Typing works: ``8/13/2026``, ``Aug 13``, ``2026-08-13``, ``7:30 pm``, ``0915``;
 something that isn't a date keeps the one there was. A calendar's header is a plain title between two Bootstrap Icons
-chevrons (the year can be typed over), its week starts on Monday as the Calendar tab's does, and it has *Clear* and *Today* at its foot. Phones (a coarse
-pointer) and pages without JavaScript keep the browser's own boxes. Rows a table adds after the page loads get it from
+chevrons (the year can be typed over), its week starts on Monday as the Calendar tab's does, and it has *Clear* and
+*Today* at its foot. Phones (a coarse pointer) and pages without JavaScript keep the browser's own boxes. Rows a table
+adds after the page loads get it from
 ``formset:row-added``. A script that sets a date or time box's value must send ``change`` after it, or the shown box
 keeps the old one; hiding, requiring or switching off the real box reaches the shown one by itself. A pair of dates
 (first and last) puts ``data-not-before="<the first box's id>"`` on the last box: it can't be set before the first, and
@@ -223,8 +238,8 @@ The app shell
 =============
 
 Every members' page has the same frame: a bar of **areas** (Home, Events, People, Meetings, Equipment, Projection,
-Finance), the open area's **tabs**, and, for a family of lists, a row of **views** (Upcoming, Incoming, Closed...). All of it comes from
-one map, ``data/navigation.py``, read by the ``data.navigation.shell`` context processor and drawn by
+Finance), the open area's **tabs**, and, for a family of lists, a row of **views** (Upcoming, Needs a chief, Closed...).
+All of it comes from one map, ``data/navigation.py``, read by the ``data.navigation.shell`` context processor and drawn by
 ``site_tmpl/admin.nav.html``. To add a page to the menus, add it to the map; nothing in a template decides who sees what.
 
 * A link's ``perm`` must be the permission its page checks, so nobody is shown a link that refuses them.
@@ -363,9 +378,9 @@ something a class can say; the exceptions are a table column's width and what a 
 - **Asking first:** ``data-confirm="Delete this note?"`` on a button, a link or a form opens the one confirmation dialog
   (``lnl.js``), never the browser's ``confirm()``, which ``data/tests/test_front_end.py`` refuses. Its button names the
   action, from ``data-confirm-button`` or the words on what was pressed (*Remove* for a row's ×), and is red with
-  ``data-confirm-danger`` (a removal); Cancel has the focus. ``data-confirm-post`` on a link to a plain delete page sends the POST once confirmed;
-  without JavaScript the link opens that page, which stays. A delete page that says more than the question (a bill's
-  ISD warning, a training session's count of people) stays the only step.
+  ``data-confirm-danger`` (a removal); Cancel has the focus. ``data-confirm-post`` on a link to a plain delete page
+  sends the POST once confirmed; without JavaScript the link opens that page, which stays. A delete page that says more
+  than the question (a bill's ISD warning, a training session's count of people) stays the only step.
 - **Count pills:** ``lnl-count`` beside a heading or a tab's name.
 - **A record's tabs:** ``nav nav-tabs lnl-scroll-tabs``, then the ``tab-content`` straight after it, which gives every tab
   the same space at its top and between its sections. Start each tab with an ``lnl-section-head``, its Edit button at
@@ -386,8 +401,9 @@ something a class can say; the exceptions are a table column's width and what a 
   (the kinds that calendar offers and the ones on at first), and its feed reads ``cal.shown(request, which)``: a new
   calendar adds an entry there. The script asks the feed for whole months with every chip's kind in ``?show=`` and keeps
   them, so the Show filter, the side and the views never wait on the server; a feed must send every kind asked for and
-  the marks the script narrows by (``kind``, and ``projection``, ``stage`` and ``needsChief`` on events and parts). A calendar that isn't drawn from a feed (the Schedule tab) builds on
-  ``lnlCalendar.options``, so every calendar has the same week, button words and clock. ``data/tests/test_front_end.py``
+  the marks the script narrows by (``kind``, and ``projection``, ``stage`` and ``needsChief`` on events and parts). A
+  calendar that isn't drawn from a feed (the Schedule tab) builds on ``lnlCalendar.options``, so every calendar has the
+  same week, button words and clock. ``data/tests/test_front_end.py``
   fails on a calendar built any other way, and on a page with a calendar and no Show filter. Each entry is drawn as
   its kind: a ``cal-kind-*`` class from the feed, the status colors as ``--cal-color`` (``lnl-theme.css``), and the
   kind's icon in ``ICONS`` in ``lnl-calendar.js``, which also puts it in the Show chip's sample. A new kind is an entry
@@ -398,12 +414,20 @@ something a class can say; the exceptions are a table column's width and what a 
 - ``PageHeaderTests``: a page that overrides ``content``, writes its own header, or has a second ``h1``.
 - ``ColorTests``: a color written in a template, a script or a page's stylesheet, or in ``lnl-theme.css`` anywhere but
   as a token.
-- ``DesignRuleTests``: a size class (``btn-sm``, ``form-control-sm``), a green or amber button outside the public pages, a
-  Bootstrap badge instead of a tag, Projection's purple written anywhere but ``lnl-theme.css``, a Projection row filled
-  with color, a ``<style>`` block in a page template, a font size in points or pixels, and a literal ``None``, ``True``,
-  ``False`` or ``N/A`` in a table cell.
+- ``DesignRuleTests``: a size class (``btn-sm``, ``form-control-sm``), a green or amber button anywhere but the new
+  member's welcome screen, a Bootstrap badge instead of a tag, Projection's purple written anywhere but
+  ``lnl-theme.css``, a Projection row filled with color, ``table-striped``, a stacked table's cell with no ``data-label``
+  or ``data-col``, a ``<style>`` block in a page template, a font size in points or
+  pixels, and a literal ``None``, ``True``, ``False`` or ``N/A`` in a table cell.
+- ``FormRuleTests``: labels at the left of a form's boxes, a form in tabs, the browser's ``confirm()``, a button that
+  only says *Submit*, a table of lines that opens with blank rows, and a person's name built by hand.
+- ``CalendarRuleTests``: a calendar not drawn by ``lnl-calendar.js``, or a page with one and no Show filter.
 - ``RemovingARowTests``: a ``DELETE`` box drawn outside the shared X.
-- ``FrontEndTests``: Bootstrap 3 or 4 markup, and a library loaded from a CDN.
+- ``LinkRuleTests``: a link to a new tab without ``rel="noopener"``.
+- ``SpellingTests``: British spelling in a template, or in the words Python and the scripts show.
+- ``FrontEndTests``: Bootstrap 3 or 4 markup, a library loaded from a CDN, a link to ``/assets/``, a static file that
+  doesn't exist, a script without ``defer``, an icon missing from the small font, a print layout out of step with
+  Bootstrap, and a stylesheet comment that isn't closed.
 
 A scan can't see everything. It won't notice a new list of events with no Projection bar, or a shadow on a panel.
 
@@ -417,9 +441,10 @@ The event list
 ``requested``, ``accepted``, ``confirmed``, ``open``, ``pending-review``, ``closed``, ``gear-out``, ``called-off``,
 ``all``, ``never-settled``; each is defined in ``events/lists.py``), ``?from=`` and
 ``?to=`` narrow the dates, ``?view=calendar`` opens the Calendar page with that list, ``?projection=`` picks a side
-(``show`` for All, ``hide`` for Event Production, ``only`` for Projection), and ``?sort=`` sorts. The old addresses (``/db/events/incoming/2026-01-01/`` and the rest) redirect to the matching view. Build a
-link with ``events.lists.events_url(status, **filters)``. With no dates chosen a list shows every event it
-holds, back to 2001.
+(``show`` for All, ``hide`` for Event Production, ``only`` for Projection), and ``?sort=`` sorts. The old addresses
+(``/db/events/incoming/2026-01-01/`` and the rest) redirect to the matching view. Build a link with
+``events.lists.events_url(status, **filters)``. With no dates chosen, *Expected*, *Requested*, *Accepted* and
+*Confirmed* go back a year, *Needs a chief* starts today, and every other list shows all it holds.
 
 The table sorts by clicking a column name (again to reverse). Its Columns menu (``data-lnl-columns`` in
 ``static/js/lnl.js``) hides columns per list, remembered in the browser; a view lists the columns that start hidden in
@@ -445,10 +470,11 @@ so nothing scrolls sideways. Every cell then says what it is:
 - ``data-col="spacer"`` is a cell that only fills a column on a desktop, and is left out when stacked.
 - ``lnl-clamp-phone`` on a cell shows three lines of a long value (a multi-bill's events) when stacked.
 
-Stacked, amounts and buttons start at the left like every other value. The event lists, the Films page, My events, My
-workorders, My organizations, Multi-bills, Billing and finance's Reports use it. A grid, like the projectionists by PIT,
-reads better scrolled. Give it ``lnl-pin-first``, so its names stay on screen while it scrolls. A table that scrolls keeps its first column (or the one after a column of tick boxes) at least 9rem wide on a
-phone, and the boxes of a formset laid out as a table 7.5rem, so nothing is squeezed to a word per line.
+Stacked, amounts and buttons start at the left like every other value. Most lists use it: events, films, card access,
+trainings, radios, and finance's billing, balances and reports. A grid, like the projectionists by PIT, reads better
+scrolled. Give it ``lnl-pin-first``, so its names stay on screen while it scrolls. A table that scrolls keeps its first
+column (or the one after a column of tick boxes) at least 9rem wide on a phone, and the boxes of a formset laid out as a
+table 7.5rem, so nothing is squeezed to a word per line.
 
 On a touch screen
 -----------------
@@ -480,8 +506,8 @@ screen is untouched.
   finance's billing stages scroll on one line the same way.
 - A page header's actions start at the left, under the title. A card header wraps, so a long title keeps its line.
 - The event lists fold their filters behind a Filters button below 768px, which says how many are set ("Filters · 2",
-  ``filters_on`` from ``events.views.list``). The form is a Bootstrap collapse with ``d-md-flex`` and
-  ``lnl-filters-fold``, so from 768px up, and on paper, it is the usual open bar joined to the header.
+  ``filters_on`` from ``events.views.list``). The form sits in a Bootstrap collapse with
+  ``lnl-filters-fold`` and ``d-md-block``, so from 768px up it is the usual open bar joined to the header.
 - The open menu lines up on the brand's left edge, with search, color mode and the account menu below a rule.
 - Finance's queue puts a line's amount and tags first and its payee and memo on a line of their own, and every box takes
   the full width.
@@ -501,7 +527,7 @@ A long form is one page in sections instead (``lnl-form-section``, an ``h2.lnl-s
 form (``meeting_form.html``) and the event form (``event_form.html``). The event form adds two pieces a long form can
 use:
 
-- ``lnl-form-with-nav`` around an ``nav.lnl-form-nav`` and the form: from 992px up, the list of sections stays at the left,
+- ``lnl-form-with-nav`` around a ``nav.lnl-form-nav`` and the form: from 992px up, the list of sections stays at the left,
   each link a ``data-section`` naming its section's id, with an ``lnl-tag-danger`` saying how many boxes need fixing.
   ``partials/_form_nav.html`` draws it, and ``lnl.js`` ("Forms in parts") marks the one on screen with ``aria-current``.
 - ``details.lnl-fold``, a section folded under one line (``lnl-fold-sum``) with *Change* and *Hide*
@@ -522,8 +548,8 @@ moves it beside the form's Save button (a Delete that posts elsewhere with ``for
 (``lnldb_tags.form_back``). The shared form pages above include it already. ``form_crispy.html`` also puts the same
 place above the title as its way back (``form_back_link``), named by the view's ``back_label``, else the record, else
 the tab, else a list in the tab's row of views (Keys). A view whose way back is none of these, such as one record of a
-list, gives a ``back_label``. A delete page (``form_delete_cbv.html``) asks its question as the title ("Delete this meeting?") and has a
-red Delete with Cancel beside it.
+list, gives a ``back_label``. A delete page (``form_delete_cbv.html``) asks its question as the title ("Delete this
+meeting?") and has a red Delete with Cancel beside it.
 
 Pages of a long list
 --------------------
@@ -557,8 +583,11 @@ Upgrading a library
 
 1. Download the release and put it in a new folder under ``static/vendor/``, named with the new version, with its
    license file.
-2. Change the paths in ``site_tmpl/partials/_vendor_assets.html`` (and, for Bootstrap, in ``500.html``), and the version named in ``data/tests/test_front_end.py``.
-3. Read the library's migration notes. For Bootstrap, check ``lnl-theme.css`` against any renamed CSS variables.
+2. Change the paths in ``site_tmpl/partials/_vendor_assets.html`` (and, for Bootstrap, in ``500.html``; for
+   FullCalendar, in ``partials/_calendar.html`` and ``uglydetail.html``), and any version named in
+   ``data/tests/test_front_end.py``.
+3. Read the library's migration notes. For Bootstrap, check ``lnl-theme.css`` against any renamed CSS variables and run
+   ``python tools/print_layout.py``. For Bootstrap Icons, run ``tools/icon_font.py`` as in "Light on slow wifi".
 4. Run the full test suite, then open the pages that use the library in both color modes.
 5. Delete the old folder.
 

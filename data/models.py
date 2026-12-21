@@ -192,7 +192,7 @@ HOME_SECTIONS = (
 HOME_SECTION_NAMES = {key: name for key, name, place, order in HOME_SECTIONS}
 HOME_SECTION_PLACES = {'banner': 'Top of the page', 'main': 'Main column', 'side': 'Side column',
                        'foot': 'Foot of the page'}
-#: Where a section tied to officer positions goes instead: its role's own block, at the top of Home.
+#: Where a section tied to officer positions or role groups goes instead: its role's own block, at the top of Home.
 HOME_ROLE_PLACE = 'Role block (top)'
 
 

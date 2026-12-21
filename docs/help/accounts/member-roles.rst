@@ -18,6 +18,6 @@ at the left. Under `Groups`, tick each group they belong to and untick any they 
 the foot of the screen.
 
 .. note::
-    Making someone an associate member sends them the welcome email.
+    Making someone with no roles yet an associate member sends them the welcome email.
 
 `Last Modified: December 16, 2026`

@@ -1,5 +1,6 @@
-"""People: profiles, the member lists, adding and editing people, radio (MDC) lists and LNL's own radios, the
-Secretary's dashboard, Preferences, officer photos, and login."""
+"""People: profiles, the member lists, adding and editing people, radio (MDC) lists, radios (LNL's own and members') and
+the repeater guidelines, the Secretary's *Membership* page, Preferences, officer photos, passwords and login. The
+Secretary's *Terms and meetings* is ``secretary.py``, and the new member wizard ``onboarding.py``."""
 from datetime import timedelta
 import csv
 import logging
@@ -249,7 +250,7 @@ class InactiveList(BaseUserList):
 
 
 class AllMembersList(BaseUserList):
-    """Lists all LNL members"""
+    """Lists everyone in any group"""
     queryset = get_user_model().objects.filter(groups__isnull=False).distinct()
     name = "All members"
 
@@ -285,7 +286,8 @@ def smart_login(request):
 @login_required
 @permission_required('accounts.view_member', raise_exception=True)
 def mdc(request):
-    """The radio IDs (MDCs) of members and of LNL's own radios, and any MDC two of them share."""
+    """The radio IDs (MDCs) of members and of LNL's own radios, and any MDC two of them share. Whoever may edit MDCs
+    also sees who agreed to the repeater guidelines and has none, and who hasn't answered."""
     return render(request, 'users_mdc.html', {
         'users': _with_mdc().order_by('last_name', 'first_name', 'mdc'),
         'radios': Radio.objects.lnl(),
@@ -629,6 +631,10 @@ def membership_changes():
     activation" in the admin (lighting, sound and projection). An event counts for a category when they have hours on
     it there. Associates who meet the events and meetings but not a category are listed with what is missing, and those
     with everything but PIT 1 as waiting on PIT 1.
+
+    An Active member who isn't on Away is suggested for deactivation when, in the last 8 weeks, they have fewer than 4
+    entries of hours and came to fewer than 4 General meetings. Someone in no group with any hours or meeting in those
+    weeks is suggested for associate.
 
     Hours and attendance are counted apart: in one query each meeting would be joined to every hour.
     """

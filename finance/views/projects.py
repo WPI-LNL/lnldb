@@ -1,5 +1,5 @@
 """
-Page 5: the project tag explorer, plus the SGA Funding screens.
+The *Projects* tab, and the *SGA Funding* tab with its requests and budgets.
 
 Project tags are an MPTT forest, so the sidebar here shows the whole tree with
 rollup totals while the main pane shows one branch. Funding requests and
@@ -79,7 +79,7 @@ def _tree_context(state, selected=None, rollup=None):
 @permission_required('finance.view_subledger', raise_exception=True)
 def project_explorer(request, pk=None):
     """
-    Page 5: two-pane project explorer. Folder tree on the left, the filtered
+    The *Projects* tab, in two panes. Folder tree on the left, the filtered
     ledger for the selected node on the right.
     """
     state = get_filter_state(request)

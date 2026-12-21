@@ -7,14 +7,15 @@ The whole app rests on one split:
   a Workday journal export. It is written by the importer and by nothing
   else: ``save()``, ``delete()`` and even the queryset's ``update()``
   refuse. If it is wrong, it is wrong in Workday, and the fix is to correct
-  it there and re-import.
+  it there and re-import. A line imported by mistake is taken out from its
+  own page, with a reason (:mod:`finance.corrections`).
 
 * :class:`ParsedTransaction` is **LNL's own account of that money**: what it
   was for, which budget it came out of, which project and event it belongs
   to. One bank line can carry several, because a single card charge
   routinely pays for several unrelated things.
 
-Reconciling is the act of writing the second against the first until the
+Settling is the act of writing the second against the first until the
 slices add up to the line exactly. Nothing in this module lets that
 balance be approximate; see :func:`money` for why every figure that leaves
 here is quantized to cents first.
@@ -22,8 +23,7 @@ here is quantized to cents first.
 Almost everything else is deliberately data rather than code. Spend
 categories, fund sources, revenue sources, partition codes, CSV column
 aliases and the suggestion rules all live in editable tables, because each
-of them turned out to change on a schedule that has nothing to do with
-deploys. What stays hard-coded is listed and justified above
+of them changes on a schedule that has nothing to do with deploys. What stays hard-coded is listed and justified above
 :class:`TransactionStatus`.
 """
 import datetime
@@ -131,11 +131,10 @@ def summed_money(column):
 # ---------------------------------------------------------------------------
 
 # The account codes that say which side of the partition a line starts on are
-# rows in the PartitionCode table, editable from the admin: the codes and the
-# worktag they live in have both already changed once, which is exactly why
-# they are no longer constants. Migration 0002 seeds 226-AG and 315-AG from its
-# own list. DEFAULT_PARTITION_WORKTAG is where to look for the code while the table is
-# empty.
+# rows in the PartitionCode table, editable from the admin, because Workday can
+# change both the codes and the worktag they live in. Migration 0002 seeds 226-AG
+# and 315-AG from its own list. DEFAULT_PARTITION_WORKTAG is where to look for the
+# code while the table is empty.
 #
 # A code is a starting position, not a lock: see PartitionCode. A 315-AG line
 # filed as Event Production needs a written reason; any other crossing only
@@ -262,11 +261,8 @@ MONTH_CHOICES = tuple(
 class FinanceSettings(models.Model):
     """
     The handful of finance settings that are institutional policy rather than
-    program logic. One row, edited from the admin.
-
-    These were module constants read from ``settings.py``, which meant a
-    fiscal-year change or a Workday renumber needed a developer and a deploy.
-    Neither is a code change in any meaningful sense.
+    program logic. One row, edited from the admin, so a new fiscal year or a
+    Workday renumber needs no deploy.
     """
     fiscal_year_start_month = models.PositiveSmallIntegerField(
         choices=MONTH_CHOICES, default=7, verbose_name="Fiscal year starts in",
@@ -367,7 +363,7 @@ def _cached(key, build, default):
 def finance_settings():
     """ The live :class:`FinanceSettings` row, or the defaults if there is none. """
     # The fallback is built only when it is needed. Built as the argument to
-    # _cached, it was a model instance made and thrown away on every call,
+    # _cached, it would be a model instance made and thrown away on every call,
     # and fiscal_year_for() calls this for every row of every page.
     config = _cached('config', FinanceSettings.load, None)
     return config if config is not None else FinanceSettings(pk=1)
@@ -1002,7 +998,8 @@ class RevenueSource(Vocabulary):
     each kind of money into its own pot: a budget deposit is the budget, a
     reimbursement repays the funding-request fund that spent it, and the
     mandatory transfer is Projection's own money. :attr:`credits_fund` records
-    that, so picking the source fills the fund in and a mismatch is refused.
+    that, so picking the source fills the fund in, and another fund is stopped by
+    a check that can be saved past with a reason.
     A source that names no fund (a donation, an asset sale) is the account's
     own money like any other income.
     """
@@ -1082,19 +1079,17 @@ class PartitionCode(models.Model):
     The organization codes that say which side of the Event Production /
     Projection partition a Workday line belongs to *by default*.
 
-    These were constants until the column they live in turned out to differ
-    from what the spec implied, which is precisely why they belong in a table:
-    a ledger renumber or a new sub-organization should not need a deploy.
+    They are a table because a ledger renumber or a new sub-organization should
+    not need a deploy.
 
-    They were also a hard lock, and that was wrong. Which account paid for
+    A code is where a line starts, not a lock. Which account paid for
     something and which activity it was for are different questions. LNL buys
     Projection equipment out of the main 226-AG account whenever SGA funds it
     through a funding request, because the reimbursement comes back into 226-AG;
     the money is 226-AG money and the expense is a Projection expense, both at
-    once. A lock made that unrecordable, so the correct entry was impossible and
-    the wrong one was mandatory.
+    once.
 
-    What survives is the asymmetry. 315-AG is funded by SGA directly for
+    The two directions are not alike. 315-AG is funded by SGA directly for
     Projection, so money on it leaving the Projection side is the direction that
     would breach the isolation the university cares about; that crossing has to
     be explained in writing. The other direction is ordinary business and only
@@ -1209,9 +1204,8 @@ class ColumnAlias(models.Model):
 
     :data:`finance.importers.COLUMN_ALIASES` holds the spellings we have
     actually seen, and stays in code because the canonical names on the left of
-    it are referenced throughout the importer. What is *not* code is Workday
-    deciding to relabel a column, when that happens the fix is a row here
-    rather than a deploy.
+    it are referenced throughout the importer. When Workday relabels a
+    column, the fix is a row here rather than a deploy.
     """
     canonical = models.CharField(
         max_length=64, verbose_name="Importer field",
@@ -1245,9 +1239,9 @@ class SuggestionRule(models.Model):
     """
     One "if the Workday line looks like this, suggest that category" rule.
 
-    These were three hard-coded tables: GL account prefixes, supplier names
-    and memo keywords. All three were really WPI's chart of accounts and LNL's
-    vendor list, which change without any code changing, so they live here now.
+    A rule reads the GL account, the supplier's name or a word in the memo.
+    Those are WPI's chart of accounts and LNL's vendors, which change without
+    any code changing, so the rules are rows rather than code.
 
     Rules are tried in ``priority`` order and the first match wins, which is why
     a specific rule ("chain motor") must outrank a general one ("repair").
@@ -1373,11 +1367,11 @@ def nested_option_label(text, depth):
     """
     ``text`` set at ``depth`` in a nested dropdown::
 
-        NEL26 (New Equipment List 2026
-            └ D60-LUSTR — D60 Lustr Fixtures
+        New Equipment List 2026
+            └ D60 Lustr Fixtures
 
-    The one format every nested picker in the finance pages uses) projects
-    under their parent, and funding request lines under their request, so
+    The one format every nested picker in the finance pages uses (projects
+    under their parent, and funding request lines under their request), so
     the two read as the same kind of list.
 
     Non-breaking spaces because HTML collapses ordinary leading whitespace
@@ -1585,9 +1579,9 @@ class FundingRequestQuerySet(models.QuerySet):
         Pre-compute awarded, spent and reimbursed, for pages that show many requests.
 
         Every figure is a property that aggregates, and an aggregate ignores
-        ``prefetch_related`` entirely, so the listing pages were issuing
-        roughly eight queries per request while carrying a prefetch that was
-        never read. See :attr:`FundingRequest.total_awarded`.
+        ``prefetch_related`` entirely, so without this a listing page would ask
+        roughly eight questions of the database for each request. See
+        :attr:`FundingRequest.total_awarded`.
         """
         lines = FRLineItem.objects.filter(funding_request=OuterRef('pk'))
         return self.annotate(
@@ -2143,8 +2137,8 @@ class FundingRequest(models.Model):
     @property
     def budget_status(self):
         """
-        What is left of a budget's deposit means, in the balance page's words
-        for SGA's budget fund (:attr:`finance.balances.FundRow.status`).
+        What the money left of a budget's deposit means, in the balance page's
+        words for SGA's budget fund (:attr:`finance.balances.FundRow.status`).
         """
         left = self.left_in_account
         if not any((self.total_deposited, self.total_returned, self.total_charged)):
@@ -2451,7 +2445,7 @@ class FRLineItem(models.Model):
         How this line reads in a line picker, indented under its request::
 
             FY26 · F.26.6 A Term Films
-                └ Film Rights — $5000.00 left
+                └ Film Rights — $5,000.00 left
 
         The request heading carries the year, so the line itself only has to
         say what it is for and what is left: the remaining balance because
@@ -2533,8 +2527,9 @@ class WorkdayTransactionQuerySet(models.QuerySet):
 
     def hard_delete(self):
         """
-        Deliberate escape hatch for backing out a bad import. Cascades to the
-        allocation slices, so it does undo the whole thing.
+        Delete the lines, and their entries with them. The deliberate way to
+        take out a line imported by mistake;
+        :func:`finance.corrections.remove_workday_line` uses it and records why.
         """
         return super().delete()
 
@@ -2601,7 +2596,7 @@ class AccountLine:
 
         Which account the money came out of. It decides where a slice of this
         line starts, and nothing more; see :class:`PartitionCode` for why it
-        stopped being a lock.
+        is not a lock.
         """
         for entry in partition_codes():
             if org_code_matches(self.worktag(entry['worktag']), entry['code']):
@@ -2937,11 +2932,10 @@ class WorkdayTransaction(AccountLine, models.Model):
                 "Put the difference on an entry of its own, such as Adjustments."
                 % (dollars(self.allocated_amount), dollars(self.net_amount), dollars(self.unallocated_amount)))
         self.slices.update(status=TransactionStatus.SETTLED)
-        # update() skips save(), so django-reversion never saw a line settled:
-        # each entry's history stayed Pending, and whoever edited it next was
-        # shown settling it. Each entry goes into the revision already open
-        # (the request's, which wrote it when the queue has just filed it) or
-        # into one of its own outside a request.
+        # update() skips save(), so django-reversion doesn't see it, and whoever
+        # edited an entry next would be shown settling it. Each entry goes into
+        # the revision already open (the request's, which wrote it when the queue
+        # has just settled it) or into one of its own outside a request.
         with reversion.create_revision():
             if not reversion.get_comment():
                 reversion.set_comment("Settled")
@@ -3265,15 +3259,15 @@ class ParsedTransaction(models.Model):
 
     Four shapes, distinguished by :attr:`entry_type`:
 
-    * **Revenue** (``amount > 0``, routes to an Event or a non-event source,
-      and names the fund it adds to) and, when SGA is reimbursing a funding
-      request, the request.
+    * **Revenue**: ``amount > 0``, routes to an event, a multi-bill or a
+      non-event source, and names the fund it adds to. SGA's own payment also
+      names the funding request or budget it is for.
     * **Expense**: ``amount < 0``, routes to a fund/spend category/FR line,
       and may name the event it was incurred for.
     * **Refund**: ``amount > 0`` *and* ``refund_of`` set. A return credit.
       It carries expense routing, not revenue routing, so that crediting money
       back restores the budget line it originally came out of.
-    * **Encumbrance**: no bank line yet. Money reserved for a purchase,
+    * **Encumbrance**: no bank line yet. Money set aside for a purchase,
       routed like an expense, and always Pending until the real charge is
       matched to it.
     """
@@ -3567,12 +3561,11 @@ class ParsedTransaction(models.Model):
         """
         What this row *is*, in the words the ledger uses for it.
 
-        An encumbrance is money reserved for a purchase that has not happened
+        An encumbrance is money set aside for a purchase that has not happened
         yet, and it is not interchangeable with an expense: no money has left
         the account, there is no bank line behind it, and it disappears again
-        when the real charge arrives. Calling it an Expense in the Type column
-        made the two impossible to tell apart in the one view where the whole
-        point is telling rows apart.
+        when the real charge arrives. The Type column calls it Encumbrance, so the
+        two can be told apart.
 
         It is deliberately checked before the sign, because an encumbrance is
         always negative and would otherwise read as an ordinary expense.
@@ -3637,7 +3630,7 @@ class ParsedTransaction(models.Model):
 
     @property
     def is_encumbrance(self):
-        """ Money reserved for a purchase that has not reached Workday yet. """
+        """ Money set aside for a purchase that has not reached Workday yet. """
         return self.entry_type == self.ENCUMBRANCE
 
     @property
@@ -4116,7 +4109,7 @@ class ParsedTransaction(models.Model):
 #
 # * BalanceCheckpoint: what Workday said an account held on a day. The first
 #   one anchors the arithmetic; every later one checks it.
-# * FundTransfer; money moving between two funds inside one account, which
+# * FundTransfer: money moving between two funds inside one account, which
 #   Workday never sees because no cash moves: covering a budget overspend from
 #   Legacy, writing off a reimbursement SGA will not pay, the split of the
 #   opening balance on the day the books start.
@@ -4662,8 +4655,8 @@ class NoBillNeeded(models.Model):
     because the review is the check and the Treasurer doesn't want a second
     look at each, and one ticked as LNL's own event gets it with the tick
     (:func:`finance.billing.sync_lnl_own`). Those are marked ``automatic``, and
-    undoing the review, or the tick, takes them back. Undoing it deletes the record, and the event is ready to bill
-    again.
+    undoing the review, or the tick, takes them back. Undoing the decision
+    deletes the record, and the event is ready to bill again.
     """
     SGA_FUNDED, NOT_APPLICABLE, LNL_EVENT, OTHER = 'sga-funded', 'not-applicable', 'lnl', 'other'
     REASONS = (

@@ -61,7 +61,7 @@ def make_document(request, id, kind, group=False):
 
 @login_required
 def preview_document(request, id, kind, group=False):
-    """What an estimate or a quote would look like if it were sent now. Nothing is kept."""
+    """What an estimate or a quote would look like if it were made now. Nothing is kept."""
     from pdfs.views import draw_document
     about = get_object_or_404(EventGroup if group else BaseEvent, pk=id)
     if not _sends(request.user, about):
@@ -72,7 +72,7 @@ def preview_document(request, id, kind, group=False):
 
 
 def can_read(user, document):
-    """A sent document is for whoever can see the event's billing: officers, its crew chiefs and its clients. A group's is
+    """A document is for whoever can see the event's billing: officers, its crew chiefs and its clients. A group's is
     for those who can see the billing of any of its events."""
     events = [document.event] if document.event_id else document.group.events.all()
     return any(user.has_perm('events.view_event_billing', event) for event in events)
@@ -80,7 +80,7 @@ def can_read(user, document):
 
 @login_required
 def read_document(request, document_id):
-    """A document exactly as it was sent."""
+    """A document exactly as it was made."""
     document = get_object_or_404(Document, pk=document_id)
     if not can_read(request.user, document):
         raise PermissionDenied

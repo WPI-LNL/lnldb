@@ -1,7 +1,8 @@
 """Django admin for events, price lists, clients, locations and extras.
 
-Every event model is registered with django-reversion's ``VersionAdmin``, so admin edits keep a history. Day-to-day
-work happens in the site; the admin is for reference data (price lists, services, extras, locations) and repairs.
+Events, programs, groups and clients use django-reversion's ``VersionAdmin``, so admin edits to them keep a history.
+Day-to-day work happens in the site; the admin is for reference data (price lists, services, extras, locations) and
+repairs.
 """
 import datetime
 

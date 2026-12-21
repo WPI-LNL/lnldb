@@ -4,9 +4,6 @@ from django.test import TestCase
 from .generators import OrgFactory, UserFactory
 
 
-# from .. import models
-
-
 class DeprecationTest(TestCase):
     """
         Testing the redirecting of old urls that may still be in people's bookmarks

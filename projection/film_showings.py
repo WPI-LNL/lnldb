@@ -98,7 +98,7 @@ def format_for(text):
 
 
 def book_format(film_showing, events, old=None):
-    """Book ``film``'s format on each event that can still change (not closed or billed), unless it already has it, so
+    """Book the film's format on each event that can still change (not closed or billed), unless it already has it, so
     the crew and the bill show it. ``old``, a format the film or event had before, is taken off first. Other
     projection services booked by hand, such as 16mm for one night, are left alone."""
     for event in events:
@@ -217,11 +217,10 @@ def next_number(film_showing):
 
 
 def rename_nights(film_showing, before):
-    """Name each of ``film``'s showings from it, numbered soonest first (``LNL Presents: Jaws in 35mm #2``; one alone
-    has no number), and its
-    week's group with the title when the group was named for the film's old title (``before``) or the event's. Called
-    when the film is saved with *Rename its nights to match* ticked. An event closed or billed keeps its name.
-    Returns how many were renamed."""
+    """Name each of the film's showings from it, numbered soonest first (``LNL Presents: Jaws in 35mm #2``; one alone
+    has no number), and its week's group with the title when the group was named for the film's old title (``before``)
+    or the event's. Called when the film is saved with *Rename its nights to match* ticked. An event closed or billed
+    keeps its name. Returns how many were renamed."""
     n = 0
     nights = list(nights_of(film_showing).select_related('event__group'))
     for number, night in enumerate(nights, start=1):
@@ -264,7 +263,7 @@ MOST_FOUND = 100
 
 
 def candidates(user, film_showing, name='', start=None, end=None):
-    """Events ``user`` may see that could be showings of ``film``: any kind (a film on the quad is an Event), not
+    """Events ``user`` may see that could be showings of the film: any kind (a film on the quad is an Event), not
     already one of its showings, filtered by words in the name and a range of days. Events showing another film are
     included, so the page can say which. At most ``MOST_FOUND``, newest first: history is filled in backwards."""
     events = BaseEvent.objects.exclude(night__film_showing=film_showing)
@@ -281,7 +280,7 @@ def candidates(user, film_showing, name='', start=None, end=None):
 
 
 def attach(film_showing, events):
-    """Make each event a showing of ``film``, moving it from another film if it showed one. Keeps a showing's MyWPI
+    """Make each event a showing of the film, moving it from another film if it showed one. Keeps a showing's MyWPI
     link when it was already this film's. An event still named for a film not chosen yet (``Film TBD #1``, ``CS Social
     Movie: TBD``) is renamed from the film, with its group and the showing rights on its bill while they say so too; no
     other name is changed. A run of one night has no number, and its night takes #1 once another joins it.

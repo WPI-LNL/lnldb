@@ -167,9 +167,9 @@ def bulk_projection(request):
     """
     Add a term's film showings at once.
 
-    Step one (GET, no query) asks who is showing them, the requester, payer, place, service, rights and dates. Step two shows
-    one row per week (by its Saturday) with a box for each day, Monday to Sunday; saving makes an event for each ticked day,
-    confirmed if asked.
+    Step one (GET, no query) asks who is showing them, the requester, payer, place, service, rights and dates. Step two
+    shows one row per week (by its Saturday) with a box for each day, Monday to Sunday; saving makes an event for each
+    ticked day, confirmed if asked.
     """
     context = {}
 

@@ -2,7 +2,7 @@
 
 
 notification_response = {
-    "id": "SWA001",
+    "id": "LNLWN-1",
     "format": "notification",
     "type": "advisory",
     "class": 2,

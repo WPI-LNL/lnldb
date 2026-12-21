@@ -8,7 +8,7 @@ the ordinary way without saying so. A supplier's credit on the line gives back
 to the purchase it was charged to, and back to the encumbrance the bill came
 from, so a loop of wrong shipments, bills and credits nets to nothing.
 
-The data is invented, in the shape of the Color Force border lenses.
+The data is invented.
 """
 import datetime
 from decimal import Decimal

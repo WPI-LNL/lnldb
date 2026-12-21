@@ -1,3 +1,5 @@
+"""The emails (docs/reference/emails.rst): every template renders and keeps the layout rules, the letters officers
+edit, and the preview page."""
 from data.tests.util import ViewTestCase
 from django.contrib.auth.models import Permission
 from django.core import mail

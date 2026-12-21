@@ -13,8 +13,9 @@ interested`, then `Ask for it`. `Full screen` on that page is the list to show w
 **Come as a stagehand.** Open an event and click `I'm coming`, even before it is confirmed. It replaces reacting to the Slack
 message. You can still just turn up.
 
-**Check in and out on your phone**, at `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_. You don't need to be on the crew, and you don't
-need to be a member yet. Your hours are recorded when you check out, so check out. If you forget, the site asks when you left.
+**Check in and out on your phone**, at `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_. You don't need to be on the crew,
+and you don't need to be a member yet. Your hours are recorded when you check out, so check out. If you forget, the site
+asks when you left.
 
 **See where you're expected** under `My work` > `My calls`. LNL's events and meetings can go in your phone's calendar from
 `Events` > `Calendar` > `Subscribe`.
@@ -30,8 +31,8 @@ alumni and officers can be crew chiefs.
 Every chief writes a report and can change the whole crew. Add assigned crew, such as an LD or A1, under the event's `Crew`
 tab, which also shows who came.
 
-**Reports save themselves** as you type, and you can write one at any time. One report covers a whole group of shows if you led
-all of them. Reminders come the day after, then weekly for three weeks. See :doc:`cc-report`.
+**Reports save themselves** as you type, and you can write one at any time. One report covers a whole group of shows if
+you led all of them. Reminders come the day after, then weekly for three weeks. See :doc:`cc-report`.
 
 **The workorder has a last page** with the schedule, who does what and the pull list. Fill the pull list in on the
 event's `Resources` tab, split by where each thing is kept, and tap a line to tick it off as you pull it.
@@ -48,13 +49,13 @@ kind is for.
 **Several shows for one client are a group.** They share a payer, and are quoted, reviewed and billed together. See
 :doc:`programs-and-groups`.
 
-**Quotes are kept as they were sent**, and fix the event's prices. You email the PDF yourself, and click `Record their
+**Quotes are kept as they were made**, and fix the event's prices. You email the PDF yourself, and click `Record their
 yes` when the client agrees. See :doc:`quotes`.
 
 **Last year's event is the start of this year's.** Open it and choose `More` > `Duplicate`. See :doc:`duplicating`.
 
-**Office hours are set each term.** You get an email on the first day of classes; `Copy my hours` brings last term's
-over. Only people on exec now are shown. See :doc:`calendar`.
+**Office hours are set each term.** You get an email on the first day of classes; `Copy my B26 hours` (or whichever
+term you last had) brings them over. Only people on exec now are shown. See :doc:`calendar`.
 
 Questions people ask
 --------------------

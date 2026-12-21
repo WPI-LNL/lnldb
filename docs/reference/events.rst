@@ -20,12 +20,12 @@ Words used here
   keep the old name.
 - **Gear rented out**: LNL's own gear lent to another organization for a price, on an event whose kind is priced item
   by item (``EventKind.priced_by_gear``). It is charged from the priced lines of the pull list.
-- **Crew row**: one person on an event's crew (``Position``): a crew chief or assigned crew, with the departments they cover
-  and their roles, or nobody yet while the row is **wanted**.
+- **Crew row**: one person in one department of an event's crew (``Position``): a crew chief or assigned crew, with their
+  role, or nobody yet while the row is **wanted**.
 - **Crew chief** (CC): someone in charge of an event, a crew row whose tier is chief. The **lead** of a department is a
   crew chief marked as in charge of it, which is only a label.
 - **Assigned crew**: someone expected to show up who isn't a chief, such as the LD or an A2.
-- **Role**: a job such as LD or A1 (``CrewRole``), in one department.
+- **Role**: a job such as LD or A1, typed as free text on a crew row.
 - **Stagehand**: anyone else, who says they're coming (``CrewSignup``) or just turns up and checks in. They have no row.
 - **CC report**: a crew chief's write-up after the event (``CCReport``). A **crew note** (``CrewNote``) is anyone else's.
 - **Occurrence**: one part of a multi-part event, such as a rehearsal, with its own times (``EventOccurrence``).
@@ -101,13 +101,15 @@ did something and when comes from the log: ``event.confirmed_change``, ``reviewe
 
 **Who is told** is a list, ``events/notices.py``: for each change, who hears and what they are told. ``move`` hands it every
 change, and the messages go once the change is saved, so one that fails never undoes it. Exec hear of a confirmation and of
-a client calling their own event off; the crew hear when it is off or back on; the client hears only if the officer ticks
-the box; and anyone on the crew who picked *Status* in their preferences hears of every other change. The crew and those
-following hear by email, Slack or both, as they prefer. A test tells nobody, and neither does making many events at once.
+a client calling their own event off; the crew, and anyone signed up, hear when it is off or back on; and anyone on the
+crew who picked *Status* in their preferences hears of every other change. The client is never told by the site. The crew
+and those following hear by email, Slack or both, as they prefer. A test tells nobody, and neither does making many events
+at once.
 
 ``events/tell.py`` does the sending, for these and for everything else the crew are told. ``tell`` and ``tell_exec`` wait
 until the change is saved and log a message that fails. Scheduled jobs use ``tell_now``, ``tell_exec_now`` and ``tell_hp_now``
-(the Head Projectionist's list), because a job should know when it couldn't send.
+(the Head Projectionist's list), because a job should know when it couldn't send. ``tell_always`` is ``tell`` for what
+isn't a crew notice, such as card access: someone who asked for neither email nor Slack still gets the email.
 
 An event's life
 ---------------
@@ -121,20 +123,21 @@ An event's life
 2. **Accepted**, **confirmed** or **declined.** Only officers and the people tied to it see it until it is confirmed
    (``steps.approval``), which shows it to whoever its kind says (see "Who can see an event") unless the officer keeps
    it hidden. Confirming can change the times and clients and lists the services, with a link to their own page. It
-   warns about the client's unpaid bills and delinquent clients, and emails the VP list. It never adds the contact to the client; if the client changed, it asks afterwards.
-   The client is never emailed about a decline or a cancellation; a person tells them (``events/notices.py``).
+   warns about the client's unpaid bills and delinquent clients, and emails the VP list. It never adds the contact to
+   the client; if the client changed, it asks afterwards. The client is never emailed about a decline or a cancellation;
+   a person tells them (``events/notices.py``).
 3. **Crewed.** Crew rows are filled, members sign up, and crew check in and out on the day. See "Crew" below.
 4. **Reported.** Each crew chief writes a report. See "Reports" below.
 5. **Happened.** A scheduled job sets this once the end has passed (``events/jobs.py``).
-6. **Reviewed for billing** (``steps.review``): the clients and client to bill are confirmed. Anyone still
-   checked in is marked as having forgotten to check out, which only warns. An event that comes to $0 gets *No bill needed* here.
+6. **Reviewed for billing** (``steps.review``): the clients and client to bill are confirmed. Anyone still checked in is
+   marked as having forgotten to check out, which only warns. An event that comes to $0 gets *No bill needed* here.
 7. **Billed and paid.** Finance takes over: the Billing page, bills, multi-bills, the client's Workday form
    (``flow.WorkdayEntry``) and payments. See :doc:`finance`.
 8. **Closed**, by the Treasurer from the Billing page, or by the scheduled job when there is nothing to bill. Closing it
    from its own page instead warns when its money isn't settled (``finance.billing.money_left``) and asks why.
 
 **Canceled** can happen any time before it has happened. Officers can cancel any event; the contact and the client's
-people can cancel their own, and the VP is told. Whoever is assigned to it is told, and again if it is reopened.
+people can cancel their own, and the VP is told. The crew and anyone signed up are told, and again if it is reopened.
 
 **Not ours, keep on calendar** is for an event that still happens without LNL. It becomes a Placeholder on the same row,
 keeps its status, shows on the members' calendar, and drops out of the crew and billing lists and the ones waiting for an
@@ -148,10 +151,10 @@ out* lists the rentals of LNL's gear with a line ticked Out and not Back.
 (To Be Billed, Awaiting Payment, Paid, No Bill Needed). It reads the event's bills, multi-bills and *No bill needed*
 record, so a list that shows it fetches them with the events through ``events.models.with_bills``, or each reviewed
 event costs up to five queries. A list that shows services or crew chiefs passes its page of events through
-``events.models.with_2012`` too, because a 2012 event keeps those on itself. *Paid* means any bill is paid, where finance's pages go by the latest bill.
-``events.progress.next_step`` says what happens next as a sentence for the top of the
-event page. ``events.progress.tab_flags`` puts the same thing on the tab it concerns: crew chiefs still needed on Crew
-before the event, reports still due on Reports after it.
+``events.models.with_2012`` too, because a 2012 event keeps those on itself. *Paid* means any bill is paid, where
+finance's pages go by the latest bill. ``events.progress.next_step`` says what happens next as a sentence for the top of
+the event page. ``events.progress.tab_flags`` puts the same thing on the tab it concerns: crew chiefs still needed on
+Crew before the event, reports still due on Reports after it.
 
 Crew
 ----
@@ -180,9 +183,8 @@ occurrences it is called for. Someone in two departments has two rows; the same 
 refused by the form, since the department is in a table of its own and the database can't. The *Edit crew* page lists
 the departments the event books first, under "Booked on this event", and every other under "Other departments", since
 crew are often picked before the services are settled; a group, or an event that books nothing, gets one plain list. The
-role is free text, with no list of suggestions behind it: migrations 0074 and 0075 dropped the crew roles that were
-edited in the admin (``CrewRole``), so every row picks its department itself. Nothing checks a role against trainings. Code reads the tier and the department,
-never a role.
+role is free text, with no list of suggestions behind it, and every row picks its department itself. Nothing checks a role
+against trainings. Code reads the tier and the department, never a role.
 
 - Officers and any of the event's chiefs change the whole crew (``events.assign_positions``), on the *Edit crew* page.
 - A chief can be ticked as the **lead** of their row's department. It is only a label, shown on the Crew tab, the
@@ -198,9 +200,11 @@ never a role.
   message. A second row for the same person (another department) sends nothing more.
 
 ``event.chiefs`` is the event's crew chiefs, and ``crew.chiefs_of(user)`` what someone is chief of. Old crew chiefs were
-moved over by events migration 0056 as chiefs of the category their note named, not ticked as lead. Migration 0061 split every row covering several departments into one row per department, with
-the role names of that department as its text; the first department keeps the row's hours, check-ins and interest. Migration 0063 dropped the crew row's note and
-override reason and the suggested role's training. Migrations 0064 and 0065 renamed the named crew tier to assigned crew, stored as ``assigned``.
+moved over by events migration 0056 as chiefs of the category their note named, not ticked as lead. Migration 0061 split
+every row covering several departments into one row per department, with the role names of that department as its text;
+the first department keeps the row's hours, check-ins and interest. Migration 0063 dropped the crew row's note and
+override reason and the suggested role's training. Migrations 0064 and 0065 renamed the named crew tier to assigned
+crew, stored as ``assigned``.
 
 **Who came** (``crew.turnout``) is on the Crew tab: every chief, assigned crew member and stagehand who signed up, and
 anyone who walked up and checked in, each with whether they are here, came (and their hours), or didn't check in once
@@ -209,14 +213,15 @@ check-in has closed. It is worked out from the check-ins and hours, never stored
 **Open positions** (``events/interest.py``) lists the wanted rows on confirmed events, and a chief an event is missing,
 for each department it books that no chief covers. Asking for a missing chief makes the wanted row. Members ask with a
 note, and see only their own asking. People with ``events.see_crew_interest`` (exec and AVPs) see who asked, how often
-each has done the job, what else they are on that week and their valid trainings, and give it to one of them, which takes
-``events.assign_positions``. Someone who can't be a crew chief is marked and can't be given a chief's row. Someone already in the same department of the event's crew keeps their row, which takes
-the wanted row's tier, its role if theirs has none, and its lead tick; someone in another department gets it as a second
-row. Filling a row, from here or anywhere else, closes the asking. The board is the same list full
-screen for a general body meeting, and names nobody.
+each has done the job, what else they are on that week and their valid trainings, and give it to one of them, which
+takes ``events.assign_positions``. Someone who can't be a crew chief is marked and can't be given a chief's row. Someone
+already in the same department of the event's crew keeps their row, which takes the wanted row's tier, its role if
+theirs has none, and its lead tick; someone in another department gets it as a second row. Filling a row, from here or
+anywhere else, closes the asking. The board is the same list full screen for a general body meeting, and names nobody.
 
 Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week that need a chief, saying
-which departments ("no Sound chief"): films to the Head Projectionist's list, the rest to the VP list. An event is listed each day until it has the chiefs it needs.
+which departments ("no Sound chief"): films to the Head Projectionist's list, the rest to the VP list. An event is
+listed each day until it has the chiefs it needs.
 
 **Where someone is expected** is worked out once, in ``crew.calls_of``: their crew rows and what they signed up for, from
 their call time, their parts of the event, or its first part. *My calls* and their calendar feed both show it.
@@ -226,16 +231,16 @@ among the event and its occurrences, and closes five hours after the latest end 
 ``crew.check_in`` refuses. Plan setup as an occurrence named "Setup", so setup crew can check in to it. A person has one
 open check-in at a time, and checking in makes no hours.
 
-**Checking out** asks when they came and left, then how the hours split between the event's categories and General. Those
-are what is booked, the departments its crew cover, and Projection at a film (``crew.categories_on``); typed hours offer the same. It
-writes one ``Hours`` row per person, event and category. Someone who covers one department finds it filled
-in. An ID card swiped at the door can't ask, so it files to that category, or to General. The times from the first step are
-forgotten after half an hour, so a check-out someone walked away from starts again. Afterwards a person can share their hours
-out again (``crew.share_out``), but the total is for a chief or an officer to correct.
+**Checking out** asks when they came and left, then how the hours split between the event's categories and General.
+Those are what is booked, the departments its crew cover, and Projection at a film (``crew.categories_on``); typed hours
+offer the same. It writes one ``Hours`` row per person, event and category. Someone who covers one department finds it
+filled in. An ID card swiped at the door can't ask, so it files to that category, or to General. The times from the
+first step are forgotten after half an hour, so a check-out someone walked away from starts again. Afterwards a person
+can share their hours out again (``crew.share_out``), but the total is for a chief or an officer to correct.
 
-**Forgetting to check out** stops nothing. Once check-in closes, a scheduled job closes the check-in and asks the person,
-the way they hear about being on a crew, when they left. They can answer, and so can the event's chiefs, who see the list on the Crew tab. Hours typed by a
-chief say who typed them, and count the same.
+**Forgetting to check out** stops nothing. Once check-in closes, a scheduled job closes the check-in and asks the
+person, the way they hear about being on a crew, when they left. They can answer, and so can the event's chiefs, who see
+the list on the Crew tab. Hours typed by a chief say who typed them, and count the same.
 
 Reports
 -------
@@ -339,8 +344,8 @@ Four fixed levels, the upper two optional: Program, Group, Event, Occurrence.
 Programs and groups are tables of their own, so nothing that lists events ever meets one. What a group's events share is
 copied onto them (``events/groups.py``): an event's payer and program always match its group's (``BaseEvent.save``), and
 its place is filled in when it joins, unless it was given one on purpose. An event that is closed, canceled or declined
-keeps the payer it had when the group's changes. Neither level has a status; their pages say where their events stand. A page shows
-only the events its reader can see, and nobody else can open it.
+keeps the payer it had when the group's changes. Neither level has a status; their pages say where their events stand. A
+page shows only the events its reader can see, and nobody else can open it.
 
 A group is **reviewed in one step** with its events (``groups.review``). Events still to come are reviewed early, with a
 reason. One LNL hasn't agreed to yet holds it up, and canceled and declined ones are left out. Until the whole group is
@@ -371,8 +376,9 @@ A 2019 event's price comes from, in order:
   See "Renting LNL's gear out" below.
 
 ``Event2019.is_sga_funded`` charges the client only for rentals (without the fee) and one-offs: LNL's own services and
-its gear rented out come to $0. ``cost_total`` is the figure billed. Finance reads it and its parts, and works the same sums out in bulk in
-``finance/activity.py``, so a change to any of these properties changes bills and has to be made in both.
+its gear rented out come to $0. ``cost_total`` is the figure billed. Finance reads it and its parts, and works the same
+sums out in bulk in ``finance/activity.py``, so a change to any of these properties changes bills and has to be made in
+both.
 
 Each of those figures reads the event's lines and its price list. A page that shows prices calls ``pricing.load(events)``
 first, which loads all of it once, however many events, lines and figures there are. It is only for showing: what it
@@ -395,11 +401,12 @@ Saving applies the automatic discounts again and tells people as an edit does (`
 as the field, which crew chiefs can subscribe to in Preferences). The old extras and What's-needed addresses redirect to
 it; a 2012 event keeps its own extras page.
 
-**Who sets the price.** Services, extras, rentals, one-offs and the prices of gear rented out take ``events.adjust_event_charges`` on the event, which
-officers and its crew chiefs have. The price list, fees, discounts, *SGA-funded*, the payer and *billed in bulk* are for officers: they take
-``events.edit_event_fund`` for the whole site, so being the event's own client or crew chief isn't enough. So are the
-requester and the clients (``events.adjust_event_owner``, site-wide only): a client's owner can't move an event to
-another client, whose members would see it and might be billed.
+**Who sets the price.** Services, extras, rentals, one-offs and the prices of gear rented out take
+``events.adjust_event_charges`` on the event, which officers and its crew chiefs have. The price list, fees, discounts,
+*SGA-funded*, the payer and *billed in bulk* are for officers: they take ``events.edit_event_fund`` for the whole site,
+so being the event's own client or crew chief isn't enough. So are the requester and the clients
+(``events.adjust_event_owner``, site-wide only): a client's owner can't move an event to another client, whose members
+would see it and might be billed.
 
 **Renting LNL's gear out** (``docs/plans/equipment-rentals.md``). A kind with *Rents out LNL's gear* ticked
 (``EventKind.priced_by_gear``; the seeded Rental kind, by migration 0086) has no services: it is quoted and billed for
@@ -407,20 +414,20 @@ the gear on its pull list. A pull list line (``PullItem``) on such an event can 
 each week, day or the whole rental (``per``), charged for ``periods`` of them; with ``periods`` empty it is the event's
 start to end in whole weeks or days, rounded up and at least one (``PullItem.period_count``). The event's start and end
 are the pick-up and return, and the bill says so. A line with no price isn't charged, which is every line on any other
-kind. Gear takes no discount, fee or rental fee, and like LNL's services an SGA-funded event doesn't pay it. Setting the price
-takes ``adjust_event_charges`` (the pull list page shows it to others but won't change it); anyone who keeps the pull
-list can add lines, and ``crew.on_crew`` lets ``adjust_event_charges`` keep it too, since a rental has no crew. On these
-kinds the event page has a Gear tab instead of Services, the services page sends people to the pull list
-(``Gear and prices``), a new one goes on to it rather than to services, and Confirm lists the gear. The price breakdown,
-quotes, estimates (a *Gear* section in ``documents.snapshot``) and the 2025 bill list each priced line. The page shows
-only Detail, Schedule, Gear, Billing and History: no Crew, Reports, Resources or Survey tab, the pull list is on the
-Gear tab, and no post-event survey is sent (``surveys.due``). On these kinds the pull list's tick means a line went
-out, and a second box, *Back* (``PullItem.returned``), is ticked when it returns, so what went out is kept
-(``files.mark_pulled`` takes either). Once the event's end has passed, a line out and not back puts "N not back" on the
-Gear tab (``progress.tab_flags``, from ``crew.still_out``) and a warning above its lines, until it is closed. Any kind can carry terms printed under the total on its
-estimates, quotes and bills (``EventKind.quote_terms``, in the admin); the Rental kind is seeded with one saying the
-renter answers for lost or damaged gear (migration 0088). Copying a pull
-list keeps prices only onto a kind priced item by item, and works out how many weeks or days again from the new dates.
+kind. Gear takes no discount, fee or rental fee, and like LNL's services an SGA-funded event doesn't pay it. Setting the
+price takes ``adjust_event_charges`` (the pull list page shows it to others but won't change it); anyone who keeps the
+pull list can add lines, and ``crew.on_crew`` lets ``adjust_event_charges`` keep it too, since a rental has no crew. On
+these kinds the event page has a Gear tab instead of Services, the services page sends people to the pull list (``Gear
+and prices``), a new one goes on to it rather than to services, and Confirm lists the gear. The price breakdown, quotes,
+estimates (a *Gear* section in ``documents.snapshot``) and the 2025 bill list each priced line. The page shows only
+Detail, Schedule, Gear, Billing and History: no Crew, Reports, Resources or Survey tab, the pull list is on the Gear
+tab, and no post-event survey is sent (``surveys.due``). On these kinds the pull list's tick means a line went out, and
+a second box, *Back* (``PullItem.returned``), is ticked when it returns, so what went out is kept (``files.mark_pulled``
+takes either). Once the event's end has passed, a line out and not back puts "N not back" on the Gear tab
+(``progress.tab_flags``, from ``crew.still_out``) and a warning above its lines, until it is closed. Any kind can carry
+terms printed under the total on its estimates, quotes and bills (``EventKind.quote_terms``, in the admin); the Rental
+kind is seeded with one saying the renter answers for lost or damaged gear (migration 0088). Copying a pull list keeps
+prices only onto a kind priced item by item, and works out how many weeks or days again from the new dates.
 
 **Prices freeze** (``events/pricing.py``) when a quote is made, or else when the event is billed, alone or on a multi-bill.
 Each service, extra, fee and discount keeps its price or percentage on its own row, and the rental fee's percentage goes on
@@ -443,13 +450,13 @@ attaches the PDF to their own email to the client. The site never emails one: a 
 the client, and should read like it. Making one keeps the PDF, the total, who made it and its lines
 (``documents.snapshot``) as a ``Document`` that never changes, and downloads the PDF (the page comes back with
 ``?download=`` and ``lnl.js`` fetches it). Making another is the next version, and only the latest of its kind counts.
-After a quote was accepted, a newer one says "Revised quote not yet accepted" at the top of the event until somebody says
-yes to it (``documents.revised_quote``). When what the event (or group) comes to differs from its latest quote, the top
-of the event or group says so with both totals until a new quote is made, and confirming warns
-(``documents.stale_quote``). Estimates aren't checked. The bill a client is emailed (by finance) is kept the same way, and a group's
-bill with its group. An estimate is the quote with another word in its corner, and freezes nothing; a quote freezes the
-prices. A group's is one PDF, a page listing its events and then each event's own pages, and a quote freezes every event
-in it.
+After a quote was accepted, a newer one says "Revised quote not yet accepted" at the top of the event until somebody
+says yes to it (``documents.revised_quote``). When what the event (or group) comes to differs from its latest quote, the
+top of the event or group says so with both totals until a new quote is made, and confirming warns
+(``documents.stale_quote``). Estimates aren't checked. The bill a client is emailed (by finance) is kept the same way,
+and a group's bill with its group. An estimate is the quote with another word in its corner, and freezes nothing; a
+quote freezes the prices. A group's is one PDF, a page listing its events and then each event's own pages, and a quote
+freezes every event in it.
 
 Officers with ``events.send_event_documents`` make them, preview them, and record that the client said yes. It is one
 click from the Billing tab; a page showing the price comes first only when something is wrong with it (a problem needs a
@@ -466,7 +473,8 @@ Services, rentals and costs
 Services are dragged into order on the services page; quotes, bills and workorders follow it. A service can have
 questions for the client (``ServicePrompt``, edited on the service in the admin), answered on the services page with a
 box for notes. The notes are drawn with the ``notes`` markdown style (``MARKDOWN_DEUX_STYLES`` in settings), where a new
-line is kept and a bare link is clickable, on the event page and the workorder. Rentals (gear LNL hires in) don't record which company they come from: the vendor list was removed (migration 0084).
+line is kept and a bare link is clickable, on the event page and the workorder. Rentals (gear LNL hires in) don't record
+which company they come from: the vendor list was removed (migration 0084).
 
 Officers who can see billing but not the subledger see *Costs from finance* on the event's and its group's page: what has
 been paid for it and what is encumbered, such as a film's rights.
@@ -480,7 +488,8 @@ Everything moves by the same number of whole days and keeps its time of day, so 
 
 A copy starts again: its own status, the default price list with nothing frozen, and no hours, reports, documents or
 bills. Each event in a copied group stays where it was, even if that isn't the group's place. A crew row whose person
-isn't active or has lost a training it needs stays wanted, and each person is told once about everything they were put down for.
+can't have the job any more (their account is off, or a crew chief who is no longer an active member, alumni or an
+officer) stays wanted, and each person is told once about everything they were put down for.
 ``BaseEvent.copied_from`` remembers the source. A copy of a canceled event can be
 marked ``rescheduled``, and each page then links to the other.
 
@@ -512,20 +521,19 @@ The ties, in short:
    * - Crew chief
      - View, edit text and times, attachments, reports, hours, the whole crew, billing details, charges, sensitive notes
    * - Assigned crew
-     - View, and the files and service notes of their departments
-   * - Contact, submitter, client's associated people
-     - View, edit text and times, attachments, fund and billing details. The contact and the client's people
-       can also cancel it until it has happened; the submitter can't
-   * - Client's owner
-     - The above, plus changing the contact and client
+     - View it, even before it is confirmed, and keep its pull list
+   * - Contact, submitter, client's associated people and its owner
+     - View, edit text and times, attachments, billing details. The contact and the client's people can also cancel it
+       until it has happened; the submitter can't. What it costs and who pays, its requester and its clients are for
+       officers (see "Who sets the price")
    * - LNL contact
      - View it, and call its rain plan
    * - Anyone with hours on it
-     - View, leave a note for next time, upload images
+     - View it, and leave a note for next time
    * - People of the client being billed, and whoever is in charge of it
      - Bill it, edit the client's billing, and view it, even before it is confirmed, since they accept its quote
    * - Client's associated people (on the client)
-     - View it, its events and members, create events, start a transfer
+     - View it, its events, members and billing, start a transfer
    * - Client's owner (on the client)
      - The above, plus edit it, its billing and its people
 
@@ -590,22 +598,23 @@ delete one by clicking it on the calendar. Both pages also open from the Secreta
 to the page they came from (``?next=``). The admin still has them, and copies a year's notes 52 weeks forward.
 
 ``Term`` holds WPI's terms: A to D and E-Terms 1 and 2, each with its first and last day of classes (migration 0078;
-0079 adds 2026 to 2027 and that year's academic days as public notes, and lets officers edit terms). Every term from
-A16 on is in ``events/data/wpi_terms.csv``, from WPI's published calendars (the revised ones where WPI changed a year, as
-in 2020 to 2021, with a note on any date to check), and the coming year's academic days are in ``wpi_days.csv``.
-``python manage.py load_terms`` adds what a database doesn't have, keeps a term typed in with other dates (``--update``
-sets it to the file's), and has ``--dry-run``. A new year is new rows in the files and the command run again, not a
-migration; it can also still be typed into the admin. ``events/terms.py`` says which term any day counts in: a break stays with
-the term that just ended, except that the weeks before A are A from the day after E-Term 2 ends (orientation) and C
-counts from January 1, so December is B. ``counts_from`` moves that cut for one year. A day no row covers has no term:
-nothing is guessed, so a term whose next term isn't typed in yet ends on its last day of classes. ``BaseEvent.term`` is the term of its start, shown as a tag on the event page and as a column
-on the event lists, which filter by term with ``?term=B26``. Every calendar and feed draws each term's first and last
-day and the breaks between them, from the rows. Home's "This term", finance's *Event activity* report and finance's memo
-matching read them too. ``terms.year_before`` gives the same term a year earlier and ``terms.same_point`` the day as
-far into another term, for comparing a term still running. ``terms.term_now`` is the A to D-Term whose classes are on, or
-between terms the next to start: office hours and each term's meetings (:doc:`meetings`) are shown for it. The
-Secretary page shows an academic year's terms (``terms_of_year``, A and B of one year and C to E-Term 2 of the next)
-and edits their days of classes and adds a new year's (:doc:`accounts`).
+0079 adds 2026 to 2027 and that year's academic days as public notes, and lets officers edit terms). Every term from A16
+on is in ``events/data/wpi_terms.csv``, from WPI's published calendars (the revised ones where WPI changed a year, as in
+2020 to 2021, with a note on any date to check), and the coming year's academic days are in ``wpi_days.csv``. ``python
+manage.py load_terms`` adds what a database doesn't have, keeps a term typed in with other dates (``--update`` sets it
+to the file's), and has ``--dry-run``. A new year is new rows in the files and the command run again, not a migration;
+it can also still be typed into the admin. ``events/terms.py`` says which term any day counts in: a break stays with the
+term that just ended, except that the weeks before A are A from the day after E-Term 2 ends (orientation) and C counts
+from January 1, so December is B. ``counts_from`` moves that cut for one year. A day no row covers has no term: nothing
+is guessed, so a term whose next term isn't typed in yet ends on its last day of classes. ``BaseEvent.term`` is the term
+of its start, shown as a tag on the event page and as a column on the event lists, which filter by term with
+``?term=B26``. Every calendar and feed draws each term's first and last day and the breaks between them, from the rows.
+Home's "This term", finance's *Event activity* report and finance's memo matching read them too. ``terms.year_before``
+gives the same term a year earlier and ``terms.same_point`` the day as far into another term, for comparing a term still
+running. ``terms.term_now`` is the A to D-Term whose classes are on, or between terms the next to start: office hours
+and each term's meetings (:doc:`meetings`) are shown for it. The Secretary page shows an academic year's terms
+(``terms_of_year``, A and B of one year and C to E-Term 2 of the next) and edits their days of classes and adds a new
+year's (:doc:`accounts`). That page, ``load_terms`` and the admin are the three ways to put a term in.
 
 ``OfficeHour`` is one weekly slot an officer keeps, in one term (``events/office_hours.py``). Each of A to D has its own
 set; E-Terms have none. An officer sets theirs on *Office hours* (``/my/office-hours/``, the ``manage_hours``
@@ -640,8 +649,9 @@ which then stays. People tied to an event see its page whatever the visibility. 
 list, calendar, feeds and API, and stays on members' pages and calendar, marked as canceled.
 
 ``visible_to(user, events)`` filters a list, ``public(events)`` is what a page with no login may show, and
-``can_view(user, event)`` is the rule for one event's page, and for anything that shows the same details, such as
-its calendar file and its workorder PDF (``pdfs.views.check_can_view_workorder``). ``events.event_view_sensitive`` is a different permission: it shows the internal notes, not hidden events.
+``can_view(user, event)`` is the rule for one event's page, and for anything that shows the same details, such as its
+calendar file and its workorder PDF (``pdfs.views.check_can_view_workorder``). ``events.event_view_sensitive`` is a
+different permission: it shows the internal notes, not hidden events.
 
 Pages
 -----
@@ -653,8 +663,9 @@ Pages
      - What
      - Code
    * - ``/db/events/``
-     - The event list, one status at a time (``?status=``), with dates (``?from=``, ``?to=``). ``?view=calendar``, from old
-       links, opens the Calendar page with the same list; the list itself has no calendar. Old per-status addresses redirect here.
+     - The event list, one status at a time (``?status=``), with dates (``?from=``, ``?to=``) or a WPI term (``?term=B26``).
+       ``?view=calendar``, from old links, opens the Calendar page with that list's stage ticked; the list itself has no
+       calendar. Old per-status addresses redirect here.
        ``?projection=`` picks a side: ``only`` (Projection) shows the films, ``hide`` (Event Production) the rest,
        and the choice is remembered in a cookie.
      - ``views/list.py``
@@ -680,6 +691,15 @@ Pages
    * - ``/db/events/make/...``, ``/db/events/document/<id>/``, ``/db/events/reprice/<id>/``
      - Making quotes and estimates, reading one, recording an answer, and repricing
      - ``views/documents.py``
+   * - ``/db/events/services/<id>/``
+     - An event's services, their questions and extras
+     - ``views/lines.py``
+   * - ``/db/events/pull-list/<id>/``
+     - Fixing a pull list, copying one, and ticking its lines off
+     - ``views/files.py``
+   * - ``/db/events/calendar/``
+     - The Calendar page, and adding and changing calendar notes under it
+     - ``views/list.py``, ``views/notes.py``
    * - ``/db/events/programs/``, ``/db/events/groups/``
      - Programs and groups
      - ``views/groups.py``
@@ -697,14 +717,14 @@ Pages
      - ``views/indices.py``, ``home.py``
 
 Every list marks a film, which is what projection is (``models.HAS_PROJECTION``: the kind's purpose, whatever services
-are booked; LNL's own films book none, and an Event with a projection service is Event Production's), with a purple
+are booked; an Event with a projection service is Event Production's), with a purple
 bar at its left (``models.events_with_projection``), and so do the calendars. The Head Projectionist hears about edits to
 films only. ``models.BOOKS_PROJECTION`` finds the Events that book a projection service, for the admin's *Looks like
 another kind* and the cleanup after the deploy (``docs/plans/projection-by-kind.md``).
 
 Each list is one entry in ``events/lists.py``: what it holds, who may open it, its columns and the dates it opens on. The
-list, the Calendar page showing that list, and Home all read that. ``EVENT_VIEWS`` in ``data/navigation.py`` draws the tab row, and a test
-checks the two ask for the same permission.
+list and Home's counts both read that. ``EVENT_VIEWS`` in ``data/navigation.py`` draws the tab row, and a test checks the
+two ask for the same permission.
 
 Pages and emails say what kinds of service an event has ("Lighting, Sound", ``BaseEvent.service_categories``), in the
 order set on the categories in the admin. A service's short name (L1, S2) is an old code and is never shown.
@@ -744,10 +764,10 @@ that they checked a client's billing details by hand (``OrgBillingVerificationEv
 Survey
 ------
 
-Once an event has happened, a scheduled job emails its requester the post-event survey, unless the event's *Send
-survey* box is off, its kind isn't client facing or it is LNL's own. ``events/surveys.py`` has the rules: the requester,
-the client's people and anyone with the emailed link can answer, signed in, once each, for 60 days, whether the event is
-closed or not.
+Once an event has happened, a scheduled job emails its requester the post-event survey, unless the event's *Send survey*
+box is off, its kind isn't client facing or is priced from its pull list, it is LNL's own or it ended more than 30 days
+ago. ``events/surveys.py`` has the rules: the requester, the client's people and anyone with the emailed link can
+answer, signed in, once each, for 60 days, whether the event is closed or not.
 
 The questions are rows (``SurveyQuestion``), edited in the admin. A question can be for events with one kind of service
 only, or skipped for a client who pays nothing. Each rating counts towards one of the dashboard's four scores. Once a
@@ -762,37 +782,36 @@ An event's files (``EventAttachment``) are private. They are stored under a rand
 can see the event. Deleting or replacing a file removes it from the server too. A row can hold a link to something kept in
 SharePoint or Google Drive instead of a file, and a note. Files tagged before with the services they are for
 (``for_service``) keep the tags, and the workorder still says "attachment available" under those services, but the Edit
-files page no longer asks, and nothing shows them on the event page. Kinds of file were tried on this branch and dropped
-by migration 0069.
+files page no longer asks, and nothing shows them on the event page.
 
 A copy of an event made with its files gets copies of all of them, so deleting one event's leaves the other's.
 ``events.event_images`` is a permission from before, given to crew and clients on their own events, and nothing checks
-it now: the Add photos page that used it was removed on 2026-12-15 (migration 0068 dropped its marks).
+it now.
 
-The pull list (``PullItem``) is the gear to bring, a line for each thing, and anyone on the crew keeps it (``crew.on_crew``,
-which also lets whoever can change the crew or the charges) until the event is closed. On a kind priced item by item its
-lines carry prices too (see "Renting LNL's gear out"). Each line says where it is pulled from: one of the locations marked ``holds_equipment`` in the
-admin, or none. The Resources tab (``#files``) shows it split by place (``crew.pull_list_by_place``), so whoever is at one shelf reads only
-theirs. Tapping a line ticks it off at once (``files.mark_pulled``, with ``static/js/pull-list.js``), and a short form
-under it adds a line, starting at the place used last. The page keeps itself current, since several people pull at once
-from their own phones: the script fetches the lines again (``files.pull_list_now``) every ten seconds while the page is on
-screen, and at once when someone comes back to it, and swaps them in only if they changed. It stops while the phone is
-locked or the tab is in the background, and skips a fetch while one of its own ticks is saving. A tick saves the state the
-person saw ("pulled" or "not pulled"), not a flip, so two people tapping one line at once both get it ticked. A tick
-on its way says "Not saved yet" on its line; one that fails or takes over 15 seconds goes back. While the phone is
-offline, or a fetch fails, a warning over the list says ticks may not save and the list may be out of date, until a
-fetch works again. Ticking is
-not kept in the event's history, because it changes so much while the crew pulls; editing the whole list (``files.edit_pull_list``) is. The list is on the last page of the
-workorder PDF, split the same way, with the schedule and who does what. A duplicate gets the list, unticked, and
-`Copy from another event` (``files.copy_pull_list``, ``copying.copy_pull_list``) adds any event's list the person can see
-to this one's, unticked, after the lines it has.
+The pull list (``PullItem``) is the gear to bring, a line for each thing, and anyone on the crew keeps it
+(``crew.on_crew``, which also lets whoever can change the crew or the charges) until the event is closed. On a kind
+priced item by item its lines carry prices too (see "Renting LNL's gear out"). Each line says where it is pulled from:
+one of the locations marked ``holds_equipment`` in the admin, or none. The Resources tab (``#files``) shows it split by
+place (``crew.pull_list_by_place``), so whoever is at one shelf reads only theirs. Tapping a line ticks it off at once
+(``files.mark_pulled``, with ``static/js/pull-list.js``), and a short form under it adds a line, starting at the place
+used last. The page keeps itself current, since several people pull at once from their own phones: the script fetches
+the lines again (``files.pull_list_now``) every ten seconds while the page is on screen, and at once when someone comes
+back to it, and swaps them in only if they changed. It stops while the phone is locked or the tab is in the background,
+and skips a fetch while one of its own ticks is saving. A tick saves the state the person saw ("pulled" or "not
+pulled"), not a flip, so two people tapping one line at once both get it ticked. A tick on its way says "Not saved yet"
+on its line; one that fails or takes over 15 seconds goes back. While the phone is offline, or a fetch fails, a warning
+over the list says ticks may not save and the list may be out of date, until a fetch works again. Ticking is not kept in
+the event's history, because it changes so much while the crew pulls; editing the whole list (``files.edit_pull_list``)
+is. The list is on the last page of the workorder PDF, split the same way, with the schedule and who does what. A
+duplicate gets the list, unticked, and `Copy from another event` (``files.copy_pull_list``, ``copying.copy_pull_list``)
+adds any event's list the person can see to this one's, unticked, after the lines it has.
 
 Calendars
 ---------
 
-``events/entries.py`` decides what goes on a calendar, and every calendar and feed is drawn from it by ``events/cal.py``. There
-are three audiences: the feed, members (every event shown to them, the canceled ones marked) and exec (the undecided and
-hidden events too). Office hours are apart, because there are several every day.
+``events/entries.py`` decides what goes on a calendar, and every calendar and feed is drawn from it by
+``events/cal.py``. There are three audiences: the feed, members (every event shown to them, the canceled ones marked)
+and exec (the undecided and hidden events too). Office hours are apart, because there are several every day.
 
 The feed, ``/list/feed.ics``, is the one address for a calendar app, as on production (``docs/plans/calendar-feed.md``). An
 app can't sign in, so it has no login: the confirmed events members can see, not tests, their occurrences shown on
@@ -813,31 +832,32 @@ chief emails and meetings.
 The members have one calendar, the Calendar page. The menu of its *Events* chip is one list of tick boxes: the stages
 (``cal.STAGES``, the status colors, so the menu is the key and the page has no other), occurrences (the kind ``part``),
 *Only ones that need a chief* (``lists.needs_chief``) and the side; the chip says the side and the chief box when they
-narrow it. *Not confirmed yet* (``cal.UNDECIDED``) is offered only to exec, ticked at first, and ticking it is what has the
-feed send ``entries.for_exec``. An old link to a list's calendar (``?status=``) comes back with that list's stage ticked
-(``cal.LIST_TICKS``); a list that isn't a stage opens the calendar as it starts. Its feed
+narrow it. *Not confirmed yet* (``cal.UNDECIDED``) is offered only to exec, ticked at first, and ticking it is what has
+the feed send ``entries.for_exec``. An old link to a list's calendar (``?status=``) comes back with that list's stage
+ticked (``cal.LIST_TICKS``); a list that isn't a stage opens the calendar as it starts. Its feed
 (``cal.EverythingCalJsonView``) and the public one send the kinds in ``?show=``, a list such as ``event,part,meeting``.
 ``cal.offered`` says which kinds and stages a calendar offers a reader and which are on at first (``cal.CALENDARS``: the
 members' calendar and the public calendar): on the members' calendar meetings only to who can list them, *Not confirmed
-yet* only to exec, and on the public calendar events, their parts, meetings and academic dates with public notes, with no
-stages to choose. Where there is more than one to choose, the *Meetings* chip has a menu of meeting types
-(``cal.meeting_boxes``): a box ``meeting-<id>`` per type with a public name, then ``meeting-other``, all on at first; the
-feed marks each meeting's ``meetingType`` and the script hides those unticked. An old ``?show=`` with ``meeting`` and no
-types ticks them all. The public calendar has the meetings of types with ``public_calendar`` ticked, from today on, linking
-nowhere. Office hours are off at first everywhere. The calendar script asks a feed for a month at a time with every kind the reader may see, keeps it, and does the showing and hiding itself, so every change is
-drawn at once; the months either side are asked for ahead. It
-keeps the reader's place: a change to what shows keeps the week at the top where it was, another view opens on the day in
-sight (today if it is there), *Week* keeps its hour, and ``?date=`` is that day, so a reload comes back to it. For that
-the feed sends both sides of the partition, a film and its parts marked ``projection`` (the Projection side of
-``models.projection_filter``), says each one's ``stage``
+yet* only to exec, and on the public calendar events, their parts, meetings and academic dates with public notes, with
+no stages to choose. Where there is more than one to choose, the *Meetings* chip has a menu of meeting types
+(``cal.meeting_boxes``): a box ``meeting-<id>`` per type with a public name, then ``meeting-other``, all on at first;
+the feed marks each meeting's ``meetingType`` and the script hides those unticked. An old ``?show=`` with ``meeting``
+and no types ticks them all. The public calendar has the meetings of types with ``public_calendar`` ticked, from today
+on, linking nowhere. Office hours are off at first everywhere. The calendar script asks a feed for a month at a time
+with every kind the reader may see, keeps it, and does the showing and hiding itself, so every change is drawn at once;
+the months either side are asked for ahead. It keeps the reader's place: a change to what shows keeps the week at the
+top where it was, another view opens on the day in sight (today if it is there), *Week* keeps its hour, and ``?date=``
+is that day, so a reload comes back to it. For that the feed sends both sides of the partition, a film and its parts
+marked ``projection`` (the Projection side of ``models.projection_filter``), says each one's ``stage``
 (``cal.stage_of``), and on the members' calendar marks ``needsChief`` the ones that need a crew chief. A break or any
 academic date of more than a day is drawn as a shade over its days rather than an entry, a note's name a link to it. The
 ticks are remembered in the browser for each calendar (``localStorage``); an address with ``?show=`` wins. The public
-feed sends plain text, as the members' does, and the public page's key has only ``cal.PUBLIC_STAGES``. Each entry of the JSON says its ``kind``. An event and its parts share ``together``
-(their group's, when the event is in one, so a whole group goes together); a part carries its own name and its event's, and
-an event the number of parts it shows on calendars, and its tooltip starts with what it goes with (*Part of VOX Mean
-Girls C27 (3 parts)*, *In Spring Weekend*). The group's name is left off the public calendar. On the site's calendars a
-meeting is named by its type (*Exec meeting*); the ``.ics`` feeds keep *LNL Meeting - Exec*.
+feed sends plain text, as the members' does, and the public page's key has only ``cal.PUBLIC_STAGES``. Each entry of the
+JSON says its ``kind``. An event and its parts share ``together`` (their group's, when the event is in one, so a whole
+group goes together); a part carries its own name and its event's, and an event the number of parts it shows on
+calendars, and its tooltip starts with what it goes with (*One of 3 occurrences of Spring Musical · In Spring Weekend*).
+The group's name is left off the public calendar. On the site's calendars a meeting is named by its type (*Exec
+meeting*); the ``.ics`` feeds keep *LNL Meeting - Exec*.
 
 Old code still here
 -------------------
@@ -851,6 +871,8 @@ Known oddities
 
 - Rentals are not in the price of an event on the old discount system, so an SGA-funded one pays only for its
   one-offs.
+- On an event with several clients, only the first, third and so on have their associated people let in
+  (``events.perms._leads_to``). Whoever is in charge of each client always is.
 
 Models
 ------
@@ -880,6 +902,18 @@ Making events, and the lists
     :members:
 
 .. automodule:: events.lists
+    :members:
+
+.. automodule:: events.groups
+    :members:
+
+.. automodule:: events.places
+    :members:
+
+.. automodule:: events.visibility
+    :members:
+
+.. automodule:: events.jobs
     :members:
 
 Pricing and documents
@@ -913,6 +947,17 @@ Crew rules
 .. automodule:: events.crew
     :members:
 
+.. automodule:: events.checkin
+    :members:
+
+Clients and the survey
+----------------------
+.. automodule:: events.clients
+    :members:
+
+.. automodule:: events.surveys
+    :members:
+
 Views
 -----
 .. automodule:: events.views.steps
@@ -924,6 +969,30 @@ Views
     :undoc-members:
 
 .. automodule:: events.views.crew
+    :members:
+    :undoc-members:
+
+.. automodule:: events.views.documents
+    :members:
+    :undoc-members:
+
+.. automodule:: events.views.files
+    :members:
+    :undoc-members:
+
+.. automodule:: events.views.lines
+    :members:
+    :undoc-members:
+
+.. automodule:: events.views.interest
+    :members:
+    :undoc-members:
+
+.. automodule:: events.views.groups
+    :members:
+    :undoc-members:
+
+.. automodule:: events.views.notes
     :members:
     :undoc-members:
 

@@ -1,3 +1,4 @@
+"""The maintenance page, and who finds what on the search page."""
 from django.contrib.auth.models import Group, Permission
 import logging
 from django.shortcuts import reverse
@@ -22,7 +23,7 @@ class DataViewsTestCase(ViewTestCase):
         self.assertContains(self.client.get(reverse("search"), {'q': 'ell'}), "Ellen")
 
     def test_search_shows_only_what_you_may_open(self):
-        """ The old search listed every member, client and event to anyone signed in. """
+        """ A member's name is found only by someone who may see members. """
         ellen = UserFactory.create(password="123", first_name="Ellen")
         ellen.groups.add(Group.objects.get_or_create(name='Active')[0])
         response = self.client.get(reverse("search"), {'q': 'ell'})

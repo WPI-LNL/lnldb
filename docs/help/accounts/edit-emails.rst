@@ -15,8 +15,8 @@ written from the event. A bill's words are a draft: the Treasurer can still chan
 other emails can be looked at but not changed here.
 
 .. caution::
-    **Permission Required:** Change Membership (the Secretary's), Send Meeting Notices, Confirm an Event (the Vice
-    President's) or Bill an Event (the Treasurer's)
+    **Permission Required:** Change the group membership of a user (the welcome email), Send meeting notices manually
+    (the meeting notice), Confirm an event (the Vice President's) or Send bills and mark event paid (the Treasurer's)
 
     The `Edit` button shows only on the letters you may change.
 
@@ -34,9 +34,9 @@ ones the letter has. One that fills a list, such as ``{meetings}``, goes on a li
 doesn't have, or one it should have and is missing, stops the save with a warning; tick `Save anyway` if it's on
 purpose.
 
-**Writing the body:** a bill's is plain text, as you see it before sending. The others use Markdown. ``**Slack**`` is bold, a line starting with ``-`` is a list item, and a link is
-written out (``https://lnl.wpi.edu/list``) or as ``[the calendar](https://lnl.wpi.edu/list)``. An email address
-becomes a link by itself. A new line shows as a new line.
+**Writing the body:** a bill's is plain text, as you see it before sending. The others use Markdown. ``**Slack**`` is
+bold, a line starting with ``-`` is a list item, and a link is written out (``https://lnl.wpi.edu/list``) or as
+``[the calendar](https://lnl.wpi.edu/list)``. An email address becomes a link by itself. A new line shows as a new line.
 
 **To put back an older wording:** under `History`, click `Put this one back` beside it. The wording it replaces stays
 in the history.

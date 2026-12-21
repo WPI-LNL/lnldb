@@ -1,4 +1,4 @@
-"""Card access: end date suggestions, the pages and who may use them, adding a level that adds another, bulk requests,
+"""Card access: end date suggestions, the pages and who may use them, adding several levels at once, bulk requests,
 temp IDs and cards, and the lockbox. Every name, ID and ring here is invented."""
 import datetime
 import io
@@ -276,7 +276,8 @@ class AccessPageTests(ViewTestCase):
             self.assertTrue(any('>%s<' % label in line for line in switch), show)
 
     def test_officers_get_the_permissions(self):
-        """migration 0002 and the groups fixture: officers manage access and readers, not levels or reasons."""
+        """Migration 0002 lets officers manage access, not levels or reasons. It names the removed reader permissions
+        too, which open nothing."""
         officer, _ = Group.objects.get_or_create(name='Officer')
         from importlib import import_module
         from django.apps import apps

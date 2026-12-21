@@ -1,3 +1,4 @@
+"""The dashboard's figures (finance.calculators), against numbers small enough to add up by hand."""
 import datetime
 from decimal import Decimal
 

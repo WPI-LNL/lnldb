@@ -99,7 +99,7 @@ class PositionTests(Categories, TestCase):
         self.assertEqual(short(), (True, ['no Sound chief']))
         chief.areas.create(category=self.sound)
         self.assertEqual(short(), (False, []))
-        crew_row(event=self.event, roles=['A2'])  # a wanted named row is not a missing chief
+        crew_row(event=self.event, roles=['A2'])  # a wanted assigned crew row is not a missing chief
         self.assertEqual(short(), (False, []))
         crew_row(event=self.event, tier='chief', departments=[self.sound])
         self.assertEqual(short(), (True, ['a crew chief still wanted']))
@@ -557,7 +557,7 @@ class SwipeTests(Categories, ViewTestCase):
 
 
 class ForgottenTests(Categories, ViewTestCase):
-    """ A forgotten check-out blocks nothing: it closes by itself, and the person or a lead says when they left. """
+    """ A forgotten check-out blocks nothing: it closes by itself, and the person or a crew chief says when they left. """
 
     def setUp(self):
         super().setUp()

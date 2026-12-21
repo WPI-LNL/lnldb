@@ -1,5 +1,5 @@
 """
-Page 3: the ingestion queue, where bank lines become ledger entries.
+The *Queue* tab, where bank lines become ledger entries.
 
 This is the busiest module in the app because it owns the whole intake path:
 uploading a Workday export, confirming it, reconciling a line (singly or in
@@ -59,7 +59,7 @@ PO_STAGED_SESSION_KEY = 'finance_staged_purchase_orders'
 @permission_required('finance.view_subledger', raise_exception=True)
 def queue(request):
     """
-    Page 3: the ingestion queue.
+    The *Queue* tab: every bank line still to settle.
 
     Upload zone on top, then a vertical list of imported-but-unreconciled bank
     lines, each with a routing form whose fields are chosen by the sign of the
@@ -155,7 +155,7 @@ def queue(request):
         # A memo quoting a request lnldb lacks offers to add it, pre-filled.
         'can_add_request': request.user.has_perm('finance.manage_fundingrequest'),
         'bulk_reconcile_form': BulkReconcileForm() if can_edit else None,
-        # Every open reservation, not the per-row shortlist: a bulk draw spans
+        # Every open encumbrance, not the per-row shortlist: a bulk draw spans
         # several lines, so no single line's ranking applies to it.
         'bulk_encumbrance_form': BulkEncumbranceForm() if can_edit else None,
         # Every bill in the queue, not only this page's, that the report puts
@@ -311,7 +311,7 @@ def upload(request):
 
     An import is the one action on this page that is awkward to walk back:
     every line it creates lands in the queue as work somebody now has to do,
-    and undoing it means finding and deleting them by hand. It also happens
+    and undoing it means removing them one at a time, each from its own page. It also happens
     once a month, from a file exported by a system nobody here controls, and
     the two ways it goes wrong are picking last month's export and picking a
     file that is not an export at all. Both are obvious the moment you see a

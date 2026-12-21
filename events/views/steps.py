@@ -1,6 +1,6 @@
 """The pages that move an event to its next status: confirm, decline, accept, cancel, review, close, reopen and the
 rest. ``events/workflow.py`` decides which moves exist and records them. This module asks for what each needs (a
-reason, who called it off) and tells whoever should hear.
+reason, who called it off). ``events/notices.py`` says who hears.
 
 Confirming and reviewing have pages of their own, because an officer corrects the event while doing them. Everything
 else is ``step``: one page with the warnings, a box for a reason and a button.

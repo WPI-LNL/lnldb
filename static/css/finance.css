@@ -248,7 +248,7 @@
     transition: transform 0.15s ease;
 }
 
-/* Bootstrap 3 drops the `collapsed` class while the panel is open. */
+/* Bootstrap drops the `collapsed` class while the panel is open. */
 .fin-fr-head:not(.collapsed) .fin-fr-caret { transform: rotate(90deg); }
 
 .fin-fr-bar { padding: 0 12px 8px; }
@@ -284,7 +284,7 @@
 }
 
 /* ---- Queue row feedback ---------------------------------------------------
-   Each row is allocated on its own without reloading, so success and failure
+   Each row is settled on its own without reloading, so success and failure
    have to be reported next to the row rather than in a banner at the top. */
 .fin-queue-note {
     margin-top: 8px;
@@ -296,11 +296,9 @@
 .fin-queue-note-warning { background: var(--lnl-warn-bg); color: var(--lnl-warn); }
 .fin-queue-note-error { background: var(--lnl-alert-bg); color: var(--lnl-alert); }
 .fin-field-error { color: var(--lnl-alert); font-size: var(--lnl-fs-caption); margin-top: 3px; max-width: 240px; }
-/* A finished row recedes, but its confirmation does not.
-   ``opacity`` on the row faded everything inside it, the success message
-   included, and a child cannot be more opaque than its parent, so no rule on
-   the message could win it back. The row's own parts are faded individually
-   instead, which leaves the message at full strength where it belongs. */
+/* A finished row recedes, but its confirmation does not. The row's own parts
+   are faded one by one: ``opacity`` on the row would fade the success message
+   too, and a child cannot be more opaque than its parent. */
 .fin-queue-done > .fin-queue-head,
 .fin-queue-done > .fin-queue-body > form {
     opacity: 0.55;
@@ -308,8 +306,8 @@
 }
 .fin-busy { opacity: 0.6; cursor: progress; }
 
-/* The way back out of an allocation, offered in the row that was just
-   allocated. Underlined rather than made a button: it sits inside a success
+/* The way back out of an entry, offered in the row that was just
+   settled. Underlined rather than made a button: it sits inside a success
    message, and a second button there competes with the one just pressed. */
 .fin-queue-undo {
     margin-left: 10px;
@@ -364,7 +362,7 @@
 .fin-balance-table .fin-row-idle > td.fin-col-key { color: var(--lnl-text-soft); }
 
 /*
- * An entry filed on the opposite side from the account that paid for it. Not
+ * An entry on the opposite side from the account that paid for it. Not
  * an error (SGA reimburses one account for the other's spending) so it is
  * marked rather than flagged.
  */
@@ -396,8 +394,8 @@ body:has(.fin-bulk-bar.is-visible) { padding-bottom: 8rem; }
    dropdowns is a guessing game. */
 .fin-bulk-label { font-weight: 400; font-size: var(--lnl-fs-caption); margin: 0 -4px 0 4px; opacity: 0.85; }
 
-/* The bar carries two different actions on one selection: reconcile these
-   rows with the same routing, or draw them all from one reservation. The word
+/* The bar carries two different actions on one selection: settle these
+   rows with the same routing, or draw them all from one encumbrance. The word
    between them is what stops the second dropdown reading as a third field of
    the first action. */
 .fin-bulk-or {
@@ -453,11 +451,11 @@ body:has(.fin-bulk-bar.is-visible) { padding-bottom: 8rem; }
    Worked top to bottom, twenty-five rows at a time, so the layout is built for
    scanning: one field component used everywhere, fixed control widths so the
    same box sits in the same place on every row, and captions underneath rather
-   than beside, which is what used to make rows wrap to different heights.
+   than beside, where they would make rows wrap to different heights.
    --------------------------------------------------------------------------- */
 
 /* ---- Import ---------------------------------------------------------------
-   Folded away behind a button: importing happens once a month, reconciling is
+   Folded away behind a button: importing happens once a month, settling is
    the whole point of the page. */
 .fin-import-panel.is-folded { display: none; }
 
@@ -511,7 +509,7 @@ input.hidden-file-input { display: none; }
     border-bottom: 1px solid var(--lnl-border-soft);
 }
 
-/* The bulk-reconcile checkbox. Fixed width whether or not a row has one, so
+/* The bulk bar's checkbox. Fixed width whether or not a row has one, so
    a revenue row (which has nothing to select) does not shift its neighbors'
    amounts sideways and break the column below. */
 .fin-queue-select {
@@ -592,10 +590,10 @@ input.hidden-file-input { display: none; }
 .fin-queue-body { padding: 12px 14px; }
 
 /* ---- "Already encumbered?" -------------------------------------------------
-   One strip above the routing form. Deliberately quieter than the Allocate
+   One strip above the routing form. Deliberately quieter than the Settle
    button below it (most lines were never encumbered, so this is a question
    being asked, not the expected next action) but tinted warning rather than
-   plain, because reconciling past an open encumbrance is the one mistake on
+   plain, because settling past an open encumbrance is the one mistake on
    this page that charges a budget line twice and leaves no trace. */
 .fin-encumbrance-match {
     display: flex;

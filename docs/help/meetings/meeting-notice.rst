@@ -24,7 +24,7 @@ club. The Secretary usually does.
    with this meeting's day, time and room filled in; change them as you like. The Secretary changes the usual words
    under `People`, `Emails` (see :doc:`/help/accounts/edit-emails`).
 
-   - **Subject:** such as `LNL General Body Meeting`.
+   - **Subject:** such as `General meeting on Wednesday, January 14`.
    - **Message:** the email's body. Say when the meeting is and how to get there.
    - **Email to:** the list to send it to. It starts on LNL General Body.
    - **Events:** the events the notice lists. Those from the meeting on start ticked; untick any to leave out.
@@ -41,10 +41,11 @@ club. The Secretary usually does.
     notice 48 hours before, the Secretary's list gets an email reminder. A notice that goes out later than 24 hours
     before still sends, with a warning.
 
-The crew list (`Send crew email`) can be scheduled the same way.
+The crew list can be scheduled the same way. Its button, `Send crew email`, shows on the `Emails` tab once the meeting
+has an email, sent or scheduled.
 
 .. tip::
-    The preview beside `Message` shows the body as you type. It uses Markdown; click `Help?` above the preview for
-    what it can do.
+    The `Message` box uses Markdown and shows the formatting as you type. In the row of buttons above it, the eye shows
+    the message as it will read, and the question mark opens a guide to Markdown.
 
 `Last Modified: December 17, 2026`

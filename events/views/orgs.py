@@ -220,7 +220,7 @@ def org_acceptxfer(request, idstr):
 
     The person who started it has to wait 24 hours, unless they are the current owner, so they can't push it through
     behind the owner's back. Anyone else with the link can accept at once; it is only emailed to the current owner,
-    the client's exec address and the VP.
+    the client's exec address and the Webmaster.
     """
     context = {}
     transfer = get_object_or_404(OrganizationTransfer, uuid=idstr)

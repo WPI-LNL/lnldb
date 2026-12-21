@@ -1,5 +1,5 @@
 """The access app's scheduled jobs (``data/jobs.py`` runs them): reminding whoever has a physical temp card to bring it
-back, and a key ring's owner who still has their ring."""
+back, and telling a key ring's owner who still has it."""
 import datetime
 
 from django.utils import timezone

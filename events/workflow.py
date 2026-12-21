@@ -228,7 +228,7 @@ def _after_review(event, user, note):
 
     event.hours.filter(hours__isnull=True).delete()
     if hasattr(event, 'crew_attendance'):
-        # Anyone still checked in forgot; they or a lead can say when they left.
+        # Anyone still checked in forgot; they or a crew chief can say when they left.
         event.crew_attendance.filter(active=True).update(active=False, forgot=True)
     if event.group_id is None:
         record_free_event(event, user, note)  # a group's review looks at what all its events come to

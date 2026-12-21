@@ -1,3 +1,4 @@
+"""Fiscal years, the money helper, entry types, line identity, and the accounting rules (finance.models)."""
 import datetime
 from decimal import Decimal
 
@@ -452,7 +453,7 @@ class SplitAndSettleTests(TestCase):
 
 
 class EncumbranceTests(TestCase):
-    """ Funds can be reserved before the bank feed catches up. """
+    """ Money can be encumbered before the bank feed catches up. """
 
     def test_encumbrance_needs_no_parent(self):
         entry = ParsedTransaction(amount=Decimal('-75.00'), fund_source=fund('legacy'),
@@ -776,10 +777,9 @@ class MoneyRoundingTests(TestCase):
 
 class EncumbranceTypeTests(TestCase):
     """
-    An encumbrance is money reserved for a purchase that has not happened. No
-    money has left the account and there is no bank line behind it, so calling
-    it an Expense made the two impossible to tell apart in the one column whose
-    whole job is telling rows apart.
+    An encumbrance is money set aside for a purchase that has not happened. No
+    money has left the account and there is no bank line behind it, so the Type
+    column has its own word for it.
     """
 
     def _encumbrance(self, amount='-400.00'):

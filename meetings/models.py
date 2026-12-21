@@ -1,4 +1,5 @@
-"""Meetings: the meetings themselves, their attachments, and the notices and crew lists emailed from them."""
+"""Meetings: the meetings themselves, their types and attachments, each term's weekly meetings, and the notices and crew
+lists emailed from them."""
 import os
 import uuid
 from datetime import timedelta
@@ -26,7 +27,7 @@ def get_default_email():
 def notice_events(events):
     """
     The events a meeting notice may list, soonest first: only Public events, since a notice has a web page anyone can
-    open, and never a test (#732). Used both for the events offered when writing a notice and for the events shown in
+    open, and never a test (#732) or one called off or already billed. Used both for the events offered when writing a notice and for the events shown in
     one already sent.
     """
     return public(events).filter(kind__counts_in_stats=True).order_by('datetime_start')
@@ -152,7 +153,7 @@ delete_files_with_rows(MtgAttachment, 'file')
 
 class MeetingAnnounce(models.Model):
     """A meeting notice: the subject, message, mailing list and the events it lists. One waiting to be sent has
-    ``send_at``, and ``added`` is when it was last saved; ``AnnounceSend`` records each time it went out."""
+    ``send_at``, and ``added`` is when it was first saved; ``AnnounceSend`` records each time it went out."""
     meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE)
     events = models.ManyToManyField(BaseEvent, related_name="meetingannouncements", blank=True)
     subject = models.CharField(max_length=128)
@@ -167,9 +168,9 @@ class MeetingAnnounce(models.Model):
 
     @property
     def reverse_ordered_events(self):
-        """The events this notice lists, soonest first. Sensitive and test events are never listed (#732), even
-        on notices saved before the pickers left them out: a notice goes to a mailing list and has a public web
-        version."""
+        """The events this notice lists, soonest first: only those ``notice_events`` lets through (#732), even on
+        notices saved before the pickers left the rest out, since a notice goes to a mailing list and has a public
+        web version."""
         return notice_events(self.events).select_related('location').prefetch_related(
             'serviceinstance_set__service__category')
 
@@ -272,7 +273,7 @@ def _clock(moment):
 
 class CCNoticeSend(models.Model):
     """A crew list notice: the events coming up and their crew chiefs, with an extra message. ``sent_at`` is when it
-    was sent, or while it waits for ``send_at``, when it was last saved."""
+    was sent, or while it waits for ``send_at``, when it was first saved."""
     meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE, related_name="meetingccnotices")
     events = models.ManyToManyField(BaseEvent, related_name="meetingccnoticeevents", blank=True)
     sent_at = models.DateTimeField(auto_now_add=True)
@@ -293,8 +294,8 @@ class CCNoticeSend(models.Model):
 
     @property
     def reverse_ordered_events(self):
-        """The events this notice lists, soonest first. Sensitive and test events are never listed (#732), even
-        on notices saved before the pickers left them out: a notice goes to a mailing list and has a public web
-        version."""
+        """The events this notice lists, soonest first: only those ``notice_events`` lets through (#732), even on
+        notices saved before the pickers left the rest out, since a notice goes to a mailing list and has a public
+        web version."""
         return notice_events(self.events).select_related('location').prefetch_related(
             'occurrences', 'positions__person', 'positions__areas__category')

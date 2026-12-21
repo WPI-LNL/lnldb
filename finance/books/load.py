@@ -41,7 +41,7 @@ LEDGER = [finance.ParsedTransaction, finance.Encumbrance, finance.PurchaseOrderL
           finance.WorkdayTransaction, finance.FRLineItem, finance.BudgetCategory, finance.FundingRequest,
           finance.FundTransfer, finance.FiscalYearClose, finance.BalanceCheckpoint]
 
-#: The sheets this phase loads with their ids: everything up to and including the overrides that is not billing.
+#: The sheets loaded with their ids: everything up to and including the overrides that is not billing.
 LOADED = ['projects.csv', 'funding_requests.csv', 'budget_categories.csv', 'funding_request_lines.csv',
           'workday_lines.csv', 'purchase_orders.csv', 'purchase_order_lines.csv', 'encumbrances.csv', 'entries.csv',
           'checkpoints.csv', 'year_closes.csv', 'transfers.csv', 'overrides.csv']

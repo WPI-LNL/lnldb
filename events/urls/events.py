@@ -1,5 +1,5 @@
 """Event URLs, under ``/db/events/``: the event list (and old list addresses that redirect to it), the event
-page and its steps, crew and details, and check-in."""
+page and its steps, crew, services, files and documents, check-in, programs and groups, and the Calendar page."""
 from django.conf.urls import include
 from django.urls import re_path, reverse_lazy
 from django.utils.text import format_lazy

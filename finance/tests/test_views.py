@@ -1,3 +1,4 @@
+"""The finance pages, their permissions, and the flows that span several requests."""
 import datetime
 import json
 import logging

@@ -704,7 +704,7 @@ class HiddenEventTests(TestCase):
 
 
 class NeedsChiefTests(TestCase):
-    """ An event wants as many leads as it has lead positions, and one if it has none. """
+    """ An event wants a chief in every department it books, and nobody still wanted in a chief's row. """
 
     def setUp(self):
         self.now = timezone.now()

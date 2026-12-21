@@ -20,7 +20,7 @@ Your choice is remembered by the browser you made it in. If you use the LNLDB on
 another browser, choose again there.
 
 .. note::
-    A few pages always stay one way: the public pages, such as the login and payment pages, are always light, and the
-    welcome screens for new members are always dark.
+    A few things always stay one way: the welcome page for new members is always dark, and printed pages and PDFs are
+    always light.
 
 `Last modified: December 9, 2026`

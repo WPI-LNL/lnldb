@@ -14,7 +14,8 @@ from urllib.parse import parse_qsl
 from data.navigation import AREAS, build_shell, find_area, find_tab
 
 #: Every link the drop-down menus offered before the shell replaced them
-#: (site_tmpl/admin.nav.html at fedbfff), as URL names, less the equipment, MDM, Messages, Slack reports and Workshops pages removed since.
+#: (site_tmpl/admin.nav.html at fedbfff), as URL names, less the equipment, MDM, Messages, Slack reports and Workshops
+#: pages, which were removed.
 OLD_MENU = [
     'my:events', 'events:new', 'events:prerequest', 'events:prospective', 'events:findchief',
     'events:incoming', 'events:confirmed', 'events:open', 'events:closed', 'events:all', 'events:allfuture',

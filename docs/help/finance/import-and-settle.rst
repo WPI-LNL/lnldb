@@ -149,8 +149,8 @@ Sometimes the row stops with an amber box instead: what you chose isn't how it n
 Funding Request money with no line, a line SGA hasn't approved yet, or SGA's reimbursement with no request named. If
 it's a slip, change the boxes and settle again. If it's really what happened, tick `Save anyway`, write one line
 under **Why**, and settle. The entry's page then says *Saved despite a check* with your reason, and the **Overrides**
-report lists it. The split page and an entry's own page work the same way. `Settle many lines at once` never saves
-past a check: those rows are left in the queue and named, to settle one at a time.
+report lists it. The split page and an entry's own page work the same way. `Settle selected`, for many lines at once,
+never saves past a check: those rows are left in the queue and named, to settle one at a time.
 
 Tags on a row
 ^^^^^^^^^^^^^
@@ -163,7 +163,8 @@ Tag                          What to do
 Maybe encumbered             You logged a purchase in advance that might be this line. Use `Already encumbered?` on the
                              row instead of settling it the ordinary way; see :doc:`encumbrances`.
 Which event?                 The line's category is gear hired in for a show, but it doesn't say which show. Choose the
-                             event under `More`.
+                             event under `More`. On a payment for LNL's work, no event could be found from the memo:
+                             choose it under `Link to event`.
 Unknown request              The memo quotes an SGA funding request number that isn't in the app yet. Click
                              `Add F.26.195` (or whichever number) to enter it, pre-filled, then come back.
 A.27.16 or F.27.16?          The memo's request number isn't in the app, but the same number is under another letter.
@@ -244,4 +245,4 @@ Check Against Workday
 Once the queue is empty, open the `Balances` tab and record Workday's current balance for each account. If the app's
 figure disagrees, a line is missing or was imported twice. See :doc:`balances`.
 
-`Last Modified: November 30, 2026`
+`Last Modified: December 21, 2026`

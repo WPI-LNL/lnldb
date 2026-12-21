@@ -1,3 +1,4 @@
+"""The test case every app's view tests are built on (docs/develop/contribute.rst, "Views")."""
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase, override_settings
@@ -6,6 +7,8 @@ from django.test.utils import CaptureQueriesContext
 
 @override_settings(TEMPLATE_STRING_IF_INVALID='TEMPLATE_WARNING [%s]')
 class ViewTestCase(TestCase):
+    """Signs in ``self.user``, who has no permissions until the test gives them some."""
+
     def setUp(self):
         # A throwaway login for tests; never a real account.
         self.credentials = {'username': 'testuser',
@@ -21,6 +24,8 @@ class ViewTestCase(TestCase):
         self.client.force_login(self.user)
 
     def assertOk(self, response, status_code=200, binary=False):
+        """The page answered with this status, and no template used a variable it wasn't given. ``binary`` is for a file,
+        whose text isn't read."""
         if binary:
             return self.assertEqual(response.status_code, status_code)
         else:

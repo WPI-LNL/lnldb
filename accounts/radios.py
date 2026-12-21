@@ -2,8 +2,8 @@
 
 LNL's are checked out of the multi unit charger (MUC) and back, as key rings are in the lockbox
 (``access/lockbox.py``). Checking out or in ticks the radios in the charger; a hand-off happens away from
-it, so it checks nothing. LNL's radios have no owner, so nobody is told of a move and nothing is sent however long one is
-out (R3). A radio not ticked shows *Missing* until a later check ticks it, and the Repeater Manager group is told the
+it, so it checks nothing. LNL's radios have no owner, so nobody is told of a move and nothing is sent however long one
+is out (R3). A radio not ticked shows *Missing* until a later check ticks it, and the Repeater Manager group is told the
 first time a check finds it missing, each in the ways they chose in Preferences, as the lockbox tells exec (R9)."""
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -16,7 +16,8 @@ from events.tell import tell_always
 
 from .models import Radio, RadioChange, RadioMove
 
-#: The groups whose members may take a radio or be handed one (``accounts.use_radio`` is granted to the same ones).
+#: The groups whose members may take a radio or be handed one. ``accounts.use_radio``, which opens the Checkout page, is
+#: granted to these and to Repeater Manager.
 GROUPS = ('Active', 'Officer', 'Alumni')
 
 #: The group told of radios missing from the charger.
@@ -27,7 +28,8 @@ VERBS = {RadioMove.OUT: "Check out", RadioMove.IN: "Check in", RadioMove.HAND_OF
 
 
 def may_hold(user):
-    """Active, an officer or an alum, and agreed to the repeater guidelines (R13)."""
+    """Whether they may take one of LNL's radios or be handed one: Active, an officer or an alum, and agreed to the
+    repeater guidelines (R13)."""
     return user.repeater_ok and user.groups.filter(name__in=GROUPS).exists()
 
 

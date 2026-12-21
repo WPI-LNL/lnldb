@@ -34,8 +34,8 @@ Create and Send a Bill
     An event is billed only once it's reviewed. If it still says `Happened`, ask whoever reviews it.
 
 #. Click `Create bill` on the event page. It shows once the event is reviewed, and not for an event on a multi-bill,
-   which is billed there.
-#. Check the date billed and the amount. They start as today and the total from the `Price Breakdown`.
+   which is billed there, or in a group, which is billed from the group's page.
+#. Check the date billed and the amount. They start as today and the total from the `Price breakdown`.
 #. Click `Save and make email` to email the client for their worktag, or `Save and return` to send nothing yet.
 #. The email page fills in a subject and a message you can change. `User recipients` are people to send it to, and
    `Client recipients` the client's exec board aliases. Click `Send email`. The bill goes with it as an attachment.
@@ -70,7 +70,7 @@ Mark a Bill as Paid
 Most bills are marked paid in the finance queue, as the payment from Workday that covers them is settled. See
 :doc:`/help/finance/billing`.
 
-Otherwise, click `Mark paid...` beside the bill on the `Billing` tab. The button also appears on event lists
+Otherwise, click `Mark paid…` beside the bill on the `Billing` tab. The button also appears on event lists
 such as `Events` > `All`. It opens a form asking the day the bill was paid. If no
 payment received in Workday covers the bill, it also asks how it was paid, such as a check or cash.
 

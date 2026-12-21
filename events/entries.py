@@ -26,7 +26,7 @@ from events.models import BaseEvent, CalendarNote, EventKind, EventOccurrence, g
 from events.states import OFF, UNDECIDED, State
 from events.visibility import LISTED, visible_to
 
-#: How far ahead a feed lists office hours, which have no end date.
+#: How far ahead office hours are drawn when no last day is asked for, as they have no end date.
 OFFICE_HOURS_AHEAD = datetime.timedelta(weeks=8)
 #: How far back a signed-in calendar goes, and the feed.
 BACK, FEED_BACK = datetime.timedelta(days=60), datetime.timedelta(days=365)
@@ -141,7 +141,7 @@ def _for_signed_in(user, events, first, last):
 
 
 def for_members(user, first=None, last=None):
-    """``first`` and ``last`` are the days a calendar shows; a feed leaves them out."""
+    """``first`` and ``last`` are the days a calendar shows: ``BACK`` ago, and no end, if left out."""
     if not user.has_perm('events.view_events'):
         return []
     return _for_signed_in(user, BaseEvent.objects.filter(visibility__in=LISTED).exclude(state=State.DECLINED), first, last)

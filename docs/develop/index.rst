@@ -30,8 +30,8 @@ Questions go to `GitHub Discussions <https://github.com/WPI-LNL/lnldb/discussion
 API
 ===
 
-The LNLDB has a small public, read-only API that the club's website uses: officers, office hours, upcoming events,
-website notices and the sitemap. No login is needed. See :doc:`../api/overview`.
+The LNLDB has a small public, read-only API that the club's website uses: officers, office hours, the weekly meetings,
+upcoming events, website notices and the sitemap. No login is needed. See :doc:`../api/overview`.
 
 .. seealso::
-    `API Reference <https://lnl.wpi.edu/api/schema/swagger/>`_
+    `API Reference <https://lnl.wpi.edu/api/schema/swagger/>`_ (log in to the LNLDB first)

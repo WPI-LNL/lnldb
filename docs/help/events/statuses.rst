@@ -3,7 +3,7 @@ Event Statuses
 ==============
 
 Every event has one status. It says how committed both sides are, and it decides what can be done next. The blue button
-at the top of an event's page is the usual next step; less common ones are under `More`.
+at the top of an event's page is the usual next step; the others, such as `The client has asked`, are under `More`.
 
 ======================  ==============================================================  ===============================
 Status                  What it means                                                   What usually happens next
@@ -52,10 +52,11 @@ Canceling, declining and reopening
 
 - **Decline** is for saying no before LNL has said yes. After that, use `Cancel event`, which asks who called it off.
 - A client can cancel their own event until it has happened. The Vice President is emailed when they do.
-- Everyone assigned to an event is emailed when it is canceled, and again if it is reopened.
+- Everyone on the crew or signed up is told when an event is canceled, and again if it is reopened, by email or Slack as
+  they picked in their preferences.
 - A canceled event leaves the public calendar. Members still see it on theirs, marked *Canceled*, and `Events` > `Called
   off` lists them with the declined ones.
-- **Reopen** puts an event back to the status it had.
+- **Reopen** puts an event back to the status it had, or an earlier one if you pick it.
 - If a canceled event still owes something, such as a rental that was already paid for, use `Bill cancellation costs`.
 
 Events LNL isn't doing after all

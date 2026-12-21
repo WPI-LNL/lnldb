@@ -1,3 +1,5 @@
+"""Meetings: the pages and who may open them, the form with its repeats, attendance, files, notices sent now or later,
+crew lists and calendar invites. The term's weekly meetings are in ``test_terms.py``."""
 import datetime
 
 from django.test import TestCase
@@ -371,7 +373,8 @@ class MeetingsViewTest(ViewTestCase):
 
 
 class SensitiveEventsInNoticesTest(ViewTestCase):
-    """ Sensitive and test events never reach a meeting notice or the meeting page's events tab (#732). """
+    """ Events that aren't Public, and tests, never reach a meeting notice, nor the meeting page's events tab unless
+    the reader may see hidden events (#732). """
 
     def setUp(self):
         super().setUp()

@@ -1,3 +1,4 @@
+"""The fixture files a new database is given still load."""
 from glob import glob
 
 from django.core import management

@@ -46,40 +46,40 @@ def guarding_match(txn):
 
 def encumbrance_draw(reserved, remaining, stretch=True):
     """
-    How much of one reservation this bank line takes, and whether that ends it.
+    How much of one encumbrance line this bank line takes, and whether that ends it.
 
     Three shapes, and the arithmetic has to tell them apart because charging the
     wrong one of them to a budget line is invisible afterwards. Everything here
     is negative (money going out) so the comparisons are on magnitude.
 
-    * **The reservation is larger than the line.** One encumbrance covering ten
-      invoice lines is the ordinary case: somebody reserves what the whole job
+    * **The encumbrance is larger than the line.** One encumbrance covering ten
+      invoice lines is the ordinary case: somebody encumbers what the whole job
       will cost and Workday delivers it a line at a time. The line takes what it
-      needs and the reservation stays open for the rest.
+      needs and the encumbrance stays open for the rest.
     * **The line is larger, but not by much.** An estimate is a round number and
-      an invoice is not, so $200.00 reserved against $203.55 charged is the
-      estimate being an estimate. The reservation covers the line and closes.
-    * **The line is larger by a lot.** A $200 reservation is not evidence about
+      an invoice is not, so $200.00 encumbered against $203.55 charged is the
+      estimate being an estimate. The encumbrance covers the line and closes.
+    * **The line is larger by a lot.** A $200 encumbrance is not evidence about
       a $2,000 charge. It covers the $200 it was written for and the rest of the
       line stays in the queue to be routed on its own: silently swallowing the
-      difference would charge the budget line $1,800 nobody reserved, which is
+      difference would charge the budget line $1,800 nobody encumbered, which is
       the exact failure this whole feature exists to prevent.
 
     With ``stretch`` off, the second shape is treated as the third: the
-    reservation covers what it says and no more. See
+    encumbrance covers what it says and no more. See
     :func:`draw_whole_encumbrance`, where only the last line may stretch.
     Either way the callers warn about the second and third shapes; see
     :func:`over_encumbered`.
 
     :returns: ``(draw, exhausted)``; what this line takes, and whether the
-        reservation has nothing left afterwards.
+        encumbrance has nothing left afterwards.
     """
     reserved, remaining = money(reserved), money(remaining)
     if abs(reserved) > abs(remaining):
         return remaining, False
     if not stretch:
         return reserved, True
-    # Within the tolerance the difference is estimate noise, so the reservation
+    # Within the tolerance the difference is estimate noise, so the encumbrance
     # stretches to cover the line; beyond it, it covers only what it says.
     slack = abs(money(remaining)) * ENCUMBRANCE_CLOSE_ENOUGH
     covers_the_line = abs(remaining - reserved) <= slack
@@ -91,7 +91,7 @@ def _matched_description(txn):
     What an encumbrance line reads as once it is an entry on ``txn``.
 
     The Workday memo, the same way the queue's own form fills it in. The
-    encumbrance's name was how the Treasurer found the reservation before the
+    encumbrance's name was how the Treasurer found it before the
     charge existed; once it has cleared, the memo says what the money actually
     bought, and the link back to the encumbrance is kept on the entry anyway.
     """
@@ -100,15 +100,15 @@ def _matched_description(txn):
 
 def _slice_from_encumbrance(entry, txn, amount, user):
     """
-    One bank line's share of a reservation, as its own ledger entry.
+    One bank line's share of an encumbrance line, as its own ledger entry.
 
-    Written when the reservation is bigger than the line and so survives it.
+    Written when the encumbrance is bigger than the line and so survives it.
     The routing is copied, since somebody already decided what this money
     was for, but the receipt is not: it is evidence of
-    a purchase that has cleared, and what is left reserved has not. Nor is the
+    a purchase that has cleared, and what is left encumbered has not. Nor is the
     description: the entry reads as the Workday line does.
 
-    ``created_by`` is the person allocating, while the reservation keeps whoever
+    ``created_by`` is the person settling, while the encumbrance keeps whoever
     wrote it. The two are different facts and the ledger has room for both.
     """
     return ParsedTransaction(
@@ -135,11 +135,11 @@ def draw_from_encumbrance(entry, txn, user, stretch=True, limit=None):
     """
     Charge as much of ``entry`` as ``txn`` accounts for against ``txn``.
 
-    The reservation is the thing that persists. It keeps its primary key, its
+    The encumbrance line is what persists. It keeps its primary key, its
     author and its whole revision history across every line it pays for, and
     shrinks as each one lands; only the line that finishes it off takes the row
     itself. That is what lets ten Workday lines map to one encumbrance without
-    the reservation's identity churning underneath the Treasurer: it stays the
+    its identity churning underneath the Treasurer: it stays the
     same row in the picker, reading down towards zero.
 
     Raises ``ValidationError`` if the result would not be a legal entry, having
@@ -149,14 +149,14 @@ def draw_from_encumbrance(entry, txn, user, stretch=True, limit=None):
     several lines (:func:`draw_po_line`); otherwise it may take all it has left.
 
     :returns: ``(drawn, exhausted)``; how much this line took, and whether the
-        reservation is now closed.
+        encumbrance is now closed.
     """
     remaining = txn.unallocated_amount if limit is None else limit
     draw, exhausted = encumbrance_draw(entry.amount, remaining, stretch=stretch)
 
     if not exhausted:
-        # The reservation outlives this line, so the line gets a copy and the
-        # reservation is written down by what it just paid for.
+        # The encumbrance outlives this line, so the line gets a copy and the
+        # encumbrance is written down by what it just paid for.
         slice_ = _slice_from_encumbrance(entry, txn, draw, user)
         # Whatever the encumbrance line was saved past, the money drawn from
         # it was too.
@@ -169,7 +169,7 @@ def draw_from_encumbrance(entry, txn, user, stretch=True, limit=None):
         entry.save()
         return draw, False
 
-    # Nothing left over, so the reservation becomes this line's entry rather
+    # Nothing left over, so the encumbrance becomes this line's entry rather
     # than spawning one and deleting itself: the row keeps its history.
     entry.held_before_match = entry.amount
     entry.parent_transaction = txn
@@ -390,9 +390,9 @@ def draw_message(txn, entry, reserved, drawn, exhausted, settled):
     """
     What one drawdown did, in a sentence, and whether it is a warning.
 
-    Says all three of what the line took, what the reservation has left, and
+    Says all three of what the line took, what the encumbrance has left, and
     what the line still needs, because any of them can be non-obvious after a
-    draw: a reservation spanning ten lines is neither used up nor
+    draw: an encumbrance spanning ten lines is neither used up nor
     untouched, and the Treasurer has no other way to see where it stands
     without going and looking.
 

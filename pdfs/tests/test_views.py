@@ -295,7 +295,7 @@ class PdfViewTest(TestCase):
             self.assertContains(response, '>%s</h1>' % word)
 
     def test_looking_keeps_nothing(self):
-        """ Only sending a quote or a bill keeps one (events/documents.py). """
+        """ Only making a quote or sending a bill keeps one (events/documents.py). """
         self.client.get(reverse("events:bills:pdf", args=[self.e.pk]))
         self.assertIsNotNone(views.generate_event_bill_pdf_standalone(event=self.e4))
         self.client.get(reverse('events:bill-pdf-multi', args=["%s,%s" % (self.e2.pk, self.e3.pk)]))

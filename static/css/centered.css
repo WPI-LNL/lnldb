@@ -1,5 +1,6 @@
-/* Full-screen centered pages (base_centered.html): login, the new member welcome and wizard, the account forms, the
-   scope request, maintenance and the error pages. */
+/* Full-screen centered pages (base_centered.html): the signed-out pages (base_account.html), the new member welcome and
+   wizard, maintenance and the error pages. lnl-centered-bar, lnl-centered-content, lnl-left, nobullet and lnl-scope-icon
+   are unused. */
 
 .lnl-centered .lnl-centered-bar {
     background-color: var(--lnl-navbar);
@@ -96,7 +97,7 @@
     }
 }
 
-/* The onboarding column, and an app's icon on the access request screen. */
+/* The onboarding column. */
 .lnl-centered .lnl-onboard-page { max-width: 700px; }
 .lnl-centered .lnl-scope-icon { max-width: 35%; border-radius: 5px; }
 

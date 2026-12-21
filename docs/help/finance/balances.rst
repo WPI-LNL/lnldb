@@ -150,11 +150,11 @@ Close the Year
 After June 30, once June's lines are imported and settled, close the year. Click `Close FY26` (or whichever year) on the
 `Balances` tab. The page has four steps:
 
-#. **Still open**: lines still in the queue, open encumbrances, and whether each account has a June 30 Workday
+#. **Still open in FY26**: lines still in the queue, open encumbrances, and whether each account has a June 30 Workday
    balance that agrees with the ledger. None of these stops you closing, because Workday keeps posting into a year for
    weeks after it ends.
-#. **What Workday says on June 30**: enter each account's June 30 balance from Workday.
-#. **Balances that can't just carry forward:**
+#. **What Workday says on Jun 30, 2026**: enter each account's June 30 balance from Workday.
+#. **Balances that cannot just carry forward:**
 
    - An **overspent SGA budget** has to be covered from LNL's own money. This is ticked by default.
    - **Funding request money SGA still owes** carries into next year. If SGA has refused to pay some of it, write that
@@ -170,4 +170,4 @@ Closing records every account's cash and fund balances as they stood, and makes 
 since the close. If the new figures are right, click `Reopen` and close the year again to record them. Reopening takes
 back the year-end transfers; the Workday balances you entered stay.
 
-`Last Modified: November 1, 2026`
+`Last Modified: December 21, 2026`

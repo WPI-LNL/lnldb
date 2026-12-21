@@ -2,8 +2,9 @@ Slack
 =====
 
 This module connects the LNLDB with our Slack workspace using the Slack API. This integration relies on our own custom
-app (a bot) which has already been installed into the workspace. It posts notifications, welcomes new members, manages
-channel membership and receives Slack's event callbacks; it no longer handles message reports or RT tickets.
+app (a bot) which has already been installed into the workspace. It sends people the notices they asked to get on
+Slack, welcomes new members, adds and removes officers on the exec channel, shows on a profile whether someone is on
+Slack, and receives Slack's event callbacks.
 
 Slack signs every event callback with the app's signing secret. ``slack.api.handle_event`` checks that signature and
 its timestamp (five minutes at most) and refuses anything that doesn't verify. While ``SLACK_SIGNING_SECRET`` is not

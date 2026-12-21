@@ -13,6 +13,7 @@ from events.models import Organization
 
 
 def require_signed_in(request):
+    """Refuse (403) a search from someone who isn't signed in."""
     if not request.user.is_authenticated:
         raise PermissionDenied
 

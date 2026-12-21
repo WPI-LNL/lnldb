@@ -85,7 +85,7 @@ def make_request(reference='F.26.86', name='Film Posters and Concessions', fisca
 
 
 def spend(request, amount, date, encumbrance=False):
-    """ Spending against the request's line: on a bank line, or only reserved. """
+    """ Spending against the request's line: on a bank line, or only encumbered. """
     line = request.line_items.first()
     if encumbrance:
         return ParsedTransaction.objects.create(

@@ -1206,8 +1206,8 @@ def work_split(period, today=None):
     """
     How LNL's work divides between student organizations and departments (with
     outside clients), by the value of what each used rather than by what was
-    billed. From FY27 a student organization's show is invoiced at nothing, but
-    it wears the gear like any other.
+    billed. From FY27 an SGA-funded show is charged only for its sub-rentals and
+    one-off charges, but it wears the gear like any other.
 
     The *external wear percentage* is the departmental and outside share of
     that value, over the work that can be placed:

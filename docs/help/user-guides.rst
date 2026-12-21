@@ -39,6 +39,7 @@ Accounts
     accounts/member-roles
     accounts/add-pronouns
     accounts/edit-emails
+    accounts/radios
 
 Events
 ^^^^^^

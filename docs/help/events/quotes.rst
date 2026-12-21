@@ -35,7 +35,8 @@ For a group of events with one payer, make it from the group's page instead. One
 When the client says yes
 ------------------------
 
-A new quote says `Waiting for the client`. When they say yes, click `Record their yes` beside it and say who, and anything they added, such as "by email, if we can start at 6".
+A new quote says `Waiting for the client`. When they say yes, click `Record their yes` beside it and say who, and
+anything they added, such as "by email, if we can start at 6".
 
 Exec are told. The event isn't confirmed until an officer confirms it.
 
@@ -63,7 +64,7 @@ take it off the event.
 What the client needs
 ---------------------
 
-`Edit services`, on the `Services` tab, has the questions for each service, such as how many microphones, and its
-notes. They print on the workorder. In the notes, a new line shows as a new line and a pasted link can be clicked.
-Markdown works too, so `[the plot](https://example.com)` gives a link its own words. On that page, drag the services in a category by the handle to change the
-order they're listed in.
+`Edit services`, on the `Services` tab, has the questions for each service, such as how many microphones, and its notes.
+They print on the workorder. In the notes, a new line shows as a new line and a pasted link can be clicked. Markdown
+works too, so `[the plot](https://example.com)` gives a link its own words. On that page, drag the services in a
+category by the handle to change the order they're listed in.

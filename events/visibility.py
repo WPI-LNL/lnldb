@@ -17,6 +17,7 @@ from events.states import OFF
 
 
 class Visibility(models.TextChoices):
+    """Who finds an event, from most people to fewest. The module says what each one means."""
     PUBLIC = 'public', 'Public'
     MEMBERS = 'members', 'Members'
     INVOLVED = 'involved', 'Involved only'

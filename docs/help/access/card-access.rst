@@ -20,7 +20,7 @@ Add someone
    form asks you to type it. For a new exec member, tick Current Executive Board and Office Group together, each with
    its own date. The temp ID level isn't listed: temp ID access goes through **Ask for a temp ID**.
 #. Leave the status at **To request**, so it goes on the next request to WPI. Pick **Active** only for access WPI's
-   system already has. After that the status moves by itself as the request is sent and answered.
+   system already has. Then click **Add**. After that the status moves by itself as the request is sent and answered.
 
 To change someone's reasons or end date later, click **Change** on their row. For active access, a new end date goes to
 WPI on the next request, unless you pick **It's already changed in WPI's system**. While access is **Requested**, its
@@ -67,10 +67,10 @@ Physical cards are for alumni without WPI IDs, and an alum's request always gets
 the exec member who approved it hands you a card from storage and clicks **Hand over a card**. You're reminded to give
 it back a few days after your dates end.
 
-Officers keep track of the cards under **People**, **Access**, **Temp cards**: click **Mark returned** when one comes back,
-**Mark lost** if it's gone (then email campus card access to have it deactivated), and **Mark found** if it turns up (then ask
-them to turn it back on). The message gives the card's number to put in the email. New cards are added in the admin,
-under **Temp cards**, with the 5-digit number on the card.
+Officers keep track of the cards under **People**, **Access**, **Temp cards**: click **Mark returned** when one comes
+back, **Mark lost** if it's gone (then email campus card access to have it deactivated), and **Mark found** if it
+turns up (then ask them to turn it back on). The message gives the card's number to put in the email. New cards are
+added in the admin, under **Temp cards**, with the 5-digit number on the card.
 
 Key rings in the lockbox
 ------------------------

@@ -1,4 +1,4 @@
-"""The event lists (``events/lists.py``): what each holds, and that its calendar holds the same."""
+"""The event lists (``events/lists.py``): what each holds, its links, sorting, and how much it asks the database."""
 import datetime
 from unittest import mock
 

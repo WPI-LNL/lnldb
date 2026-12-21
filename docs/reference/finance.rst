@@ -178,9 +178,9 @@ Every page is under ``/db/finance/``. Looking needs ``view_subledger`` (the
 *SGA Funding* tab needs ``view_fundingrequest``, which is granted with it); the last
 column is what changing anything there needs. Every page is a tab across the
 top of the others, and the site's *Finance* menu lists the same pages in the
-same order, to the same people. Under them are *Import Workday Export*, for
+same order, to the same people. Under them are *Import Workday export*, for
 whoever can import, which opens the queue with its import panel unfolded
-(``?import=1``), and *Add Encumbrance*, for whoever can edit the subledger.
+(``?import=1``), and *Add encumbrance*, for whoever can edit the subledger.
 
 ===========  ==============  ===============================================  ==========================
 Tab          URL             What it is for                                   To change anything
@@ -208,7 +208,7 @@ Reports      ``reports/``    Nine reports to print or download
 
 Three more pages are reached from those: one bank line
 (``transaction/<pk>/``, with its split form and undo), one entry
-(``entry/<pk>/``, with its receipt and audit trail), and *Add Encumbrance*
+(``entry/<pk>/``, with its receipt and audit trail), and *Add encumbrance*
 (``encumbrance/new/``; an existing one is changed at ``encumbrance/<pk>/`` and
 deleted at ``encumbrance/<pk>/delete/``). Uploading Workday's purchase order report
 opens *Purchase orders* (``queue/upload/purchase-orders/``), where its proposed
@@ -258,6 +258,11 @@ Where                                        What it holds
                                              validate it
 :mod:`finance.billing`                       The stage each bill is at, which the Billing page, the event
                                              page's *Next step* box and the Owed to LNL report all read
+:mod:`finance.checks`                        The rules that can be saved past with a reason, and recording
+                                             it; see *Checks, fixed rules and overrides*
+:mod:`finance.corrections`                   Removing a line imported by mistake, and moving a request or
+                                             budget line to the other side with its money
+:mod:`finance.encumbrances`                  What settling a bank line does to an encumbrance
 :mod:`finance.billing_forms`                 The bill and multi-bill forms, moved from the events app
                                              with the bills; see *The bills moved here from the events
                                              app*
@@ -277,14 +282,16 @@ Where                                        What it holds
 :mod:`finance.lookups`                       The event and project autocompletes
 :mod:`finance.admin`, :mod:`finance.apps`    The admin, and the signals that drop cached settings
 ``finance/books/``                           The books file: what is in it (``format``), writing one
-                                             (``export``) and reading one back (``load``); see *The books
-                                             file*
-``finance/management/commands/``             Development tools; see *Management commands*
+                                             (``export``), reading one back (``load``) and bringing an
+                                             older one up to date (``upgrades``); see *The books file*
+``finance/management/commands/``             The billing digest, the books file and development tools; see
+                                             *Management commands*
+``finance/jobs.py``                          When the weekly billing digest runs
 ``finance/tests/``                           The test suite; its map is :mod:`finance.tests`
 ``site_tmpl/finance/``                       The templates, whose comments explain the layout choices
 ``static/js/``, ``static/css/finance.css``   ``queue.js``, ``routing.js``, ``split.js``,
-                                             ``fr_lines.js``, ``ledger.js``, ``charts.js``,
-                                             ``po_review.js``
+                                             ``encumbrance.js``, ``fr_lines.js``, ``budget.js``,
+                                             ``ledger.js``, ``charts.js``, ``po_review.js``
 ``fixtures/groups.json``                     Who holds the finance permissions
 ===========================================  ===========================================================
 
@@ -292,11 +299,12 @@ Page layout
 ~~~~~~~~~~~
 
 Every page extends ``finance/base_finance.html``, which draws the filter bar under
-the site's page header (``page_bar``), as every filter bar on the site sits under its title. A page fills in the header's blocks like any other page of
-the site ("Page headers" in ``docs/develop/front-end.rst``): ``page_back`` is the
-way back from a record or a form, ``page_title`` the title, ``page_actions`` the
-buttons on the right, and ``page`` everything below. ``page_sub`` is a line under
-the title for facts about this period or record, such as its date and amount. It
+the site's page header (``page_bar``), as every filter bar on the site sits under
+its title. A page fills in the header's blocks like any other page of the site
+("Page headers" in ``docs/develop/front-end.rst``): ``page_back`` is the way back
+from a record or a form, ``page_title`` the title, ``page_actions`` the buttons on
+the right, and ``page`` everything below. ``page_sub`` is a line under the title
+for facts about this period or record, such as its date and amount. It
 never says what the page is for: a tab has no ``page_sub`` unless it has a fact to
 give. How a page works goes in the help pages, or, if it has to be on the page,
 folded away in a ``fin-howto`` ``<details>`` so the page opens on its figures. A
@@ -309,7 +317,9 @@ no other page has, under names that start ``fin-``.
 A button's size comes from where it sits, in ``lnl-theme.css`` for the whole
 site, not from a class: 30px by default, and 24px in a table row, a card header
 or an alert. So ``btn-sm`` has no place in these templates, nor
-``form-control-sm``: a field is 30px like a standard button.
+``form-control-sm``: a field is 30px like a standard button. On a touch screen
+all of them grow by themselves ("On a touch screen" in
+``docs/develop/front-end.rst``), so a page sets no size of its own.
 
 Blue (``btn-primary``) is the one main action of a group, gray (``btn-outline-secondary``)
 any other action, a link the quiet ones, and solid red is the last step of a
@@ -321,7 +331,13 @@ Icons come from Bootstrap Icons (``<i class="bi
 bi-NAME">``), and each meaning has one: ``plus-lg`` to add, ``pencil`` to edit,
 ``download`` to download, ``file-earmark`` for a PDF or form, ``bookmark`` for an
 encumbrance, ``scissors`` to split, and ``lock`` for anything locked, closed or
-read-only. An empty state is ``inbox``, ``search`` or ``check-circle``.
+read-only. An empty state is ``inbox``, ``search`` or ``check-circle``. Run
+``tools/icon_font.py`` after using an icon the site has not used before.
+
+A page's own script goes in its ``extras`` block, through ``{% asset %}`` and with
+``defer``, and Chart.js is loaded only where there is a chart. ``{% asset %}``
+(:func:`finance.templatetags.finance_extras.asset`) gives a file an address that
+changes when the file does, so a browser never runs an old copy.
 
 A bar on the page takes its colors from the charts. A burndown uses those of
 *Money in vs money out*, ``--lnl-alert-strong`` for spent and ``--lnl-ok-strong``
@@ -408,6 +424,10 @@ Migration                                   What it does
                                             the tables
 ``0019_help_text_wording_2``                More help texts reworded, and an invented example ISD
                                             number; no change to the tables
+``0020_help_text_wording_3``                Help texts of the settings, funds, revenue sources and
+                                            spend categories reworded; no change to the tables
+``0021_american_spelling``                  American spelling in help texts and in *Service color*;
+                                            no change to the tables
 ==========================================  ======================================================
 
 Tables and seed rows are kept in separate files because production runs on
@@ -481,14 +501,12 @@ split page and the entry page alike. Rule 3 is otherwise checked only from the
 refund's side, and splitting the purchase again smaller would have given its
 fund and FR line back more than was spent.
 
-An encumbrance is money set aside for a purchase that has not happened yet, and
-it read as *Expense* in the ledger's Type column until it got a word of its own.
-The two are different things: no money has left the account, there is no bank line
-behind it, and it stops being an encumbrance when the real charge is imported.
-The one column whose entire job is telling rows apart was showing the two as
-identical. Only the label is new: an encumbrance still carries expense routing,
-still answers yes to ``is_expense``, and is still counted as spending
-everywhere it was before.
+An encumbrance is money set aside for a purchase that has not happened yet, so the
+ledger's Type column gives it a word of its own rather than *Expense*: no money has
+left the account, there is no bank line behind it, and it stops being an
+encumbrance when the real charge is matched to it. Only the word differs. An
+encumbrance carries expense routing, answers yes to ``is_expense``, and uses up its
+SGA line and fund as an expense does.
 
 The ledger's Type dropdown offers the same four words, and each one matches
 exactly the rows the column labels with it: ``ParsedTransaction.entry_type_q``
@@ -535,22 +553,26 @@ encumbrance page is saved, and undoing a match puts it back on the PO's date
 Enforced accounting rules
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Six rules are enforced as database ``CheckConstraint``\ s, so they hold even if
+Seven rules are enforced as database ``CheckConstraint``\ s, so they hold even if
 application-level validation is bypassed by a bulk action, a data migration or
 a shell session:
 
 * an allocation amount is never zero;
 * an encumbrance (no parent bank line) can never be ``Settled``;
-* an expense or refund may not be classified as non-event revenue;
+* an expense or refund may not be classified as non-event revenue, or as a
+  multi-bill's payment;
 * revenue may not carry a spend category or a funding request line. The event,
   the fund and the SGA funding request are the routing both directions share
   (``ParsedTransaction.SHARED_FIELDS``);
 * a refund is always positive;
 * an entry names a funding request line or the request SGA is paying for,
-  never both (see *SGA's payments name the request*).
+  never both (see *SGA's payments name the request*);
+* a multi-bill's payment names the bill, and no event or revenue source.
 
-The tables added since bring three more: a fund transfer moves a positive amount
-between two different funds, and an account has one Workday balance per day.
+The other tables have their own: a fund transfer moves a positive amount between
+two different funds, an account has one Workday balance per day, a multi-bill's
+charge has the kind of price its kind calls for, and a *No bill needed* for some
+other reason says which.
 
 Two further rules depend on other rows, so they live in
 ``Model.clean()``, the first with a transactional helper:
@@ -898,7 +920,8 @@ real insert.
 
 The page shows the count because an import is the one action on the page that is
 awkward to walk back: every line it creates is work somebody now has to do,
-and undoing it means finding and deleting them by hand. It runs once a month
+and undoing it means removing them one line at a time, each from its own page
+and with a reason (*Ways through*). It runs once a month
 against a file exported by a system nobody here controls, and the two ways it
 goes wrong are picking last month's export and picking a file that is not an
 export at all. Both parse perfectly, read correctly, and are obvious the moment
@@ -1175,13 +1198,11 @@ guesses* above for which is which.
    a ``<noscript>`` rule in ``base_finance.html`` undoes. Without JavaScript
    every field is simply on screen, as it was before the fold existed.
 
-   The fold did look broken the first time it shipped, because every finance
-   asset was cache-busted with ``?v={{ GIT_RELEASE }}``, the git SHA, which does
-   not change between commits. Browsers kept serving the
-   previous ``queue.js``, and a script that never arrives looks exactly like a
-   button that does nothing. :func:`finance.templatetags.finance_extras.asset`
-   now stamps the file's own modification time in development, and the release
-   SHA in production, where files really do only change when a deploy does.
+   An old copy of ``queue.js`` kept by the browser looks the same: a button that
+   does nothing. So :func:`finance.templatetags.finance_extras.asset` changes a
+   file's address when the file changes. In production ``collectstatic`` names
+   each file after its contents (``data.storage.HashedStaticStorage``); in
+   development the address carries the file's modification time.
 
 Guard rails
 ~~~~~~~~~~~
@@ -1689,7 +1710,7 @@ the ledger shows the encumbrance short.
   Ticked. A line split between funds is changed in proportion
   (:func:`~finance.purchase_orders._spread`, the last line taking the rounding
   cent), with the usual over-the-SGA-line warning on any increase.
-* *Finished (release what's left)*: the PO is Closed or Canceled, a Workday
+* *Finished: release what's left*: the PO is Closed or Canceled, a Workday
   cut leaves nothing, or the ledger has charged the line in full or past it.
   Ticked unless Workday still shows money remaining on a line the ledger says
   is charged. Applying deletes the open lines, and the encumbrance with them
@@ -2466,8 +2487,7 @@ Payments are taken to cover the oldest spending first, so what is still owed
 ages from the oldest charge SGA has not yet paid for
 (:meth:`~finance.models.FundingRequest.unreimbursed_since`).
 
-The *Funding Requests* page opens with every request SGA owes on, across every
-year, since SGA routinely pays an FY26 request in FY27. It checks the total
+The *SGA Funding* tab opens with every request SGA owes on, across every year, since SGA routinely pays an FY26 request in FY27. It checks the total
 against the balance page: the fund that draws on funding requests should be
 exactly that far below zero. When the two disagree, the page says by how much.
 That is nearly always an opening balance entered on one side only, or a
@@ -2906,7 +2926,7 @@ closes it sooner, with a reason.
 **The weekly digest.** ``manage.py billing_digest`` emails the Treasurer
 (``settings.EMAIL_TARGET_T``, or ``--to``) what :func:`~finance.billing.digest`
 lists: bills waiting on the client at least
-``FinanceSettings.digest_client_days`` (14) days since they were last emailed,
+``FinanceSettings.digest_client_days`` (14) days since they were last sent,
 ISDs waiting on approval at least ``digest_approval_days`` (21) days since
 they were created, and every event at *Paid* or *No bill needed*, saying which
 the page will not close. The two limits are in *Finance Configuration*.
@@ -3293,10 +3313,10 @@ Table                Holds
 ``SpendCategory``    LNL's own expense categories, each with the color it is
                      drawn in on the dashboard
 ``FundSource``       SGA Funding Request, SGA Budget, Legacy, SGA Mandatory
-                     Transfer (whether the fund must name a funding request
-                     line, which account holds it, how it behaves at year end,
-                     and the Workday Fund codes and Tracking values that mean
-                     it)
+                     Transfer (whose lines its spending is charged to: a
+                     funding request's, a budget's or none; which account
+                     holds it, how it behaves at year end, and the Workday
+                     Fund codes and Tracking values that mean it)
 ``RevenueSource``    Non-event revenue types (SGA's three kinds of payment,
                      gifts, sales) and the fund each one goes into, if it
                      decides one
@@ -3819,7 +3839,7 @@ locally::
 Tests
 -----
 
-``python manage.py test finance`` runs about 2,270 tests across 43 modules (December 2026). The
+``python manage.py test finance`` runs about 2,300 tests across 44 modules (December 2026). The
 module map, and what each one is responsible for, is the docstring of
 :mod:`finance.tests`; the notes here are the things that are not obvious from
 reading it.
@@ -3884,6 +3904,14 @@ Importer
 
 -----
 
+Purchase orders
+~~~~~~~~~~~~~~~
+.. automodule:: finance.purchase_orders
+    :members:
+    :undoc-members:
+
+-----
+
 Auto-suggest
 ~~~~~~~~~~~~
 .. automodule:: finance.suggestions
@@ -3903,6 +3931,22 @@ Calculators
 Settling against encumbrances
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 .. automodule:: finance.encumbrances
+    :members:
+    :undoc-members:
+
+-----
+
+Checks and overrides
+~~~~~~~~~~~~~~~~~~~~
+.. automodule:: finance.checks
+    :members:
+    :undoc-members:
+
+-----
+
+Corrections
+~~~~~~~~~~~
+.. automodule:: finance.corrections
     :members:
     :undoc-members:
 
@@ -3994,6 +4038,14 @@ Views
     :members:
     :undoc-members:
 
+.. automodule:: finance.views.billing
+    :members:
+    :undoc-members:
+
+.. automodule:: finance.views.corrections
+    :members:
+    :undoc-members:
+
 .. automodule:: finance.views.reports
     :members:
     :undoc-members:
@@ -4007,6 +4059,10 @@ Views
 Forms
 ~~~~~
 .. automodule:: finance.forms
+    :members:
+    :undoc-members:
+
+.. automodule:: finance.billing_forms
     :members:
     :undoc-members:
 

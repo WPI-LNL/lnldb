@@ -124,12 +124,9 @@ def _clean_header(raw):
     A header reduced to lowercase words: ``"  Credit - Debit "`` -> ``"credit debit"``.
 
     Both sides of every alias comparison go through this, which is the point of
-    having it as a function. They did not always: the incoming header was
-    cleaned and the alias table was not, so an alias written with any
-    punctuation could never match. ``'credit - debit'`` sat in
-    :data:`COLUMN_ALIASES` matching nothing, and an export whose amount column
-    was headed that way was rejected as missing a required column: a file
-    that looks fine in Excel, refused for a reason nobody could see.
+    having it as a function. Cleaning only the incoming header would leave an
+    alias written with punctuation, such as ``'credit - debit'``, matching
+    nothing.
     """
     cleaned = raw.replace('\ufeff', '').replace('\xa0', ' ').strip().lower()
     return re.sub(r'[^a-z0-9]+', ' ', cleaned).strip()
@@ -468,8 +465,7 @@ def _near_duplicate_key(txn):
 
     ``None`` when the line names neither a document nor a person: journal entry
     lines carry only a date and an amount, and two of those matching means
-    nothing; one October journal in this ledger holds four separate $100
-    projector rentals.
+    nothing: one journal can hold several separate charges of the same amount.
     """
     document = identity_text(txn.operational_transaction)
     supplier = identity_text(txn.supplier)
@@ -487,10 +483,8 @@ def _find_near_duplicates(to_create):
 
     The fingerprint is an exact hash of the whole exported line, which is the
     only honest answer to "is this the same line", but it means any drift in
-    how a line is *read* reads as a brand new charge. A bad CSV dialect that
-    shifted a memo across four worktag columns did exactly that: the line
-    imported a second time, months after the first copy had been reconciled,
-    and nothing in the import counts looked unusual.
+    how a line is *read*, such as a memo shifted into the next column, makes it
+    a brand new charge, and nothing in the import counts looks unusual.
 
     So the fingerprint still decides what gets written, and this decides what
     gets said about it. A match here is not proof of a duplicate (one
@@ -629,10 +623,10 @@ def _read_csv(raw):
     # Sniff the *delimiter* only (Workday sometimes hands out tab-separated
     # files) and keep Excel's quoting rules regardless.
     #
-    # Taking the sniffer's whole dialect was silently corrupting data: on the
-    # FY26 export it guessed doublequote=False, which breaks the RFC-4180 ""
-    # escape, so a memo reading  Planar 22" touchscreen  came back with a stray
-    # quote on the end. Two lines in 314, and nothing on screen to suggest it.
+    # The sniffer's whole dialect can say
+    # doublequote=False, which breaks the RFC-4180 "" escape: a memo reading
+    # Planar 22" touchscreen  comes back with a stray quote on the end, and
+    # nothing on screen suggests it.
     try:
         delimiter = csv.Sniffer().sniff(text[:8192], delimiters=',\t;').delimiter
     except csv.Error:
@@ -678,10 +672,8 @@ def _read_xlsx(raw):
             # A read-only worksheet trusts the ``<dimension>`` element in the
             # sheet XML and clips every row to that width. Workday's exporter
             # writes one that understates the table (``A1:A1`` on a
-            # thirty-column export) so every row arrived one cell wide and
-            # the header read simply ``Accounting Date``. The file opened, the
-            # sheet was found, and the only symptom was the importer insisting
-            # a perfectly good export was not one.
+            # thirty-column export), so every row would arrive one cell wide
+            # and a perfectly good export would not be recognized as one.
             #
             # openpyxl provides this for exactly that case, and it costs
             # nothing on a file whose dimension was honest.

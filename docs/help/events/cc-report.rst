@@ -20,7 +20,8 @@ aren't saved until you click `Save`, but your browser keeps a copy: if you close
 back next time.
 
 Write it the way you'd write an email. The buttons above the box format text (bold, headings, lists, links and so on),
-and `Preview` shows how it will look. The line beside `Save` says whether your writing is saved. The suggestions above the box are edited by officers in the admin, under *Report prompts*.
+and `Preview` shows how it will look. The line beside `Save` says whether your writing is saved. The suggestions above
+the box are edited by officers in the admin, under *Report prompts*.
 
 If you're crew chief of a whole group of events, you write one report for the group, once its last event is over.
 

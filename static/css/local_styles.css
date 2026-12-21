@@ -79,12 +79,13 @@ input[type="file"] {
     width: auto;
 }
 
-/* Markdown Widget */
+/* An older Markdown box's class, with its rule for a table row below. Unused: the editor is EasyMDE (lnl-theme.css). */
 .wmd-input {
     background-color: var(--bs-body-bg) !important;
     color: var(--bs-body-color);
 }
 
+/* The old Markdown help window. Unused. */
 #mdModal table {
     width: 100%;
 }
@@ -93,6 +94,7 @@ input[type="file"] {
     padding: 5px;
 }
 
+/* Unused, as are .checkboxinput and td.checkbox below: tick-box columns have no class of their own. */
 .table > tbody > tr > th.checkbox {
     border: none;
     padding: 0;
@@ -171,7 +173,7 @@ body>.djhj>.djhj-notification>.djhj-actions>.djhj-button {
 /* The event forms' date rows: the "cascade dates" button floats left of its field (events/forms.py). */
 .padleft { margin-left: 65px; }
 .pushdown { margin-top: 5px; }
-/* A Markdown box inside a table row (the event and approval forms' service rows) stays short. */
+/* Unused, like .wmd-input above. */
 td .wmd-input { height: 100px; }
 
 /* The event page's billing tab: what finance flags about the show, and its linked entries. */
@@ -217,10 +219,10 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
 .lnl-board { column-width: 24rem; column-gap: 2.5rem; font-size: var(--lnl-fs-title); }
 .lnl-board h2 { font-size: var(--lnl-fs-record); margin-bottom: 0; }
 .lnl-board section { break-inside: avoid; margin-bottom: 2rem; }
-.lnl-drag-col { width: 2.5rem; }
+.lnl-drag-col { width: 2.5rem; }  /* unused */
 .lnl-drag { cursor: grab; touch-action: none; }
 .lnl-dragging { opacity: .6; }
-/* A short form or message on its own: one column a phone's width, on every screen. */
+/* A short form or message on its own: one column a phone's width, on every screen. Unused. */
 .lnl-narrow { max-width: 28rem; }
 .lnl-narrow .btn { min-height: 2.75rem; }
 

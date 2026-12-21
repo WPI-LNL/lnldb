@@ -30,14 +30,16 @@ Everything day-to-day is done in the site; the Django admin is only needed to ad
 - **One person's record** (from the session page or their profile): their expiry and *Expire now* (sets the expiry to
   yesterday) need ``members.change_trainee``; their notes need ``members.edit_trainee_notes``. Neither touches anyone
   else in the session.
-- **Revoke** and **Restore** need ``members.revoke_training`` and both ask for a reason. Revoking records who, when and
-  why; restoring clears that and adds one line with both reasons to the person's notes.
+- **Revoke** and **Restore** need ``members.revoke_training`` and both ask for a reason. Only a valid record can be
+  revoked. Revoking records who, when and why; restoring clears that and adds one line with both reasons to the
+  person's notes.
 - **The trainer check:** a session's trainer must have held a valid training of the same type on the day (an
   external type needs no trainer). When the check fails the form offers *Record anyway*, for a first session of a new
   type or a trainer whose own record isn't in the database.
 - **The CPD authorization page** (``/db/members/authorization/``) needs no permission, only a signed-in account, on
-  purpose: Campus Police and campus administrators open it with their own WPI accounts, which hold no LNL
-  permissions. The menu lists it under Training, to everyone who sees that tab.
+  purpose: Campus Police and campus administrators open it with their own WPI accounts, which hold no LNL permissions.
+  The menu lists it under Training, to everyone who sees that tab. Its authorized callers are the active accounts in
+  the Officer group or in one whose name has *Facilities Liaison* or *Authorized Caller* in it.
 - Officers get all of these from ``fixtures/groups.json``; migration ``members.0008`` gives an existing Officer group
   the change and delete permissions.
 

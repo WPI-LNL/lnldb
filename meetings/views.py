@@ -350,7 +350,7 @@ def cancel_notice(request, mtg_id, kind, notice_id):
 
 @login_required
 def download_invite(request, mtg_id):
-    """The meeting as a calendar file, for whoever may open the meeting's page."""
+    """The meeting as a calendar file, for whoever has ``meetings.view_mtg``."""
     meeting = get_object_or_404(Meeting, pk=mtg_id)
     if not request.user.has_perm('meetings.view_mtg', meeting):
         raise PermissionDenied

@@ -1,7 +1,7 @@
 """Crew chief reports: who owes one, the drafts they save, and crew notes.
 
-Every lead (crew chief) on an event whose kind asks for reports owes one of their own. A lead who was put on a whole
-group, and is still the lead there, owes one report for the group instead of one per event. Anyone else on the crew can
+Every crew chief of an event whose kind asks for reports owes one of their own. A crew chief who was put on a whole
+group, and is still its crew chief, owes one report for the group instead of one per event. Anyone else on the crew can
 leave a note, which is never owed. A report can be written at any time and never locks. A draft counts as not written.
 """
 import datetime
@@ -119,8 +119,8 @@ def is_chief(user, about):
 
 
 def shame():
-    """The Hall of Shame: active members who were crew chief of something that is over, the worst first, as dictionaries of ``person``,
-    ``led``, ``missing`` and ``percent``. A report written for a whole group counts once."""
+    """The Hall of Shame: active members who were crew chief of something that is over, the worst first, as dictionaries
+    of ``person``, ``led``, ``missing`` and ``percent``. A report written for a whole group counts once."""
     people = {}
     for duty in duties(person__groups__name='Active'):
         row = people.setdefault(duty.person.pk, {'person': duty.person, 'led': 0, 'missing': 0})

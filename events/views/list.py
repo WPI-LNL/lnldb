@@ -2,8 +2,9 @@
 
 What each list holds is in ``events/lists.py``. ``event_list`` picks one from ``?status=``, the dates from ``?from=`` and
 ``?to=`` or a WPI term from ``?term=`` (such as B26, ``events/terms.py``). The calendar is the Calendar page's alone;
-``?view=calendar``, from old links, sends a list there, ticking that list's stage where it is one (``cal.LIST_TICKS``). Everything that narrows a list is in its address, so a view can be
-bookmarked and sent to someone. The old one-page-per-status addresses redirect here through ``old_list``.
+``?view=calendar``, from old links, sends a list there, ticking that list's stage where it is one (``cal.LIST_TICKS``).
+Everything that narrows a list is in its address, so a view can be bookmarked and sent to someone.
+The old one-page-per-status addresses redirect here through ``old_list``.
 """
 import datetime
 import re
@@ -86,8 +87,9 @@ def _remember_projection(request, response):
 
 @login_required
 def event_list(request):
-    """One of the lists, or the same list on the Calendar page. With no status, or one that doesn't exist, it opens the
-    first list the person may see, in the order of the views row, so ``/db/events/`` always lands somewhere useful."""
+    """One of the lists. An old link to a list's calendar goes to the Calendar page. With no status, or one that doesn't
+    exist, it opens the first list the person may see, in the order of the views row, so ``/db/events/`` always lands
+    somewhere useful."""
     from data.navigation import EVENT_VIEWS, _allowed
     key = RENAMED.get(request.GET.get('status'), request.GET.get('status'))
     if key not in LISTS:

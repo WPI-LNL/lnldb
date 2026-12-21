@@ -1,3 +1,5 @@
+"""Slack's signed callbacks, pages that go on without Slack, the ``slack`` template tag and the messages the site
+posts."""
 import hashlib
 import hmac
 import json

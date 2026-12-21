@@ -112,7 +112,7 @@ class Purchase:
         self.date = entry.effective_date
         self.payee = entry.payee_label
         self.description = entry.description or (txn.memo or '')[:80]
-        # The document's number without its type, "26080001-SIN": the suffix
+        # The document's number without its type, "26080001-SINV": the suffix
         # already says it is an invoice, an ISD or an expense report.
         self.workday = txn.reference.split(':', 1)[-1].strip()
         self.amount = -money(entry.amount)

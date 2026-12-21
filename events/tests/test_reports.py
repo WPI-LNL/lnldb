@@ -72,7 +72,7 @@ class DutyTests(TestCase):
 
 
 class GroupReportTests(TestCase):
-    """ A lead put on a whole group writes once, for the group. """
+    """ A crew chief put on a whole group writes once, for the group. """
 
     def setUp(self):
         self.chief, self.other = person(), person()

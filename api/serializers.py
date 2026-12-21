@@ -1,4 +1,4 @@
-"""How the API writes officers, office hours, website notices, events and sitemap entries as JSON."""
+"""How the API writes officers, office hours, website notices, events, weekly meetings and sitemap entries as JSON."""
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_serializer
 from events.models import OfficeHour, Event2019
@@ -7,7 +7,7 @@ from data.models import ResizedRedirect
 from meetings.models import TermMeeting
 
 
-# Class docstrings here would show in the public API reference (Swagger), so these classes have none.
+# A class docstring here shows in the API reference (Swagger), so write one only for the website's developers.
 
 
 @extend_schema_serializer(

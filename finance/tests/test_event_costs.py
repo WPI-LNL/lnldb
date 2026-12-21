@@ -7,10 +7,10 @@ Three layers, tested from the bottom up:
   exactly fills the box in, the way an ISD memo does for revenue. One that only
   resembles a show offers a single chip, and only when one event leads
   outright, because several guesses under a box is a puzzle, not a shortcut.
-* **The figures.** Billed, received, direct costs, reserved and margin, with
+* **The figures.** Billed, received, direct costs, encumbered and margin, with
   the three decisions inside them: the year is the year the event ran, billed
   is the latest bill (a multi-bill split by price), and an encumbrance is
-  reserved rather than spent.
+  encumbered rather than spent.
 * **The pages** that show them: the event P&L, the ledger's event filter, the
   dashboard panel, the event's own Billing tab, and the queue row that asks
   for the event.

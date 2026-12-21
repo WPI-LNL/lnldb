@@ -1,6 +1,6 @@
 # Data
 
-What the whole site shares: navigation, search, Home's quick links and sections, template tags, form tools, the permission shim, redirects and website notices. `docs/reference/data.rst` explains quick links and Home sections; `docs/develop/front-end.rst` the app shell; `docs/develop/architecture.rst` the permission layers.
+What the whole site shares: navigation, search, Home's quick links and sections, template tags, form tools, the permission shim, redirects, website notices, the scheduled jobs and file storage. `docs/reference/data.rst` explains quick links and Home sections; `docs/develop/front-end.rst` the app shell; `docs/develop/architecture.rst` the permission layers; `docs/develop/deploy.rst` the jobs and private files.
 
 ## Rules that are easy to break
 
@@ -9,6 +9,8 @@ What the whole site shares: navigation, search, Home's quick links and sections,
 - **`PermissionShimBackend` makes global permissions count for every object.** Removing it, or reordering `AUTHENTICATION_BACKENDS`, locks officers out of object checks across the site.
 - **`FieldAccessForm`** removes excluded fields, makes enabled ones editable, and shows everything else read-only and ignores what the browser sends for it. A field that should be editable must be enabled by some level.
 - **Home sections are code; the admin only switches, orders and limits them.** `HOME_SECTIONS` in `models.py` lists them, `events/home.py` draws them. A section with no admin row still shows, so adding a section needs no migration. Groups narrow a section; they never skip its page's permission. Positions, or role groups for a role that is a group (Repeater Manager), put it in that role's block at the top.
+- **Every scheduled job must be safe to run twice** (`jobs.py`). A new one goes in its app's `jobs.py` and in the table in `docs/develop/deploy.rst`; the server's cron line never changes.
+- **An uploaded file only some people may open is a `PrivateFileField`** (`storage.py`), sent by a view that checks permission and calls `data.views.serve_file`. A plain `FileField` or `ImageField` is public to anyone with its address.
 - **Quick links** are edited in the admin, never written into a template. A link with no groups is for every LNL member; clients never see them.
 - **Dates and empty values** have one form each: use the `lnldb_tags` filters (`when`, `day`, `daterange`, `or_dash`) and `lnldb/formats/en/formats.py`, never a format string in a template.
 

@@ -1,3 +1,4 @@
+"""The laptop pages: who may open the list, the passwords and the log, and that each look at a password is logged."""
 import logging
 
 from django.contrib.auth.models import Permission

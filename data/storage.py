@@ -1,9 +1,10 @@
 """Where uploaded files are kept.
 
-Two stores. The public one (``MEDIA_ROOT``, Django's default) holds profile photos and the home page pictures, which the
-web server may hand to anyone. The private one (``PRIVATE_MEDIA_ROOT``) holds files only some people may open: event
-and meeting attachments, receipts, uploaded bank exports and card access request files (they hold WPI IDs). Nothing but the site reads it, and a private file is only
-ever sent by a view that checks permission first (``data.views.serve_file``, ``finance:receipt``).
+Two stores. The public one (``MEDIA_ROOT``, Django's default) holds film posters and officers' photos, which the web
+server may hand to anyone. The private one (``PRIVATE_MEDIA_ROOT``) holds files only some people may open: event and
+meeting attachments, saved event documents, sent invoices, receipts, uploaded bank exports and card access request files
+(they hold WPI IDs). Nothing but the site reads it, and a private file is only ever sent by a view that checks
+permission first (``data.views.serve_file``, ``finance:receipt``).
 
 ``manage.py private_files`` moves existing files from one to the other. ``docs/develop/deploy.rst`` has the steps.
 

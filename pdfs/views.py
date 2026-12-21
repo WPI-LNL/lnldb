@@ -1,8 +1,9 @@
-"""PDFs: event workorders, quotes and bills, and the projectionist list.
+"""PDFs: event workorders, estimates, quotes and bills, and the projectionist list.
 
 Two engines draw them. xhtml2pdf draws workorders, the projectionist list and old-style bills. WeasyPrint draws bills
-on the new discount system (the 2025 invoice), and finance's multi-bills through ``write_weasyprint_pdf``. Local
-tests mock WeasyPrint, which needs cairo and pango; CI runs it for real.
+on the new discount system (the 2025 invoice), the first page of a group's estimate or quote, and finance's multi-bills
+through ``write_weasyprint_pdf``. An event's estimate or quote is drawn like its bill, on the same engine. Local tests
+mock WeasyPrint, which needs cairo and pango; CI runs it for real.
 """
 import datetime
 import mimetypes
@@ -237,7 +238,7 @@ def _draw(event, html):
 
 
 def draw_document(about, kind, preview=False):
-    """An estimate or a quote for an event or a group, as bytes (``events/documents.py`` sends and keeps it). A group's is
+    """An estimate or a quote for an event or a group, as bytes (``events/documents.py`` makes and keeps it). A group's is
     a page listing its events and their total, then each event's own pages. A preview says so in its corner."""
     from events.documents import events_of, total_of
 
@@ -260,9 +261,9 @@ def draw_document(about, kind, preview=False):
 
 @login_required
 def generate_event_bill_pdf(request, event):
-    """An event's quote (before review) or invoice (after), drawn as it stands now. Nothing is kept: what a client was
-    sent is a ``Document``. ``?estimate=1`` prints ESTIMATE in the quote's corner, and ``?raw=1`` gives the HTML. Before
-    review, a client gets the latest document they were sent, if there is one, so nobody reads a price LNL hasn't sent."""
+    """An event's quote (before review) or invoice (after), drawn as it stands now. Nothing is kept: what LNL makes for
+    a client is a ``Document``. ``?estimate=1`` prints ESTIMATE in the quote's corner, and ``?raw=1`` gives the HTML.
+    Before review, a client gets the latest document made, if there is one, so nobody reads a price LNL hasn't given."""
     event = get_object_or_404(BaseEvent, pk=event)
     if not event.reviewed and not request.user.has_perm('events.view_event_billing') \
             and request.user.has_perm('events.view_event_billing', event):

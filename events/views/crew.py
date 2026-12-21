@@ -1,5 +1,5 @@
-"""The crew pages: who is on an event's crew, signing up as a stagehand, checking in and out, and a person's own calls. The rules are in
-``events/crew.py``. The check-in pages are made for a phone first, since that is what crew have on them."""
+"""The crew pages: who is on an event's crew, signing up as a stagehand, checking in and out, and a person's own calls.
+The rules are in ``events/crew.py``. The check-in pages are made for a phone first, since that is what crew have on them."""
 from datetime import datetime, timedelta
 
 from django.contrib import messages
@@ -142,7 +142,7 @@ def my_calls(request):
 @login_required
 @require_GET
 def crew_tracker(request):
-    """ The check-in menu: in, out, and the ID card page for officers and leads. """
+    """ The check-in menu: in, out, and the ID card page for checking in many people. """
     return render(request, 'crew_checkin.html', {'record': crew.current_check_in(request.user)})
 
 
@@ -168,8 +168,8 @@ def checkin(request):
 
 
 def _check_out(request, record, by=None):
-    """The two steps of checking out: when you came and left, then how the time splits. ``by`` is a lead answering for
-    someone else.
+    """The two steps of checking out: when you came and left, then how the time splits. ``by`` is a crew chief or officer
+    answering for someone else.
 
     What was posted says which step it answers: only step one sends the times. They are kept in the session for step two,
     and forgotten after ``KEEP_TIMES``, so a check-out someone walked away from starts again."""
@@ -223,7 +223,8 @@ def checkout(request):
 
 @login_required
 def fix_checkout(request, record_id):
-    """ Say when someone left who never checked out: the person themselves, one of the event's leads, or an officer """
+    """ Say when someone left who never checked out: the person themselves, one of the event's crew chiefs, or an
+    officer. """
     record = get_object_or_404(CrewAttendanceRecord, pk=record_id, checkout__isnull=True, event__isnull=False)
     if not crew.may_fix(request.user, record):
         raise PermissionDenied

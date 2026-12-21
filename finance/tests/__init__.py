@@ -73,10 +73,9 @@ what they cover rather than alphabetically.
     queue reading a memo's Request ID and Tracking, deposits and returns, and
     the dashboard and ledger.
 ``test_brf``
-    The Budget Report Form: SGA money and group funds per line, how each
-    purchase was paid, the last day spent, receipts numbered line by line,
-    the lines nothing was spent on, a line's PDF and the zip, and the answers
-    typed on the page.
+    The Budget Report Form: SGA money and group funds per line, the last
+    day spent, receipts numbered line by line, the lines nothing was spent on,
+    a line's PDF and the zip, and the answers typed on the page.
 ``test_activity``
     What LNL's work was worth, from the events app: WPI terms, pricing every
     show in bulk exactly as the events app does, student organizations against
@@ -99,6 +98,33 @@ what they cover rather than alphabetically.
     short, the leftover on a closed or fully charged line, a hand-made
     encumbrance already charged, an order missing from the report, the check
     against Workday's figure, and the order on its encumbrance page.
+``test_multibill_payments``
+    A payment linked to a multi-bill: the rules, each event's share of it, what
+    the queue suggests, and the pages that show it.
+``test_books_export``
+    The books file's export: nothing in finance is left out by accident, the
+    same books make the same CSVs, and who may take a copy.
+``test_books_import``
+    Loading a books file: it comes back the same, into empty books only, and
+    the file kept from each format version in ``tests/books/`` still loads.
+
+**Checks and ways through**
+
+``test_checks``
+    Checks saved past on the SGA Funding pages: the first save stops, *Save
+    anyway* needs a reason, and the override is recorded and cleared.
+``test_checks_billing``
+    The same on the billing, balance and encumbrance pages.
+``test_corrections``
+    Removing a line imported by mistake, and moving a funding request or a
+    budget line to the other side with its money.
+``test_odd_data``
+    One example of every kind of odd data an override lets in, with every
+    finance page, form, report, CSV and PDF opened over it. A new check adds
+    its odd data here.
+``test_merge_review``
+    Problems that only show after something else has happened: client text in a
+    message, a retired value, a bulk draw undone, a show late in the evening.
 
 **Forms and pages**
 
@@ -145,6 +171,9 @@ what they cover rather than alphabetically.
     button does, and refusing while money is still owed; and the weekly
     digest the ``billing_digest`` command emails the Treasurer, with the
     limits it reads from Finance Configuration.
+
+``test_ui_rules``
+    Rules of the finance pages' look, checked against the templates.
 
 **Everything else**
 

@@ -72,7 +72,8 @@ WORKDAY_FUNDS = (
 
 
 def get_host():
-    """The site's address (``https://`` plus the first allowed host), for links in calendar files and emails."""
+    """The site's address, for links in calendar files and emails: the first allowed host, with ``https://`` where the
+    site redirects to it (``SECURE_SSL_REDIRECT``)."""
     out = ''
     if settings.SECURE_SSL_REDIRECT:
         out += 'https://'
@@ -206,9 +207,9 @@ class EventSubtype(models.Model):
 
 
 class Term(models.Model):
-    """One WPI term of one year, with the first and last day of classes from WPI's academic calendar. Typed into the admin
-    once a year. ``events/terms.py`` says which term any day counts in (breaks included) and draws the terms and breaks
-    on the calendars.
+    """One WPI term of one year, with the first and last day of classes from WPI's academic calendar. Typed in once a
+    year, on the Terms and meetings page or in the admin, or loaded from a file with ``load_terms``. ``events/terms.py``
+    says which term any day counts in (breaks included) and draws the terms and breaks on the calendars.
 
     ``counts_from`` is only for a year that should be split differently: left empty, a term counts from its first day of
     classes, A from the day after the term before it ends, so orientation is A, and C from January 1, so December stays
@@ -374,7 +375,7 @@ class BaseEvent(PolymorphicModel):
     ``state`` is where the event stands (``events/states.py``), and only ``events.workflow.move`` changes it.
     ``approved``, ``reviewed``, ``closed`` and ``cancelled`` answer from it, and ``status`` is the word pages show, which
     also says where the bill is. Who changed it and when is in the status log (``StatusChange``). Subclasses must
-    implement ``has_projection``, ``eventservices``, ``categories`` and ``eventcount``.
+    implement ``eventservices``, ``categories`` and ``eventcount``.
 
     ``kind`` and ``visibility`` say what it is and who can see it (``events/visibility.py``).
     """
@@ -552,7 +553,7 @@ class BaseEvent(PolymorphicModel):
         return 'Canceled: %s' % self.event_name if self.cancelled else self.event_name
 
     def cal_desc(self):
-        """Calendar description: the clients, the crew chiefs and their services, and the first 50 characters of
+        """Calendar description: the clients, the crew chiefs and their departments, and the first 50 characters of
         the description."""
         desc = ""
         orgs = self.org.all()
@@ -694,8 +695,8 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def is_film(self):
-        """Whether its kind is a film. Every film is projection, whether or not a service is booked (LNL's own showings
-        book none), and nothing else is."""
+        """Whether its kind is a film. Every film is projection, whether or not a service is booked (one with no title
+        yet may book none), and nothing else is."""
         return self.kind.purpose == EventKind.Purpose.FILM
 
     @property
@@ -1045,9 +1046,10 @@ class Event2019(BaseEvent):
       are both booked) unless ``uses_new_discounts`` is set, in which case ``applied_discounts`` and
       ``applied_fees`` apply at the price list's percentages to the categories each one names;
     - rentals, with the price list's rental fee on those marked for it;
-    - one-off charges (``EventArbitrary``).
+    - one-off charges (``EventArbitrary``);
+    - LNL's gear rented out, on a kind priced item by item: the pull list's lines that have a price.
 
-    ``is_sga_funded`` charges the client only for rentals and one-offs: LNL's own services come to $0. Finance's
+    ``is_sga_funded`` charges the client only for rentals and one-offs: LNL's own services and gear come to $0. Finance's
     billing reads ``cost_total`` and its parts, so a change to any of these changes bills.
     """
 
@@ -1083,7 +1085,7 @@ class Event2019(BaseEvent):
     applied_discounts = models.ManyToManyField("Discount", through='EventDiscount', blank=True,
             help_text='Discounts applied to it.')
 
-    # Set when a quote is sent or the event is billed (events/pricing.py).
+    # Set when a quote is made or the event is billed (events/pricing.py).
     prices_frozen_on = models.DateTimeField(null=True, blank=True, editable=False)
     frozen_rental_fee_percent = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True,
                                                     editable=False)
@@ -1528,8 +1530,8 @@ class Rental(models.Model):
 class Category(models.Model):
     """A kind of service: Lighting, Sound, Projection, Rigging, Power, Misc.
 
-    Code looks some of these up by name (the old discount, the service icons, crew chief and hours rows), so renaming
-    one in the admin changes prices and pages.
+    Code looks some of these up by name (the old discount, the service icons, a 2012 event's extras), so renaming one in
+    the admin changes prices and pages.
     """
     name = models.CharField(max_length=16)
     order = models.PositiveSmallIntegerField(default=100, help_text="Where this comes in lists of categories. "
@@ -1761,13 +1763,14 @@ class ServiceAnswer(models.Model):
 
 
 def document_file_name(instance, filename):
-    """Where a sent document is stored: a name nobody can guess."""
+    """Where a document is stored: a name nobody can guess."""
     return 'eventdocuments/' + random_file_name(filename)
 
 
 class Document(models.Model):
-    """An estimate, quote or invoice as it was sent, for an event or a whole group (whose invoice is its multi-bill). Never changes once made: a revision
-    is a new version, and the latest of its kind is the one that counts. ``events/documents.py`` makes them."""
+    """An estimate or quote as it was made, or an invoice as it was sent, for an event or a whole group (whose invoice is
+    its multi-bill). Never changes once made: a revision is a new version, and the latest of its kind is the one that
+    counts. ``events/documents.py`` makes them."""
     class Kind(models.TextChoices):
         ESTIMATE = 'estimate', 'Estimate'
         QUOTE = 'quote', 'Quote'
@@ -1988,8 +1991,8 @@ class Organization(models.Model):
 
 
 class OrganizationTransfer(models.Model):
-    """A request to hand a client to a new owner. The new owner accepts it from an emailed link (``uuid``) before
-    ``expiry``."""
+    """A request to hand a client to a new owner. The link (``uuid``) is emailed to the current owner and the client's exec
+    address, and whoever opens it before ``expiry`` completes the transfer (``views.orgs.org_acceptxfer``)."""
     initiator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="xfer_initiated")
     new_user_in_charge = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="xfer_new")
     old_user_in_charge = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="xfer_old")

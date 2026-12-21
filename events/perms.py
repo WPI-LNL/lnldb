@@ -14,19 +14,22 @@ Who gets what on an event (``BaseEvent``):
 
 - crew chiefs (``Position.tier``), lead of a department or not: view, edit text and times, attachments, reports,
   hours, billing details, charges and sensitive notes, and change the whole crew;
-- assigned crew (``positions__person``): view it and upload images, and edit the files and notes of the departments they
-  cover;
+- assigned crew (``positions__person``): view it. Its pull list is theirs to keep too, which ``events.crew`` decides;
 - the contact, the person who submitted it, and the client's associated people: view, edit text and times,
-  attachments, reports, and fund and billing details;
+  attachments and billing details. They get ``edit_event_fund`` on it too, but the price list, fees and payer ask for
+  that permission site-wide, so those stay with officers;
 - the contact and the client's people, not the person who submitted it: cancel, until the event has happened;
-- the client's owner: everything the client's people get, plus changing the contact and client;
+- the client's owner: the same as the client's people. Changing an event's requester or clients is for officers;
 - the LNL contact: view it, and call its rain plan;
-- anyone with hours on it (``hours__user``): view, add a report, upload images;
+- anyone with hours on it (``hours__user``): view it. They can leave a note about it too (``events.reports.may_note``);
 - the people of the client being billed, and whoever is in charge of it: bill it, edit the client's billing, view it.
 
-On a client, its associated people can view it, its events and members, create events and start a transfer; its
-owner can also edit it, its billing and its people. A report's author can change or delete it. A crew chief can
-see the survey results of their events (``events.surveys.may_see_results``). ``PERMISSION_LOGICS`` at the bottom is the registry django-permission reads.
+``event_images`` comes with several of these and is unused: nothing checks it.
+
+On a client, its associated people can view it, its events, members and billing, and start a transfer; its owner can
+also edit it, its billing and its people. A report's author can change or delete it. A crew chief can
+see the survey results of their events (``events.surveys.may_see_results``). ``PERMISSION_LOGICS`` at the bottom is the
+registry django-permission reads.
 """
 import logging
 
@@ -124,6 +127,7 @@ class PositionPermLogic(_PositionPermLogic):
 
 
 class EventContactPermLogic(AssocUsersCustomPermissionLogic):
+    """The requester: the one person LNL talks to about the event."""
     field_name = 'contact'
     perms = ('events.view_events', 'events.event_images', 'events.cancel_event',
              'events.event_attachments', 'events.edit_event_times',
@@ -133,6 +137,7 @@ class EventContactPermLogic(AssocUsersCustomPermissionLogic):
 
 
 class EventCreatorPermLogic(AssocUsersCustomPermissionLogic):
+    """Whoever submitted it, who can't cancel it as the requester can."""
     field_name = 'submitted_by'
     perms = ('events.view_events', 'events.event_images',
              'events.event_attachments', 'events.edit_event_times',
@@ -142,6 +147,7 @@ class EventCreatorPermLogic(AssocUsersCustomPermissionLogic):
 
 
 class EventOrgMemberPermLogic(AssocUsersCustomPermissionLogic):
+    """The people of the event's clients."""
     field_name = 'org__associated_users'
     perms = ('events.view_events', 'events.event_images', 'events.cancel_event',
              'events.event_attachments', 'events.edit_event_times',
@@ -151,27 +157,32 @@ class EventOrgMemberPermLogic(AssocUsersCustomPermissionLogic):
 
 
 class EventOrgOwnerPermLogic(AssocUsersCustomPermissionLogic):
+    """Whoever is in charge of one of its clients."""
     field_name = 'org__user_in_charge'
     perms = EventOrgMemberPermLogic.perms  # changing an event's requester or clients is for officers
 
 
 class LNLContactPermLogic(AssocUsersCustomPermissionLogic):
+    """The officer looking after it, who can call its rain plan."""
     field_name = 'lnl_contact'
     perms = ('events.view_events', 'events.view_hidden_event', 'events.call_rain_plan')
 
 
 class WorkedAtEventPermLogic(AssocUsersCustomPermissionLogic):
+    """Anyone with hours on it, so they can always find what they worked."""
     field_name = 'hours__user'
     perms = ('events.view_events', 'events.event_images')
 
 
 class OrgMemberPermLogic(AssocUsersCustomPermissionLogic):
+    """A client's people. ``events.create_org_event`` is unused: nothing checks it."""
     field_name = 'associated_users'
     perms = ('events.view_org', 'events.list_org_events', 'events.list_org_members', 'events.create_org_event',
              'events.show_org_billing', 'events.transfer_org_ownership')
 
 
 class OrgOwnerPermLogic(AssocUsersCustomPermissionLogic):
+    """Whoever is in charge of a client."""
     field_name = 'user_in_charge'
     perms = OrgMemberPermLogic.perms + ('events.edit_org', 'events.edit_org_billing', 'events.edit_org_members',
                                         'events.deprecate_org', 'events.list_org_hidden_events')
@@ -185,6 +196,7 @@ class BillingOrgPermLogic(AssocUsersCustomPermissionLogic):
 
 
 class ReportAuthorPermLogic(AssocUsersCustomPermissionLogic):
+    """Whoever wrote a crew chief report."""
     field_name = 'crew_chief'
     perms = ('events.delete_ccreport', 'events.change_ccreport')
 

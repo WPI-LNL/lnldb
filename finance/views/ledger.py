@@ -1,5 +1,5 @@
 """
-Page 2: the spreadsheet ledger.
+The *Ledger* tab: every entry, as a spreadsheet.
 
 :data:`LEDGER_COLUMNS` lists every column the page can show and whether it is
 shown by default; the column picker is built from it. The header and the
@@ -205,7 +205,7 @@ def ledger_order(column, direction):
 @login_required
 @permission_required('finance.view_subledger', raise_exception=True)
 def ledger(request):
-    """ Page 2: the high-density spreadsheet ledger. """
+    """ The *Ledger* tab: every entry the filters select, a page at a time, or all of them as CSV. """
     state = get_filter_state(request)
 
     base = (ParsedTransaction.objects.select_related(

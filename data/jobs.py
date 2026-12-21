@@ -6,8 +6,8 @@ it in the app's ``jobs.py`` with ``@every``, ``@daily`` or ``@weekly``, and add 
 
 Every job must be safe to run twice, because a run can be interrupted: check whether the work is already done (the
 event already happened, the email already sent) instead of trusting that this is the first time. A job returns a short
-line saying what it did, or nothing when there was nothing to do. One that works through a list uses ``each``, so one bad row
-doesn't hold up the rest.
+line saying what it did, or nothing when there was nothing to do. One that works through a list uses ``each``, so one
+bad row doesn't hold up the rest.
 """
 import datetime
 import hashlib

@@ -1,3 +1,4 @@
+"""Search (``data/search.py``): how names are matched, what each person may find, and the results page and drop-down."""
 import datetime
 import json
 

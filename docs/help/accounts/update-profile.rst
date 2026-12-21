@@ -8,8 +8,8 @@ Your profile in the LNL Database (LNLDB) holds your details, and you can edit mo
 Accessing your profile
 ----------------------
 
-Log into the LNLDB at `lnl.wpi.edu/db <https://lnl.wpi.edu/db/>`_, click your name at the top right and choose your
-profile. It shows your events, meetings and hours, your contact details and your trainings.
+Log into the LNLDB at `lnl.wpi.edu/db <https://lnl.wpi.edu/db/>`_, click your name at the top right and choose
+`Profile`. It shows your events, meetings and hours, your contact details and your trainings.
 
 
 Editing your profile
@@ -21,6 +21,7 @@ you're done, click `Save changes`.
 
 
 .. note::
-    Only officers can edit `Membership`. If yours is wrong, write to the Secretary.
+    Only officers can edit `Membership`, except your radio ID (`MDC`) and your answer to the repeater guidelines, which
+    the Repeater Manager can change too. If yours is wrong, write to the Secretary.
 
 `Last Modified: December 16, 2026`

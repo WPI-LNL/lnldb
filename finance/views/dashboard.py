@@ -1,5 +1,5 @@
 """
-Page 1: the executive dashboard.
+The *Dashboard* tab.
 
 This module is deliberately thin. Every number on the page is produced by
 :mod:`finance.calculators`; the view's whole job is to run the active filter
@@ -43,7 +43,7 @@ def _doughnut(rows, label_key='label'):
 @login_required
 @permission_required('finance.view_subledger', raise_exception=True)
 def dashboard(request):
-    """ Page 1: the executive dashboard. """
+    """ The *Dashboard* tab: the year at a glance. """
     state = get_filter_state(request)
     projection_flag = state.projection_flag
 

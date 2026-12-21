@@ -1,5 +1,5 @@
 /* Split-purchase modal: live remainder, and a Save button that stays disabled
-   until the unallocated remainder is exactly $0.00. */
+   until what is left to settle is exactly $0.00. */
 (function ($) {
     'use strict';
 

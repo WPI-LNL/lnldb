@@ -8,17 +8,17 @@ The Billing page lists every bill by the stage it is at (see
 replaced the events app's six billing lists, whose old addresses lead to its
 tabs.
 
-The bill pages moved here from the events app with the bills, unchanged apart
-from their addresses, which are now under ``/db/finance/billing/``. They
-still send people back to the event's own page. The multi-bill pages were
-rewritten here; see *Multi-bills* below. All of them check the events app's
-``Bill event`` permission, which is what Officers hold. The client's worktag
-form stays in the events app: every bill email ever sent links to it there.
+The bill pages came from the events app with the bills, and send people back
+to the event's own page. The multi-bill pages have their own; see
+*Multi-bills* below. All of them are under ``/db/finance/billing/`` and check
+the events app's ``Bill event`` permission, which is what Officers hold. The
+client's worktag form stays in the events app: every bill email ever sent
+links to it there.
 
 Either kind of bill is marked paid through one form, *Mark paid* (see
-*Marking a bill paid* below), unless the payment filed for it in the
-ingestion queue already did. The Billing page then closes the events, one at
-a time or ticked together, as long as no money is still owed on them.
+*Marking a bill paid* below), unless settling its payment in the queue
+already did. The Billing page then closes the events, one at a time or ticked
+together, as long as no money is still owed on them.
 """
 from collections import OrderedDict
 from io import BytesIO
@@ -720,7 +720,7 @@ def billing_close(request):
     by the same permission, and named "Closed" in its history. A row with
     money still owed on it, or with an event that isn't over, is refused (see
     :func:`finance.billing.close_refusal`), and so is one no longer at either
-    stage: reopened, paid again, or closed since the page was drawn.
+    stage: marked unpaid, or closed since the page was drawn.
     """
     back = back_to(request, billing_url(PAID))
     keys = list(OrderedDict.fromkeys(request.POST.getlist('only') or request.POST.getlist('close')))
@@ -1195,7 +1195,7 @@ def invoice_total(bill, breakdown):
     saved amount: that is the figure the client was given, and what payments
     are matched against, so re-sending or re-downloading the invoice mustn't
     change it because an event's price moved. The Treasurer changes it with
-    *Update total*, while it is unpaid.
+    *Update the total*, while it is unpaid.
     """
     if bill.date_paid or sent_on(bill):
         return money(bill.amount)

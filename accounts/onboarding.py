@@ -1,6 +1,6 @@
 """The new member's welcome page and profile wizard: their details, their contact information, then the LNL Repeater
-Guidelines to agree to or skip (``docs/plans/radios.md``, R12). Home sends a new member here once
-(``events/views/indices.py``)."""
+Guidelines to agree to or skip (``docs/plans/radios.md``, R12). Home sends a new member here once after each login,
+until they finish (``events/views/indices.py``)."""
 from crispy_forms.bootstrap import AppendedText
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Div, Field, HTML, Layout, Row

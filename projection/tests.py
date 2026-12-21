@@ -782,7 +782,7 @@ class FilmsTests(ViewTestCase):
         self.event('Film With Sound', 2, self.film, self.sound, self.film)
         self.event('Film On The Quad', 2, self.film, kind=event)  # an Event that books projection isn't one
         self.event('Concert', 3, self.sound, kind=event)
-        self.event('On Now', 0)  # LNL's own showings book no service
+        self.event('On Now', 0)  # a showing with no title yet may book no service
         self.event('Last Week', -7, self.film)
         old = EventFactory.create(event_name='Old Film', approved=True, kind=EventKind.for_purpose(EventKind.Purpose.FILM),
                                   datetime_start=timezone.now() - datetime.timedelta(days=900),

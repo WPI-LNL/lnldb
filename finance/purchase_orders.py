@@ -1228,8 +1228,8 @@ def save_purchase_orders(po_file, user=None):
     Record the report as Workday shows it now, and return ``{key: saved line}``.
 
     A row is saved only when something on it changed, so its history holds one
-    version per change rather than one per upload. When the date and person
-    last seen change, the PO is updated in place.
+    version per change rather than one per upload. When and by whom it was last
+    seen changes with every upload, and is written without a version.
     """
     now = timezone.now()
     saved_orders = {order.number: order for order in
@@ -1719,9 +1719,9 @@ def suggest_po_refund_target(txn):
     """
     The purchase a supplier's credit gives back, found through its PO line.
 
-    A credit for a wrong shipment rarely mirrors one bill line for line (the
-    Color Force lenses were billed $1,587.60 for 14 and credited $226.80 at a
-    time) so :func:`finance.suggestions.suggest_refund_target` can't see it.
+    A credit for a wrong shipment rarely mirrors one bill line for line (ten
+    lenses billed together can be credited two at a time), so
+    :func:`finance.suggestions.suggest_refund_target` can't see it.
     When the report puts the credit exactly on a PO line, the purchases charged
     to that line are the ones it can give back to. It is filled in when they
     are all charged the same way, which is what decides where the money goes
@@ -1780,11 +1780,11 @@ def give_back_to_encumbrance(refund, user=None):
     """
     Put a supplier's credit back on the encumbrance its bill was drawn from.
 
-    The Color Force loop: the supplier ships the wrong thing, bills it, and
-    credits the bill, again and again. Each bill draws on the PO line's
-    encumbrance when it is matched; settled as a refund, its credit would hand
-    the money back to the SGA line while the encumbrance stayed short, and the
-    line would look richer by a bill every round. So, while Workday still holds
+    A supplier can ship the wrong thing, bill it and credit the bill, again and
+    again. Each bill draws on the PO line's encumbrance when it is matched;
+    settled as a refund, its credit would hand the money back to the SGA line
+    while the encumbrance stayed short, and the line would look richer by a
+    bill every round. So, while Workday still holds
     the PO open, the credit goes back on the encumbrance (at most what its
     bill drew, less what earlier credits on the bill put back) and every round
     nets to nothing. A bill that didn't come from the encumbrance gives nothing

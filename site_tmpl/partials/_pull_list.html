@@ -1,6 +1,6 @@
 {% load lnldb_tags %}
 {% comment %}
-    An event's pull list on its Files tab, one list for each place the gear is pulled from (events.crew.pull_list_by_place).
+    An event's pull list on its Resources tab (Gear on a rental), one list for each place the gear is pulled from (events.crew.pull_list_by_place).
     With can_pull, each line is a button that ticks it off, and a box under the lists adds one (static/js/pull-list.js;
     each still works as a plain form without it). The lists themselves are _pull_list_places.html, which the script
     fetches again (events.views.files.pull_list_now) to show what others have ticked.

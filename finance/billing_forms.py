@@ -1,12 +1,11 @@
 """
 The forms for creating, editing and emailing bills and multi-bills.
 
-Two styles live here. The bill and email forms moved from the events app with
-the bills, unchanged, so they still lay themselves out the way the events
-app's forms do: each renders its own ``<form>`` and buttons through crispy,
-inside the site's generic form templates. The multi-bill forms were rewritten
-in finance and follow :mod:`finance.forms`: their templates write the
-``<form>`` and the buttons, and the helper comes from
+Two styles live here. The bill and email forms came from the events app with
+the bills, so they lay themselves out the way the events app's forms do: each
+renders its own ``<form>`` and buttons through crispy, inside the site's
+generic form templates. The multi-bill forms follow :mod:`finance.forms`: their
+templates write the ``<form>`` and the buttons, and the helper comes from
 :func:`finance.forms.finance_form_helper`.
 """
 import datetime

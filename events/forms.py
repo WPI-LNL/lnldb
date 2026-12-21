@@ -252,7 +252,7 @@ class Times:
 
 class EventApprovalForm(Times, forms.ModelForm):
     """What the VP can change while confirming: description, notes, times, clients and bulk billing, plus the
-    service levels on a 2012 event. A 2019 event's services are a formset beside this form."""
+    service levels on a 2012 event. A 2019 event's services are listed on the page, which links to their own."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

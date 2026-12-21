@@ -34,8 +34,7 @@ from finance.models import (BalanceCheckpoint, Billing, BooksTransfer, BudgetCat
 # ---------------------------------------------------------------------------
 # Editable vocabularies
 #
-# These are the tables a Treasurer is expected to maintain. They were hard-coded
-# choice lists until it became clear they change without the code changing.
+# These are the tables a Treasurer is expected to maintain.
 # ---------------------------------------------------------------------------
 
 class VocabularyAdmin(admin.ModelAdmin):
@@ -81,10 +80,9 @@ class SpendCategoryAdmin(VocabularyAdmin):
     """
     LNL's own spending buckets, each with the color it charts in.
 
-    ``is_event_passthrough`` was only ever settable by a data migration, which
-    left the category that "Incurred for event" files into (and that the
-    queue's *Which event?* tag watches for) invisible to the one person who
-    decides it. It is on the list view too, so which row holds it is a glance.
+    ``is_event_passthrough`` marks the category that naming an event fills in,
+    and that the queue's *Which event?* tag watches for. It is on the list view
+    too, so which row holds it is a glance.
     """
     list_display = ('name', 'swatch', 'slug', 'is_event_passthrough',
                     'sort_order', 'is_active', 'in_use', 'rule_count')
@@ -138,9 +136,9 @@ class RevenueSourceAdmin(VocabularyAdmin):
     Where incoming money came from: SGA's three kinds of payment, gifts, sales.
 
     ``credits_fund`` has teeth: picking a source that names a fund fills that
-    fund in, and filing the money anywhere else is refused. The source whose
-    fund draws on funding requests is the one the queue offers for an SGA
-    reimbursement, so it is worth seeing on the list.
+    fund in, and putting the money anywhere else needs *Save anyway* and a
+    reason. The source whose fund draws on funding requests is the one the queue
+    offers for an SGA reimbursement, so it is worth seeing on the list.
     """
     list_display = ('name', 'slug', 'credits_fund', 'sort_order', 'is_active', 'in_use')
     list_select_related = ('credits_fund',)
@@ -256,7 +254,7 @@ class FRLineItemInline(admin.TabularInline):
 
 
 class BudgetCategoryInline(admin.TabularInline):
-    """ A budget's categories. The finance pages make them as lines name them. """
+    """ A budget's categories. The Treasurer adds them on the budget's own form. """
     model = BudgetCategory
     extra = 0
     fields = ('name', 'sort_order')
@@ -309,8 +307,8 @@ class ParsedTransactionAdmin(VersionAdmin):
     """
     Raw access to ledger entries, for repairs the finance pages will not do.
 
-    ``raw_id_fields`` rather than dropdowns on the three FKs: each points at a
-    table that only grows (every bank line, every event, every entry) and a
+    ``raw_id_fields`` rather than dropdowns on four of the FKs: each points at a
+    table that only grows (bank lines, events, multi-bills, entries) and a
     ``<select>`` over all of them would make the page slow to the point of
     timing out.
     """
@@ -332,7 +330,7 @@ class ParsedTransactionAdmin(VersionAdmin):
 
 
 # ---------------------------------------------------------------------------
-# Settings that used to live in code
+# Settings and the importer's column names
 # ---------------------------------------------------------------------------
 
 @admin.register(FinanceSettings)
@@ -401,9 +399,7 @@ class ColumnAliasAdmin(admin.ModelAdmin):
         ``kwargs``. ``CharField.formfield()`` hands its own arguments to the
         form field it builds, and a plain ``forms.CharField`` accepts no
         ``choices`` while a choice field accepts no ``max_length``, so going
-        through it raised ``TypeError`` either way, and this page was a 500.
-        On the one form whose entire job is being reachable the day Workday
-        renames a column, which is a day nobody schedules.
+        through it raises ``TypeError`` either way.
         """
         if db_field.name == 'canonical':
             # Built and returned outright rather than handed to
@@ -494,10 +490,10 @@ class RuleOverrideAdmin(admin.ModelAdmin):
 @admin.register(BooksTransfer)
 class BooksTransferAdmin(admin.ModelAdmin):
     """
-    The log of books file exports and imports, and the page that exports one (``finance/books/``).
+    The log of books file exports and imports, and the pages that do both (``finance/books/``).
 
     Read-only: a row is written by an export or an import. Both need ``finance.transfer_books``, which the Officer
-    group holds; an import will also need a superuser.
+    group holds; an import also needs a superuser.
     """
     list_display = ('at', 'direction', 'file_name', 'by', 'with_files', 'format_version', 'release')
     list_filter = ('direction',)

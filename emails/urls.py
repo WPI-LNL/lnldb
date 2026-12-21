@@ -1,4 +1,5 @@
-"""Web versions of meeting notices, under ``/email/``, linked from the emails, the preview of every email, and the letters' editor."""
+"""Under ``/email/``: the web versions of meeting notices, which the emails link to, the preview of every email, and the
+letters' editor."""
 from django.urls import path, re_path
 
 from . import views

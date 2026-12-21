@@ -84,7 +84,7 @@ fills them in.
      encumbrance changes by the same amount, so a change you made to it yourself is kept. A line split between funds
      changes in proportion. A line is also listed here when lnldb holds less for it than is still to be charged, for
      example after a credit was settled without going back on the encumbrance; untick it if you lowered it on purpose.
-   - **Finished (release what's left)**: money still encumbered on lines that won't be charged again: Workday has
+   - **Finished: release what's left**: money still encumbered on lines that won't be charged again: Workday has
      closed the purchase order, or the ledger has charged the line in full. Applying it removes what is still
      encumbered; what was charged stays. A line Workday still expects a charge on isn't ticked.
 
@@ -259,4 +259,4 @@ purchase order's line the day the order was raised, so undoing a match never mov
 of a purchase order line that comes back on its own is still that order's line, and the next report upload treats it
 as one.
 
-`Last Modified: November 30, 2026`
+`Last Modified: December 21, 2026`

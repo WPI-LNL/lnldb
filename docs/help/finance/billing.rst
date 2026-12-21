@@ -33,8 +33,7 @@ Ready to bill          The VP has reviewed the event for billing, and no bill ha
                                                                                      emailing it.
 No bill needed         You decided the event is not billed.                          `Close`, or `Undo`.
 Waiting on client      The bill has been emailed or marked sent, and no worktag has  `Email again`, or
-                       come back.
-                                                                                     `Enter worktag` if the client
+                       come back.                                                    `Enter worktag` if the client
                                                                                      replied by email, or
                                                                                      `Mark paid...`.
 Create ISD             The client sent the worktag.                                  Create the ISD in Workday, then
@@ -238,7 +237,7 @@ Closing Events
 Closing an event is the last step. It locks the event, so nothing on it can be changed, and takes it off every list.
 Reopening it needs the *Reopen* permission, which officers have.
 
-On the *Paid* and *No bill needed* tabs, click `Close` beside an event, or tick several and click `Close the ticked
+On the *Paid* and *No bill needed* tabs, click `Close` beside an event, or tick several and click `Close ticked
 events`. The box at the top of the table ticks them all. This does exactly what the `Close` button on the event's page
 does, recording who closed it and when. Closing a multi-bill's row closes every event on it that is still open.
 
@@ -263,8 +262,8 @@ The Weekly Digest
 
 Once a week the site emails you, at lnl-t@wpi.edu, the billing that has waited too long:
 
-- **Waiting on the client** 14 days or more since the bill was last emailed. Email them again from the *Waiting on
-  client* tab: the digest only reminds you, and never emails a client.
+- **Waiting on the client** 14 days or more since the bill was last sent, by email or marked sent. Email them again
+  from the *Waiting on client* tab: the digest only reminds you, and never emails a client.
 - **Waiting on approval** 21 days or more since the ISD was created. Check the ISD in Workday, or ask the client to
   approve it.
 - **Ready to close:** events paid, or needing no bill, that are still open. Any that can't be closed from the Billing
@@ -311,4 +310,4 @@ bills open the *Mark paid* form, instead of marking the bill paid today.
     - :doc:`multibills` for billing several events at once.
     - :doc:`reports` for the *Owed to LNL* report, which shows each client's debt with its bill's stage.
 
-`Last Modified: November 1, 2026`
+`Last Modified: December 21, 2026`

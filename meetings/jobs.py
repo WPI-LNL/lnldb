@@ -24,7 +24,7 @@ def _claim(model, notice):
 
 def _too_late(model, notice):
     """A claimed notice whose meeting has started: recorded as not sent, and the Secretary told, instead of sending
-    it late or trying again for ever."""
+    it late or trying again forever."""
     if model is MeetingAnnounce:
         AnnounceSend.objects.create(announce=notice, sent_success=False)
         what = 'The meeting notice "%s"' % notice.subject

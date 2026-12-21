@@ -1,4 +1,4 @@
-"""People: the user model, notification preferences, officer positions and photos, and LNL's own radios.
+"""People: the user model, notification preferences, officer positions and photos, and radios, LNL's own and members'.
 
 There is one ``User`` for everyone, members and clients alike. What someone is comes from their groups: Active,
 Officer, Associate, Away, Inactive and Alumni make someone an LNL member (``User.is_lnl``); anyone in none of them is a
@@ -238,6 +238,8 @@ def mdc_key(mdc):
 
 
 class RadioQuerySet(QuerySet):
+    """LNL's radios and members' share one table; these tell them apart."""
+
     def lnl(self):
         """LNL's own radios: the ones with no owner."""
         return self.filter(owner__isnull=True)

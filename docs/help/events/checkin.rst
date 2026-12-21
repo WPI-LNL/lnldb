@@ -8,8 +8,8 @@ in when you arrive and out when you leave. You don't have to be a member yet, an
 Three ways to be on an event
 ----------------------------
 
-- **Crew chiefs** are in charge. Each covers one or more departments, such as lighting or sound, and one of them may be
-  marked the lead of a department so everyone knows who to ask.
+- **Crew chiefs** are in charge. Each covers one or more departments, such as lighting or sound, and may be marked the
+  lead of one so everyone knows who to ask.
 - **Assigned crew** are people who have to be there for a job, such as the LD or an A2.
 - **Stagehands** are everyone else who comes to help. Sign up so the chiefs know to expect you, or just turn up.
 
@@ -76,7 +76,8 @@ On the event's `Crew` tab:
   came: here, came with their hours, or didn't check in once check-in has closed.
 - `When did they leave?` answers for someone who never checked out. `Remove` takes away a check-in that shouldn't be
   there.
-- `Edit hours` is for correcting hours, or typing them for someone who never checked in.
+
+On its `Reports` tab, `Edit hours` is for correcting hours, or typing them for someone who never checked in.
 
 Assigned crew can see the event and keep its pull list.
 

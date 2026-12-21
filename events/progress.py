@@ -1,9 +1,6 @@
 """
-Where an event is in its life, said in one sentence, for the top of its page.
-
-The event page used to say only "Status: Awaiting Review" and leave the reader
-to know what that asked of whom. This says what happens next and who it is
-waiting on, using the same words the lists and the Billing page use.
+Where an event is in its life, said in one sentence, for the top of its page: what happens next and who it is waiting
+on, in the words the lists and the Billing page use. Also what is missing on each of the page's tabs (``tab_flags``).
 """
 from django.utils import timezone
 from django.utils.timesince import timesince, timeuntil
@@ -29,8 +26,8 @@ def chiefs_missing(event):
 
 def tab_flags(event, now=None):
     """
-    What is missing on the event page's tabs, as short words for the tab: ``{'crew': '1 needed'}`` while an approved
-    event is still to come, ``{'reports': '2 due'}`` from its end until it is reviewed, and on a rental of LNL's gear
+    What is missing on the event page's tabs, as short words for the tab: ``{'crew': 'chief needed'}`` while a
+    confirmed event is still to come, ``{'reports': '2 due'}`` from its end until it is reviewed, and on a rental of LNL's gear
     ``{'gear': '3 not back'}`` once it is past its return. The same things, at the same
     times, as ``next_step`` says in its sentence.
     """

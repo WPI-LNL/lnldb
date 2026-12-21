@@ -1,6 +1,6 @@
 """Frozen prices, and the checks and repairs around them.
 
-An event is priced from its price list until a quote for it is sent or it is billed. Then ``freeze`` copies each price and
+An event is priced from its price list until a quote for it is made or it is billed. Then ``freeze`` copies each price and
 percentage onto the event, so the client pays what they agreed to and a price list can change without touching it. A line
 added or changed afterwards is priced from the list until the next freeze: a revised quote or a correction bill.
 ``reprice`` undoes it all on purpose.
@@ -56,7 +56,7 @@ def freeze(event):
             if row.frozen_percent is None and row.percent is not None:
                 type(row).objects.filter(pk=row.pk).update(frozen_percent=row.percent)
         # A gear line's typed price is already fixed; fix how many weeks or days too, so moving the dates later
-        # doesn't change a quote that was sent
+        # doesn't change a quote that was made
         for line in event.pull_list.filter(unit_price__isnull=False, periods=None).exclude(per=PullItem.RENTAL):
             PullItem.objects.filter(pk=line.pk).update(periods=line.period_count)
         event.frozen_rental_fee_percent = event.rental_fee_percent

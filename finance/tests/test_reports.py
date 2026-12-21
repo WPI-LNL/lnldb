@@ -105,9 +105,8 @@ def column_keys(report):
 
 class SGAPaidCostTests(TestCase):
     """
-    From FY27 LNL bills only departments, and a student organization's show is
-    funded through LNL's funding requests. Its costs are real, but they are not
-    LNL's, and the event must not read as a loss.
+    A cost on a fund SGA pays is a real cost of the event, but not LNL's, so the
+    event must not read as a loss.
     """
 
     def setUp(self):
@@ -259,7 +258,7 @@ class IncomeAndSpendingTests(CacheResetMixin, TestCase):
     ===========  =========  =======================================
 
     and FY27 so far: -700 on food on Aug 20, +250 billing a department on
-    Sep 20, and a reservation of 999 that has not been charged.
+    Sep 20, and an encumbrance of 999 that has not been charged.
     """
 
     def setUp(self):

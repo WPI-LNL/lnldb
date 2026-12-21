@@ -232,9 +232,9 @@ def _may_see_temp_ids(user):
 
 @login_required
 def temp_id_list(request):
-    """Temp IDs: those waiting for approval and the crew chiefs of coming events with no temp ID (for those who
-    approve), those approved and waiting to be put in, each marked new or an extension (for those who put them in), and
-    the person's own."""
+    """Temp IDs: those waiting for approval, the physical cards to hand over and the crew chiefs of coming events with
+    no temp ID (for those who approve), those approved and waiting to be put in, each marked new or an extension (for
+    those who put them in), and the person's own."""
     if not _may_see_temp_ids(request.user):
         raise PermissionDenied
     level = TempIDSettings.load().level

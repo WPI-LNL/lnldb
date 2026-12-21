@@ -26,8 +26,10 @@ groups. A section with no row there shows, in its default place.
 A section tied to officer positions there is that role's work: it shows only
 to the people who hold those positions or stand in for them (an interim or an
 officer-elect, ``Officer.stands_in_for``), in a block of its own at the top of
-Home, and to nobody else, whatever their permissions. The page it links to
-stays open to everyone allowed it (docs/plans/home-by-role.md).
+Home. One tied to a role group (``role_groups``, such as the Repeater Manager's)
+does the same for the people in the group. Neither shows to anybody else,
+whatever their permissions. The page it links to stays open to everyone allowed
+it (docs/plans/home-by-role.md).
 """
 import datetime
 
@@ -338,8 +340,8 @@ def roles_of(user):
 def _allowed(user):
     """
     The admin's Home sections, as a test of whether a section key shows to this user and its order. A section with
-    no row shows in its default order. A section tied to positions shows only to their holders and stand-ins, and
-    goes in the role block.
+    no row shows in its default order. A section tied to positions or to role groups shows only to their holders,
+    stand-ins and members, and goes in the role block.
     """
     rows = {row.key: row for row in HomeSection.objects.prefetch_related('groups', 'positions', 'role_groups')}
     mine = {group.pk for group in user.groups.all()}

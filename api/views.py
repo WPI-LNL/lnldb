@@ -2,8 +2,8 @@
 sitemap.
 
 All are public and read-only (no authentication). Each viewset's docstring and ``extend_schema`` text is the public
-reference at ``/api/schema/swagger/``, so write them for the club's web developers. Events leave out sensitive, test
-and unapproved events.
+reference at ``/api/schema/swagger/`` (which needs a login), so write them for the club's web developers. Events are only
+those marked Public and not called off (``events.visibility.public``).
 """
 
 from django.db.models import Q
@@ -129,7 +129,8 @@ class MeetingViewSet(viewsets.ReadOnlyModelViewSet):
 
 class HourViewSet(viewsets.ReadOnlyModelViewSet):
     """Use this endpoint to get our officers' office hours: those of the officers on exec now, for the term whose classes
-    are on now, or between terms the next one to start."""
+    are on now, or between terms the next one to start. Add ``location`` to keep only those in a room whose name contains
+    it."""
     serializer_class = HourSerializer
     authentication_classes = []
 
@@ -279,8 +280,8 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
                 [{"id": 21, "event_name": "Test Event", "description": "A test event", "location": "Library",
                   "datetime_start": "2021-01-01T04:00:00.000Z", "datetime_end": "2021-01-01T06:00:00.000Z",
                   "time_unknown": False}],
-                description='If both "start" and "end" are provided, only events that fall fully within the specified '
-                            'time span will be returned.',
+                description='If both "start" and "end" are provided, every event that overlaps with that time span is '
+                            'returned. With no filter at all, only events that are not over yet are.',
                 response_only=True
             )
         ]

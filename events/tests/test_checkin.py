@@ -15,8 +15,8 @@ from .generators import LeadFactory, Event2019Factory, ServiceFactory
 
 
 class CheckinWindowTests(TestCase):
-    """ Open from the earliest start among the event, its occurrences and any chief setup time, until five hours after
-    the latest end. The query and the two times must agree. """
+    """ Open from the earliest start among the event and its occurrences, until five hours after the latest end.
+    The query and the two times must agree. """
 
     def setUp(self):
         self.now = timezone.now()

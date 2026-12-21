@@ -1,10 +1,11 @@
 """WPI's terms: which term any day counts in, and the terms and breaks the calendars draw.
 
-The terms are ``Term`` rows, typed into the admin from WPI's academic calendar each year: A to D, and E-Term 1 and 2 over
-the summer. Every day counts in exactly one term, so a report by term adds up to the whole year. A break stays with the
-term that just ended, with two exceptions: the days before A count as A, from the day after E-Term 2 ends, so orientation
-is A; and C counts from January 1, so December after B is B (holiday socials) and early January is C. A term's
-``counts_from`` overrides that for one year.
+The terms are ``Term`` rows, typed in from WPI's academic calendar each year on the Terms and meetings page or in the
+admin, or loaded from a file with ``load_terms``: A to D, and E-Term 1 and 2 over the summer. Every day counts in
+exactly one term, so a report by term adds up to the whole year. A break stays with the term that just ended, with two
+exceptions: the days before A count as A, from the day after E-Term 2 ends, so orientation is A; and C counts from
+January 1, so December after B is B (holiday socials) and early January is C. A term's ``counts_from`` overrides that
+for one year.
 
 A day no row covers, such as one in a year nobody has typed in, has no term: nothing is guessed. So a term whose next
 term hasn't been typed in yet ends on its last day of classes until it is, and A, with no E-Term 2 before it, counts
@@ -68,7 +69,8 @@ class Period:
         return self.classes_start <= day <= self.classes_end
 
     def break_label(self, day):
-        """A word for a day outside classes, such as "winter break", or '' in classes or when the dates aren't known."""
+        """Words for a day outside classes, "before classes" or "after classes", or '' in classes or when the dates aren't
+        known."""
         if self.in_classes(day) is not False:
             return ''
         return 'before classes' if day < self.classes_start else 'after classes'

@@ -9,7 +9,7 @@
     var payload = document.getElementById('fin-chart-data');
     if (!payload) { return; }
 
-    /* Colors that follow the page's light or dark mode (finance.css tokens). */
+    /* Colors that follow the page's light or dark mode (lnl-theme.css's tokens). */
     function token(name) { return window.lnlCssVar ? window.lnlCssVar(name) : ''; }
     var charts = [];
 

@@ -39,10 +39,11 @@ These go in ``.env``. Left out, the site still starts, with values meant for a d
 Private files
 -------------
 
-Event and meeting attachments, receipts, uploaded bank exports and card access request files are private: the site sends them itself, after
-checking who is asking. They belong in a folder the web server doesn't serve. Profile photos and the home page's
-pictures are public and stay in ``MEDIA_ROOT``. ``PRIVATE_MEDIA_ROOT`` in ``.env`` names the private folder; until it
-is set, private files go in ``MEDIA_ROOT`` too, and ``manage.py check --deploy`` warns about it (``data.W001``).
+Event and meeting attachments, saved event documents, sent invoices, receipts, uploaded bank exports and card access
+request files are private: the site sends them itself, after checking who is asking. They belong in a folder the web
+server doesn't serve. Film posters and officers' photos are public and stay in ``MEDIA_ROOT``. ``PRIVATE_MEDIA_ROOT``
+in ``.env`` names the private folder; until it is set, private files go in ``MEDIA_ROOT`` too, and
+``manage.py check --deploy`` warns about it (``data.W001``).
 
 To move a server's files, as the user that owns the site, with a folder outside the web server's own (here
 ``<private>``):
@@ -61,6 +62,8 @@ To move a server's files, as the user that owns the site, with a folder outside 
 
 Each file keeps its path, so no row changes, and going back before ``delete-public`` is only taking the line out of
 ``.env``. Open an event's file, a meeting's file and a receipt on the site before deleting the public copies.
+``orphans`` looks only at attachments and finance's files (``eventuploads``, ``meeting_uploads`` and ``finance``), not
+at event documents or card access request files.
 
 Receipt files
 -------------

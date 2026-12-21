@@ -33,12 +33,8 @@ def asset(path):
     """
     A static URL with a cache-buster that actually changes when the file does.
 
-    Every finance page used ``{% static %}?v={{ GIT_RELEASE }}``, and
-    GIT_RELEASE is the git SHA: constant across every edit between commits. A
-    browser that had already fetched queue.js kept serving its copy back, so
-    changes to the stylesheet or the scripts were invisible until someone
-    thought to hard-refresh, and the symptom is a button that silently does
-    nothing, which is the hardest kind of bug to attribute.
+    Without one, a browser that has already fetched queue.js keeps using its
+    copy, and the symptom is a button that silently does nothing.
 
     In development the stamp is the file's modification time. In production
     the name itself changes with the file (``data.storage.HashedStaticStorage``),
@@ -354,7 +350,7 @@ def entry_badge(entry):
     Colored label for revenue / expense / refund / encumbrance.
 
     Encumbrances get their own color as well as their own word: money only
-    reserved should not sit in a column of settled spending looking exactly
+    encumbered should not sit in a column of settled spending looking exactly
     like it.
     """
     mapping = {'revenue': BADGE_OK, 'expense': BADGE_PLAIN, 'refund': BADGE_INFO, 'encumbrance': BADGE_WARN}
