@@ -1,14 +1,23 @@
 """Checking LNL's radios out of the multi unit charger (MUC) and back (``docs/plans/radios.md``), as key rings are in
 the lockbox (``access/lockbox.py``). Checking out or in ticks the radios in the charger; a hand-off happens away from
-it, so it checks nothing. Radios have no owner, so nobody is told and nothing is sent however long one is out (R3); a
-radio not ticked shows *Missing* until a later check ticks it."""
+it, so it checks nothing. Radios have no owner, so nobody is told of a move and nothing is sent however long one is
+out (R3). A radio not ticked shows *Missing* until a later check ticks it, and the Repeater Manager group is told the
+first time a check finds it missing, each in the ways they chose in Preferences, as the lockbox tells exec (R9)."""
+from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
+
+from events.models import get_host
+from events.tell import tell_always
 
 from .models import Radio, RadioMove
 
 #: The groups whose members may take a radio or be handed one (``accounts.use_radio`` is granted to the same ones).
 GROUPS = ('Active', 'Officer', 'Alumni')
+
+#: The group told of radios missing from the charger.
+MANAGERS = 'Repeater Manager'
 
 #: The button and page title for each move.
 VERBS = {RadioMove.OUT: "Check out", RadioMove.IN: "Check in", RadioMove.HAND_OFF: "Hand off"}
@@ -47,6 +56,7 @@ def move(radio, kind, by, in_charger, to=None):
         in_charger, missing = [], set()
     else:
         missing = set(expected_in_charger(radio)) - set(in_charger)
+    news = missing - flagged()  # already reported at the last check otherwise
     to = by if kind == RadioMove.OUT else None if kind == RadioMove.IN else to
     entry = RadioMove.objects.create(kind=kind, radio=radio, by=by, to=to)
     entry.in_charger.set(in_charger)
@@ -59,7 +69,19 @@ def move(radio, kind, by, in_charger, to=None):
         radio.since = None
     # A hand-off keeps ``since``: the radio is still out of the charger.
     radio.save()
+    if news:
+        _tell_missing(entry, news)
     return entry
+
+
+def _tell_missing(entry, missing):
+    managers = get_user_model().objects.filter(groups__name=MANAGERS, is_active=True).distinct()
+    names = sorted(str(gone) for gone in missing)
+    tell_always(managers, 'Radios missing from the charger: %s' % ', '.join(names),
+                "When %s %s %s, on %s, these weren't in the charger:\n\n%s\n\nThe radio log: %s" % (
+                    entry.by, entry.get_kind_display().lower(), entry.radio,
+                    timezone.localtime(entry.on).strftime('%b %d %Y'), '\n'.join('- %s' % name for name in names),
+                    get_host() + reverse('accounts:radio-checkout')))
 
 
 def flagged():

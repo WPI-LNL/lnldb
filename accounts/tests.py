@@ -320,6 +320,24 @@ class AccountsTestCase(ViewTestCase):
         page = save({'id': radio.pk, 'name': 'Spare 1', 'mdc': '0101', 'notes': '', 'DELETE': 'on'}, saved=1)
         self.assertContains(page, "Spare 1 can&#x27;t be removed")
         self.assertTrue(models.Radio.objects.exists())
+        # An MDC moves from one radio to another, or two swap, in one save; two radios given one MDC are refused
+        a = models.Radio.objects.create(name="Spare A", mdc="0201")
+        b = models.Radio.objects.create(name="Spare B", mdc="0202")
+        rows = ({'id': radio.pk, 'name': 'Spare 1', 'mdc': '0101', 'checkout': 'on', 'notes': ''},)
+        self.assertRedirects(save(*rows, {'id': a.pk, 'name': 'Spare A', 'mdc': '0202', 'notes': ''},
+                                  {'id': b.pk, 'name': 'Spare B', 'mdc': '0201', 'notes': ''}, saved=3),
+                             reverse("accounts:radio-checkout"))
+        self.assertEqual([models.Radio.objects.get(pk=r.pk).mdc for r in (a, b)], ['0202', '0201'])
+        self.assertRedirects(save(*rows, {'id': a.pk, 'name': 'Spare A', 'mdc': '0203', 'notes': ''},
+                                  {'id': b.pk, 'name': 'Spare B', 'mdc': '0202', 'notes': ''}, saved=3),
+                             reverse("accounts:radio-checkout"))
+        self.assertEqual([models.Radio.objects.get(pk=r.pk).mdc for r in (a, b)], ['0203', '0202'])
+        page = save(*rows, {'id': a.pk, 'name': 'Spare A', 'mdc': '0203', 'notes': ''},
+                    {'id': b.pk, 'name': 'Spare B', 'mdc': '0203', 'notes': ''}, saved=3)
+        self.assertContains(page, "Spare A has 0203 too")
+        self.assertEqual(models.Radio.objects.get(pk=b.pk).mdc, '0202')
+        a.delete()
+        b.delete()
         spare = models.Radio.objects.create(name="Spare 2", mdc="0102")
         save({'id': radio.pk, 'name': 'Spare 1', 'mdc': '0101', 'checkout': 'on', 'notes': ''},
              {'id': spare.pk, 'name': 'Spare 2', 'mdc': '0102', 'notes': '', 'DELETE': 'on'}, saved=2)
@@ -372,6 +390,31 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual((one.holder, one.since), (None, None))
         self.assertEqual(radios.flagged(), set())
         self.assertEqual([entry.kind for entry in models.RadioMove.objects.all()], ['in', 'hand-off', 'out'])
+
+    def test_repeater_manager_is_told_of_newly_missing_radios(self):
+        """Told once per radio, the first check that finds it missing, in the ways chosen in Preferences (R9)."""
+        self.setup()
+        manager = UserFactory.create(first_name="Rae", last_name="Manager", email="rae@example.com")
+        manager.groups.add(Group.objects.get(name="Repeater Manager"))
+        one, two, three = (models.Radio.objects.create(name="Spare %d" % n, mdc="010%d" % n, checkout=True)
+                           for n in (1, 2, 3))
+
+        def move(*args, **kwargs):
+            mail.outbox = []
+            with self.captureOnCommitCallbacks(execute=True):
+                radios.move(*args, **kwargs)
+            return mail.outbox
+
+        sent = move(one, models.RadioMove.OUT, self.user, [two])
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0].subject, "Radios missing from the charger: Spare 3")
+        self.assertIn("rae@example.com", sent[0].to + sent[0].bcc)
+        self.assertEqual(move(one, models.RadioMove.IN, self.user, [two]), [])  # still missing: already told
+        self.assertEqual(move(two, models.RadioMove.OUT, self.user, [one, three]), [])  # all there
+        models.UserPreferences.objects.update_or_create(user=manager, defaults={'cc_add_subscriptions': ['slack']})
+        with mock.patch('events.tell.slack') as slack:
+            self.assertEqual(move(two, models.RadioMove.IN, self.user, []), [])  # Slack only, as chosen
+        self.assertEqual(slack.call_count, 1)
 
     def test_the_mdc_page_warns_of_a_shared_mdc(self):
         self.setup()

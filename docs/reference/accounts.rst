@@ -48,7 +48,8 @@ follow the members in the table and in both files: the radio name is the radio's
 Manager group) adds, changes and removes them on *Edit radios* (``/db/members/mdc/radios/``,
 ``accounts.views.radios``), opened from the Checkout view; the admin has them too. Radios only read an MDC's first four
 characters, so the form refuses a radio whose first four match a member's or another radio's
-(``accounts.models.mdc_key``), and the Radio IDs page warns of any MDC two people or radios share, which can happen
+(``accounts.models.mdc_key``). Radios are compared by what the table holds once saved, so an MDC can move from one
+radio to another, or two can swap, in one save (``forms.RadioFormSet``), and the Radio IDs page warns of any MDC two people or radios share, which can happen
 when a member's own MDC is edited. A radio the radio log has, or one that is out, can't be removed
 (``forms.RadioFormSet``); untick *Can be checked out* instead.
 
@@ -69,8 +70,11 @@ LNL's radios ticked *Can be checked out* (``Radio.checkout``) are taken from the
   through ``radios.move``, which locks the row, and the admin shows them read only.
 - Each move is a ``RadioMove`` in the radio log on the same page, narrowed to one radio or one person by a click. The
   log can't be edited, in the admin either.
-- Radios have no owner, so unlike key rings nobody is told of a move, nothing is sent however long a radio is out, and
-  a missing radio emails nobody. The Repeater Manager sees the counts on Home instead (:doc:`data`, "Radios").
+- Radios have no owner, so unlike key rings nobody is told of a move and nothing is sent however long a radio is out.
+  The Repeater Manager sees the counts on Home (:doc:`data`, "Radios").
+- The first check that finds a radio missing tells everyone in the Repeater Manager group (``radios.MANAGERS``), each
+  in the ways they chose for *News about events you crew* in Preferences, or by email if they ticked neither
+  (``events.tell.tell_always``, as the lockbox does). A radio still missing at later checks isn't told again.
 
 New members
 -----------

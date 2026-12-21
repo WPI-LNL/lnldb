@@ -5,6 +5,7 @@ from crispy_forms.layout import HTML, Div, Field, Layout, Row, Submit
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Q
 from django import forms
 
@@ -18,8 +19,8 @@ from .ldap import get_student_id
 
 
 class RadioForm(forms.ModelForm):
-    """One of LNL's own radios. Its MDC can't be one a member or another radio already sends, since radios use the
-    first four characters and couldn't tell the two apart."""
+    """One of LNL's own radios. Its MDC can't be one a member already sends, since radios use the first four characters
+    and couldn't tell the two apart. ``RadioFormSet`` checks the radios against each other."""
 
     class Meta:
         model = Radio
@@ -30,24 +31,49 @@ class RadioForm(forms.ModelForm):
         key = mdc_key(mdc)
         members = [user.name for user in get_user_model().objects.exclude(mdc__isnull=True).exclude(mdc='')
                    if mdc_key(user.mdc) == key]
-        radios = [radio.name for radio in Radio.objects.exclude(pk=self.instance.pk) if mdc_key(radio.mdc) == key]
-        if members or radios:
+        if members:
             raise forms.ValidationError("%s already has %s. Change theirs first if it is moving to this radio." % (
-                ' and '.join(members + radios), key))
+                ' and '.join(members), key))
         return mdc
+
+    def validate_unique(self):
+        # Not against the saved MDCs: one may be moving away in the same save (RadioFormSet).
+        try:
+            self.instance.validate_unique(exclude=self._get_validation_exclusions() | {'mdc'})
+        except forms.ValidationError as error:
+            self._update_errors(error)
 
 
 class RadioFormSet(LinesModelFormSet):
-    """The Edit radios table. A radio that is out, or has a log, can't be removed, so the log keeps what happened to
-    it; untick *Can be checked out* instead."""
+    """The Edit radios table. No two radios may share an MDC, judged by what the table holds after the save, so an MDC
+    can move from one radio to another, or two can swap, in one save. A radio that is out, or has a log, can't be
+    removed, so the log keeps what happened to it; untick *Can be checked out* instead."""
+
+    def validate_unique(self):
+        """MDC is a radio's only unique field, and ``clean`` checks it more strictly (the first four characters)."""
 
     def clean(self):
         super().clean()
+        rows = [(form, mdc_key(form.cleaned_data['mdc']), form.cleaned_data.get('name') or 'Another radio')
+                for form in self.forms if form not in self.deleted_forms and form.cleaned_data.get('mdc')]
+        for form, key, name in rows:
+            others = [other_name for other, other_key, other_name in rows if other is not form and other_key == key]
+            if others:
+                form.add_error('mdc', "%s has %s too. Radios only read the first four characters." % (
+                    ' and '.join(others), key))
         kept = [form.instance.name for form in self.deleted_forms
                 if form.instance.pk and (form.instance.holder_id or form.instance.moves.exists())]
         if kept:
             raise forms.ValidationError("%s can't be removed, since the radio log has it. Untick Can be checked out "
                                         "instead." % ' and '.join(kept))
+
+    @transaction.atomic
+    def save(self, commit=True):
+        # MDCs are unique in the database, so free each one that is moving or going before any radio takes it.
+        for form in self.initial_forms:
+            if form.instance.pk and (form in self.deleted_forms or 'mdc' in form.changed_data):
+                Radio.objects.filter(pk=form.instance.pk).update(mdc='~%d' % form.instance.pk)
+        return super().save(commit)
 
 
 class RadioMoveForm(forms.Form):
