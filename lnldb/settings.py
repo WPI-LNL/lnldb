@@ -168,6 +168,8 @@ SAML2_AUTH = {
 }
 
 LOGIN_BACKGROUND = env.str('LOGIN_BACKGROUND', None)
+# The LNL Repeater Guidelines members agree to before using radios (docs/plans/radios.md, R10)
+REPEATER_GUIDELINES_URL = env.str('REPEATER_GUIDELINES_URL', 'https://wiki.lnl.wpi.edu/policies/radios')
 
 # Database options that are always the same, so they aren't environment variables.
 for key in DATABASES:

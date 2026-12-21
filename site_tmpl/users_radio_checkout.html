@@ -15,6 +15,11 @@
 {% endblock %}
 
 {% block page %}
+{% if not request.user.repeater_ok %}
+    <div class="alert alert-info" role="alert">
+        To check out a radio, first agree to the LNL Repeater Guidelines. <a href="{% url 'accounts:radio-agreement' %}">Read and agree</a>
+    </div>
+{% endif %}
 {% if rows %}
 <div class="lnl-table-wrap">
 <table class="table align-middle lnl-table lnl-stack-table lnl-stack-side-actions">

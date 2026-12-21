@@ -8,6 +8,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django import forms
+from django.utils import timezone
 
 from ajax_select.fields import AutoCompleteSelectField
 
@@ -99,8 +100,34 @@ class RadioMoveForm(forms.Form):
     def clean_to(self):
         to = self.cleaned_data['to']
         if not radios.may_hold(to):
-            raise forms.ValidationError("Only an Active member, officer or alum can be handed a radio.")
+            raise forms.ValidationError("Only an Active member, officer or alum who has agreed to the repeater "
+                                        "guidelines can be handed a radio.")
         return to
+
+
+class RepeaterAgreementForm(forms.Form):
+    """Agreeing to the LNL Repeater Guidelines, or not now (docs/plans/radios.md, R10 and R12): an onboarding step,
+    and its own page for agreeing later."""
+    answer = forms.ChoiceField(label="Do you agree?", widget=forms.RadioSelect,
+                               choices=((get_user_model().AGREED, "I agree"), (get_user_model().NOT_NOW, "Not now")))
+
+    def __init__(self, *args, onboarding=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = not onboarding
+        self.helper.disable_csrf = onboarding
+        text = HTML(
+            '%s<p>To use LNL&rsquo;s radios and repeater, read the <a href="%s" target="_blank" rel="noopener">LNL '
+            'Repeater '
+            'Guidelines</a>.</p><p>By agreeing, I acknowledge that I have read, fully understood, and will abide by the '
+            'LNL Repeater Guidelines. I understand that my LNL repeater access can be revoked under the guidelines or '
+            'at the discretion of the LNL Executive Board at any time.</p>' % (
+                '<h2 class="h5 border-bottom pb-1 mt-4 mb-3">Radios</h2>' if onboarding else '',
+                settings.REPEATER_GUIDELINES_URL))
+        self.helper.layout = Layout(text, 'answer', *([] if onboarding else [FormActions(Submit('save', 'Save'))]))
+
+    def save(self):
+        pass  # the wizard saves every step's form; the answer is saved with radios.record_agreement
 
 
 class LoginForm(AuthenticationForm):
@@ -119,7 +146,7 @@ class UserEditForm(FieldAccessForm):
       nickname and pronouns, and their student ID if it isn't synced from WPI;
     - someone with ``accounts.change_user``: another person's name, email and contact details;
     - ``accounts.change_membership``: groups, away date and officer title;
-    - ``accounts.edit_mdc``: the radio ID.
+    - ``accounts.edit_mdc``: the radio ID and the repeater guidelines answer (the Repeater Manager).
 
     People outside LNL never see the student and internal fields. Choosing an officer title moves that position
     (and its photo) to this person.
@@ -143,7 +170,7 @@ class UserEditForm(FieldAccessForm):
         if request_user.is_lnl:
             layout.extend([
                 Section("Student", 'wpibox', 'class_year', 'student_id'),
-                Section("Membership", 'title', 'mdc', 'groups', 'away_exp'),
+                Section("Membership", 'title', 'mdc', 'repeater_agreement', 'groups', 'away_exp'),
             ])
         layout.append(FormActions(Submit('save', 'Save changes'), css_class='lnl-form-actions lnl-form-actions-sticky'))
         self.helper.layout = Layout(*layout)
@@ -162,6 +189,9 @@ class UserEditForm(FieldAccessForm):
         return student_id
 
     def save(self, commit=True):
+        if 'repeater_agreement' in self.changed_data:
+            self.instance.repeater_agreed_on = timezone.localdate() \
+                if self.instance.repeater_agreement == self.instance.AGREED else None
         super(UserEditForm, self).save(commit)
 
         if 'title' in self.changed_data:
@@ -182,7 +212,7 @@ class UserEditForm(FieldAccessForm):
     class Meta:
         model = get_user_model()
         fields = ['username', 'email', 'first_name', 'last_name', 'nickname', 'pronouns', 'groups', 'addr',
-                  'wpibox', 'mdc', 'phone', 'class_year', 'student_id', 'away_exp', 'title']
+                  'wpibox', 'mdc', 'repeater_agreement', 'phone', 'class_year', 'student_id', 'away_exp', 'title']
         # Sentence case, as every label on the site; the model's own names stay for the admin.
         labels = {'phone': "Phone number", 'addr': "Address or office",
                   'wpibox': "WPI box number", 'away_exp': "Away until", 'mdc': "MDC"}
@@ -207,7 +237,7 @@ class UserEditForm(FieldAccessForm):
         )
         edit_mdc = FieldAccessLevel(
             lambda user, instance: user.has_perm('accounts.edit_mdc', instance),
-            enable=('mdc',)
+            enable=('mdc', 'repeater_agreement')
         )
         edit_student_id = FieldAccessLevel(
             lambda user, instance: (user == instance) and (not instance.student_id or not settings.SYNC_STUDENT_ID),

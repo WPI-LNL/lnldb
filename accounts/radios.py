@@ -24,7 +24,15 @@ VERBS = {RadioMove.OUT: "Check out", RadioMove.IN: "Check in", RadioMove.HAND_OF
 
 
 def may_hold(user):
-    return user.groups.filter(name__in=GROUPS).exists()
+    """Active, an officer or an alum, and agreed to the repeater guidelines (R13)."""
+    return user.repeater_ok and user.groups.filter(name__in=GROUPS).exists()
+
+
+def record_agreement(user, answer):
+    """Save someone's answer to the repeater guidelines: ``User.AGREED`` (dated today) or ``User.NOT_NOW``."""
+    user.repeater_agreement = answer
+    user.repeater_agreed_on = timezone.localdate() if answer == user.AGREED else None
+    user.save(update_fields=['repeater_agreement', 'repeater_agreed_on'])
 
 
 def expected_in_charger(radio):
@@ -48,10 +56,14 @@ def move(radio, kind, by, in_charger, to=None):
     if not allowed(radio, kind):
         raise ValueError("%s is %s." % (radio, "out" if radio.holder_id else "in the charger" if radio.checkout
                                         else "not one that can be checked out"))
+    if kind == RadioMove.OUT and not may_hold(by):
+        raise ValueError("Only an Active member, officer or alum who has agreed to the repeater guidelines can take "
+                         "a radio.")
     if kind == RadioMove.HAND_OFF and (to is None or to.pk == radio.holder_id):
         raise ValueError("Hand it off to someone other than who has it.")
     if kind == RadioMove.HAND_OFF and not may_hold(to):
-        raise ValueError("%s isn't an Active member, officer or alum, so can't be handed a radio." % to)
+        raise ValueError("%s isn't an Active member, officer or alum who has agreed to the repeater guidelines, so "
+                         "can't be handed a radio." % to)
     if kind == RadioMove.HAND_OFF:
         in_charger, missing = [], set()
     else:

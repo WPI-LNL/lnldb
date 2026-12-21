@@ -56,17 +56,30 @@
         </div>
     </div>
     {% permission request.user has 'accounts.edit_mdc' %}
-        <section class="col-lg-5 lnl-section" aria-labelledby="missing-mdc">
-            <h2 class="lnl-section-title" id="missing-mdc">Members missing an MDC <span class="lnl-count">{{ members_without_mdc|length }}</span></h2>
-            <p class="lnl-empty">Only people who may edit MDCs see this.</p>
+        <div class="col-lg-5">
+        <section class="lnl-section" aria-labelledby="missing-mdc">
+            <h2 class="lnl-section-title" id="missing-mdc">Waiting for an MDC <span class="lnl-count">{{ waiting_for_mdc|length }}</span></h2>
+            <p class="lnl-empty">Agreed to the repeater guidelines, with no MDC yet. Give one on their profile. Only people who may edit MDCs see these lists.</p>
             <ul class="lnl-links">
-                {% for user in members_without_mdc %}
+                {% for user in waiting_for_mdc %}
                     <li><a href="{% url 'accounts:detail' user.pk %}">{{ user }}</a></li>
                 {% empty %}
-                    <li class="text-body-secondary">Every active member has one.</li>
+                    <li class="text-body-secondary">Everyone who agreed has one.</li>
                 {% endfor %}
             </ul>
         </section>
+        <section class="lnl-section mt-4" aria-labelledby="not-agreed">
+            <h2 class="lnl-section-title" id="not-agreed">Haven&rsquo;t agreed to the guidelines <span class="lnl-count">{{ not_agreed|length }}</span></h2>
+            <p class="lnl-empty">Active members and officers who haven&rsquo;t answered. Those who chose Not now aren&rsquo;t listed.</p>
+            <ul class="lnl-links">
+                {% for user in not_agreed %}
+                    <li><a href="{% url 'accounts:detail' user.pk %}">{{ user }}</a></li>
+                {% empty %}
+                    <li class="text-body-secondary">Everyone has answered.</li>
+                {% endfor %}
+            </ul>
+        </section>
+        </div>
     {% endpermission %}
 </div>
 {% endblock %}

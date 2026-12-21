@@ -576,13 +576,14 @@ def build(user, now=None):
     if allowed('radios') and user.has_perm('accounts.edit_mdc'):
         from accounts import radios
         from accounts.models import Radio
-        from accounts.views import members_without_mdc, shared_mdcs
+        from accounts.views import not_agreed, shared_mdcs, waiting_for_mdc
         checkout, ids = reverse('accounts:radio-checkout'), reverse('accounts:mdc')
         add(Section('radios', 'Radios', counts=[
             ('Out of the charger', Radio.objects.filter(holder__isnull=False).count(), checkout),
             ('Missing from the charger', len(radios.flagged()), checkout),
             ('Radio IDs two share', len(shared_mdcs()), ids),
-            ('Members with no radio ID', members_without_mdc().count(), ids),
+            ('Agreed, waiting for a radio ID', waiting_for_mdc().count(), ids),
+            ("Haven't agreed to the guidelines", not_agreed().count(), ids),
         ]))
 
     if allowed('money'):

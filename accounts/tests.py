@@ -12,7 +12,7 @@ from data.tests.util import ViewTestCase
 from events.tests.generators import UserFactory, OrgFactory, Event2019Factory, LeadFactory
 from events.models import Category, Service
 from helpers.challenges import is_officer
-from . import graph, ldap, models, lookups, onboarding, radios
+from . import forms, graph, ldap, models, lookups, onboarding, radios
 import csv, importlib, os, logging
 from unittest import mock
 
@@ -316,6 +316,9 @@ class AccountsTestCase(ViewTestCase):
         radio = models.Radio.objects.get()
         self.assertEqual((radio.name, radio.mdc, radio.checkout, radio.notes), ('Spare 1', '0101', True, 'In the shop'))
         # One the radio log has can't be removed, so the log keeps it; one with no log can
+        self.user.groups.add(self.active)
+        self.user.repeater_agreement = 'agreed'
+        self.user.save()
         radios.move(radio, models.RadioMove.OUT, self.user, [])
         page = save({'id': radio.pk, 'name': 'Spare 1', 'mdc': '0101', 'notes': '', 'DELETE': 'on'}, saved=1)
         self.assertContains(page, "Spare 1 can&#x27;t be removed")
@@ -350,6 +353,8 @@ class AccountsTestCase(ViewTestCase):
         self.assertOk(self.client.get(page), 403)
         self.user.groups.add(Group.objects.get_or_create(name="Active")[0])
         self.user.user_permissions.add(Permission.objects.get(codename="use_radio"))
+        self.user.repeater_agreement = 'agreed'
+        self.user.save()
         one = models.Radio.objects.create(name="Spare 1", mdc="0101", checkout=True)
         two = models.Radio.objects.create(name="Spare 2", mdc="0102", checkout=True)
         three = models.Radio.objects.create(name="Spare 3", mdc="0103", checkout=True)
@@ -375,7 +380,7 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual(models.RadioMove.objects.count(), 1)
 
         # A hand-off checks nothing, and only to someone who may hold a radio
-        other = UserFactory.create(first_name="Sam", last_name="Other")
+        other = UserFactory.create(first_name="Sam", last_name="Other", repeater_agreement='agreed')
         self.assertOk(move(one, 'hand-off', to=other.pk))
         self.assertEqual(models.Radio.objects.get(pk=one.pk).holder, self.user)
         other.groups.add(Group.objects.get_or_create(name="Officer")[0])
@@ -396,6 +401,9 @@ class AccountsTestCase(ViewTestCase):
         self.setup()
         manager = UserFactory.create(first_name="Rae", last_name="Manager", email="rae@example.com")
         manager.groups.add(Group.objects.get(name="Repeater Manager"))
+        self.user.groups.add(self.active)
+        self.user.repeater_agreement = 'agreed'
+        self.user.save()
         one, two, three = (models.Radio.objects.create(name="Spare %d" % n, mdc="010%d" % n, checkout=True)
                            for n in (1, 2, 3))
 
@@ -581,7 +589,36 @@ class AccountsTestCase(ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename="view_member"))
         self.user2.groups.add(self.active, self.officer)
         page = self.client.get(reverse("accounts:mdc"))
-        self.assertEqual(list(page.context['members_without_mdc']), [self.user2])
+        self.assertEqual(list(page.context['not_agreed']), [self.user2])
+        self.assertEqual(list(page.context['waiting_for_mdc']), [])
+        self.user2.repeater_agreement = 'not-now'
+        self.user2.save()
+        self.assertEqual(list(self.client.get(reverse("accounts:mdc")).context['not_agreed']), [])
+        self.user2.repeater_agreement = 'agreed'
+        self.user2.save()
+        self.assertEqual(list(self.client.get(reverse("accounts:mdc")).context['waiting_for_mdc']), [self.user2])
+
+    def test_repeater_agreement(self):
+        """Agreeing later (R12), checkout needing it (R13), and the Repeater Manager's field on the profile (R10)."""
+        self.setup()
+        page = reverse("accounts:radio-agreement")
+        self.assertOk(self.client.get(page), 403)  # only for people in LNL
+        self.user.groups.add(self.active)
+        self.user.user_permissions.add(Permission.objects.get(codename="use_radio"))
+        radio = models.Radio.objects.create(name="Spare 1", mdc="0101", checkout=True)
+        out = reverse("accounts:radio-move", args=[radio.pk, 'out'])
+        self.assertRedirects(self.client.get(out), page)
+        self.assertContains(self.client.get(reverse("accounts:radio-checkout")), "first agree to the LNL Repeater")
+        self.assertRedirects(self.client.post(page, {'answer': 'agreed'}), reverse("accounts:radio-checkout"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.repeater_ok)
+        self.assertRedirects(self.client.post(out), reverse("accounts:radio-checkout"))
+        self.assertEqual(models.Radio.objects.get().holder, self.user)
+        # Someone who hasn't agreed can't be handed one
+        self.user2.groups.add(self.active)
+        self.assertRaises(ValueError, radios.move, radio, models.RadioMove.HAND_OFF, self.user, [], to=self.user2)
+        # The Repeater Manager sets it on the profile
+        self.assertIn('repeater_agreement', forms.UserEditForm(request_user=self.user, instance=self.user2).fields)
 
     def test_user_preferences(self):
         self.setup()
@@ -1348,8 +1385,12 @@ class OnboardingTestCase(ViewTestCase):
         self.assertOk(resp)
         self.assertContains(resp, "Contact Information")
 
-        self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), step2), reverse("home"))
+        # Then the repeater guidelines (R12), here agreed to
+        self.assertContains(self.client.post(reverse("accounts:onboarding-wizard"), step2), "LNL Repeater Guidelines")
+        step3 = {'onboarding_wizard-current_step': ['2'], '2-answer': ['agreed']}
+        self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), step3), reverse("home"))
         self.user.refresh_from_db()
+        self.assertEqual((self.user.repeater_agreement, self.user.repeater_agreed_on), ('agreed', timezone.localdate()))
         self.assertEqual(self.user.nickname, 'Chief')
         self.assertEqual(self.user.phone, '(123) 456-7890')  # typed 1234567890, stored tidied
         self.assertEqual(self.user.addr, '123 Main St, Apt 1\nWorcester, MA')
@@ -1364,6 +1405,7 @@ class OnboardingTestCase(ViewTestCase):
         self.assertContains(resp, "Already Complete")
 
         step2.update({'1-address': [''], '1-line_2': [''], '1-city': [''], '1-state': [''], '1-phone': ['5555555555']})
+        # Someone who has agreed isn't asked again
         self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), step2), reverse("home"))
         self.user.refresh_from_db()
         self.assertEqual((self.user.phone, self.user.addr), ('(555) 555-5555', '123 Main St, Apt 1\nWorcester, MA'))

@@ -1,5 +1,6 @@
-"""The new member's welcome page and profile wizard: their details, then their contact information. Home sends a new
-member here once (``events/views/indices.py``)."""
+"""The new member's welcome page and profile wizard: their details, their contact information, then the LNL Repeater
+Guidelines to agree to or skip (``docs/plans/radios.md``, R12). Home sends a new member here once
+(``events/views/indices.py``)."""
 from crispy_forms.bootstrap import AppendedText
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Div, Field, HTML, Layout, Row
@@ -16,6 +17,8 @@ from formtools.wizard.views import SessionWizardView
 
 from helpers.mixins import LoginRequiredMixin
 
+from . import radios
+from .forms import RepeaterAgreementForm
 from .ldap import get_student_id
 
 
@@ -146,9 +149,11 @@ def new_member_welcome(request):
 
 
 class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
-    """The new member wizard: their details, then their contact information."""
+    """The new member wizard: their details, their contact information, then the repeater guidelines, which someone
+    who has already agreed doesn't see."""
     template_name = 'onboarding.html'
-    form_list = [OnboardingUserInfoForm, OnboardingContactInfoForm]
+    form_list = [OnboardingUserInfoForm, OnboardingContactInfoForm, RepeaterAgreementForm]
+    condition_dict = {'2': lambda wizard: not wizard.request.user.repeater_ok}
 
     def get_form_instance(self, step):
         self.instance_dict = {'0': self.request.user}
@@ -169,6 +174,8 @@ class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
             return {'has_address': True}
         elif step == '1':
             return {'has_address': False}
+        elif step == '2':
+            return {'onboarding': True}
         return {}
 
     def done(self, form_list, **kwargs):
@@ -190,5 +197,9 @@ class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
         self.request.user.phone = contact_info['phone']
         self.request.user.onboarded = True
         self.request.user.save()
+        # The step is left out for someone who has already agreed, and formtools can't read a step it left out
+        agreement = self.get_cleaned_data_for_step('2') if '2' in self.get_form_list() else None
+        if agreement:
+            radios.record_agreement(self.request.user, agreement['answer'])
         messages.success(self.request, 'Profile saved.')
         return HttpResponseRedirect(reverse('home'))

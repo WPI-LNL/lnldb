@@ -50,7 +50,11 @@ class User(AbstractUser):
 
     ``locked`` stops a person from editing their own profile. ``away_exp`` is when an Away member's away status
     ends. ``onboarded`` is set once a new member has been through the onboarding screens. ``mdc`` is their radio ID.
+    ``repeater_agreement`` says whether they agreed to the LNL Repeater Guidelines (``docs/plans/radios.md``, R10).
     """
+    AGREED, ON_PAPER, NOT_NOW = 'agreed', 'paper', 'not-now'
+    REPEATER_AGREEMENT = (('', 'Not asked'), (NOT_NOW, 'Not now'), (AGREED, 'Agreed'), (ON_PAPER, 'Agreed on paper'))
+
     def save(self, *args, **kwargs):
         """Save; a new account with no email gets ``<username>@wpi.edu``."""
         if not self.pk and not self.email:
@@ -75,6 +79,10 @@ class User(AbstractUser):
     locked = BooleanField(default=False)
     away_exp = DateField(verbose_name="Away Status Expiration", null=True, blank=True)
     onboarded = BooleanField(default=False, verbose_name="Onboarding Complete")
+    repeater_agreement = CharField(max_length=10, choices=REPEATER_AGREEMENT, blank=True, default='',
+                                   verbose_name="Repeater guidelines",
+                                   help_text="Agreed on paper is for the paper forms signed before this was asked here.")
+    repeater_agreed_on = DateField(null=True, blank=True, verbose_name="Agreed to the repeater guidelines on")
 
     pronouns = CharField(max_length=32, null=True, blank=True, verbose_name="Pronouns")
 
@@ -122,6 +130,11 @@ class User(AbstractUser):
         """True for anyone in an LNL member group: Alumni, Active, Officer, Associate, Away or Inactive."""
         return self.groups.filter(Q(name="Alumni") | Q(name="Active") | Q(name="Officer") | Q(name="Associate") | Q(
             name="Away") | Q(name="Inactive")).exists()
+
+    @property
+    def repeater_ok(self):
+        """Whether they have agreed to the LNL Repeater Guidelines, here or on paper."""
+        return self.repeater_agreement in (self.AGREED, self.ON_PAPER)
 
     @property
     def is_complete(self):

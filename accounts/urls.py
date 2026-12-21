@@ -48,6 +48,7 @@ urlpatterns = [
     re_path(r'^db/members/mdc/$', views.mdc, name='mdc'),
     re_path(r'^db/members/mdc/radios/$', views.radios, name='mdc_radios'),
     re_path(r'^db/members/mdc/checkout/$', views.radio_checkout, name='radio-checkout'),
+    re_path(r'^db/members/mdc/agreement/$', views.repeater_agreement, name='radio-agreement'),
     re_path(r'^db/members/mdc/checkout/(?P<pk>[0-9]+)/(?P<kind>out|in|hand-off)/$', views.radio_move, name='radio-move'),
     re_path(r'^db/members/secretary/$', views.secretary_dashboard, name='secretary_dashboard'),
     re_path(r'^db/members/secretary/terms/$', secretary.terms_page, name='secretary-terms'),

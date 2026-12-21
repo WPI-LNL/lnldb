@@ -53,6 +53,24 @@ radio to another, or two can swap, in one save (``forms.RadioFormSet``), and the
 when a member's own MDC is edited. A radio the radio log has, or one that is out, can't be removed
 (``forms.RadioFormSet``); untick *Can be checked out* instead.
 
+Repeater guidelines
+-------------------
+
+Members agree to the LNL Repeater Guidelines (on the wiki, ``settings.REPEATER_GUIDELINES_URL``) before using LNL's
+radios and repeater; this replaced the paper form (``docs/plans/radios.md``, R10 to R13).
+``User.repeater_agreement`` holds the answer: not asked, *Not now*, agreed (dated in ``repeater_agreed_on``) or agreed
+on paper. ``User.repeater_ok`` is true for either kind of agreed.
+
+- New members are asked in onboarding and may choose *Not now*. Anyone in LNL can answer later on
+  ``/db/members/mdc/agreement/`` (``accounts.views.repeater_agreement``), which Checkout links to.
+- Migration ``accounts`` 0030 counted everyone who already had an MDC as agreed on paper. Nobody already here is
+  asked.
+- One agreement lasts: nothing asks again when the guidelines change. The Repeater Manager (``accounts.edit_mdc``)
+  can change anyone's answer on their profile.
+- Radio IDs lists, for whoever has ``accounts.edit_mdc``, the Officers, Active and Away members who agreed and have no
+  MDC (``views.waiting_for_mdc``), and those never asked (``views.not_agreed``; *Not now* isn't listed). Home counts
+  both for the Repeater Manager.
+
 Radio checkout
 --------------
 
@@ -60,9 +78,9 @@ LNL's radios ticked *Can be checked out* (``Radio.checkout``) are taken from the
 *Checkout* (``/db/members/mdc/checkout/``, ``accounts.views.radio_checkout``), as key rings are in the lockbox
 (:doc:`access`). The plan is ``docs/plans/radios.md``. ``accounts/radios.py`` holds the rules:
 
-- Anyone with ``accounts.use_radio`` may check a radio out, in or hand it off. Active, Officer, Alumni and Repeater
-  Manager have it (migration ``accounts`` 0028 and ``fixtures/groups.json``), and only a member of Active, Officer or
-  Alumni can be handed one (``radios.GROUPS``).
+- Anyone with ``accounts.use_radio`` may check a radio in or hand it off. Active, Officer, Alumni and Repeater
+  Manager have it (migration ``accounts`` 0028 and ``fixtures/groups.json``). Only a member of Active, Officer or
+  Alumni who has agreed to the repeater guidelines can take one out or be handed one (``radios.may_hold``).
 - Checking out or in asks the person to tick the other radios they can see in the charger: those marked for checkout
   that nobody holds. Each one not ticked is saved as missing on that log entry, and shows *Missing* on the Checkout
   view until a later check ticks it (``radios.flagged``). A hand-off happens away from the charger and checks nothing.
@@ -81,8 +99,9 @@ New members
 
 Home (``events.views.indices.admin``) sends an LNL member who hasn't been onboarded to the welcome page
 (``/onboarding/``, ``accounts.onboarding.new_member_welcome``) on their first visit only. It leads to the profile
-wizard (``/onboarding/wizard/``, ``OnboardingWizard``), which asks for their details and then their contact
-information. The phone number isn't checked. Finishing sets ``User.onboarded``. Until then, the
+wizard (``/onboarding/wizard/``, ``OnboardingWizard``), which asks for their details, their contact information,
+and then whether they agree to the LNL Repeater Guidelines (below), a step left out for someone who already has. The
+phone number isn't checked. Finishing sets ``User.onboarded``. Until then, the
 members' pages show a "finish your profile" banner linking to the wizard.
 
 WPI IDs

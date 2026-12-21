@@ -341,6 +341,8 @@ class PresidentAndVPSectionTests(TestCase):
         from accounts.models import Radio, RadioMove
         from accounts import radios
         someone = _member('edit_mdc')
+        type(someone).objects.filter(pk=someone.pk).update(repeater_agreement='agreed')
+        someone = type(someone).objects.get(pk=someone.pk)
         self.assertNotIn('radios', _keys(someone))
         someone.groups.add(Group.objects.get(name='Repeater Manager'))
         out = Radio.objects.create(name='Spare 1', mdc='0101', checkout=True)

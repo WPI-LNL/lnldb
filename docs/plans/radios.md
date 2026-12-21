@@ -1,10 +1,12 @@
 # LNL radios: checkout from the charger, and a Radios tab
 
-Asked 2026-12-20. Status: **Phase 1 in c12817ba; Phase 2 built, waiting for review.**
+Asked 2026-12-20. Status: **Phases 1 and 2 done (c12817ba, d364ee75, d2d5c054); Phase 3 built, waiting for review.**
 
 ## Goal
 
 LNL's own radios that are marked for it can be checked out of the multi unit charger (MUC) and back, with the charger checked each time, as key rings are in the lockbox. The Repeater Manager looks after the radios and sees them at a glance on Home. The MDC tab becomes Radios, with the radio IDs and the checkout as its two views.
+
+Asked next, 2026-12-21: the paper repeater forms move online. New members agree to the LNL Repeater Guidelines (on the wiki, `https://wiki.lnl.wpi.edu/policies/radios`) as an onboarding step, the agreement is stored with the person, and the Repeater Manager sees who hasn't agreed and who agreed but has no MDC. Members add their own radios themselves (manufacturer, model, serial, whether they need help programming it), which the Repeater Manager approves, and can retire them or transfer them to another member, with a note on any of it.
 
 ## What exists
 
@@ -27,6 +29,14 @@ LNL's own radios that are marked for it can be checked out of the multi unit cha
 | R8 | **The Repeater Manager's Radios box on Home** is a Home section limited to the Repeater Manager group (Phase 2). | 2026-12-20 |
 | R9 | **The Repeater Manager group is told of radios missing from the charger**, each in the ways they chose in Preferences, as the lockbox tells exec. This changes R3 for missing radios only: moves and time out still send nothing. | 2026-12-20 |
 
+| R10 | **The agreement is stored with the person**: agreed (with the date), agreed on paper, not now, or not asked. One agreement, never asked again when the guidelines change; the Repeater Manager can change it on the person's profile. | 2026-12-21 |
+| R11 | **Members who already have an MDC count as agreed on paper.** Nobody already here is asked. | 2026-12-21 |
+| R12 | **The onboarding step can be skipped** ("Not now"). Someone can agree later on the agreement page, linked from Checkout and (Phase 4) from adding a radio. | 2026-12-21 |
+| R13 | **Checking out an LNL radio, or being handed one, needs the agreement** as well as being Active, an officer or an alum. | 2026-12-21 |
+| R14 | **One list of radios.** Every radio has a manufacturer, model and serial; one with no owner is LNL's and sends its own MDC, a member's sends its owner's. LNL's radios stay as they are. (Phase 4) | 2026-12-21 |
+| R15 | **Members add their radios themselves, and the Repeater Manager approves each.** An owner retires their own radio at once; a transfer to another member waits for the Repeater Manager, since the radio is reprogrammed with the new owner's MDC. Any of these takes a note. (Phase 4) | 2026-12-21 |
+| R16 | **The owner is told** when their radio or transfer is approved or turned down, by their notification preferences. (Phase 4) | 2026-12-21 |
+
 Decided while building:
 
 - **A radio with a log, or one that's out, can't be removed** on the Edit radios page; untick *Can be checked out* instead, so the log keeps what happened to it.
@@ -41,8 +51,12 @@ Decided while building:
 1. **Checkout and the Radios tab.** `Radio.checkout`, `holder` and `since`; `RadioMove` (the log) and `accounts.use_radio` (migration 0027, with the grants and the Repeater Manager group, and `fixtures/groups.json`); `accounts/radios.py`; the Checkout view with its log; the tab renamed with its two views; tests, the accounts reference and help.
 2. **The Repeater Manager's Home box**: radios out (who and since when), missing at the last charger check, radio IDs two share, and members with no radio ID, with a Home section limited to the group (seeded by a migration).
 
+3. **The repeater agreement.** The agreement fields on `User` (migration, then a data migration marking MDC holders as agreed on paper), the onboarding step, the agreement page, the Repeater Manager's field on the profile, checkout needing it, and on Home and Radio IDs: who hasn't agreed and who agreed with no MDC.
+4. **Members' radios.** Owner, manufacturer, model, serial and status on `Radio`; a log of requests, approvals, retirements and transfers with notes; a *My radios* page to add, retire and transfer; the Repeater Manager's queue to approve or turn down; the owner and the Repeater Manager told; counts on Home. The MDC files and Checkout keep to LNL's radios.
+
 ## Progress
 
 - 2026-12-20: plan written with the maintainer's answers (R1, R3 to R5, R7, R8 asked; R2 and R6 from the request). Phase 1 built and committed (c12817ba).
 - 2026-12-20: Phase 2 built: the Radios section on Home (`events/home.py`), its key (`data` 0028) and its tie to the group (`data` 0029). `accounts.views.members_without_mdc` is shared by Radio IDs and Home.
 - 2026-12-20: asked after review: MDCs can move between radios in one save, and the Repeater Manager group is told of newly missing radios (R9).
+- 2026-12-21: Phase 3 built: `User.repeater_agreement` and `repeater_agreed_on` (accounts 0029, then 0030 marking MDC holders agreed on paper), the onboarding step, the agreement page, the profile field for `edit_mdc`, checkout and hand-offs needing it, and the two lists on Radio IDs and Home. The guidelines' address is the `REPEATER_GUIDELINES_URL` setting. The agreement's wording drops the paper form's email address (the wiki link replaces it) and its "information provided above" line, which returns with Phase 4's radio form.

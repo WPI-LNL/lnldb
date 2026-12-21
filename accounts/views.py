@@ -316,7 +316,8 @@ def mdc(request):
     context['users'] = users_with_mdc
     context['radios'] = Radio.objects.all()
     context['shared'] = shared_mdcs()
-    context['members_without_mdc'] = members_without_mdc()
+    context['waiting_for_mdc'] = waiting_for_mdc().order_by('first_name', 'last_name')
+    context['not_agreed'] = not_agreed().order_by('first_name', 'last_name')
     context['h2'] = "Radio IDs"
 
     return render(request, 'users_mdc.html', context)
@@ -326,10 +327,21 @@ def _with_mdc():
     return get_user_model().objects.exclude(mdc__isnull=True).exclude(mdc='')
 
 
-def members_without_mdc():
-    """Officers, Active and Away members with no radio ID: the Radio IDs page's list, and a count on Home."""
-    return get_user_model().objects.exclude(mdc__isnull=False).filter(groups__name__in=['Officer', 'Active', 'Away'])\
-        .distinct()
+def _members():
+    return get_user_model().objects.filter(groups__name__in=['Officer', 'Active', 'Away']).distinct()
+
+
+def waiting_for_mdc():
+    """Officers, Active and Away members who agreed to the repeater guidelines and have no radio ID yet: the
+    Repeater Manager's to do, on Radio IDs and Home (docs/plans/radios.md, Phase 3)."""
+    User = get_user_model()
+    return _members().filter(Q(mdc__isnull=True) | Q(mdc=''), repeater_agreement__in=(User.AGREED, User.ON_PAPER))
+
+
+def not_agreed():
+    """Officers, Active and Away members never asked about the repeater guidelines, or who haven't answered. Someone
+    who chose Not now isn't listed (R12)."""
+    return _members().filter(repeater_agreement='')
 
 
 def shared_mdcs():
@@ -375,11 +387,34 @@ def radio_checkout(request):
 
 
 @login_required
+def repeater_agreement(request):
+    """Agreeing to the LNL Repeater Guidelines, or not now, for anyone in LNL who skipped it at onboarding or joined
+    before it was asked (docs/plans/radios.md, R12)."""
+    if not request.user.is_lnl:
+        raise PermissionDenied
+    user = request.user
+    answer = user.repeater_agreement if user.repeater_agreement in (user.AGREED, user.NOT_NOW) else None
+    form = forms.RepeaterAgreementForm(request.POST or None, initial={'answer': answer})
+    if request.method == 'POST' and form.is_valid():
+        radio_moves.record_agreement(user, form.cleaned_data['answer'])
+        messages.success(request, "Thanks for agreeing to the repeater guidelines." if user.repeater_ok else "Saved.")
+        return HttpResponseRedirect(reverse('accounts:radio-checkout') if user.has_perm('accounts.use_radio')
+                                    else reverse('home'))
+    sub = {user.AGREED: "You agreed on %s." % (user.repeater_agreed_on.strftime('%b %d %Y')
+                                                if user.repeater_agreed_on else 'an earlier date'),
+           user.ON_PAPER: "You agreed on paper."}.get(user.repeater_agreement, '')
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "LNL Repeater Guidelines", 'sub': sub})
+
+
+@login_required
 @permission_required('accounts.use_radio', raise_exception=True)
 def radio_move(request, pk, kind):
     """Check a radio out, in or hand it off, ticking the radios in the charger."""
     radio = get_object_or_404(Radio, pk=pk)
     back = reverse('accounts:radio-checkout')
+    if kind == RadioMove.OUT and not request.user.repeater_ok:
+        messages.info(request, "Agree to the repeater guidelines first, then check the radio out.")
+        return HttpResponseRedirect(reverse('accounts:radio-agreement'))
     if not radio_moves.allowed(radio, kind):
         messages.error(request, "%s is %s." % (radio, "out" if radio.holder_id else "in the charger"
                                                if radio.checkout else "not one that can be checked out"))
