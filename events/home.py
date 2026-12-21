@@ -75,6 +75,7 @@ class Section(object):
         self.counts = counts or []          # [(label, number, url)] for a section of tallies
         self.note = note                    # a line under a tally's heading
         self.place = 'main'
+        self.block = None                   # a role group's name, for a section in its role block
         self.order = 0
 
     @property
@@ -327,7 +328,7 @@ def _allowed(user):
     no row shows in its default order. A section tied to positions shows only to their holders and stand-ins, and
     goes in the role block.
     """
-    rows = {row.key: row for row in HomeSection.objects.prefetch_related('groups', 'positions')}
+    rows = {row.key: row for row in HomeSection.objects.prefetch_related('groups', 'positions', 'role_groups')}
     mine = set(user.groups.values_list('pk', flat=True))
     roles = roles_of(user)
     default = {key: order for key, name, place, order in HOME_SECTIONS}
@@ -342,12 +343,23 @@ def _allowed(user):
         positions = {p.pk for p in row.positions.all()}
         if positions and not positions & roles:
             return False
+        role_groups = {g.pk for g in row.role_groups.all()}
+        if role_groups and not role_groups & mine:
+            return False
         groups = {g.pk for g in row.groups.all()}
         return not groups or bool(groups & mine)
 
     def place(section):
+        # ``block`` heads a role block: None for the officer position's, else the role group's name
         row = rows.get(section.key)
-        section.place = 'role' if row and row.positions.all() else places.get(section.key, 'main')
+        section.block = None
+        if row and row.positions.all():
+            section.place = 'role'
+        elif row and row.role_groups.all():
+            section.place = 'role'
+            section.block = sorted(g.name for g in row.role_groups.all() if g.pk in mine)[0]
+        else:
+            section.place = places.get(section.key, 'main')
         section.order = row.order if row else default.get(section.key, 0)
         return section
 

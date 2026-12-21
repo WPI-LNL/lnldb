@@ -58,19 +58,19 @@ class QuickLinkAdmin(admin.ModelAdmin):
 @admin.register(HomeSection)
 class HomeSectionAdmin(admin.ModelAdmin):
     """
-    Home's sections: shown or not, their order within their place, and which groups or officer positions see them. The sections
+    Home's sections: shown or not, their order within their place, and which groups, officer positions or role groups see them. The sections
     themselves are code (events/home.py), so there is one row per section: none can be added or deleted here.
     """
     list_display = ('__str__', 'where', 'order', 'active', 'seen_by', 'roles')
     list_display_links = ('__str__',)
     list_editable = ('order', 'active')
-    list_filter = ('active', 'groups', 'positions')
-    filter_horizontal = ('groups', 'positions')
-    fields = ('key', 'active', 'order', 'groups', 'positions')
+    list_filter = ('active', 'groups', 'positions', 'role_groups')
+    filter_horizontal = ('groups', 'positions', 'role_groups')
+    fields = ('key', 'active', 'order', 'groups', 'positions', 'role_groups')
     readonly_fields = ('key',)
 
     def get_queryset(self, request):
-        return super().get_queryset(request).prefetch_related('groups', 'positions')
+        return super().get_queryset(request).prefetch_related('groups', 'positions', 'role_groups')
 
     def get_ordering(self, request):
         # Listed as they sit on the page: by place (top, main column, side column, foot), then order.
@@ -86,7 +86,7 @@ class HomeSectionAdmin(admin.ModelAdmin):
 
     @admin.display(description='Where')
     def where(self, section):
-        if section.positions.all():
+        if section.positions.all() or section.role_groups.all():
             return HOME_ROLE_PLACE
         return HOME_SECTION_PLACES.get(section.place, '')
 
@@ -96,7 +96,7 @@ class HomeSectionAdmin(admin.ModelAdmin):
 
     @admin.display(description='Role')
     def roles(self, section):
-        return ', '.join(p.title for p in section.positions.all()) or '-'
+        return ', '.join([p.title for p in section.positions.all()] + [g.name for g in section.role_groups.all()]) or '-'
 
 
 def warn_if_jobs_stopped(request):

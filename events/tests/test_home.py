@@ -214,7 +214,7 @@ class RoleSectionTests(TestCase):
         holder.save()
         self.client.force_login(holder)
         response = self.client.get('/db/')
-        self.assertContains(response, '<p class="lnl-role-title" id="home-role-title">Vice President</p>', html=True)
+        self.assertContains(response, '<p class="lnl-role-title" id="home-role-title-1">Vice President</p>', html=True)
         self.assertContains(response, 'Requests waiting for an answer')
         self.assertContains(response, 'Waiting for billing review')
 
@@ -337,7 +337,7 @@ class PresidentAndVPSectionTests(TestCase):
         self.assertEqual(section.rows[0]['asked'], 0)
 
     def test_radios_show_only_to_the_repeater_manager(self):
-        """The Radios tally is kept to the Repeater Manager group by data 0028 (docs/plans/radios.md, R8)."""
+        """The Radios tally is the Repeater Manager's, in their own block at the top (data 0029 and 0031)."""
         from accounts.models import Radio, RadioMove
         from accounts import radios
         someone = _member('edit_mdc')
@@ -349,7 +349,13 @@ class PresidentAndVPSectionTests(TestCase):
         Radio.objects.create(name='Spare 2', mdc='0102', checkout=True)
         Radio.objects.create(name='Shop', mdc='01010')  # shares Spare 1's ID
         radios.move(out, RadioMove.OUT, someone, [])  # Spare 2 not ticked, so missing
-        counts = _section(type(someone).objects.get(pk=someone.pk), 'radios').counts
+        section = _section(type(someone).objects.get(pk=someone.pk), 'radios')
+        self.assertEqual((section.place, section.block), ('role', 'Repeater Manager'))  # its own block at the top
+        type(someone).objects.filter(pk=someone.pk).update(onboarded=True)
+        self.client.force_login(someone)
+        self.assertContains(self.client.get(reverse('home')),
+                            '<p class="lnl-role-title" id="home-role-title-1">Repeater Manager</p>', html=True)
+        counts = section.counts
         self.assertEqual([(label, n) for label, n, url in counts][:4],
                          [("Members' radios to approve", 0), ('Out of the charger', 1), ('Missing from the charger', 1),
                           ('Radio IDs two share', 1)])

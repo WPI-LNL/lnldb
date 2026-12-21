@@ -41,7 +41,12 @@ def admin(request, msg=None):
     sections = home.build(request.user, timezone.now())
     for place in ('banner', 'role', 'main', 'side', 'foot'):
         context[place] = [s for s in sections if s.place == place]
-    context['position'] = home.position_of(request.user)
+    # One block per role at the top: the officer position's first, then each role group's (data.HomeSection)
+    position = home.position_of(request.user)
+    blocks = [(position.title if position else '', [s for s in context['role'] if s.block is None])]
+    for name in sorted({s.block for s in context['role'] if s.block}):
+        blocks.append((name, [s for s in context['role'] if s.block == name]))
+    context['roles'] = [(title, chunk) for title, chunk in blocks if chunk]
     context['quick_links'] = QuickLink.objects.visible_to(request.user)
 
     return render(request, 'admin.html', context)

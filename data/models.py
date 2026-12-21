@@ -199,7 +199,9 @@ HOME_ROLE_PLACE = 'Role block (top)'
 @reversion.register()
 class HomeSection(models.Model):
     """ Whether a section of Home shows, where in its column, and to whom. Edited in the admin. A section tied to
-    officer positions is that role's: it shows only to their holders and stand-ins, in the role block at the top. """
+    officer positions is that role's: it shows only to their holders and stand-ins, in the role block at the top. One
+    tied to role groups, for a role that is a group rather than a position (Repeater Manager), shows only to their
+    members, in a block of its own at the top headed with the group's name. """
     key = models.CharField('section', max_length=20, unique=True,
                            choices=[(key, name) for key, name, place, order in HOME_SECTIONS])
     active = models.BooleanField('shown', default=True, help_text='Untick to take the section off Home for everyone.')
@@ -212,6 +214,10 @@ class HomeSection(models.Model):
         'accounts.Officer', blank=True, related_name='home_sections',
         help_text="Makes it these officers' own: only their holders and whoever stands in for them see it, in the role "
                   "block at the top of Home. Others don't, even if allowed the page. Leave empty for everyone.")
+    role_groups = models.ManyToManyField(
+        Group, blank=True, related_name='home_role_sections',
+        help_text="Makes it these groups' own, for a role that is a group and not an officer position: only their members "
+                  "see it, in a block at the top of Home headed with the group's name. Leave empty for everyone.")
 
     class Meta:
         ordering = ('order', 'key')

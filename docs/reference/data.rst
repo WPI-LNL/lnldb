@@ -42,6 +42,12 @@ the page it links to stays open to them. It still needs its page's permission to
 ``accounts/migrations/0024`` set *Stands in for* on each "Interim X" and "X-Elect" position to "X", both by exact
 title and only where a position was found.
 
+For a role that is a group rather than an officer position (Repeater Manager), a row can be tied to *Role groups*
+instead. The section then shows only to members of those groups, in a box of its own at the top of Home headed with
+the group's name, after the officer position's box. Someone who is an officer and in a role group gets both boxes
+(``events.views.indices.admin`` builds them, ``Section.block`` names the group). It still needs its page's
+permission. *Groups* only narrows a section in its usual place.
+
 - **Check in** shows while ``events.crew.events_for`` (the check-in page's own rule) has an event, or
   *Check out* while the person is checked in to one.
 - **Next meeting** lists up to two meetings in the next two weeks, of the types the person attended in the last six
@@ -99,8 +105,8 @@ title and only where a position was found.
   radios out of the charger and missing from it, linking to the Checkout view, and radio IDs two people or radios share, members who agreed to the repeater guidelines with no radio
   ID and members who haven't answered, linking to Radio IDs
   (:doc:`accounts`, "Radio checkout"). It needs ``accounts.edit_mdc``. Repeater Manager is a group, not an officer
-  position, so ``data/migrations/0029`` keeps the section to the group and it shows in the side column, not a role
-  block.
+  position: ``data/migrations/0029`` kept the section to the group, and ``0031`` moved it to the group's role block
+  at the top of Home.
 
 ``data/migrations/0018`` tied the President's and Vice President's sections to their positions by exact title, as
 ``0016`` did the first two, ``0020`` the Treasurer's, ``0022`` the Head Projectionist's, ``0024`` the
