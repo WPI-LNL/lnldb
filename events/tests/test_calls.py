@@ -2,17 +2,18 @@
 from draft to closed (docs/plans/cc-interest.md, Phase 1)."""
 import datetime
 
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import calls
-from events.models import CallChoice, CallQuestion, CrewCall, EventGroup, EventKind
+from events.models import (CallAnswer, CallChoice, CallOption, CallQuestion, CrewCall, EventGroup, EventKind,
+                           OptionAnswer)
 from events.states import State
 
-from .generators import CategoryFactory, Event2019Factory, ServiceFactory, ServiceInstanceFactory
+from .generators import CategoryFactory, Event2019Factory, ServiceFactory, ServiceInstanceFactory, UserFactory
 
 DAY = datetime.timedelta(days=1)
 # A one-pixel GIF, for the picture
@@ -23,7 +24,7 @@ GIF = (b'GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01
 class CallTests(ViewTestCase):
     def setUp(self):
         super().setUp()
-        self.user.user_permissions.add(Permission.objects.get(codename='make_crew_calls'))
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('make_crew_calls', 'view_events')))
         self.sound = CategoryFactory.create(name='Sound', order=1)
         self.lights = CategoryFactory.create(name='Lighting', order=2)
         self.call = calls.start(self.user, CrewCall(title='C term'))
@@ -101,15 +102,19 @@ class CallTests(ViewTestCase):
 
     def test_the_pages_need_the_permission(self):
         option = calls.add(self.call, event=self.show('Concert', services=[self.sound]))
-        pages = [reverse('events:calls'), reverse('events:call-new'), self.call.get_absolute_url(),
-                 reverse('events:call-edit', args=[self.call.pk]), reverse('events:call-add', args=[self.call.pk]),
-                 reverse('events:call-questions', args=[self.call.pk]), reverse('events:call-option', args=[option.pk])]
-        for page in pages:
+        pages = [reverse('events:call-new'), reverse('events:call-edit', args=[self.call.pk]),
+                 reverse('events:call-add', args=[self.call.pk]), reverse('events:call-questions', args=[self.call.pk]),
+                 reverse('events:call-option', args=[option.pk])]
+        for page in pages + [self.call.get_absolute_url()]:
             self.assertOk(self.client.get(page))
-        self.user.user_permissions.clear()
+        self.user.user_permissions.remove(Permission.objects.get(codename='make_crew_calls'))
         self.user = type(self.user).objects.get(pk=self.user.pk)
         for page in pages:
             self.assertOk(self.client.get(page), 403)
+        # A member is sent to the members' page, where a draft isn't there yet
+        answer = reverse('events:call-answer', args=[self.call.pk])
+        self.assertRedirects(self.client.get(self.call.get_absolute_url()), answer, target_status_code=404)
+        self.assertNotContains(self.client.get(reverse('events:calls')), 'C term')
 
     def test_making_a_call_and_adding_events(self):
         self.client.post(reverse('events:call-new'), {'title': 'D term', 'intro': 'Pick what you like'})
@@ -157,3 +162,96 @@ class CallTests(ViewTestCase):
         self.client.post(reverse('events:call-option-remove', args=[option.pk]))
         self.assertFalse(self.call.options.exists())
         self.assertFalse(CallChoice.objects.exists())
+
+
+class AnswerTests(ViewTestCase):
+    """Phase 2: members reading a call and answering it."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        self.user.groups.add(Group.objects.get_or_create(name='Active')[0])
+        self.sound = CategoryFactory.create(name='Sound', order=1)
+        exec_ = UserFactory.create()
+        self.call = calls.start(exec_, CrewCall(title='C term'))
+        start = timezone.now() + 10 * DAY
+        self.event = Event2019Factory.create(event_name='Concert', state=State.CONFIRMED, datetime_start=start,
+                                             datetime_end=start + DAY / 8, visibility='members')
+        ServiceInstanceFactory.create(event=self.event, service=ServiceFactory.create(category=self.sound))
+        self.option = calls.add(self.call, event=self.event)
+        self.foh = self.option.choices.get()
+        self.foh.role = 'FOH'
+        self.foh.save()
+        self.monitors = CallChoice.objects.create(option=self.option, department=self.sound, role='Monitors')
+        self.night = CallQuestion.objects.create(option=self.option, text='Which night?', kind='ticks',
+                                                 choices='Fri\nSat', required=True)
+        self.page = reverse('events:call-answer', args=[self.call.pk])
+        self.services = self.call.questions.get(kind=CallQuestion.DEPARTMENTS)
+
+    def post(self, **values):
+        data = {'q%d' % self.services.pk: ['Sound'], 'o%d' % self.option.pk: [self.foh.pk, self.monitors.pk],
+                'n%d' % self.option.pk: 'FOH if I can', 'q%d' % self.night.pk: ['Sat']}
+        data.update(values)
+        return self.client.post(self.page, data)
+
+    def test_members_read_it_once_published_and_answer_once_open(self):
+        self.assertOk(self.client.get(self.page), 404)
+        calls.move(self.call, CrewCall.PUBLISHED)
+        self.assertContains(self.client.get(self.page), 'Answers open soon')
+        self.assertContains(self.client.get(reverse('events:calls')), 'C term')
+        self.assertOk(self.post(), 403)
+        calls.move(self.call, CrewCall.OPEN)
+        self.assertEqual(calls.waiting(self.user), [self.call])
+        self.assertContains(self.client.get(reverse('home')), 'Want to be a crew chief?')
+        self.assertRedirects(self.post(), self.page)
+        answer = CallAnswer.objects.get(call=self.call, person=self.user)
+        mine = answer.options.get()
+        self.assertEqual(set(mine.choices.all()), {self.foh, self.monitors})
+        self.assertEqual(mine.note, 'FOH if I can')
+        self.assertEqual(answer.replies.get(question=self.night).text, 'Sat')
+        self.assertEqual(answer.replies.get(question=self.services).text, 'Sound')
+        self.assertEqual(calls.waiting(self.user), [])
+        calls.move(self.call, CrewCall.CLOSED)
+        self.assertOk(self.client.get(self.page), 404)
+
+    def test_changing_an_answer_and_unticking_everything(self):
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        self.post()
+        self.post(**{'o%d' % self.option.pk: [], 'n%d' % self.option.pk: '', 'q%d' % self.night.pk: []})
+        self.assertEqual(CallAnswer.objects.count(), 1)
+        self.assertFalse(OptionAnswer.objects.exists())
+
+    def test_a_cards_required_question_only_for_those_who_tick_it(self):
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        self.assertContains(self.post(**{'q%d' % self.night.pk: []}), 'Answer this for Concert, or untick it.')
+        self.assertFalse(CallAnswer.objects.exists())
+        self.assertRedirects(self.post(**{'q%d' % self.night.pk: [], 'o%d' % self.option.pk: [],
+                                          'n%d' % self.option.pk: ''}), self.page)
+
+    def test_only_those_who_may_be_chief_answer(self):
+        self.user.groups.clear()
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        self.assertContains(self.client.get(self.page), 'Only active members, alumni and officers')
+        self.assertOk(self.post(), 403)
+        self.assertEqual(calls.waiting(self.user), [])
+
+    def test_a_card_members_cant_see_is_left_off(self):
+        calls.move(self.call, CrewCall.PUBLISHED)
+        Event2019Factory._meta.model.objects.filter(pk=self.event.pk).update(visibility='officers')
+        self.assertNotContains(self.client.get(self.page), 'Concert')
+        self.option.picture = SimpleUploadedFile('stage.gif', GIF, 'image/gif')
+        self.option.save()
+        self.assertOk(self.client.get(self.option.picture.url), 403)
+
+    def test_a_card_added_after_answering_is_marked(self):
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        self.post()
+        CallAnswer.objects.update(changed_on=timezone.now() - DAY)
+        CallOption.objects.filter(pk=self.option.pk).update(added_on=timezone.now() - 2 * DAY)
+        self.assertNotContains(self.client.get(self.page), 'Added since you answered')
+        CallOption.objects.filter(pk=self.option.pk).update(added_on=timezone.now())
+        self.assertContains(self.client.get(self.page), 'Added since you answered')

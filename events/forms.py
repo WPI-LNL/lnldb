@@ -2294,3 +2294,86 @@ OptionQuestionFormSet = forms.inlineformset_factory(CallOption, CallQuestion, fo
                                                    formset=LinesInlineFormSet, extra=0)
 CallQuestionFormSet = forms.inlineformset_factory(CrewCall, CallQuestion, form=CallQuestionForm, fk_name='call',
                                                  formset=LinesInlineFormSet, extra=0)
+
+
+def _question_field(question, required):
+    """The box for one call question, by its kind."""
+    if question.kind in (CallQuestion.TICKS, CallQuestion.DEPARTMENTS):
+        return forms.MultipleChoiceField(label=question.text, required=required, widget=forms.CheckboxSelectMultiple,
+                                         choices=[(choice, choice) for choice in question.choice_list])
+    widget = forms.Textarea(attrs={'rows': 3}) if question.kind == CallQuestion.LONG else forms.TextInput
+    return forms.CharField(label=question.text, required=required, widget=widget,
+                           max_length=None if question.kind == CallQuestion.LONG else 255)
+
+
+class CallAnswerForm(forms.Form):
+    """A member's answer to a call: the call's questions, then for each card what they would chief, its text box and its
+    own questions. A card's required questions are required only of someone who ticks something on it."""
+
+    def __init__(self, *args, call, options, answer=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.call, self.options, self.answer = call, options, answer
+        replies = {reply.question_id: reply.text for reply in answer.replies.all()} if answer else {}
+        picked = {each.option_id: each for each in answer.options.prefetch_related('choices')} if answer else {}
+
+        def add(question, required):
+            name = 'q%d' % question.pk
+            self.fields[name] = _question_field(question, required)
+            text = replies.get(question.pk, '')
+            self.initial[name] = text.splitlines() if isinstance(self.fields[name], forms.MultipleChoiceField) else text
+
+        for question in call.questions.all():
+            add(question, question.required)
+        for option in options:
+            mine = picked.get(option.pk)
+            self.fields['o%d' % option.pk] = forms.MultipleChoiceField(
+                label="Crew chief for", required=False, widget=forms.CheckboxSelectMultiple,
+                choices=[(choice.pk, str(choice)) for choice in option.choices.all()])
+            self.initial['o%d' % option.pk] = [choice.pk for choice in mine.choices.all()] if mine else []
+            self.fields['n%d' % option.pk] = forms.CharField(label=option.note_label, required=False,
+                                                            widget=forms.Textarea(attrs={'rows': 2}))
+            self.initial['n%d' % option.pk] = mine.note if mine else ''
+            for question in option.questions.all():
+                add(question, False)
+
+    def ticks_of(self, option):
+        """Each tick box of a card beside the choice it is, for drawing the box by its pitch."""
+        return list(zip(self['o%d' % option.pk].subwidgets, option.choices.all()))
+
+    def fields_of(self, option):
+        """The other bound boxes of one card: the text box, then its questions."""
+        return [self['n%d' % option.pk]] + [self['q%d' % question.pk] for question in option.questions.all()]
+
+    def about_you(self):
+        return [self['q%d' % question.pk] for question in self.call.questions.all()]
+
+    def clean(self):
+        cleaned = super().clean()
+        for option in self.options:
+            if cleaned.get('o%d' % option.pk):
+                for question in option.questions.filter(required=True):
+                    if not cleaned.get('q%d' % question.pk):
+                        self.add_error('q%d' % question.pk, "Answer this for %s, or untick it." % option)
+        return cleaned
+
+    def save(self, person):
+        """Keep the answer: one per person and call, with a reply to every question and what they ticked on each card.
+        A card with nothing ticked and nothing written has none."""
+        from events.models import CallAnswer, CallReply, OptionAnswer
+        with transaction.atomic():
+            answer, _ = CallAnswer.objects.get_or_create(call=self.call, person=person)
+            answer.save()  # it was changed now
+            questions = list(self.call.questions.all()) + [
+                question for option in self.options for question in option.questions.all()]
+            for question in questions:
+                value = self.cleaned_data.get('q%d' % question.pk) or ''
+                CallReply.objects.update_or_create(answer=answer, question=question, defaults={
+                    'text': '\n'.join(value) if isinstance(value, list) else value})
+            for option in self.options:
+                ticked, note = self.cleaned_data.get('o%d' % option.pk), self.cleaned_data.get('n%d' % option.pk)
+                if not ticked and not note:
+                    OptionAnswer.objects.filter(answer=answer, option=option).delete()
+                    continue
+                mine, _ = OptionAnswer.objects.update_or_create(answer=answer, option=option, defaults={'note': note})
+                mine.choices.set(option.choices.filter(pk__in=ticked))
+        return answer

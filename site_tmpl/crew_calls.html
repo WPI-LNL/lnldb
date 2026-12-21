@@ -1,12 +1,13 @@
 {% extends 'base_admin.html' %}
 {% comment %}
-    Every call for crew chief interest, for exec (events.views.calls.call_list).
+    Calls for crew chief interest: every one for exec, the published and open ones for members
+    (events.views.calls.call_list).
 {% endcomment %}
 
 {% block title %}Crew chief calls | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Crew chief calls{% endblock %}
 {% block page_sub %}{{ calls|length }} call{{ calls|length|pluralize }}{% endblock %}
-{% block page_actions %}<a class="btn btn-primary" href="{% url 'events:call-new' %}">New call</a>{% endblock %}
+{% block page_actions %}{% if makes %}<a class="btn btn-primary" href="{% url 'events:call-new' %}">New call</a>{% endif %}{% endblock %}
 
 {% block page %}
     {% if calls %}
@@ -26,6 +27,6 @@
             </table>
         </div>
     {% else %}
-        <div class="lnl-empty-state">No calls yet. Make one to ask who wants to be crew chief for a term's events, or for one event.</div>
+        <div class="lnl-empty-state">{% if makes %}No calls yet. Make one to ask who wants to be crew chief for a term&rsquo;s events, or for one event.{% else %}No call for crew chiefs is out right now.{% endif %}</div>
     {% endif %}
 {% endblock %}

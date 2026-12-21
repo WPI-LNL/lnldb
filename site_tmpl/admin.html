@@ -24,6 +24,13 @@
             </form>
         </div>
     {% endif %}
+    {% for call in open_calls %}
+        {# A call for crew chiefs they may answer and haven't (events.calls.waiting). #}
+        <div class="alert alert-info d-flex flex-wrap align-items-center gap-2" role="alert">
+            <span class="me-auto">Want to be a crew chief? <strong>{{ call.title }}</strong> is open{% if call.closes %} until {{ call.closes|date:"D M j, g:i A" }}{% endif %}.</span>
+            <a class="btn btn-primary" href="{% url 'events:call-answer' call.pk %}">Answer</a>
+        </div>
+    {% endfor %}
     {% if msg %}
         <div class="alert alert-info alert-dismissible fade show" role="alert">
             {{ msg }}

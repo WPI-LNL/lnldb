@@ -2,17 +2,24 @@
 and moves the call from draft to published, open and closed. Members answer while it is open. The site sends nothing
 about a call.
 
-Making and changing calls takes ``events.make_crew_calls`` (the Officer group). Seeing the answers takes
-``events.see_crew_interest``, as Open positions does.
+Making and changing calls takes ``events.make_crew_calls`` (the Officer group). Members (``events.view_events``) read
+a call once it is published, and those who may be a crew chief (``crew.may_be_chief``) answer it while it is open. A
+card whose event members can't see is left off their view. Seeing the answers takes ``events.see_crew_interest``, as
+Open positions does.
 """
 from django.db import transaction
 from django.db.models import Max, Min
 from django.utils import timezone
 
 from events import crew
-from events.models import HAS_PROJECTION, BaseEvent, CallChoice, CallOption, CallQuestion, CrewCall, EventGroup, Service
+from events.models import (HAS_PROJECTION, BaseEvent, CallAnswer, CallChoice, CallOption, CallQuestion, CrewCall,
+                           EventGroup, Service)
 from events.states import NOT_OFF, State
 from events.visibility import LISTED
+
+MAKES = 'events.make_crew_calls'
+#: The statuses in which members can read a call.
+READABLE = (CrewCall.PUBLISHED, CrewCall.OPEN)
 
 #: The moves each status offers, as (status, button).
 MOVES = {
@@ -126,3 +133,41 @@ def card(option):
         'clients': clients, 'confirmed': bool(events) and all(event.state == State.CONFIRMED for event in events),
         'choices': list(option.choices.select_related('department')),
         'services': list(option.services.order_by('category__order', 'longname')), 'warnings': warnings(option)}
+
+
+def can_read(user, call):
+    """Whether someone can open a call: exec always, members once it is published and until it closes."""
+    return user.has_perm(MAKES) or (user.has_perm('events.view_events') and call.state in READABLE)
+
+
+def may_answer(user, call):
+    """Whether someone can answer a call: it is open, and they may be a crew chief."""
+    return call.state == CrewCall.OPEN and user.has_perm('events.view_events') and crew.may_be_chief(user)
+
+
+def shown(options):
+    """The cards members see: those whose event, or one of whose group's events, they can see."""
+    return [option for option in options if members_see(option)]
+
+
+def can_see_picture(user, option):
+    """Whether someone can see a card's picture: exec, or a member who can read the call and see the card."""
+    return user.has_perm(MAKES) or (can_read(user, option.call) and members_see(option))
+
+
+def readable_calls(user):
+    """The calls someone finds in the list: every call for exec, otherwise those published or open, newest first."""
+    if user.has_perm(MAKES):
+        return CrewCall.objects.all()
+    if not user.has_perm('events.view_events'):
+        return []
+    return [call for call in CrewCall.objects.exclude(status=CrewCall.DRAFT) if call.state in READABLE]
+
+
+def waiting(user):
+    """The open calls someone may answer and hasn't, for Home."""
+    if not user.has_perm('events.view_events') or not crew.may_be_chief(user):
+        return []
+    answered = CallAnswer.objects.filter(person=user).values('call')
+    return [call for call in CrewCall.objects.filter(status=CrewCall.OPEN).exclude(pk__in=answered)
+            if call.state == CrewCall.OPEN]

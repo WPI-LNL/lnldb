@@ -2716,3 +2716,45 @@ class CallQuestion(models.Model):
 
 
 delete_files_with_rows(CallOption, 'picture')
+
+
+@reversion.register()
+class CallAnswer(models.Model):
+    """One member's answer to a call: their replies to its questions, and what they ticked on each card
+    (``OptionAnswer``). They change it until the call closes. Only exec and AVPs read it (``events.see_crew_interest``);
+    it is kept for good."""
+    call = models.ForeignKey(CrewCall, on_delete=models.CASCADE, related_name='answers')
+    person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='call_answers')
+    answered_on = models.DateTimeField(auto_now_add=True)
+    changed_on = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['answered_on']
+        constraints = [models.UniqueConstraint(fields=['call', 'person'], name='call_answer_once')]
+
+    def __str__(self):
+        return '%s on %s' % (self.person, self.call)
+
+
+@reversion.register()
+class CallReply(models.Model):
+    """A reply to one question, of the call or of a card. Ticked boxes are one per line."""
+    answer = models.ForeignKey(CallAnswer, on_delete=models.CASCADE, related_name='replies')
+    question = models.ForeignKey(CallQuestion, on_delete=models.CASCADE, related_name='replies')
+    text = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['answer', 'question'], name='call_reply_once')]
+
+
+@reversion.register()
+class OptionAnswer(models.Model):
+    """What a member ticked on one card, and what they wrote in its text box. A card they ticked nothing on and wrote
+    nothing about has none: they aren't interested."""
+    answer = models.ForeignKey(CallAnswer, on_delete=models.CASCADE, related_name='options')
+    option = models.ForeignKey(CallOption, on_delete=models.CASCADE, related_name='answers')
+    choices = models.ManyToManyField(CallChoice, blank=True, related_name='answers')
+    note = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['answer', 'option'], name='option_answer_once')]

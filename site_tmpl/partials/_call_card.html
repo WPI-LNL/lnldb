@@ -1,12 +1,12 @@
 {% comment %}
     One event's or group's card in a call for crew chiefs (events.calls.card): its picture, when and where, the
-    services it shows, and each thing to tick with its pitch. c: the card. edit: exec's buttons and warnings.
+    services it shows, and each thing to tick with its pitch. c: the card, with its boxes to answer in c.fields. edit: exec's buttons and warnings.
 {% endcomment %}
-{% load lnldb_tags %}
+{% load lnldb_tags crispy_forms_filters %}
 <section class="card mb-3 lnl-call-card" id="option-{{ c.option.pk }}">
     <div class="card-header">
         <div>
-            <h2 class="card-title"><a href="{{ c.item.get_absolute_url }}">{{ c.item }}</a>{% if c.option.group_id %} <span class="lnl-tag">Group</span>{% endif %}{% if not c.confirmed %} <span class="lnl-tag lnl-tag-warn">Not confirmed yet</span>{% endif %}</h2>
+            <h2 class="card-title"><a href="{{ c.item.get_absolute_url }}">{{ c.item }}</a>{% if c.option.group_id %} <span class="lnl-tag">Group</span>{% endif %}{% if not c.confirmed %} <span class="lnl-tag lnl-tag-warn">Not confirmed yet</span>{% endif %}{% if c.new %} <span class="lnl-tag lnl-tag-info">Added since you answered</span>{% endif %}</h2>
             <div class="small text-body-secondary">
                 {% if c.starts %}{{ c.starts|date:"D M j, g:i A" }}{% if c.ends|date:"Ymd" != c.starts|date:"Ymd" %} to {{ c.ends|date:"D M j" }}{% endif %}{% endif %}{% if c.place %} · {{ c.place }}{% endif %}{% if c.clients %} · {{ c.clients|join:", " }}{% endif %}
             </div>
@@ -23,11 +23,23 @@
     {% if edit and c.warnings %}
         <ul class="list-unstyled small text-warning-emphasis mb-0 px-3 pt-2">{% for warning in c.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
     {% endif %}
-    <div class="card-body lnl-call-card-body">
+    {% if c.option.picture or c.services or c.choices %}<div class="card-body lnl-call-card-body">
         {% if c.option.picture %}<img class="lnl-call-picture" src="{{ c.option.picture.url }}" alt="">{% endif %}
         <div>
             {% if c.services %}<p class="small text-body-secondary">{% for service in c.services %}{{ service.longname }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
-            {% if c.choices %}
+            {% if c.ticks %}
+                {# Answering: each box to tick with its pitch under it #}
+                <fieldset class="lnl-call-choices">
+                    <legend class="form-label">Crew chief for</legend>
+                    {% for tick, choice in c.ticks %}
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="{{ tick.data.name }}" value="{{ tick.data.value }}" id="{{ tick.id_for_label }}"{% if tick.data.selected %} checked{% endif %}>
+                            <label class="form-check-label fw-semibold" for="{{ tick.id_for_label }}">{{ choice }}</label>
+                            {% if choice.pitch %}<div class="text-body-secondary">{{ choice.pitch|linebreaksbr }}</div>{% endif %}
+                        </div>
+                    {% endfor %}
+                </fieldset>
+            {% elif c.choices %}
                 <dl class="lnl-call-choices">
                     {% for choice in c.choices %}
                         <dt>{{ choice }}</dt>
@@ -36,5 +48,10 @@
                 </dl>
             {% endif %}
         </div>
-    </div>
+    </div>{% endif %}
+    {% if c.fields %}
+        <div class="card-footer lnl-call-answer">
+            {% for field in c.fields %}{{ field|as_crispy_field }}{% endfor %}
+        </div>
+    {% endif %}
 </section>

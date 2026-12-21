@@ -224,7 +224,15 @@ questions*), seeded by migration 0098, so changing those never changes a call al
 to published, open and closed (``calls.MOVES``); an open call past its closing time counts as closed, and reopening it
 clears that time. Only a draft can be deleted. A card warns exec when members can't see its event yet (it stays off
 their view of the call), when it isn't confirmed, and when it has nothing to tick. Pictures are private files under
-``eventuploads/calls/``. The site sends nothing about a call. Members' answers and choosing come in later phases.
+``eventuploads/calls/``. The site sends nothing about a call.
+
+Members (``events.view_events``) find published and open calls in the same list and read them; a card whose event, or
+all of whose group's events, they can't see is left off. While a call is open, those who may be a crew chief
+(``crew.may_be_chief``) answer it (``CallAnswer``): a reply to each question (``CallReply``; ticked boxes one per line)
+and, for each card, what they ticked and its text box (``OptionAnswer``, none for a card left blank). A card's required
+questions are required only of someone who ticks something on it. They change their answer until the call closes, and a
+card added since is marked *Added since you answered*. Home shows each open call someone may answer and hasn't
+(``calls.waiting``). Exec opens the same page from *As members see it*. Choosing comes in a later phase.
 
 Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week that need a chief, saying
 which departments ("no Sound chief"): films to the Head Projectionist's list, the rest to the VP list. An event is listed each day until it has the chiefs it needs.

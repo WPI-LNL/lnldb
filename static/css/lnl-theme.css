@@ -1878,6 +1878,8 @@ span.flatpickr-weekday {
 .lnl-call-choices { margin: 0; }
 .lnl-call-choices dt { margin-top: .5rem; }
 .lnl-call-choices dd { margin: 0; color: var(--bs-secondary-color); }
+.lnl-call-choices .form-check { margin-top: .5rem; }
+.lnl-call-choices > legend { margin: 0; font-size: var(--lnl-fs-body); font-weight: 600; }
 
 /* The one confirmation dialog (lnl.js, data-confirm): the question in the page's words, Cancel and the action. */
 .lnl-confirm-text { margin: 0; font-size: var(--lnl-fs-body); }

@@ -1,0 +1,42 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_filters %}
+{% comment %}
+    A call for crew chiefs as members see it, and their answer while it is open (events.views.calls.answer).
+{% endcomment %}
+
+{% block title %}{{ call.title }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% if makes %}{{ call.get_absolute_url }}{% else %}{% url 'events:calls' %}{% endif %}">&larr; {% if makes %}{{ call.title }}{% else %}Crew chief calls{% endif %}</a>{% endblock %}
+{% block page_title %}{{ call.title }}{% endblock %}
+{% block page_sub %}{% include 'partials/_call_status.html' %}{% if call.closes %} · answers close {{ call.closes }}{% endif %}{% endblock %}
+
+{% block page %}
+    {% if makes %}<p class="form-text">This is what members see{% if left_off %}. {{ left_off }} event{{ left_off|pluralize }} {{ left_off|pluralize:"is,are" }} left off, since members can&rsquo;t see {{ left_off|pluralize:"it,them" }} yet{% endif %}.</p>{% endif %}
+    {% if call.intro %}<p>{{ call.intro|linebreaksbr }}</p>{% endif %}
+    {% if call.state == 'published' %}
+        <p class="lnl-empty">Answers open soon. Read through the events and think about which you would chief.</p>
+    {% elif not answers %}
+        <p class="lnl-empty">Only active members, alumni and officers can be crew chief, so only they answer.</p>
+    {% elif mine %}
+        <p class="form-text">You answered on {{ mine.changed_on|date:"M j" }}. Change anything until the call closes.</p>
+    {% endif %}
+
+    <form method="post" class="lnl-form-page">
+        {% csrf_token %}
+        {% if about_you %}
+            <section class="lnl-section">
+                <h2 class="lnl-section-title">About you</h2>
+                {% for field in about_you %}{{ field|as_crispy_field }}{% endfor %}
+            </section>
+        {% endif %}
+        <section class="lnl-section">
+            <h2 class="lnl-section-title">Events <span class="lnl-count">{{ cards|length }}</span></h2>
+            {% if answers %}<p class="form-text">Tick everything you would chief, and say in the box which you would prefer. Tick nothing on an event you don&rsquo;t want.</p>{% endif %}
+            {% for c in cards %}
+                {% include 'partials/_call_card.html' %}
+            {% empty %}
+                <p class="lnl-empty">No events in this call yet.</p>
+            {% endfor %}
+        </section>
+        {% if answers %}<button class="btn btn-primary" type="submit">{% if mine %}Save changes{% else %}Send my answer{% endif %}</button>{% endif %}
+    </form>
+{% endblock %}

@@ -1,8 +1,9 @@
-"""Exec's pages for calls for crew chief interest: the list, making and editing a call, putting events and groups in
-it, each card, and moving it from draft to closed. The rules are in ``events/calls.py``. Everything here takes
-``events.make_crew_calls``."""
+"""The pages for calls for crew chief interest. Exec's (``events.make_crew_calls``): making and editing a call, putting
+events and groups in it, each card, and moving it from draft to closed. Members': the list and answering. The rules are
+in ``events/calls.py``."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -11,17 +12,18 @@ from django.views.decorators.http import require_POST
 
 from data.views import serve_file
 from events import calls
-from events.forms import CallChoiceFormSet, CallOptionForm, CallQuestionFormSet, CrewCallForm, OptionQuestionFormSet
-from events.models import CallOption, CrewCall
+from events.forms import CallAnswerForm, CallChoiceFormSet, CallOptionForm, CallQuestionFormSet, CrewCallForm, OptionQuestionFormSet
+from events.models import CallAnswer, CallOption, CrewCall
 
-MAKES = 'events.make_crew_calls'
+MAKES = calls.MAKES
 
 
 @login_required
-@permission_required(MAKES, raise_exception=True)
+@permission_required('events.view_events', raise_exception=True)
 def call_list(request):
-    """Every call, newest first."""
-    return render(request, 'crew_calls.html', {'calls': CrewCall.objects.all()})
+    """Every call for exec; the published and open ones for members. Newest first."""
+    return render(request, 'crew_calls.html', {'calls': calls.readable_calls(request.user),
+                                               'makes': request.user.has_perm(MAKES)})
 
 
 @login_required
@@ -39,14 +41,16 @@ def call_edit(request, id=None):
 
 
 @login_required
-@permission_required(MAKES, raise_exception=True)
 def call(request, id):
-    """One call as exec sees it: its cards with what to know about each, its questions, and its moves."""
+    """One call as exec sees it: its cards with what to know about each, its questions, and its moves. Members go to
+    answering it."""
     item = get_object_or_404(CrewCall, pk=id)
+    if not request.user.has_perm(MAKES):
+        return HttpResponseRedirect(reverse('events:call-answer', args=[item.pk]))
     options = item.options.select_related('event__location', 'group__location').prefetch_related('event__org')
     return render(request, 'crew_call.html', {
         'call': item, 'cards': [calls.card(option) for option in options], 'moves': calls.MOVES[item.state],
-        'questions': item.questions.all()})
+        'questions': item.questions.all(), 'answers': item.answers.count()})
 
 
 @login_required
@@ -148,11 +152,44 @@ def call_delete(request, id):
 
 
 @login_required
-@permission_required(MAKES, raise_exception=True)
 def picture(request, id):
-    """A card's picture."""
+    """A card's picture, for whoever can see the card."""
     option = get_object_or_404(CallOption, pk=id)
     if not option.picture:
         raise Http404
+    if not calls.can_see_picture(request.user, option):
+        raise PermissionDenied
     return serve_file(request, option.picture)
 
+
+
+@login_required
+def answer(request, id):
+    """A call as members see it: the cards they can see, and, while it is open, their answer, which they change until
+    it closes. Exec sees the same page, to check it."""
+    item = get_object_or_404(CrewCall, pk=id)
+    if not calls.can_read(request.user, item):
+        raise Http404  # a draft, or one closed, is not for members
+    options = calls.shown(item.options.select_related('event__location', 'group__location')
+                          .prefetch_related('event__org', 'questions', 'choices'))
+    mine = CallAnswer.objects.filter(call=item, person=request.user).first()
+    answers = calls.may_answer(request.user, item)
+    form = CallAnswerForm(request.POST if request.method == 'POST' else None, call=item, options=options, answer=mine)
+    if request.method == 'POST':
+        if not answers:
+            raise PermissionDenied
+        if form.is_valid():
+            form.save(request.user)
+            messages.success(request, "Thanks. Exec can see your answer, and you can change it until the call closes.")
+            return HttpResponseRedirect(reverse('events:call-answer', args=[item.pk]))
+    cards = []
+    for option in options:
+        card = calls.card(option)
+        card['fields'] = form.fields_of(option) if answers else []
+        card['ticks'] = form.ticks_of(option) if answers else []
+        card['new'] = mine is not None and option.added_on > mine.changed_on
+        cards.append(card)
+    return render(request, 'crew_call_answer.html', {
+        'call': item, 'cards': cards, 'form': form, 'answers': answers, 'mine': mine,
+        'about_you': form.about_you() if answers else [], 'makes': request.user.has_perm(MAKES),
+        'left_off': item.options.count() - len(options)})
