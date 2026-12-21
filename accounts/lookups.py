@@ -15,7 +15,7 @@ the longer story.
 from ajax_select import LookupChannel
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q, Count
+from django.db.models import Q, Count, prefetch_related_objects
 from django.utils.html import format_html
 
 from . import graph
@@ -64,6 +64,11 @@ class UserLookup(LookupChannel):
         if results:  # search again, so the new accounts come back ordered and prefetched like the rest
             return self.get_query(q, request, search_ldap=False)
         return []
+
+    def get_objects(self, ids):
+        people = super().get_objects(ids)
+        prefetch_related_objects(people, 'groups')  # each one picked is shown with their groups
+        return people
 
     def format_match(self, obj):
         return self.format_item_display(obj)

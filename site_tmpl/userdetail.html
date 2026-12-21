@@ -3,7 +3,7 @@
 {% block title %}{{u}} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% back_to_tab %}{% endblock %}
 {% block page_title %}{{ u }}{% if active == False %} <span class="lnl-status lnl-status-done">Account disabled</span>{% endif %}{% endblock %}
-{% block page_sub %}{{ u.groups.all|join:", " }}{% if u.pronouns %}{% if u.groups.exists %} · {% endif %}{{ u.pronouns }}{% endif %}{% endblock %}
+{% block page_sub %}{{ u.groups.all|join:", " }}{% if u.pronouns %}{% if u.groups.all %} · {% endif %}{{ u.pronouns }}{% endif %}{% endblock %}
 {% block page_actions %}
     {% if active != False %}
         {% permission request.user has 'accounts.change_user' of u %}
@@ -47,7 +47,7 @@
                 </tr>
                 <tr>
                     <th>Events worked</th>
-                    <td>{{u.hours.count}}</td>
+                    <td>{{ hour_total.events }}</td>
                 </tr>
                 <tr>
                     <th>Films chiefed</th>
@@ -63,7 +63,7 @@
                 {% endif %}
                 <tr>
                     <th>Meetings attended</th>
-                    <td>{{ u.meeting_set.count }}</td>
+                    <td>{{ meetings|length }}</td>
                 </tr>
             </table>
             {% endif %}
@@ -189,7 +189,7 @@
             {% endif %}
         </div>
         {% endif %}
-        {% if u.meeting_set.exists %}
+        {% if meetings %}
         <div class="col-md-4">
             <h2 class="lnl-section-title">Meetings attended</h2>
             <ul class="lnl-links mb-3">

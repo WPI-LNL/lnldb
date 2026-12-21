@@ -1,5 +1,7 @@
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 
 
 @override_settings(TEMPLATE_STRING_IF_INVALID='TEMPLATE_WARNING [%s]')
@@ -23,3 +25,17 @@ class ViewTestCase(TestCase):
             return self.assertEqual(response.status_code, status_code)
         else:
             return self.assertNotContains(response, "TEMPLATE_WARNING", status_code)
+
+    # With DEBUG on, the permission library also looks up each permission it is asked about. Production doesn't.
+    @override_settings(PERMISSION_CHECK_PERMISSION_PRESENCE=False)
+    def assertQueriesHold(self, url, add):
+        """A page asks the database no more with five rows than with two. ``add(n)`` makes n more of its rows."""
+        def count():
+            with CaptureQueriesContext(connection) as queries:
+                self.assertOk(self.client.get(url))
+            return len(queries)
+        add(2)
+        count()  # the first look fills Django's own caches
+        two = count()
+        add(3)
+        self.assertEqual(count(), two)

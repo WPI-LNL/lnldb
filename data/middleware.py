@@ -1,13 +1,26 @@
-"""Site-wide middleware: old addresses that redirect, and a friendly page for the wrong request method."""
+"""Site-wide middleware: compressed pages, old addresses that redirect, and a friendly page for the wrong request
+method."""
 from django.apps import apps
 from django.conf import settings
 from django.contrib.sites.shortcuts import get_current_site
 from django.core.exceptions import ImproperlyConfigured
 from django.template import loader
 from django.http import HttpResponseGone, HttpResponseRedirect, HttpResponseNotAllowed
+from django.middleware.gzip import GZipMiddleware
 from django.utils.deprecation import MiddlewareMixin
 
 from .models import ResizedRedirect
+
+
+class CompressTextMiddleware(GZipMiddleware):
+    """Compresses pages, feeds and JSON, to about a tenth of their size. Photos, PDFs and other files are compressed
+    already, so they go as they are."""
+
+    def process_response(self, request, response):
+        kind = response.get('Content-Type', '').split(';')[0]
+        if kind.startswith('text/') or kind.endswith(('json', 'javascript', 'xml')):
+            return super().process_response(request, response)
+        return response
 
 
 class SwappableRedirectMiddleware(object):

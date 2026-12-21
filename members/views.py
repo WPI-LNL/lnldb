@@ -290,7 +290,7 @@ def authorization(request):
     context = {}
     standing = current_standing(
         Trainee.objects.filter(training__training_type__authorizes_above_stage=True)
-        .select_related('training', 'person'))
+        .select_related('training', 'person__exec_position'))
     # One row per person: if several types authorize, the first valid one found is shown
     authorized = {}
     for trainee in standing.values():
@@ -301,6 +301,6 @@ def authorization(request):
     context['callers'] = get_user_model().objects.filter(Q(is_active=True, groups__name="Officer") | 
                                                          Q(is_active=True, groups__name__contains="Facilities Liaison") |
                                                          Q(is_active=True, groups__name__contains="Authorized Caller")
-                                                         ).distinct()
+                                                         ).select_related('exec_position').distinct()
     context['fl'] = get_user_model().objects.filter(is_active=True, groups__name__contains="Facilities Liaison").distinct()
     return render(request, 'traininglist_authorization.html', context)

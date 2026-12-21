@@ -13,17 +13,18 @@ appears.
 """
 import datetime
 import logging
-from collections import OrderedDict
+from collections import OrderedDict, namedtuple
 from decimal import Decimal
+from itertools import chain
 
-from django.db.models import Count, Max, Q, Sum
+from django.db.models import Count, Max, Prefetch, Q, Sum, prefetch_related_objects
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
-from finance.models import (ZERO, ClientType, FundBehaviour, FundingRequest, MultiBilling,
+from finance.models import (ZERO, Billing, ClientType, FundBehaviour, FundingRequest, MultiBilling,
                             ParsedTransaction, books_start_date, client_of, client_type_for,
-                            fiscal_year_bounds, local_day, money, no_bill_needed_for, service_colors,
-                            started_between)
+                            fiscal_year_bounds, local_day, money, no_bill_needed_for, request_charges,
+                            service_colors, started_between)
 from events.states import NOT_OFF, OFF
 
 logger = logging.getLogger(__name__)
@@ -216,7 +217,7 @@ def _service_costs(event):
     return costs
 
 
-def revenue_rows(fiscal_year=None, is_projection=None):
+def revenue_rows(fiscal_year=None, is_projection=None, prices=None):
     """
     Every revenue slice with its Event resolved to a concrete subclass.
 
@@ -226,13 +227,13 @@ def revenue_rows(fiscal_year=None, is_projection=None):
 
     A payment linked to a multi-bill is one row per event on the bill, each
     with its share (see :func:`multibill_income`), as if it had been split by
-    hand.
+    hand. ``prices`` is as in :func:`event_pnl_rows`.
     """
     from events.models import BaseEvent
 
     scoped = _scoped(ParsedTransaction.objects.revenue(), fiscal_year, is_projection)
-    entries = list(scoped.filter(linked_multibill__isnull=True))
-    shared = multibill_income(scoped)
+    entries = list(scoped.filter(linked_multibill__isnull=True).select_related('non_event_revenue_type'))
+    shared = multibill_income(scoped, prices)
     event_ids = ({e.linked_event_id for e in entries if e.linked_event_id}
                  | {event.pk for _, event, _ in shared})
 
@@ -478,40 +479,31 @@ def multibill_shares(multibilling, prices=None):
     return split_by_price(multibilling, money(multibilling.amount), prices)
 
 
-def event_prices(event_ids, prices=None):
+def event_prices(event_ids, prices=None, loaded=()):
     """
     ``{event pk: price}``: what the events app charges for each event
     (``cost_total``, to the cent), added to ``prices`` and returned. An event
     already in ``prices`` is not priced again, so one dict can be handed
-    around a page to price each event once.
+    around a page to price each event once. ``loaded`` is shows the caller has
+    from :func:`finance.activity.priced_shows`, priced without loading them again.
 
     Pricing an event through the model costs a query or two for every service
     and extra on it, and a page that shares out every multi-bill prices
     hundreds. Here every price list is loaded once and each kind of event in
-    one go with what it is priced from, then priced in memory by
-    :func:`finance.activity.event_price`: about a dozen queries however many
-    events there are. A price that cannot be worked out is $0, not a crash on
-    a finance page.
+    one go with what it is priced from (:func:`finance.activity.priced_shows`),
+    then priced in memory by :func:`finance.activity.event_price`: about a
+    dozen queries however many events there are. A price that cannot be worked
+    out is $0, not a crash on a finance page.
     """
-    from events.models import Event, Event2019
+    from finance.activity import Prices, event_price, priced_shows
 
-    from finance.activity import PriceBook, event_price
-
-    prices = {} if prices is None else prices
+    prices = Prices() if prices is None else prices
     wanted = set(event_ids) - set(prices)
     if not wanted:
         return prices
-    shows = list(Event2019.objects.filter(pk__in=wanted).select_related('pricelist')
-                 .prefetch_related('serviceinstance_set__service__category',
-                                   'extrainstance_set__extra__category',
-                                   'discount_rows__discount__categories', 'fee_rows__fee__categories',
-                                   'rentals', 'arbitraryfees', 'pull_list'))
-    shows += list(Event.objects.filter(pk__in=wanted)
-                  .select_related('lighting', 'sound', 'projection')
-                  .prefetch_related('otherservices', 'extrainstance_set__extra__category',
-                                    'arbitraryfees'))
-    book = PriceBook() if shows else None
-    for event in shows:
+    book = prices.book
+    loaded = [event for event in loaded if event.pk in wanted]
+    for event in chain(loaded, priced_shows(Q(pk__in=wanted - {event.pk for event in loaded}))):
         try:
             prices[event.pk] = money(event_price(event, book))
         except Exception:
@@ -523,19 +515,20 @@ def event_prices(event_ids, prices=None):
     return prices
 
 
-def _price_multibilled(events, prices):
+def price_multibilled(events, prices, loaded=()):
     """
     Price at once every event on the multi-bill that stands for any of
     ``events`` (:func:`latest_bill`), into ``prices``, so sharing those bills
     out one event at a time asks nothing more of the database. ``events``
     come with ``billings`` and ``multibillings__events`` prefetched.
+    ``loaded`` is as in :func:`event_prices`.
     """
     ids = set()
     for event in events:
         bill = latest_bill(event)
         if isinstance(bill, MultiBilling):
             ids.update(other.pk for other in bill.events.all())
-    return event_prices(ids, prices)
+    return event_prices(ids, prices, loaded)
 
 
 def split_by_price(multibilling, amount, prices=None):
@@ -581,10 +574,13 @@ def multibill_income(entries, prices=None):
     how every per-event figure (the P&L, what a bill has received, the
     Balances tab) reads a payment that was linked rather than split.
     """
+    from events.models import BaseEvent
+
     entries = list(entries.filter(linked_multibill__isnull=False))
     if not entries:
         return []
-    bills = (MultiBilling.objects.prefetch_related('events')
+    # As plain events: what reads the rows wants their pk, name and dates.
+    bills = (MultiBilling.objects.prefetch_related(Prefetch('events', BaseEvent.objects.non_polymorphic()))
              .in_bulk({entry.linked_multibill_id for entry in entries}))
     prices = event_prices({event.pk for bill in bills.values() for event in bill.events.all()},
                           prices)
@@ -622,6 +618,26 @@ def latest_bill(event):
     return multis[-1] if multis else None
 
 
+#: What :func:`latest_bills` gives for one event: ``Billing`` or ``MultiBilling``, and the bill's own columns.
+LatestBill = namedtuple('LatestBill', 'model pk date_billed date_paid amount')
+
+
+def latest_bills(event_ids):
+    """
+    ``{event pk: LatestBill}``: the bill :func:`latest_bill` picks for each of
+    these events, in two queries and without loading a model, for what looks
+    through every event billed to find the few that matter. An event with no
+    bill is left out.
+    """
+    ids, out = list(event_ids), {}
+    # The last row an event has is its latest bill, and one of its own comes before any multi-bill.
+    for model, event in ((MultiBilling, 'events'), (Billing, 'event')):
+        for event_id, *bill in (model.objects.filter(**{event + '__in': ids}).order_by('date_billed', 'pk')
+                                .values_list(event, 'pk', 'date_billed', 'date_paid', 'amount')):
+            out[event_id] = LatestBill(model, *bill)
+    return out
+
+
 def event_billed(event, _cache=None):
     """
     What lnldb says this event was billed, and how: ``(amount, source)``.
@@ -631,6 +647,8 @@ def event_billed(event, _cache=None):
     when it was never billed. See the section comment for why it is the most
     recent bill rather than the total of them.
     """
+    from finance.activity import Prices
+
     bills = sorted(event.billings.all(), key=lambda b: (b.date_billed, b.pk))
     if bills:
         return money(bills[-1].amount), 'bill'
@@ -640,7 +658,7 @@ def event_billed(event, _cache=None):
         latest = multis[-1]
         cache = {} if _cache is None else _cache
         if latest.pk not in cache:
-            cache[latest.pk] = multibill_shares(latest, cache.setdefault('prices', {}))
+            cache[latest.pk] = multibill_shares(latest, cache.setdefault('prices', Prices()))
         return cache[latest.pk].get(event.pk, ZERO), 'multibill'
     return None, None
 
@@ -719,6 +737,8 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     marked paid before then has no payment in the ledger to find, so it is not
     flagged for lacking one.
     """
+    from finance.activity import Prices, _rental_fee
+
     received = money(sums.get('received'))
     costs = -money(sums.get('costs'))
     sga_funded = -money(sums.get('sga_costs'))
@@ -730,9 +750,9 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
 
     rentals = list(event.rentals.all())
     rentals_billed = sum((money(r.totalcost) for r in rentals), ZERO)
-    # Only an Event2019 charges a rental fee, and asking for it costs a query,
-    # so it is asked only of a show that actually hired something in.
-    rental_fee = money(getattr(event, 'rental_fee_total', ZERO)) if rentals else ZERO
+    # Asked only of a show that hired something in: its price list, which has
+    # the fee, is loaded only for those.
+    rental_fee = money(_rental_fee(event, rentals)) if rentals else ZERO
     # Gear hired in for a whole run of shows can be billed once, on their
     # multi-bill, rather than on each show. Each show is credited with its
     # share of that, fee included, shared out as the bill is.
@@ -743,7 +763,7 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
         key = ('rentals', multibill.pk)
         if key not in cache:
             on_bill = multibill.rental_charges_total()
-            cache[key] = (split_by_price(multibill, on_bill, cache.setdefault('prices', {}))
+            cache[key] = (split_by_price(multibill, on_bill, cache.setdefault('prices', Prices()))
                           if on_bill else {})
         bill_rentals = cache[key].get(event.pk, ZERO)
         rentals_billed += bill_rentals
@@ -836,9 +856,9 @@ def _event_queryset():
     # Re-fetched through the polymorphic manager for the same reason as
     # revenue_rows(): a base BaseEvent hides Event2019's workday_fund, and with
     # it the client type, and its rental fee.
-    return (BaseEvent.objects.select_related('billing_org')
-            .prefetch_related('org', 'rentals', 'billings', 'multibillings__events',
-                              'multibillings__charges', 'no_bill_needed'))
+    return BaseEvent.objects.prefetch_related('billing_org', 'kind', 'org', 'rentals', 'billings',
+                                              'multibillings__events', 'multibillings__charges',
+                                              'no_bill_needed')
 
 
 def event_financials(event, is_projection=None):
@@ -889,22 +909,47 @@ def costs_of(events):
                 .select_related('parent_transaction', 'linked_event').order_by('effective_date', 'pk'))
 
 
-def event_pnl_rows(fiscal_year=None, is_projection=None, include_unlinked=False, since=None,
-                   between=None, today=None):
-    """
-    Every event's figures for the year it ran in, worst margin first.
+def _received(sums, event):
+    """ What one event brought in, from :func:`_sums_by_event`'s sums. """
+    return money(sums.get(event, {}).get('received'))
 
-    By default only events with something linked to them: those are the ones
-    with a story to tell. ``include_unlinked`` adds every event that was billed
-    but has nothing filed against it yet, which is mostly a list of revenue
-    still waiting in the queue: useful, but it buries the costs.
 
-    ``since`` keeps only events that ran on or after a date, whatever the year:
-    what is still owed is a question about every year the books cover.
-    ``between`` is a ``(first, last)`` pair of dates the event ran between,
-    for a report over any stretch of time; it replaces ``fiscal_year``.
-    ``today`` is the day a bill's age is counted to.
+def _billed_by_event(event_ids, cache):
     """
+    ``{event pk: (billed, LatestBill)}`` as :func:`event_billed` works it out,
+    for the events that have a bill, without loading an event. Nearly every
+    event is paid, and loading them all to find the few still owed on was most
+    of the dashboard's time. ``cache`` is :func:`event_billed`'s.
+    """
+    from events.models import BaseEvent
+
+    bills = latest_bills(event_ids)
+    multibills = (MultiBilling.objects
+                  .prefetch_related(Prefetch('events', BaseEvent.objects.non_polymorphic().only('pk')))
+                  .in_bulk({bill.pk for bill in bills.values() if bill.model is MultiBilling}))
+    event_prices({event.pk for bill in multibills.values() for event in bill.events.all()}, cache['prices'])
+    for pk, multibill in multibills.items():
+        cache[pk] = multibill_shares(multibill, cache['prices'])
+    return {pk: (cache[bill.pk].get(pk, ZERO) if bill.model is MultiBilling else money(bill.amount), bill)
+            for pk, bill in bills.items()}
+
+
+def _flagged(event_ids, sums, flag, cache):
+    """ The ones of these events that :func:`_event_figures` will flag ``'loss'`` or ``'billed_not_received'``. """
+    if flag == 'loss':
+        costs = {pk: -money(row.get('costs')) + money(row.get('sga_costs')) for pk, row in sums.items()}
+        return [pk for pk in event_ids if costs.get(pk, ZERO) > 0 and _received(sums, pk) < costs[pk]]
+    return [pk for pk, (billed, _) in _billed_by_event(event_ids, cache).items() if billed > _received(sums, pk)]
+
+
+def _sums_by_event(fiscal_year, is_projection, include_unlinked, since, between, prices):
+    """
+    ``({event pk: sums}, event pks)``: what is linked to each event
+    :func:`event_pnl_rows` covers, and all the events it covers, billed ones
+    with nothing linked included when asked.
+    """
+    from events.models import BaseEvent
+
     entries = ParsedTransaction.objects.filter(linked_event__isnull=False)
     shared = ParsedTransaction.objects.filter(linked_multibill__isnull=False)
     if is_projection is not None:
@@ -918,34 +963,80 @@ def event_pnl_rows(fiscal_year=None, is_projection=None, include_unlinked=False,
     entries = entries.filter(started_between(start, end, field='linked_event__datetime_start'),
                              started_between(since, field='linked_event__datetime_start'))
 
+    billed = set()
+    if include_unlinked:
+        rows = BaseEvent.objects.filter(
+            Q(billings__isnull=False) | Q(multibillings__isnull=False),
+            ~Q(state__in=OFF), kind__counts_in_stats=True)
+        billed.update(rows.filter(started_between(start, end), started_between(since)).values_list('pk', flat=True))
+        # Every show on their multi-bills is priced in one go, not the paid ones for what follows and the rest later.
+        event_prices(BaseEvent.objects.filter(multibillings__events__in=billed).values_list('pk', flat=True), prices)
+
     sums = {}
     for row in entries.values('linked_event').annotate(**_event_aggregates()):
         sums[row['linked_event']] = row
-    # One price for each event, however many of the figures below share a
-    # multi-bill out by them.
-    cache = {'prices': {}}
     # A multi-bill's payment counts in the year each of its shows ran in.
-    for _, event, share in multibill_income(shared, cache['prices']):
+    for _, event, share in multibill_income(shared, prices):
         ran = timezone.localtime(event.datetime_start).date()
         if (start is not None and not start <= ran <= end) or (since is not None and ran < since):
             continue
         _add_multibill_income(sums.setdefault(event.pk, {}), share)
 
-    event_ids = set(sums)
-    if include_unlinked:
-        from events.models import BaseEvent
+    return sums, billed | set(sums)
 
-        billed = BaseEvent.objects.filter(
-            Q(billings__isnull=False) | Q(multibillings__isnull=False),
-            ~Q(state__in=OFF), kind__counts_in_stats=True)
-        billed = billed.filter(started_between(start, end), started_between(since))
-        event_ids.update(billed.values_list('pk', flat=True))
 
+def billing_totals(fiscal_year=None, is_projection=None, since=None, today=None, prices=None):
+    """
+    What :func:`event_pnl_rows` with ``include_unlinked`` adds up to, without
+    loading an event: ``billed``, ``owed``, ``unpaid`` (how many events are
+    owed on) and ``oldest``, the most days one of them has been owed.
+    """
+    from finance.activity import Prices
+
+    cache = {'prices': Prices() if prices is None else prices}
+    sums, event_ids = _sums_by_event(fiscal_year, is_projection, True, since, None, cache['prices'])
+    billed = _billed_by_event(event_ids, cache)
+    owed = {pk: amount - _received(sums, pk) for pk, (amount, _) in billed.items() if amount > _received(sums, pk)}
+    return {'billed': sum((amount for amount, _ in billed.values()), ZERO),
+            'owed': sum(owed.values(), ZERO), 'unpaid': len(owed),
+            'oldest': max([days_owed(billed[pk][1], amount, today) or 0 for pk, amount in owed.items()] + [0])}
+
+
+def event_pnl_rows(fiscal_year=None, is_projection=None, include_unlinked=False, since=None,
+                   between=None, today=None, flag=None, prices=None):
+    """
+    Every event's figures for the year it ran in, worst margin first.
+
+    By default only events with something linked to them: those are the ones
+    with a story to tell. ``include_unlinked`` adds every event that was billed
+    but has nothing filed against it yet, which is mostly a list of revenue
+    still waiting in the queue: useful, but it buries the costs.
+
+    ``since`` keeps only events that ran on or after a date, whatever the year:
+    what is still owed is a question about every year the books cover.
+    ``between`` is a ``(first, last)`` pair of dates the event ran between,
+    for a report over any stretch of time; it replaces ``fiscal_year``.
+    ``today`` is the day a bill's age is counted to.
+    ``flag`` keeps only the events with that flag, ``'loss'`` or
+    ``'billed_not_received'``, without loading the rest. ``prices`` is a
+    :class:`finance.activity.Prices` to share with the rest of the page.
+    """
+    from events.models import Event2019
+    from finance.activity import Prices
+
+    # One price for each event, however many of the figures below share a
+    # multi-bill out by them.
+    cache = {'prices': Prices() if prices is None else prices}
+    sums, event_ids = _sums_by_event(fiscal_year, is_projection, include_unlinked, since, between, cache['prices'])
+    if flag is not None:
+        event_ids = _flagged(event_ids, sums, flag, cache)
     if not event_ids:
         return []
 
     events = list(_event_queryset().filter(pk__in=event_ids))
-    _price_multibilled(events, cache['prices'])
+    prefetch_related_objects([event for event in events if isinstance(event, Event2019) and event.rentals.all()],
+                             'pricelist')
+    price_multibilled(events, cache['prices'])
     books_start = books_start_date()
     rows = [_event_figures(event, sums.get(event.pk, {}), cache, books_start, today)
             for event in events]
@@ -1141,12 +1232,12 @@ def sga_receivables(today=None, statement_=None):
     books_start = books_start_date()
     rows = []
     # Budgets are deposited, not paid back, so SGA never owes on one.
-    for request in (FundingRequest.objects.requests().with_totals()
-                    .order_by('fiscal_year', 'reference')):
+    requests = [request for request in (FundingRequest.objects.requests().with_totals()
+                                        .order_by('fiscal_year', 'reference')) if request.awaiting_sga]
+    charges = request_charges([request for request in requests if request.awaiting_sga > 0])
+    for request in requests:
         awaiting = request.awaiting_sga
-        if not awaiting:
-            continue
-        since = request.unreimbursed_since(books_start) if awaiting > 0 else None
+        since = request.unreimbursed_since(books_start, charges[request.pk]) if awaiting > 0 else None
         rows.append({'request': request, 'awaiting': awaiting, 'since': since,
                      'days': (today - since).days if since else None})
     rows.sort(key=lambda r: (r['awaiting'] <= 0, r['since'] or datetime.date.max))
@@ -1166,18 +1257,17 @@ def sga_receivables(today=None, statement_=None):
             'difference': (owed - overpaid) - fund_owed}
 
 
-def billing_receivables(is_projection=None, today=None):
+def billing_receivables(is_projection=None, today=None, prices=None):
     """
     Events billed since the books started and not yet paid in full.
 
     Each row is an event P&L row (see :func:`event_pnl_rows`) with something
     still owed on it, longest-owed first. Events before the books start are
-    left out: their payments, if any, were never imported.
+    left out: their payments, if any, were never imported. ``prices`` is as in
+    :func:`event_pnl_rows`.
     """
-    since = books_start_date()
-    rows = [row for row in event_pnl_rows(None, is_projection, include_unlinked=True,
-                                          since=since, today=today)
-            if row['owed'] > 0]
+    rows = event_pnl_rows(None, is_projection, include_unlinked=True, since=books_start_date(),
+                          today=today, flag='billed_not_received', prices=prices)
     rows.sort(key=lambda r: -(r['days_owed'] or 0))
     return rows
 
@@ -1194,22 +1284,27 @@ def project_composition(fiscal_year=None, is_projection=None, limit=6):
     in one read. Spending tagged straight to the parent shows as a "direct"
     segment so the bar total always matches the project's fully-loaded cost.
     """
-    from finance.models import ProjectTag
+    from finance.models import ProjectTag, project_tag_costs
 
     roots = ProjectTag.objects.filter(archived=False, parent__isnull=True)
     if is_projection is not None:
         roots = roots.filter(is_projection=is_projection)
+    roots = list(roots)
+    children = {}
+    for child in ProjectTag.objects.filter(parent__in=roots):
+        children.setdefault(child.parent_id, []).append(child)
+    direct_costs, costs = project_tag_costs(fiscal_year)
 
     projects = []
     for root in roots:
         segments = []
 
-        direct = root.total_cost(include_descendants=False, fiscal_year=fiscal_year)
+        direct = direct_costs.get(root.pk)
         if direct:
             segments.append({'label': 'Direct', 'amount': direct})
 
-        for child in root.get_children():
-            amount = child.total_cost(fiscal_year=fiscal_year)
+        for child in children.get(root.pk, ()):
+            amount = costs.get(child.pk)
             if amount:
                 segments.append({'label': child.name, 'amount': amount})
 

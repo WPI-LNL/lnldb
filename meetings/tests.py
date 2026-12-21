@@ -3,14 +3,15 @@ import datetime
 from django.test import TestCase
 from data.tests.util import ViewTestCase
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.utils import timezone
 from . import models
 from meetings.models import get_default_email, mtg_attachment_file_name
 from events.models import get_host
 from events import models as eventmodels
-from events.tests.generators import Event2019Factory, LocationFactory, UserFactory
+from events.tests.generators import (Event2019Factory, LeadFactory, LocationFactory, ServiceFactory,
+                                     ServiceInstanceFactory, UserFactory)
 from accounts.models import UserPreferences
 from django.urls.base import reverse
 import logging
@@ -214,6 +215,43 @@ class MeetingsViewTest(ViewTestCase):
         self.user.user_permissions.add(permission)
 
         self.assertOk(self.client.get(reverse("meetings:list")))
+
+    def test_the_list_counts_who_came_and_how_many_are_active(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="list_mtgs"))
+        members = UserFactory.create_batch(3)
+        for name in ('Active', 'Alumni'):  # someone in two groups is still one person
+            Group.objects.create(name=name).user_set.add(members[0])
+        self.meeting.attendance.add(*members)
+        shown = {m.pk: (m.num_attendees, m.num_active)
+                 for m in self.client.get(reverse("meetings:list")).context['past']}
+        self.assertEqual(shown, {self.meeting.pk: (3, 1), self.meeting2.pk: (0, 0)})
+
+    def test_the_week_after_is_soonest_first(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_mtg_attendance', 'view_hidden_event')))
+        starts = [self.meeting.datetime + datetime.timedelta(days=days) for days in (10, 9, 9, 10)]
+        events = [Event2019Factory.create(datetime_start=start, datetime_end=start) for start in starts]
+        future = self.client.get(reverse("meetings:detail", args=[self.meeting.pk])).context['future']
+        self.assertEqual(future, [events[1], events[2], events[0], events[3]])
+
+    def test_more_people_or_events_take_no_more_queries(self):
+        for codename in ('view_mtg_attendance', 'edit_mtg', 'view_member'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        sound = ServiceFactory.create()
+        notice = models.MeetingAnnounce.objects.create(
+            meeting=self.meeting, subject="Hi", message="x",
+            email_to=models.TargetEmailList.objects.create(name="Test", email="test@example.com"))
+
+        def add(n):
+            for person in UserFactory.create_batch(n):
+                self.meeting.attendance.add(person)
+                event = Event2019Factory.create(approved=True)
+                ServiceInstanceFactory.create(event=event, service=sound)
+                LeadFactory.create(event=event, crew_chief=person)
+                notice.events.add(event)
+        for url in (reverse("meetings:detail", args=[self.meeting.pk]), reverse("meetings:edit", args=[self.meeting.pk]),
+                    reverse("emails:pre-meeting", args=[notice.uuid])):
+            with self.subTest(url=url):
+                self.assertQueriesHold(url, add)
 
     def test_new_attendance(self):
         office = LocationFactory(name="Office", setup_only=False, available_for_meetings=True)

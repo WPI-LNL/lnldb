@@ -235,6 +235,13 @@ class GroupPageTests(ViewTestCase):
         self.assertEqual(set(self.group.events.values_list('state', flat=True)), {State.REVIEWED})
         self.assertContains(self.client.get(reverse('events:group', args=[self.group.pk])), 'Create group bill')
 
+    def test_more_reviewed_events_take_no_more_queries(self):
+        """Each row says where its event's bill is."""
+        def add(count):
+            for _ in range(count):
+                self.put(show(state=State.REVIEWED))
+        self.assertQueriesHold(reverse('events:program', args=[self.program.pk]), add)
+
     def test_an_event_in_a_group_is_not_billed_alone(self):
         self.allow('bill_event')
         event = show(state=State.REVIEWED)

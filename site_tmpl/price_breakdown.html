@@ -12,14 +12,12 @@
         <td class="lnl-num">${{ event.lighting.base_cost|floatformat:2|intcomma }}</td>
     </tr>
     {% endif %}
-    {% if event.extras_lighting.exists %}
     {% for extra in event.extras_lighting %}
     <tr>
         <td>{{ extra }} <strong>x{{extra.quant}} </strong></td>
         <td class="lnl-num">${{ extra.totalcost|floatformat:2|intcomma }}</td>
     </tr>
     {% endfor %}
-    {% endif %}
     
     {% if event.sound %}
     <tr class="lnl-price-service">
@@ -27,14 +25,12 @@
         <td class="lnl-num">${{ event.sound.base_cost|floatformat:2|intcomma }}</td>
     </tr>
     {% endif %}
-    {% if event.extras_sound.exists %}
     {% for extra in event.extras_sound %}
     <tr>
         <td>{{ extra }} <strong>x{{extra.quant}} </strong></td>
         <td class="lnl-num">${{ extra.totalcost|floatformat:2|intcomma }}</td>
     </tr>
     {% endfor %}
-    {% endif %}
     
     {% if event.projection %}
     <tr class="lnl-price-service">
@@ -50,7 +46,7 @@
     </tr>
     {% endfor %}
 
-    {% if event.otherservices.exists %}
+    {% if event.otherservices.all %}
         {% for service in event.otherservices.all %}
             <tr class="lnl-price-service">
                 <td>{{ service }}</td>

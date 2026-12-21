@@ -32,7 +32,7 @@ from finance.checks import (TICKED_RULES, OverrideForm, acknowledge, checks_payl
                             take_checks, unique_checks)
 from finance.forms import (BulkEncumbranceForm, BulkReconcileForm, EncumbranceForm,
                            EncumbranceLineFormSet, POEncumbranceLineForm, ReconcileForm,
-                           WorkdayCSVUploadForm, bulk_refusal)
+                           WorkdayCSVUploadForm, bulk_refusal, rows_and_blank, share_row_choices)
 from finance.importers import (PURCHASE_ORDERS, ImportError_, discard_staged, export_kind,
                                import_workday_export, purge_stale_staged, read_staged, stage_upload)
 from finance.models import (ZERO, Billing, Encumbrance, FundingRequest, FundTransfer,  # NOQA
@@ -45,7 +45,7 @@ from finance.purchase_orders import (POLineIndex, POMatch, apply_review, build_r
                                      workday_status)
 from finance.suggestions import (ENCUMBRANCE_CLOSE_ENOUGH, SUGGESTED_FIELDS,
                                  active_suggestion_rules,
-                                 encumbrance_match_options, suggest_all,
+                                 encumbrance_match_options, open_encumbrances, suggest_all,
                                  suggest_description, suggest_refund_targets)
 
 #: Where a staged upload's details live between the two halves of an import.
@@ -84,6 +84,7 @@ def queue(request):
     rules = active_suggestion_rules()
     # Every PO line once, so each bill finds its PO line without a query.
     po_index = POLineIndex()
+    pending, offered = open_encumbrances(), {}
 
     rows = []
     filled = 0
@@ -92,13 +93,10 @@ def queue(request):
         # that came straight out of the export and leaves the guesses as chips.
         suggestions = suggest_all(txn, rules=rules)
         form = ReconcileForm(parent_transaction=txn, prefix='txn%s' % txn.pk,
-                             suggestions=suggestions)
+                             suggestions=suggestions, offered=offered)
         filled += len(form.autofilled)
-        # Only ever a shortlist to choose from, so it is built per row rather
-        # than prefetched: the queryset is narrow (pending, parentless, dated
-        # near this line) and most ledgers carry a handful of open
-        # encumbrances at a time, not a page of them.
-        encumbrances = encumbrance_match_options(txn)
+        # Only ever a shortlist to choose from.
+        encumbrances = encumbrance_match_options(txn, pending)
         # A bill the purchase order report puts on a PO line offers that line's
         # encumbrance first, chosen when the match is exact (decision 4).
         po_match = po_index.match(txn) if txn.net_amount < 0 else None
@@ -141,6 +139,7 @@ def queue(request):
                                       # the folded half.
                                       or suggestions.get('sga_return')))),
         })
+    share_row_choices([row['form'] for row in rows])
 
     context = {
         'h2': "Queue",
@@ -472,7 +471,7 @@ def upload_confirm(request):
     return _after_import(request)
 
 
-def _po_row_form(row, data, dates):
+def _po_row_form(row, data, dates, offered=None):
     """ The form for one encumbrance line a purchase order upload proposes. """
     order = row.po_line.purchase_order
     if order.number not in dates:
@@ -480,7 +479,7 @@ def _po_row_form(row, data, dates):
     description = po_line_description(row.po_line)
     return POEncumbranceLineForm(
         data, prefix=row.prefix, po_line=row.po_line, suggestions=row.suggestions,
-        initial=dict(row.initial, amount=row.amount, description=description),
+        initial=dict(row.initial, amount=row.amount, description=description), offered=offered,
         encumbrance_date=dates[order.number], encumbrance_description=order.encumbrance_name)
 
 
@@ -526,12 +525,12 @@ def po_review(request):
     review = build_review(po_file)
 
     data = request.POST if request.method == 'POST' else None
-    dates = {}
+    dates, offered = {}, {}
     for group in review.groups:
         if data is not None:
             group.ticked = bool(data.get(group.tick_name))
         for row in group.rows:
-            row.form = _po_row_form(row, data, dates)
+            row.form = _po_row_form(row, data, dates, offered)
 
     if data is not None:
         # A change worked out from what an encumbrance held when the page was
@@ -579,6 +578,7 @@ def po_review(request):
             messages.error(request, "Nothing was saved yet. Fix the lines marked below, "
                                     "or untick them.")
 
+    share_row_choices([row.form for group in review.groups for row in group.rows])
     context = {
         'h2': "Purchase orders",
         'fin_page': 'queue',
@@ -951,6 +951,7 @@ def encumbrance(request, pk=None):
         'h2': "Add encumbrance" if instance is None else "Edit encumbrance",
         'form': form,
         'formset': formset,
+        'blank_line': rows_and_blank(formset),
         'instance': instance,
         # Lines already matched are entries on a bank line now, changed from
         # their own page; listed so the encumbrance still adds up on screen.

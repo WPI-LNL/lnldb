@@ -19,8 +19,9 @@ from django.utils import timezone
 from accounts.models import Officer
 from data.tests.util import ViewTestCase
 from events import checkin, forms, surveys, workflow
-from events.models import (BaseEvent, Category, Discount, Event2019, EventGroup, EventKind, EventLocation, LocationRole, Pricelist,
-                           Program)
+from events.fields import GroupedModelChoiceField
+from events.models import (BaseEvent, Category, Discount, Event2019, EventGroup, EventKind, EventLocation, Extra,
+                           Location, LocationRole, Pricelist, Program)
 from events.places import call_rain_plan
 from events.states import State
 from finance.models import Billing, ClientType, NoBillNeeded, client_type_for
@@ -270,6 +271,34 @@ class EventPageQueryTests(ViewTestCase):
             return len(queries)
         count(1)  # the first view of the page fills the caches
         self.assertEqual(count(0), count(5))
+
+    def test_more_services_extras_and_crew_take_no_more_queries(self):
+        self.user.is_superuser = True
+        self.user.save()
+        event = Event2019Factory.create(event_name='Show', state=State.CONFIRMED,
+                                        pricelist=Pricelist.objects.create(name='FY27'))
+
+        def add(count):
+            for _ in range(count):
+                service = ServiceInstanceFactory.create(event=event).service
+                extra = Extra.objects.create(name='Hazer', cost=1, desc='', category=service.category)
+                event.extrainstance_set.create(extra=extra, quant=1)
+                LeadFactory.create(event=event, crew_chief=UserFactory.create(), departments=[service.category])
+        for url in (event.get_absolute_url(), reverse('events:services', args=[event.pk]),
+                    reverse('events:pdf', args=[event.pk]) + '?raw=1'):
+            with self.subTest(url=url):
+                self.assertQueriesHold(url, add)
+
+
+class GroupedChoicesTests(TestCase):
+    def test_choices_and_their_groups_come_in_one_query(self):
+        """Every form that asks where an event is lists the places under their buildings."""
+        for name in ('Alden', 'Campus Center'):
+            LocationFactory.create(name='Hall', building=BuildingFactory.create(name=name))
+        field = GroupedModelChoiceField(queryset=Location.objects.filter(name='Hall'), group_by_field='building')
+        with self.assertNumQueries(1):
+            groups = [str(label) for label, _ in field.choices if label]
+        self.assertEqual(groups, ['Alden', 'Campus Center'])
 
 
 class ReadOnlyFormTests(ViewTestCase):

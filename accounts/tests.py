@@ -10,7 +10,7 @@ from django.utils.formats import date_format
 from io import StringIO
 
 from data.tests.util import ViewTestCase
-from events.tests.generators import UserFactory, OrgFactory, Event2019Factory, LeadFactory
+from events.tests.generators import UserFactory, OrgFactory, Event2019Factory, LeadFactory, ServiceFactory
 from events.models import Category, EventKind, Service
 from helpers.challenges import is_officer
 from . import forms, graph, ldap, models, lookups, onboarding, radios
@@ -182,6 +182,14 @@ class AccountsTestCase(ViewTestCase):
         LeadFactory.create(event=event, crew_chief=self.user2)
 
         self.assertOk(self.client.get(reverse("accounts:detail", args=[self.user2.pk])))
+
+    def test_more_events_worked_take_no_more_queries(self):
+        from events.models import Hours
+
+        def worked(n):
+            for _ in range(n):  # older hours name a service, and the profile shows its category
+                Hours.objects.create(event=Event2019Factory.create(), user=self.user, hours=1, service=ServiceFactory.create())
+        self.assertQueriesHold(reverse("accounts:detail", args=[self.user.pk]), worked)
 
     def test_user_list(self):
         self.setup()
@@ -608,6 +616,37 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual({m.pk: m.activation_missing for m in context['members_missing_categories']},
                          {higher_pit.pk: ['Sound'], no_pit.pk: ['Sound', 'PIT 1'], invalid_pit.pk: ['Sound', 'PIT 1']})
         self.assertContains(response, "missing: sound")
+
+    def test_who_the_secretary_is_told_to_deactivate_and_associate(self):
+        """An Active member with neither 4 events' hours nor 4 general meetings in 8 weeks; and anyone in no group who
+        came to something lately. Two of each are two of each, not four."""
+        from events.models import Hours
+        from meetings.models import Meeting, MeetingType
+        self.setup()
+        self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
+        now = timezone.now()
+        events = [Event2019Factory.create(datetime_start=now - timezone.timedelta(days=i + 1),
+                                          datetime_end=now - timezone.timedelta(days=i)) for i in range(4)]
+        general = MeetingType.objects.create(name="General")
+        meetings = [Meeting.objects.create(datetime=now - timezone.timedelta(days=i + 1), meeting_type=general)
+                    for i in range(4)]
+
+        def person(n_events, n_meetings, group=None):
+            user = UserFactory.create()
+            if group:
+                group.user_set.add(user)
+            for event in events[:n_events]:
+                Hours.objects.create(event=event, user=user, hours=2)
+            for meeting in meetings[:n_meetings]:
+                meeting.attendance.add(user)
+            return user
+
+        idle, some = person(0, 0, self.active), person(2, 2, self.active)
+        person(4, 0, self.active), person(0, 4, self.active)
+        worked, came = person(1, 0), person(2, 2)
+        context = self.client.get(reverse("accounts:secretary_dashboard")).context
+        self.assertCountEqual(context['members_to_deactivate'], [idle, some])
+        self.assertCountEqual(context['members_to_associate'], [worked, came])
 
     def test_shame(self):
         self.setup()

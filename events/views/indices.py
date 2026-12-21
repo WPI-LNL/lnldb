@@ -5,7 +5,7 @@ Home is built from sections in ``events/home.py``; this view only sends a new me
 import datetime
 
 from django.contrib.auth.decorators import login_required, permission_required
-from django.db.models import Q
+from django.db.models import Q, prefetch_related_objects
 from django.http import HttpResponseRedirect
 from django.shortcuts import render, reverse
 from django.utils import timezone
@@ -26,6 +26,7 @@ def admin(request, msg=None):
     leads to the profile wizard (``accounts/onboarding.py``).
     """
     context = {'msg': msg}
+    prefetch_related_objects([request.user], 'groups')  # asked about below, and by the menus, again and again
 
     if not request.user.last_login:
         request.user.last_login = timezone.now()

@@ -7,8 +7,10 @@ register = template.Library()
 def getattribute(value, arg):
     """Gets an attribute of an object dynamically from a string name"""
 
-    assert hasattr(value, str(arg)), "Invalid %s in %s" % (arg, value)
-    return getattr(value, str(arg))
+    try:
+        return getattr(value, str(arg))
+    except AttributeError:
+        raise AssertionError("Invalid %s in %s" % (arg, value))
 
 
 register.filter('getattribute', getattribute)

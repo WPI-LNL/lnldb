@@ -4,6 +4,7 @@ for billing takes ``events.review_event``, as reviewing an event does."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -23,8 +24,9 @@ def program_list(request):
     """Every program, and the groups that stand alone."""
     programs = groups.own_or_visible(request.user, Program.objects.all())
     alone = groups.own_or_visible(request.user, EventGroup.objects.filter(program__isnull=True))
-    show = [(title, [(item, groups.visible_events_of(request.user, item)) for item in items])
-            for title, items in (('Programs', programs), ('Groups on their own', alone))]
+    events = groups.visible_of(request.user, BaseEvent.objects.filter(Q(program__in=programs) | Q(group__in=alone)))
+    show = [(title, [(item, [event for event in events if getattr(event, under) == item.pk]) for item in items])
+            for title, items, under in (('Programs', programs, 'program_id'), ('Groups on their own', alone, 'group_id'))]
     return render(request, 'event_programs.html', {'sections': show})
 
 
@@ -127,7 +129,7 @@ def add_to_group(request, id):
     """Put existing events in a group."""
     item = get_object_or_404(EventGroup, pk=id)
     soon = BaseEvent.objects.filter(NOT_OFF, group__isnull=True).exclude(state=State.CLOSED).exclude(
-        billings__isnull=False).exclude(multibillings__isnull=False).order_by('-datetime_start')
+        billings__isnull=False).exclude(multibillings__isnull=False).select_related('location').order_by('-datetime_start')
     asked = request.GET.get('q', '').strip()
     found = soon.filter(event_name__icontains=asked)[:30] if asked else soon[:30]
     if request.method == 'POST':

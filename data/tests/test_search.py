@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data import search as engine
-from events.models import Category, CCReport, EventGroup, EventKind, ServiceInstance
+from events.models import Category, CCReport, EventGroup, EventKind, Organization, ServiceInstance
 from events.tests.generators import (Event2019Factory, EventFactory, LeadFactory, LocationFactory, OrgFactory, ServiceFactory,
                                      UserFactory)
 from meetings.models import Meeting, MeetingType
@@ -302,6 +302,12 @@ class SearchPageTests(ViewTestCase):
         response = self.client.get(reverse('search'), {'q': 'fling'})
         self.assertContains(response, 'Fling Society')
         self.assertContains(response, 'lnl-row-projection', 1)
+
+    def test_more_clients_take_no_more_queries(self):
+        def clients(n):
+            for _ in range(n):
+                OrgFactory.create(name='Zebra Club %d' % Organization.objects.count()).events.add(self.event)
+        self.assertQueriesHold(reverse('search') + '?q=zebra', clients)
 
     def test_nothing_found(self):
         response = self.client.get(reverse('search'), {'q': 'qwzx'})

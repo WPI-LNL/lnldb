@@ -280,7 +280,7 @@
                     </div>
                     {# Copied for each new entry; it is outside the document, so nothing wires it up until then. #}
                     <template id="fin-split-empty">
-                        {% include 'finance/partials/_split_row.html' with form=formset.empty_form %}
+                        {% include 'finance/partials/_split_row.html' with form=blank_row %}
                     </template>
 
                     {% comment %}
@@ -337,5 +337,5 @@
 
 {% block finalsay %}
 {{ block.super }}
-<script src="{% asset 'js/split.js' %}"></script>
+<script defer src="{% asset 'js/split.js' %}"></script>
 {% endblock %}

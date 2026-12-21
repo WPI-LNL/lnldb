@@ -42,7 +42,7 @@
     with {{ block.super }}.
 {% endcomment %}
 {% block finalsay %}
-    <script src="{% asset 'js/routing.js' %}"></script>
+    <script defer src="{% asset 'js/routing.js' %}"></script>
 {% endblock %}
 
 {% block page_bar %}

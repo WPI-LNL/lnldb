@@ -1,6 +1,7 @@
 """Template tags that mark the rows of a list whose event has projection, with the site's purple bar.
 
-One query covers a whole list, so call ``projection_rows`` once, before the loop::
+One query covers a whole list, or none when its events came with their ``kind``, so call ``projection_rows`` once, before
+the loop::
 
     {% load projection_marks %}
     {% projection_rows events as films %}
@@ -41,10 +42,14 @@ def _event_ids(row):
 @register.simple_tag
 def projection_rows(rows):
     """The ids of the events with projection among these rows, for the two filters below."""
-    ids = set()
+    films, ids = set(), set()
     for row in rows or ():
-        ids |= _event_ids(row)
-    return events_with_projection(ids)
+        event = row.get('event') if isinstance(row, dict) else getattr(row, 'obj', row)
+        if isinstance(event, BaseEvent) and BaseEvent._meta.get_field('kind').is_cached(event):
+            films |= {event.pk} if event.is_film else set()
+        else:
+            ids |= _event_ids(row)
+    return films | events_with_projection(ids)
 
 
 @register.filter

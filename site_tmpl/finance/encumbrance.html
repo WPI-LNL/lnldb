@@ -61,7 +61,7 @@
                         </div>
                         {# Copied for each new line; it is outside the document, so nothing wires it up until then. #}
                         <template id="fin-encumbrance-empty">
-                            {% include 'finance/partials/_encumbrance_line.html' with line=formset.empty_form %}
+                            {% include 'finance/partials/_encumbrance_line.html' with line=blank_line %}
                         </template>
 
                         <div class="fin-form-row">
@@ -159,5 +159,5 @@
 
 {% block finalsay %}
 {{ block.super }}
-<script src="{% asset 'js/encumbrance.js' %}"></script>
+<script defer src="{% asset 'js/encumbrance.js' %}"></script>
 {% endblock %}

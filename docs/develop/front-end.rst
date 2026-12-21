@@ -15,7 +15,8 @@ All of them live in ``static/vendor/``, one folder per library with its version 
 Folder                         What it is for
 =============================  =====================================================================================
 ``bootstrap-5.3.9``            Layout, components and color modes. ``bootstrap.bundle.min.js`` includes Popper.
-``bootstrap-icons-1.13.2``     Every icon: ``<i class="bi bi-NAME" aria-hidden="true"></i>``.
+``bootstrap-icons-1.13.2``     Every icon: ``<i class="bi bi-NAME" aria-hidden="true"></i>``. Pages load it through
+                               ``css/icons.css`` (see "Light on slow wifi").
 ``jquery-3.8.0``               The app's own scripts and django-ajax-selects are written for jQuery.
 ``jquery-ui-1.14.2``           The autocomplete boxes of django-ajax-selects (adding crew, picking an organization).
 ``flatpickr-4.6.13``           The calendar and clock that open from every date and time box (``lnl.js``, "Dates and
@@ -50,7 +51,33 @@ loads only static files: ``bootstrap.min.css``, ``lnl-theme.css`` and ``centered
 classes (``lnl-centered-box``: LNL's mark, the message centered, the status under it), and stays light in dark mode
 because it runs no script.
 
-Chart.js 2.4 (``static/js/Chart.bundle.min.js``) is loaded by ``base.html`` for the finance dashboard.
+Chart.js 2.4 (``static/js/Chart.bundle.min.js``) is loaded only by the pages with charts: the finance dashboard and the
+survey dashboard.
+
+
+Light on slow wifi
+==================
+
+People open the LNLDB on a phone at a loading dock. What a page makes the browser fetch matters as much as what the
+server does:
+
+- **Scripts wait.** Every script tag has ``defer``, and a form's own scripts come from ``{{ form.media|deferred }}``
+  (``{% crispy form %}`` does the same, through our copies of two of its templates in ``site_tmpl/bootstrap5/``).
+  The page shows as soon as its styles are in, and the scripts run in the order they are named once it is read. The
+  tests fail on a script without it. jQuery is the one exception; ``partials/_vendor_assets.html`` says why.
+- **A page loads only what it uses.** A library one page needs (Chart.js, FullCalendar) goes in that page's ``extras``
+  block, never in ``base.html``.
+- **Icons are a small font.** ``tools/icon_font.py`` writes ``css/icons.css`` and ``fonts/icons.woff2`` with the icons
+  our code names, 13 KB in place of 130. Any other icon still shows, from the whole font, which only a page with such
+  an icon downloads. Run the script after using an icon for the first time; the tests say when.
+- **Files are kept.** ``collectstatic`` names each file after its contents (``data.storage.HashedStaticStorage``), so a
+  browser never has to ask again for one it has. Always name a file with ``{% static %}`` (or finance's
+  ``{% asset %}``), never by its address.
+- **Pages are compressed** (``data.middleware.CompressTextMiddleware``).
+- **A form is sent once.** After a press on Save, the same form ignores another for six seconds (``lnl.js``, "Sent
+  once"), because on slow wifi a second press is the natural thing to do.
+
+``docs/develop/deploy.rst``, "Compressing and keeping the styles and scripts", has the two settings Apache needs.
 
 
 Design rules
@@ -170,6 +197,12 @@ radio choice is picked, ``"<tick box name>"`` only while that box is ticked, and
 all of them hold (``"showing:client gets_rights"``). The server still has to ignore or refuse it for the other choices, as the
 bulk film form's name for its showings does.
 
+**Dropdowns** are Django's own select, drawn by ``site_tmpl/django/forms/widgets/select.html``: the same markup as
+Django's template, with each option written in it instead of in two more templates, so long dropdowns
+draw faster. ``data/tests/test_form_templates.py`` compares it with Django's, so an upgrade that changes a select
+says so. When a page repeats a form row by row, read each dropdown's choices once for the page:
+``formset_table`` does it itself, and ``finance.forms.rows_and_blank`` does it for finance's own tables.
+
 **Pickers** (django-ajax-selects' ``AutoCompleteSelectField`` and ``AutoCompleteSelectMultipleField``) look different
 for one value and for several, so a person can tell which a field takes. A one-value picker (Requester, Payer) shows
 the chosen name in the box, with an × to change it. A several-value picker (Clients) shows each name as a chip with its
@@ -282,7 +315,7 @@ something a class can say; the exceptions are a table column's width and what a 
   ``active is-projection``; the event list and the Calendar page include ``partials/_projection_filter.html``. A Projection
   row has the class ``lnl-row-projection``, on a ``tr``, an ``lnl-row`` or a block, which draws a thin purple bar at its
   left. A lone tag is ``lnl-tag lnl-tag-projection``. For a list of events, ``{% load projection_marks %}`` finds the
-  films, which are projection, in one query::
+  films, which are projection, in one query, or none if the events came with their ``kind``::
 
       {% projection_rows events as films %}
       {% for event in events %}

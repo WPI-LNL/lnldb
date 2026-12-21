@@ -1901,6 +1901,9 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
 .lnl-opening-ask[open] > summary { margin-bottom: .5rem; }
 .lnl-opening-ask .form-control { flex: 1 1 16rem; width: auto; }
 
+/* A form on its way (lnl.js, "Sent once"): its buttons have been pressed. */
+form[data-sent] [type="submit"] { opacity: .65; cursor: progress; }
+
 /* The one confirmation dialog (lnl.js, data-confirm): the question in the page's words, Cancel and the action. */
 .lnl-confirm-text { margin: 0; font-size: var(--lnl-fs-body); }
 

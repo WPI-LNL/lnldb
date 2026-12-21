@@ -9,9 +9,11 @@ The sums themselves are ``Event2019.cost_total`` and its parts, which read a fro
 the same sums out in bulk in ``finance/activity.py``, so a change to one is a change to both.
 """
 from django.db import transaction
+from django.db.models import Prefetch, prefetch_related_objects
 from django.utils import timezone
 
-from events.models import Discount, Event2019, EventDiscount, PullItem
+from events.models import (Discount, Event2019, EventDiscount, EventFee, ExtraInstance, PullItem, ServiceInstance,
+                           rows_of)
 
 
 def priced(event):
@@ -19,8 +21,27 @@ def priced(event):
     return isinstance(event, Event2019)
 
 
+def load(events):
+    """Load at once what these events' prices are worked out from, so ``cost_total``, its parts and each line's ``cost``
+    ask for nothing more. For a page that only shows them: what is loaded stays as it was, so nothing that then changes
+    an event's lines or price list may call it first."""
+    prefetch_related_objects(
+        [event for event in events if priced(event)],
+        'pricelist__serviceprice_set', 'pricelist__extraprice_set', 'pricelist__discountprice_set',
+        'pricelist__feeprice_set',
+        Prefetch('serviceinstance_set', ServiceInstance.objects.select_related('service__category')),
+        Prefetch('extrainstance_set', ExtraInstance.objects.select_related('extra__category')),
+        Prefetch('discount_rows', EventDiscount.objects.select_related('discount')), 'discount_rows__discount__categories',
+        Prefetch('fee_rows', EventFee.objects.select_related('fee')), 'fee_rows__fee__categories',
+        'rentals', 'arbitraryfees', 'pull_list')
+
+
 def _lines(event):
-    return [*event.serviceinstance_set.select_related('service'), *event.extrainstance_set.select_related('extra')]
+    return [*rows_of(event.serviceinstance_set, 'service'), *rows_of(event.extrainstance_set, 'extra')]
+
+
+def _percent_rows(event):
+    return [*rows_of(event.discount_rows, 'discount'), *rows_of(event.fee_rows, 'fee')]
 
 
 def freeze(event):
@@ -31,7 +52,7 @@ def freeze(event):
         for line in _lines(event):
             if line.frozen_unit_price is None:
                 type(line).objects.filter(pk=line.pk).update(frozen_unit_price=line.cost)
-        for row in [*event.discount_rows.select_related('discount'), *event.fee_rows.select_related('fee')]:
+        for row in _percent_rows(event):
             if row.frozen_percent is None and row.percent is not None:
                 type(row).objects.filter(pk=row.pk).update(frozen_percent=row.percent)
         # A gear line's typed price is already fixed; fix how many weeks or days too, so moving the dates later
@@ -71,7 +92,7 @@ def loose_lines(event):
         return []
     return [str(getattr(line, 'service', None) or line.extra) for line in _lines(event)
             if line.frozen_unit_price is None] \
-        + [str(row.item) for row in [*event.discount_rows.all(), *event.fee_rows.all()] if row.frozen_percent is None]
+        + [str(row.item) for row in _percent_rows(event) if row.frozen_percent is None]
 
 
 def problems(event):
@@ -83,7 +104,7 @@ def problems(event):
     if event.pricelist_id is None and (event.serviceinstance_set.exists() or event.extrainstance_set.exists()) \
             and event.prices_frozen_on is None:
         found.append('It has no price list, so its services are at their old base prices.')
-    for row in [*event.discount_rows.select_related('discount'), *event.fee_rows.select_related('fee')]:
+    for row in _percent_rows(event):
         if row.percent is None:
             found.append('The price list %s has no percentage for "%s", so it counts for nothing.' % (
                 event.pricelist or '(none)', row.item))

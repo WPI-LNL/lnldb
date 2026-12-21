@@ -37,8 +37,8 @@ $(document).ready(function () {
     });
 });
 </script>
-{{ form.media }}
-{{ formset.media }}
+{{ form.media|deferred }}
+{{ formset.media|deferred }}
 
 
 {% endblock %}

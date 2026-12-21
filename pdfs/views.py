@@ -13,6 +13,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.staticfiles import finders
 from django.core.exceptions import PermissionDenied, SuspiciousFileOperation
+from django.db.models import prefetch_related_objects
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
@@ -27,8 +28,8 @@ except ModuleNotFoundError:
     from weasyprint.fonts import FontConfiguration
 from pypdf import PdfWriter
 
-from events import crew
-from events.models import Category, BaseEvent, Event2019, ExtraInstance, Quote
+from events import crew, pricing
+from events.models import Category, BaseEvent, Event2019, Quote, rows_of, with_2012
 from events.visibility import can_view
 from projection.models import PITLevel, Projectionist
 
@@ -87,6 +88,16 @@ def generate_pdf(context, template, request):
     return HttpResponse(pdf_file.getvalue(), content_type='application/pdf')
 
 
+def workorders_data(events):
+    """``get_category_data`` for several events, with everything their workorders draw loaded at once."""
+    events = with_2012(events)
+    prefetch_related_objects(
+        events, 'location__building', 'contact', 'org__user_in_charge', 'attachments__for_service', 'pull_list__source',
+        'occurrences__location', 'positions__person', 'positions__areas__category', 'extrainstance_set__extra__category',
+        'serviceinstance_set__service__category', 'serviceinstance_set__answers__prompt')
+    return [get_category_data(event) for event in events]
+
+
 def get_category_data(event):
     """What an event's PDF draws: its services grouped by category, and whether it has a crew sheet and pull list."""
     is_event2019 = isinstance(event, Event2019)
@@ -97,16 +108,11 @@ def get_category_data(event):
         'pull_places': crew.pull_list_by_place(event),
     }
     if is_event2019:
-        categories_data = []
-        for category in Category.objects.filter(service__serviceinstance__event=event).distinct():
-            o = {'category': category, 'serviceinstances_data': []}
-            for serviceinstance in event.serviceinstance_set.filter(service__category=category):
-                o['serviceinstances_data'].append({
-                    'serviceinstance': serviceinstance,
-                    'attachment': event.attachments.filter(for_service=serviceinstance.service).exists()
-                })
-            categories_data.append(o)
-        event_data['categories_data'] = categories_data
+        attached = {service.pk for attachment in event.attachments.all() for service in attachment.for_service.all()}
+        event_data['categories_data'] = [{'category': category, 'serviceinstances_data': [
+            {'serviceinstance': line, 'attachment': line.service_id in attached}
+            for line in event.serviceinstance_set.all() if line.service.category_id == category.pk]}
+            for category in crew.booked(event)]
     return event_data
 
 
@@ -114,6 +120,12 @@ def get_quote_data(event, document=None):
     """What a quote or bill template needs: the event, and its services, extras, discounts and fees by category
     (new discount system) or its extras by category (old). A quote is good for 7 days."""
     is_event2019 = isinstance(event, Event2019)
+    pricing.load([event])  # drawing it only reads the prices
+    services, extras = {}, {}
+    for line in rows_of(event.serviceinstance_set, 'service__category'):
+        services.setdefault(line.service.category_id, []).append(line)
+    for line in rows_of(event.extrainstance_set, 'extra__category'):
+        extras.setdefault(line.extra.category_id, []).append(line)
     event_data = {
         'event': event,
         'extras': {},
@@ -124,8 +136,7 @@ def get_quote_data(event, document=None):
     }
     if is_event2019 and event.uses_new_discounts:
         for category in Category.objects.all():
-            service_instances = event.serviceinstance_set.filter(service__category=category)
-            extra_instances = event.extrainstance_set.filter(extra__category=category)
+            service_instances, extra_instances = services.get(category.pk, []), extras.get(category.pk, [])
             if service_instances or extra_instances:
                 event_data['categories'].append({
                     'category': category,
@@ -136,10 +147,7 @@ def get_quote_data(event, document=None):
                     'total': event.category_subtotal(category)
                 })
     else:
-        for cat in Category.objects.all():
-            e_for_cat = ExtraInstance.objects.filter(event=event).filter(extra__category=cat)
-            if len(e_for_cat) > 0:
-                event_data['extras'][cat] = e_for_cat
+        event_data['extras'] = {cat: extras[cat.pk] for cat in Category.objects.all() if cat.pk in extras}
     return event_data
 
 
@@ -201,9 +209,7 @@ def generate_event_pdf(request, id):
     one with the schedule, who does what and the pull list, if it has any."""
     event = get_object_or_404(BaseEvent, pk=id)
     check_can_view_workorder(request.user, event)
-    data = {}
-    event_data = get_category_data(event)
-    data['events_data'] = [event_data]
+    data = {'events_data': workorders_data([event])}
 
     resp = generate_pdf(data, 'pdf_templates/events.html', request)
     resp['Content-Disposition'] = 'inline; filename="%s.pdf"' % slugify(event.event_name)
@@ -249,6 +255,7 @@ def draw_document(about, kind, preview=False):
     if isinstance(about, BaseEvent):
         return _event_pdf(about, word).getvalue()
     events = events_of(about)
+    pricing.load(events)
     html = render_to_string('pdf_templates/group-document.html', {
         'group': about, 'document': word, 'events': events, 'total': total_of(about),
         'has_sga_funded': any(event.is_sga_funded for event in events)})
@@ -348,12 +355,7 @@ def generate_pdfs_standalone(ids=None):
         ids = []
     timezone.activate(timezone.get_current_timezone())
 
-    data = {}
-    events = BaseEvent.objects.filter(pk__in=ids)
-    data['events_data'] = []
-    for event in events:
-        event_data = get_category_data(event)
-        data['events_data'].append(event_data)
+    data = {'events_data': workorders_data(BaseEvent.objects.filter(pk__in=ids))}
 
     html = render_to_string('pdf_templates/events.html', context=data)
 
@@ -378,10 +380,7 @@ def generate_event_pdf_multi(request, ids=None):
     for event in events:
         check_can_view_workorder(request.user, event)
 
-    data = {'events_data': []}
-    for event in events:
-        event_data = get_category_data(event)
-        data['events_data'].append(event_data)
+    data = {'events_data': workorders_data(events)}
 
     resp = generate_pdf(data, 'pdf_templates/events.html', request)
     resp['Content-Disposition'] = 'inline; filename="events.pdf"'

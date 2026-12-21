@@ -10,6 +10,7 @@ import datetime
 import decimal
 import re
 import uuid
+from operator import attrgetter
 
 from ajax_select import make_ajax_field
 from ajax_select.fields import (AutoCompleteSelectField,
@@ -21,7 +22,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import transaction
-from django.db.models import Model, Q
+from django.db.models import Model, Q, prefetch_related_objects
 from django.forms import ModelChoiceField, ModelMultipleChoiceField, TextInput
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
@@ -34,7 +35,7 @@ from events.models import (BaseEvent, CalendarNote, Category, CCReport, CrewNote
                            EventSubtype, Extra, ExtraInstance, Fee, Hours, Location, LocationRole, OfficeHour,
                            Organization, OrganizationTransfer, OrgBillingVerificationEvent, Position, Pricelist,
                            Program, PullItem, Rental, Service, ServiceAnswer, ServiceInstance, StatusChange,
-                           SurveyAnswer, SurveyResponse, Term)
+                           SurveyAnswer, SurveyResponse, Term, rows_of)
 from events.states import State
 from events.visibility import Visibility
 from helpers.form_text import markdown_at_msgs
@@ -1388,6 +1389,10 @@ class EditHoursForm(forms.ModelForm):
         fields = ('hours',)
 
 
+#: One function for every row, so the table reads the parts once (``lnldb_tags.share_choices``).
+_part_name = attrgetter('name')
+
+
 class PositionForm(forms.ModelForm):
     """One person in one department of the crew of an event, or of a group: crew chief or assigned crew, their job as free
     text, whether they lead the department, and when they are called. Leave the person empty while somebody is still
@@ -1407,44 +1412,40 @@ class PositionForm(forms.ModelForm):
         fields = ('tier', 'person', 'department', 'role', 'lead', 'call_time', 'occurrences')
         widgets = {'occurrences': forms.CheckboxSelectMultiple}
 
-    def __init__(self, parent, *args, **kwargs):
+    def __init__(self, parent, departments, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance.pk:
-            area = self.instance.areas.select_related('category').first()
+            area = next(iter(rows_of(self.instance.areas, 'category')), None)
             if area is not None:
                 self.initial['department'] = area.category
                 self.initial['lead'] = area.is_lead
         else:
             self.initial.setdefault('tier', Position.CHIEF)  # most rows added are crew chiefs
-        self._booked_first(parent)
-        parts = EventOccurrence.objects.filter(event=parent.pk) if isinstance(parent, BaseEvent) \
-            else EventOccurrence.objects.none()
+        field = self.fields['department']
+        field.choices = [('', field.empty_label), *departments]
         if isinstance(parent, EventGroup):
             # A group's events each have their own times and parts.
             del self.fields['call_time'], self.fields['occurrences']
-        elif parts.exists():
-            self.fields['occurrences'].queryset = parts
-            self.fields['occurrences'].label_from_instance = lambda part: part.name
+        elif parent.occurrences.all():
+            self.fields['occurrences'].queryset = parent.occurrences.all()
+            self.fields['occurrences'].label_from_instance = _part_name
             # Folded on Edit crew to one line (lnldb_tags.line_cell); none ticked means all of it.
             self.fields['occurrences'].none_text = self.fields['occurrences'].all_text = 'All occurrences'
         else:
             del self.fields['occurrences']
 
-    def _booked_first(self, parent):
-        """Offer the departments the event books first, and every other one under them, since crew are often picked
-        before the services are settled, and a stage manager may have nothing to book. A group, or an event that books
-        nothing, gets one plain list."""
+    @staticmethod
+    def departments_for(parent):
+        """The departments every row offers: those the event books first, and every other one under them, since crew are
+        often picked before the services are settled, and a stage manager may have nothing to book. A group, or an event
+        that books nothing, gets one plain list."""
         from events.crew import booked
-        if not isinstance(parent, BaseEvent):
-            return
         everything = list(Category.objects.all())
-        theirs = set(booked(parent).values_list('pk', flat=True))
+        theirs = {category.pk for category in booked(parent)} if isinstance(parent, BaseEvent) else None
         if not theirs:
-            return
-        field = self.fields['department']
-        field.choices = [('', field.empty_label),
-                         ("Booked on this event", [(c.pk, c.name) for c in everything if c.pk in theirs]),
-                         ("Other departments", [(c.pk, c.name) for c in everything if c.pk not in theirs])]
+            return [(c.pk, c.name) for c in everything]
+        return [("Booked on this event", [(c.pk, c.name) for c in everything if c.pk in theirs]),
+                ("Other departments", [(c.pk, c.name) for c in everything if c.pk not in theirs])]
 
     def has_changed(self):
         """A new row left alone isn't a row, even though it starts as a crew chief."""
@@ -1596,7 +1597,6 @@ class ServicesForm(forms.Form):
 
     def __init__(self, *args, event, charges, text, **kwargs):
         super().__init__(*args, **kwargs)
-        from events.models import ExtraPrice
         self.event, self.charges, self.text = event, charges, text
         self.lines = list(event.serviceinstance_set.select_related('service__category').prefetch_related(
             'answers', 'service__prompts'))
@@ -1609,14 +1609,25 @@ class ServicesForm(forms.Form):
         offered = (pricelist.extras.all() if pricelist else Extra.objects.all()).filter(disappear=False)
         self.extras = list(Extra.objects.filter(Q(pk__in=offered) | Q(pk__in=booked_extras))
                            .select_related('category').order_by('category__order', 'category__name', 'name'))
-        prices = dict(ExtraPrice.objects.filter(pricelist=pricelist).values_list('extra', 'cost')) if pricelist else {}
+        prices = {}
+        if pricelist:
+            prefetch_related_objects([pricelist], 'extraprice_set')  # each booked extra's price reads it too
+            prices = {row.extra_id: row.cost for row in pricelist.extraprice_set.all()}
 
         lines_in, extras_in = {}, {}
+        listed = {service.pk: service for service in services}
+        every = sorted({**listed, **{line.service_id: line.service for line in self.lines}}.items())
         for line in self.lines:
-            lines_in.setdefault(line.service.category_id, []).append(self._line(line, services))
+            row = self._line(line, services)
+            if row['service']:
+                # What the field's queryset holds, without asking for it again on each line
+                self.fields[row['service']].choices = [
+                    (pk, str(service)) for pk, service in every
+                    if pk == line.service_id or pk in listed and service.category_id == line.service.category_id]
+            lines_in.setdefault(line.service.category_id, []).append(row)
         for extra in self.extras:
             extras_in.setdefault(extra.category_id, []).append(self._extra(extra, prices))
-        offered_in = set(services.values_list('category', flat=True))
+        offered_in = {service.category_id for service in listed.values()}
         from helpers.util import curry_class
         self.groups, self.new_services = [], []
         for category in Category.objects.filter(pk__in=offered_in | set(lines_in) | set(extras_in)):

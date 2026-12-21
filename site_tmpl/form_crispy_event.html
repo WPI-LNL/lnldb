@@ -16,8 +16,8 @@
         });
     </script>
     {{ kinds|json_script:"event-kinds" }}
-    <script src="{% static 'js/event-kind.js' %}"></script>
+    <script defer src="{% static 'js/event-kind.js' %}"></script>
     {% if is_event2019 %}
-    <script src="{% static 'js/refresh-event-pricelist.js' %}"></script>
+    <script defer src="{% static 'js/refresh-event-pricelist.js' %}"></script>
     {% endif %}
 {% endblock %}

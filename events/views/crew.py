@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db.models import prefetch_related_objects
 from django.forms.models import inlineformset_factory
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -46,6 +47,11 @@ def _step(request, form, title, back_url=None, back_label='Check in or out', sub
 
 # --- The crew -------------------------------------------------------------------------------------------------------
 
+def _rows(request):
+    """The crew rows a formset draws, with what each one shows. When saving, they are read as they are."""
+    return None if request.method == 'POST' else Position.objects.prefetch_related('areas__category', 'occurrences')
+
+
 @login_required
 def positions(request, id):
     """Who is on an event's crew. Officers and any of the event's crew chiefs change all of it."""
@@ -56,8 +62,9 @@ def positions(request, id):
         messages.error(request, 'Event is closed.')
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
     mk = inlineformset_factory(BaseEvent, Position, form=PositionForm, formset=CrewFormSet, fk_name='event')
-    mk.form = curry_class(PositionForm, parent=event)
-    formset = mk(request.POST or None, instance=event)
+    mk.form = curry_class(PositionForm, parent=event, departments=PositionForm.departments_for(event))
+    prefetch_related_objects([event], 'occurrences')  # every row offers them
+    formset = mk(request.POST or None, instance=event, queryset=_rows(request))
     if request.method == 'POST' and formset.is_valid():
         set_revision_comment('Edited the crew', None)
         formset.save()
@@ -76,8 +83,8 @@ def group_positions(request, id):
     if not request.user.has_perm('events.assign_positions'):
         raise PermissionDenied
     mk = inlineformset_factory(EventGroup, Position, form=PositionForm, formset=CrewFormSet, fk_name='group')
-    mk.form = curry_class(PositionForm, parent=group)
-    formset = mk(request.POST or None, instance=group)
+    mk.form = curry_class(PositionForm, parent=group, departments=PositionForm.departments_for(group))
+    formset = mk(request.POST or None, instance=group, queryset=_rows(request))
     if request.method == 'POST' and formset.is_valid():
         before = {position.pk: position.person for position in group.positions.select_related('person')}
         saved = []

@@ -12,7 +12,6 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import prefetch_related_objects
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
@@ -24,8 +23,8 @@ import reversion
 from emails.generators import generate_transfer_email
 from events import clients
 from events.forms import (ExternalOrgUpdateForm, IOrgForm, IOrgVerificationForm, OrgXFerForm)
-from events.models import (BaseEvent, ClientCategory, Event2019, Organization, OrganizationTransfer,
-                           OrgBillingVerificationEvent, with_bills)
+from events.models import (BaseEvent, ClientCategory, Organization, OrganizationTransfer, OrgBillingVerificationEvent,
+                           with_2012, with_bills)
 from events.visibility import visible_to
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.revision import set_revision_comment
@@ -136,18 +135,17 @@ def orgdetail(request, org_id):
             request.user.has_perms(perms, org)):
         raise PermissionDenied
     context['org'] = org
-    context['history'] = Version.objects.get_for_object(org)
+    context['history'] = Version.objects.get_for_object(org).select_related('revision__user').defer('serialized_data')
     if request.user.has_perm('events.show_org_billing', org):
         context['fund_mismatch'] = clients.fund_mismatch(org)
     events = BaseEvent.objects.filter(org=org)
     if org.user_in_charge_id != request.user.pk and not org.associated_users.filter(pk=request.user.pk).exists():
         events = visible_to(request.user, events)  # the client's own people see all of theirs
-    events = with_bills(events).prefetch_related('hours__user', 'positions__areas__category', 'positions__person',
-                                                 'location', 'org')
+    events = with_bills(events).select_related('location').prefetch_related(
+        'serviceinstance_set__service__category', 'hours__user', 'positions__areas__category', 'positions__person',
+        'org__associated_users')
     page = Paginator(events.order_by('-datetime_start', '-pk'), 50).get_page(request.GET.get('page'))
-    # What the Services column reads, which a 2012 event doesn't have
-    prefetch_related_objects([event for event in page if isinstance(event, Event2019)],
-                             'serviceinstance_set__service__category')
+    page.object_list = with_2012(page.object_list)
     context['events'] = page
     return render(request, 'org_detail.html', context)
 

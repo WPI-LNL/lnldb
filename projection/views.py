@@ -45,7 +45,8 @@ def films(request):
         events = events.filter(datetime_end__lt=now).order_by('-datetime_start')
     else:
         events = events.filter(datetime_end__gte=now).order_by('datetime_start')
-    events = events.distinct().select_related('location__building').prefetch_related('positions__areas__category', 'positions__person')
+    events = events.select_related('kind', 'location__building') \
+        .prefetch_related('positions__areas__category', 'positions__person')
 
     return render(request, 'projection_films.html', {
         'h2': "Past films" if past else "Upcoming films",
@@ -59,7 +60,8 @@ def films(request):
 def plist(request):
     """ List all projectionists """
     context = {}
-    users = Projectionist.objects.select_related('user').prefetch_related('user__groups').order_by('user__last_name')
+    users = Projectionist.objects.select_related('user').prefetch_related(
+        'user__groups', 'pitinstances__pit_level').order_by('user__last_name')
 
     context['users'] = users
     context['h2'] = "Projectionists"
@@ -82,7 +84,8 @@ def plist_detail(request):
     alumni = Q(user__groups__name="Alumni")
     valid_pits = Q(pitinstances__valid=True)
 
-    context['current_users'] = users.exclude(alumni).filter(valid_pits).distinct()
+    context['current_users'] = users.exclude(alumni).filter(valid_pits).distinct() \
+        .prefetch_related('pitinstances__pit_level')
     context['licensed_users'] = users.filter(licensed).exclude(alumni)
     context['alumni_users'] = users.filter(licensed).filter(alumni)
     context['levels'] = levels
@@ -313,8 +316,9 @@ def pit_schedule(request):
     """ List all PIT requests """
     context = {}
 
-    approved = PitRequest.objects.filter(approved=True)
-    pending = PitRequest.objects.filter(approved=False)
+    requests = PitRequest.objects.select_related('projectionist__user', 'level')
+    approved = requests.filter(approved=True)
+    pending = requests.filter(approved=False)
 
     context['approved'] = approved
     context['pending'] = pending

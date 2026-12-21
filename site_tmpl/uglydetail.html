@@ -65,7 +65,7 @@
     </div>
 {% endblock %}
 
-{% block extras %}{{ block.super }}{% if schedule_grid %}<script src="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %}"></script><script src="{% static 'js/lnl-calendar.js' %}"></script><script src="{% static 'js/event-schedule.js' %}"></script>{% endif %}{% if on_crew or pull_places %}<script src="{% static 'js/pull-list.js' %}"></script>{% endif %}{% endblock %}
+{% block extras %}{{ block.super }}{% if schedule_grid %}<script defer src="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %}"></script><script defer src="{% static 'js/lnl-calendar.js' %}"></script><script defer src="{% static 'js/event-schedule.js' %}"></script>{% endif %}{% if on_crew or pull_places %}<script defer src="{% static 'js/pull-list.js' %}"></script>{% endif %}{% endblock %}
 
 {% block page %}
     {% comment %}
@@ -417,7 +417,7 @@
                         <h3 class="lnl-subsection-title">Projection: {{ event.projection }}</h3>
                         {% include 'partials/_event_service_2012.html' with reqs=event.proj_reqs extras=event.extras_projection only %}
                     {% endif %}
-                    {% if event.otherservices.exists %}
+                    {% if event.otherservices.all %}
                         <h3 class="lnl-subsection-title">Other services: {{ event.otherservices.all|join:", " }}</h3>
                         {% include 'partials/_event_service_2012.html' with reqs=event.otherservice_reqs only %}
                     {% endif %}
@@ -458,7 +458,7 @@
                                 </tbody>
                             </table>
                         </div>
-                    {% elif not event.lighting and not event.sound and not event.projection and not event.otherservices.exists %}
+                    {% elif not event.lighting and not event.sound and not event.projection and not event.otherservices.all %}
                         <p class="lnl-empty">No services yet.</p>
                     {% endif %}
                 </div>

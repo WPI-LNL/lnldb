@@ -9,14 +9,16 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import prefetch_related_objects
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
 
-from events import clients, workflow
+from events import clients, pricing, workflow
 from events.forms import CancelForm, EventApprovalForm, EventDenialForm, EventReviewForm, ReopenForm, StepForm
 from events.models import BaseEvent, Event2019, StatusChange
+from events.reports import WHO_OWES
 from events.states import NOT_OFF, SETTLED, UNDECIDED, State
 from events.visibility import is_hidden
 from helpers.revision import set_revision_comment
@@ -214,6 +216,9 @@ def review(request, id):
     if event.state == State.CLOSED:
         return HttpResponseRedirect(reverse('events:reopen', args=[event.pk]))
     cancelled = event.state == State.CANCELLED
+    if request.method != 'POST':
+        prefetch_related_objects([event], *WHO_OWES)
+        pricing.load([event])
     cautions = workflow.warnings_for(event, State.REVIEWED)
     form = EventReviewForm(request.POST or None, instance=event, event=event, cautions=cautions)
     free = event.kind.billable and event.cost_total == 0

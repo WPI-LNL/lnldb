@@ -46,14 +46,15 @@ class Refused(Exception):
 
 def status_before(event):
     """The status an event had before the one it has now, from the log. What Reopen and Unreview go back to."""
-    entries = event.status_changes.filter(to_state=event.state).exclude(from_state=event.state)
+    skip = [event.state]
     if event.state == State.REVIEWED:
         # Reopening a closed event isn't a review; look for the review itself.
-        entries = entries.exclude(from_state__in=('', State.CLOSED))
+        skip += ['', State.CLOSED]
     elif event.state in OFF:
         # Nor is undoing the review of a canceled event's costs calling it off.
-        entries = entries.exclude(from_state=State.REVIEWED)
-    entry = entries.first()
+        skip.append(State.REVIEWED)
+    entry = next((change for change in event.status_changes.all()
+                  if change.to_state == event.state and change.from_state not in skip), None)
     if entry is not None and entry.from_state:
         return State(entry.from_state)
     if event.state == State.REVIEWED:

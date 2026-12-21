@@ -191,10 +191,7 @@ class BaseFeed(ICalFeed):
         return item.cal_name()
 
     def item_description(self, item):
-        if item.cal_desc():
-            return item.cal_desc()
-        else:
-            return ""
+        return item.cal_desc() or ""
 
     def item_location(self, item):
         return item.cal_location()

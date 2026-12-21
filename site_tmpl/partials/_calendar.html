@@ -9,7 +9,7 @@
     #calInfoModal dialog in the modals block if it has a Subscribe button (only the Calendar page does).
     docs/develop/front-end.rst, "Calendars", has the whole recipe.
 {% endcomment %}
-<script src="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %}"></script>
-<script src="{% static 'js/lnl-calendar.js' %}"></script>
+<script defer src="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %}"></script>
+<script defer src="{% static 'js/lnl-calendar.js' %}"></script>
 <div class="lnl-calendar" data-lnl-calendar="{{ feed }}"{% if list %} data-lnl-calendar-list="{{ list }}"{% endif %}></div>
 {% if calendar_key %}{% include 'partials/_calendar_key.html' %}{% endif %}

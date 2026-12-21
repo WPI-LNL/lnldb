@@ -33,10 +33,9 @@ from finance.filters import filter_context
 from finance.checks import (TICKED_RULES, OverrideForm, acknowledge, note_override,
                             overrides_for, record_overrides, take_checks, take_formset_checks,
                             unique_checks)
-from finance.forms import AllocationForm, SplitFormSet
+from finance.forms import AllocationForm, SplitFormSet, rows_and_blank
 from finance.models import (ZERO, Encumbrance, MultiBilling, ParsedTransaction, TransactionStatus,
                             WorkdayTransaction, dollars, money, own_fund_for_account)
-from finance.suggestions import suggest_all
 from finance.purchase_orders import give_back_to_encumbrance, take_back_from_encumbrance
 from finance.views.ingest import _guarding_match, _name_a_few, _put_back_on_encumbrance
 
@@ -143,8 +142,11 @@ def transaction_detail(request, pk):
     Page 4: immutable Workday data locked on the left, editable subledger
     metadata and the split interface on the right.
     """
-    txn = get_object_or_404(
-        WorkdayTransaction.objects.prefetch_related('slices__project_tag'), pk=pk)
+    lines = WorkdayTransaction.objects.prefetch_related('slices__project_tag')
+    if request.method != 'POST':
+        # What the page says several times is added up once. A save adds it up again as it goes.
+        lines = lines.with_allocation()
+    txn = get_object_or_404(lines, pk=pk)
     can_edit = request.user.has_perm('finance.edit_subledger')
     bill_offer = None
     override, fixes_needed = OverrideForm(prefix='override'), False
@@ -298,7 +300,8 @@ def transaction_detail(request, pk):
             bill_offer = _split_bill_offer(request, txn, multibill)
 
     slices = list(txn.slices.select_related(
-        'project_tag', 'fr_line_target__funding_request', 'linked_event',
+        'project_tag', 'lnl_spend_category', 'fund_source', 'non_event_revenue_type',
+        'fr_line_target__funding_request', 'linked_event',
         'linked_multibill__org', 'funding_request').prefetch_related('linked_multibill__events'))
 
     context = {
@@ -309,7 +312,8 @@ def transaction_detail(request, pk):
         # deleting them, and the page says so before it is clicked.
         'from_encumbrance': any(entry.encumbrance_id for entry in slices),
         'formset': formset,
-        'suggestions': suggest_all(txn),
+        'blank_row': rows_and_blank(formset) if can_edit else None,
+        'suggestions': formset.suggestions,
         'unallocated': txn.unallocated_amount,
         'is_balanced': txn.is_fully_allocated,
         'can_edit': can_edit,

@@ -117,7 +117,7 @@
 
                         {% elif field.name == 'crew_chief' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-cc">
-                                {% if event.crew_chief.exists %}
+                                {% if event.crew_chief.all %}
                                 {% for cc in event.crew_chief.all %}
                                     {% permission request.user has 'accounts.view_member' %}
                                         <a href="{% url 'accounts:detail' cc.id %}">
@@ -157,7 +157,7 @@
                                 {% if event.approved %}
                                     <span class="crewtask"><a href="{% url "events:add-crew" event.id %}">Crew</a></span>
                                 {% endif %}
-                                {% if event.approved and not event.reviewed and event.crew_needing_reports.exists %}
+                                {% if event.approved and not event.reviewed and event.crew_needing_reports %}
                                     {% permission request.user has 'events.review_event' of event %}
                                         <form class="lnl-form-inline" action="{% url 'events:remindall' event.id %}?next={{ request.get_full_path|urlencode }}" method="post">
                                             {% csrf_token %}

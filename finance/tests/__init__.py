@@ -148,6 +148,10 @@ what they cover rather than alphabetically.
 
 **Everything else**
 
+``test_page_speed``
+    That the pages ask the database as many questions with five of everything
+    as with two, and that the totals worked out without loading every event
+    are the ones the slower code gives.
 ``test_rollups``
     The batch figures behind the listing pages (that each equals the
     per-row property it stands in for, and that its query count stays flat as

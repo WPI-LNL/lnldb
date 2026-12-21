@@ -147,7 +147,8 @@ out* lists the rentals of LNL's gear with a line ticked Out and not Back.
 ``BaseEvent.status`` is the word pages and calendars show: the status, and once the event is reviewed, where its bill is
 (To Be Billed, Awaiting Payment, Paid, No Bill Needed). It reads the event's bills, multi-bills and *No bill needed*
 record, so a list that shows it fetches them with the events through ``events.models.with_bills``, or each reviewed
-event costs up to five queries. *Paid* means any bill is paid, where finance's pages go by the latest bill.
+event costs up to five queries. A list that shows services or crew chiefs passes its page of events through
+``events.models.with_2012`` too, because a 2012 event keeps those on itself. *Paid* means any bill is paid, where finance's pages go by the latest bill.
 ``events.progress.next_step`` says what happens next as a sentence for the top of the
 event page. ``events.progress.tab_flags`` puts the same thing on the tab it concerns: crew chiefs still needed on Crew
 before the event, reports still due on Reports after it.
@@ -372,6 +373,10 @@ A 2019 event's price comes from, in order:
 ``Event2019.is_sga_funded`` charges the client only for rentals (without the fee) and one-offs: LNL's own services and
 its gear rented out come to $0. ``cost_total`` is the figure billed. Finance reads it and its parts, and works the same sums out in bulk in
 ``finance/activity.py``, so a change to any of these properties changes bills and has to be made in both.
+
+Each of those figures reads the event's lines and its price list. A page that shows prices calls ``pricing.load(events)``
+first, which loads all of it once, however many events, lines and figures there are. It is only for showing: what it
+loaded isn't read again, so nothing that goes on to change an event's lines may call it.
 
 **The services page** (``views/lines.services``, ``forms.ServicesForm``, ``docs/plans/services-editor.md``) edits an event's
 services, the answers to each one's questions (``ServicePrompt``, ``ServiceAnswer``) and its extras in one place, a card

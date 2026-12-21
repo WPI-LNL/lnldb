@@ -14,11 +14,12 @@ How a request finds its place:
   belongs to the area but to no list).
 * Within the tab, the **view** is the one whose URL name is the current view.
 
-Nothing here touches the database: permissions come from ``user.has_perm``,
-which the auth backends cache on the user for the rest of the request.
+Permissions come from ``user.has_perm``, which the auth backends cache on the
+user for the rest of the request, and the user's groups are loaded once.
 """
 from fnmatch import fnmatchcase
 
+from django.db.models import prefetch_related_objects
 from django.urls import NoReverseMatch, reverse
 from django.utils.http import urlencode
 from django.utils.functional import SimpleLazyObject
@@ -148,6 +149,12 @@ def _asks_temp_ids(user):
 
 def _is_officer(user):
     return getattr(user, 'exec_position', None) is not None
+
+
+def _load_groups(user):
+    """ Load the person's groups once: several links ask which they are in (``helpers.challenges.in_group``). """
+    if user.is_authenticated:
+        prefetch_related_objects([user], 'groups')
 
 
 # -- The map ------------------------------------------------------------------
@@ -430,6 +437,7 @@ def _views_row(request, tab, view_name):
 def build_shell(request):
     """ Everything the shell draws for this request, already filtered by permission. """
     user = request.user
+    _load_groups(user)
     path = request.path
     view_name = _view_name(request)
     area = find_area(path, view_name)
@@ -524,6 +532,7 @@ def destinations(user):
     never offers a page that then refuses.
     """
     out, seen = [], set()
+    _load_groups(user)
 
     def add(label, url, area, where, icon=None):
         if url and url not in seen:

@@ -9,11 +9,10 @@ from dataclasses import dataclass
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import F
 from django.urls import reverse
 from django.utils import timezone
 
-from events.models import BaseEvent, CCReport, CrewAttendanceRecord, EventGroup, Position
+from events.models import BaseEvent, CCReport, CrewAttendanceRecord, EventGroup, Position, rows_of
 from events.states import OFF, OVER
 
 #: The shortest report that can be handed in.
@@ -71,11 +70,6 @@ def duties(over=True, **which):
         if key not in found:
             found[key] = Duty(position.person, event if key[0] == 'event' else None, None, event.datetime_end)
         found[key].ended = max(found[key].ended, event.datetime_end)
-    # The whole event, not the half of it that came with the position
-    whole = BaseEvent.objects.in_bulk([key[1] for key in found if key[0] == 'event'])
-    for key, duty in found.items():
-        if key[0] == 'event':
-            duty.event = whole[key[1]]
     if groups:
         groups = {group.pk: group for group in EventGroup.objects.filter(pk__in=groups)}
         ahead = set(BaseEvent.objects.filter(group__in=groups, kind__needs_cc_report=True).exclude(
@@ -94,21 +88,28 @@ def duties(over=True, **which):
 
 
 def missing(over=True, **which):
-    """The reports still to come."""
-    return [duty for duty in duties(over, **which) if not duty.written]
+    """The reports still to come, each with its whole event, not the half of it that came with the position."""
+    owed = [duty for duty in duties(over, **which) if not duty.written]
+    whole = BaseEvent.objects.in_bulk([duty.event.pk for duty in owed if duty.event])
+    for duty in owed:
+        if duty.event:
+            duty.event = whole[duty.event.pk]
+    return owed
+
+
+#: What ``missing_on`` reads.
+WHO_OWES = ('positions__person', 'positions__from_group', 'ccreport_set')
 
 
 def missing_on(event):
-    """The crew chiefs on one event who still owe it a report. Chiefs who write for the whole group are left
-    out: ``missing(event__group=...)`` has those."""
+    """The crew chiefs on one event who still owe it a report, as a list. Chiefs who write for the whole group are left
+    out: ``missing(event__group=...)`` has those. A list of events prefetches ``WHO_OWES`` to ask about all of them."""
     if not event.kind.needs_cc_report:
-        return event.positions.none()
-    chiefs = event.positions.filter(tier='chief', person__isnull=False).exclude(
-        person__in=event.ccreport_set.filter(draft=False).values('crew_chief')).select_related('person')
-    if event.group_id is None:
-        return chiefs
-    return chiefs.exclude(pk__in=event.positions.filter(from_group__group=event.group_id,
-                                                        from_group__person=F('person')).values('pk'))
+        return []
+    written = {report.crew_chief_id for report in event.ccreport_set.all() if not report.draft}
+    return [position for position in rows_of(event.positions, 'person', 'from_group')
+            if position.is_chief and position.person_id and position.person_id not in written
+            and not (event.group_id and writes_for_group(position))]
 
 
 def is_chief(user, about):

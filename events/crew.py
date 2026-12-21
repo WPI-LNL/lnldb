@@ -21,7 +21,7 @@ from django.utils import timezone
 
 from events import checkin
 from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, Event2019, Hours, Position,
-                           PositionArea, ServiceInstance)
+                           PositionArea, ServiceInstance, rows_of)
 from events.states import SETTLED, UNDECIDED, State
 from events.visibility import Visibility, can_view
 from events.workflow import Refused
@@ -198,18 +198,21 @@ def areas_of(user, event):
     return Category.objects.filter(crew_areas__position__event=event, crew_areas__position__person=user).distinct()
 
 
+#: What a list of events prefetches to ask ``chief_gaps`` or ``interest.missing_chiefs`` about each.
+CHIEFS_AND_SERVICES = ('positions__areas__category', 'serviceinstance_set__service__category')
+
+
 def booked(event):
-    """The departments an event books services in."""
+    """The departments an event books services in, in the categories' own order. None for a 2012 event."""
     if not isinstance(event, Event2019):
-        return Category.objects.none()
-    return Category.objects.filter(service__serviceinstance__event=event).distinct()
+        return []
+    return sorted(event.categories, key=lambda category: (category.order, category.name))
 
 
 def uncovered(event):
     """The departments an event books that no crew chief covers."""
-    covered = PositionArea.objects.filter(position__event=event, position__tier=Position.CHIEF,
-                                          position__person__isnull=False).values('category')
-    return booked(event).exclude(pk__in=covered)
+    covered = {area.category_id for chief in event.chiefs for area in chief.areas.all()}
+    return [category for category in booked(event) if category.pk not in covered]
 
 
 def chief_gaps(event):
@@ -217,13 +220,8 @@ def chief_gaps(event):
     books has none, or a chief is still wanted. A kind that needs no crew, such as a rental, never needs one."""
     if not event.kind.needs_crew:
         return []
-    chiefs = event.positions.filter(tier=Position.CHIEF)
-    found = []
-    if not chiefs.filter(person__isnull=False).exists():
-        found.append('no crew chief')
-    else:
-        found += ['no %s chief' % category for category in uncovered(event)]
-    wanted = chiefs.filter(person__isnull=True).count()
+    found = ['no %s chief' % category for category in uncovered(event)] if event.chiefs else ['no crew chief']
+    wanted = sum(1 for position in event.positions.all() if position.is_chief and not position.person_id)
     if wanted:
         found.append('%s still wanted' % ('a crew chief' if wanted == 1 else '%d crew chiefs' % wanted))
     return found
@@ -274,8 +272,8 @@ def turnout(event, now=None):
         return ('missed' if closed else 'waiting'), None
 
     found, seen = [], set()
-    rows = event.positions.filter(person__isnull=False).select_related('person')
-    signups = event.signups.select_related('person')
+    rows = [row for row in rows_of(event.positions, 'person') if row.person_id]
+    signups = rows_of(event.signups, 'person')
     for who, items in (('chief', [row for row in rows if row.is_chief]), ('assigned', [row for row in rows if not row.is_chief]),
                        ('stagehand', list(signups))):
         for item in items:
@@ -325,7 +323,7 @@ def pull_list_by_place(event):
     """An event's pull list split by where each line is pulled from, so whoever is at the shelf sees only theirs.
     Places in name order, the lines with no place last."""
     places = {}
-    for row in event.pull_list.select_related('source'):
+    for row in rows_of(event.pull_list, 'source'):
         places.setdefault(row.source, []).append(row)
     named = sorted((place for place in places if place is not None), key=lambda place: place.name.lower())
     return [PullPlace(place, places[place]) for place in [*named, *([None] if None in places else [])]]

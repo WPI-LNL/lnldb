@@ -19,7 +19,7 @@ import datetime
 import io
 from decimal import Decimal
 
-from django.template.loader import render_to_string
+from django.template import Context, Template
 from django.test import TestCase
 from django.urls import reverse
 
@@ -496,8 +496,8 @@ class ReportCellTests(TestCase):
     """ How one cell of a report is drawn: the rule every finance page follows. """
 
     def cell(self, value, kind=Column.MONEY, signed=False):
-        return render_to_string('finance/_report_cell.html', {
-            'column': Column('x', 'X', kind, signed=signed), 'value': value}).strip()
+        return Template('{% load finance_extras %}{% report_cell value column %}').render(Context({
+            'column': Column('x', 'X', kind, signed=signed), 'value': value}))
 
     def test_zero_is_zero_dollars(self):
         self.assertEqual(self.cell(Decimal('0.00')), '$0')
@@ -516,6 +516,16 @@ class ReportCellTests(TestCase):
             self.assertIn('lnl-na', self.cell(value))
             self.assertIn('>—</span>', self.cell(value))
         self.assertIn('lnl-na', self.cell(None, kind=Column.PERCENT))
+
+    def test_words_are_escaped(self):
+        self.assertEqual(self.cell('Lights & <b>sound</b>', kind=Column.TEXT),
+                         'Lights &amp; &lt;b&gt;sound&lt;/b&gt;')
+
+    def test_percent_date_and_a_change_in_a_count(self):
+        self.assertEqual(self.cell(Decimal('12.5'), kind=Column.PERCENT), '12.5%')
+        self.assertEqual(self.cell(datetime.date(2026, 9, 4), kind=Column.DATE), 'Sep 4, 2026')
+        self.assertEqual(self.cell(3, kind=Column.NUMBER, signed=True), '+3')
+        self.assertEqual(self.cell(-3, kind=Column.NUMBER, signed=True), '-3')
 
 
 # ---------------------------------------------------------------------------

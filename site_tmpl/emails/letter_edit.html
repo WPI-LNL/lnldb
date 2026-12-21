@@ -57,6 +57,6 @@
 {% endif %}
 {% endblock %}
 {% block extras %}
-    {{ form.media }}
+    {{ form.media|deferred }}
     <script defer src="{% static 'js/letter-editor.js' %}"></script>
 {% endblock %}

@@ -18,14 +18,12 @@ GRACE = datetime.timedelta(hours=5)
 
 def opens_at(event):
     """When check-in opens for this event."""
-    starts = [event.datetime_start]
-    starts += event.occurrences.values_list('start', flat=True)
-    return min(starts)
+    return min([event.datetime_start, *(part.start for part in event.occurrences.all())])
 
 
 def last_end(event):
     """The latest end among the event and its occurrences."""
-    return max([event.datetime_end, *event.occurrences.values_list('end', flat=True)])
+    return max([event.datetime_end, *(part.end for part in event.occurrences.all())])
 
 
 def closes_at(event):

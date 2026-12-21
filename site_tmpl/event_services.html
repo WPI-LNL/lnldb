@@ -8,7 +8,7 @@
 {% endcomment %}
 
 {% block title %}Services for {{ event }} | Lens and Lights at WPI{% endblock %}
-{% block extras %}{{ block.super }}{% if charges %}<script src="{% static 'js/line_order.js' %}"></script>{% endif %}{% endblock %}
+{% block extras %}{{ block.super }}{% if charges %}<script defer src="{% static 'js/line_order.js' %}"></script>{% endif %}{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}#services">&larr; {{ event }}</a>{% endblock %}
 {% block page_title %}Services{% endblock %}
 {% block page_sub %}{{ event }}{% if event.pricelist %} &middot; {{ event.pricelist }}{% endif %}{% endblock %}

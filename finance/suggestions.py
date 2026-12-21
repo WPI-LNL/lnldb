@@ -2312,7 +2312,17 @@ def encumbrance_match_score(entry, txn):
             float(surplus / target), days)
 
 
-def suggest_encumbrance_matches(txn, limit=8):
+def open_encumbrances():
+    """ Every encumbrance line no Workday line has met yet, with what a picker says about each. """
+    from finance.models import ParsedTransaction, TransactionStatus
+
+    return list(ParsedTransaction.objects
+                .filter(parent_transaction__isnull=True, status=TransactionStatus.PENDING, amount__lt=0)
+                .select_related('lnl_spend_category', 'fund_source', 'encumbrance',
+                                'fr_line_target__funding_request'))
+
+
+def suggest_encumbrance_matches(txn, limit=8, encumbrances=None):
     """
     Pending encumbrances that this bank line might be the arrival of.
 
@@ -2326,9 +2336,10 @@ def suggest_encumbrance_matches(txn, limit=8):
     wrong budget line and marks a genuine commitment as spent, and neither is
     visible afterwards. The filters are only what would be *wrong* to offer
     (revenue, already-matched, absurd dates); everything else is ranking.
-    """
-    from finance.models import ParsedTransaction, TransactionStatus
 
+    ``encumbrances`` is :func:`open_encumbrances`, when the caller has it for
+    a page of lines.
+    """
     # Revenue never settles an encumbrance: you cannot reserve money coming in.
     if txn.net_amount >= 0:
         return []
@@ -2336,13 +2347,8 @@ def suggest_encumbrance_matches(txn, limit=8):
     earliest = txn.accounting_date - datetime.timedelta(days=ENCUMBRANCE_LOOKBACK_DAYS)
     latest = txn.accounting_date + datetime.timedelta(days=ENCUMBRANCE_LOOKAHEAD_DAYS)
 
-    candidates = (ParsedTransaction.objects
-                  .filter(parent_transaction__isnull=True,
-                          status=TransactionStatus.PENDING,
-                          amount__lt=0,
-                          effective_date__range=(earliest, latest))
-                  .select_related('lnl_spend_category', 'fund_source', 'encumbrance',
-                                  'fr_line_target__funding_request'))
+    candidates = [entry for entry in (open_encumbrances() if encumbrances is None else encumbrances)
+                  if earliest <= entry.effective_date <= latest]
 
     return sorted(candidates, key=lambda entry: encumbrance_match_score(entry, txn))[:limit]
 
@@ -2377,7 +2383,7 @@ def _encumbrance_gap(amount, txn):
     return "%s %s" % (dollars(abs(difference)), "over" if difference > 0 else "under")
 
 
-def encumbrance_match_options(txn):
+def encumbrance_match_options(txn, encumbrances=None):
     """
     The queue's "Already encumbered?" picker for one bank line, in order.
 
@@ -2390,19 +2396,17 @@ def encumbrance_match_options(txn):
 
     Value ``all-<pk>`` is the whole encumbrance, a bare number one line; see
     :func:`finance.views.ingest.match_encumbrance`. ``close`` says whether the
-    option is near enough in size to flag the row.
+    option is near enough in size to flag the row. ``encumbrances`` is as in
+    :func:`suggest_encumbrance_matches`.
     """
     from types import SimpleNamespace
-    from finance.models import ParsedTransaction, TransactionStatus
 
-    candidates = suggest_encumbrance_matches(txn)
-    headers = {entry.encumbrance_id for entry in candidates if entry.encumbrance_id}
+    encumbrances = open_encumbrances() if encumbrances is None else encumbrances
+    candidates = suggest_encumbrance_matches(txn, encumbrances=encumbrances)
     siblings = {}
-    for line in (ParsedTransaction.objects
-                 .filter(encumbrance_id__in=headers, parent_transaction__isnull=True,
-                         status=TransactionStatus.PENDING, amount__lt=0)
-                 .select_related('encumbrance', 'fund_source').order_by('pk')):
-        siblings.setdefault(line.encumbrance_id, []).append(line)
+    for line in sorted(encumbrances, key=lambda line: line.pk):
+        if line.encumbrance_id:
+            siblings.setdefault(line.encumbrance_id, []).append(line)
 
     groups = []
     for entry in candidates:

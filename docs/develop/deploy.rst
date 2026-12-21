@@ -78,6 +78,30 @@ it. If httpd serves ``/media/`` (an ``Alias`` or a link in Passenger's ``public/
 Check afterwards that a receipt's ``/media/finance/receipts/...`` address answers 403, and that *View receipt* on an
 entry's page still opens it.
 
+Compressing and keeping the styles and scripts
+----------------------------------------------
+
+The site compresses its own pages. The files under ``/static/`` are Apache's to send, and unless it is told to, it sends
+them as they are: about 1 MB on a first visit, which on slow wifi is most of the wait. Compressed they are about a
+quarter of that. ``collectstatic`` gives each file a name that changes with what is in it, so a browser can keep one for
+good. Add to the site's config:
+
+.. code-block:: apache
+
+    AddOutputFilterByType DEFLATE text/css text/javascript application/javascript image/svg+xml
+    <LocationMatch "^/static/.+\.[0-9a-f]{12}\.[a-z0-9]+$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </LocationMatch>
+
+Both modules (``mod_deflate`` and ``mod_headers``) come with RHEL's httpd. Check from any computer:
+
+.. code-block:: bash
+
+    curl -s https://lnl.wpi.edu/login/ --compressed | grep -o '/static/css/lnl-theme[^"]*'
+    curl -sI --compressed https://lnl.wpi.edu<that address>
+
+The answer has ``Content-Encoding: gzip`` and ``Cache-Control: public, max-age=31536000, immutable``.
+
 Scheduled jobs
 --------------
 
@@ -188,7 +212,7 @@ From the site's folder, as the user that owns it, with the virtual environment's
     pip install -r requirements_server.txt         # only if requirements_server.txt changed
     python manage.py migrate --plan                # read what is about to run
     python manage.py migrate
-    python manage.py collectstatic --noinput
+    python manage.py collectstatic --noinput       # before the restart: the site reads the files' names when it starts
     touch tmp/restart.txt                          # Passenger restarts the site on its next request
 
 Back up the database before any release that has migrations. To roll back, check out the previous commit, install

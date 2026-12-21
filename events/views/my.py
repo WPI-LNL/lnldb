@@ -49,8 +49,8 @@ def mywo(request):
 
     l = {}
     for org in chain(orgs, ic_orgs):
-        l[org.name] = with_bills(BaseEvent.objects.filter(org=org))
-    l["Submitted by me"] = with_bills(BaseEvent.objects.filter(submitted_by=user))
+        l[org.name] = with_bills(BaseEvent.objects.filter(org=org)).select_related('location')
+    l["Submitted by me"] = with_bills(BaseEvent.objects.filter(submitted_by=user)).select_related('location')
 
     context['events'] = l
     owned = ic_orgs.values_list('name', flat=True)

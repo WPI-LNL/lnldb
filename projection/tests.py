@@ -100,6 +100,27 @@ class ProjViewTest(ViewTestCase):
         for name in ('grid', 'list'):
             self.assertContains(self.client.get(reverse("projection:" + name)), '<span class="lnl-tag lnl-tag-danger">Expired</span>')
 
+    def test_the_lists_show_valid_levels_and_take_no_more_queries_for_more_people(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        levels = [models.PITLevel.objects.create(name_short='P%d' % n, name_long='PIT %d' % n, ordering=n)
+                  for n in (1, 2, 3)]
+
+        def trained(n):
+            for person in UserFactory.create_batch(n):
+                projectionist = models.Projectionist.objects.create(user=person)
+                for level in levels:  # the highest was taken away again
+                    models.PitInstance.objects.create(projectionist=projectionist, pit_level=level,
+                                                      created_on=timezone.localdate(), valid=level != levels[2])
+        for name in ('projection:list', 'projection:grid'):
+            with self.subTest(name=name):
+                self.assertQueriesHold(reverse(name), trained)
+        someone = models.Projectionist.objects.first()
+        self.assertEqual((someone.level.pit_level, sorted(someone.validlevels)), (levels[1], ['P1', 'P2']))
+        someone = models.Projectionist.objects.first()
+        with self.assertNumQueries(1):  # where nothing was prefetched, such as the PDF, not one a level either
+            self.assertEqual(len(someone.validlevels), 2)
+        self.assertContains(self.client.get(reverse('projection:list')), 'PIT 2 (P2)', count=10)
+
     def test_pdf(self):
         # make sure normies can't see this
         self.assertOk(self.client.get(reverse("projection:pdf")), 403)

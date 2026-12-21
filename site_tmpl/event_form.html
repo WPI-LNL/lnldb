@@ -142,12 +142,12 @@
 {% endblock %}
 
 {% block extras %}
-    {{ form.media }}
+    {{ form.media|deferred }}
         {{ kinds|json_script:"event-kinds" }}
         {% if programs %}{{ programs|json_script:"event-programs" }}{% endif %}
-    <script src="{% static 'js/event-times.js' %}"></script>
-    <script src="{% static 'js/event-kind.js' %}"></script>
-    <script src="{% static 'js/refresh-event-pricelist.js' %}"></script>
-    <script src="{% static 'js/event-form.js' %}"></script>
-    {% if shows_client_details %}<script src="{% static 'js/client-details.js' %}"></script>{% endif %}
+    <script defer src="{% static 'js/event-times.js' %}"></script>
+    <script defer src="{% static 'js/event-kind.js' %}"></script>
+    <script defer src="{% static 'js/refresh-event-pricelist.js' %}"></script>
+    <script defer src="{% static 'js/event-form.js' %}"></script>
+    {% if shows_client_details %}<script defer src="{% static 'js/client-details.js' %}"></script>{% endif %}
 {% endblock %}

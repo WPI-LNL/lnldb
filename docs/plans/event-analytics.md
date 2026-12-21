@@ -164,7 +164,7 @@ Across the top are three tiles: events, service value and clients this fiscal ye
 
 Use `finance.activity.load_work`, which finance's *Event activity* report already uses. It returns every event that went ahead, up to today, with its client, client type, services and service value. It leaves out tests, called-off events and anything still to come, so the first version shows what LNL has done and not what is booked.
 
-It isn't as cheap as its docstring says. It also works out what each event was billed, and loads the whole price list again for every multi-bill it meets. The charts don't need the bill, so give `load_work` a way to skip it and test that the number of queries stays fixed as events are added. Load the events once for the page and pass them to every chart.
+It isn't as cheap as its docstring says. It also works out what each event was billed, which prices every event on the same multi-bill. The charts don't need the bill, so give `load_work` a way to skip it and test that the number of queries stays fixed as events are added. Load the events once for the page and pass them to every chart.
 
 ### Done when
 

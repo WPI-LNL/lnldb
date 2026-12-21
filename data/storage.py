@@ -6,10 +6,15 @@ and meeting attachments, receipts, uploaded bank exports and card access request
 ever sent by a view that checks permission first (``data.views.serve_file``, ``finance:receipt``).
 
 ``manage.py private_files`` moves existing files from one to the other. ``docs/develop/deploy.rst`` has the steps.
+
+``HashedStaticStorage`` is for the site's own styles and scripts, not uploads.
 """
 import os
+import re
 
 from django.conf import settings
+from django.contrib.staticfiles.storage import ManifestStaticFilesStorage
+from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage, storages
 from django.db import models, transaction
 from django.db.models.signals import post_delete, pre_save
@@ -23,6 +28,23 @@ class OverwriteStorage(FileSystemStorage):
         if self.exists(name):
             os.remove(os.path.join(settings.MEDIA_ROOT, name))
         return name
+
+
+class HashedStaticStorage(ManifestStaticFilesStorage):
+    """The site's styles, scripts and pictures, each served under a name that changes with what is in it
+    (``lnl.3f2a9c.js``). A browser may then keep a file for good and still gets the new one after a release, and a page
+    never runs last week's script. ``collectstatic`` makes the names, and leaves the comments out of the stylesheets.
+    With ``DEBUG`` on, or for a file ``collectstatic`` hasn't seen, the address is the plain name."""
+
+    def stored_name(self, name):
+        # Django would work out a name here and link to a file that isn't there.
+        return super().stored_name(name) if self.hash_key(self.clean_name(name)) in self.hashed_files else name
+
+    def _save(self, name, content):
+        if name.endswith('.css'):
+            css = content.read().decode('utf-8')
+            content = ContentFile(re.sub(r'/\*(?!!).*?\*/', '', css, flags=re.DOTALL).encode('utf-8'))
+        return super()._save(name, content)
 
 
 class PrivateStorage(FileSystemStorage):

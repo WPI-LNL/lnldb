@@ -14,7 +14,7 @@ from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.models import Group
 from django.contrib.auth.views import LoginView
 from django.core.exceptions import PermissionDenied
-from django.db.models import F, Q, Count, Case, When, Sum
+from django.db.models import Q, Count, Sum
 from django.forms import modelformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -29,13 +29,14 @@ from data.forms import form_footer
 from emails import letters
 from events import office_hours, reports
 from events.crew import chiefs_of
-from events.models import Category, Event2019, Hours, events_with_projection
+from events.models import Category, Event2019, HAS_PROJECTION, Hours
 from events.states import State
 from events.visibility import visible_to
 from meetings import terms as meeting_terms
+from meetings.models import Meeting
 from helpers import mixins, challenges
 from projection.models import PITLevel, PitInstance
-from slack.api import lookup_user, user_profile, check_presence, user_add, user_kick
+from slack.api import find_user, lookup_user, check_presence, user_add, user_kick
 
 from . import forms, radios as radio_moves
 from .forms import RadioFormSet
@@ -125,9 +126,15 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
     """View user profile"""
     slug_field = "username"
     slug_url_kwarg = "username"
-    model = get_user_model()
+    queryset = get_user_model().objects.select_related('exec_position').prefetch_related('groups')
     template_name = "userdetail.html"
     perms = ['accounts.view_user']
+
+    def get_object(self, queryset=None):
+        """The person, read once: who may look is asked before the page is drawn."""
+        if getattr(self, 'object', None) is None:
+            self.object = super().get_object(queryset)
+        return self.object
 
     def user_passes_test(self, request, *args, **kwargs):
         # members looking at other members is fine, and you should always be able to look at yourself.
@@ -146,7 +153,7 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
         chiefed = chiefs_of(u).select_related('event').order_by('-event__datetime_start')
         chiefed_2012 = u.crewchiefx.all()
         # The totals count everything, but only someone's own page names the events hidden from whoever is looking
-        context['hour_total'] = u.hours.aggregate(hours=Sum('hours'))
+        context['hour_total'] = u.hours.aggregate(hours=Sum('hours'), events=Count('pk'))
         context['chiefed_count'] = chiefed.count() + chiefed_2012.count()
         if self.request.user != u:
             hours = visible_to(self.request.user, hours, path='event__')
@@ -154,28 +161,29 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
             chiefed_2012 = visible_to(self.request.user, chiefed_2012)
         context.update(hours=hours, chiefed=[chief.event for chief in chiefed]
                        + list(chiefed_2012.order_by('-datetime_start')))
-        context['meetings'] = u.meeting_set.select_related('meeting_type').order_by('-datetime')
+        context['meetings'] = list(u.meeting_set.select_related('meeting_type').order_by('-datetime')
+                                   .defer('agenda', 'minutes', 'minutes_private'))
         context['trainings'] = u.trainings.select_related(
             'person', 'revoked_by', 'training__training_type', 'training__trainer').order_by(
             'training__training_type__name', '-training__date')
         # Their highest valid PIT, as the projectionist lists show it (#724).
         if self.request.user.has_perm('projection.view_pits'):
             from projection.models import Projectionist
-            context['projectionist'] = Projectionist.objects.filter(user=u).first()
+            context['projectionist'] = Projectionist.objects.filter(user=u).prefetch_related(
+                'pitinstances__pit_level').first()
 
-        slack_id = lookup_user(u.email)
-        slack_profile = user_profile(slack_id)
-        if slack_profile['ok']:
-            context['slack_id'] = slack_id
-            context['slack_username'] = slack_profile['user']['name']
-            context['slack_active'] = check_presence(slack_id)
+        slack_user = find_user(u.email)
+        if slack_user:
+            context['slack_id'] = slack_user['id']
+            context['slack_username'] = slack_user['name']
+            context['slack_active'] = check_presence(slack_user['id'])
 
         context['pending_reports'] = reports.missing(person=u, event__state=State.HAPPENED)
 
-        context['active'] = self.get_object().is_active
+        context['active'] = u.is_active
 
-        chiefed = Event2019.objects.filter(pk__in=chiefs_of(self.get_object()).values('event'), kind__counts_in_stats=True)
-        context['filmsccd'] = len(events_with_projection(list(chiefed.values_list('pk', flat=True))))
+        context['filmsccd'] = Event2019.objects.filter(
+            HAS_PROJECTION, pk__in=chiefs_of(u).values('event'), kind__counts_in_stats=True).count()
 
         hours = office_hours.showing().filter(officer=u).order_by('day', 'hour_start')
         output = []
@@ -195,8 +203,11 @@ class BaseUserList(mixins.HasPermMixin, generic.ListView):
     perms = ['accounts.view_user']
 
     def get_queryset(self):
-        # By surname, the way people look each other up.
-        return super(BaseUserList, self).get_queryset().order_by('last_name', 'first_name', 'username')
+        # By surname, the way people look each other up. Only what the page shows, since a list can hold thousands.
+        people = super(BaseUserList, self).get_queryset().order_by('last_name', 'first_name', 'username')
+        shown = ['first_name', 'last_name', 'nickname', 'username', 'email', 'class_year', 'is_active']
+        return people.select_related('exec_position').only(*shown, 'exec_position') if self.positions \
+            else people.only(*shown)
 
     def get_context_data(self, **kwargs):
         context = super(BaseUserList, self).get_context_data(**kwargs)
@@ -400,7 +411,7 @@ def my_radios(request):
     _member_only(request)
     mine = Radio.objects.filter(owner=request.user).select_related('transfer_to')
     log = RadioChange.objects.filter(Q(radio__owner=request.user) | Q(by=request.user) | Q(to=request.user))\
-        .select_related('radio', 'by', 'to').distinct()[:50]
+        .select_related('radio__owner', 'by', 'to').distinct()[:50]
     return render(request, 'users_my_radios.html', {'radios': mine, 'log': log, 'ACTIVE': Radio.ACTIVE,
                                                     'ASKED': Radio.ASKED})
 
@@ -454,7 +465,7 @@ def radio_requests(request):
     use, and the log."""
     in_use = Radio.objects.members().filter(status=Radio.ACTIVE).select_related('owner')\
         .order_by('owner__last_name', 'owner__first_name', 'pk')
-    log = RadioChange.objects.select_related('radio', 'by', 'to')[:100]
+    log = RadioChange.objects.select_related('radio__owner', 'by', 'to')[:100]
     return render(request, 'users_radio_requests.html', {'waiting': radio_moves.waiting(), 'in_use': in_use,
                                                          'log': log})
 
@@ -633,7 +644,7 @@ def mdc_xpr_raw(request):
 def missing_activation_categories(members, since):
     """For each member, the names of the categories activation asks for that they have no hours in since a date. Hours
     count in their own category, or their service's when they have none of their own."""
-    missing = {pk: [] for pk in members.values_list('pk', flat=True)}
+    missing = {member.pk: [] for member in members}
     for category in Category.objects.filter(required_for_activation=True):
         done = set(Hours.objects.filter(Q(category=category) | Q(category__isnull=True, service__category=category),
                                         user__in=missing, hours__gt=0, event__datetime_start__gte=since,
@@ -643,6 +654,12 @@ def missing_activation_categories(members, since):
             if pk not in done:
                 names.append(category.name)
     return missing
+
+
+def _with_at_least(number, rows, of):
+    """The people (their pks) with at least ``number`` different ``of`` among ``rows`` of hours or attendance."""
+    return set(rows.values('user').annotate(number=Count(of, distinct=True)).filter(number__gte=number)
+               .values_list('user', flat=True))
 
 
 def membership_changes():
@@ -655,15 +672,19 @@ def membership_changes():
     activation" in the admin (lighting, sound and projection). An event counts for a category when they have hours on
     it there. Associates who meet the events and meetings but not a category are listed with what is missing, and those
     with everything but PIT 1 as waiting on PIT 1.
+
+    Hours and attendance are counted apart: in one query each meeting would be joined to every hour.
     """
     semester_ago = timezone.now() - timedelta(weeks=17)
     term_ago = timezone.now() - timedelta(weeks=8)
 
-    activation_candidates = get_user_model().objects.filter(groups__name='Associate').annotate(
-        event_count=Count('hours__event', filter=Q(hours__event__datetime_start__gte=semester_ago,
-                                                   hours__event__kind__counts_for_activity=True), distinct=True),
-        meeting_count=Count('meeting', filter=Q(meeting__datetime__gte=semester_ago), distinct=True),
-    ).filter(event_count__gte=5, meeting_count__gte=3)
+    hours = Hours.objects.filter(event__kind__counts_for_activity=True)
+    attended = Meeting.attendance.through.objects
+
+    activation_candidates = get_user_model().objects.filter(
+        groups__name='Associate',
+        pk__in=_with_at_least(5, hours.filter(event__datetime_start__gte=semester_ago), 'event')
+        & _with_at_least(3, attended.filter(meeting__datetime__gte=semester_ago), 'meeting')).order_by('pk')
     # PIT 1 or anything above it, which implies PIT 1.
     pit1 = PITLevel.objects.filter(name_short='P1').order_by('ordering').first()
     pit1_holders = PitInstance.objects.filter(valid=True, pit_level__ordering__gte=pit1.ordering) \
@@ -680,14 +701,12 @@ def membership_changes():
         else:
             members_waiting_on_pit1.append(member)
     members_to_deactivate = get_user_model().objects.filter(groups__name='Active').exclude(groups__name='Away') \
-        .annotate(hours_count=Count(Case(When(hours__event__datetime_start__gte=term_ago,
-                                              hours__event__kind__counts_for_activity=True, then=F('hours'))),
-                                    distinct=True)).filter(hours_count__lt=4) \
-        .annotate(meeting_count=Count(
-        Case(When(meeting__datetime__gte=term_ago, meeting__meeting_type__name='General', then=F('meeting'))),
-        distinct=True)).filter(meeting_count__lt=4)
-    members_to_associate = get_user_model().objects.filter(groups=None).filter(
-        Q(meeting__datetime__gte=term_ago) | Q(hours__event__datetime_start__gte=term_ago)).distinct()
+        .exclude(pk__in=_with_at_least(4, hours.filter(event__datetime_start__gte=term_ago), 'pk')
+                 | _with_at_least(4, attended.filter(meeting__datetime__gte=term_ago,
+                                                     meeting__meeting_type__name='General'), 'meeting')).order_by('pk')
+    members_to_associate = get_user_model().objects.filter(
+        groups=None, pk__in={*attended.filter(meeting__datetime__gte=term_ago).values_list('user', flat=True),
+                             *Hours.objects.filter(event__datetime_start__gte=term_ago).values_list('user', flat=True)})
     members_on_away = get_user_model().objects.filter(groups__name='Away', away_exp__isnull=False)
 
     return {'members_to_activate': members_to_activate, 'members_waiting_on_pit1': members_waiting_on_pit1,

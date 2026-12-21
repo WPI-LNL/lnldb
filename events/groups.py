@@ -12,19 +12,25 @@ from collections import Counter
 from django.db import transaction
 from django.utils import timezone
 
+from events import pricing
 from events.crew import join_group
-from events.models import BaseEvent
+from events.models import BaseEvent, with_bills
+from events.reports import WHO_OWES
 from events.states import OFF, SETTLED, State
 from events.visibility import can_view, visible_to
 from events.workflow import Caution, Refused, is_billed, move, warnings_for
 
 
+def visible_of(user, events):
+    """Of some events, the ones this person can see, tied to them or not, soonest first, with what a list of them shows."""
+    listed = set(visible_to(user, events).values_list('pk', flat=True)) if user.has_perm('events.view_events') else set()
+    return [event for event in with_bills(events).select_related('location', 'subtype').order_by('datetime_start')
+            if event.pk in listed or can_view(user, event)]
+
+
 def visible_events_of(user, parent):
     """The events under a Program or Group that this person can see, tied to them or not."""
-    events = parent.events.select_related('location', 'kind').order_by('datetime_start')
-    listed = set(visible_to(user, parent.events.all()).values_list('pk', flat=True)) \
-        if user.has_perm('events.view_events') else set()
-    return [event for event in events if event.pk in listed or can_view(user, event)]
+    return visible_of(user, parent.events.all())
 
 
 def can_open(user, parent):
@@ -96,13 +102,16 @@ def apply(group, user, old_location=None):
 
 def total(events):
     """What a Group's events come to together."""
+    pricing.load(events)
     return sum(event.cost_total for event in events if event.state not in OFF and event.kind.billable)
 
 
 def to_review(group):
     """``(event, cautions)`` for each event a Group's review would review, and the ones it can't as plain cautions."""
     found, waiting = [], []
-    for event in group.events.order_by('datetime_start'):
+    events = list(group.events.select_related('kind').prefetch_related(*WHO_OWES).order_by('datetime_start'))
+    pricing.load(events)  # the warnings read the prices, and a review changes none
+    for event in events:
         if event.state in (State.CONFIRMED, State.HAPPENED):
             found.append((event, warnings_for(event, State.REVIEWED)))
         elif event.state not in (State.REVIEWED, State.CLOSED, *OFF):

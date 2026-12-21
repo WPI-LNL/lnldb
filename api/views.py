@@ -60,7 +60,8 @@ class OfficerViewSet(viewsets.ReadOnlyModelViewSet):
     lookup_field = 'title'
 
     def get_queryset(self):
-        queryset = Officer.objects.filter(user__groups__name="Officer").exclude(user__isnull=True).order_by('title')
+        queryset = Officer.objects.filter(user__groups__name="Officer").exclude(user__isnull=True) \
+            .select_related('user', 'img').order_by('title')
         title = self.request.query_params.get('title', None)
         first_name = self.request.query_params.get('first_name', None)
         last_name = self.request.query_params.get('last_name', None)
@@ -173,7 +174,7 @@ class HourViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(serializer.data)
 
     def get_queryset(self):
-        queryset = office_hours.showing().order_by('day', 'hour_start')
+        queryset = office_hours.showing().select_related('officer__exec_position', 'location').order_by('day', 'hour_start')
         officer = self.request.query_params.get('officer', None)
         day = self.request.query_params.get('day', None)
         location = self.request.query_params.get('location', None)

@@ -106,7 +106,7 @@
 {% endblock %}
 
 {% block extras %}
-{{ form.media }}
+{{ form.media|deferred }}
 <script>
 /* The meeting form's small helps, all optional: without them the form still works.
    - Picking a type fills its usual start, room and length, unless you already set

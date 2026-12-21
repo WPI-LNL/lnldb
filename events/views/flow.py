@@ -15,6 +15,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db.models import Prefetch, prefetch_related_objects
 from django.forms.models import inlineformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -42,9 +43,9 @@ from events.progress import next_step, tab_flags
 from events.states import UNDECIDED, State
 from events.tell import later
 from events.visibility import can_view
-from events.models import (BaseEvent, Category, Event,
+from events.models import (BaseEvent, CrewNote, CrewSignup, Event,
                            Event2019, EventArbitrary, EventAttachment, EventLocation, LocationRole, ExtraInstance, Hours,
-                           Rental, EventOccurrence)
+                           Position, Rental, EventOccurrence, ServiceInstance, StatusChange, rows_of, with_2012)
 from helpers.mixins import (HasPermOrTestMixin,
                             LoginRequiredMixin)
 from helpers.revision import set_revision_comment
@@ -442,7 +443,7 @@ def schedule_by_day(event):
     as everything runs (a week at most, then arrows), and shows only the hours that have something in them, with an
     hour to spare either side.
     """
-    parts = sorted(event.occurrences.select_related('location'), key=lambda part: part.start)
+    parts = sorted(rows_of(event.occurrences, 'location'), key=lambda part: part.start)
     by_day = {}
     for part in parts:
         by_day.setdefault(timezone.localtime(part.start).date(), []).append(part)
@@ -490,8 +491,27 @@ def schedule_by_day(event):
 def viewevent(request, id):
     """ View event details """
     context = {}
-    event = get_object_or_404(BaseEvent, pk=id)
+    event = get_object_or_404(BaseEvent.objects.select_related(
+        'kind', 'location__building', 'contact', 'submitted_by', 'lnl_contact', 'billing_org'), pk=id)
     check_can_view(request.user, event)
+    sees_prices = request.user.has_perm('events.view_event_billing', event)
+    # What the page reads again and again, loaded once. It only shows the event, so nothing here can go stale.
+    prefetch_related_objects(
+        [event], 'org', 'occurrences__location', 'ccreport_set', 'billings__billingemail_set',
+        'multibillings__multibillingemail_set', 'pull_list__source',
+        Prefetch('positions', Position.objects.select_related('person', 'from_group')
+                 .prefetch_related('occurrences', 'areas__category')),
+        Prefetch('signups', CrewSignup.objects.select_related('person').prefetch_related('occurrences')),
+        Prefetch('status_changes', StatusChange.objects.select_related('by')),
+        Prefetch('attachments', EventAttachment.objects.select_related('uploaded_by')),
+        Prefetch('crew_notes', CrewNote.objects.select_related('author')),
+        Prefetch('places', EventLocation.objects.select_related('location', 'role')),
+        Prefetch('serviceinstance_set', ServiceInstance.objects.select_related('service__category')
+                 .prefetch_related('answers__prompt')),
+        Prefetch('extrainstance_set', ExtraInstance.objects.select_related('extra__category')))
+    if sees_prices or event.extrainstance_set.all():  # an extra is listed with its price
+        pricing.load([event])
+    with_2012([event])
 
     context['event'] = event
     context['next_step'] = next_step(event)
@@ -504,15 +524,13 @@ def viewevent(request, id):
     context['tab_flags'] = tab_flags(event)
     context['schedule_days'], context['schedule_grid'] = schedule_by_day(event)
     # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
-    context['history'] = Version.objects.get_for_object(event).select_related('revision__user')
+    context['history'] = Version.objects.get_for_object(event).select_related('revision__user').defer('serialized_data')
     context['hours'] = event.hours.select_related('user', 'category', 'service__category', 'typed_by')
-    context['positions'] = list(event.positions.select_related('person').prefetch_related(
-        'occurrences', 'areas__category'))
+    context['positions'] = list(event.positions.all())
     came = {row.person.pk: row for row in crew.turnout(event)} if isinstance(event, Event2019) else {}
     context['chief_rows'] = [(row, came.get(row.person_id)) for row in context['positions'] if row.is_chief]
     context['assigned_rows'] = [(row, came.get(row.person_id)) for row in context['positions'] if not row.is_chief]
-    context['stagehand_rows'] = [(signup, came.get(signup.person_id)) for signup in
-                                 event.signups.select_related('person').prefetch_related('occurrences')]
+    context['stagehand_rows'] = [(signup, came.get(signup.person_id)) for signup in event.signups.all()]
     context['walk_ups'] = [row for row in came.values() if row.who == 'walk-up']
     context['checkin_open'] = isinstance(event, Event2019) and checkin_rules.opens_at(event) <= timezone.now()
     context['edits_services'] = not event.closed and (request.user.has_perm('events.adjust_event_charges', event)
@@ -524,7 +542,7 @@ def viewevent(request, id):
     context['edits_gear'] = context['priced_by_gear'] and not event.closed and \
         request.user.has_perm('events.adjust_event_charges', event)
     context['can_sign_up'] = crew.can_sign_up(request.user, event)
-    context['signed_up'] = event.signups.filter(person=request.user).exists()
+    context['signed_up'] = any(signup.person_id == request.user.pk for signup in event.signups.all())
     context['on_crew'] = crew.on_crew(request.user, event)
     context['pull_places'] = crew.pull_list_by_place(event)
     context['can_pull'] = context['on_crew'] and not event.closed
@@ -532,29 +550,28 @@ def viewevent(request, id):
         context['pull_form'] = PullItemForm.for_adding(event)
     # One button for reports: a chief's own until it is in, then the Edit beside it is the way back. Officers add
     # anyone's, their own included, on the same page. A report on the whole group has no Edit here, so the button stays.
-    own_in = event.ccreport_set.filter(crew_chief=request.user, draft=False).exists()
+    own_in = any(report.crew_chief_id == request.user.pk and not report.draft for report in event.ccreport_set.all())
     if reports.is_chief(request.user, event) and not own_in:
         context['report_button'] = ('Write your report', reports.write_url(event=event), 'pencil')
     elif request.user.has_perm('events.add_event_report'):
         context['report_button'] = ('Add report', reverse('events:reports:new', args=[event.pk]), 'plus-lg')
     context['can_note'] = reports.may_note(request.user, event)
-    context['my_note'] = event.crew_notes.filter(author=request.user).first()
+    context['my_note'] = next((note for note in event.crew_notes.all() if note.author_id == request.user.pk), None)
     if event.group_id and event.datetime_end < timezone.now():
         context['group_reports'] = [duty for duty in reports.missing(event__group=event.group_id) if duty.group]
     if isinstance(event, Event2019):
         context['checked_in'] = event.crew_attendance.filter(active=True).select_related('user')
         context['forgotten'] = crew.forgotten(event)
- 
-    if event.serviceinstance_set.exists():
-        context['categorized_services_and_extras'] = {}
-        for category in Category.objects.all():
-            # (services, extras) for each category that has either.
-            services_and_extras = (
-                list(event.serviceinstance_set.filter(service__category=category)),
-                list(event.extrainstance_set.filter(extra__category=category))
-            )
-            if services_and_extras[0] or services_and_extras[1]:
-                context['categorized_services_and_extras'][category.name] = services_and_extras
+
+    if event.serviceinstance_set.all():
+        # (services, extras) for each category that has either.
+        booked = {}
+        for line in event.serviceinstance_set.all():
+            booked.setdefault(line.service.category, ([], []))[0].append(line)
+        for line in event.extrainstance_set.all():
+            booked.setdefault(line.extra.category, ([], []))[1].append(line)
+        context['categorized_services_and_extras'] = {
+            category.name: booked[category] for category in sorted(booked, key=lambda c: (c.order, c.name))}
     context['sees_survey'] = surveys.may_see_results(request.user, event)
     if context['sees_survey']:
         context['survey'] = surveys.results(event)
@@ -569,7 +586,7 @@ def viewevent(request, id):
     elif request.user.has_perm('events.view_event_billing'):
         from finance.calculators import costs_of
         context['costs'] = costs_of([event])
-    if request.user.has_perm('events.view_event_billing', event):
+    if sees_prices:
         context['documents'] = documents.history(event)
         context['revised_quote'] = documents.revised_quote(event)
         context['stale_quote'] = documents.stale_quote(event)

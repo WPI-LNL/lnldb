@@ -19,9 +19,9 @@ from django.utils import timezone
 from django.utils.http import urlencode
 
 from data.dates import midnight
-from events import cal, terms
-from events.lists import LISTS, RENAMED
-from events.models import BaseEvent, EventOccurrence, projection_filter, with_bills
+from events import cal, reports, terms
+from events.lists import LISTS, RENAMED, TASKS
+from events.models import BaseEvent, EventOccurrence, projection_filter, with_2012, with_bills
 from events.states import LOCKED
 from events.visibility import public, visible_to
 
@@ -64,7 +64,9 @@ def paginate_helper(events, page, sort=None, count=DEFAULT_ENTRY_COUNT):
                 events = sorted(events, key=lambda event: getattr(event, name), reverse=down)
             except (AttributeError, TypeError):
                 pass
-    return Paginator(events, count).get_page(page)
+    page = Paginator(events, count).get_page(page)
+    page.object_list = with_2012(page.object_list)
+    return page
 
 
 def _remembered_projection(request):
@@ -112,6 +114,8 @@ def event_list(request):
     events = with_bills(projection_filter(events, request.GET.get('projection'))) \
         .select_related('location__building', 'lnl_contact') \
         .prefetch_related('org', 'positions__areas__category', 'positions__person', 'serviceinstance_set__service__category')
+    if TASKS in which.columns:
+        events = events.prefetch_related(*reports.WHO_OWES)
     # Only by a column that offers it: any other name would be worked out for every event there is
     sort = request.GET.get('sort')
     if sort not in {way + column.name for column in which.columns if column.sortable for way in ('', '-')}:

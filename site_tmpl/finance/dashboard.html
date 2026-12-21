@@ -520,5 +520,6 @@
 {% block finalsay %}
 {{ block.super }}
     {{ chart_data|json_script:"fin-chart-data" }}
-    <script src="{% asset 'js/charts.js' %}"></script>
+    <script defer src="{% asset 'js/Chart.bundle.min.js' %}"></script>
+    <script defer src="{% asset 'js/charts.js' %}"></script>
 {% endblock %}

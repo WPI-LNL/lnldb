@@ -34,6 +34,6 @@
 {% endblock %}
 
 {% block extras %}
-    {{ form.media }}
-    <script src="{% static 'js/event-times.js' %}"></script>
+    {{ form.media|deferred }}
+    <script defer src="{% static 'js/event-times.js' %}"></script>
 {% endblock %}

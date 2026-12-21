@@ -235,6 +235,31 @@ class FrontEndTests(SimpleTestCase):
         with open(os.path.join(TEMPLATES, 'partials', '_vendor_assets.html'), encoding='utf-8') as f:
             self.assertIn(print_layout.bootstrap_css().relative_to(REPO).as_posix().replace('static/', '', 1), f.read())
 
+    def test_no_script_holds_up_the_page(self):
+        """ On slow wifi a page shows once its styles are in: scripts wait (defer), and run in the order they are named.
+        One without defer would run before lnl.js, which it may need. jQuery is the exception (_vendor_assets.html). """
+        found = []
+        for path, rel in our_templates():
+            with open(path, encoding='utf-8') as f:
+                html = f.read()
+            found += ['%s: %s' % (rel, tag) for tag in re.findall(r'<script\b[^>]*\bsrc=[^>]*>', html)
+                      if ' defer ' not in tag and 'jquery.min.js' not in tag]
+            found += ['%s: %s' % (rel, tag) for tag in re.findall(r'{{ *\w+\.media *}}', html)]
+        self.assertEqual(found, [], 'write <script defer src=...>, and {{ form.media|deferred }}')
+
+    def test_the_small_icon_font_has_every_icon_we_use(self):
+        """ An icon it lacks still shows, but the page downloads all 130 KB of Bootstrap Icons for it. """
+        sys.path.insert(0, os.path.join(REPO, 'tools'))
+        try:
+            import icon_font
+        finally:
+            sys.path.pop(0)
+        names = {code: name for name, code in icon_font.codes().items()}
+        self.assertEqual(sorted(names[code] for code in icon_font.used(guess=False) - icon_font.in_font()), [],
+                         'run uv run --no-project --with fonttools --with brotli python tools/icon_font.py')
+        with open(icon_font.CSS, encoding='utf-8') as f:
+            self.assertIn(icon_font.vendored().parent.name, f.readline())
+
     def test_print_uses_the_desktop_layout(self):
         """ A printed page is narrower than the md breakpoint but laid out at desktop width (local_styles.css), so
         our own md and lg rules must name print too, and our rules for narrow screens must be screen only. """

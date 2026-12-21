@@ -183,7 +183,8 @@ class MeetingAnnounce(models.Model):
         """The events this notice lists, soonest first. Sensitive and test events are never listed (#732), even
         on notices saved before the pickers left them out: a notice goes to a mailing list and has a public web
         version."""
-        return notice_events(self.events)
+        return notice_events(self.events).select_related('location').prefetch_related(
+            'serviceinstance_set__service__category')
 
 
 class TargetEmailList(models.Model):
@@ -308,4 +309,5 @@ class CCNoticeSend(models.Model):
         """The events this notice lists, soonest first. Sensitive and test events are never listed (#732), even
         on notices saved before the pickers left them out: a notice goes to a mailing list and has a public web
         version."""
-        return notice_events(self.events)
+        return notice_events(self.events).select_related('location').prefetch_related(
+            'occurrences', 'positions__person', 'positions__areas__category')

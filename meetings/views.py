@@ -9,7 +9,7 @@ from django.db import transaction
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.contrib.auth import get_user_model
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.db.models.aggregates import Count
 from django.views.decorators.http import require_POST
 from django.views.generic.edit import DeleteView
@@ -27,7 +27,7 @@ from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from data.templatetags.lnldb_tags import day
 from data.views import serve_file
 from emails.generators import DefaultLNLEmailGenerator
-from events.models import BaseEvent
+from events.models import BaseEvent, with_2012
 from events.visibility import visible_to
 from events.cal import generate_ics, EventAttendee
 from accounts.models import UserPreferences
@@ -108,7 +108,9 @@ def viewattendance(request, mtg_id):
     context = {}
     perms = ('meetings.view_mtg_attendance',)
     try:
-        m = Meeting.objects.prefetch_related('attendance').get(pk=mtg_id)
+        m = Meeting.objects.select_related('meeting_type', 'location').prefetch_related(
+            Prefetch('attendance', get_user_model().objects.order_by('first_name', 'last_name')
+                     .prefetch_related('groups'))).get(pk=mtg_id)
     except Meeting.DoesNotExist:
         raise Http404(0)
     if not (request.user.has_perms(perms) or
@@ -116,7 +118,7 @@ def viewattendance(request, mtg_id):
         raise PermissionDenied
     context['m'] = m
     # How much of the active membership came (#1006): "Active" is the group as it stands today.
-    attendees = list(m.attendance.order_by('first_name', 'last_name').prefetch_related('groups'))
+    attendees = list(m.attendance.all())
     context['attendees'] = attendees
     context['active_present'] = sum(1 for a in attendees if any(g.name == 'Active' for g in a.groups.all()))
     context['active_total'] = get_user_model().objects.filter(groups__name='Active').distinct().count()
@@ -127,16 +129,15 @@ def viewattendance(request, mtg_id):
     yest = now + datetime.timedelta(days=-1)
     morethanaweek = now + datetime.timedelta(days=7, hours=12)
 
-    # The events tab may only name events the reader could otherwise see (#732).
-    visible = visible_to(request.user, BaseEvent.objects.all())
-
-    upcoming = visible.filter(datetime_start__gte=yest, datetime_start__lte=morethanaweek).order_by('datetime_start')
-    context['events'] = upcoming.prefetch_related('occurrences', 'positions__areas__category', 'positions__person')
-
     lessthantwoweeks = morethanaweek + datetime.timedelta(days=7)
-    future = visible.filter(datetime_start__gte=morethanaweek, datetime_start__lte=lessthantwoweeks).order_by(
-        'datetime_start').prefetch_related('occurrences', 'positions__areas__category', 'positions__person')
-    context['future'] = future
+
+    # The events tab may only name events the reader could otherwise see (#732).
+    visible = with_2012(visible_to(request.user, BaseEvent.objects.filter(
+        datetime_start__gte=yest, datetime_start__lte=lessthantwoweeks)).prefetch_related(
+        'occurrences', 'positions__areas__category', 'positions__person', 'serviceinstance_set__service__category')
+        .order_by('datetime_start', 'pk'))
+    context['events'] = [event for event in visible if event.datetime_start <= morethanaweek]
+    context['future'] = [event for event in visible if event.datetime_start >= morethanaweek]
     return render(request, 'meeting_view.html', context)
 
 
@@ -145,7 +146,7 @@ def editattendance(request, mtg_id):
     """ Update event details """
     context = {}
     perms = ('meetings.edit_mtg',)
-    m = get_object_or_404(Meeting, pk=mtg_id)
+    m = get_object_or_404(Meeting.objects.prefetch_related('attendance__groups'), pk=mtg_id)
     context['msg'] = "Edit meeting"
 
     if not (request.user.has_perms(perms) or
@@ -179,13 +180,18 @@ def editattendance(request, mtg_id):
 def listattendance(request, page=1):
     """ List all meetings: every upcoming one, then past ones ten to a page """
     context = {}
-    mtgs = Meeting.objects         .select_related('meeting_type', 'location')         .annotate(num_attendees=Count('attendance', distinct=True),
-                  num_active=Count('attendance', filter=Q(attendance__groups__name='Active'), distinct=True))
-    past_mtgs = mtgs.filter(datetime__lte=timezone.now())         .order_by('-datetime')
+    mtgs = Meeting.objects.select_related('meeting_type', 'location').defer('agenda', 'minutes', 'minutes_private')
+    past_mtgs = mtgs.filter(datetime__lte=timezone.now()).order_by('-datetime')
     context['future'] = mtgs.filter(datetime__gte=timezone.now()).order_by('datetime')
 
     # ?page= (the shared pager), or the older /page/N/ address.
-    context['past'] = Paginator(past_mtgs, 10).get_page(request.GET.get('page') or page)
+    past = context['past'] = Paginator(past_mtgs, 10).get_page(request.GET.get('page') or page)
+    # Attendance is counted for the ten meetings shown, not for every meeting there has been.
+    counts = Meeting.objects.filter(pk__in=[m.pk for m in past]).annotate(
+        attendees=Count('attendance', distinct=True),
+        active=Count('attendance', filter=Q(attendance__groups__name='Active'), distinct=True)).in_bulk()
+    for m in past:
+        m.num_attendees, m.num_active = counts[m.pk].attendees, counts[m.pk].active
     return render(request, 'meeting_list.html', context)
 
 

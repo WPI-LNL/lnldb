@@ -30,7 +30,7 @@ import io
 import re
 from collections import OrderedDict, defaultdict
 
-from django.db.models import Q, Sum
+from django.db.models import Q, Sum, prefetch_related_objects
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -43,7 +43,7 @@ from finance.calculators import (_percent, billing_receivables, event_pnl_rows,
                                  event_pnl_totals, multibill_income, sga_receivables)
 from finance.models import (ZERO, ClientType, FiscalYearClose, FundBehaviour, ParsedTransaction,
                             RevenueSource, SpendCategory, WorkdayTransaction, books_start_date,
-                            client_type_for, dollars, fiscal_year_bounds, fiscal_year_for, money,
+                            client_type_for, current_fiscal_year, dollars, fiscal_year_bounds, fiscal_year_for, money,
                             source_given_back)
 
 
@@ -1019,7 +1019,10 @@ def owed_to_lnl(is_projection=None, today=None):
                      "event was closed with money still owed on it."),
     ]
 
-    receivables = sga_receivables(today=today)
+    # One price for each event, for the bills and for the statement SGA's debt is checked against.
+    prices = activity.Prices()
+    owing = billing_receivables(is_projection, today=today, prices=prices)
+    receivables = sga_receivables(today, balances.statement(current_fiscal_year(), balances.Books(prices), today))
     sga_rows, overpaid = [], []
     for item in receivables['rows']:
         request = item['request']
@@ -1039,7 +1042,10 @@ def owed_to_lnl(is_projection=None, today=None):
     sga_rows.sort(key=lambda r: -(r.cells['days'] if r.cells['days'] is not UNKNOWN else 0))
 
     client_rows = []
-    for row in billing_receivables(is_projection, today=today):
+    # Every bill's emails at once, for the stage each is at.
+    prefetch_related_objects([row['event'] for row in owing],
+                             'billings__billingemail_set', 'multibillings__multibillingemail_set')
+    for row in owing:
         event = row['event']
         bill = row['bill']
         stage = stage_of(event, bill)

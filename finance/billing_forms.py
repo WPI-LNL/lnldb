@@ -20,6 +20,7 @@ from crispy_forms.layout import HTML, Layout, Submit
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db.models import prefetch_related_objects
 from django.utils import timezone
 from django.utils.formats import date_format
 
@@ -722,9 +723,11 @@ class MultiBillingEmailForm(forms.ModelForm):
     def __init__(self, multibilling, *args, **kwargs):
         super(MultiBillingEmailForm, self).__init__(*args, **kwargs)
         self.multibilling = multibilling
-        orgs = client_recipients(multibilling.events.all(), payer=multibilling.org)
+        events = multibilling.events.all()
+        prefetch_related_objects(events, 'org')
+        orgs = client_recipients(events, payer=multibilling.org)
         # One person can be the contact for several of the events; they get the email once.
-        contacts = list(dict.fromkeys(event.contact_id for event in multibilling.events.filter(contact__isnull=False)))
+        contacts = list(dict.fromkeys(event.contact_id for event in events if event.contact_id))
         self.fields["email_to_orgs"].queryset = orgs
         self.fields["email_to_orgs"].initial = multibilling.org
         self.fields["email_to_users"].initial = contacts

@@ -173,8 +173,8 @@ def user_profile(user_id):
         return _unreachable()
 
 
-def lookup_user(email):
-    """A Slack user's ID, found by their email address, or None."""
+def find_user(email):
+    """A Slack user as Slack describes them (``id``, ``name`` and so on), found by their email address, or None."""
 
     if not settings.SLACK_TOKEN:
         return None
@@ -184,12 +184,18 @@ def lookup_user(email):
     try:
         response = client.users_lookupByEmail(email=email)
         assert response['ok'] is True
-        return response['user']['id']
+        return response['user']
     except SlackApiError:
         return None
     except OSError:
         _unreachable()
         return None
+
+
+def lookup_user(email):
+    """A Slack user's ID, found by their email address, or None."""
+    user = find_user(email)
+    return user['id'] if user else None
 
 
 def check_presence(user):

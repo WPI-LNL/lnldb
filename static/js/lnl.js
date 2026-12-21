@@ -52,7 +52,7 @@
     /* ---- Charts ------------------------------------------------------------
        Chart.js draws on a canvas, so it can't follow CSS: give it the mode's
        text and grid colors, and redraw every chart when the mode changes.
-       base.html calls lnlThemeCharts() once Chart.js has loaded. */
+       Only the pages with charts load Chart.js. */
     function cssVar(name) {
         return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     }
@@ -789,6 +789,25 @@
             form.removeAttribute('data-confirmed');
         });
     }, true);
+
+    /* ---- Sent once ----------------------------------------------------------------
+       On slow wifi a page can take seconds to answer, and a second press on Save
+       would do it twice. A form that has been sent ignores another press for a few
+       seconds, or until the page is shown again (the back button). It listens on
+       the window, after every other script has had its say, so a form a script
+       kept back isn't counted as sent. */
+    var SENT_FOR = 6000;  // a form that answers with a file leaves the page where it is, so it can be sent again
+
+    window.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (e.defaultPrevented || form.method !== 'post') { return; }
+        if (form.hasAttribute('data-sent')) { e.preventDefault(); return; }
+        form.setAttribute('data-sent', '');
+        setTimeout(function () { form.removeAttribute('data-sent'); }, SENT_FOR);
+    });
+    window.addEventListener('pageshow', function () {
+        document.querySelectorAll('form[data-sent]').forEach(function (form) { form.removeAttribute('data-sent'); });
+    });
 
     /* ---- Forms in parts ---------------------------------------------------------
        The list of a form's sections at its left (partials/_form_nav.html) marks

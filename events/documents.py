@@ -36,7 +36,10 @@ def can_quote(about):
 
 
 def total_of(about):
-    return sum(event.cost_total for event in events_of(about))
+    events = events_of(about)
+    if not isinstance(about, BaseEvent):
+        pricing.load(events)  # read only here
+    return sum(event.cost_total for event in events)
 
 
 def problems(about):

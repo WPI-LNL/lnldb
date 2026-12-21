@@ -1,4 +1,5 @@
 {% extends 'base_admin.html' %}
+{% load lnldb_tags %}
 {% comment %}
     Preferences (accounts.views.user_preferences, accounts.forms.UserPreferencesForm):
     how LNLDB reaches you. One table of notifications with an Email and a Slack
@@ -118,5 +119,5 @@
             <a class="btn btn-outline-secondary" href="{% url 'accounts:detail' request.user.pk %}">Cancel</a>
         </div>
     </form>
-    {{ form.media }}
+    {{ form.media|deferred }}
 {% endblock %}

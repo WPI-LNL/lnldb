@@ -23,7 +23,7 @@ from finance.checks import (OverrideForm, acknowledge, overrides_for, record_ove
                             take_checks, take_formset_checks, unique_checks)
 from finance.filters import filter_context, get_filter_state
 from finance.forms import (BudgetCategoryFormSet, FRLineItemFormSet, FundingRequestForm,
-                           ProjectTagForm, kind_for)
+                           ProjectTagForm, kind_for, rows_and_blank)
 from finance.models import (FRLineItem, FundingKind, FundingRequest, LineTotals,
                             ParsedTransaction, ProjectTag, budget_name, current_fiscal_year,
                             money, project_tag_costs)
@@ -546,6 +546,7 @@ def funding_edit(request, pk=None):
         'form': form,
         'formset': formset,
         'categories': categories,
+        'blank_line': rows_and_blank(formset),
         'blocks': category_blocks(formset, categories),
         'kind': kind,
         'is_budget': kind == FundingKind.BUDGET,

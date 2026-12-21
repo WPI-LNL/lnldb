@@ -1,9 +1,11 @@
 {% extends 'base_admin.html' %}
-{% load gpa_scale_emoji projection_marks %}
+{% load gpa_scale_emoji projection_marks static %}
 
 {% block title %}Surveys | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Surveys{% endblock %}
 {% block page_sub %}Clients rate each event from 0 to 4, like a GPA.{% endblock %}
+
+{% block extras %}{{ block.super }}<script defer src="{% static 'js/Chart.bundle.min.js' %}"></script>{% endblock %}
 
 {% block page %}
     {# The averages come first and side by side, so all four read together on a computer and lead on a phone. #}

@@ -271,6 +271,12 @@ class FundingRequestAdmin(VersionAdmin):
     search_fields = ('name', 'reference')
     inlines = (BudgetCategoryInline, FRLineItemInline)
 
+    def get_queryset(self, request):
+        """ The list adds up every request in its one query. A request's own page adds up its own, as it is then. """
+        queryset = super(FundingRequestAdmin, self).get_queryset(request)
+        listing = request.resolver_match.url_name.endswith('_changelist')
+        return queryset.with_totals() if listing else queryset
+
     @admin.display(description="Requested")
     def requested(self, obj):
         return obj.total_requested
@@ -316,6 +322,13 @@ class ParsedTransactionAdmin(VersionAdmin):
     raw_id_fields = ('parent_transaction', 'linked_event', 'linked_multibill', 'refund_of')
     list_select_related = ('lnl_spend_category', 'project_tag')
     date_hierarchy = 'effective_date'
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        """ A request's line and a PO's are named after it too, so it is loaded with them. """
+        named_after = {'fr_line_target': 'funding_request', 'po_line': 'purchase_order'}.get(db_field.name)
+        if named_after:
+            kwargs['queryset'] = db_field.remote_field.model.objects.select_related(named_after)
+        return super(ParsedTransactionAdmin, self).formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -455,6 +468,7 @@ class FiscalYearCloseAdmin(VersionAdmin):
 @admin.register(Billing)
 class BillingAdmin(VersionAdmin):
     """ Bills for one event. """
+    list_select_related = ('event',)
 
 
 @admin.register(RuleOverride)

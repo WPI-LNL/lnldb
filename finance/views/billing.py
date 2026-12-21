@@ -29,7 +29,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.core.paginator import Paginator
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Max, Prefetch, Q
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.template.loader import render_to_string
@@ -44,13 +44,14 @@ from pypdf import PdfWriter
 from emails import letters
 from emails.generators import BillingEmailGenerator, DefaultLNLEmailGenerator as DLEG
 from data.views import serve_file
+from events import pricing
 from events.documents import keep
 from events.models import BaseEvent, Document
 from events.states import LOCKED
 from finance.billing import (CLOSABLE, CREATE_ISD, NO_BILL_NEEDED, PAID, READY, STAGE_HELP, STAGES,
                              WAITING_ON_APPROVAL, WAITING_ON_CLIENT, BillItem, attach_closing, attach_payments, billing_items,
-                             by_stage, closable_items, close_item, event_item, filter_items, money_refusal,
-                             ready_sections, sent_on)
+                             by_stage, closable_items, close_item, event_item, filter_items, load_shown,
+                             money_refusal, ready_sections, sent_on)
 from finance.billing_forms import (BillingEmailForm, BillingForm, BillingUpdateForm, BillISDForm, BillPaidForm,
                                    BillSentForm, BillWorktagForm, MultiBillChargeForm, MultiBillForm, MultiBillingEmailForm,
                                    NoBillNeededForm, bill_events, clear_isd, client_tally, release_events)
@@ -384,6 +385,18 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
         return reverse("events:detail", args=(self.billing.event_id,)) + "#billing"
 
 
+def _shown_multibill(pk):
+    """
+    A multi-bill to show, with its events and everything their prices are
+    worked out from loaded at once. A page that saves its total loads the bill
+    plainly instead, so the total is worked out from the rows as they are then.
+    """
+    bill = get_object_or_404(MultiBilling.objects.select_related('org')
+                             .prefetch_related('charges', 'events__billing_org', 'events__org'), pk=pk)
+    pricing.load(bill.events.all())
+    return bill
+
+
 class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, CreateView):
     model = MultiBillingEmail
     form_class = MultiBillingEmailForm
@@ -402,7 +415,8 @@ class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, L
     def dispatch(self, request, *args, **kwargs):
         if not request.user.has_perm(self.perms):
             return super(MultiBillingEmailCreate, self).dispatch(request, *args, **kwargs)    # refuses, saying nothing
-        self.multibilling = get_object_or_404(MultiBilling, pk=self.kwargs['multibilling'])
+        pk = self.kwargs['multibilling']
+        self.multibilling = get_object_or_404(MultiBilling, pk=pk) if request.method == 'POST' else _shown_multibill(pk)
         return super(MultiBillingEmailCreate, self).dispatch(request, *args, **kwargs)
 
     def get_form_kwargs(self):
@@ -679,6 +693,7 @@ def billing_page(request):
              'elsewhere': len(all_years[key]) - len(this_year[key])}
             for key, label in STAGES.items()]
     rows = this_year[stage]
+    load_shown(rows)
     if stage in (WAITING_ON_CLIENT, CREATE_ISD, WAITING_ON_APPROVAL):
         attach_payments(rows)
     elif stage in CLOSABLE:
@@ -790,7 +805,8 @@ def _refuse_change(request, bill):
 @permission_required('events.bill_event', raise_exception=True)
 def multibill_list(request):
     """ Every multi-bill, newest first, with where each stands. """
-    bills = (MultiBilling.objects.select_related('org').prefetch_related('events')
+    bills = (MultiBilling.objects.select_related('org')
+             .prefetch_related(Prefetch('events', BaseEvent.objects.non_polymorphic()), 'multibillingemail_set')
              .annotate(last_emailed=Max('multibillingemail__sent_at'),
                        closed_events=Count('events', filter=Q(events__state__in=LOCKED), distinct=True))
              .order_by('-date_billed', '-pk'))
@@ -809,7 +825,7 @@ def multibill_detail(request, pk):
     One multi-bill: what it covers, what it comes to and why, who it went to
     and when, and what can be done with it next.
     """
-    bill = get_object_or_404(MultiBilling.objects.select_related('org').prefetch_related('charges'), pk=pk)
+    bill = _shown_multibill(pk)
     breakdown = bill.breakdown()
     saved = money(bill.amount)
     has_closed = any(row['event'].closed for row in breakdown['events'])
@@ -1233,7 +1249,7 @@ def generate_multibill_pdf(request, multibilling):
     """ The multi-bill's invoice. ``?raw=true`` gives the bill's own page as HTML, without the events' invoices. """
     if not request.user.has_perm('events.view_event_billing'):
         raise PermissionDenied
-    multibilling = get_object_or_404(MultiBilling, pk=multibilling)
+    multibilling = _shown_multibill(multibilling)
     if request.GET.get('raw'):
         return HttpResponse(render_to_string('finance/multibill_invoice.html', get_multibill_data(multibilling),
                                              request=request))

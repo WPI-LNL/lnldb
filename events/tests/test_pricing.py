@@ -87,6 +87,26 @@ class FreezingTests(Priced, TestCase):
         self.assertEqual(event.cost_total, total)
         self.assertEqual(event_prices([event.pk])[event.pk], total)
 
+    def test_loaded_prices_are_the_same_and_ask_for_nothing_more(self):
+        """``pricing.load``: once it has run, no figure on a page of events asks the database again."""
+        def figures(event):
+            return (event.cost_total, event.cost_total_pre_discount, event.lnl_services_subtotal, event.discount_values,
+                    event.fee_values, event.discount_applied, event.rental_fee_total, event.oneoff_total,
+                    [event.category_subtotal(category) for category in (self.lighting, self.sound)],
+                    [line.cost for line in event.serviceinstance_set.all()],
+                    [line.cost for line in event.extrainstance_set.all()], pricing.problems(event))
+        frozen, unlisted = self.booked(), self.booked()
+        pricing.freeze(frozen)
+        Event2019.objects.filter(pk=unlisted.pk).update(pricelist=None)
+        self.raise_prices()
+        events = [self.event, frozen, unlisted]
+        separately = [figures(self.fresh(event)) for event in events]
+        loaded = [self.fresh(event) for event in events]
+        pricing.load(loaded)
+        with self.assertNumQueries(0):
+            together = [figures(event) for event in loaded]
+        self.assertEqual(together, separately)
+
     def test_a_frozen_event_keeps_its_price(self):
         self.assertComesTo(self.TOTAL)
         pricing.freeze(self.event)

@@ -289,6 +289,20 @@ class AskingWronglyTests(ViewTestCase):
                         '/api/v1/office-hours?day=x', '/api/v1/office-hours?start=x'):
             self.assertEqual(self.client.get(address, follow=True).status_code, 400, address)
 
+    def test_more_officers_and_hours_take_no_more_queries(self):
+        exec_group, term = Group.objects.create(name='Officer'), term_around(timezone.localdate(), test=self)
+        office = Location.objects.create(name="Office", building=Building.objects.create(name="Example Hall"))
+
+        def officers(n):
+            for person in UserFactory.create_batch(n):
+                exec_group.user_set.add(person)
+                Officer.objects.create(user=person, title='Officer %d' % person.pk)
+                OfficeHour.objects.create(term=term, officer=person, day=2, location=office,
+                                          hour_start=datetime.time(10), hour_end=datetime.time(11))
+        for address in ('/api/v1/officers', '/api/v1/office-hours'):
+            with self.subTest(address=address):
+                self.assertQueriesHold(address, officers)
+
     def test_more_events_take_no_more_queries(self):
         def count():
             with CaptureQueriesContext(connection) as queries:

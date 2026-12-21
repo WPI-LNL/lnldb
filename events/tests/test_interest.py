@@ -149,6 +149,20 @@ class InterestTests(ViewTestCase):
         wanted = event.positions.get(person__isnull=True)
         self.assertEqual((wanted.is_chief, wanted.departments, wanted.interests.count()), (True, 'Sound', 1))
 
+    def test_more_events_take_no_more_queries(self):
+        from events.models import Category
+        from .generators import ServiceFactory, ServiceInstanceFactory
+        sound, lighting = Category.objects.create(name='Sound'), Category.objects.create(name='Lighting')
+
+        def add(count):
+            for _ in range(count):
+                booked, bare = self.show('Concert', 5), self.show('Talk', 5)  # with nothing booked, any department
+                for category in (sound, lighting):
+                    ServiceInstanceFactory.create(event=booked, service=ServiceFactory.create(category=category))
+                crew_row(event=booked, tier='chief', person=UserFactory.create(), departments=[lighting])
+                crew_row(event=bare, person=UserFactory.create(), departments=[sound])
+        self.assertQueriesHold(self.page, add)
+
     def test_giving_a_wanted_row_to_someone_already_on_the_crew(self):
         engineer = UserFactory.create()
         own = crew_row(event=self.event, roles=['A2'], person=engineer)

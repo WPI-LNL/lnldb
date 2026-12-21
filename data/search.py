@@ -103,6 +103,11 @@ def words_of(*texts):
     return out
 
 
+def _words_by_pk(qs, *fields):
+    """ ``{pk: words}`` of these fields, for each record. """
+    return {pk: words_of(*texts) for pk, *texts in qs.order_by().values_list('pk', *fields)}
+
+
 def typos_allowed(word):
     # A year, a date or a number is either right or a different one: 2023 is not a typo of 2024.
     if any(c.isdigit() for c in word):
@@ -153,25 +158,16 @@ def word_score(word, tokens):
 
 def _score_rows(query_words, rows):
     """ ``(pk, score)`` for each row whose words hold every typed word. """
-    vocabulary = set()
-    for row in rows:
-        vocabulary.update(row[1])
+    vocabulary = set().union(*(row[1] for row in rows))
     per_word = [word_scores(w, vocabulary) for w in query_words]
+    if not all(per_word):
+        return []
     out = []
     for row in rows:
         tokens = row[1]
-        total = 0
-        for scores in per_word:
-            best = 0
-            for t in tokens:
-                v = scores.get(t, 0)
-                if v > best:
-                    best = v
-            if not best:
-                total = None
-                break
-            total += best
-        if total is not None:
+        # Nearly every row is out at its first word, so this is asked of the set, not of each token in turn.
+        if not any(scores.keys().isdisjoint(tokens) for scores in per_word):
+            total = sum(max(scores[t] for t in tokens if t in scores) for scores in per_word)
             out.append((row, total / len(per_word)))
     return out
 
@@ -367,10 +363,13 @@ class Kind(object):
         if not hits:
             return
         texts = {h.pk: [] for h in hits}
-        for lookup, label, tab in hits[0].fields:
-            for pk, text in self.model().objects.filter(pk__in=list(texts)).values_list('pk', lookup):
-                if text and pk in texts:
-                    texts[pk].append((str(text), label, tab))
+        fields = hits[0].fields
+        rows = list(self.model().objects.filter(pk__in=list(texts)).values_list('pk', *(f[0] for f in fields)))
+        for i, (_, label, tab) in enumerate(fields, start=1):
+            for row in rows:
+                # A meeting with several emails is on several rows, each with its minutes again.
+                if row[i] and (row[i], label, tab) not in texts[row[0]]:
+                    texts[row[0]].append((row[i], label, tab))
         for h in hits:
             best, best_n = None, 0
             for text, label, tab in texts[h.pk]:
@@ -393,12 +392,19 @@ class Kind(object):
         return []
 
 
+@functools.lru_cache(maxsize=12)
+def _month_words(month):
+    """ "march" and "mar". Kept, because strftime is slow to ask for every meeting. """
+    first = datetime.date(2000, month, 1)
+    return first.strftime('%B').lower(), first.strftime('%b').lower()
+
+
 def _years_and_months(dt):
     """ Words that let "gbm march 2024" find a meeting by its date. """
     if not dt:
         return []
     local = timezone.localtime(dt) if timezone.is_aware(dt) else dt
-    return [str(local.year), local.strftime('%B').lower(), local.strftime('%b').lower()]
+    return [str(local.year), *_month_words(local.month)]
 
 
 class Events(Kind):
@@ -467,20 +473,23 @@ class Events(Kind):
         return qs
 
     def search(self, user, query_words, filters):
-        from events.models import Position
+        from events.models import BaseEvent, Location, Organization, Position
         qs = self.apply_filters(self.visible(user), filters)
+        # Places, clients and people are on many events each, so their names are read and split once, not per event.
+        places = _words_by_pk(Location.objects.all(), 'name', 'building__name')
+        clients = _words_by_pk(Organization.objects.all(), 'name', 'shortname')
+        chief_rows = Position.objects.filter(tier='chief', event__isnull=False, person__isnull=False).order_by()
+        people = _words_by_pk(get_user_model().objects.filter(pk__in=chief_rows.values('person')),
+                              'first_name', 'last_name', 'nickname')
         rows = {}
-        for pk, name, start, loc, building in qs.values_list(
-                'pk', 'event_name', 'datetime_start', 'location__name', 'location__building__name'):
-            rows[pk] = [words_of(name, loc, building), start, name or '']
-        for pk, org, short in qs.filter(org__isnull=False).values_list('pk', 'org__name', 'org__shortname'):
+        for pk, name, start, place in qs.values_list('pk', 'event_name', 'datetime_start', 'location'):
+            rows[pk] = [words_of(name) + places.get(place, []), start, name or '']
+        for pk, client in BaseEvent.org.through.objects.values_list('baseevent', 'organization'):
             if pk in rows:
-                rows[pk][0].extend(words_of(org, short))
-        chiefs = Position.objects.filter(event__in=qs.values('pk'), tier='chief', person__isnull=False).values_list(
-            'event_id', 'person__first_name', 'person__last_name', 'person__nickname')
-        for pk, first, last, nick in chiefs:
+                rows[pk][0].extend(clients.get(client, []))
+        for pk, chief in chief_rows.values_list('event', 'person'):
             if pk in rows:
-                rows[pk][0].extend(words_of(first, last, nick))
+                rows[pk][0].extend(people.get(chief, []))
         return self.ranked(user, query_words, [(pk, r[0], r[1], r[2]) for pk, r in rows.items()], qs)
 
     def objects(self, pks):

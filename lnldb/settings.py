@@ -217,7 +217,9 @@ USE_TZ = True
 # without a word: with the old setting, a server on S3 would quietly save uploads to its own disk.
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
-    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    # Tests use the plain names, whatever collectstatic has left in this machine's runtime folder.
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage' if TESTING else
+                    'data.storage.HashedStaticStorage'},
 }
 if env.str("AWS_ACCESS_KEY_ID", ""):
     STORAGES['default'] = {'BACKEND': 'storages.backends.s3boto3.S3Boto3Storage'}
@@ -321,6 +323,7 @@ DEBUG_TOOLBAR_MIDDLEWARE = ('debug_toolbar.middleware.DebugToolbarMiddleware',) 
 USE_WHITENOISE = env.bool("USE_WHITENOISE", default=False)
 WN_MIDDLEWARE = ('whitenoise.middleware.WhiteNoiseMiddleware',) if USE_WHITENOISE else tuple()
 MIDDLEWARE = (
+                 'data.middleware.CompressTextMiddleware',  # first, so it packs what every other one has done
                  'django.middleware.common.CommonMiddleware',
              ) + WN_MIDDLEWARE + (
                  'django.contrib.sessions.middleware.SessionMiddleware',

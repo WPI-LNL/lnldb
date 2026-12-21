@@ -40,17 +40,22 @@ def describe(position):
     return 'Assigned crew%s' % (', %s' % departments if departments else '')
 
 
-def missing_chiefs(event):
+def missing_chiefs(event, projection=None):
     """The departments an event needs a crew chief for and has no row for, chief or wanted: each booked one no chief
     covers, or, with no chief and nothing booked, its first category (projection, for a film). ``[None]`` when it needs
-    a chief and there is no department to say."""
-    rows = event.positions.filter(tier=Position.CHIEF)
-    if rows.filter(person__isnull=True).exists():
+    a chief and there is no department to say. A list prefetches ``crew.CHIEFS_AND_SERVICES`` and hands over the
+    ``projection`` categories, so each event doesn't ask for them."""
+    chiefs = [position for position in event.positions.all() if position.is_chief]
+    if any(chief.person_id is None for chief in chiefs):
         return []  # a chief is already wanted; ask for that
-    if not rows.exists():
-        first = crew.booked(event).first() or crew.categories_on(event).first()
-        return [first]
-    return list(crew.uncovered(event))
+    if chiefs:
+        return crew.uncovered(event)
+    if projection is None:
+        projection = Category.objects.filter(is_projection=True)
+    # As crew.categories_on, once it is known that nothing is booked
+    found = crew.booked(event) or {*event.categories, *(projection if event.is_film else ()), *(
+        area.category for position in event.positions.all() for area in position.areas.all())}
+    return [min(found, key=lambda category: (category.order, category.name), default=None)]
 
 
 def openings(user):
@@ -58,13 +63,13 @@ def openings(user):
     its ``openings``."""
     events = list(visible_to(user, BaseEvent.objects.filter(
         state=State.CONFIRMED, kind__needs_crew=True, datetime_end__gte=timezone.now()))
-        .select_related('location').prefetch_related('occurrences', 'positions__areas__category',
-                                                     'positions__occurrences', 'positions__interests')
+        .select_related('location', 'kind').prefetch_related('occurrences', 'positions__occurrences',
+                                                             'positions__interests', *crew.CHIEFS_AND_SERVICES)
         .order_by('datetime_start'))
-    found = []
+    found, projection = [], Category.objects.filter(is_projection=True)
     for event in events:
         rows = [Opening(event, 'Crew chief%s' % (', %s' % department if department else ''), department=department)
-                for department in missing_chiefs(event)]
+                for department in missing_chiefs(event, projection)]
         for position in event.positions.all():
             if position.person_id is None:
                 interests = list(position.interests.all())

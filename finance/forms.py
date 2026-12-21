@@ -22,14 +22,17 @@ from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Div, Layout
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
-from django.db.models import F, Q, Value
+from django.db.models import F, Prefetch, Q, Value
 from django.forms.models import BaseInlineFormSet, ModelChoiceIterator, inlineformset_factory
 from django.forms.utils import pretty_name
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.utils.functional import cached_property
 from mptt.forms import TreeNodeChoiceField
 
 from data.forms import LinesInlineFormSet
+from data.templatetags.lnldb_tags import share_choices
+from events.models import BaseEvent
 from finance.checks import check_form, note_override
 from finance.importers import CSV_EXTENSIONS, XLSX_EXTENSIONS
 from finance.models import (ZERO, BalanceCheckpoint, BudgetCategory, DrawsOn, Encumbrance,
@@ -77,6 +80,36 @@ def finance_form_helper(**attrs):
     for name, value in attrs.items():
         setattr(helper, name, value)
     return helper
+
+
+def share_row_choices(rows):
+    """
+    Have the forms on one page read each dropdown once between them, rather
+    than once each. Rows can have different fields (money in, money out, a
+    refund), so it goes field by field. Called just before they are drawn.
+    """
+    for name in {name for row in rows for name, field in row.fields.items()
+                 if isinstance(field, forms.ModelChoiceField) and not field.widget.is_hidden}:
+        # Rows known to offer the same take the first one's choices; the first ones are compared by their queries.
+        alike = {}
+        for row in rows:
+            if name in row.fields:
+                key = row.offer_key() if isinstance(row, BaseAllocationForm) else row
+                alike.setdefault(key, []).append(row)
+        share_choices([same[0] for same in alike.values()], [name])
+        for first, *others in alike.values():
+            for row in others:
+                row.fields[name].widget.choices = first.fields[name].widget.choices
+
+
+def rows_and_blank(formset):
+    """
+    The blank row of ``formset`` that a page copies for each one added, once it
+    and the rows before it share their dropdowns (:func:`share_row_choices`).
+    """
+    blank = formset.empty_form
+    share_row_choices([*formset, blank])
+    return blank
 
 
 class ProjectTagChoiceField(TreeNodeChoiceField):
@@ -376,11 +409,24 @@ class FundingRequestChoiceField(forms.ModelChoiceField):
         return obj.picker_label
 
 
+class MultiBillChoiceIterator(ModelChoiceIterator):
+    """
+    The list only counts each bill's events, for a bill named by them, so it
+    reads no more of them than that. The bill chosen is fetched whole.
+    """
+
+    def __init__(self, field):
+        super(MultiBillChoiceIterator, self).__init__(field)
+        self.queryset = self.queryset.prefetch_related(None).prefetch_related(
+            Prefetch('events', BaseEvent.objects.non_polymorphic().only('pk')))
+
+
 class MultiBillChoiceField(forms.ModelChoiceField):
     """
     The multi-bill a payment is for, labeled with its name, when it was sent
     and what it came to: the three things a Treasurer matches a payment by.
     """
+    iterator = MultiBillChoiceIterator
 
     def __init__(self, *args, **kwargs):
         """ Start empty; the form fills the queryset in. """
@@ -526,6 +572,13 @@ def name_boxes(form):
             field.widget.attrs['aria-label'] = field.label or pretty_name(name)
 
 
+#: What the request pickers offer: every request, closed ones included, newest
+#: first, because SGA pays for a request after the spending, often once it is
+#: closed. Budgets too, for SGA's deposit and money returned to SGA. Built once:
+#: working out its totals' SQL again for each row was a good part of the queue.
+REQUESTS_TO_PAY = FundingRequest.objects.with_totals().order_by('-fiscal_year', 'kind', 'reference', 'name')
+
+
 class BaseAllocationForm(forms.ModelForm):
     """
     Shared behavior for editing a :class:`ParsedTransaction`.
@@ -598,6 +651,10 @@ class BaseAllocationForm(forms.ModelForm):
         # Precomputed by callers that render many rows, so the queue works out
         # each line's routing once instead of once per form.
         self._suggestions = kwargs.pop('suggestions', None)
+        # The same dict for every new row on a page, so each question
+        # _offers() asks the database is asked once.
+        offered = kwargs.pop('offered', None)
+        self._offered = {} if offered is None else offered
         #: ``{field name: Suggestion}`` for whatever was filled in from the
         #: export, so templates can say so beside the box. Never a guess.
         self.autofilled = {}
@@ -619,11 +676,7 @@ class BaseAllocationForm(forms.ModelForm):
                      .select_related('credits_fund'))
         self._narrow('project_tag',
                      self._live_or_saved('project_tag', ProjectTag.objects.filter(archived=False)))
-        # Every request, closed ones included, newest first: SGA pays for a
-        # request after the spending, often once it is closed. Budgets too,
-        # for SGA's deposit and money returned to SGA.
-        self._narrow('funding_request', FundingRequest.objects.with_totals()
-                     .order_by('-fiscal_year', 'kind', 'reference', 'name'))
+        self._narrow('funding_request', REQUESTS_TO_PAY)
         # Paid ones too: the payment that pays a bill is often settled after
         # the bill was marked paid by hand.
         self._narrow('linked_multibill', MultiBilling.objects.select_related('org')
@@ -693,6 +746,16 @@ class BaseAllocationForm(forms.ModelForm):
         if self.data:
             return bool(self.data.get(self.add_prefix('allow_cross_year_fr')))
         return bool(self.initial.get('allow_cross_year_fr'))
+
+    def offer_key(self):
+        """
+        What decides the choices this row's dropdowns offer. New rows of one
+        year offer the same ones, so a page reads them once; a saved or
+        submitted row can offer something only it holds, so it stands alone.
+        """
+        if self.instance.pk or self.is_bound:
+            return self
+        return type(self), self._entry_fiscal_year(), self._cross_year_requested()
 
     def _narrow_fr_lines(self):
         """
@@ -869,7 +932,10 @@ class BaseAllocationForm(forms.ModelForm):
             # subclass does not render it.
             if field is None or self.initial.get(name):
                 continue
-            if not self._offers(field, suggestion.value):
+            asked = (name, suggestion.value, self.offer_key())
+            if asked not in self._offered:
+                self._offered[asked] = self._offers(field, suggestion.value)
+            if not self._offered[asked]:
                 continue
             self.initial[name] = suggestion.value
             self.autofilled[name] = suggestion
@@ -1798,6 +1864,7 @@ class BaseSplitFormSet(BaseInlineFormSet):
         """
         self.parent_transaction = kwargs.pop('parent_transaction', None)
         self.can_settle = kwargs.pop('can_settle', True)
+        self._offered = {}
         super(BaseSplitFormSet, self).__init__(*args, **kwargs)
         # Two blank rows to split into; a line already split opens with its entries alone.
         if not self.is_bound and self.initial_form_count():
@@ -1807,7 +1874,15 @@ class BaseSplitFormSet(BaseInlineFormSet):
         """ Pass the parent line down to each slice form. """
         kwargs = super(BaseSplitFormSet, self).get_form_kwargs(index)
         kwargs['parent_transaction'] = self.parent_transaction or self.instance
+        if not self.is_bound:
+            # The same line on every row, so its routing is worked out once.
+            kwargs.update(suggestions=self.suggestions, offered=self._offered)
         return kwargs
+
+    @cached_property
+    def suggestions(self):
+        """ The routing the bank line implies, for the rows and for the page. """
+        return suggest_all(self.parent_transaction or self.instance)
 
     def clean(self):
         """

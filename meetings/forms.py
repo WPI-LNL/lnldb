@@ -6,7 +6,7 @@ from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Button, Layout, Submit
 from django import forms
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 from django.urls.base import reverse
 from django.utils import timezone
 from multiupload.fields import MultiFileField
@@ -46,8 +46,11 @@ def meeting_defaults():
             'minutes': int((datetime.datetime.combine(datetime.date.min, row.end) -
                             datetime.datetime.combine(datetime.date.min, row.start)).total_seconds() // 60),
         })
-    for kind in MeetingType.objects.filter(archived=False):
-        last = Meeting.objects.filter(meeting_type=kind).order_by('-datetime').first()
+    kinds = MeetingType.objects.filter(archived=False).annotate(last=Subquery(
+        Meeting.objects.filter(meeting_type=OuterRef('pk')).order_by('-datetime').values('pk')[:1]))
+    latest = Meeting.objects.only('datetime', 'duration', 'location').in_bulk([kind.last for kind in kinds if kind.last])
+    for kind in kinds:
+        last = latest.get(kind.last)
         terms = by_type.get(kind.pk, [])
         if last is None and not terms:
             continue

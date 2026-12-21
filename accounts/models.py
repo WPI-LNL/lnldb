@@ -22,6 +22,7 @@ from data.images import CompressedImageField
 from data.phones import tidy
 from data.storage import OverwriteStorage
 from events.models import Organization
+from helpers.challenges import in_group
 from meetings.models import MeetingType
 
 import os
@@ -129,8 +130,7 @@ class User(AbstractUser):
     @property
     def is_lnl(self):
         """True for anyone in an LNL member group: Alumni, Active, Officer, Associate, Away or Inactive."""
-        return self.groups.filter(Q(name="Alumni") | Q(name="Active") | Q(name="Officer") | Q(name="Associate") | Q(
-            name="Away") | Q(name="Inactive")).exists()
+        return in_group(self, 'Alumni', 'Active', 'Officer', 'Associate', 'Away', 'Inactive')
 
     @property
     def repeater_ok(self):

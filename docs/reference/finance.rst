@@ -2519,6 +2519,17 @@ type; and the Balances tab's payments against each bill. The ledger's
 multi-bill with a payment linked to it cannot be deleted
 (``on_delete=PROTECT``; the delete page refuses with a message).
 
+**Many events at once.** Sharing a multi-bill out means pricing every event on
+it, so a page that adds up a year's events prices each one once: it makes a
+:class:`finance.activity.Prices` and hands it to every figure on the page. Where
+a page only wants the total, or only the events with something wrong,
+:func:`~finance.calculators.billing_totals` and the ``flag`` of
+:func:`~finance.calculators.event_pnl_rows` work it out from the bills' rows
+(:func:`~finance.calculators.latest_bills`) without loading the rest. They must
+agree with ``latest_bill``, ``event_billed`` and the P&L's own rows;
+``finance.tests.test_page_speed`` holds them to it, and holds the pages to the
+same number of queries however many rows they have.
+
 Splitting by hand is still offered: the row's *Or split across its N events*
 tag opens the split page, which lays out one row per show, each with its share
 of the payment by price (``split_by_price`` of the bank line, as a linked
@@ -2919,8 +2930,12 @@ Projection's side and everything else on Event Production's
 when every event on it is. The old lists had two overlapping projection
 filters, *hide* and *only*, and a show with a screen and lighting passed both.
 
-**The page's cost.** An event's current price (``cost_total``) costs several
-queries, so it is worked out only for the tab on screen: for *Ready to bill*,
+**The page's cost.** Nearly every event ever billed is paid, so
+:func:`~finance.billing.billing_items` picks each event's bill out of the bills'
+rows and loads whole events only for the unpaid ones. What a tab shows of its
+rows (client, contact, charges, today's price) is loaded once for all of them,
+by :func:`~finance.billing.load_shown`. An event's current price
+(``cost_total``) is worked out only for the tab on screen: for *Ready to bill*,
 and for the *Event now* warning on a bill whose event has since changed price.
 
 **The old lists and their calendars were removed**, not kept beside the page.

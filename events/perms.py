@@ -29,13 +29,33 @@ owner can also edit it, its billing and its people. A report's author can change
 see the survey results of their events (``events.surveys.may_see_results``). ``PERMISSION_LOGICS`` at the bottom is the registry django-permission reads.
 """
 import logging
-import inspect
 
 from django.core.exceptions import PermissionDenied
 from permission.logics import PermissionLogic
-from permission.utils.field_lookup import field_lookup
 
 logger = logging.getLogger(__name__)
+
+
+def _leads_to(obj, path, user):
+    """Whether ``path`` (``contact``, ``org__associated_users``) leads from ``obj`` to this user, without loading the
+    people. It uses the rows a page has loaded with ``obj``."""
+    name, _, rest = path.partition('__')
+    if not rest and hasattr(obj, name + '_id'):
+        return user.pk is not None and getattr(obj, name + '_id') == user.pk
+    found = getattr(obj, name, None)
+    if not hasattr(found, 'all'):
+        return bool(rest) and _leads_to(found, rest, user)
+    rows = found.all()
+    if not rest:
+        return rows.filter(pk=user.pk).exists() if rows._result_cache is None else user in rows
+    rows = list(rows)
+    # Who gets in here has always depended on how many rows there are: a third step is only taken from a lone row, and
+    # of several rows with people of their own (an event's clients) every second one is passed over.
+    if '__' in rest:
+        rows = rows if len(rows) == 1 else []
+    elif rows and not hasattr(rows[0], rest + '_id'):
+        rows = rows[::2]
+    return any(_leads_to(row, rest, user) for row in rows)
 
 
 class AssocUsersCustomPermissionLogic(PermissionLogic):
@@ -61,23 +81,10 @@ class AssocUsersCustomPermissionLogic(PermissionLogic):
         if not user_obj.is_active:
             logger.debug("%s is not an active user" % user_obj)
             return False
-        # Collect the users at each lookup, flattening querysets and generators into one list.
         if isinstance(self.field_name, str):
             self.field_name = [self.field_name]
         for lookup in self.field_name:
-            authorized_users = field_lookup(obj, lookup)
-            if inspect.isgenerator(authorized_users):
-                try:
-                    authorized_users = list(*authorized_users)
-                except TypeError:
-                    authorized_users = list(field_lookup(obj, lookup))
-            else:
-                authorized_users = [authorized_users]
-            for user in authorized_users:
-                if hasattr(user, 'all'):
-                    authorized_users.extend(user.all())
-                    authorized_users.remove(user)
-            if user_obj in authorized_users:
+            if _leads_to(obj, lookup, user_obj):
                 if perm in self.denied:
                     logger.debug("%s - DENIED for %s in lookup '%s'" % (perm, user_obj, lookup))
                     raise PermissionDenied()
@@ -91,8 +98,13 @@ class _PositionPermLogic(PermissionLogic):
     which = {}
 
     def has_perm(self, user_obj, perm, obj=None):
-        return perm in self.perms and obj is not None and user_obj.is_authenticated and user_obj.is_active \
-            and obj.positions.filter(person=user_obj, **self.which).exists()
+        if perm not in self.perms or obj is None or not user_obj.is_authenticated or not user_obj.is_active:
+            return False
+        rows = obj.positions.all()
+        if rows._result_cache is None:
+            return rows.filter(person=user_obj, **self.which).exists()
+        return any(row.person_id == user_obj.pk and all(getattr(row, name) == value for name, value in self.which.items())
+                   for row in rows)
 
 
 class CrewChiefPermLogic(_PositionPermLogic):

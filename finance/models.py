@@ -30,6 +30,7 @@ import datetime
 import hashlib
 import re
 import time
+from collections import defaultdict
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 import reversion
@@ -747,10 +748,12 @@ def _client_type_of_fund(fund):
 
 def _services_of(event):
     """ The service categories (Lighting, Sound, ...) an event booked. """
+    from events.models import rows_of
+
     # Event2019 keeps services in ServiceInstance rows...
     instances = getattr(event, 'serviceinstance_set', None)
     if instances is not None:
-        names = list(instances.values_list('service__category__name', flat=True))
+        names = [row.service.category.name for row in rows_of(instances, 'service__category')]
         if names:
             return sorted(set(n for n in names if n))
     # ...while the legacy Event model has direct FKs.
@@ -1568,6 +1571,21 @@ def _count_subquery(queryset, group_by):
         Value(0), output_field=models.IntegerField())
 
 
+def request_charges(requests):
+    """
+    ``{funding request pk: [(date, amount)]}``: the spending that reached Workday
+    against each of these funding requests, oldest first, in one query.
+    """
+    out = defaultdict(list)
+    for request, date, amount in (ParsedTransaction.objects
+                                  .filter(fr_line_target__funding_request__in=requests,
+                                          parent_transaction__isnull=False)
+                                  .order_by('effective_date', 'pk')
+                                  .values_list('fr_line_target__funding_request', 'effective_date', 'amount')):
+        out[request].append((date, amount))
+    return out
+
+
 class FundingRequestQuerySet(models.QuerySet):
     """ Annotations for the funding request listings and burndown bars. """
 
@@ -2158,7 +2176,7 @@ class FundingRequest(models.Model):
             return "Fully reimbursed"
         return "Nothing spent yet"
 
-    def unreimbursed_since(self, books_start=None):
+    def unreimbursed_since(self, books_start=None, charged=None):
         """
         The date of the oldest charge SGA has not yet paid for, or ``None``.
 
@@ -2166,6 +2184,8 @@ class FundingRequest(models.Model):
         receivable ages: whatever is still owed is the most recent spending,
         and the date returned is when the oldest of that was spent. Money owed
         when the books started counts as spent the day before they did.
+        ``charged`` is this request's :func:`request_charges`, when the caller
+        has read them for many requests at once.
         """
         if self.awaiting_sga <= 0:
             return None
@@ -2175,11 +2195,7 @@ class FundingRequest(models.Model):
             start = books_start or books_start_date()
             if start is not None:
                 charges.append((start - datetime.timedelta(days=1), opening))
-        for date, amount in (ParsedTransaction.objects
-                             .filter(fr_line_target__funding_request=self,
-                                     parent_transaction__isnull=False)
-                             .order_by('effective_date', 'pk')
-                             .values_list('effective_date', 'amount')):
+        for date, amount in request_charges([self])[self.pk] if charged is None else charged:
             # Expenses are negative; a refund is a positive one that un-spends.
             charges.append((date, -money(amount)))
         paid = self.total_received + max(-opening, ZERO)

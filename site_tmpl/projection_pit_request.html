@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load crispy_forms_tags %}
+{% load crispy_forms_tags lnldb_tags %}
 {% comment %}
     Asking for a PIT, and changing or reviewing a request (projection.views). One already made says whose it is, and
     has a way back.
@@ -25,5 +25,5 @@
 {% endblock %}
 
 {% block extras %}
-{{ form.media }}
+{{ form.media|deferred }}
 {% endblock %}

@@ -16,13 +16,10 @@
         <meta name="author" content="">
 
         {% include 'partials/_vendor_assets.html' %}
-        <script src="{% static 'js/Chart.bundle.min.js' %}"></script>
-        <script>lnlThemeCharts();</script>
-
         <link href='{% static 'ajax_select/css/ajax_select.css' %}' rel="stylesheet" type="text/css">
-        <script src="{% static 'ajax_select/js/ajax_select.js' %}"></script>
+        <script defer src="{% static 'ajax_select/js/ajax_select.js' %}"></script>
 
-        <link rel="stylesheet" type="text/css" href="{% static 'hijack/hijack.css' %}" />
+        {% if request.user.is_hijacked %}<link rel="stylesheet" type="text/css" href="{% static 'hijack/hijack.css' %}" />{% endif %}
         {% if CCSS == 'survey' %}
         <link rel="stylesheet" type="text/css" href="{% static 'css/survey.css' %}"/>
         {% endif %}

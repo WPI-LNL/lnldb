@@ -16,4 +16,4 @@
     </form>
 {% endblock %}
 
-{% block extras %}{{ form.media }}{% endblock %}
+{% block extras %}{{ form.media|deferred }}{% endblock %}

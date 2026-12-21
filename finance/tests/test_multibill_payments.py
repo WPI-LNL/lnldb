@@ -183,7 +183,7 @@ class ShareTests(MultibillFixture, CacheResetMixin, TestCase):
     def test_the_balances_count_each_events_share_as_paid_in(self):
         self.linked('100.00')
         books = balances.Books()
-        payments = {item.event.pk: item.payments for item in books.billed_events}
+        payments = {item.event.pk: item.payments for item in books.billed_events(PAID_IN)}
         self.assertEqual(payments[self.films[0].pk], [(PAID_IN, Decimal('50.00'))])
         unpaid = books.billed_unpaid(books.billing_account, datetime.date(2025, 10, 31))
         self.assertEqual(sum(bill.owed for bill in unpaid), Decimal('200.00'))

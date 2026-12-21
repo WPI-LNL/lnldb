@@ -17,6 +17,8 @@ from django.conf import settings
 from django.contrib.humanize.templatetags.humanize import intcomma
 from django.contrib.staticfiles import finders
 from django.contrib.staticfiles.storage import staticfiles_storage
+from django.template.base import render_value_in_context
+from django.template.defaultfilters import date as date_filter
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
@@ -40,10 +42,13 @@ def asset(path):
     nothing, which is the hardest kind of bug to attribute.
 
     In development the stamp is the file's modification time. In production
-    files only change when a deploy does, so the release SHA is exactly right
-    and no filesystem call is made per request.
+    the name itself changes with the file (``data.storage.HashedStaticStorage``),
+    so it needs no stamp; until ``collectstatic`` has given it one, the release
+    SHA stands in, and no filesystem call is made per request.
     """
     url = staticfiles_storage.url(path)
+    if not url.endswith('/' + path):
+        return url
     stamp = _asset_stamp(path)
     return '%s?v=%s' % (url, stamp) if stamp else url
 
@@ -97,6 +102,27 @@ def figure(value):
     if value is None or value == '':
         return format_html('<span class="fin-unknown" title="{}">?</span>', 'Not known yet')
     return money(value)
+
+
+@register.simple_tag(takes_context=True)
+def report_cell(context, value, column):
+    """
+    One cell of a report's table, drawn by the kind of its column. A figure not
+    known yet is ``?`` and one that does not apply to its row a gray dash. In
+    Python rather than a template of its own because a report draws hundreds.
+    """
+    if getattr(value, 'is_unknown', False):
+        return figure(None)
+    if value is None or value == '':
+        return mark_safe('<span class="lnl-na" title="Does not apply here">—</span>')
+    if column.kind == 'money':
+        return money(value, column.signed)
+    if column.kind == 'date':
+        return date_filter(value, 'M j, Y')
+    text = render_value_in_context(value, context)
+    if column.kind == 'percent':
+        return format_html('{}%', text)
+    return format_html('+{}', text) if column.signed and value > 0 else text
 
 
 @register.filter

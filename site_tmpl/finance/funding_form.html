@@ -94,7 +94,7 @@
                     category. __prefix__ becomes the next free form number.
                 {% endcomment %}
                 <template id="fin-line-template">
-                    {% include 'finance/partials/_fr_line_row.html' with f=formset.empty_form %}
+                    {% include 'finance/partials/_fr_line_row.html' with f=blank_line %}
                 </template>
                 <template id="fin-category-template">
                     <tbody class="fin-cat-block" data-key="">
@@ -124,5 +124,5 @@
 
 {% block finalsay %}
 {{ block.super }}
-<script src="{% asset 'js/fr_lines.js' %}"></script>
+<script defer src="{% asset 'js/fr_lines.js' %}"></script>
 {% endblock %}

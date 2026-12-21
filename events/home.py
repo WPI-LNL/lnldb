@@ -39,7 +39,7 @@ from django.utils import timezone
 from data.models import HOME_SECTIONS, HomeSection
 from data.templatetags.lnldb_tags import day, when
 from events import reports
-from events.models import HAS_PROJECTION, BaseEvent, EventKind
+from events.models import HAS_PROJECTION, BaseEvent, EventKind, with_bills
 from events.lists import LISTS, events_url
 from events.states import NOT_OFF, UNDER_WAY, State
 from events.visibility import visible_to
@@ -83,19 +83,26 @@ class Section(object):
         return max(self.total - len(self.rows), 0)
 
 
+def _first(events):
+    """ The first few events, and how many there are in all, counted only when there may be more of them. """
+    rows = list(events[:SHOW])
+    return {'rows': rows, 'total': len(rows) if len(rows) < SHOW else events.count()}
+
+
 def _my_next_events(user, now):
     """ Events this person chiefs or crews that have not ended yet, soonest first. """
     events = BaseEvent.objects.filter(NOT_OFF, datetime_end__gte=now).exclude(state=State.CLOSED)\
         .filter(Q(positions__person=user) | Q(hours__user=user)).distinct()\
-        .select_related('location').order_by('datetime_start')
+        .select_related('location', 'kind').order_by('datetime_start')
+    first = _first(events)
     rows = []
     jobs = {}
-    for position in user.positions.filter(event__in=events):  # someone in two departments has two rows
+    for position in user.positions.filter(event__in=first['rows']):  # someone in two departments has two rows
         jobs.setdefault(position.event_id, []).append(position.job)
-    for event in events[:SHOW]:
+    for event in first['rows']:
         rows.append({'event': event, 'role': ', '.join(dict.fromkeys(jobs.get(event.pk, ['Crew']))),
                      'on_now': event.datetime_start <= now})
-    return rows, events.count()
+    return rows, first['total']
 
 
 def _owed_after_events(user, now):
@@ -119,15 +126,16 @@ def _owed_after_events(user, now):
 def _needs_chief(user, now):
     """ The Needs a chief list (events/lists.py), limited to the next three weeks. """
     events = LISTS['needs-chief'].events().filter(datetime_start__gte=now, datetime_start__lte=now + CHIEF_HORIZON)
-    return visible_to(user, events).select_related('location').order_by('datetime_start')
+    return visible_to(user, events).select_related('location', 'kind').order_by('datetime_start')
 
 
 def _missing_chief_this_week(user, now):
     """ The VP's Needs a chief, limited to the next week and Event Production's side: a film's chief is the Head
     Projectionist's to find, and a film is one by its kind, so an event that books projection stays here. Each
     event's ``gaps`` say what is missing. """
-    from events.crew import chief_gaps
-    events = list(_needs_chief(user, now).filter(datetime_start__lte=now + URGENT_HORIZON).exclude(HAS_PROJECTION))
+    from events.crew import CHIEFS_AND_SERVICES, chief_gaps
+    events = list(_needs_chief(user, now).filter(datetime_start__lte=now + URGENT_HORIZON).exclude(HAS_PROJECTION)
+                  .prefetch_related(*CHIEFS_AND_SERVICES))
     for event in events:
         event.gaps = chief_gaps(event)
     return events
@@ -204,11 +212,11 @@ def _films_needing_details(user, now):
 def _projectionists_needed(user, now):
     """ The Head Projectionist's crew gaps: confirmed films in the next three weeks missing a chief (``chief_gaps``)
     or with wanted crew rows nobody fills yet. """
-    from events.crew import chief_gaps
+    from events.crew import CHIEFS_AND_SERVICES, chief_gaps
     from events.interest import describe
     events = visible_to(user, BaseEvent.objects.filter(
         HAS_PROJECTION, state=State.CONFIRMED, datetime_start__gte=now, datetime_start__lte=now + CHIEF_HORIZON)) \
-        .select_related('location').prefetch_related('positions__areas__category').order_by('datetime_start')
+        .select_related('location', 'kind').prefetch_related(*CHIEFS_AND_SERVICES).order_by('datetime_start')
     rows = []
     for event in events:
         missing = chief_gaps(event) + [describe(position) for position in event.positions.all()
@@ -222,7 +230,7 @@ def _film_nights_this_week(user, now):
     """ Films in the next seven days, with their chiefs, as Happening soon shows them. """
     return visible_to(user, BaseEvent.objects.filter(
         HAS_PROJECTION, datetime_start__gte=now, datetime_start__lte=now + URGENT_HORIZON).filter(UNDER_WAY)) \
-        .select_related('location').prefetch_related('org', 'positions__areas__category', 'positions__person') \
+        .select_related('location', 'kind').prefetch_related('org', 'positions__areas__category', 'positions__person') \
         .order_by('datetime_start')
 
 
@@ -240,7 +248,7 @@ def _not_advertised(user, now):
 
 def _awaiting_approval(user, now):
     return visible_to(user, LISTS['requested'].events().filter(datetime_end__gte=now))\
-        .select_related('location').order_by('datetime_start')
+        .select_related('location', 'kind').order_by('datetime_start')
 
 
 def _checkin(user, now):
@@ -307,7 +315,7 @@ def _soon(user, now):
     events = visible_to(user, BaseEvent.objects.filter(
         Q(datetime_start__range=(today_min, end_max)) | Q(datetime_end__range=(today_min, end_max))))\
         .filter(UNDER_WAY)\
-        .select_related('location').prefetch_related('org', 'positions__areas__category', 'positions__person').order_by('datetime_start')
+        .select_related('location', 'kind').prefetch_related('org', 'positions__areas__category', 'positions__person').order_by('datetime_start')
     return events, max(round(hours / 24), 2)
 
 
@@ -329,7 +337,7 @@ def _allowed(user):
     goes in the role block.
     """
     rows = {row.key: row for row in HomeSection.objects.prefetch_related('groups', 'positions', 'role_groups')}
-    mine = set(user.groups.values_list('pk', flat=True))
+    mine = {group.pk for group in user.groups.all()}
     roles = roles_of(user)
     default = {key: order for key, name, place, order in HOME_SECTIONS}
     places = {key: place for key, name, place, order in HOME_SECTIONS}
@@ -462,15 +470,13 @@ def build(user, now=None):
                         more_label='Calendar', empty='Nothing is on in the next %d days.' % days))
 
     if allowed('chief') and user.has_perm('events.can_chief_event') and user.has_perm('events.view_events'):
-        events = _needs_chief(user, now)
-        add(Section('chief', 'Needs a chief in the next three weeks', events[:SHOW],
-                    total=events.count(), more_url=events_url('needs-chief'),
+        add(Section('chief', 'Needs a chief in the next three weeks', **_first(_needs_chief(user, now)),
+                    more_url=events_url('needs-chief'),
                     more_label='Every event that needs a chief',
                     empty='Every event in the next three weeks has its chiefs.'))
 
     if allowed('approve') and user.has_perm('events.approve_event'):
-        events = _awaiting_approval(user, now)
-        add(Section('approve', 'Requests waiting for an answer', events[:SHOW], total=events.count(),
+        add(Section('approve', 'Requests waiting for an answer', **_first(_awaiting_approval(user, now)),
                     more_url=events_url('requested'), more_label='Requested events',
                     empty='No requests waiting.'))
 
@@ -499,8 +505,8 @@ def build(user, now=None):
 
     if allowed('payers') and user.has_perm('events.view_events'):
         from events.jobs import without_payer
-        events = visible_to(user, without_payer(now)).select_related('location')
-        add(Section('payers', 'No payer yet', events[:SHOW], total=events.count(),
+        events = visible_to(user, without_payer(now)).select_related('location', 'kind')
+        add(Section('payers', 'No payer yet', **_first(events),
                     empty='Every event in the next three weeks has someone to pay for it.'))
 
     if user.has_perm('finance.view_subledger') and (allowed('unpaid') or allowed('year')):
@@ -543,8 +549,7 @@ def build(user, now=None):
                         total=len(rows), more_url=reverse('events:open-positions'), more_label='Open positions',
                         empty='Every film in the next three weeks has its crew.'))
         if allowed('film-week'):
-            events = _film_nights_this_week(user, now)
-            add(Section('film-week', 'Film nights this week', events[:SHOW], total=events.count(),
+            add(Section('film-week', 'Film nights this week', **_first(_film_nights_this_week(user, now)),
                         empty='No films this week.'))
 
     notices, unattended, no_minutes = _secretarys_meetings(now)
@@ -621,7 +626,7 @@ def build(user, now=None):
             add(Section('money', 'Billing and money', counts=counts))
 
     if allowed('requests') and not user.is_lnl:
-        requests = user.submitter.filter(NOT_OFF, datetime_end__gte=now)\
+        requests = with_bills(user.submitter.filter(NOT_OFF, datetime_end__gte=now))\
             .select_related('location').order_by('datetime_start')
         add(Section('requests', 'Your upcoming requests', requests[:10], total=requests.count(),
                     more_url=reverse('my:workorders'), more_label='My workorders',
