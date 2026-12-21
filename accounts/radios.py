@@ -1,17 +1,20 @@
-"""Checking LNL's radios out of the multi unit charger (MUC) and back (``docs/plans/radios.md``), as key rings are in
+"""LNL's radios and members' own (``docs/plans/radios.md``).
+
+Checking LNL's radios out of the multi unit charger (MUC) and back (``docs/plans/radios.md``), as key rings are in
 the lockbox (``access/lockbox.py``). Checking out or in ticks the radios in the charger; a hand-off happens away from
 it, so it checks nothing. Radios have no owner, so nobody is told of a move and nothing is sent however long one is
 out (R3). A radio not ticked shows *Missing* until a later check ticks it, and the Repeater Manager group is told the
 first time a check finds it missing, each in the ways they chose in Preferences, as the lockbox tells exec (R9)."""
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
 from events.models import get_host
 from events.tell import tell_always
 
-from .models import Radio, RadioMove
+from .models import Radio, RadioChange, RadioMove
 
 #: The groups whose members may take a radio or be handed one (``accounts.use_radio`` is granted to the same ones).
 GROUPS = ('Active', 'Officer', 'Alumni')
@@ -37,7 +40,7 @@ def record_agreement(user, answer):
 
 def expected_in_charger(radio):
     """The other radios that should be in the charger, to be ticked."""
-    return Radio.objects.filter(checkout=True, holder__isnull=True).exclude(pk=radio.pk)
+    return Radio.objects.lnl().filter(checkout=True, holder__isnull=True).exclude(pk=radio.pk)
 
 
 def allowed(radio, kind):
@@ -87,7 +90,7 @@ def move(radio, kind, by, in_charger, to=None):
 
 
 def _tell_missing(entry, missing):
-    managers = get_user_model().objects.filter(groups__name=MANAGERS, is_active=True).distinct()
+    managers = _managers()
     names = sorted(str(gone) for gone in missing)
     tell_always(managers, 'Radios missing from the charger: %s' % ', '.join(names),
                 "When %s %s %s, on %s, these weren't in the charger:\n\n%s\n\nThe radio log: %s" % (
@@ -100,3 +103,96 @@ def flagged():
     """Radios the last charger check found missing that are still meant to be in the charger."""
     last = RadioMove.objects.exclude(kind=RadioMove.HAND_OFF).first()
     return set(last.missing.filter(holder__isnull=True, checkout=True)) if last else set()
+
+
+# --- Members' own radios (Phase 4, R15 and R16) -------------------------------------------------------------------
+
+def _managers():
+    return get_user_model().objects.filter(groups__name=MANAGERS, is_active=True).distinct()
+
+
+def _log(radio, kind, by, note='', to=None):
+    return RadioChange.objects.create(radio=radio, kind=kind, by=by, to=to, note=note)
+
+
+def _with_note(text, note):
+    return text + ('\n\nNote: %s' % note if note else '')
+
+
+def add(radio, owner, note=''):
+    """Save a member's new radio, waiting for the Repeater Manager's approval, and tell them."""
+    radio.owner, radio.status = owner, Radio.ASKED
+    radio.save()
+    _log(radio, RadioChange.ADDED, owner, note)
+    tell_always(_managers(), 'Radio to approve: %s' % radio, _with_note(
+        "%s added a radio: %s, serial %s.%s\n\nApprove or turn it down: %s" % (
+            owner, radio, radio.serial or 'not given',
+            ' They need help programming it.' if radio.needs_help else '',
+            get_host() + reverse('accounts:radio-requests')), note))
+    return radio
+
+
+def may_transfer_to(person, radio):
+    """Someone in LNL who has agreed to the repeater guidelines, other than the owner."""
+    return person is not None and person.pk != radio.owner_id and person.is_lnl and person.repeater_ok
+
+
+@transaction.atomic
+def ask_transfer(radio, by, to, note=''):
+    """The owner asks to give their radio to another member; it waits for the Repeater Manager."""
+    radio = Radio.objects.select_for_update().get(pk=radio.pk)
+    if radio.status != Radio.ACTIVE or radio.transfer_to_id:
+        raise ValueError("%s can't be transferred now." % radio)
+    if not may_transfer_to(to, radio):
+        raise ValueError("%s isn't in LNL or hasn't agreed to the repeater guidelines." % to)
+    radio.transfer_to = to
+    radio.save()
+    _log(radio, RadioChange.TRANSFER_ASKED, by, note, to=to)
+    tell_always(_managers(), 'Radio transfer to approve: %s' % radio, _with_note(
+        "%s asked to transfer %s to %s. It needs reprogramming with %s's MDC.\n\nApprove or turn it down: %s" % (
+            by, radio, to, to, get_host() + reverse('accounts:radio-requests')), note))
+    return radio
+
+
+@transaction.atomic
+def retire(radio, by, note=''):
+    """The owner takes their radio off the repeater, at once; a transfer waiting is dropped."""
+    radio = Radio.objects.select_for_update().get(pk=radio.pk)
+    if radio.status not in (Radio.ASKED, Radio.ACTIVE):
+        raise ValueError("%s is already %s." % (radio, radio.get_status_display().lower()))
+    radio.status, radio.transfer_to = Radio.RETIRED, None
+    radio.save()
+    _log(radio, RadioChange.RETIRED, by, note)
+    return radio
+
+
+@transaction.atomic
+def decide(radio, by, approve, note=''):
+    """The Repeater Manager approves or turns down a radio waiting to be added, or a transfer waiting; the owner is told,
+    and for a transfer the new owner too."""
+    radio = Radio.objects.select_for_update().get(pk=radio.pk)
+    owner, to = radio.owner, radio.transfer_to
+    if radio.status == Radio.ASKED:
+        radio.status = Radio.ACTIVE if approve else Radio.TURNED_DOWN
+        kind = RadioChange.APPROVED if approve else RadioChange.TURNED_DOWN
+        told, what = [owner], "Your radio %s was %s" % (radio, 'approved' if approve else 'turned down')
+    elif to is not None:
+        if approve:
+            radio.owner = to
+        radio.transfer_to = None
+        kind = RadioChange.TRANSFERRED if approve else RadioChange.TRANSFER_TURNED_DOWN
+        told = [owner, to]
+        what = "The transfer of %s from %s to %s was %s" % (radio, owner, to, 'approved' if approve else 'turned down')
+    else:
+        raise ValueError("%s isn't waiting for a decision." % radio)
+    radio.save()
+    _log(radio, kind, by, note, to=to if kind in (RadioChange.TRANSFERRED, RadioChange.TRANSFER_TURNED_DOWN) else None)
+    tell_always(told, what, _with_note("%s by %s.\n\nYour radios: %s" % (
+        what, by, get_host() + reverse('accounts:radio-mine')), note))
+    return radio
+
+
+def waiting():
+    """Members' radios waiting for the Repeater Manager: new ones, then transfers."""
+    return Radio.objects.members().filter(Q(status=Radio.ASKED) | Q(status=Radio.ACTIVE, transfer_to__isnull=False))\
+        .select_related('owner', 'transfer_to').order_by('pk')

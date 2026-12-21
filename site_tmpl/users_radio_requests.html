@@ -1,0 +1,73 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    The Repeater Manager's queue (accounts.views.radio_requests, docs/plans/radios.md, Phase 4): members' radios to
+    approve and transfers waiting, with Approve and Turn down; every member's radio in use with its owner's MDC; and
+    the log.
+{% endcomment %}
+{% block title %}Radio requests | Lens and Lights at WPI{% endblock %}
+{% block page_title %}Radio requests{% endblock %}
+{% block page_sub %}Members' radios to approve, and transfers between members. The owner is sent your note.{% endblock %}
+
+{% block page %}
+<section aria-labelledby="waiting">
+    <h2 class="lnl-section-title" id="waiting">Waiting <span class="lnl-count">{{ waiting|length }}</span></h2>
+    {% if waiting %}
+    <div class="lnl-table-wrap">
+    <table class="table align-middle lnl-table lnl-stack-table lnl-stack-side-actions">
+        <thead><tr><th>Radio</th><th>What</th><th><span class="visually-hidden">Decide</span></th></tr></thead>
+        <tbody>
+        {% for radio in waiting %}
+            <tr>
+                <td data-col="title">
+                    {{ radio }} <span class="text-body-secondary">({{ radio.owner }})</span>
+                    <div class="small text-body-secondary">Serial {{ radio.serial|default:"not given" }}{% if radio.needs_help %} &middot; needs help programming{% endif %}</div>
+                </td>
+                <td data-col="note">
+                    {% if radio.transfer_to %}<span class="lnl-tag lnl-tag-info">Transfer</span> to {{ radio.transfer_to }}{% if radio.transfer_to.mdc %}, MDC {{ radio.transfer_to.mdc }}{% else %}, who has no MDC yet{% endif %}
+                    {% else %}<span class="lnl-tag lnl-tag-info">New</span>{% if radio.owner.mdc %} MDC {{ radio.owner.mdc }}{% else %} {{ radio.owner }} has no MDC yet{% endif %}{% endif %}
+                </td>
+                <td class="text-end" data-col="actions">
+                    <a href="{% url 'accounts:radio-decide' radio.pk 'approve' %}" class="btn btn-outline-secondary">Approve</a>
+                    <a href="{% url 'accounts:radio-decide' radio.pk 'turn-down' %}" class="btn btn-outline-secondary">Turn down</a>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+        <p class="lnl-empty-state">Nothing is waiting.</p>
+    {% endif %}
+</section>
+
+<section class="mt-4" aria-labelledby="in-use">
+    <h2 class="lnl-section-title" id="in-use">Members' radios in use <span class="lnl-count">{{ in_use|length }}</span></h2>
+    {% if in_use %}
+    <div class="lnl-table-wrap">
+    <table class="table align-middle lnl-table lnl-stack-table">
+        <thead><tr><th>Owner</th><th>Radio</th><th>Serial</th><th>MDC</th></tr></thead>
+        <tbody>
+        {% for radio in in_use %}
+            <tr>
+                <td data-col="title"><a href="{% url 'accounts:detail' radio.owner_id %}">{{ radio.owner }}</a></td>
+                <td data-label="Radio">{{ radio }}{% if radio.needs_help %} <span class="lnl-tag lnl-tag-warn">Needs help programming</span>{% endif %}</td>
+                <td data-label="Serial">{{ radio.serial|default:"" }}</td>
+                <td data-label="MDC" class="lnl-num">{{ radio.owner.mdc|default:"" }}{% if not radio.owner.mdc %}<span class="lnl-na">None yet</span>{% endif %}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+        <p class="lnl-empty-state">No member's radio is in use yet.</p>
+    {% endif %}
+</section>
+
+{% if log %}
+<section class="mt-4" aria-labelledby="log">
+    <h2 class="lnl-section-title" id="log">Log</h2>
+    {% include 'partials/_radio_changes.html' %}
+</section>
+{% endif %}
+{% endblock %}

@@ -38,7 +38,7 @@ from slack.api import lookup_user, user_profile, check_presence, user_add, user_
 
 from . import forms, radios as radio_moves
 from .forms import RadioFormSet
-from .models import Officer, ProfilePhoto, Radio, RadioMove, UserPreferences, mdc_key
+from .models import Officer, ProfilePhoto, Radio, RadioChange, RadioMove, UserPreferences, mdc_key
 
 logger = logging.getLogger(__name__)
 
@@ -314,7 +314,7 @@ def mdc(request):
     users_with_mdc = _with_mdc().order_by('last_name', 'first_name', 'mdc')
 
     context['users'] = users_with_mdc
-    context['radios'] = Radio.objects.all()
+    context['radios'] = Radio.objects.lnl()
     context['shared'] = shared_mdcs()
     context['waiting_for_mdc'] = waiting_for_mdc().order_by('first_name', 'last_name')
     context['not_agreed'] = not_agreed().order_by('first_name', 'last_name')
@@ -348,7 +348,7 @@ def shared_mdcs():
     """Each MDC that more than one member or radio has, as ``(mdc, [names])``. Radios can't tell them apart."""
     holders = {}
     everyone = [*((user.name, user.mdc) for user in _with_mdc()),
-                *((radio.name, radio.mdc) for radio in Radio.objects.all())]
+                *((radio.name, radio.mdc) for radio in Radio.objects.lnl())]
     for name, mdc in everyone:
         holders.setdefault(mdc_key(mdc), []).append(name)
     return sorted((mdc, names) for mdc, names in holders.items() if len(names) > 1)
@@ -359,7 +359,7 @@ def shared_mdcs():
 def radios(request):
     """Add, change or remove LNL's own radios: those that aren't any one member's, and which can be checked out."""
     rows = modelformset_factory(Radio, form=forms.RadioForm, can_delete=True, formset=RadioFormSet)
-    formset = rows(request.POST or None, queryset=Radio.objects.all(), prefix='radios')
+    formset = rows(request.POST or None, queryset=Radio.objects.lnl(), prefix='radios')
     if request.method == 'POST' and formset.is_valid():
         formset.save()
         messages.success(request, "Saved LNL's radios.")
@@ -373,7 +373,7 @@ def radio_checkout(request):
     """LNL's radios that can be checked out: where each is, with Check out, Check in and Hand off; and the radio log,
     narrowed to one radio with ``?radio=<id>`` or one person with ``?person=<id>``."""
     missing = radio_moves.flagged()
-    found = Radio.objects.filter(Q(checkout=True) | Q(holder__isnull=False)).select_related('holder')
+    found = Radio.objects.lnl().filter(Q(checkout=True) | Q(holder__isnull=False)).select_related('holder')
     rows = sorted(((radio, radio in missing) for radio in found),
                   key=lambda row: (row[0].holder_id is None, not row[1]))  # out, then missing, then the rest
     log = RadioMove.objects.select_related('radio', 'by', 'to').prefetch_related('missing')
@@ -384,6 +384,100 @@ def radio_checkout(request):
         log = log.filter(Q(by=person_id) | Q(to=person_id))
     return render(request, 'users_radio_checkout.html', {
         'rows': rows, 'log': log[:100], 'narrowed': radio_id.isdigit() or person_id.isdigit()})
+
+
+def _member_only(request):
+    if not request.user.is_lnl:
+        raise PermissionDenied
+
+
+@login_required
+def my_radios(request):
+    """A member's own radios: each one's status and a transfer waiting, with Retire and Transfer, and the log of them
+    (docs/plans/radios.md, R15)."""
+    _member_only(request)
+    mine = Radio.objects.filter(owner=request.user).select_related('transfer_to')
+    log = RadioChange.objects.filter(Q(radio__owner=request.user) | Q(by=request.user) | Q(to=request.user))\
+        .select_related('radio', 'by', 'to').distinct()[:50]
+    return render(request, 'users_my_radios.html', {'radios': mine, 'log': log, 'ACTIVE': Radio.ACTIVE,
+                                                    'ASKED': Radio.ASKED})
+
+
+@login_required
+def radio_add(request):
+    """A member adding their own radio, for the Repeater Manager to approve."""
+    _member_only(request)
+    form = forms.MemberRadioForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        if not request.user.repeater_ok:
+            radio_moves.record_agreement(request.user, request.user.AGREED)
+        radio = radio_moves.add(form.save(commit=False), request.user, form.cleaned_data['note'])
+        messages.success(request, "%s added. The Repeater Manager will approve it." % radio)
+        return HttpResponseRedirect(reverse('accounts:radio-mine'))
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "Add your radio",
+                                                'back_url': reverse('accounts:radio-mine')})
+
+
+@login_required
+def radio_mine_change(request, pk, change):
+    """The owner retiring their radio at once, or asking to transfer it to another member."""
+    _member_only(request)
+    radio = get_object_or_404(Radio, pk=pk, owner=request.user)
+    back = reverse('accounts:radio-mine')
+    if change == 'transfer':
+        form = forms.RadioTransferForm(radio, request.POST or None)
+    else:
+        form = forms.RadioNoteForm(request.POST or None, button='Retire it')
+    if request.method == 'POST' and form.is_valid():
+        try:
+            if change == 'transfer':
+                radio_moves.ask_transfer(radio, request.user, form.cleaned_data['to'], form.cleaned_data['note'])
+                messages.success(request, "Transfer asked for. The Repeater Manager will approve it.")
+            else:
+                radio_moves.retire(radio, request.user, form.cleaned_data['note'])
+                messages.success(request, "%s retired." % radio)
+        except ValueError as error:
+            messages.error(request, str(error))
+        return HttpResponseRedirect(back)
+    return render(request, 'form_crispy.html', {
+        'form': form, 'msg': "%s %s" % ('Transfer' if change == 'transfer' else 'Retire', radio), 'back_url': back,
+        'sub': "The Repeater Manager approves a transfer, since the radio is reprogrammed with the new owner's MDC."
+        if change == 'transfer' else "It comes off the repeater's list now."})
+
+
+@login_required
+@permission_required('accounts.edit_mdc', raise_exception=True)
+def radio_requests(request):
+    """The Repeater Manager's queue: members' radios to approve and transfers waiting, then every member's radio in
+    use, and the log."""
+    in_use = Radio.objects.members().filter(status=Radio.ACTIVE).select_related('owner')\
+        .order_by('owner__last_name', 'owner__first_name', 'pk')
+    log = RadioChange.objects.select_related('radio', 'by', 'to')[:100]
+    return render(request, 'users_radio_requests.html', {'waiting': radio_moves.waiting(), 'in_use': in_use,
+                                                         'log': log})
+
+
+@login_required
+@permission_required('accounts.edit_mdc', raise_exception=True)
+def radio_decide(request, pk, decision):
+    """Approve or turn down a member's radio, or a transfer of one, with a note the owner is sent."""
+    radio = get_object_or_404(Radio.objects.members(), pk=pk)
+    back = reverse('accounts:radio-requests')
+    approve = decision == 'approve'
+    form = forms.RadioNoteForm(request.POST or None, button='Approve' if approve else 'Turn down')
+    if request.method == 'POST' and form.is_valid():
+        try:
+            radio_moves.decide(radio, request.user, approve, form.cleaned_data['note'])
+            messages.success(request, "%s %s." % (radio, 'approved' if approve else 'turned down'))
+        except ValueError as error:
+            messages.error(request, str(error))
+        return HttpResponseRedirect(back)
+    what = ("transfer of %s from %s to %s" % (radio, radio.owner, radio.transfer_to)) if radio.transfer_to_id \
+        else "%s's %s" % (radio.owner, radio)
+    return render(request, 'form_crispy.html', {
+        'form': form, 'msg': "%s the %s" % ('Approve' if approve else 'Turn down', what), 'back_url': back,
+        'sub': "Serial %s.%s The owner is sent your note." % (
+            radio.serial or 'not given', ' They need help programming it.' if radio.needs_help else '')})
 
 
 @login_required
@@ -441,7 +535,7 @@ def radio_move(request, pk, kind):
 @permission_required('accounts.view_member', raise_exception=True)
 def mdc_raw(request):
     """Downloads the XTS/APX call list: members' radio MDCs, then LNL's own radios"""
-    context = {'users': [*_with_mdc().order_by('last_name'), *Radio.objects.all()]}
+    context = {'users': [*_with_mdc().order_by('last_name'), *Radio.objects.lnl()]}
 
     response = render(request, 'users_mdc_raw.csv', context)
     response['Content-Disposition'] = 'attachment; filename="lnl_mdc.csv"'
@@ -529,7 +623,7 @@ def mdc_xpr_raw(request):
     writer.writerow(label for _, label in XPR_CONTACT_COLUMNS)
     for user in users:
         writer.writerow(xpr_contact_row(user.name, user.mdc))
-    for radio in Radio.objects.all():
+    for radio in Radio.objects.lnl():
         writer.writerow(xpr_contact_row(radio.name, radio.mdc))
     return response
 

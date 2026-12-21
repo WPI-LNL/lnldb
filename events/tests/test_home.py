@@ -350,8 +350,9 @@ class PresidentAndVPSectionTests(TestCase):
         Radio.objects.create(name='Shop', mdc='01010')  # shares Spare 1's ID
         radios.move(out, RadioMove.OUT, someone, [])  # Spare 2 not ticked, so missing
         counts = _section(type(someone).objects.get(pk=someone.pk), 'radios').counts
-        self.assertEqual([(label, n) for label, n, url in counts][:3],
-                         [('Out of the charger', 1), ('Missing from the charger', 1), ('Radio IDs two share', 1)])
+        self.assertEqual([(label, n) for label, n, url in counts][:4],
+                         [("Members' radios to approve", 0), ('Out of the charger', 1), ('Missing from the charger', 1),
+                          ('Radio IDs two share', 1)])
 
     def test_card_access_counts_only_what_each_may_do(self):
         self.assertNotIn('access', _keys(_member()))

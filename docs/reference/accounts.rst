@@ -71,6 +71,26 @@ on paper. ``User.repeater_ok`` is true for either kind of agreed.
   MDC (``views.waiting_for_mdc``), and those never asked (``views.not_agreed``; *Not now* isn't listed). Home counts
   both for the Repeater Manager.
 
+Members' radios
+---------------
+
+``Radio`` holds members' own radios beside LNL's (``docs/plans/radios.md``, R14 to R16). One with an ``owner`` is a
+member's: it has a manufacturer, model and serial number, sends its owner's MDC and has none of its own, and never
+goes in the MDC files, the Radio IDs page, Edit radios or Checkout. Code that means LNL's radios asks for
+``Radio.objects.lnl()``. ``accounts/radios.py`` holds the rules, and each step is a ``RadioChange`` with the note left
+on it, which can't be edited.
+
+- *My radios* (``/db/members/mdc/mine/``, anyone in LNL) lists a member's radios with their status. *Add a radio* asks
+  for the manufacturer, model, serial number, whether they need help programming it and a note, with the paper form's
+  acknowledgment ticked; it records their agreement to the repeater guidelines if they hadn't given it. The radio
+  waits for approval and the Repeater Manager group is told.
+- The owner retires a radio at once. A transfer to another member, who must be in LNL and have agreed, waits for the
+  Repeater Manager, since the radio is reprogrammed with the new owner's MDC; the Repeater Manager group is told.
+- *Requests* (``/db/members/mdc/requests/``, ``accounts.edit_mdc``) lists what waits, each with Approve and Turn down
+  and a note, then every member's radio in use with its owner's MDC, and the log. The owner is told of each decision,
+  and for a transfer the new owner too, by their notification preferences (``events.tell.tell_always``).
+- Home's Radios box counts members' radios to approve.
+
 Radio checkout
 --------------
 

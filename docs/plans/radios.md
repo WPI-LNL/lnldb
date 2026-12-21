@@ -1,6 +1,6 @@
 # LNL radios: checkout from the charger, and a Radios tab
 
-Asked 2026-12-20. Status: **Phases 1 and 2 done (c12817ba, d364ee75, d2d5c054); Phase 3 built, waiting for review.**
+Asked 2026-12-20. Status: **Phases 1 to 3 done (c12817ba, d364ee75, d2d5c054, 85dd3d14); Phase 4 built, waiting for review.**
 
 ## Goal
 
@@ -44,6 +44,10 @@ Decided while building:
 - **The group tie is its own migration** (`data` 0029, after 0028 adds the key), since MySQL can't roll back a migration that changes both a table and rows.
 - **A missing radio is told once**: only the first check that finds it missing sends, so a loaner lost for weeks doesn't send a message at every checkout. The ways are the *News about events you crew* choice (`events.tell.tell_always`, as the lockbox and card access do), and email when someone ticked neither; Preferences has no row of its own for radios.
 - **One check can move an MDC between radios, or swap two**: Edit radios compares the radios as the table will be saved, and frees the changing MDCs before saving.
+- **Members' radios are rows of `Radio` with an owner**, and `Radio.objects.lnl()` keeps everything that means LNL's radios (the MDC page and files, Edit radios, Checkout) to the rest. A member's radio has no MDC, so the MDC column became nullable; rolling back migration 0031 fails once one is saved.
+- **Adding a radio records the agreement** for someone who hadn't given it, since its acknowledgment is the paper form's, which includes the guidelines.
+- **Retiring needs no approval and is the owner's**; a radio waiting for approval can be retired too, which withdraws it. Turned down and retired radios stay on My radios, grayed, with their history.
+- **The decision page shows the owner's MDC, or that they have none yet**, so the Repeater Manager knows whether to give one first.
 - **The code stays in `accounts`** with `Radio` (`accounts/radios.py`, like `access/lockbox.py`), and the Radios tab stays in People where MDC was.
 
 ## Phases
@@ -59,4 +63,5 @@ Decided while building:
 - 2026-12-20: plan written with the maintainer's answers (R1, R3 to R5, R7, R8 asked; R2 and R6 from the request). Phase 1 built and committed (c12817ba).
 - 2026-12-20: Phase 2 built: the Radios section on Home (`events/home.py`), its key (`data` 0028) and its tie to the group (`data` 0029). `accounts.views.members_without_mdc` is shared by Radio IDs and Home.
 - 2026-12-20: asked after review: MDCs can move between radios in one save, and the Repeater Manager group is told of newly missing radios (R9).
+- 2026-12-21: Phase 4 built: owners, details, status and a transfer waiting on `Radio`, and `RadioChange` (accounts 0031); *My radios* with Add, Retire and Transfer; the Repeater Manager's *Requests* with Approve and Turn down; the Repeater Manager and owners told; the count on Home.
 - 2026-12-21: Phase 3 built: `User.repeater_agreement` and `repeater_agreed_on` (accounts 0029, then 0030 marking MDC holders agreed on paper), the onboarding step, the agreement page, the profile field for `edit_mdc`, checkout and hand-offs needing it, and the two lists on Radio IDs and Home. The guidelines' address is the `REPEATER_GUIDELINES_URL` setting. The agreement's wording drops the paper form's email address (the wiki link replaces it) and its "information provided above" line, which returns with Phase 4's radio form.

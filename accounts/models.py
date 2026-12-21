@@ -9,7 +9,8 @@ client or an unaffiliated account. Permissions come from the groups in the admin
 from django.contrib.auth.models import AbstractUser, _user_has_perm
 from django.db.models import (Model, BooleanField, CharField, IntegerField, PositiveIntegerField, Q,
                               TextField, DateField, OneToOneField, ForeignKey, ManyToManyField,
-                              PositiveSmallIntegerField, CASCADE, PROTECT, SET_NULL, DateTimeField, signals)
+                              PositiveSmallIntegerField, CASCADE, PROTECT, SET_NULL, DateTimeField, QuerySet,
+                              signals)
 from multiselectfield import MultiSelectField
 from django.core.validators import MinValueValidator
 from django.core.exceptions import ValidationError
@@ -242,32 +243,86 @@ def mdc_key(mdc):
     return (mdc or '').strip()[:4].upper()
 
 
+class RadioQuerySet(QuerySet):
+    def lnl(self):
+        """LNL's own radios: the ones with no owner."""
+        return self.filter(owner__isnull=True)
+
+    def members(self):
+        """Members' own radios."""
+        return self.filter(owner__isnull=False)
+
+
 @reversion.register()
 class Radio(Model):
-    """A radio LNL owns that isn't any one member's, such as a spare or the shop's, with the ID it sends (MDC). Radios
-    go on the Radio IDs page and in both radio files after the members (``accounts/views.py``). Edited on the page
-    *Edit radios* with ``accounts.edit_mdc``. No two radios, or a radio and a member, should share an MDC: the form
-    refuses one and the Radio IDs page warns of any. One ticked *Can be checked out* is taken from the charger and
-    brought back on the Checkout page (``accounts/radios.py``, ``docs/plans/radios.md``); nobody holding it means it
-    is in the charger."""
-    name = CharField(max_length=40, help_text="What LNL calls it, such as Spare 3 or Shop.")
-    mdc = CharField(max_length=32, unique=True, verbose_name="MDC")
+    """A radio on LNL's repeater: LNL's own, with no owner, or a member's (``docs/plans/radios.md``, R14).
+
+    LNL's radios, such as spares or the shop's, send their own ID (MDC). They go on the Radio IDs page and in both radio
+    files after the members (``accounts/views.py``), and are edited on *Edit radios* with ``accounts.edit_mdc``. No two
+    radios, or a radio and a member, should share an MDC: the form refuses one and the Radio IDs page warns of any. One
+    ticked *Can be checked out* is taken from the charger and brought back on the Checkout page
+    (``accounts/radios.py``); nobody holding it means it is in the charger.
+
+    A member's radio sends its owner's MDC and has none of its own. Members add theirs on *My radios*, and the Repeater
+    Manager approves each, and each transfer to another member (``transfer_to`` while one waits). Each step is a
+    ``RadioChange``. Code that means LNL's radios asks for ``Radio.objects.lnl()``."""
+    ASKED, ACTIVE, TURNED_DOWN, RETIRED = 'asked', 'active', 'turned-down', 'retired'
+    STATUSES = ((ASKED, 'Waiting for approval'), (ACTIVE, 'In use'), (TURNED_DOWN, 'Turned down'), (RETIRED, 'Retired'))
+
+    name = CharField(max_length=40, blank=True, help_text="What LNL calls it, such as Spare 3 or Shop.")
+    mdc = CharField(max_length=32, unique=True, null=True, blank=True, verbose_name="MDC",
+                    help_text="LNL's radios only: a member's radio sends its owner's.")
     notes = CharField(max_length=200, blank=True)
     checkout = BooleanField(default=False, verbose_name="Can be checked out")
     holder = ForeignKey(User, on_delete=PROTECT, null=True, blank=True, related_name='radios_held')
     since = DateField(null=True, blank=True, help_text="When it left the charger.")
+    owner = ForeignKey(User, on_delete=PROTECT, null=True, blank=True, related_name='radios_owned',
+                       help_text="Blank for LNL's own radios.")
+    manufacturer = CharField(max_length=40, blank=True)
+    radio_model = CharField(max_length=40, blank=True, verbose_name="Model")
+    serial = CharField(max_length=60, blank=True, verbose_name="Serial number")
+    needs_help = BooleanField(default=False, verbose_name="Needs help programming it")
+    status = CharField(max_length=12, choices=STATUSES, default=ACTIVE)
+    transfer_to = ForeignKey(User, on_delete=PROTECT, null=True, blank=True, related_name='+',
+                             help_text="Who the owner asked to transfer it to, until the Repeater Manager decides.")
+
+    objects = RadioQuerySet.as_manager()
 
     class Meta:
-        ordering = ['name']
+        ordering = ['name', 'manufacturer', 'radio_model', 'pk']
         permissions = (('use_radio', "Take LNL's radios out of the charger and bring them back"),)
 
     def __str__(self):
-        return self.name
+        return self.name or ' '.join(part for part in (self.manufacturer, self.radio_model) if part) or 'Radio %s' % self.pk
 
     @property
     def mdc_name(self):
         """The name a Motorola radio shows for it: its name in capitals, 12 characters at most."""
         return radio_chars(self.name)[:MDC_NAME_LENGTH]
+
+
+@reversion.register()
+class RadioChange(Model):
+    """One step in a member's radio's life, with the note left on it: added, approved or turned down, retired, or a
+    transfer asked for, approved or turned down (R15). Never edited."""
+    ADDED, APPROVED, TURNED_DOWN, RETIRED = 'added', 'approved', 'turned-down', 'retired'
+    TRANSFER_ASKED, TRANSFERRED, TRANSFER_TURNED_DOWN = 'transfer-asked', 'transferred', 'transfer-turned-down'
+    KINDS = ((ADDED, 'Added'), (APPROVED, 'Approved'), (TURNED_DOWN, 'Turned down'), (RETIRED, 'Retired'),
+             (TRANSFER_ASKED, 'Asked to transfer'), (TRANSFERRED, 'Transferred'),
+             (TRANSFER_TURNED_DOWN, 'Turned down transfer'))
+
+    kind = CharField(max_length=24, choices=KINDS)
+    radio = ForeignKey(Radio, on_delete=PROTECT, related_name='changes')
+    by = ForeignKey(User, on_delete=PROTECT, related_name='+')
+    to = ForeignKey(User, on_delete=PROTECT, null=True, blank=True, related_name='+',
+                    help_text="Who a transfer is to.")
+    note = TextField(blank=True)
+    on = DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-on', '-pk')
+        verbose_name = "member radio log entry"
+        verbose_name_plural = "member radio log"
 
 
 @reversion.register()

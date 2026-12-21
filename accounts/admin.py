@@ -4,7 +4,7 @@ from django.contrib.auth.admin import UserAdmin
 from django.core.exceptions import PermissionDenied
 from django.utils.translation import gettext_lazy as _
 
-from .models import User, Officer, Radio, RadioMove
+from .models import User, Officer, Radio, RadioChange, RadioMove
 
 
 class MemberAdmin(UserAdmin):
@@ -69,9 +69,27 @@ admin.site.register(Officer)
 class RadioAdmin(admin.ModelAdmin):
     """LNL's own radios. Usually edited on the Checkout page's *Edit radios*, which checks for a shared MDC. Who has a
     radio changes only through the Checkout page, so each move is logged."""
-    list_display = ('name', 'mdc', 'checkout', 'holder', 'notes')
-    search_fields = ('name', 'mdc')
+    list_display = ('__str__', 'owner', 'status', 'mdc', 'checkout', 'holder', 'notes')
+    list_filter = ('status', 'checkout')
+    search_fields = ('name', 'mdc', 'serial', 'manufacturer', 'radio_model')
+    raw_id_fields = ('owner', 'transfer_to')
     readonly_fields = ('holder', 'since')
+
+
+@admin.register(RadioChange)
+class RadioChangeAdmin(admin.ModelAdmin):
+    """The member radio log, to read only: it can't be edited."""
+    list_display = ('on', 'kind', 'radio', 'by', 'to')
+    list_filter = ('kind',)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(RadioMove)

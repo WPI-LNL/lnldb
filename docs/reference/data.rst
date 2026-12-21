@@ -95,8 +95,8 @@ title and only where a position was found.
 - **Members missing details** (the Webmaster's) lists active members and officers with no WPI ID, first name, last
   name or email, saying which, each linking to the person.
 
-- **Radios** (the Repeater Manager's) counts LNL's radios out of the charger and missing from it, linking to the
-  Checkout view, and radio IDs two people or radios share, members who agreed to the repeater guidelines with no radio
+- **Radios** (the Repeater Manager's) counts members' radios and transfers to approve, linking to Requests, LNL's
+  radios out of the charger and missing from it, linking to the Checkout view, and radio IDs two people or radios share, members who agreed to the repeater guidelines with no radio
   ID and members who haven't answered, linking to Radio IDs
   (:doc:`accounts`, "Radio checkout"). It needs ``accounts.edit_mdc``. Repeater Manager is a group, not an officer
   position, so ``data/migrations/0029`` keeps the section to the group and it shows in the side column, not a role

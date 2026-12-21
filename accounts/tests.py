@@ -424,6 +424,79 @@ class AccountsTestCase(ViewTestCase):
             self.assertEqual(move(two, models.RadioMove.IN, self.user, []), [])  # Slack only, as chosen
         self.assertEqual(slack.call_count, 1)
 
+    def test_members_radios(self):
+        """A member adds a radio, the Repeater Manager approves it, the owner asks to transfer it and then retires one
+        (docs/plans/radios.md, R14 to R16)."""
+        self.setup()
+        mine = reverse("accounts:radio-mine")
+        self.assertOk(self.client.get(mine), 403)  # only for people in LNL
+        self.user.groups.add(self.active)
+        self.user.email = "owner@example.com"
+        self.user.save()
+        manager = UserFactory.create(first_name="Rae", last_name="Manager", email="rae@example.com")
+        manager.groups.add(Group.objects.get(name="Repeater Manager"))
+        self.assertOk(self.client.get(mine))
+
+        # Adding: the agreement is needed, and given here if it wasn't before; the Repeater Manager is told
+        add = reverse("accounts:radio-mine-add")
+        details = {'manufacturer': 'Motorola', 'radio_model': 'XPR 7550', 'serial': 'SN-1', 'needs_help': 'on',
+                   'note': 'Bought used'}
+        self.assertFormError(self.client.post(add, details).context['form'], 'agree', 'This field is required.')
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(add, dict(details, agree='on')), mine)
+        radio = models.Radio.objects.get()
+        self.assertEqual((radio.owner, radio.status, radio.mdc, radio.needs_help), (self.user, 'asked', None, True))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.repeater_ok)
+        self.assertEqual(mail.outbox[-1].subject, "Radio to approve: Motorola XPR 7550")
+        self.assertIn("Bought used", mail.outbox[-1].body)
+
+        # Members' radios stay off the MDC page, its files and Checkout
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=["view_member", "use_radio"]))
+        self.assertEqual(list(self.client.get(reverse("accounts:mdc")).context['radios']), [])
+        self.assertEqual(self.client.get(reverse("accounts:radio-checkout")).context['rows'], [])
+
+        # The Repeater Manager's queue, and only theirs
+        self.assertOk(self.client.get(reverse("accounts:radio-requests")), 403)
+        self.client.force_login(manager)
+        self.assertEqual(list(self.client.get(reverse("accounts:radio-requests")).context['waiting']), [radio])
+        mail.outbox = []
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("accounts:radio-decide", args=[radio.pk, 'approve']), {'note': 'Programmed'})
+        radio.refresh_from_db()
+        self.assertEqual(radio.status, 'active')
+        self.assertEqual(mail.outbox[-1].subject, "Your radio Motorola XPR 7550 was approved")
+
+        # A transfer waits for the Repeater Manager, and only to someone in LNL who has agreed
+        self.client.force_login(self.user)
+        other = UserFactory.create(first_name="Sam", last_name="Other")
+        transfer = reverse("accounts:radio-mine-change", args=[radio.pk, 'transfer'])
+        self.assertFormError(self.client.post(transfer, {'to': other.pk}).context['form'], 'to',
+                             "They need to be in LNL and to have agreed to the repeater guidelines.")
+        other.groups.add(self.active)
+        other.repeater_agreement = 'agreed'
+        other.save()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(transfer, {'to': other.pk, 'note': 'Graduating'}), mine)
+        radio.refresh_from_db()
+        self.assertEqual((radio.owner, radio.transfer_to), (self.user, other))
+        with self.captureOnCommitCallbacks(execute=True):
+            radios.decide(radio, manager, True, '')
+        radio.refresh_from_db()
+        self.assertEqual((radio.owner, radio.transfer_to), (other, None))
+        self.assertEqual(self.client.get(reverse("accounts:radio-mine-change", args=[radio.pk, 'retire'])).status_code,
+                         404)  # no longer theirs
+
+        # Retiring is the owner's, at once
+        self.client.force_login(other)
+        self.assertRedirects(self.client.post(reverse("accounts:radio-mine-change", args=[radio.pk, 'retire']),
+                                              {'note': 'Broken'}), mine)
+        radio.refresh_from_db()
+        self.assertEqual(radio.status, 'retired')
+        self.assertRaises(ValueError, radios.decide, radio, manager, True)
+        self.assertEqual([change.kind for change in models.RadioChange.objects.all()],
+                         ['retired', 'transferred', 'transfer-asked', 'approved', 'added'])
+
     def test_the_mdc_page_warns_of_a_shared_mdc(self):
         self.setup()
         self.user.user_permissions.add(Permission.objects.get(codename="view_member"))

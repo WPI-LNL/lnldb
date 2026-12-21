@@ -27,6 +27,10 @@ class RadioForm(forms.ModelForm):
         model = Radio
         fields = ('name', 'mdc', 'checkout', 'notes')
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['name'].required = self.fields['mdc'].required = True  # blank only on members' radios
+
     def clean_mdc(self):
         mdc = self.cleaned_data['mdc'].strip()
         key = mdc_key(mdc)
@@ -128,6 +132,58 @@ class RepeaterAgreementForm(forms.Form):
 
     def save(self):
         pass  # the wizard saves every step's form; the answer is saved with radios.record_agreement
+
+
+class MemberRadioForm(forms.ModelForm):
+    """A member adding their own radio (R15), with the paper form's acknowledgment, which also records their agreement
+    to the repeater guidelines if they hadn't given it."""
+    note = forms.CharField(required=False, widget=forms.Textarea(attrs={'rows': 2}),
+                           help_text="Anything the Repeater Manager should know.")
+    agree = forms.BooleanField(label="I agree")
+
+    class Meta:
+        model = Radio
+        fields = ('manufacturer', 'radio_model', 'serial', 'needs_help')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ('manufacturer', 'radio_model', 'serial'):
+            self.fields[name].required = True
+        self.helper = FormHelper()
+        self.helper.layout = Layout(
+            'manufacturer', 'radio_model', 'serial', 'needs_help', 'note',
+            HTML('<p class="mt-3">By ticking below, I acknowledge that I have read, fully understood, and will abide by '
+                 'the <a href="%s" target="_blank" rel="noopener">LNL Repeater Guidelines</a>. I understand that my LNL '
+                 'repeater access can be revoked under the guidelines or at the discretion of the LNL Executive Board '
+                 'at any time. The information I have provided above is accurate and complete.</p>'
+                 % settings.REPEATER_GUIDELINES_URL),
+            'agree', FormActions(Submit('save', 'Add radio')))
+
+
+class RadioNoteForm(forms.Form):
+    """A note on retiring a radio, or on the Repeater Manager's decision."""
+    note = forms.CharField(required=False, widget=forms.Textarea(attrs={'rows': 3}))
+
+    def __init__(self, *args, button='Save', **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.layout = Layout('note', FormActions(Submit('save', button)))
+
+
+class RadioTransferForm(RadioNoteForm):
+    """The owner asking to give their radio to another member."""
+    to = AutoCompleteSelectField('Members', label="Transfer it to")
+
+    def __init__(self, radio, *args, **kwargs):
+        super().__init__(*args, button='Ask to transfer', **kwargs)
+        self.radio = radio
+        self.helper.layout = Layout('to', 'note', FormActions(Submit('save', 'Ask to transfer')))
+
+    def clean_to(self):
+        to = self.cleaned_data['to']
+        if not radios.may_transfer_to(to, self.radio):
+            raise forms.ValidationError("They need to be in LNL and to have agreed to the repeater guidelines.")
+        return to
 
 
 class LoginForm(AuthenticationForm):

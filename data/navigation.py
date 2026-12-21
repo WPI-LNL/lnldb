@@ -135,6 +135,11 @@ def _sees_temp_ids(user):
     return _may_see_temp_ids(user)
 
 
+def _is_lnl(user):
+    """ Anyone in LNL: who the My radios pages let in (accounts.views.my_radios). """
+    return user.is_lnl
+
+
 def _asks_temp_ids(user):
     """ Who may ask for a temp ID (access.tempids.may_ask). """
     from access.tempids import may_ask
@@ -247,7 +252,10 @@ AREAS = [
         Tab('Radios', paths=('/db/members/mdc/',), names=('accounts:mdc*', 'accounts:radio-*'), views=[
             Link('Radio IDs', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw', 'accounts:mdc_xpr_raw')),
             Link('Checkout', 'accounts:radio-checkout', 'accounts.use_radio',
-                 names=('accounts:radio-*', 'accounts:mdc_radios')),
+                 names=('accounts:radio-move', 'accounts:radio-agreement', 'accounts:mdc_radios')),
+            # Members' own radios: theirs to add, retire and transfer, and the Repeater Manager's approvals.
+            Link('My radios', 'accounts:radio-mine', _is_lnl, names=('accounts:radio-mine*',)),
+            Link('Requests', 'accounts:radio-requests', 'accounts.edit_mdc', names=('accounts:radio-decide',)),
         ]),
         Tab('Secretary', 'accounts:secretary_dashboard', 'accounts.change_membership',
             names=('accounts:shame', 'accounts:secretary-*'), views=[

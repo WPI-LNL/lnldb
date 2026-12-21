@@ -1,0 +1,55 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    A member's own radios (accounts.views.my_radios, docs/plans/radios.md, Phase 4): each with its status and any
+    transfer waiting, Transfer and Retire, then the log of them. On a phone each radio is its name, status and buttons.
+{% endcomment %}
+{% block title %}My radios | Lens and Lights at WPI{% endblock %}
+{% block page_title %}My radios{% endblock %}
+{% block page_sub %}Your own radios on LNL's repeater. Each sends your MDC{% if request.user.mdc %} ({{ request.user.mdc }}){% endif %}.{% endblock %}
+{% block page_actions %}
+    <a class="btn btn-primary" href="{% url 'accounts:radio-mine-add' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add a radio</a>
+{% endblock %}
+
+{% block page %}
+{% if radios %}
+<div class="lnl-table-wrap">
+<table class="table align-middle lnl-table lnl-stack-table lnl-stack-side-actions">
+    <thead><tr><th>Radio</th><th>Status</th><th><span class="visually-hidden">Change</span></th></tr></thead>
+    <tbody>
+    {% for radio in radios %}
+        <tr{% if radio.status != ACTIVE and radio.status != ASKED %} class="text-body-secondary"{% endif %}>
+            <td data-col="title">
+                {{ radio }}
+                <div class="small text-body-secondary">Serial {{ radio.serial|default:"not given" }}{% if radio.needs_help %} &middot; needs help programming{% endif %}</div>
+            </td>
+            <td data-col="note">
+                {% if radio.status == ACTIVE %}<span class="lnl-tag lnl-tag-ok">In use</span>
+                {% elif radio.status == ASKED %}<span class="lnl-tag lnl-tag-info">Waiting for approval</span>
+                {% else %}<span class="lnl-tag">{{ radio.get_status_display }}</span>{% endif %}
+                {% if radio.transfer_to %}<span class="lnl-tag lnl-tag-info">Transfer to {{ radio.transfer_to }} waiting</span>{% endif %}
+            </td>
+            <td class="text-end" data-col="actions">
+                {% if radio.status == ACTIVE and not radio.transfer_to %}
+                    <a href="{% url 'accounts:radio-mine-change' radio.pk 'transfer' %}" class="btn btn-outline-secondary">Transfer</a>
+                {% endif %}
+                {% if radio.status == ACTIVE or radio.status == ASKED %}
+                    <a href="{% url 'accounts:radio-mine-change' radio.pk 'retire' %}" class="btn btn-outline-secondary">Retire</a>
+                {% endif %}
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+    <p class="lnl-empty-state">You haven't added a radio. Add one so the Repeater Manager can approve it for LNL's repeater.</p>
+{% endif %}
+
+{% if log %}
+<section class="mt-4" aria-labelledby="log">
+    <h2 class="lnl-section-title" id="log">History</h2>
+    {% include 'partials/_radio_changes.html' %}
+</section>
+{% endif %}
+{% endblock %}

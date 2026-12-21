@@ -579,6 +579,7 @@ def build(user, now=None):
         from accounts.views import not_agreed, shared_mdcs, waiting_for_mdc
         checkout, ids = reverse('accounts:radio-checkout'), reverse('accounts:mdc')
         add(Section('radios', 'Radios', counts=[
+            ("Members' radios to approve", radios.waiting().count(), reverse('accounts:radio-requests')),
             ('Out of the charger', Radio.objects.filter(holder__isnull=False).count(), checkout),
             ('Missing from the charger', len(radios.flagged()), checkout),
             ('Radio IDs two share', len(shared_mdcs()), ids),
