@@ -58,7 +58,7 @@ def search(request):
     if kind is not None:
         context['filters'] = kind.filters_from(request.GET)
         context['filter_choices'] = kind.filter_choices()
-        filter_keys = ('from', 'to', 'when', 'service', 'group', 'student')
+        filter_keys = ('from', 'to', 'when', 'service', 'location', 'group', 'student')
         context['filter_params'] = {k: request.GET.get(k) for k in filter_keys if request.GET.get(k)}
 
     sections = engine.run(request.user, q, 'all') if q else []

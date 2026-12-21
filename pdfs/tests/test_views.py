@@ -23,6 +23,17 @@ class CreditTests(TestCase):
         self.assertNotIn('$-', html)
 
 
+    def test_it_names_the_requester_the_worktag_and_who_made_it(self):
+        """#754. Only an officer's name is printed as its maker, never the client reading it."""
+        requester = UserFactory.create(first_name='Riley', last_name='Requester')
+        officer = UserFactory.create(first_name='Olive', last_name='Officer')
+        event = Event2019Factory.create(event_name='Show', uses_new_discounts=True, contact=requester, worktag='1234-AG')
+        html = views._event_html(event, by=officer)
+        for words in ('Riley Requester', '1234-AG', ' by Olive Officer'):
+            self.assertIn(words, html)
+        self.assertNotIn(' by ', views._event_html(event).split('Generated on:')[1].split('</span>')[0])
+
+
 class LinkTests(TestCase):
     """ The pictures a PDF may hold: the site's own files, and nothing someone typed a link to. """
 
@@ -125,6 +136,7 @@ class PdfViewTest(TestCase):
             'extras': {},
             'categories': [],
             'document': 'QUOTE',
+            'made_by': None,
             'expiry_date': timezone.now() + datetime.timedelta(days=7)
         }
         response = views.get_quote_data(self.e)

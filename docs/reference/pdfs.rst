@@ -12,6 +12,8 @@ How it works
   machines don't have, so local tests mock it and only CI runs it for real.
 - **Looking keeps nothing.** A quote or estimate is kept only when an officer makes one (``events/documents.py``, which
   draws it with ``draw_document``), and a bill only when it is sent. ``view_quote`` shows the ones saved as HTML before that.
+- **What a quote says about itself.** The 2025 template prints the requester (*Contact*), the event's worktag once it
+  has one, and beside the date the officer who made it. A client reading their own quote is never named as its maker.
 - **Checking a layout.** Add ``?raw=1`` to a PDF address to get the HTML instead.
 - **Local files only.** ``link_callback`` and ``url_fetcher`` let the engines read static and media files and nothing
   from the internet.

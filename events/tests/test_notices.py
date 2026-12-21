@@ -55,7 +55,10 @@ class NoticeTests(TestCase):
         self.assertEqual(self.told(event, S.CONFIRMED), [(address, 'Event back on: Gala') for address in crew])
 
     def test_the_client_is_never_emailed(self):
-        self.assertEqual(self.told(self.event(), S.DECLINED, note='Fully booked'), [])
+        # A decline tells the crew already on it (#721), and still not the client
+        declined = self.told(self.event(), S.DECLINED, note='Fully booked')
+        self.assertEqual({subject for _, subject in declined}, {'Event declined: Gala'})
+        self.assertNotIn('client@example.com', [address for address, _ in declined])
         self.assertNotIn('client@example.com', [address for address, _ in self.told(self.event(S.CONFIRMED), S.CANCELLED)])
 
     def test_slack_for_those_who_prefer_it(self):

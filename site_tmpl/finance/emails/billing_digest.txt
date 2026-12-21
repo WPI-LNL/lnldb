@@ -1,5 +1,13 @@
 {% load lnldb_tags finance_extras %}{% autoescape off %}{% get_base_url as base %}Billing digest for {{ today|date:"M j, Y" }}
-{% if waiting_on_client %}
+{% if ready_to_bill %}
+READY TO BILL
+
+Reviewed, and not billed yet. Bill them from the Billing page:
+{{ base }}{% url 'finance:billing' %}?stage=ready&fy=all
+{% for item in ready_to_bill %}
+- {{ item.name }}{% if item.client %} ({{ item.client.retname }}){% endif %}: {{ item.amount|money }}{% if item.not_sent %}, bill made and not sent{% endif %}{% if item.days is not None %}, {{ item.days }} day{{ item.days|pluralize }} ago{% endif %}.
+  {{ base }}{{ item.url }}{% endfor %}
+{% endif %}{% if waiting_on_client %}
 WAITING ON THE CLIENT, {{ client_days }} DAYS OR MORE
 
 Emailed, and no worktag has come back. Email them again from the Billing page:

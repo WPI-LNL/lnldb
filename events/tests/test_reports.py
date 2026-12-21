@@ -70,6 +70,17 @@ class DutyTests(TestCase):
         CCReportFactory.create(event=event, crew_chief=self.chief, report=WORDS)
         self.assertEqual(reports.shame(), [{'person': self.chief, 'led': 3, 'missing': 2, 'percent': 67}])
 
+    def test_shame_lists_the_most_missing_first(self):
+        """Someone missing one report of one comes after someone missing two of three, whatever the share (#1020)."""
+        other = person()
+        Group.objects.create(name='Active').user_set.add(self.chief, other)
+        lead(other, event=over())
+        for days in (1, 5, 9):
+            event = over(days)
+            lead(self.chief, event=event)
+        CCReportFactory.create(event=event, crew_chief=self.chief, report=WORDS)
+        self.assertEqual([(row['person'], row['percent']) for row in reports.shame()], [(self.chief, 67), (other, 100)])
+
 
 class GroupReportTests(TestCase):
     """ A lead put on a whole group writes once, for the group. """
@@ -120,6 +131,17 @@ class WritingTests(ViewTestCase):
         # Officers who weren't crew chiefs add their own reports on the officers' page; the Edit beside it leads here
         CCReport.objects.create(event=self.event, crew_chief=self.user, report=WORDS, draft=False)
         self.assertContains(self.client.get(self.url), 'data-autosave="local"')
+
+    def test_a_report_says_what_its_author_was_chief_of(self):
+        """So a reader knows which service it is about (#980)."""
+        from events.models import Category
+        lead(self.user, event=self.event, departments=[Category.objects.create(name='Lighting')])
+        lead(self.user, event=self.event, departments=[Category.objects.create(name='Sound')])
+        report = CCReport.objects.create(event=self.event, crew_chief=self.user, report=WORDS, draft=False)
+        self.assertEqual(report.departments, 'Lighting, Sound')
+        self.assertEqual(CCReport(event=self.event, crew_chief=person()).departments, '')
+        self.user.user_permissions.add(Permission.objects.get(codename='view_event_reports'))
+        self.assertContains(self.client.get(reverse('events:detail', args=[self.event.pk])), '(Lighting, Sound)')
 
     def test_the_button_on_the_event_goes_once_the_report_is_in(self):
         lead(self.user, event=self.event)

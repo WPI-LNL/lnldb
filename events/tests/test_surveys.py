@@ -117,6 +117,24 @@ class AnswerTests(ViewTestCase):
         self.assertEqual(response.answers.get(question=question('services_quality')).score, 3)
         self.assertContains(self.client.get(self.url), 'already taken this survey')
 
+    def test_a_missed_question_keeps_the_ratings_already_given(self):
+        """The page that says what was missed still has every rating that was picked (#707)."""
+        answers = self.answers()
+        ratings = [name for name, q in zip(answers, surveys.questions_for(self.event)) if q.is_rating]
+        self.assertGreater(len(ratings), 1)
+        del answers[ratings[0]]
+        page = self.client.post(self.url, answers)
+        self.assertContains(page, 'required')
+        self.assertEqual(page.content.decode().count('checked="checked"'), len(ratings) - 1)
+
+    def test_an_answer_is_told_to_the_vp(self):
+        """#630"""
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.url, self.answers())
+        self.assertEqual([(m.subject, m.to) for m in mail.outbox],
+                         [('Survey answered: %s' % self.event.event_name, ['gr-lnl-vp-db@wpi.edu'])])
+        self.assertIn('/db/events/view/%d/#survey' % self.event.pk, mail.outbox[0].body)
+
     def test_sending_it_twice_at_once(self):
         answers = self.answers()
         self.client.post(self.url, answers)
@@ -210,6 +228,23 @@ class OtherJobTests(TestCase):
             self.assertEqual(jobs.find_25live_events(), '')
         find.assert_called_once_with('2030-ABCDEF')
         self.assertEqual(Event2019.objects.get(pk=event.pk).event_id, 42)
+
+    def test_the_vp_hears_each_week_what_is_waiting_for_review(self):
+        """The longest over first, with tests and reviewed events left out (#858)."""
+        self.assertEqual(jobs.to_review(), '')
+        past_event(3, event_name='Recent Gala')
+        past_event(40, event_name='Old Gala')
+        past_event(5, event_name='Reviewed Gala', state=State.REVIEWED)
+        past_event(5, event_name='Trial Run', kind=EventKind.for_purpose(EventKind.Purpose.TEST))
+        mail.outbox = []
+        self.assertEqual(jobs.to_review(), '2 events waiting for review.')
+        email = mail.outbox[0]
+        self.assertEqual((email.subject, email.to), ('2 events waiting for billing review', ['gr-lnl-vp-db@wpi.edu']))
+        self.assertLess(email.body.index('Old Gala'), email.body.index('Recent Gala'))
+        self.assertIn('(over 40 days)', email.body)
+        self.assertIn('status=pending-review', email.body)
+        for other in ('Reviewed Gala', 'Trial Run'):
+            self.assertNotIn(other, email.body)
 
     def test_the_vp_hears_about_events_nobody_pays_for(self):
         soon = timezone.now() + 5 * DAY

@@ -8,7 +8,7 @@ from data.jobs import weekly
 
 @weekly('billing-digest', weekday=0, hour=8)
 def billing_digest():
-    """Email the Treasurer the bills that have waited too long and the events ready to close."""
+    """Email the Treasurer the events ready to bill, the bills that have waited too long and the events ready to close."""
     out = StringIO()
     call_command('billing_digest', stdout=out)
     return out.getvalue().strip()

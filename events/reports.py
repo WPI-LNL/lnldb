@@ -117,7 +117,7 @@ def is_chief(user, about):
 
 
 def shame():
-    """The Hall of Shame: active members who were crew chief of something that is over, the worst first, as dictionaries of ``person``,
+    """The Hall of Shame: active members who were crew chief of something that is over, the most reports missing first, as dictionaries of ``person``,
     ``led``, ``missing`` and ``percent``. A report written for a whole group counts once."""
     people = {}
     for duty in duties(person__groups__name='Active'):
@@ -126,7 +126,7 @@ def shame():
         row['missing'] += not duty.written
     for row in people.values():
         row['percent'] = round(100 * row['missing'] / row['led'])
-    return sorted(people.values(), key=lambda row: (-row['percent'], -row['missing'], str(row['person'])))
+    return sorted(people.values(), key=lambda row: (-row['missing'], -row['percent'], str(row['person'])))
 
 
 # --- Writing --------------------------------------------------------------------------------------------------------

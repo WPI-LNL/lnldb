@@ -116,6 +116,15 @@ class CalendarTests(ViewTestCase):
         self.assertIn('Homecoming', members)
         self.assertNotIn('Said no', members)
 
+    def test_every_feed_entry_has_its_link_in_the_description(self):
+        """Most calendars hide the URL field, so a subscriber only sees the link if the description has it (#602)."""
+        import icalendar
+        feed = icalendar.Calendar.from_ical(self.client.get(reverse('cal:feed')).content)
+        entries_found = feed.walk('VEVENT')
+        self.assertTrue(entries_found)
+        for entry in entries_found:
+            self.assertIn(str(entry['url']), str(entry['description']), entry['summary'])
+
     def test_only_the_calendar_page_offers_the_feed(self):
         self.allow('view_events')
         page = self.client.get(reverse('events:calendar'))

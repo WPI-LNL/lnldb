@@ -261,8 +261,10 @@ stop its crew checking in and out. Close it once it's over, or from its own page
 The Weekly Digest
 -----------------
 
-Once a week the site emails you, at lnl-t@wpi.edu, the billing that has waited too long:
+Once a week the site emails you, at lnl-t@wpi.edu, what is ready to bill and the billing that has waited too long:
 
+- **Ready to bill:** every event reviewed and not billed yet, and any bill made and not sent, however long it has
+  waited.
 - **Waiting on the client** 14 days or more since the bill was last emailed. Email them again from the *Waiting on
   client* tab: the digest only reminds you, and never emails a client.
 - **Waiting on approval** 21 days or more since the ISD was created. Check the ISD in Workday, or ask the client to
@@ -271,7 +273,7 @@ Once a week the site emails you, at lnl-t@wpi.edu, the billing that has waited t
   page because money is still owed say so.
 
 Every line links to its event or multi-bill. Every fiscal year counts, and test events are left out. When nothing is on
-any of the three lists, no email is sent. To change the 14 and 21 days, see :doc:`settings`. The digest is sent on
+any of the lists, no email is sent. To change the 14 and 21 days, see :doc:`settings`. The digest is sent on
 Mondays at 8 AM.
 
 

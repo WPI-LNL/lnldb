@@ -66,7 +66,7 @@ def preview_document(request, id, kind, group=False):
     about = get_object_or_404(EventGroup if group else BaseEvent, pk=id)
     if not _sends(request.user, about):
         raise PermissionDenied
-    response = HttpResponse(draw_document(about, kind, preview=True), content_type='application/pdf')
+    response = HttpResponse(draw_document(about, kind, preview=True, by=request.user), content_type='application/pdf')
     response['Content-Disposition'] = 'inline; filename="preview.pdf"'
     return response
 

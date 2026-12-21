@@ -59,7 +59,8 @@ def openings(user):
     events = list(visible_to(user, BaseEvent.objects.filter(
         state=State.CONFIRMED, kind__needs_crew=True, datetime_end__gte=timezone.now()))
         .select_related('location').prefetch_related('occurrences', 'positions__areas__category',
-                                                     'positions__occurrences', 'positions__interests')
+                                                     'positions__occurrences', 'positions__interests',
+                                                     'serviceinstance_set__service__category')
         .order_by('datetime_start'))
     found = []
     for event in events:

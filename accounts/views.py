@@ -14,7 +14,8 @@ from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.models import Group
 from django.contrib.auth.views import LoginView
 from django.core.exceptions import PermissionDenied
-from django.db.models import F, Q, Count, Case, When, Sum
+from django.db.models import IntegerField, OuterRef, Q, Count, Subquery, Sum
+from django.db.models.functions import Coalesce
 from django.forms import modelformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -191,16 +192,26 @@ class BaseUserList(mixins.HasPermMixin, generic.ListView):
     template_name = 'users.html'
     name = "User List"
     perms = ['accounts.view_user']
+    #: Whether the list offers "Still a student", which leaves out those whose class year has passed.
+    student_filter = False
+
+    def students_only(self):
+        return self.student_filter and self.request.GET.get('student') == '1'
 
     def get_queryset(self):
         # By surname, the way people look each other up.
-        return super(BaseUserList, self).get_queryset().order_by('last_name', 'first_name', 'username')
+        users = super(BaseUserList, self).get_queryset().order_by('last_name', 'first_name', 'username')
+        if self.students_only():
+            from data.search import People
+            users = users.filter(People.still_students())
+        return users
 
     def get_context_data(self, **kwargs):
         context = super(BaseUserList, self).get_context_data(**kwargs)
         context['h2'] = self.name
         context['accounts_disabled_column'] = self.accounts_disabled_column
         context['positions_column'] = self.positions
+        context['student_filter'], context['students_only'] = self.student_filter, self.students_only()
         return context
 
 
@@ -238,6 +249,7 @@ class AssociateList(BaseUserList):
     name = "Associate members"
     accounts_disabled_column = False
     positions = False
+    student_filter = True
 
 
 class AlumniList(BaseUserList):
@@ -311,9 +323,10 @@ def smart_login(request):
 def mdc(request):
     """The radio IDs (MDCs) of members and of LNL's own radios, and any MDC two of them share."""
     context = {}
-    users_with_mdc = _with_mdc().order_by('last_name', 'first_name', 'mdc')
+    users_with_mdc = _with_mdc(request.GET.get('who')).order_by('last_name', 'first_name', 'mdc')
 
     context['users'] = users_with_mdc
+    context['who'] = request.GET.get('who') if request.GET.get('who') in MDC_WHO else ''
     context['radios'] = Radio.objects.lnl()
     context['shared'] = shared_mdcs()
     context['waiting_for_mdc'] = waiting_for_mdc().order_by('first_name', 'last_name')
@@ -323,8 +336,16 @@ def mdc(request):
     return render(request, 'users_mdc.html', context)
 
 
-def _with_mdc():
-    return get_user_model().objects.exclude(mdc__isnull=True).exclude(mdc='')
+#: Whose radio IDs the page and the two files can be kept to (``?who=``), and the groups each choice keeps (#888).
+#: Anything else is everyone. LNL's own radios are always listed.
+MDC_WHO = {'active': ('Active', 'Officer'), 'alumni': ('Alumni',)}
+
+
+def _with_mdc(who=None):
+    users = get_user_model().objects.exclude(mdc__isnull=True).exclude(mdc='')
+    if who in MDC_WHO:
+        users = users.filter(pk__in=get_user_model().objects.filter(groups__name__in=MDC_WHO[who]).values('pk'))
+    return users
 
 
 def _members():
@@ -535,7 +556,7 @@ def radio_move(request, pk, kind):
 @permission_required('accounts.view_member', raise_exception=True)
 def mdc_raw(request):
     """Downloads the XTS/APX call list: members' radio MDCs, then LNL's own radios"""
-    context = {'users': [*_with_mdc().order_by('last_name'), *Radio.objects.lnl()]}
+    context = {'users': [*_with_mdc(request.GET.get('who')).order_by('last_name'), *Radio.objects.lnl()]}
 
     response = render(request, 'users_mdc_raw.csv', context)
     response['Content-Disposition'] = 'attachment; filename="lnl_mdc.csv"'
@@ -614,7 +635,7 @@ def xpr_contact_row(name, mdc):
 @permission_required('accounts.view_member', raise_exception=True)
 def mdc_xpr_raw(request):
     """Downloads members' radio MDCs, then LNL's own radios, for importing into Motorola CPS2 as XPR radio contacts"""
-    users = _with_mdc().order_by('first_name', 'last_name')
+    users = _with_mdc(request.GET.get('who')).order_by('first_name', 'last_name')
 
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = 'attachment; filename="lnl_xpr_mdc.csv"'
@@ -677,13 +698,19 @@ def membership_changes():
             members_to_activate.append(member)
         else:
             members_waiting_on_pit1.append(member)
-    members_to_deactivate = get_user_model().objects.filter(groups__name='Active').exclude(groups__name='Away') \
-        .annotate(hours_count=Count(Case(When(hours__event__datetime_start__gte=term_ago,
-                                              hours__event__kind__counts_for_activity=True, then=F('hours'))),
-                                    distinct=True)).filter(hours_count__lt=4) \
-        .annotate(meeting_count=Count(
-        Case(When(meeting__datetime__gte=term_ago, meeting__meeting_type__name='General', then=F('meeting'))),
-        distinct=True)).filter(meeting_count__lt=4)
+    # Each count is a subquery of its own. Counted in one query, every row of someone's hours is paired with every
+    # meeting they came to before anything is counted, which took seconds.
+    from meetings.models import Meeting
+    recent_hours = Hours.objects.filter(
+        user=OuterRef('pk'), event__datetime_start__gte=term_ago, event__kind__counts_for_activity=True
+    ).order_by().values('user').annotate(found=Count('pk')).values('found')
+    recent_meetings = Meeting.attendance.through.objects.filter(
+        user=OuterRef('pk'), meeting__datetime__gte=term_ago, meeting__meeting_type__name='General'
+    ).order_by().values('user').annotate(found=Count('pk')).values('found')
+    members_to_deactivate = get_user_model().objects.filter(groups__name='Active').exclude(groups__name='Away').annotate(
+        hours_count=Coalesce(Subquery(recent_hours, output_field=IntegerField()), 0),
+        meeting_count=Coalesce(Subquery(recent_meetings, output_field=IntegerField()), 0),
+    ).filter(hours_count__lt=4, meeting_count__lt=4)
     members_to_associate = get_user_model().objects.filter(groups=None).filter(
         Q(meeting__datetime__gte=term_ago) | Q(hours__event__datetime_start__gte=term_ago)).distinct()
     members_on_away = get_user_model().objects.filter(groups__name='Away', away_exp__isnull=False)

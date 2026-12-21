@@ -894,8 +894,9 @@ def record_free_event(event, user, note=''):
 # ---------------------------------------------------------------------------
 # The weekly digest
 #
-# What the billing_digest command emails the Treasurer each week: bills the
-# client has not answered, ISDs not yet approved, and events ready to close.
+# What the billing_digest command emails the Treasurer each week: events ready
+# to bill, bills the client has not answered, ISDs not yet approved, and events
+# ready to close.
 # How long is too long is set in Finance Configuration. The digest only says
 # who is due a reminder. Emailing a client again stays a button the Treasurer
 # presses, because the Treasurer confirms every worktag personally.
@@ -905,6 +906,8 @@ def digest():
     """
     What the weekly billing digest lists, as a dict:
 
+    * ``ready_to_bill``: everything at *Ready to bill*, however long it has
+      been there: reviewed events with no bill, and bills made but not sent;
     * ``waiting_on_client``: bills the client has not answered at least
       ``client_days`` days after they were last sent (14 to start);
     * ``waiting_on_approval``: ISDs still waiting at least ``approval_days``
@@ -930,5 +933,6 @@ def digest():
                       key=lambda item: (item.since or datetime.date.max, item.date))
     attach_payments(client + approval, paid=True)
     attach_closing(to_close)
-    return {'waiting_on_client': client, 'waiting_on_approval': approval, 'to_close': to_close,
+    return {'ready_to_bill': stages[READY],
+            'waiting_on_client': client, 'waiting_on_approval': approval, 'to_close': to_close,
             'client_days': config.digest_client_days, 'approval_days': config.digest_approval_days}

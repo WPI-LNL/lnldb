@@ -58,6 +58,10 @@
                         {% for name in filter_choices %}<option{% if filters.service == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
                     </select>
                 </div>
+                <div class="lnl-filter">
+                    <label for="f-location">Location</label>
+                    <input id="f-location" type="search" name="location" class="form-control" placeholder="Room or building" value="{{ filters.location }}">
+                </div>
                 <button class="btn btn-outline-secondary" type="submit">Apply</button>
                 {% if filter_params %}<a class="btn btn-link" href="{% url 'search' %}?q={{ query|urlencode }}&amp;in=events">Clear filters</a>{% endif %}
             </div>

@@ -177,6 +177,15 @@ def chips(request, which):
             for kind, words, _ in offer]
 
 
+def described(item):
+    """An entry's description with the link to its page at the end. Most calendars hide the URL field, so the feed and
+    the invites both carry the link here (#602)."""
+    description, link = item.cal_desc() or '', item.cal_link()
+    if link and link not in description:
+        description = (description.rstrip() + "\n\n" if description.strip() else "") + link
+    return description
+
+
 class BaseFeed(ICalFeed):
     """A calendar feed of anything with the ``cal_*`` methods. Subclasses choose the items."""
     product_id = '-//' + settings.ALLOWED_HOSTS[0] + ' //LNLDB//EN'
@@ -191,10 +200,7 @@ class BaseFeed(ICalFeed):
         return item.cal_name()
 
     def item_description(self, item):
-        if item.cal_desc():
-            return item.cal_desc()
-        else:
-            return ""
+        return described(item)
 
     def item_location(self, item):
         return item.cal_location()
@@ -458,11 +464,7 @@ def generate_ics(events, attendees, request=False, cancel=False):
     for event in events:
         vevent = icalendar.Event()
         vevent['summary'] = event.cal_name()
-        # Most calendars hide the URL field, so the link to the page goes in the description too (#602).
-        description, link = event.cal_desc() or '', event.cal_link()
-        if link and link not in description:
-            description = (description.rstrip() + "\n\n" if description.strip() else "") + link
-        vevent['description'] = description
+        vevent['description'] = described(event)
         vevent['uid'] = event.cal_guid()
         vevent.add('dtstart', event.cal_start())
         vevent.add('dtend', event.cal_end())

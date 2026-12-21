@@ -69,9 +69,9 @@ class UserLookup(LookupChannel):
         return self.format_item_display(obj)
 
     def format_item_display(self, obj):
-        if obj.groups.all():
-            return '&nbsp;<strong>%s</strong> <i>(%s)</i>' % \
-                (self.get_result(obj), ", ".join(map(str, obj.groups.all())))
+        groups = list(obj.groups.all())
+        if groups:
+            return '&nbsp;<strong>%s</strong> <i>(%s)</i>' % (self.get_result(obj), ", ".join(map(str, groups)))
         return '&nbsp;<strong>%s</strong>' % self.get_result(obj)
 
 

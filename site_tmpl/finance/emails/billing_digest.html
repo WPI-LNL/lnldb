@@ -1,11 +1,31 @@
 {% extends "emails/email_base.html" %}
 {% load lnldb_tags finance_extras %}
 {% comment %}
-    The weekly billing digest (finance/management/commands/billing_digest.py): bills waiting too long on the client or
-    on approval, and events ready to close. The plain-text version is billing_digest.txt; keep the two alike.
+    The weekly billing digest (finance/management/commands/billing_digest.py): events ready to bill, bills waiting too
+    long on the client or on approval, and events ready to close. The plain-text version is billing_digest.txt; keep the two alike.
 {% endcomment %}
 {% block content %}
 {% get_base_url as base %}
+{% if ready_to_bill %}
+    {% include "emails/parts/heading.html" with text="Ready to bill" %}
+    <p style="margin:0 0 8px;">Reviewed, and not billed yet. <a href="{{ base }}{% url 'finance:billing' %}?stage=ready&amp;fy=all">Bill them from the Billing page</a>.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4; margin:0 0 16px;">
+        <tr>
+            <th align="left" style="padding:6px 8px 6px 0; border-bottom:2px solid #1a1a1a;">Event or bill</th>
+            <th align="left" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Client</th>
+            <th align="right" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Amount</th>
+            <th align="right" style="padding:6px 0 6px 8px; border-bottom:2px solid #1a1a1a;">Days</th>
+        </tr>
+        {% for item in ready_to_bill %}
+        <tr>
+            <td valign="top" style="padding:8px 8px 8px 0; border-bottom:1px solid #d9d9d9;"><a href="{{ base }}{{ item.url }}">{{ item.name }}</a>{% if item.not_sent %}<br><span style="font-size:13px; color:#555555;">Bill made and not sent</span>{% endif %}</td>
+            <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;">{{ item.client.retname|or_dash }}</td>
+            <td valign="top" align="right" style="padding:8px; border-bottom:1px solid #d9d9d9;">{{ item.amount|money }}</td>
+            <td valign="top" align="right" style="padding:8px 0 8px 8px; border-bottom:1px solid #d9d9d9;">{{ item.days|or_dash }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+{% endif %}
 {% if waiting_on_client %}
     {% with n=client_days|stringformat:"s" %}{% include "emails/parts/heading.html" with text="Waiting on the client, "|add:n|add:" days or more" %}{% endwith %}
     <p style="margin:0 0 8px;">Emailed, and no worktag has come back. <a href="{{ base }}{% url 'finance:billing' %}?stage=waiting-on-client&amp;fy=all">Email them again from the Billing page</a>.</p>

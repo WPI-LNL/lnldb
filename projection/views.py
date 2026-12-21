@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.conf import settings
 from django.forms.formsets import formset_factory
 from django.http import HttpResponseRedirect
@@ -45,7 +45,7 @@ def films(request):
         events = events.filter(datetime_end__lt=now).order_by('-datetime_start')
     else:
         events = events.filter(datetime_end__gte=now).order_by('datetime_start')
-    events = events.distinct().select_related('location__building').prefetch_related('positions__areas__category', 'positions__person')
+    events = events.distinct().select_related('location__building', 'kind').prefetch_related('positions__areas__category', 'positions__person')
 
     return render(request, 'projection_films.html', {
         'h2': "Past films" if past else "Upcoming films",
@@ -59,7 +59,9 @@ def films(request):
 def plist(request):
     """ List all projectionists """
     context = {}
-    users = Projectionist.objects.select_related('user').prefetch_related('user__groups').order_by('user__last_name')
+    users = Projectionist.objects.select_related('user').prefetch_related('user__groups', Prefetch(
+        'pitinstances', to_attr='valid_pits', queryset=PitInstance.objects.filter(valid=True).select_related(
+            'pit_level').order_by('-pit_level__ordering'))).order_by('user__last_name')
 
     context['users'] = users
     context['h2'] = "Projectionists"

@@ -42,8 +42,10 @@ TERM = Column('term', 'Term', sortable=False)
 
 #: What most lists show.
 USUAL = (NAME, CLIENT, PLACE, STATUS, CONTACT, CHIEFS, STARTS, ENDS, TERM, SERVICES)
-#: The lists of requests and confirmed events.
+#: Expected events, which have no crew yet.
 SETTLING = (NAME, CLIENT, PLACE, CONTACT, ASKED, STARTS, TERM, SERVICES)
+#: The lists of requests and confirmed events: the same, with the crew chiefs and when it ends (#804).
+DECIDING = (NAME, CLIENT, PLACE, CONTACT, CHIEFS, ASKED, STARTS, ENDS, TERM, SERVICES)
 
 #: How far back and ahead a list looks when nobody picks dates. None is as far as there is.
 YEAR, TODAY = datetime.timedelta(days=366), datetime.timedelta(0)
@@ -104,9 +106,9 @@ LISTS = {
                              columns=(NAME, CLIENT, PLACE, STATUS, CONTACT, CHIEFS, STARTS, ENDS, CHIEF_COUNT, SERVICES),
                              hidden=('state', 'num_ccs'), back=TODAY, old=('findchief',)),
     'expected': EventList('Expected events', _asked(State.EXPECTED), DECIDE, SETTLING, back=YEAR, old=('prerequest',)),
-    'requested': EventList('Requested events', _asked(State.REQUESTED), DECIDE, SETTLING, back=YEAR, old=('prospective',)),
-    'accepted': EventList('Accepted events', _in(State.ACCEPTED), VIEW, SETTLING, back=YEAR, old=('incoming',)),
-    'confirmed': EventList('Confirmed events', _in(State.CONFIRMED), VIEW, SETTLING, back=YEAR, old=('confirmed',)),
+    'requested': EventList('Requested events', _asked(State.REQUESTED), DECIDE, DECIDING, back=YEAR, old=('prospective',)),
+    'accepted': EventList('Accepted events', _in(State.ACCEPTED), VIEW, DECIDING, back=YEAR, old=('incoming',)),
+    'confirmed': EventList('Confirmed events', _in(State.CONFIRMED), VIEW, DECIDING, back=YEAR, old=('confirmed',)),
     'open': EventList('Open events', lambda: BaseEvent.objects.filter(UNDER_WAY),
                       columns=(NAME, CLIENT, PLACE, CHIEFS, CONTACT, STARTS, SERVICES, TASKS), old=('open',)),
     'pending-review': EventList(

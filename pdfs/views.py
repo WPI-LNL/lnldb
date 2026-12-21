@@ -110,9 +110,10 @@ def get_category_data(event):
     return event_data
 
 
-def get_quote_data(event, document=None):
+def get_quote_data(event, document=None, by=None):
     """What a quote or bill template needs: the event, and its services, extras, discounts and fees by category
-    (new discount system) or its extras by category (old). A quote is good for 7 days."""
+    (new discount system) or its extras by category (old). A quote is good for 7 days. ``by`` is the officer who made
+    it, printed beside the date."""
     is_event2019 = isinstance(event, Event2019)
     event_data = {
         'event': event,
@@ -120,6 +121,7 @@ def get_quote_data(event, document=None):
         'categories': [],
         'is_event2019': is_event2019,
         'document': document or document_word(event),
+        'made_by': by,
         'expiry_date': timezone.now() + datetime.timedelta(days=7)
     }
     if is_event2019 and event.uses_new_discounts:
@@ -218,17 +220,17 @@ def document_word(event, estimate=False):
     return 'ESTIMATE' if estimate else 'QUOTE'
 
 
-def _event_html(event, document=None, request=None):
+def _event_html(event, document=None, request=None, by=None):
     """An event's quote, estimate or invoice as HTML. Events on the new discount system use the 2025 template; older ones
     the old template."""
     new = isinstance(event, Event2019) and event.uses_new_discounts
     return render_to_string('pdf_templates/bill-itemized%s.html' % ('-2025' if new else ''),
-                            context=get_quote_data(event, document), request=request)
+                            context=get_quote_data(event, document, by), request=request)
 
 
-def _event_pdf(event, document=None, request=None):
+def _event_pdf(event, document=None, request=None, by=None):
     """The same as a PDF, in a ``BytesIO``, drawn with the tool each template was made for."""
-    return _draw(event, _event_html(event, document, request))
+    return _draw(event, _event_html(event, document, request, by))
 
 
 def _draw(event, html):
@@ -240,14 +242,15 @@ def _draw(event, html):
     return pdf_file
 
 
-def draw_document(about, kind, preview=False):
+def draw_document(about, kind, preview=False, by=None):
     """An estimate or a quote for an event or a group, as bytes (``events/documents.py`` sends and keeps it). A group's is
-    a page listing its events and their total, then each event's own pages. A preview says so in its corner."""
+    a page listing its events and their total, then each event's own pages. A preview says so in its corner. ``by`` is
+    who is making it."""
     from events.documents import events_of, total_of
 
     word = ('PREVIEW: ' if preview else '') + kind.upper()
     if isinstance(about, BaseEvent):
-        return _event_pdf(about, word).getvalue()
+        return _event_pdf(about, word, by=by).getvalue()
     events = events_of(about)
     html = render_to_string('pdf_templates/group-document.html', {
         'group': about, 'document': word, 'events': events, 'total': total_of(about),
@@ -255,7 +258,7 @@ def draw_document(about, kind, preview=False):
     writer = PdfWriter()
     writer.append(write_weasyprint_pdf(html, BytesIO()))
     for event in events:
-        writer.append(_event_pdf(event, word))
+        writer.append(_event_pdf(event, word, by=by))
     joined = BytesIO()
     writer.write(joined)
     return joined.getvalue()
@@ -275,7 +278,9 @@ def generate_event_bill_pdf(request, event):
             return HttpResponseRedirect(sent.private_file_url())
     check_can_view_bill(request.user, event)
     word = document_word(event, estimate=bool(request.GET.get('estimate')))
-    html = _event_html(event, word, request)
+    # A client reading their own quote didn't make it, so only an officer's name is printed
+    by = request.user if request.user.has_perm('events.view_event_billing') else None
+    html = _event_html(event, word, request, by)
     if request.GET.get('raw'):
         return HttpResponse(html)
     resp = HttpResponse(_draw(event, html).getvalue(), content_type='application/pdf')

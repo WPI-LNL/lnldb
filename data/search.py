@@ -437,6 +437,8 @@ class Events(Kind):
             f['when'] = params['when']
         if params.get('service'):
             f['service'] = params['service']
+        if (params.get('location') or '').strip():
+            f['location'] = params['location'].strip()
         return f
 
     def filter_choices(self):
@@ -458,6 +460,9 @@ class Events(Kind):
             if old:
                 cond |= Q(**{old + '__isnull': False})
             qs = qs.filter(cond).distinct()
+        if f.get('location'):  # part of a room's or a building's name, or a building's short name
+            qs = qs.filter(Q(location__name__icontains=f['location']) | Q(location__building__name__icontains=f['location'])
+                           | Q(location__building__shortname__iexact=f['location']))
         return qs
 
     def search(self, user, query_words, filters):
@@ -514,9 +519,10 @@ class People(Kind):
 
     @staticmethod
     def still_students():
-        """ Class years not yet graduated: WPI graduates in May, so this year's class counts until June. """
+        """ Class years not yet graduated: WPI graduates in May, so this year's class counts until June. Someone with
+        no class year counts, since nothing says they have left (#873). """
         today = timezone.localdate()
-        return Q(class_year__gte=today.year if today.month < 6 else today.year + 1)
+        return Q(class_year__gte=today.year if today.month < 6 else today.year + 1) | Q(class_year__isnull=True)
 
     def apply_filters(self, qs, f):
         if f.get('group') == 'none':

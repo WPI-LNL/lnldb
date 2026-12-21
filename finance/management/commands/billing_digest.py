@@ -3,6 +3,7 @@ Email the Treasurer the weekly billing digest.
 
 It lists, from :func:`finance.billing.digest`:
 
+* events reviewed and ready to bill, and bills made but not sent;
 * bills the client has not answered within the days set in Finance
   Configuration (14 to start), so the Treasurer can email them again;
 * ISDs still waiting for the client's approval after the days set there (21
@@ -11,8 +12,8 @@ It lists, from :func:`finance.billing.digest`:
   Billing page.
 
 It only reminds. Emailing a client again stays a button on the Billing page,
-because the Treasurer confirms every worktag personally. When all three lists
-are empty it sends nothing.
+because the Treasurer confirms every worktag personally. When every list is
+empty it sends nothing.
 
 The site runs it every Monday at 8 AM, as one of its scheduled jobs
 (``finance/jobs.py``; "Scheduled jobs" in ``docs/develop/deploy.rst``). By hand::
@@ -30,6 +31,7 @@ from finance.billing import digest
 
 #: The digest's lists, and how the subject line counts each.
 LISTS = (
+    ('ready_to_bill', "ready to bill"),
     ('waiting_on_client', "waiting on the client"),
     ('waiting_on_approval', "waiting on approval"),
     ('to_close', "to close"),
@@ -43,7 +45,7 @@ def subject_for(found):
 
 
 class Command(BaseCommand):
-    help = "Email the Treasurer the bills that have waited too long, and the events ready to close."
+    help = "Email the Treasurer the events ready to bill, the bills that have waited too long, and the events ready to close."
 
     def add_arguments(self, parser):
         parser.add_argument('--to', action='append', metavar='ADDRESS',
@@ -54,7 +56,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         found = digest()
         if not any(found[key] for key, _ in LISTS):
-            self.stdout.write("Nothing has waited too long and nothing is ready to close, so no digest was sent.")
+            self.stdout.write("Nothing is ready to bill, has waited too long or is ready to close, so no digest was sent.")
             return
         subject = subject_for(found)
         to = options['to'] or [settings.EMAIL_TARGET_T]

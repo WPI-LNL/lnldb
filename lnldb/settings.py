@@ -554,6 +554,7 @@ MARKDOWN_DEUX_STYLES = {
             "tables": None,
             "link-patterns": None,
             "cuddled-lists": None,
+            "task_list": None,  # "- [ ]" and "- [x]" draw as check boxes nobody can tick
         },
         "safe_mode": "escape",
     },

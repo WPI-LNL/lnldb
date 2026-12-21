@@ -830,11 +830,11 @@ class Event(BaseEvent):
     def allservices(self):
         """An icon and a name for each kind of service booked, for templates."""
         foo = []
-        if self.lighting:
+        if self.lighting_id:
             foo.append({"i": "bi bi-fire", "title": "lighting"})
-        if self.sound:
+        if self.sound_id:
             foo.append({"i": "bi bi-volume-up", "title": "sound"})
-        if self.projection:
+        if self.projection_id:
             foo.append({"i": "bi bi-film", "title": "projection"})
         if self.otherservices.all():
             foo.append({"i": "bi bi-list-task", "title": "other services"})
@@ -1829,6 +1829,17 @@ class CCReport(models.Model):
     def about(self):
         """The event or group it is for."""
         return self.event or self.group
+
+    @property
+    def departments(self):
+        """What its author was crew chief of on the event, as words ("Lighting, Sound"), so a reader knows which
+        service a report is about. Empty for a group's report, and for an author who is no longer a crew chief on it."""
+        if self.event_id is None:
+            return ''
+        return ', '.join(dict.fromkeys(
+            str(area.category) for area in PositionArea.objects.filter(
+                position__event=self.event_id, position__person=self.crew_chief_id, position__tier='chief'
+            ).select_related('category')))
 
 class CrewNote(models.Model):
     """Something a crew member wants remembered about an event: what broke, what to bring next time. Never required."""

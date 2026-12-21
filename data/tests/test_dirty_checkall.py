@@ -43,7 +43,7 @@ class UrlsTest(test.TestCase):
     @override_settings(TEMPLATE_STRING_IF_INVALID='TEMPLATE_WARNING [%s]')
     def test_responses(self, allowed_http_codes=[200, 302, 403, 405],
                        credentials=None, logout_url="", default_kwargs={}, quiet=True):
-        """
+        r"""
         Test all pattern in root urlconf and included ones.
         Do GET requests only.
         A pattern is skipped if any of the conditions applies:

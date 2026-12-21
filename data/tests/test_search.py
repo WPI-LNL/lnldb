@@ -114,6 +114,8 @@ class SearchEngineTests(ViewTestCase):
         self.assertIn('events', self.keys('fling', 'events', {'when': 'upcoming'}))
         tomorrow = (timezone.localdate() + datetime.timedelta(days=2)).isoformat()
         self.assertEqual(self.keys('fling', 'events', {'from': tomorrow}), {})
+        self.assertEqual(self.keys('fling', 'events', {'location': 'alden'})['events'], [self.event.pk])  # 744
+        self.assertEqual(self.keys('fling', 'events', {'location': 'harrington'}), {})
 
     def test_people_need_permission_and_filter_by_group_and_class(self):
         self.assertNotIn('people', self.keys('priya'))
@@ -128,6 +130,9 @@ class SearchEngineTests(ViewTestCase):
         self.chief.save()
         self.assertEqual(self.keys('priya', 'people', {'student': '1'}), {})
         self.chief.class_year = timezone.localdate().year + 2
+        self.chief.save()
+        self.assertIn('people', self.keys('priya', 'people', {'student': '1'}))
+        self.chief.class_year = None  # nothing says they have left
         self.chief.save()
         self.assertIn('people', self.keys('priya', 'people', {'student': '1'}))
 

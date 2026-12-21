@@ -175,7 +175,10 @@ def listattendance(request, page=1):
     context['future'] = mtgs.filter(datetime__gte=timezone.now()).order_by('datetime')
 
     # ?page= (the shared pager), or the older /page/N/ address.
-    context['past'] = Paginator(past_mtgs, 10).get_page(request.GET.get('page') or page)
+    pages = Paginator(past_mtgs, 10)
+    # Counted without the attendance joins: the count doesn't need them, and with them it took most of a second.
+    pages.count = Meeting.objects.filter(datetime__lte=timezone.now()).count()
+    context['past'] = pages.get_page(request.GET.get('page') or page)
     return render(request, 'meeting_list.html', context)
 
 

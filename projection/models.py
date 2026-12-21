@@ -24,7 +24,9 @@ class Projectionist(models.Model):
 
     @property
     def level(self):
-        """Their highest valid PIT."""
+        """Their highest valid PIT. A list loads them all at once into ``valid_pits`` (``projection.views.plist``)."""
+        if hasattr(self, 'valid_pits'):
+            return self.valid_pits[0] if self.valid_pits else None
         return self.pitinstances.filter(valid=True) \
             .select_related('pit_level').order_by('-pit_level__ordering') \
             .first()

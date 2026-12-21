@@ -371,6 +371,17 @@ class StepPageTests(ViewTestCase):
         self.assertEqual(event.status_changes.get().note, 'Fully booked')
         self.assertNotIn(['client@example.com'], [m.to for m in mail.outbox])
 
+    def test_declining_tells_the_crew(self):
+        """A crew chief already on a request hears that it was declined, as they would a cancellation (#721)."""
+        self.allow('decline_event')
+        event = event_at(S.REQUESTED)
+        LeadFactory.create(event=event, crew_chief=UserFactory.create(email='chief@example.com'))
+        mail.outbox = []
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.page('deny', event), {'cancelled_reason': 'Fully booked', 'send_email': 'on'})
+        self.assertEqual([(m.subject, m.bcc or m.to) for m in mail.outbox],
+                         [('Event declined: %s' % event.event_name, ['chief@example.com'])])
+
     def test_officer_cancels(self):
         self.allow('cancel_event')
         event = event_at(S.CONFIRMED, contact=UserFactory.create(email='client@example.com'))

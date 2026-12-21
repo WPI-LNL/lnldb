@@ -290,6 +290,26 @@ class AccountsTestCase(ViewTestCase):
         self.assertContains(page, "Spare 3 (shop&#x27;s)")
         self.assertEqual(page.context['shared'], [])
 
+    def test_the_list_and_both_files_can_be_kept_to_a_group(self):
+        """Active and officers, or alumni, with LNL's own radios in every one (#888)."""
+        self.setup()
+        self.user.user_permissions.add(Permission.objects.get(codename="view_member"))
+        active, alumni = (Group.objects.get_or_create(name=name)[0] for name in ('Active', 'Alumni'))
+        UserFactory.create(first_name="Here", last_name="Now", mdc="1111").groups.add(active)
+        UserFactory.create(first_name="Gone", last_name="Since", mdc="2222").groups.add(alumni)
+        models.Radio.objects.create(name="Spare 3", mdc="0042")
+        for who, there, missing in (('active', '1111', '2222'), ('alumni', '2222', '1111')):
+            for name in ('accounts:mdc', 'accounts:mdc_raw', 'accounts:mdc_xpr_raw'):
+                with self.subTest(who=who, page=name):
+                    found = self.client.get(reverse(name), {'who': who}).content.decode()
+                    self.assertIn(there, found)
+                    self.assertIn('0042', found)
+                    self.assertNotIn(missing, found)
+        page = self.client.get(reverse('accounts:mdc'), {'who': 'active'}).content.decode()
+        self.assertIn(reverse('accounts:mdc_raw') + '?who=active', page)
+        everyone = self.client.get(reverse('accounts:mdc_raw')).content.decode()
+        self.assertTrue('1111' in everyone and '2222' in everyone)
+
     def test_radio_mdc_name(self):
         self.assertEqual(models.Radio(name="Spare radio #12, shop").mdc_name, "SPARE RADIO ")
 
@@ -548,6 +568,47 @@ class AccountsTestCase(ViewTestCase):
         active_user = UserFactory.create()
         self.active.user_set.add(active_user)
         self.assertContains(self.client.get(reverse("accounts:secretary_dashboard")), "<th scope=\"row\">Quorum</th><td class=\"lnl-num\">3</td>", html=True)
+
+    def test_secretary_lists_active_members_short_of_both_hours_and_meetings(self):
+        """Up for deactivation: fewer than 4 hours rows and fewer than 4 General meetings in 8 weeks. Either one saves
+        them, old ones don't count, and someone Away isn't listed."""
+        from events.models import Hours
+        from meetings.models import Meeting, MeetingType
+
+        self.setup()
+        self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
+        now = timezone.now()
+        category = Category.objects.create(name="Lighting")
+        events = [Event2019Factory.create(datetime_start=now - timezone.timedelta(days=i + 1),
+                                          datetime_end=now - timezone.timedelta(days=i)) for i in range(4)]
+        old_events = [Event2019Factory.create(datetime_start=now - timezone.timedelta(weeks=20 + i),
+                                              datetime_end=now - timezone.timedelta(weeks=20 + i)) for i in range(4)]
+        general, other = MeetingType.objects.create(name="General"), MeetingType.objects.create(name="Exec")
+        meetings = [Meeting.objects.create(datetime=now - timezone.timedelta(days=i + 1), meeting_type=general)
+                    for i in range(4)]
+        other_meetings = [Meeting.objects.create(datetime=now - timezone.timedelta(days=i + 1), meeting_type=other)
+                          for i in range(4)]
+
+        def member(name, worked=(), came=(), away=False):
+            user = UserFactory.create(first_name=name, last_name="Tester")
+            self.active.user_set.add(user)
+            if away:
+                Group.objects.get_or_create(name="Away")[0].user_set.add(user)
+            for event in worked:
+                Hours.objects.create(event=event, user=user, category=category, hours=2)
+            for meeting in came:
+                meeting.attendance.add(user)
+            return user
+
+        idle = member("Idle")
+        nearly = member("Nearly", events[:3], meetings[:3])
+        member("Worker", events, meetings[:1])
+        member("Regular", events[:1], meetings)
+        member("Both", events, meetings)
+        stale = member("Stale", old_events, other_meetings)
+        member("Gone", away=True)
+        listed = self.client.get(reverse("accounts:secretary_dashboard")).context['members_to_deactivate']
+        self.assertCountEqual([user for user in listed if user.last_name == "Tester"], [idle, nearly, stale])
 
     def test_secretary_activation_requirements(self):
         """Activation needs 5 different events, 3 meetings and PIT 1 or higher; without the PIT they wait on PIT 1"""
@@ -1361,6 +1422,18 @@ class NamePageTests(ViewTestCase):
         page = self.client.get(reverse('accounts:active'))
         self.assertContains(page, 'Pat &quot;Sparky&quot; Example')
         self.assertNotContains(page, 'Example, Pat')
+
+    def test_the_associate_list_can_leave_out_those_who_graduated(self):
+        """Still a student keeps a class year not passed yet and anyone with none (#873)."""
+        self.user.user_permissions.add(Permission.objects.get(codename='view_member'))
+        year, associate = timezone.localdate().year, Group.objects.get_or_create(name='Associate')[0]
+        for last_name, class_year in (('Leftlong', year - 2), ('Stillhere', year + 2), ('Noyear', None)):
+            UserFactory.create(last_name=last_name, class_year=class_year, password='x').groups.add(associate)
+        self.assertContains(self.client.get(reverse('accounts:associate')), 'Leftlong')
+        page = self.client.get(reverse('accounts:associate'), {'student': '1'})
+        self.assertNotContains(page, 'Leftlong')
+        self.assertContains(page, 'Stillhere')
+        self.assertContains(page, 'Noyear')
 
     def test_a_page_names_only_the_events_its_reader_may_see(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_member', 'view_events')))

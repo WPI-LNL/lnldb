@@ -164,7 +164,7 @@ def make(about, kind, user):
         if kind == Document.Kind.QUOTE:
             for event in events_of(about):
                 pricing.freeze(event)
-        return keep(about, kind, draw_document(about, kind), total_of(about), user)
+        return keep(about, kind, draw_document(about, kind, by=user), total_of(about), user)
 
 
 def file_name(document):

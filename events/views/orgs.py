@@ -134,15 +134,15 @@ def orgdetail(request, org_id):
             request.user.has_perms(perms, org)):
         raise PermissionDenied
     context['org'] = org
-    context['history'] = Version.objects.get_for_object(org)
+    context['history'] = Version.objects.get_for_object(org).select_related('revision__user')
     if request.user.has_perm('events.show_org_billing', org):
         context['fund_mismatch'] = clients.fund_mismatch(org)
     events = BaseEvent.objects.filter(org=org)
     if org.user_in_charge_id != request.user.pk and not org.associated_users.filter(pk=request.user.pk).exists():
         events = visible_to(request.user, events)  # the client's own people see all of theirs
-    context['events'] = with_bills(events).prefetch_related('hours__user', 
-                                                                           'positions__areas__category', 'positions__person',
-                                                                           'location', 'org')
+    context['events'] = with_bills(events).prefetch_related(
+        'hours__user', 'positions__areas__category', 'positions__person', 'location', 'org',
+        'serviceinstance_set__service__category')
     return render(request, 'org_detail.html', context)
 
 

@@ -254,6 +254,12 @@ class DigestTests(CacheResetMixin, TestCase):
         self.assertEqual(self.names('waiting_on_client'), ['Six'])
         self.assertEqual(self.names('waiting_on_approval'), ['Eleven'])
 
+    def test_everything_ready_to_bill_however_long(self):
+        """A reviewed event with no bill is listed from the day it is reviewed (#858)."""
+        show('Fresh')
+        bill(show('Billed'), emailed_days_ago=3)
+        self.assertEqual(self.names('ready_to_bill'), ['Fresh'])
+
     def test_events_ready_to_close(self):
         gala = show('Spring Gala', start=days_ago(40))
         bill(gala, billed_days_ago=30, emailed_days_ago=29, paid_days_ago=5)
@@ -316,6 +322,17 @@ class DigestCommandTests(CacheResetMixin, TestCase):
         self.assertIn('Waiting on the client, 14 days or more', html)
         self.assertIn('Masque Fall Production</a>', html)
         self.assertIn('stage=no-bill-needed&amp;fy=all', html)
+
+    def test_it_lists_what_is_ready_to_bill_first(self):
+        show('Unbilled Concert')
+        self.run_command()
+        email = mail.outbox[0]
+        self.assertEqual(email.subject, 'Billing digest: 1 ready to bill, 1 waiting on the client, 1 to close')
+        self.assertIn('READY TO BILL', email.body)
+        self.assertIn('- Unbilled Concert', email.body)
+        self.assertIn('/db/finance/billing/?stage=ready&fy=all', email.body)
+        self.assertLess(email.body.index('READY TO BILL'), email.body.index('WAITING ON THE CLIENT'))
+        self.assertIn('Unbilled Concert</a>', email.alternatives[0][0])
 
     def test_it_can_go_somewhere_else(self):
         self.run_command('--to', 'a@wpi.edu', '--to', 'b@wpi.edu')

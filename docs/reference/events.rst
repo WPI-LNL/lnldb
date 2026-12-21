@@ -101,9 +101,13 @@ did something and when comes from the log: ``event.confirmed_change``, ``reviewe
 
 **Who is told** is a list, ``events/notices.py``: for each change, who hears and what they are told. ``move`` hands it every
 change, and the messages go once the change is saved, so one that fails never undoes it. Exec hear of a confirmation and of
-a client calling their own event off; the crew hear when it is off or back on; the client hears only if the officer ticks
+a client calling their own event off; the crew hear when it is canceled, declined or back on; the client hears only if the officer ticks
 the box; and anyone on the crew who picked *Status* in their preferences hears of every other change. The crew and those
 following hear by email, Slack or both, as they prefer. A test tells nobody, and neither does making many events at once.
+
+Nobody is emailed as each event ends or is reviewed. Instead the VP's list gets a weekly email of the events that are
+over and still waiting for billing review (``events.jobs.to_review``, Mondays at 8 AM), and the Treasurer's weekly
+digest lists what is ready to bill (``finance.billing.digest``).
 
 ``events/tell.py`` does the sending, for these and for everything else the crew are told. ``tell`` and ``tell_exec`` wait
 until the change is saved and log a message that fails. Scheduled jobs use ``tell_now``, ``tell_exec_now`` and ``tell_hp_now``
@@ -252,7 +256,8 @@ sees a draft, and it counts as missing. Once it is handed in, and for a report i
 saved as it goes, since that would change what officers read: a copy stays in the browser until the page is saved, and
 if it is closed first the next visit offers to put it back. The line beside the buttons always says which of the two it
 is. The box is ``forms.ReportEditor``: the site's markdown editor, taller and with a placeholder, and its Preview button
-is labeled. The suggestions above it are ``ReportPrompt`` rows, edited in the admin (seeded by migration 0083, which
+is labeled. Where reports are read, each is headed with its author and what they were crew chief of on the event
+(``CCReport.departments``). The suggestions above it are ``ReportPrompt`` rows, edited in the admin (seeded by migration 0083, which
 lets officers edit them). A report can be written or changed at any time, on a closed event too, and only an open
 event's reports can be deleted.
 
@@ -272,8 +277,8 @@ Anyone who was on the crew can leave a note for next time. It is never owed.
 A scheduled job reminds whoever owes a report, or whose event has no hours, the day after the event and then weekly for
 three weeks (``events/reminders.py``), by email or Slack as their preferences say. Officers can send one by hand.
 
-The **Hall of Shame** (``accounts.views.shame``) lists active members by the share of their reports that are missing. It
-counts events that are over, leaves out canceled ones, and counts a group once.
+The **Hall of Shame** (``accounts.views.shame``) lists active members by how many of their reports are missing, the most first, and then by
+the share. It counts events that are over, leaves out canceled ones, and counts a group once.
 
 When, where and who
 -------------------
@@ -697,7 +702,8 @@ bar at its left (``models.events_with_projection``), and so do the calendars. Th
 films only. ``models.BOOKS_PROJECTION`` finds the Events that book a projection service, for the admin's *Looks like
 another kind* and the cleanup after the deploy (``docs/plans/projection-by-kind.md``).
 
-Each list is one entry in ``events/lists.py``: what it holds, who may open it, its columns and the dates it opens on. The
+Each list is one entry in ``events/lists.py``: what it holds, who may open it, its columns and the dates it opens on.
+Requested, Accepted and Confirmed show the crew chiefs and the end as well as what Expected shows. The
 list, the Calendar page showing that list, and Home all read that. ``EVENT_VIEWS`` in ``data/navigation.py`` draws the tab row, and a test
 checks the two ask for the same permission.
 
@@ -742,7 +748,8 @@ Survey
 Once an event has happened, a scheduled job emails its requester the post-event survey, unless the event's *Send
 survey* box is off, its kind isn't client facing or it is LNL's own. ``events/surveys.py`` has the rules: the requester,
 the client's people and anyone with the emailed link can answer, signed in, once each, for 60 days, whether the event is
-closed or not.
+closed or not. Each answer is emailed to the VP's list, with a link to the event's Survey tab. A page that comes back
+because a question was missed keeps the ratings already picked.
 
 The questions are rows (``SurveyQuestion``), edited in the admin. A question can be for events with one kind of service
 only, or skipped for a client who pays nothing. Each rating counts towards one of the dashboard's four scores. Once a
@@ -789,7 +796,9 @@ Calendars
 are three audiences: the feed, members (every event shown to them, the canceled ones marked) and exec (the undecided and
 hidden events too). Office hours are apart, because there are several every day.
 
-The feed, ``/list/feed.ics``, is the one address for a calendar app, as on production (``docs/plans/calendar-feed.md``). An
+The feed, ``/list/feed.ics``, is the one address for a calendar app, as on production (``docs/plans/calendar-feed.md``). Each
+entry's description ends with the link to its page, as an invite's does (``cal.described``), since most calendar apps hide
+the URL field. An
 app can't sign in, so it has no login: the confirmed events members can see, not tests, their occurrences shown on
 calendars, and every meeting, all a year back (``entries.for_feed``). It keeps an event once it has closed, since one that
 costs nothing closes minutes after it is reviewed, and drops one that was canceled or declined. Office hours, WPI's terms

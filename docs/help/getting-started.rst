@@ -33,7 +33,8 @@ Your name in the top right corner opens a menu with your profile, your preferenc
     letters or fewer, and numbers such as years, must be typed exactly.
 
     On the results page, choose a kind of record to see all of it and to narrow it down: events by date, by whether
-    they are over, and by service; people by group and by whether they are still students. You only ever see the
+    they are over, by service and by location (part of a room's or a building's name); people by group and by whether
+    they are still students, which keeps anyone with no class year. You only ever see the
     kinds of records you are allowed to open.
 
 

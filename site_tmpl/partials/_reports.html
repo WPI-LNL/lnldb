@@ -4,7 +4,7 @@
     `reports`, and for an event also `event` and `request`, which add the links to change them.
 {% endcomment %}
 {% for report in reports %}
-    <h3 class="lnl-subsection-title">Report by {{ report.crew_chief }}{% if event and report.group %} <span class="text-body-secondary fw-normal">for all of <a href="{{ report.group.get_absolute_url }}">{{ report.group }}</a></span>{% endif %}</h3>
+    <h3 class="lnl-subsection-title">Report by {{ report.crew_chief }}{% with departments=report.departments %}{% if departments %} <span class="text-body-secondary fw-normal">({{ departments }})</span>{% endif %}{% endwith %}{% if event and report.group %} <span class="text-body-secondary fw-normal">for all of <a href="{{ report.group.get_absolute_url }}">{{ report.group }}</a></span>{% endif %}</h3>
     <div class="small text-body-secondary">
         Posted {{ report.created_on }}{% if report.updated_on|date:"U" != report.created_on|date:"U" %} &middot; updated {{ report.updated_on }}{% endif %}
         {% if event and report.event_id and request %}

@@ -2894,15 +2894,16 @@ closes it sooner, with a reason.
 
 **The weekly digest.** ``manage.py billing_digest`` emails the Treasurer
 (``settings.EMAIL_TARGET_T``, or ``--to``) what :func:`~finance.billing.digest`
-lists: bills waiting on the client at least
+lists: everything at *Ready to bill* however long it has been there, bills
+waiting on the client at least
 ``FinanceSettings.digest_client_days`` (14) days since they were last emailed,
 ISDs waiting on approval at least ``digest_approval_days`` (21) days since
 they were created, and every event at *Paid* or *No bill needed*, saying which
 the page will not close. The two limits are in *Finance Configuration*.
 Every fiscal year counts, test
 events are left out, and hidden ones are kept: the Treasurer bills them, and
-every bill email is already copied to that address. Nothing is sent when all
-three lists are empty, and ``--dry-run`` prints the email instead of sending
+every bill email is already copied to that address. Nothing is sent when
+every list is empty, and ``--dry-run`` prints the email instead of sending
 it. It only reminds: emailing a client again stays a button, because the
 Treasurer confirms every worktag personally. The email is
 ``site_tmpl/finance/emails/billing_digest.txt`` and ``.html``, sent through
@@ -3679,8 +3680,8 @@ migrations and puts the content types back.
 The weekly billing digest
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``billing_digest`` emails the Treasurer the billing that has waited too long,
-and the events ready to close (see *Billing stages*). It is one of the site's
+``billing_digest`` emails the Treasurer the events ready to bill, the billing
+that has waited too long, and the events ready to close (see *Billing stages*). It is one of the site's
 scheduled jobs (``finance/jobs.py``), sent every Monday at 8 AM; the server's
 side of that is under "Scheduled jobs" in ``docs/develop/deploy.rst``. To try
 it by hand, run it with ``--dry-run``, which prints the email and sends

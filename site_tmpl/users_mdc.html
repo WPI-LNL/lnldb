@@ -11,8 +11,8 @@
     <div class="dropdown">
         <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-download" aria-hidden="true"></i> Download for radios</button>
         <ul class="dropdown-menu dropdown-menu-end">
-            <li><a class="dropdown-item" href="{% url "accounts:mdc_raw" %}">Motorola XTS/APX call list (.csv)</a></li>
-            <li><a class="dropdown-item" href="{% url "accounts:mdc_xpr_raw" %}">Motorola XPR contacts for CPS2 (.csv)</a></li>
+            <li><a class="dropdown-item" href="{% url "accounts:mdc_raw" %}{% if who %}?who={{ who }}{% endif %}">Motorola XTS/APX call list (.csv)</a></li>
+            <li><a class="dropdown-item" href="{% url "accounts:mdc_xpr_raw" %}{% if who %}?who={{ who }}{% endif %}">Motorola XPR contacts for CPS2 (.csv)</a></li>
         </ul>
     </div>
 {% endblock %}
@@ -32,6 +32,15 @@
                 <input id="mdc-find" class="form-control lnl-find" type="search" placeholder="Find a member or a number"
                        data-lnl-find="#mdc-table" autocomplete="off">
             </div>
+            <form method="get" class="lnl-filter">
+                <label for="mdc-who">Members</label>
+                <select id="mdc-who" name="who" class="form-select">
+                    <option value="">Everyone</option>
+                    <option value="active"{% if who == 'active' %} selected{% endif %}>Active and officers</option>
+                    <option value="alumni"{% if who == 'alumni' %} selected{% endif %}>Alumni</option>
+                </select>
+                <button class="btn btn-outline-secondary" type="submit">Apply</button>
+            </form>
         </div>
         <div class="table-responsive">
             <table class="table table-sm table-hover align-middle lnl-table" id="mdc-table">

@@ -36,6 +36,10 @@ def _called_off(change):
     return change.to == State.CANCELLED and change.before != State.REVIEWED
 
 
+def _declined(change):
+    return change.to == State.DECLINED
+
+
 def _back_on(change):
     return change.before in OFF and change.to in PATH and change.to not in (State.REVIEWED, State.CLOSED)
 
@@ -49,11 +53,14 @@ NOTICES = [
     Notice(EXEC, _confirmed, 'Event confirmed: {event}', '"{event}", on {when}, has been confirmed.'),
     Notice(CREW, _called_off, 'Event canceled: {event}',
            '"{event}", on {when}, has been canceled. You are still listed on it in case it is reopened.'),
+    Notice(CREW, _declined, 'Event declined: {event}',
+           'LNL has declined "{event}", on {when}. You are still listed on it in case it is reopened.'),
     Notice(EXEC, _by_the_client, 'Event canceled by the client: {event}', '{by} canceled "{event}", on {when}.\n{reason}'),
     Notice(CREW, _back_on, 'Event back on: {event}',
            '"{event}", on {when}, is back on. You are still assigned to it.'),
-    # Everyone in a position who asked in their preferences to hear about the status. The crew hear of these two anyway.
-    Notice(FOLLOWERS, lambda change: change.to != State.CANCELLED and not _back_on(change),
+    # Everyone in a position who asked in their preferences to hear about the status. The crew hear of an event called
+    # off or back on anyway.
+    Notice(FOLLOWERS, lambda change: change.to not in OFF and not _back_on(change),
            '{event} is {status}', '"{event}", on {when}, is now {status}.'),
 ]
 

@@ -150,8 +150,13 @@ job that fails is marked there, the others still run, and cron mails the output 
      - Emails the VP list the confirmed events in the next three weeks with no payer and no client
      - Monday at 8 AM
      - ``events/jobs.py``
+   * - ``events-to-review``
+     - Emails the VP list the events that are over and still waiting for billing review, the longest over first
+     - Monday at 8 AM
+     - ``events/jobs.py``
    * - ``billing-digest``
-     - Emails the Treasurer bills that have waited too long and events ready to close (``manage.py billing_digest``)
+     - Emails the Treasurer events ready to bill, bills that have waited too long and events ready to close
+       (``manage.py billing_digest``)
      - Monday at 8 AM
      - ``finance/jobs.py``
    * - ``remind-temp-cards``

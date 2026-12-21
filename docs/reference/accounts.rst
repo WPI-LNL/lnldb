@@ -32,7 +32,9 @@ Radio IDs
 The People area's *Radios* tab has two views: *Radio IDs* and *Checkout* (below).
 
 ``/db/members/mdc/`` (``accounts.views.mdc``, template ``users_mdc.html``) lists every member's radio ID (MDC) and
-the name a radio shows for it. Its *Download for radios* menu has two files, both needing ``accounts.view_member``:
+the name a radio shows for it. *Members* keeps the list to *Active and officers* or to *Alumni* (``?who=active`` or
+``alumni``, ``views.MDC_WHO``), and a file downloaded then holds the same people; LNL's own radios are in every one. Its
+*Download for radios* menu has two files, both needing ``accounts.view_member``:
 
 - *Motorola XTS/APX call list* (``mdc_raw``, template ``users_mdc_raw.csv``): one call list named ``LNL``, each
   entry the first four characters of the MDC and ``User.mdc_name`` (12 upper-case characters).

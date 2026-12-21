@@ -32,6 +32,7 @@ from events import office_hours as officehours, reports, surveys, terms
 from events.crew import chief_event, chiefs_of
 from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour, with_bills
 from events.states import OVER, State
+from events.tell import link_to, tell_exec
 from helpers.util import curry_class
 
 logger = logging.getLogger(__name__)
@@ -49,8 +50,8 @@ def mywo(request):
 
     l = {}
     for org in chain(orgs, ic_orgs):
-        l[org.name] = with_bills(BaseEvent.objects.filter(org=org))
-    l["Submitted by Me"] = with_bills(BaseEvent.objects.filter(submitted_by=user))
+        l[org.name] = with_bills(BaseEvent.objects.filter(org=org)).select_related('location')
+    l["Submitted by Me"] = with_bills(BaseEvent.objects.filter(submitted_by=user)).select_related('location')
 
     context['events'] = l
     owned = ic_orgs.values_list('name', flat=True)
@@ -240,7 +241,8 @@ def _survey_notice(request, title, message, address):
 @login_required
 def survey(request, eventid):
     """The post-event survey a client gets by email (``events/surveys.py``). Open once an event is over, closed or not,
-    for 60 days, once per person, to the requester, the client's people and anyone with the emailed link."""
+    for 60 days, once per person, to the requester, the client's people and anyone with the emailed link. The VP's list
+    is told of each answer."""
     event = get_object_or_404(BaseEvent, pk=eventid, state__in=OVER)
     if not surveys.may_answer(request.user, event, request.GET.get('key', '')):
         raise PermissionDenied
@@ -256,6 +258,9 @@ def survey(request, eventid):
             form.save(event, request.user)
         except IntegrityError:  # sent twice at once
             return _survey_notice(request, *already)
+        if not event.is_test:  # the VP's list hears of every answer (#630)
+            tell_exec('Survey answered: %s' % event.event_name, '%s answered the survey for "%s".\n\n%s#survey' % (
+                request.user.get_full_name() or request.user, event.event_name, link_to(event)))
         return HttpResponseRedirect(reverse("my:survey-success"))
     return render(request, 'form_crispy_survey.html', {'form': form, 'event': event, 'CCSS': 'survey',
                                                        'NO_FOOT': True})

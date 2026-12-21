@@ -72,6 +72,18 @@
                                         <td>Organization:</td>
                                         <td>{{ event.org.all|join:", " }}</td>
                                     </tr>
+                                    {% if event.contact %}
+                                    <tr>
+                                        <td>Contact:</td>
+                                        <td>{{ event.contact.get_full_name }}</td>
+                                    </tr>
+                                    {% endif %}
+                                    {% if event.worktag %}
+                                    <tr>
+                                        <td>Worktag:</td>
+                                        <td>{{ event.worktag }}</td>
+                                    </tr>
+                                    {% endif %}
                                 </table>
                             </td>
                         </tr>
@@ -83,7 +95,7 @@
         <hr class="double">
         <div class="expiry-date">
             <span class="left expiry-date">Expires on: {{ expiry_date|localtime|date:"F j, Y" }}</span>
-            <span class="right expiry-date">Generated on: {% now "F j, Y" %}</span>
+            <span class="right expiry-date">Generated on: {% now "F j, Y" %}{% if made_by %} by {{ made_by.get_full_name }}{% endif %}</span>
         </div>
 
         {% for category in categories %}

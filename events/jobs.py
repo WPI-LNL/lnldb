@@ -105,6 +105,24 @@ def missing_payers():
     return _plural(len(events), 'event') + ' with no payer.'
 
 
+@weekly('events-to-review', weekday=0, hour=8)
+def to_review():
+    """The VP hears each week about the events that are over and still waiting for billing review, the longest over
+    first (the *Pending billing review* list). Tests are left out."""
+    from events.lists import LISTS, events_url
+    events = [event for event in LISTS['pending-review'].events().order_by('datetime_end') if not event.is_test]
+    if not events:
+        return ''
+    today = timezone.localdate()
+    tell_exec_now(
+        _plural(len(events), 'event') + ' waiting for billing review',
+        'These events are over and have not been reviewed for billing, so the Treasurer cannot bill them yet. Review '
+        'them from the Pending billing review list:\n%s%s\n\n' % (get_host(), events_url('pending-review'))
+        + '\n'.join('%s (over %s)' % (line_about(event), _plural(
+            (today - timezone.localtime(event.datetime_end).date()).days, 'day')) for event in events))
+    return _plural(len(events), 'event') + ' waiting for review.'
+
+
 @every('close-check-ins', minutes=15)
 def close_check_ins():
     """Check-ins nobody checked out of are closed once check-in ends, and their owner is asked when they left."""
