@@ -243,7 +243,12 @@ AREAS = [
             Link('Requests', 'access:requests', 'access.change_access', names=('access:request', 'access:request-file')),
         ], actions=[Link('Add access', 'access:new', 'access.add_access', icon='plus-lg'),
                     Link('Ask for a temp ID', 'access:temp-id-new', _asks_temp_ids, icon='person-badge')]),
-        Tab('MDC', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw', 'accounts:mdc_xpr_raw', 'accounts:mdc_radios')),
+        # LNL's radios (docs/plans/radios.md): the IDs members' and LNL's radios send, and checking LNL's out of the charger.
+        Tab('Radios', paths=('/db/members/mdc/',), names=('accounts:mdc*', 'accounts:radio-*'), views=[
+            Link('Radio IDs', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw', 'accounts:mdc_xpr_raw')),
+            Link('Checkout', 'accounts:radio-checkout', 'accounts.use_radio',
+                 names=('accounts:radio-*', 'accounts:mdc_radios')),
+        ]),
         Tab('Secretary', 'accounts:secretary_dashboard', 'accounts.change_membership',
             names=('accounts:shame', 'accounts:secretary-*'), views=[
                 Link('Membership', 'accounts:secretary_dashboard', 'accounts.change_membership'),
@@ -474,7 +479,8 @@ SYNONYMS = {
     'Films': ('projection', 'movies', 'showings', 'screenings'),
     'Projectionists': ('projection', 'pit', 'pits'),
     'PIT training': ('projection', 'pit', 'pits', 'projectionist training'),
-    'MDC': ('radio', 'rid', 'radio ids'),
+    'Radio IDs': ('mdc', 'radio', 'radios', 'rid', 'radio ids'),
+    'Checkout': ('radio checkout', 'radios', 'charger', 'muc', 'borrow a radio'),
     'Secretary': ('membership', 'activate', 'deactivate', 'shame'),
     'Meetings': ('meeting', 'attendance', 'gbm', 'exec'),
     'New meeting': ('add meeting', 'create meeting', 'schedule meeting'),

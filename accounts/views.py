@@ -24,7 +24,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import generic
 from django_saml2_auth.views import signin as saml_login
 
-from data.forms import LinesModelFormSet, form_footer
+from data.forms import form_footer
 from emails import letters
 from events import office_hours, reports
 from events.crew import chiefs_of
@@ -36,8 +36,9 @@ from helpers import mixins, challenges
 from projection.models import PITLevel, PitInstance
 from slack.api import lookup_user, user_profile, check_presence, user_add, user_kick
 
-from . import forms
-from .models import Officer, ProfilePhoto, Radio, UserPreferences, mdc_key
+from . import forms, radios as radio_moves
+from .forms import RadioFormSet
+from .models import Officer, ProfilePhoto, Radio, RadioMove, UserPreferences, mdc_key
 
 logger = logging.getLogger(__name__)
 
@@ -318,7 +319,7 @@ def mdc(request):
     context['radios'] = Radio.objects.all()
     context['shared'] = shared_mdcs()
     context['members_without_mdc'] = members_without_mdc
-    context['h2'] = "MDC numbers"
+    context['h2'] = "Radio IDs"
 
     return render(request, 'users_mdc.html', context)
 
@@ -340,14 +341,61 @@ def shared_mdcs():
 @login_required
 @permission_required('accounts.edit_mdc', raise_exception=True)
 def radios(request):
-    """Add, change or remove LNL's own radios: those that aren't any one member's."""
-    rows = modelformset_factory(Radio, form=forms.RadioForm, can_delete=True, formset=LinesModelFormSet)
+    """Add, change or remove LNL's own radios: those that aren't any one member's, and which can be checked out."""
+    rows = modelformset_factory(Radio, form=forms.RadioForm, can_delete=True, formset=RadioFormSet)
     formset = rows(request.POST or None, queryset=Radio.objects.all(), prefix='radios')
     if request.method == 'POST' and formset.is_valid():
         formset.save()
         messages.success(request, "Saved LNL's radios.")
-        return HttpResponseRedirect(reverse('accounts:mdc'))
+        return HttpResponseRedirect(reverse('accounts:radio-checkout'))
     return render(request, 'users_mdc_radios.html', {'formset': formset})
+
+
+@login_required
+@permission_required('accounts.use_radio', raise_exception=True)
+def radio_checkout(request):
+    """LNL's radios that can be checked out: where each is, with Check out, Check in and Hand off; and the radio log,
+    narrowed to one radio with ``?radio=<id>`` or one person with ``?person=<id>``."""
+    missing = radio_moves.flagged()
+    found = Radio.objects.filter(Q(checkout=True) | Q(holder__isnull=False)).select_related('holder')
+    rows = sorted(((radio, radio in missing) for radio in found),
+                  key=lambda row: (row[0].holder_id is None, not row[1]))  # out, then missing, then the rest
+    log = RadioMove.objects.select_related('radio', 'by', 'to').prefetch_related('missing')
+    radio_id, person_id = request.GET.get('radio', ''), request.GET.get('person', '')
+    if radio_id.isdigit():
+        log = log.filter(radio=radio_id)
+    if person_id.isdigit():
+        log = log.filter(Q(by=person_id) | Q(to=person_id))
+    return render(request, 'users_radio_checkout.html', {
+        'rows': rows, 'log': log[:100], 'narrowed': radio_id.isdigit() or person_id.isdigit()})
+
+
+@login_required
+@permission_required('accounts.use_radio', raise_exception=True)
+def radio_move(request, pk, kind):
+    """Check a radio out, in or hand it off, ticking the radios in the charger."""
+    radio = get_object_or_404(Radio, pk=pk)
+    back = reverse('accounts:radio-checkout')
+    if not radio_moves.allowed(radio, kind):
+        messages.error(request, "%s is %s." % (radio, "out" if radio.holder_id else "in the charger"
+                                               if radio.checkout else "not one that can be checked out"))
+        return HttpResponseRedirect(back)
+    form = forms.RadioMoveForm(radio, kind, request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        data = form.cleaned_data
+        try:
+            entry = radio_moves.move(radio, kind, request.user, data.get('in_charger', []), to=data.get('to'))
+        except ValueError as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, "%s %s." % (radio, entry.get_kind_display().lower()))
+            if entry.missing.exists():
+                messages.warning(request, "Not in the charger: %s. They show as missing until a check finds them." %
+                                 ', '.join(str(gone) for gone in entry.missing.all()))
+            return HttpResponseRedirect(back)
+    return render(request, 'form_crispy.html', {
+        'form': form, 'msg': "%s %s" % (radio_moves.VERBS[kind], radio), 'back_url': back,
+        'sub': "With %s" % radio.holder if radio.holder_id else "In the charger"})
 
 
 @login_required

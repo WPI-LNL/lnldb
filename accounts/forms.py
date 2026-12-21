@@ -8,9 +8,12 @@ from django.conf import settings
 from django.db.models import Q
 from django import forms
 
-from data.forms import FieldAccessForm, FieldAccessLevel, Section
+from ajax_select.fields import AutoCompleteSelectField
+
+from data.forms import FieldAccessForm, FieldAccessLevel, LinesModelFormSet, Section
 from meetings.models import MeetingType
-from .models import Officer, ProfilePhoto, Radio, event_fields, mdc_key, UserPreferences
+from . import radios
+from .models import Officer, ProfilePhoto, Radio, RadioMove, event_fields, mdc_key, UserPreferences
 from .ldap import get_student_id
 
 
@@ -20,7 +23,7 @@ class RadioForm(forms.ModelForm):
 
     class Meta:
         model = Radio
-        fields = ('name', 'mdc', 'notes')
+        fields = ('name', 'mdc', 'checkout', 'notes')
 
     def clean_mdc(self):
         mdc = self.cleaned_data['mdc'].strip()
@@ -32,6 +35,46 @@ class RadioForm(forms.ModelForm):
             raise forms.ValidationError("%s already has %s. Change theirs first if it is moving to this radio." % (
                 ' and '.join(members + radios), key))
         return mdc
+
+
+class RadioFormSet(LinesModelFormSet):
+    """The Edit radios table. A radio that is out, or has a log, can't be removed, so the log keeps what happened to
+    it; untick *Can be checked out* instead."""
+
+    def clean(self):
+        super().clean()
+        kept = [form.instance.name for form in self.deleted_forms
+                if form.instance.pk and (form.instance.holder_id or form.instance.moves.exists())]
+        if kept:
+            raise forms.ValidationError("%s can't be removed, since the radio log has it. Untick Can be checked out "
+                                        "instead." % ' and '.join(kept))
+
+
+class RadioMoveForm(forms.Form):
+    """Checking a radio out or in, with the other radios in the charger, which start unticked so each is looked for;
+    or handing it off, to whom."""
+    to = AutoCompleteSelectField('Members', label="Hand it to")
+    in_charger = forms.ModelMultipleChoiceField(
+        Radio.objects.none(), required=False, widget=forms.CheckboxSelectMultiple,
+        label="Tick each radio you can see in the charger",
+        help_text="Any not ticked show as missing until a later check finds them.")
+
+    def __init__(self, radio, kind, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['in_charger'].queryset = radios.expected_in_charger(radio)
+        if kind != RadioMove.HAND_OFF:
+            del self.fields['to']
+        if kind == RadioMove.HAND_OFF or not self.fields['in_charger'].queryset.exists():
+            del self.fields['in_charger']  # a hand-off happens away from the charger; with every other radio out, none to tick
+        self.helper = FormHelper()
+        self.helper.layout = Layout(*(Field(name, wrapper_class='lnl-tick-tiles') if name == 'in_charger' else name
+                                      for name in self.fields), FormActions(Submit('save', radios.VERBS[kind])))
+
+    def clean_to(self):
+        to = self.cleaned_data['to']
+        if not radios.may_hold(to):
+            raise forms.ValidationError("Only an Active member, officer or alum can be handed a radio.")
+        return to
 
 
 class LoginForm(AuthenticationForm):

@@ -26,8 +26,10 @@ Crew chief requests, LNL News and account notices are shown as fixed ticks: they
 no longer on the page (light and dark mode are the top bar's switch, kept in the browser); the column stays.
 Saving returns to the same page.
 
-MDC numbers
------------
+Radio IDs
+---------
+
+The People area's *Radios* tab has two views: *Radio IDs* and *Checkout* (below).
 
 ``/db/members/mdc/`` (``accounts.views.mdc``, template ``users_mdc.html``) lists every member's radio ID (MDC) and
 the name a radio shows for it. Its *Download for radios* menu has two files, both needing ``accounts.view_member``:
@@ -42,11 +44,33 @@ the name a radio shows for it. Its *Download for radios* menu has two files, bot
 
 Members without an MDC are left out of both. LNL's own radios (``Radio``), such as spares that aren't any one member's,
 follow the members in the table and in both files: the radio name is the radio's name in capitals, cut to 12 characters
-(``Radio.mdc_name``), and the XPR contact name is its name cut to 16. Officers with ``accounts.edit_mdc`` add, change and
-remove them on *LNL radios* (``/db/members/mdc/radios/``, ``accounts.views.radios``); the admin has them too. Radios
-only read an MDC's first four characters, so the form refuses a radio whose first four match a member's or another
-radio's (``accounts.models.mdc_key``), and the MDC page warns of any MDC two people or radios share, which can happen
-when a member's own MDC is edited.
+(``Radio.mdc_name``), and the XPR contact name is its name cut to 16. Whoever has ``accounts.edit_mdc`` (the Repeater
+Manager group) adds, changes and removes them on *Edit radios* (``/db/members/mdc/radios/``,
+``accounts.views.radios``), opened from the Checkout view; the admin has them too. Radios only read an MDC's first four
+characters, so the form refuses a radio whose first four match a member's or another radio's
+(``accounts.models.mdc_key``), and the Radio IDs page warns of any MDC two people or radios share, which can happen
+when a member's own MDC is edited. A radio the radio log has, or one that is out, can't be removed
+(``forms.RadioFormSet``); untick *Can be checked out* instead.
+
+Radio checkout
+--------------
+
+LNL's radios ticked *Can be checked out* (``Radio.checkout``) are taken from the multi unit charger and brought back on
+*Checkout* (``/db/members/mdc/checkout/``, ``accounts.views.radio_checkout``), as key rings are in the lockbox
+(:doc:`access`). The plan is ``docs/plans/radios.md``. ``accounts/radios.py`` holds the rules:
+
+- Anyone with ``accounts.use_radio`` may check a radio out, in or hand it off. Active, Officer, Alumni and Repeater
+  Manager have it (migration ``accounts`` 0028 and ``fixtures/groups.json``), and only a member of Active, Officer or
+  Alumni can be handed one (``radios.GROUPS``).
+- Checking out or in asks the person to tick the other radios they can see in the charger: those marked for checkout
+  that nobody holds. Each one not ticked is saved as missing on that log entry, and shows *Missing* on the Checkout
+  view until a later check ticks it (``radios.flagged``). A hand-off happens away from the charger and checks nothing.
+- ``Radio.holder`` and ``since`` say who has a radio and since when; nobody means it is in the charger. They change only
+  through ``radios.move``, which locks the row, and the admin shows them read only.
+- Each move is a ``RadioMove`` in the radio log on the same page, narrowed to one radio or one person by a click. The
+  log can't be edited, in the admin either.
+- Radios have no owner, so unlike key rings nobody is told of a move, nothing is sent however long a radio is out, and
+  a missing radio emails nobody.
 
 New members
 -----------

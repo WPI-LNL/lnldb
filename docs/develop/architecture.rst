@@ -23,7 +23,7 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
      - The Treasurer's books: bills and multi-bills, the Workday import queue, funds, SGA funding requests and
        budgets, encumbrances, balances and reports. See :doc:`../reference/finance` and ``finance/CLAUDE.md``.
    * - ``accounts``
-     - People (the ``User`` model), Preferences, officer positions, member lists, the radio (MDC) lists and LNL's own radios, login.
+     - People (the ``User`` model), Preferences, officer positions, member lists, the radio (MDC) lists, LNL's own radios and their checkout, login.
    * - ``members``
      - Trainings: types, sessions and each person's record.
    * - ``access``

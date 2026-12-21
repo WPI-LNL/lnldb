@@ -12,7 +12,7 @@ from data.tests.util import ViewTestCase
 from events.tests.generators import UserFactory, OrgFactory, Event2019Factory, LeadFactory
 from events.models import Category, Service
 from helpers.challenges import is_officer
-from . import graph, ldap, models, lookups, onboarding
+from . import graph, ldap, models, lookups, onboarding, radios
 import csv, importlib, os, logging
 from unittest import mock
 
@@ -297,7 +297,7 @@ class AccountsTestCase(ViewTestCase):
         self.setup()
         url = reverse("accounts:mdc_radios")
         self.assertOk(self.client.get(url), 403)
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=["edit_mdc", "view_member"]))
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=["edit_mdc", "view_member", "use_radio"]))
         self.assertOk(self.client.get(url))
         UserFactory.create(first_name="Sam", last_name="Member", mdc="ab12")
 
@@ -311,11 +311,67 @@ class AccountsTestCase(ViewTestCase):
         page = save({'name': 'Spare 1', 'mdc': 'AB12', 'notes': ''})
         self.assertContains(page, "Sam Member already has AB12")
         self.assertFalse(models.Radio.objects.exists())
-        self.assertRedirects(save({'name': 'Spare 1', 'mdc': '0101', 'notes': 'In the shop'}), reverse("accounts:mdc"))
+        self.assertRedirects(save({'name': 'Spare 1', 'mdc': '0101', 'checkout': 'on', 'notes': 'In the shop'}),
+                             reverse("accounts:radio-checkout"))
         radio = models.Radio.objects.get()
-        self.assertEqual((radio.name, radio.mdc, radio.notes), ('Spare 1', '0101', 'In the shop'))
-        save({'id': radio.pk, 'name': 'Spare 1', 'mdc': '0101', 'notes': '', 'DELETE': 'on'}, saved=1)
-        self.assertFalse(models.Radio.objects.exists())
+        self.assertEqual((radio.name, radio.mdc, radio.checkout, radio.notes), ('Spare 1', '0101', True, 'In the shop'))
+        # One the radio log has can't be removed, so the log keeps it; one with no log can
+        radios.move(radio, models.RadioMove.OUT, self.user, [])
+        page = save({'id': radio.pk, 'name': 'Spare 1', 'mdc': '0101', 'notes': '', 'DELETE': 'on'}, saved=1)
+        self.assertContains(page, "Spare 1 can&#x27;t be removed")
+        self.assertTrue(models.Radio.objects.exists())
+        spare = models.Radio.objects.create(name="Spare 2", mdc="0102")
+        save({'id': radio.pk, 'name': 'Spare 1', 'mdc': '0101', 'checkout': 'on', 'notes': ''},
+             {'id': spare.pk, 'name': 'Spare 2', 'mdc': '0102', 'notes': '', 'DELETE': 'on'}, saved=2)
+        self.assertEqual(list(models.Radio.objects.all()), [radio])
+
+    def test_radio_checkout(self):
+        """Radios marked for it go out of the charger and back, each move ticking the radios in the charger (R1 to R5)."""
+        self.setup()
+        page = reverse("accounts:radio-checkout")
+        self.assertOk(self.client.get(page), 403)
+        self.user.groups.add(Group.objects.get_or_create(name="Active")[0])
+        self.user.user_permissions.add(Permission.objects.get(codename="use_radio"))
+        one = models.Radio.objects.create(name="Spare 1", mdc="0101", checkout=True)
+        two = models.Radio.objects.create(name="Spare 2", mdc="0102", checkout=True)
+        three = models.Radio.objects.create(name="Spare 3", mdc="0103", checkout=True)
+        shop = models.Radio.objects.create(name="Shop", mdc="0104")
+        self.assertEqual([radio for radio, missing in self.client.get(page).context['rows']], [one, two, three])
+
+        def move(radio, kind, **data):
+            return self.client.post(reverse("accounts:radio-move", args=[radio.pk, kind]), data)
+
+        # Out: the other radios that should be in the charger are ticked; one not ticked shows missing
+        self.assertRedirects(move(one, 'out', in_charger=[two.pk]), page)
+        one.refresh_from_db()
+        self.assertEqual((one.holder, one.since), (self.user, timezone.localdate()))
+        entry = models.RadioMove.objects.get()
+        self.assertEqual((list(entry.in_charger.all()), list(entry.missing.all())), ([two], [three]))
+        self.assertEqual(radios.flagged(), {three})
+        rows = self.client.get(page).context['rows']
+        self.assertEqual(rows, [(one, False), (three, True), (two, False)])  # out, then missing, then the rest
+
+        # A radio not marked for checkout, or one already out, can't be taken
+        move(shop, 'out')
+        move(one, 'out')
+        self.assertEqual(models.RadioMove.objects.count(), 1)
+
+        # A hand-off checks nothing, and only to someone who may hold a radio
+        other = UserFactory.create(first_name="Sam", last_name="Other")
+        self.assertOk(move(one, 'hand-off', to=other.pk))
+        self.assertEqual(models.Radio.objects.get(pk=one.pk).holder, self.user)
+        other.groups.add(Group.objects.get_or_create(name="Officer")[0])
+        self.assertRedirects(move(one, 'hand-off', to=other.pk), page)
+        one.refresh_from_db()
+        self.assertEqual((one.holder, one.since), (other, timezone.localdate()))
+        self.assertEqual(radios.flagged(), {three})  # a hand-off is no charger check
+
+        # In: everything ticked, so nothing is missing any more
+        self.assertRedirects(move(one, 'in', in_charger=[two.pk, three.pk]), page)
+        one.refresh_from_db()
+        self.assertEqual((one.holder, one.since), (None, None))
+        self.assertEqual(radios.flagged(), set())
+        self.assertEqual([entry.kind for entry in models.RadioMove.objects.all()], ['in', 'hand-off', 'out'])
 
     def test_the_mdc_page_warns_of_a_shared_mdc(self):
         self.setup()

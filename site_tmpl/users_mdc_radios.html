@@ -1,22 +1,22 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
 {% comment %}
-    LNL's own radios, a row each (accounts.views.radios). They go on the MDC page and in both radio files after the
-    members.
+    LNL's own radios, a row each (accounts.views.radios), opened from the Checkout view. They go on the Radio IDs page
+    and in both radio files after the members; those ticked Can be checked out are on the Checkout view.
 {% endcomment %}
 
-{% block title %}LNL radios | Lens and Lights at WPI{% endblock %}
-{% block page_back %}<a class="lnl-page-back" href="{% url 'accounts:mdc' %}">&larr; MDC numbers</a>{% endblock %}
-{% block page_title %}LNL radios{% endblock %}
+{% block title %}Edit radios | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'accounts:radio-checkout' %}">&larr; Checkout</a>{% endblock %}
+{% block page_title %}Edit radios{% endblock %}
 {% block page_sub %}LNL's radios that aren't any member's, such as spares. Names go in the radio files in capitals, 12 characters at most. Empty rows are skipped.{% endblock %}
 
 {% block page %}
     <form method="post" class="lnl-form-inline">
         {% csrf_token %}
-        {% formset_table formset add_label="Add a radio" name="Name" mdc="MDC" notes="Notes" %}
+        {% formset_table formset add_label="Add a radio" name="Name" mdc="MDC" checkout="Can be checked out" notes="Notes" %}
         <div class="lnl-form-actions">
             <button type="submit" class="btn btn-primary">Save</button>
-            <a class="btn btn-outline-secondary" href="{% url 'accounts:mdc' %}">Cancel</a>
+            <a class="btn btn-outline-secondary" href="{% url 'accounts:radio-checkout' %}">Cancel</a>
         </div>
     </form>
 {% endblock %}

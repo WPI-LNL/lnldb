@@ -6,6 +6,11 @@
     "name": "Officer",
     "permissions": [
       [
+        "use_radio",
+        "accounts",
+        "radio"
+      ],
+      [
         "add_access",
         "access",
         "access"
@@ -729,6 +734,11 @@
     "name": "Active",
     "permissions": [
       [
+        "use_radio",
+        "accounts",
+        "radio"
+      ],
+      [
         "use_keyring",
         "access",
         "keyring"
@@ -822,6 +832,11 @@
   "fields": {
     "name": "Alumni",
     "permissions": [
+      [
+        "use_radio",
+        "accounts",
+        "radio"
+      ],
       [
         "use_keyring",
         "access",
@@ -1118,6 +1133,30 @@
   "fields": {
     "name": "Authorized Caller",
     "permissions": []
+  }
+},
+{
+  "model": "auth.group",
+  "pk": 12,
+  "fields": {
+    "name": "Repeater Manager",
+    "permissions": [
+      [
+        "edit_mdc",
+        "accounts",
+        "user"
+      ],
+      [
+        "view_member",
+        "accounts",
+        "user"
+      ],
+      [
+        "use_radio",
+        "accounts",
+        "radio"
+      ]
+    ]
   }
 }
 ]

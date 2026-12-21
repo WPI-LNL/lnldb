@@ -9,7 +9,7 @@ client or an unaffiliated account. Permissions come from the groups in the admin
 from django.contrib.auth.models import AbstractUser, _user_has_perm
 from django.db.models import (Model, BooleanField, CharField, IntegerField, PositiveIntegerField, Q,
                               TextField, DateField, OneToOneField, ForeignKey, ManyToManyField,
-                              PositiveSmallIntegerField, CASCADE, SET_NULL, signals)
+                              PositiveSmallIntegerField, CASCADE, PROTECT, SET_NULL, DateTimeField, signals)
 from multiselectfield import MultiSelectField
 from django.core.validators import MinValueValidator
 from django.core.exceptions import ValidationError
@@ -232,15 +232,21 @@ def mdc_key(mdc):
 @reversion.register()
 class Radio(Model):
     """A radio LNL owns that isn't any one member's, such as a spare or the shop's, with the ID it sends (MDC). Radios
-    go on the MDC page and in both radio files after the members (``accounts/views.py``). Edited on the page *LNL
-    radios* with ``accounts.edit_mdc``. No two radios, or a radio and a member, should share an MDC: the form refuses
-    one and the MDC page warns of any."""
+    go on the Radio IDs page and in both radio files after the members (``accounts/views.py``). Edited on the page
+    *Edit radios* with ``accounts.edit_mdc``. No two radios, or a radio and a member, should share an MDC: the form
+    refuses one and the Radio IDs page warns of any. One ticked *Can be checked out* is taken from the charger and
+    brought back on the Checkout page (``accounts/radios.py``, ``docs/plans/radios.md``); nobody holding it means it
+    is in the charger."""
     name = CharField(max_length=40, help_text="What LNL calls it, such as Spare 3 or Shop.")
     mdc = CharField(max_length=32, unique=True, verbose_name="MDC")
     notes = CharField(max_length=200, blank=True)
+    checkout = BooleanField(default=False, verbose_name="Can be checked out")
+    holder = ForeignKey(User, on_delete=PROTECT, null=True, blank=True, related_name='radios_held')
+    since = DateField(null=True, blank=True, help_text="When it left the charger.")
 
     class Meta:
         ordering = ['name']
+        permissions = (('use_radio', "Take LNL's radios out of the charger and bring them back"),)
 
     def __str__(self):
         return self.name
@@ -249,6 +255,29 @@ class Radio(Model):
     def mdc_name(self):
         """The name a Motorola radio shows for it: its name in capitals, 12 characters at most."""
         return radio_chars(self.name)[:MDC_NAME_LENGTH]
+
+
+@reversion.register()
+class RadioMove(Model):
+    """One radio checked out, checked in or handed off, with the radios ticked as in the charger at that moment (not
+    for a hand-off, which happens away from it). Never edited."""
+    OUT, IN, HAND_OFF = 'out', 'in', 'hand-off'
+    KINDS = ((OUT, "Checked out"), (IN, "Checked in"), (HAND_OFF, "Handed off"))
+
+    kind = CharField(max_length=10, choices=KINDS)
+    radio = ForeignKey(Radio, on_delete=PROTECT, related_name='moves')
+    by = ForeignKey(User, on_delete=PROTECT, related_name='+')
+    to = ForeignKey(User, on_delete=PROTECT, null=True, blank=True, related_name='+',
+                    help_text="Who has the radio after; blank when it went back in the charger.")
+    on = DateTimeField(auto_now_add=True)
+    in_charger = ManyToManyField(Radio, blank=True, related_name='+', verbose_name="Radios in the charger")
+    missing = ManyToManyField(Radio, blank=True, related_name='+',
+                              help_text="Radios that should have been in the charger and weren't ticked.")
+
+    class Meta:
+        ordering = ('-on', '-pk')
+        verbose_name = 'radio log entry'
+        verbose_name_plural = 'radio log'
 
 
 class Officer(Model):
