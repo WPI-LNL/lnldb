@@ -44,7 +44,7 @@ from finance.calculators import (percent, billing_receivables, event_pnl_rows,
 from finance.filters import plausible_year
 from finance.models import (ZERO, ClientType, FiscalYearClose, FundBehaviour, ParsedTransaction,
                             RevenueSource, SpendCategory, WorkdayTransaction, books_start_date,
-                            client_type_for, current_fiscal_year, dollars, fiscal_year_bounds, fiscal_year_for, money,
+                            client_type_for, current_fiscal_year, dollars, fiscal_year_bounds, money,
                             source_given_back)
 
 
@@ -1321,17 +1321,16 @@ def _trend_periods(fiscal_year, by, today):
     The columns: the selected fiscal year and the four before it, or every term
     of the selected year and the one before, never past today.
 
-    Terms are the ones typed in (:mod:`events.terms`), each whole, in the
-    fiscal year its classes start in.
+    Terms are the ones typed in, each whole, in the fiscal year its classes
+    start in (:func:`finance.activity.terms_in`).
     """
     if by == 'year':
         return [Period.for_fiscal_year(year, today)
                 for year in range(fiscal_year - 4, fiscal_year + 1)
                 if fiscal_year_bounds(year)[0] <= today]
-    years = (fiscal_year - 1, fiscal_year)
     periods = []
-    for term in terms.periods():
-        if term.first > today or fiscal_year_for(term.classes_start) not in years:
+    for term in activity.terms_in((fiscal_year - 1, fiscal_year)):
+        if term.first > today:
             continue
         partial = term.last > today
         periods.append(Period(term.first, min(term.last, today), to_date=partial,

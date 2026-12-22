@@ -191,6 +191,24 @@ def same_point(period, day, other):
     return min(max(moved, other.first), other.last)
 
 
+def _monday(day):
+    return day - datetime.timedelta(days=day.weekday())
+
+
+def weeks_in(period):
+    """How many weeks a term's classes run over, Monday to Sunday, the week they start in and the week they end in
+    both counted."""
+    return (_monday(period.classes_end) - _monday(period.classes_start)).days // 7 + 1
+
+
+def week_of(period, day):
+    """The week of its term a day is in. Weeks run Monday to Sunday, and the week classes start in is week 1. Every day
+    before that week is 0 ("before classes"), and every day after the week classes end in is one more than
+    ``weeks_in`` ("after classes"), so orientation or a winter break is one step, however long it runs."""
+    week = (day - _monday(period.classes_start)).days // 7 + 1
+    return min(max(week, 0), weeks_in(period) + 1)
+
+
 def all_terms():
     """Every term with a row, newest first, for picking one."""
     return periods()[::-1]

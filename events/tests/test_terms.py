@@ -68,6 +68,22 @@ class TermTests(ViewTestCase):
         self.assertEqual(terms.same_point(a26, D(2026, 8, 1), a25), a25.first)
         self.assertEqual(terms.same_point(a26, D(2026, 12, 1), a25), a25.last)
 
+    def test_the_week_of_a_term_at_both_ends(self):
+        # B26's classes run Monday October 19 to Friday December 11, and it counts until C starts on January 1.
+        b26 = terms.term_for(D(2026, 11, 2))
+        self.assertEqual(terms.weeks_in(b26), 8)
+        self.assertEqual(terms.week_of(b26, D(2026, 10, 19)), 1)
+        self.assertEqual(terms.week_of(b26, D(2026, 10, 25)), 1)  # Sunday ends the week
+        self.assertEqual(terms.week_of(b26, D(2026, 10, 26)), 2)
+        self.assertEqual(terms.week_of(b26, D(2026, 12, 13)), 8)  # the Sunday after the last class
+        self.assertEqual(terms.week_of(b26, D(2026, 12, 14)), 9)  # after classes
+        self.assertEqual(terms.week_of(b26, D(2026, 12, 31)), 9)  # still one step, weeks later
+        # C27's classes start on Wednesday January 13, so week 1 is from Monday the 11th, and it counts from January 1.
+        c27 = terms.term_for(D(2027, 1, 20))
+        self.assertEqual(terms.week_of(c27, D(2027, 1, 1)), 0)  # before classes
+        self.assertEqual(terms.week_of(c27, D(2027, 1, 10)), 0)
+        self.assertEqual(terms.week_of(c27, D(2027, 1, 11)), 1)
+
     def test_counts_from_moves_a_cut(self):
         Term.objects.filter(term='B', year=2026).update(counts_from=D(2026, 10, 12))
         terms.forget()

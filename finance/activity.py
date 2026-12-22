@@ -31,9 +31,11 @@ from django.db.models import Prefetch, Q
 from django.utils import timezone
 from django.utils.functional import cached_property
 
+from events import terms
 from events.states import WENT_AHEAD
 
-from finance.models import ZERO, ClientType, client_of, client_type_for, money, started_between
+from finance.models import (ZERO, ClientType, client_of, client_type_for, fiscal_year_for, money,
+                            started_between)
 
 #: Who a show was for, as the reports group them. A client on the student
 #: organization Workday fund (810, set in the Finance Configuration) is a
@@ -400,6 +402,17 @@ def load_work(first=None, last=None, today=None):
            for event in shows]
     out.sort(key=lambda work: (work.event.datetime_start, work.event.pk))
     return out
+
+
+def terms_in(fiscal_years):
+    """
+    The typed-in terms (:mod:`events.terms`) of these fiscal years, in order.
+    Each is whole and in the fiscal year its classes start in, so a year reads
+    E2, A, B, C, D, E1 and no term is split, though E-Term 1 counts a few days
+    into the next year. The Event activity report and the analytics charts
+    both ask here, so they put every term in the same year.
+    """
+    return [term for term in terms.periods() if fiscal_year_for(term.classes_start) in fiscal_years]
 
 
 def category_names():

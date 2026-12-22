@@ -465,6 +465,12 @@ class ActivityTrendTests(Catalog, TestCase):
                          ['Line', 'A25', 'B25', 'C26', 'D26', 'E1-26', 'E2-26', 'A26 to date',
                           'Change from A25, same point'])
 
+    def test_a_fiscal_year_holds_whole_terms_by_when_classes_start(self):
+        # E2-26's classes start in July, so it opens FY27, and E1-27 closes it though it counts into July.
+        self.assertEqual([term.code for term in activity.terms_in((2027,))],
+                         ['E2-26', 'A26', 'B26', 'C27', 'D27', 'E1-27'])
+        self.assertEqual([term.code for term in activity.terms_in((2026,))], ['A25', 'B25', 'C26', 'D26', 'E1-26'])
+
     def test_who_it_was_for_by_term(self):
         report = activity_trends(2027, 'term', 'events', TODAY)
         self.assertEqual(self.cells(report, 'Who it was for', 'Student organizations'),
