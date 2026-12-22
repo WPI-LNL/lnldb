@@ -23,7 +23,7 @@ How it works
   without their prices (their ``lines`` is ``None``) unless the first chart counts service value or is split by
   service. The Projection switch is a filter on the load. A chart's CSV loads the older years only for a chart marked
   ``all_years`` in ``CHARTS``, so mark a new chart that reads ``ask.years``.
-- Tests, called-off events and events still to come are left out, as in finance's reports.
+- Tests, called-off events and events still to come are left out, as in finance's reports. An event later today is still to come.
 - Every choice is in the address (``years``, ``projection``, ``count``, ``split``, ``per``, ``term``), so a view of the
   page can be bookmarked or sent. A choice the address gets wrong falls back to what the page opens on.
 
@@ -49,7 +49,7 @@ Rules every chart keeps
 -----------------------
 
 - A chart has at most six series. The smallest are added up as *Other*.
-- Purple is for films and nothing else. What can't be placed (*Not classified*, *No term*, *Nothing booked*) is gray.
+- Purple is for films and nothing else. What can't be placed (*Not classified*, *No term*, *Nothing booked*) is gray. *Nothing booked* is left out when value is counted, since it would always be zero.
 - Groups that overlap are drawn as lines, never stacked: an event that books lighting and sound is under both, so a
   stack would add up to more events than there were. Service value by service does add up, so it is stacked.
 - A figure for part of a term or a year says so (*B26 so far*). The tiles and *What people book* compare it with the

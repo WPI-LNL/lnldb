@@ -293,7 +293,8 @@
     }
     document.addEventListener('keydown', function (e) {
         var box = document.querySelector('.lnl-search input[name=q]') || document.getElementById('search-q');
-        if (!box) { return; }
+        // A browser filling in a form sends a keydown with no key.
+        if (!box || !e.key) { return; }
         if ((e.key === '/' && !typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) ||
                 (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
             e.preventDefault();

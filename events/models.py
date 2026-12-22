@@ -30,7 +30,7 @@ from django.db import models, transaction
 from django.db.models import Count, Q, prefetch_related_objects
 from django.urls.base import reverse
 from django.utils import timezone
-from django.utils.formats import time_format
+from django.utils.formats import date_format, time_format
 from polymorphic.models import PolymorphicManager, PolymorphicModel
 import reversion
 
@@ -243,6 +243,13 @@ class Term(models.Model):
             raise ValidationError({'year': "Its classes start in %d." % self.classes_start.year})
         if self.counts_from and self.classes_start and self.counts_from > self.classes_start:
             raise ValidationError({'counts_from': "It has to count from its first day of classes or earlier."})
+        if self.counts_from and self.classes_start:
+            # A day counts in one term only, and a day of classes is its own term's (events/terms.py).
+            before = Term.objects.filter(classes_start__lt=self.classes_start).exclude(pk=self.pk) \
+                .order_by('-classes_start').first()
+            if before is not None and self.counts_from <= before.classes_end:
+                raise ValidationError({'counts_from': "%s has classes until %s, so it has to count from a later day."
+                                       % (before.code, date_format(before.classes_end, 'F j, Y'))})
 
 
 @reversion.register()

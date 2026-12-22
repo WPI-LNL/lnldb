@@ -34,7 +34,7 @@ Logging in
 LNLDB password. Someone who ticked *Always send me to Microsoft from now on* (the ``prefer_saml`` cookie) goes
 straight there. ``/local/login/`` is the same page, but never sends anyone straight to Microsoft. *Forgot password?*
 emails a link to set a new one. *Set an LNLDB password*, on the edit form, is for the person themselves, or
-a superuser for anyone (``PasswordSetView``).
+a superuser for anyone (``PasswordSetView``); someone signed out is sent to log in first.
 
 Preferences
 -----------
@@ -55,7 +55,8 @@ Preferences
   kind ticked and locked (``static/js/meeting-invites.js``), and the form keeps the kinds already saved, so unticking it
   brings back the person's own picks. ``meetings.views.send_invite`` sends to anyone with ``meeting_invites_all``, or
   with ``meeting_invites`` and the meeting's kind ticked. Someone who may not see meetings (``meetings.view_mtg``)
-  is offered, and sent, only the kinds on the public calendar.
+  is offered, and sent, only the kinds on the public calendar. When the page has no kinds to offer it draws no
+  *Every kind* box either, so saving it keeps ``meeting_invites_all`` as it was.
 
 *Crew chiefs needed*, LNL News and account notices are shown as fixed ticks: they are not stored here. ``theme`` is
 no longer on the page (light and dark mode are the top bar's switch, kept in the browser); the column stays.
@@ -202,7 +203,9 @@ Home (``events.views.indices.admin``) sends an LNL member who hasn't been onboar
 minute of it, until they finish. It leads to the profile wizard (``/onboarding/wizard/``, ``OnboardingWizard``), which
 asks for their details, their contact information, and then whether they agree to the LNL Repeater Guidelines (above),
 a step left out for someone who already has. The phone number isn't checked. Finishing sets ``User.onboarded``.
-Someone whose profile is locked is sent back to Home instead.
+Someone whose profile is locked is sent back to Home instead, and so is anyone who isn't an LNL member: class year,
+WPI box, WPI ID and the guidelines are a member's, as on the profile form. An address is saved from whichever of its
+four boxes are filled.
 
 Anyone whose profile has no first name, last name or email (``User.is_complete``) sees a banner on every page saying
 they haven't finished it. It links to the wizard for a member who hasn't been onboarded, and to *Edit profile* for
@@ -259,7 +262,7 @@ line naming any term whose meeting rooms still need booking. Who may be due a ch
 - **To deactivate:** Active members not on Away who in the last 8 weeks have fewer than 4 entries of hours and came to
   fewer than 4 General meetings. Either one is enough to stay off the list.
 - **To make associate:** people in no group with any hours or meeting in the last 8 weeks.
-- **On away status:** Away members with an end date. Nothing ends it for them.
+- **On away status:** every Away member, with the end date or *no end date*. Nothing ends it for them.
 
 These are suggestions: nobody's group changes until someone changes it on their profile.
 

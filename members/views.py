@@ -1,7 +1,5 @@
 """Training pages: sessions, recording and editing them, one person's record, revoke and restore, and the CPD
 authorization list. ``docs/reference/members.rst`` says who can do what."""
-from datetime import date
-
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, permission_required
@@ -10,6 +8,7 @@ from django.db.models import Count, Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from helpers.util import own_page
@@ -114,7 +113,7 @@ def session_detail(request, pk):
     trainees = training.trainees.select_related('person', 'revoked_by').order_by('person__last_name',
                                                                                  'person__first_name')
     return render(request, 'training_session.html', {'training': training, 'trainees': trainees,
-                                                     'today': date.today()})
+                                                     'today': timezone.localdate()})
 
 
 @login_required

@@ -292,7 +292,7 @@ else's name. Each report has one Edit beside it.
 Anyone who was on the crew can leave a note for next time. It is never owed.
 
 A scheduled job reminds whoever owes a report, or whose event has no hours, the day after the event and then weekly for
-three weeks (``events/reminders.py``), by email or Slack as their preferences say. Officers can send one by hand.
+three weeks (``events/reminders.py``), by email or Slack as their preferences say. Officers can send one by hand. The page then says how many went, and which could not be sent, so one chief who can't be reached doesn't stop the rest.
 
 The **Hall of Shame** (``accounts.views.shame``) lists active members by how many of their reports are missing, the most first, and then by
 the share. It counts events that are over, leaves out canceled ones, and counts a group once.
@@ -649,7 +649,7 @@ manage.py load_terms`` adds what a database doesn't have, keeps a term typed in 
 to the file's), and has ``--dry-run``. A new year is new rows in the files and the command run again, not a migration;
 it can also still be typed into the admin. ``events/terms.py`` says which term any day counts in: a break stays with the
 term that just ended, except that the weeks before A are A from the day after E-Term 2 ends (orientation) and C counts
-from January 1, so December is B. ``counts_from`` moves that cut for one year. A day no row covers has no term: nothing
+from January 1, so December is B. ``counts_from`` moves that cut for one year, but never into the classes of the term before: the form refuses that, and ``periods`` starts the term the day after those classes end. A day no row covers has no term: nothing
 is guessed, so a term whose next term isn't typed in yet ends on its last day of classes. ``BaseEvent.term`` is the term
 of its start, shown as a tag on the event page and as a column on the event lists, which filter by term with
 ``?term=B26``. Every calendar and feed draws each term's first and last day and the breaks between them, from the rows.
@@ -820,7 +820,7 @@ Once an event has happened, a scheduled job emails its requester the post-event 
 box is off, its kind isn't client facing or is priced from its pull list, it is LNL's own or it ended more than 30 days
 ago. ``events/surveys.py`` has the rules: the requester, the client's people and anyone with the emailed link can
 answer, signed in, once each, for 60 days, whether the event is closed or not. Each answer is emailed to the VP's list,
-with a link to the event's Survey tab. A page that comes back because a question was missed keeps the ratings already
+with a link to the event's Survey tab. The Surveys page's response rate is out of the past year's events whose requester is asked (``surveys.asked``: the box on, a requester with an email address, not canceled with its costs billed), plus any other that was answered anyway. A page that comes back because a question was missed keeps the ratings already
 picked.
 
 The questions are rows (``SurveyQuestion``), edited in the admin. A question can be for events with one kind of service
@@ -871,7 +871,7 @@ and exec (the undecided and hidden events too). Office hours are apart, because 
 
 The feed, ``/list/feed.ics``, is the one address for a calendar app, as on production (``docs/plans/calendar-feed.md``).
 Each entry's description ends with the link to its page, as an invite's does (``cal.described``), since most calendar
-apps hide the URL field. An app can't sign in, so it has no login: the confirmed events members can see, not tests,
+apps hide the URL field. A term, a break or a calendar note has no page of its own, so it gets no link. An app can't sign in, so it has no login: the confirmed events members can see, not tests,
 their occurrences shown on calendars, and every meeting, all a year back (``entries.for_feed``). It keeps an event once
 it has closed, since one that costs nothing closes minutes after it is reviewed, and drops one that was canceled or
 declined. Office hours, WPI's terms and breaks, and calendar notes stay off it. An event whose times aren't known yet is

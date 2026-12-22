@@ -296,6 +296,24 @@ class PdfViewTest(TestCase):
             self.assertContains(page, 'rental transportation', count=1)
             self.assertEqual('LNL Sub-rental Fee' in page.content.decode(), charged)
 
+    def test_an_sga_funded_bills_sub_rentals_heading_keeps_its_cents(self):
+        Rental.objects.filter(event=self.e5).delete()
+        Rental.objects.create(event=self.e5, name="rental screen", cost=110.75, quantity=1, rental_fee_applied=True)
+        Pricelist.objects.filter(pk=self.pricelist.pk).update(rental_fee_percentage=15)
+        self.e5.is_sga_funded = True
+        self.e5.save()
+        page = self.client.get(reverse('events:bills:pdf', args=[self.e5.pk]) + '?raw=1')
+        self.assertContains(page, '<span class="right category-header">$110.75</span>')
+
+    def test_only_a_quote_expires(self):
+        url = reverse('events:bills:pdf', args=[self.e5.pk]) + '?raw=1'
+        self.assertContains(self.client.get(url), 'Expires on')
+        mark(self.e5, reviewed=True)
+        self.e5.save()
+        page = self.client.get(url)
+        self.assertContains(page, 'INVOICE')
+        self.assertNotContains(page, 'Expires on')
+
     def log_in_with(self, *codenames):
         """ Someone with only these permissions, rather than setUp's superuser. """
         user = UserFactory.create(password='123', is_superuser=False)

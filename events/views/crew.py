@@ -231,6 +231,9 @@ def checkout(request):
     record = crew.current_check_in(request.user)
     if record is None:
         return _notice(request, "Check out", "You haven't checked in yet")
+    if record.event is None:  # deleted while they were checked in: there is nothing to file hours on
+        crew.finish(record, timezone.now(), {})
+        return _notice(request, "Check out", "That event no longer exists", "You're checked out, with no hours.")
     return _check_out(request, record)
 
 

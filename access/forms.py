@@ -1,7 +1,5 @@
 """The card access forms: adding and changing someone's access, asking for a temp ID and answering it, handing a
 card over, moving a key ring and setting its reminder."""
-import datetime
-
 from ajax_select.fields import AutoCompleteSelectField
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
@@ -24,7 +22,7 @@ from .tempids import may_ask, suggest
 def end_date(typed, reasons, person):
     """The end date typed, or else the one the reasons suggest: None only when one of them never ends. A
     ValidationError when they can't suggest one."""
-    date = typed or suggest_end(reasons, person, datetime.date.today())
+    date = typed or suggest_end(reasons, person, timezone.localdate())
     if date is None and not any(reason.ends == AccessReason.NEVER for reason in reasons):
         raise forms.ValidationError("Type an end date: these reasons can't suggest one%s." % (
             '' if person.class_year else ", and %s has no class year" % person))
@@ -110,10 +108,12 @@ class AddAccessForm(forms.Form):
     only the Temp IDs page gives), a tick, its reasons and its end date, with a status and note for them all. A blank
     date is worked out from the reasons (``suggest_end``); it stays blank only when one never ends. ``rows`` is what the
     page lays out, and ``quick`` the dates the reasons suggest for this person, for the buttons under each date."""
-    LEVEL_STATUSES = Access.STATUSES[:3]
+    #: To request or active. Requested is left out: a row added that way is on no request, so no page could move it on.
+    LEVEL_STATUSES = tuple(choice for choice in Access.STATUSES if choice[0] in (Access.TO_REQUEST, Access.ACTIVE))
 
     status = forms.ChoiceField(choices=LEVEL_STATUSES, initial=Access.TO_REQUEST,
-                               help_text="Active, for access already in WPI's system.")
+                               help_text="Active, for access already in WPI's system. Access asked for by email is added as "
+                                         "active once WPI has put it in.")
     note = forms.CharField(required=False, widget=forms.Textarea(attrs={'rows': 2, 'class': 'form-control'}))
 
     def __init__(self, person, *args, tick=None, **kwargs):
@@ -138,7 +138,7 @@ class AddAccessForm(forms.Form):
             self.fields['reasons_%d' % pk].choices = [(each.pk, str(each)) for each in reasons]
             self.fields['ends_%d' % pk] = forms.DateField(
                 required=False, label="End date", widget=NativeDateInput(attrs={'class': 'form-control'}))
-        today = datetime.date.today()
+        today = timezone.localdate()
         self.quick = [(reason, date) for reason in reasons
                       for date in [reason.suggest_end(person, today)] if date]
         self.rows = [{'level': level, 'take': self['take_%d' % level.pk], 'reasons': self['reasons_%d' % level.pk],

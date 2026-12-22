@@ -471,7 +471,7 @@ def finish(record, left_at, split, by=None):
         record.checkout, record.active = left_at, False
         record.save()
         for category, hours in split.items():
-            if hours:
+            if hours and record.event_id:  # an event deleted since they checked in takes no hours
                 file_hours(record.event, record.user, category, hours, position=record.position,
                            typed_by=by if by != record.user else None)
 

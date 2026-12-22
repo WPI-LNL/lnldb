@@ -1764,7 +1764,7 @@ the ledger shows the encumbrance short.
   the obligation less the ledger's charges, with nothing for it waiting in the
   queue; a credit settled without going back on the encumbrance leaves that.
   Ticked. A line split between funds is changed in proportion
-  (:func:`~finance.purchase_orders._spread`, the last line taking the rounding
+  (:func:`~finance.purchase_orders._spread`, adding up to the new figure to the
   cent), with the usual over-the-SGA-line warning on any increase.
 * *Finished: release what's left*: the PO is Closed or Canceled, a Workday
   cut leaves nothing, or the ledger has charged the line in full or past it.
@@ -2599,7 +2599,7 @@ multi-bill sent in the previous year has that amount, it is a chip.
 The entry stays one entry, and
 :func:`~finance.calculators.multibill_income` shares it across the bill's
 events by price (:func:`~finance.calculators.split_by_price`, the share the
-event P&L bills each show), the last show taking the rounding. Every
+event P&L bills each show), to the cent, a free show getting nothing. Every
 per-event figure reads those shares: ``received_by_event`` and so
 ``bill_payments``, ``payment_offer`` and ``mark_paid_from_payments``; the
 event P&L, in the year each show ran; ``revenue_rows`` and the revenue charts;
@@ -3080,6 +3080,10 @@ client and is excluded rather than lumped in as "Unknown".
 (``ParsedTransaction.objects.spending()``), so an open encumbrance is on neither
 until its charge is matched, as on the *Income and Spending* report. The ledger
 still lists it (``expenses()``), and the dashboard's banner counts them.
+Money SGA took back (``taken_back_by_sga()``) undoes income, so it comes off
+both the Revenue and the Expenses tile, and off both bars of the month it left
+in, which keeps the tiles equal to that report's Money in and Money out. The
+net is the same either way.
 
 **Revenue by source** is event billing against each kind of non-event income.
 Money that went back to SGA is netted off the income it undoes, with a note

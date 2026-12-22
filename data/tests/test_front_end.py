@@ -48,6 +48,11 @@ CDN = re.compile(r'(?:bootstrapcdn|code\.jquery\.com|ajax\.googleapis\.com/ajax/
                  r'use\.fontawesome\.com|semantic-ui|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)')
 
 
+def read(path):
+    """ The text of a file, closed again: a bare open(path).read() leaves a ResourceWarning per file. """
+    return pathlib.Path(path).read_text(encoding='utf-8')
+
+
 def our_templates():
     for root, dirs, files in os.walk(TEMPLATES):
         rel_root = os.path.relpath(root, TEMPLATES).replace('\\', '/')
@@ -375,6 +380,12 @@ class DesignRuleTests(SimpleTestCase):
         self.assertIn("h.setAttribute('aria-hidden', 'true')", script)
         self.assertIn("none.setAttribute('role', 'option')", script)
 
+    def test_the_search_shortcut_copes_with_a_keydown_that_has_no_key(self):
+        """ A browser filling in a form sends one, and e.key.toLowerCase() would throw on it. """
+        script = read(os.path.join(STATIC_JS, 'lnl.js'))
+        shortcut = script[script.index("document.addEventListener('keydown'"):]
+        self.assertLess(shortcut.index('!e.key'), shortcut.index('e.key.toLowerCase()'))
+
     def test_charts_are_in_the_pages_font(self):
         with open(os.path.join(STATIC_JS, 'lnl.js'), encoding='utf-8') as f:
             self.assertIn('Chart.defaults.global.defaultFontFamily = getComputedStyle(document.body).fontFamily', f.read())
@@ -539,10 +550,10 @@ class FormRuleTests(SimpleTestCase):
 
     def test_one_confirmation_dialog(self):
         """ Asking first is data-confirm (lnl.js), never the browser's own confirm() popup. """
-        found = [rel for path, rel in our_templates() if 'confirm(' in open(path, encoding='utf-8').read()]
+        found = [rel for path, rel in our_templates() if 'confirm(' in read(path)]
         found += [path for path, text in our_python() if re.search(r'(?<![\w.])confirm\(\s*\\?[\'"]', text)]
         found += [name for name in OWN_JS if name != 'lnl.js' and
-                  re.search(r'(?<![\w.])confirm\(', open(os.path.join(STATIC_JS, name), encoding='utf-8').read())]
+                  re.search(r'(?<![\w.])confirm\(', read(os.path.join(STATIC_JS, name)))]
         self.assertEqual(found, [], 'use data-confirm="The question?" (docs/develop/front-end.rst)')
 
     def test_a_button_says_what_it_does(self):
@@ -582,7 +593,7 @@ class FormRuleTests(SimpleTestCase):
         plain = {'admin.nav.html', 'events_public.html', 'form_crispy_workday.html', 'finance/bill_workday_form.html',
                  'finance/billing.html', 'finance/multibill_detail.html', 'finance/report.html'}
         by_hand = re.compile(r'get_full_name|first_name\s*}}\s*{{[^}]*last_name')
-        found = [rel for path, rel in our_templates() if rel not in plain and by_hand.search(open(path, encoding='utf-8').read())]
+        found = [rel for path, rel in our_templates() if rel not in plain and by_hand.search(read(path))]
         self.assertEqual(found, [], 'write {{ person }}, not first_name and last_name (DESIGN.md, "A person\'s name")')
 
 
@@ -590,16 +601,15 @@ class CalendarRuleTests(SimpleTestCase):
     """ One calendar piece for every calendar (docs/develop/front-end.rst, "Calendars"). """
 
     def test_a_calendar_is_only_built_by_the_shared_script(self):
-        found = [rel for path, rel in our_templates() if 'FullCalendar.Calendar' in open(path, encoding='utf-8').read()]
+        found = [rel for path, rel in our_templates() if 'FullCalendar.Calendar' in read(path)]
         found += [name for name in OWN_JS if name not in ('lnl-calendar.js', 'event-schedule.js') and
-                  'FullCalendar.Calendar' in open(os.path.join(STATIC_JS, name), encoding='utf-8').read()]
+                  'FullCalendar.Calendar' in read(os.path.join(STATIC_JS, name))]
         self.assertEqual(found, [], 'include partials/_calendar.html, or build on lnlCalendar.options')
         with open(os.path.join(STATIC_JS, 'event-schedule.js'), encoding='utf-8') as f:
             self.assertIn('lnlCalendar.options(', f.read())
 
     def test_every_calendar_has_the_show_filter(self):
-        calendars = {rel: open(path, encoding='utf-8').read() for path, rel in our_templates()
-                     if "partials/_calendar.html'" in open(path, encoding='utf-8').read()}
+        calendars = {rel: read(path) for path, rel in our_templates() if "partials/_calendar.html'" in read(path)}
         self.assertTrue({'calendar.html', 'events_public.html'} <= calendars.keys(), calendars.keys())
         found = [rel for rel, text in calendars.items() if "partials/_calendar_show.html'" not in text]
         self.assertEqual(found, [], "a calendar's page puts partials/_calendar_show.html in its filter bar")

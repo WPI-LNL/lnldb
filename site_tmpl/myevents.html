@@ -9,7 +9,7 @@
 {% endcomment %}
 {% block title %}My events | Lens and Lights at WPI{% endblock %}
 {% block page_title %}My events{% endblock %}
-{% block page_sub %}{% if totalhours %}{{ totalhours|floatformat:"-1" }} hours worked in all{% endif %}{% endblock %}
+{% block page_sub %}{% if totalhours %}{{ totalhours|floatformat:"-2" }} hours worked in all{% endif %}{% endblock %}
 
 {% block page %}
     {# What is owed comes first, each with its one blue button; the rest is a quiet list, a page at a time. #}
@@ -65,7 +65,7 @@
                             </tr>
                         {% endfor %}
                     </tbody>
-                    <tfoot><tr><th colspan="3">Total</th><th class="lnl-num">{{ totalhours|floatformat:"-1" }}</th></tr></tfoot>
+                    <tfoot><tr><th colspan="3">Total</th><th class="lnl-num">{{ totalhours|floatformat:"-2" }}</th></tr></tfoot>
                 </table>
             </div>
         </section>

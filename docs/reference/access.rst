@@ -43,7 +43,9 @@ elections make any rule wrong), so *Ending soon* lists access ending in the next
 to see who to renew.
 
 **Add access** (``views.access_new``, ``forms.AddAccessForm``) asks whose first, then lists a row for each level the
-person has no row on: a tick, its reasons and its end date, with one status and note for them all. Under each date is a
+person has no row on: a tick, its reasons and its end date, with one status and note for them all. The status is *to
+request* or *active* (for access WPI's system already has). *Requested* isn't offered: a row added that way would be
+on no request, so no page could mark it done or refused. Under each date is a
 button for each reason that can suggest one for this person (such as *Former Exec: May 31, 2032*), which fills the box.
 Several levels go in at once, so Current Executive Board and Office Group are ticked together, each with its own
 reasons and date. The temp ID level (the one Temp ID settings names) is left out, since temp ID access is given only
@@ -131,7 +133,8 @@ allows, and each press asks it again.
 
 Crew chiefs are reminded (``access/reminders.py``). A chief is *covered* for an event when, through its last day,
 they hold a level in **Levels that need no temp ID** (Current Executive Board) or the temp ID level, with access that
-is held or waiting to go in, or have a temp ID asked for, approved or put in for all its days. When someone is made
+is held or waiting to go in, or have a temp ID asked for, approved or put in for all its days. A temp ID that was put
+in stops counting when its access is taken away early. When someone is made
 crew chief of a coming event (``access/signals.py``, once per person and event, as the crew notice is), an Active
 member, officer or alum who isn't covered is told to ask, with a link to the form with the event ticked. It says when it
 would extend a temp ID they have, and when they hold the **Office level** (Office Group), since some events only need

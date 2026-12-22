@@ -27,13 +27,13 @@ logging.disable(logging.WARNING)
 SECRET = 'test-signing-secret'
 
 
-def signed_post(client, payload, secret=SECRET, timestamp=None):
+def signed_post(client, payload, secret=SECRET, timestamp=None, **headers):
     """ POST ``payload`` to the event endpoint signed as Slack signs it (v0 HMAC-SHA256 of the timestamp and body). """
     body = json.dumps(payload)
     timestamp = str(int(time.time()) if timestamp is None else timestamp)
     signature = 'v0=' + hmac.new(secret.encode(), ('v0:%s:%s' % (timestamp, body)).encode(), hashlib.sha256).hexdigest()
     return client.post(reverse("slack:event-endpoint"), body, content_type="application/json",
-                       HTTP_X_SLACK_REQUEST_TIMESTAMP=timestamp, HTTP_X_SLACK_SIGNATURE=signature)
+                       HTTP_X_SLACK_REQUEST_TIMESTAMP=timestamp, HTTP_X_SLACK_SIGNATURE=signature, **headers)
 
 
 @override_settings(SLACK_SIGNING_SECRET=SECRET)
@@ -70,6 +70,17 @@ class SlackAPITests(ViewTestCase):
         }
 
         self.assertOk(signed_post(self.client, event_info))
+
+    def test_an_event_sent_again_after_a_slow_answer_is_not_handled_twice(self):
+        event_info = {"type": "event_callback", "event": {"type": "team_join", "user": {"id": "UABCD1234"}}}
+        with mock.patch('slack.api.slack_post') as post:
+            self.assertOk(signed_post(self.client, event_info, HTTP_X_SLACK_RETRY_NUM='1',
+                                      HTTP_X_SLACK_RETRY_REASON='http_timeout'))
+            post.assert_not_called()
+            # Sent again because the first try failed, it is handled
+            self.assertOk(signed_post(self.client, event_info, HTTP_X_SLACK_RETRY_NUM='1',
+                                      HTTP_X_SLACK_RETRY_REASON='http_error'))
+            post.assert_called_once()
 
     def test_unsigned_or_wrongly_signed_requests_are_refused(self):
         # Anyone can reach this address; only Slack has the secret.

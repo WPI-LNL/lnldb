@@ -93,6 +93,19 @@ class LaptopTestCase(ViewTestCase):
         page = self.client.post(reverse('admin:devices_laptop_add'), {'name': 'Another', 'user_password': 'x'})
         self.assertEqual(list(page.context['adminform'].form.errors), ['admin_password'])
 
+    def test_a_laptop_someone_looked_up_cannot_be_deleted_in_the_admin(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_laptop', 'delete_laptop')))
+        models.LaptopPasswordRetrieval.objects.create(laptop=self.laptop, user=self.user, admin=False)
+        self.assertOk(self.client.post(reverse('admin:devices_laptop_delete', args=[self.laptop.pk]), {'post': 'yes'}),
+                      403)
+        # Nor with the list's "delete selected", which would take the log with it
+        self.client.post(reverse('admin:devices_laptop_changelist'), {
+            'action': 'delete_selected', '_selected_action': [self.laptop.pk], 'post': 'yes'})
+        self.assertTrue(models.LaptopPasswordRetrieval.objects.exists())
+        # One nobody looked up still can be
+        self.client.post(reverse('admin:devices_laptop_delete', args=[self.retired.pk]), {'post': 'yes'})
+        self.assertEqual(list(models.Laptop.objects.all()), [self.laptop])
+
     def test_laptop_admin_password(self):
         url = reverse("laptops:admin-password", args=[self.laptop.pk])
         self.assertOk(self.client.post(url), 403)

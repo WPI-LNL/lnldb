@@ -845,6 +845,21 @@ class AccountsTestCase(ViewTestCase):
         self.assertCountEqual(context['members_to_deactivate'], [idle, some])
         self.assertCountEqual(context['members_to_associate'], [worked, came])
 
+    def test_every_away_member_is_listed_with_or_without_an_end_date(self):
+        self.setup()
+        self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
+        self.assertContains(self.client.get(reverse("accounts:secretary_dashboard")), 'Nobody is away.')
+        away = Group.objects.get_or_create(name='Away')[0]
+        dated, open_ended = UserFactory.create(away_exp=datetime.date(2030, 5, 1)), UserFactory.create()
+        away.user_set.add(dated, open_ended)
+        self.active.user_set.add(open_ended)  # Away keeps them off the list to deactivate, so this is their only list
+        page = self.client.get(reverse("accounts:secretary_dashboard"))
+        self.assertCountEqual(page.context['members_on_away'], [dated, open_ended])
+        self.assertNotIn(open_ended, page.context['members_to_deactivate'])
+        self.assertContains(page, 'until May 1, 2030')
+        self.assertContains(page, 'no end date')
+        self.assertNotContains(page, 'Nobody is away.')
+
     def test_shame(self):
         self.setup()
 
@@ -870,6 +885,13 @@ class AccountsTestCase(ViewTestCase):
         self.client.post(form, {'new_password1': 'Slow-river-88', 'new_password2': 'Slow-river-88'})
         person.refresh_from_db()
         self.assertTrue(person.check_password('Slow-river-88'))
+
+    def test_the_password_page_sends_someone_signed_out_to_log_in(self):
+        self.client.logout()
+        url = reverse("accounts:password", args=[self.user.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('?next=' + url, response.url)
 
     def test_password_set_view(self):
         self.setup()
@@ -958,6 +980,19 @@ class AccountsTestCase(ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename="edit_mdc"))
         manager = models.User.objects.get(pk=self.user.pk)
         self.assertIn('repeater_agreement', forms.UserEditForm(request_user=manager, instance=self.user2).fields)
+
+    def test_every_kind_of_meeting_stays_ticked_when_the_page_offers_no_kinds(self):
+        """The page draws no "every kind" box then, so saving it must not read the missing box as unticked."""
+        from meetings.models import MeetingType
+        MeetingType.objects.update(public_calendar=False)
+        MeetingType.objects.create(name='Example Board', public_calendar=False)
+        prefs = models.UserPreferences.objects.get_or_create(user=self.user)[0]
+        prefs.meeting_invites, prefs.meeting_invites_all = True, True
+        prefs.save()
+        self.assertRedirects(self.client.post(reverse("accounts:preferences"), {
+            'cc_report_email': 'on', 'event_edit_email': 'on'}), reverse("accounts:preferences"))
+        prefs.refresh_from_db()
+        self.assertEqual((prefs.meeting_invites_all, prefs.meeting_invites), (True, True))
 
     def test_user_preferences(self):
         self.setup()
@@ -1897,11 +1932,23 @@ class OnboardingTestCase(ViewTestCase):
         # Repeating this should now redirect to the actual home page (this should only be displayed once upon login)
         self.assertOk(self.client.get(reverse("home")))
 
+    def test_the_wizard_is_for_members(self):
+        """A client is sent Home and nothing is saved: class year, WPI ID and the guidelines are a member's."""
+        self.assertRedirects(self.client.get(reverse("accounts:new-member")), reverse("home"))
+        self.assertRedirects(self.client.get(reverse("accounts:onboarding-wizard")), reverse("home"))
+        self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), {
+            'onboarding_wizard-current_step': '0', '0-first_name': 'New', '0-last_name': 'Name',
+            '0-email': 'new@example.com', '0-class_year': '2030', '0-student_id': '123456789'}), reverse("home"))
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.first_name, self.user.class_year, self.user.student_id, self.user.onboarded),
+                         ('', None, None, False))
+
     def test_onboarding_forms(self):
         # Someone signed out is sent to log in, not shown an error
         self.client.logout()
         self.assertEqual(self.client.get(reverse("accounts:onboarding-wizard")).status_code, 302)
         self.client.force_login(self.user)
+        Group.objects.create(name="Associate").user_set.add(self.user)
 
         # Check that forms in wizard handle data properly
         self.assertOk(self.client.get(reverse("accounts:onboarding-wizard")))
@@ -1957,6 +2004,7 @@ class OnboardingTestCase(ViewTestCase):
         self.assertEqual(self.user.student_id, 222222222)
 
     def test_onboarding_flow(self):
+        Group.objects.create(name="Associate").user_set.add(self.user)
         step1 = {
             'onboarding_wizard-current_step': ['0'],
             '0-first_name': ['Sally'],
@@ -2006,6 +2054,18 @@ class OnboardingTestCase(ViewTestCase):
         self.user.refresh_from_db()
         self.assertEqual((self.user.phone, self.user.addr), ('(555) 555-5555', '123 Main St, Apt 1\nWorcester, MA'))
 
+    def test_a_building_typed_alone_is_kept(self):
+        Group.objects.create(name="Associate").user_set.add(self.user)
+        self.user.repeater_agreement = self.user.AGREED  # so the wizard ends at the contact step
+        self.user.save()
+        url = reverse("accounts:onboarding-wizard")
+        self.client.post(url, {'onboarding_wizard-current_step': '0', '0-first_name': 'Pat', '0-last_name': 'Example',
+                               '0-email': 'pat@example.com'})
+        self.assertRedirects(self.client.post(url, {'onboarding_wizard-current_step': '1', '1-line_2': 'Apt 2'}),
+                             reverse("home"))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.addr, 'Apt 2')
+
 
 class WordsAndPiecesTests(ViewTestCase):
     """One name for a thing on every page, and the shared pieces where a page needs them."""
@@ -2029,6 +2089,7 @@ class WordsAndPiecesTests(ViewTestCase):
     def test_every_box_of_the_wizard_has_a_label_of_its_own(self):
         self.user.onboarded = False
         self.user.save()
+        Group.objects.get_or_create(name="Associate")[0].user_set.add(self.user)  # the wizard is a member's
         info = onboarding.OnboardingUserInfoForm(instance=self.user)
         contact = onboarding.OnboardingContactInfoForm(False)
         for form in (info, contact):

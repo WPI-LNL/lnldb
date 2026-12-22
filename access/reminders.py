@@ -1,7 +1,7 @@
 """
 Reminding crew chiefs to ask for a temp ID. A chief is covered for an event when, through all its days, they hold a
 level that needs no temp ID (``TempIDSettings.covering``: Current Executive Board) or the temp ID level, or have a temp
-ID asked for, approved or put in for those days. Someone made chief of a coming event who isn't covered is told once,
+ID asked for, approved or put in for those days (one put in stops counting when its access is taken away early). Someone made chief of a coming event who isn't covered is told once,
 when they are put on (``signals.py``); the Temp IDs page lists the rest (``uncovered``).
 """
 import datetime
@@ -21,6 +21,8 @@ from .tempids import held, held_by, may_ask, span, suggest, what_it_does
 AHEAD = datetime.timedelta(days=60)
 #: Access that still counts while it waits to go in; not access on its way out.
 COUNTS = (Access.TO_REQUEST, Access.REQUESTED, Access.ACTIVE)
+#: Access taken away early, or on its way out.
+GONE = (Access.TO_REMOVE, Access.REMOVAL_REQUESTED, Access.REMOVED)
 
 
 def cover(people, settings):
@@ -32,7 +34,9 @@ def cover(people, settings):
             'person_id', 'ends'):
         access[person].append(ends)
     for person, starts, ends in TempIDRequest.objects.filter(
-            person__in=people, status__in=TempIDRequest.OPEN + (TempIDRequest.DONE,)).values_list(
+            person__in=people, status__in=TempIDRequest.OPEN + (TempIDRequest.DONE,)).exclude(
+            # One put in whose access was taken away early covers nothing. A physical card has no access row.
+            status=TempIDRequest.DONE, access__status__in=GONE).values_list(
             'person_id', 'starts', 'ends'):
         asked[person].append((starts, ends))
     return access, asked

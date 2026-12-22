@@ -13,6 +13,7 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_GET, require_POST
 from django.urls import reverse
+from django.utils import timezone
 
 from data.templatetags.lnldb_tags import when
 from data.views import serve_file
@@ -41,7 +42,7 @@ def access_list(request):
     show = request.GET.get('show') if request.GET.get('show') in ('soon', 'ended') else ''
     rows = Access.objects.select_related('person', 'level').prefetch_related('reasons')
     if show == 'soon':
-        rows = rows.held().filter(ends__lte=datetime.date.today() + SOON)
+        rows = rows.held().filter(ends__lte=timezone.localdate() + SOON)
     elif show == 'ended':
         rows = rows.not_held().order_by('-ends', 'person__last_name')
     else:

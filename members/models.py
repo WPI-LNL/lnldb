@@ -71,7 +71,7 @@ class Trainee(models.Model):
 
     def is_expired(self):
         """ Past this person's own expiry (the day of expiry itself still counts as valid) """
-        return self.expiration_date is not None and date.today() > self.expiration_date
+        return self.expiration_date is not None and timezone.localdate() > self.expiration_date
 
     def is_valid(self):
         """Not revoked and not past this person's own expiry."""
@@ -90,7 +90,7 @@ class Trainee(models.Model):
 
     def expire_now(self):
         """End this person's training now: its expiry becomes yesterday, the last day it counted."""
-        self.expiration_date = date.today() - timedelta(days=1)
+        self.expiration_date = timezone.localdate() - timedelta(days=1)
         self.save()
 
     def revoke(self, by, reason):

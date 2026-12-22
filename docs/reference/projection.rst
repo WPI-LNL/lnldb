@@ -26,13 +26,14 @@ How it works
   ``series`` name, which is then required and otherwise dropped; ``data-shown-for`` shows the box only for that choice),
   who is showing the films, the requester, the place, a date range, the days of the week (Friday to Sunday to start) and
   the time (the Film kind's usual start to start). Step one's term buttons (``forms.term_buttons``) fill the first and
-  last dates with a term's days of classes, to the Saturday of its last week (a week has a row only when its
-  Saturday is in the dates), for the term on now (from today) and the next two, A to D, from the ``Term``
+  last dates with a term's days of classes, to the Sunday of its last week (so that weekend starts ticked like the
+  rest), for the term on now (from today) and the next two, A to D, from the ``Term``
   rows. Step two's heading, words and column (*Film* or *Title*) follow the choice. The payer, SGA-funded, the rights
   and the service show only for another organization's films, the rights estimate only with *LNL gets the rights*
   ticked, and the form drops them (and any error in them) otherwise, so nothing typed before switching reaches the
-  events. Step two has a row for each week (by its Saturday) with the film and a tick for each day, Monday to Sunday,
-  ticked as step one said. Every showing is at step one's time, as long as the Film kind's usual start to end (three
+  events. Step two has a row for each week with a day in the dates (by its Saturday; a Sunday belongs to the
+  Saturday before it) with the film and a tick for each day, Monday to Sunday, ticked as step one said when the day is
+  within the dates. Every showing is at step one's time, as long as the Film kind's usual start to end (three
   hours if it has none). A week removed with its × (the formset's ``DELETE``), or with no day ticked, makes nothing. The
   service is optional, and none is booked when it is left empty. Saving goes on to the list of what was made
   (``?made=1``, from the session), so reloading it makes nothing again.

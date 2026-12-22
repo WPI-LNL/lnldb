@@ -3287,6 +3287,14 @@ class ParsedTransactionQuerySet(models.QuerySet):
         """
         return self.expenses().filter(parent_transaction__isnull=False)
 
+    def taken_back_by_sga(self):
+        """
+        The part of :meth:`spending` that is SGA's reclaiming what it paid
+        for a request or a budget. It undoes income, so the dashboard and the
+        reports take it off money in and leave it out of money out.
+        """
+        return self.spending().filter(funding_request__isnull=False)
+
     def of_type(self, entry_type):
         """
         The entries whose Type column reads ``entry_type``: exactly one of

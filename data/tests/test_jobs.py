@@ -71,6 +71,37 @@ class DueTests(TestCase):
         self.assertEqual(self.run_at(at(2027, 1, 4, 10)), ['digest'])  # it worked, so that is the week's
         self.assertEqual(self.run_at(at(2027, 1, 4, 12)), [])
 
+    def test_a_weekly_one_stopped_halfway_is_marked_and_tried_again(self):
+        """ A restart or a kill is no Exception, so nothing catches it: the row has to say failed before the job starts. """
+        def digest():
+            self.ran.append('digest')
+            if len(self.ran) == 1 and not tries:
+                tries.append(1)
+                raise KeyboardInterrupt
+        tries = []
+        jobs.weekly('digest', weekday=0, hour=8)(digest)
+        self.run_at(at(2027, 1, 4, 7))
+        with self.assertRaises(KeyboardInterrupt):
+            jobs.run_due(at(2027, 1, 4, 8))
+        record = JobRun.objects.get(name='digest')
+        self.assertEqual((record.failed, record.finished, record.message), (True, None, jobs.DID_NOT_FINISH))
+        self.assertEqual(self.run_at(at(2027, 1, 4, 8, 15)), [])
+        self.assertEqual(self.run_at(at(2027, 1, 4, 9)), ['digest'])
+        self.assertFalse(JobRun.objects.get(name='digest').failed)
+        self.assertEqual(self.run_at(at(2027, 1, 4, 10)), [])
+
+    def test_a_daily_one_runs_once_on_the_night_the_clocks_go_back(self):
+        """ 2027-11-07 has two 1:00s. The job's time is the first, so the second is not a new day's. """
+        def one_am(fold, minute=0):
+            return datetime.datetime(2027, 11, 7, 1, minute, tzinfo=timezone.get_default_timezone(), fold=fold)
+        self.assertNotEqual(one_am(0).utcoffset(), one_am(1).utcoffset())
+        jobs.daily('nightly', hour=1)(lambda: self.ran.append('nightly'))
+        jobs.weekly('sunday', weekday=6, hour=1)(lambda: self.ran.append('sunday'))
+        self.run_at(at(2027, 11, 6, 12))
+        self.assertEqual(self.run_at(one_am(0)), ['nightly', 'sunday'])
+        self.assertEqual(self.run_at(one_am(1)), [])
+        self.assertEqual(self.run_at(one_am(1, 15)), [])
+
     def test_running_one_by_hand_first_does_not_stop_the_rest_for_good(self):
         jobs.every('often', minutes=15)(lambda: self.ran.append('often'))
         jobs.daily('missing-payers', hour=7)(lambda: self.ran.append('missing-payers'))
@@ -130,6 +161,12 @@ class CommandTests(ViewTestCase):
         with jobs.OneAtATime() as first:
             self.assertTrue(first.held)
             self.assertEqual(self.call(), '')
+        self.assertFalse(JobRun.objects.exists())
+
+    def test_one_asked_for_by_hand_says_when_it_could_not_run(self):
+        with jobs.OneAtATime():
+            with self.assertRaisesMessage(CommandError, 'another run is going'):
+                self.call('--only', 'billing-digest')
         self.assertFalse(JobRun.objects.exists())
 
     def test_the_lock_is_kept_in_the_sites_own_folder(self):

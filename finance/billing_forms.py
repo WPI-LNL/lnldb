@@ -8,7 +8,6 @@ generic form templates. The multi-bill forms follow :mod:`finance.forms`: their
 templates write the ``<form>`` and the buttons, and the helper comes from
 :func:`finance.forms.finance_form_helper`.
 """
-import datetime
 import re
 from collections import Counter
 
@@ -62,7 +61,7 @@ class BillingForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
         self.fields['amount'].initial = "%.2f" % event.cost_total
-        self.fields['date_billed'].initial = datetime.date.today()
+        self.fields['date_billed'].initial = timezone.localdate()
 
     def save(self, commit=True):
         obj = super().save(commit=False)
@@ -188,7 +187,7 @@ class MultiBillForm(forms.ModelForm):
             "Reviewed events marked to be billed in bulk, with no bill yet. Events already on another "
             "multi-bill are not listed.")
         if not self.instance.pk:
-            self.fields['date_billed'].initial = datetime.date.today()
+            self.fields['date_billed'].initial = timezone.localdate()
 
         # The box is offered only when the events disagree about their client:
         # the ones submitted, or, before anything is, the ones already on the
@@ -497,7 +496,7 @@ class BillWorktagForm(forms.Form):
         bill = self.bill
         worktag, fund = self.cleaned_data['worktag'], self.cleaned_data['fund']
         if (bill.worktag_charged, bill.fund_charged) != (worktag, fund) or not bill.worktag_entered_on:
-            bill.worktag_entered_on = datetime.date.today()
+            bill.worktag_entered_on = timezone.localdate()
         bill.worktag_charged, bill.fund_charged = worktag, fund
         bill.save(update_fields=['worktag_charged', 'fund_charged', 'worktag_entered_on'])
         return bill
@@ -524,7 +523,7 @@ class BillISDForm(BillWorktagForm):
         if not self.is_bound:
             self.initial.setdefault('amount', money(bill.isd_amount if bill.isd_amount is not None else bill.amount))
             self.initial.setdefault('isd_number', bill.isd_number or '')
-            self.initial.setdefault('entered_on', bill.isd_entered_on or datetime.date.today())
+            self.initial.setdefault('entered_on', bill.isd_entered_on or timezone.localdate())
         if bill.isd_amount is None:
             self.fields['amount'].help_text = "Filled in: what the client was billed."
 
@@ -533,7 +532,7 @@ class BillISDForm(BillWorktagForm):
 
     def clean_entered_on(self):
         entered_on = self.cleaned_data['entered_on']
-        if entered_on > datetime.date.today():
+        if entered_on > timezone.localdate():
             _raise_check('isd-after-today', "%s is after today. An ISD is normally recorded once Workday "
                                             "has created it." % date_format(entered_on, 'M j, Y'),
                          self.bill, entered_on)

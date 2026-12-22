@@ -3,6 +3,7 @@ import datetime
 import json
 
 from django.contrib.auth.models import Permission
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
@@ -89,6 +90,24 @@ class TermTests(ViewTestCase):
         terms.forget()
         self.assertEqual(self.code(D(2026, 10, 12)), 'B26')
         self.assertEqual(self.code(D(2026, 10, 11)), 'A26')
+
+    def test_every_day_counts_in_one_term_whatever_counts_from_says(self):
+        # B26 asked to count from inside A26's classes, which end on October 9: classes win.
+        b26 = Term.objects.get(term='B', year=2026)
+        b26.counts_from = D(2026, 9, 29)
+        with self.assertRaises(ValidationError) as refused:
+            b26.full_clean()
+        self.assertIn('counts_from', refused.exception.message_dict)
+        b26.save()
+        found = terms.periods()
+        day = found[0].first
+        while day <= found[-1].last:
+            self.assertEqual(sum(period.first <= day <= period.last for period in found), 1, day)
+            day += terms.DAY
+        self.assertEqual((self.code(D(2026, 10, 9)), self.code(D(2026, 10, 10))), ('A26', 'B26'))
+        # The day after the classes before end is the earliest it can count from.
+        b26.counts_from = D(2026, 10, 10)
+        b26.full_clean()
 
     def test_saving_a_term_is_seen_at_once(self):
         self.assertEqual(self.code(D(2026, 10, 14)), 'A26')

@@ -108,12 +108,15 @@ class OnboardingContactInfoForm(forms.Form):
 @login_required
 def new_member_welcome(request):
     """ Welcome message for new members that kicks off the onboarding process """
+    if not request.user.is_lnl:
+        return HttpResponseRedirect(reverse('home'))
     return render(request, 'onboarding.html', {'inverted': True, 'next_href': reverse('accounts:onboarding-wizard')})
 
 
 class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
     """The new member wizard: their details, their contact information, then the repeater guidelines, which someone
-    who has already agreed doesn't see. Someone whose profile is locked is sent back to Home."""
+    who has already agreed doesn't see. Someone whose profile is locked is sent back to Home, and so is anyone not in
+    LNL: the profile form keeps class year, WPI box and WPI ID to members, and the guidelines are theirs to answer."""
     template_name = 'onboarding.html'
     form_list = [OnboardingUserInfoForm, OnboardingContactInfoForm, RepeaterAgreementForm]
     condition_dict = {'2': lambda wizard: not wizard.request.user.repeater_ok}
@@ -121,6 +124,8 @@ class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated and request.user.locked:
             messages.info(request, "Your profile is locked. Write to the Secretary to change it.")
+            return HttpResponseRedirect(reverse('home'))
+        if request.user.is_authenticated and not request.user.is_lnl:
             return HttpResponseRedirect(reverse('home'))
         return super().dispatch(request, *args, **kwargs)
 
@@ -148,7 +153,7 @@ class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
         contact_info = form_data[1]
         for form in form_list:
             form.save()
-        if contact_info['address'] or contact_info['city'] or contact_info['state']:
+        if any(contact_info[name] for name in ('address', 'line_2', 'city', 'state')):
             # Two lines, "street, building" then "city, state", leaving out whatever is blank.
             lines = (', '.join(filter(None, (contact_info[one], contact_info[other])))
                      for one, other in (('address', 'line_2'), ('city', 'state')))

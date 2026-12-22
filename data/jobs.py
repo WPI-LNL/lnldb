@@ -29,6 +29,8 @@ HEARTBEAT = 'run_scheduled_jobs'
 QUIET = datetime.timedelta(hours=1)
 #: What a job that returned nothing is recorded as. The command prints nothing for it.
 NOTHING_TO_DO = 'Nothing to do.'
+#: What a job is recorded as while it runs, and so what stays if the run is stopped before the job ends.
+DID_NOT_FINISH = 'Did not finish.'
 #: How long after it failed a weekly job is tried again. The others come round soon enough.
 RETRY = datetime.timedelta(hours=1)
 
@@ -71,8 +73,9 @@ def weekly(name, weekday, hour):
     rather than catching up."""
     def due(last, now):
         local = timezone.localtime(now)
+        # fold=0: on the night the clocks go back an hour comes twice, and the job's time is the first of the two.
         latest = (local - datetime.timedelta(days=(local.weekday() - weekday) % 7)).replace(
-            hour=hour, minute=0, second=0, microsecond=0)
+            hour=hour, minute=0, second=0, microsecond=0, fold=0)
         if latest > local:
             latest -= datetime.timedelta(days=7)
         return last is not None and last < latest
@@ -87,7 +90,8 @@ def weekly(name, weekday, hour):
 def daily(name, hour):
     """A job for a time of day. It runs once, on the first run of the command after that time."""
     def due(last, now):
-        latest = timezone.localtime(now).replace(hour=hour, minute=0, second=0, microsecond=0)
+        # fold=0: on the night the clocks go back an hour comes twice, and the job's time is the first of the two.
+        latest = timezone.localtime(now).replace(hour=hour, minute=0, second=0, microsecond=0, fold=0)
         if latest > now:
             latest -= datetime.timedelta(days=1)
         return last is not None and last < latest
@@ -164,7 +168,9 @@ def run_due(now=None, only=None):
                 record.started = now  # a daily or weekly job counts from the first time the site sees it
                 record.save()
             continue
-        record.started, record.finished = now, None
+        # Saved as failed until it finishes, so a run that is stopped halfway (a restart, a kill) shows in the admin
+        # and a weekly job is tried again.
+        record.started, record.finished, record.failed, record.message = now, None, True, DID_NOT_FINISH
         record.save()
         try:
             record.message, record.failed = (job.function() or NOTHING_TO_DO), False

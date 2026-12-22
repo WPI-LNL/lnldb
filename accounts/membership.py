@@ -80,7 +80,7 @@ def membership_changes():
     members_to_associate = get_user_model().objects.filter(
         groups=None, pk__in={*attended.filter(meeting__datetime__gte=term_ago).values_list('user', flat=True),
                              *Hours.objects.filter(event__datetime_start__gte=term_ago).values_list('user', flat=True)})
-    members_on_away = get_user_model().objects.filter(groups__name='Away', away_exp__isnull=False)
+    members_on_away = get_user_model().objects.filter(groups__name='Away').order_by('away_exp', 'pk')
 
     return {'members_to_activate': members_to_activate, 'members_waiting_on_pit1': members_waiting_on_pit1,
             'members_missing_categories': members_missing_categories, 'members_to_deactivate': members_to_deactivate,

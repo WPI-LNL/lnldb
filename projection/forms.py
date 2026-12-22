@@ -10,6 +10,7 @@ from django.forms.models import inlineformset_factory
 from django.db import transaction
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
+from django.utils.safestring import mark_safe
 
 from data.forms import LinesInlineFormSet, Section, SplitDateTimeField, form_footer
 from events.fields import GroupedModelChoiceField
@@ -129,16 +130,16 @@ DAYS = (('monday', 'Mon', -5), ('tuesday', 'Tue', -4), ('wednesday', 'Wed', -3),
 
 
 def term_buttons(today=None):
-    """Buttons that fill the bulk form's first and last dates with a term's days of classes, to the Saturday of its last
-    week, which is what gives that week a row: the term on now and the next two, A to D. Nothing when no term ahead is
-    typed in."""
+    """Buttons that fill the bulk form's first and last dates with a term's days of classes, to the Sunday of its last
+    week, so that week's Saturday and Sunday start ticked like the rest: the term on now and the next two, A to D.
+    Nothing when no term ahead is typed in."""
     today = today or timezone.localdate()
     ahead = Term.objects.filter(term__in=terms.TEACHING, classes_end__gte=today).order_by('classes_start')[:3]
     if not ahead:
         return ''
 
     def last(term):
-        return term.classes_end + datetime.timedelta(days=max(5 - term.classes_end.weekday(), 0))
+        return term.classes_end + datetime.timedelta(days=6 - term.classes_end.weekday())
     buttons = format_html_join(' ', '<button type="button" class="btn btn-outline-secondary" data-fill-dates='
                                '"id_date_first id_date_second {} {}">{}</button>',
                                ((max(t.classes_start, today).isoformat(), last(t).isoformat(),
@@ -231,9 +232,9 @@ class BulkCreateForm(forms.Form):
 
     listing = forms.ChoiceField(
         label="These showings are", required=False, initial=LISTED, widget=forms.RadioSelect,
-        choices=((LISTED, format_html('On the films page<span class="form-text d-block mt-0">A film showing for each '
+        choices=((LISTED, mark_safe('On the films page<span class="form-text d-block mt-0">A film showing for each '
                                       'week, advertised on the public films page. LNL Films.</span>')),
-                 (UNLISTED, format_html('Not on the films page<span class="form-text d-block mt-0">Film showings that '
+                 (UNLISTED, mark_safe('Not on the films page<span class="form-text d-block mt-0">Film showings that '
                                         'aren&rsquo;t advertised, such as the CS department&rsquo;s weekly film.</span>'))))
     showing = forms.ChoiceField(label="Who is showing the films?", initial=LNL, widget=forms.RadioSelect,
                                 choices=((LNL, "LNL"), (CLIENT, "Another organization")))
@@ -275,8 +276,8 @@ class BulkCreateForm(forms.Form):
 
 class DateEntryFormSetBase(forms.Form):
     """Step two: one week, Monday to Sunday, by its Saturday. A film, read as ``projection.film_showings.new_run`` reads it, or
-    nothing (or ``TBD``) for a title not known yet, and a tick for each day it is shown, the days chosen in step one to
-    start."""
+    nothing (or ``TBD``) for a title not known yet, and a tick for each day it is shown, the days chosen in step one
+    that are within its dates to start."""
 
     # Each day's distance in days from the week's Saturday. The names match the tick boxes below.
     days = {name: offset for name, label, offset in DAYS}

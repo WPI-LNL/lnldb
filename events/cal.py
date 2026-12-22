@@ -35,8 +35,8 @@ from django_ical.views import ICalFeed
 
 from events import entries, terms
 from events.lists import needs_chief
-from events.models import BaseEvent, CalendarNote, EventGroup, EventOccurrence, events_with_projection
-from events.states import LOCKED, OFF, UNDECIDED as UNDECIDED_STATES, State
+from events.models import BaseEvent, CalendarNote, EventGroup, EventOccurrence, events_with_projection, get_host
+from events.states import LOCKED, UNDECIDED as UNDECIDED_STATES, State
 from events.visibility import Visibility, public
 from helpers.mixins import LoginRequiredMixin
 
@@ -87,7 +87,7 @@ def stage_of(event):
         return 'other'
     if event.state in UNDECIDED_STATES:
         return UNDECIDED
-    if event.state in OFF:
+    if event.cancelled:  # one canceled with its costs billed too, which is reviewed or closed
         return 'off'
     return {State.CONFIRMED: 'confirmed', State.HAPPENED: 'review'}.get(event.state, 'done')
 
@@ -179,9 +179,10 @@ def chips(request, which):
 
 def described(item):
     """An entry's description with the link to its page at the end. Most calendars hide the URL field, so the feed and
-    the invites both carry the link here (#602)."""
+    the invites both carry the link here (#602). A term, a break or a calendar note has no page, only the site's home
+    address, and that is left out."""
     description, link = item.cal_desc() or '', item.cal_link()
-    if link and link not in description:
+    if link and link not in description and link.rstrip('/') != get_host().rstrip('/'):
         description = (description.rstrip() + "\n\n" if description.strip() else "") + link
     return description
 

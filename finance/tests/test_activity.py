@@ -21,9 +21,10 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from events import terms
-from events.models import (Discount, DiscountPrice, Event, EventArbitrary, Extra,
+from events.models import (Category, Discount, DiscountPrice, Event, EventArbitrary, Extra,
                            ExtraInstance, ExtraPrice, Fee, FeePrice, Lighting, Pricelist, PullItem, Rental,
                            Service, ServiceInstance, ServicePrice, Sound, Term)
 from events.tests.generators import CategoryFactory, Event2019Factory, EventFactory, OrgFactory
@@ -329,6 +330,18 @@ class LoadWorkTests(Catalog, TestCase):
         show('Not approved', when(2026, 3, 4), approved=False)
         show('Still to come', when(2026, 11, 1))
         self.assertEqual(self.names(), ['Ran'])
+
+    def test_a_show_later_today_is_still_to_come(self):
+        now = timezone.now()
+        show('Just started', now - datetime.timedelta(minutes=1))
+        show('Tonight', now + datetime.timedelta(minutes=1))
+        names = [work.event.event_name for work in load_work()]
+        self.assertIn('Just started', names)
+        self.assertNotIn('Tonight', names)
+
+    def test_categories_come_in_the_order_set_in_the_admin(self):
+        Category.objects.filter(pk=self.sound.pk).update(order=1)
+        self.assertEqual(activity.category_names()[0], 'Sound')
 
     def test_between_dates(self):
         show('Earlier', when(2025, 9, 1))

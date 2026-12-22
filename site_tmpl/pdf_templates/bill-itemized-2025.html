@@ -94,7 +94,8 @@
         <p id="event-name">{{ event.event_name }}</p>
         <hr class="double">
         <div class="expiry-date">
-            <span class="left expiry-date">Expires on: {{ expiry_date|localtime|date:"F j, Y" }}</span>
+            {# Only a quote or an estimate expires; an invoice does not #}
+            {% if not event.reviewed %}<span class="left expiry-date">Expires on: {{ expiry_date|localtime|date:"F j, Y" }}</span>{% endif %}
             <span class="right expiry-date">Generated on: {% now "F j, Y" %}{% if made_by %} by {{ made_by.get_full_name }}{% endif %}</span>
         </div>
 

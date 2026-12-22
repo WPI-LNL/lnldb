@@ -13,16 +13,18 @@ from slack.views import cc_report_reminder
 
 def remind(person, event=None, group=None, by=None, report=True, hours=True):
     """Remind someone about an event, or about the one report they owe a group. ``report`` and ``hours`` say which is
-    missing. Nobody is reminded of something they just did themselves if they turned that off."""
+    missing. Nobody is reminded of something they just did themselves if they turned that off. Returns whether it was
+    sent."""
     prefs, _ = UserPreferences.objects.get_or_create(user=person)
     if by == person and prefs.ignore_user_action:
-        return
+        return False
     reminder = ReportReminder.objects.create(event=event, group=group, crew_chief=person)
     try:
         _send(reminder, prefs.cc_report_reminders, report, hours)
     except Exception:
         reminder.delete()  # so the next run tries again
         raise
+    return True
 
 
 def _send(reminder, ways, report, hours):

@@ -446,6 +446,9 @@ class UserPreferencesForm(forms.ModelForm):
         meeting ticked, the kinds already saved are kept, since the page locks those boxes (``meeting-invites.js``).
         A saved kind the page doesn't offer, such as an archived one, is always kept."""
         data = super().clean()
+        if not self.fields['meeting_invite_subscriptions'].queryset.exists():
+            # The page draws no "every kind" box when it has no kinds to offer, so a missing tick says nothing.
+            data['meeting_invites_all'] = self.instance.meeting_invites_all
         kept = MeetingType.objects.filter(pk__in=self.saved_kinds())
         if data.get('meeting_invites_all'):
             data['meeting_invite_subscriptions'] = list(kept)

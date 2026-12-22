@@ -633,8 +633,8 @@ class BulkFilmTests(ViewTestCase):
             Term.objects.create(term=term, year=year, classes_start=datetime.date(year, *start),
                                 classes_end=datetime.date(year, *end))
         html = term_buttons(today)
-        self.assertIn('data-fill-dates="id_date_first id_date_second 2030-11-02 2030-12-14">B30<', html)  # from today to the last week's Saturday
-        self.assertIn('2031-01-14 2031-03-08">C31<', html)
+        self.assertIn('data-fill-dates="id_date_first id_date_second 2030-11-02 2030-12-15">B30<', html)  # from today to the last week's Sunday
+        self.assertIn('2031-01-14 2031-03-09">C31<', html)
         self.assertNotIn('A30', html)  # over
         self.assertNotIn('E1-31', html)  # films run in A to D
         self.assertEqual(term_buttons(datetime.date(2040, 1, 1)), '')

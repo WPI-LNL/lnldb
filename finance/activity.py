@@ -406,8 +406,8 @@ def _rental_fee(event, rentals):
 
 def load_work(first=None, last=None, today=None, billed=True, related=(), priced=True, costs=True, filters=()):
     """
-    Every approved show that ran between ``first`` and ``last`` (and no later
-    than today, since a show still to come is a booking, not work done)
+    Every approved show that ran between ``first`` and ``last`` (and has
+    started by now, since a show still to come is a booking, not work done)
     priced. Either end may be ``None`` for no limit. Canceled and test events
     are left out.
 
@@ -429,6 +429,9 @@ def load_work(first=None, last=None, today=None, billed=True, related=(), priced
 
     today = today or timezone.localdate()
     last = min(last, today) if last is not None else today
+    if today == timezone.localdate():
+        # A show later today is still to come. A day in the past, as a report or a test passes, is whole.
+        filters = (*filters, Q(datetime_start__lte=timezone.now()))
 
     bills = ('billings', 'multibillings__events') if billed else ()
     shows = list(priced_shows(started_between(first, last), WENT_AHEAD, Q(kind__counts_in_stats=True), *filters,
@@ -459,10 +462,10 @@ def terms_in(fiscal_years):
 
 
 def category_names():
-    """ The events app's service categories, in its own order. """
+    """ The events app's service categories, in its own order (the one set in the admin). """
     from events.models import Category
 
-    return list(Category.objects.order_by('pk').values_list('name', flat=True))
+    return list(Category.objects.values_list('name', flat=True))
 
 
 def earliest_event_date():

@@ -134,6 +134,10 @@ def handle_event(request):
     if payload['type'] == "url_verification":
         return JsonResponse({"challenge": payload['challenge']})
     elif payload['type'] == "event_callback":
+        # Slack sends an event again when we take over 3 seconds to answer, and our own call to Slack may take longer.
+        # The first try is still being handled, so this one is only answered. A retry after an error is handled.
+        if request.headers.get('X-Slack-Retry-Reason') == 'http_timeout':
+            return HttpResponse()
         event = payload['event']
         if event['type'] == "team_join":
             from .views import welcome_message  # here, because slack.views imports this module

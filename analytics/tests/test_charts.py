@@ -168,6 +168,8 @@ class OverTimeTests(Shows, TestCase):
                              sum(item.value for item in work if term[0] <= item.day <= term[1]))
         # Lighting and sound together take 15% off, shared between them: 340 and 255.
         self.assertEqual(self.figures(answer)['Lighting'][0], Decimal('340.00'))
+        # An event with no service has no value, so it adds no series that is always zero.
+        self.assertNotIn(charts.NOTHING_BOOKED, self.figures(answer))
 
     def test_by_fiscal_year(self):
         answer = self.answer('over-time', per='year')

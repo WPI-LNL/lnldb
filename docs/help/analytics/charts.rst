@@ -53,9 +53,11 @@ Things that look odd
 - **This year's line stops** at today in *This term against last year*. Last year's line runs its whole term.
 - ***Before classes* and *After classes*** are one step each, however long the break is.
 - ***Other*** is the smallest groups added up, once there are more than six.
-- **Gray *Nothing booked*** is events with no service on them.
+- **Gray *Nothing booked*** is events with no service on them. They have no value, so it is only there when events
+  are counted.
 - **A term and a year don't quite agree.** A term is counted whole, so the few days of July at the end of E-Term 1
-  count in the fiscal year before. By fiscal year they count in the new one.
+  count in the fiscal year before. By fiscal year they count in the new one. By term, those days of the first year
+  shown are left out, because their term is in the year before it.
 - **Fewer clients than you expect** at the top: LNL's own events and events with no client count as events, not as
   clients. *Who we work for* leaves LNL's own out too, and shows events with no client as *No client on file*.
 - **A client seems to be missing** from *Who we work for* if you can't see its events. The line under the chart says

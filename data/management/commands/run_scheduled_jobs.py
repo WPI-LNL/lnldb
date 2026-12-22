@@ -1,5 +1,5 @@
 """Run the site's scheduled jobs that are due. The server runs this every 15 minutes (``docs/develop/deploy.rst``,
-"Scheduled jobs"). If the last run is still going, it stops without doing anything.
+"Scheduled jobs"). If the last run is still going, it stops without doing anything, and ``--only`` says so.
 
 By hand::
 
@@ -38,6 +38,8 @@ class Command(BaseCommand):
             raise CommandError('No job ran, because the lock file could not be opened: %s' % error)
         try:
             if not lock.held:
+                if options['only']:
+                    raise CommandError('%s did not run, because another run is going. Try again in a minute.' % options['only'])
                 return
             ran = run_due(only=options['only'])
         finally:

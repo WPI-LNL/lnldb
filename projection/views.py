@@ -155,8 +155,8 @@ def bulk_projection(request):
     Add a term's film showings at once.
 
     Step one (GET, no query) asks who is showing them, the requester, payer, place, service, rights and dates. Step two
-    shows one row per week (by its Saturday) with a box for each day, Monday to Sunday; saving makes an event for each
-    ticked day, confirmed if asked. Then it goes to the list of what it made (``?made=1``, kept in the session), so
+    shows one row per week with a day in those dates (by its Saturday) with a box for each day, Monday to Sunday, the
+    chosen days within the dates ticked; saving makes an event for each ticked day, confirmed if asked. Then it goes to the list of what it made (``?made=1``, kept in the session), so
     reloading that page doesn't make them again.
     """
     context = {}
@@ -182,9 +182,12 @@ def bulk_projection(request):
     date_start = basicinfoform.cleaned_data.get('date_first')
     date_end = basicinfoform.cleaned_data.get('date_second')
 
-    days = basicinfoform.cleaned_data['days']
-    weeks = [dict({"date": date}, **{name: name in days for name in DateEntryFormSetBase.days})
-             for date in get_saturdays_for_range(date_start, date_end)]
+    # Every week with a day in the dates gets a row: a Sunday belongs to the Saturday before it, Monday to Friday to
+    # the one after. A day starts ticked only when it is one of step one's days and within the dates.
+    days, day = basicinfoform.cleaned_data['days'], datetime.timedelta(days=1)
+    weeks = [dict({"date": date}, **{name: name in days and date_start <= date + offset * day <= date_end
+                                     for name, offset in DateEntryFormSetBase.days.items()})
+             for date in get_saturdays_for_range(date_start - day, date_end + 5 * day)]
     formset = formset_factory(DateEntryFormSetBase, extra=0, can_delete=True)  # the X removes a week
 
     if request.POST:

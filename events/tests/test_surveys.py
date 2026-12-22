@@ -135,6 +135,14 @@ class AnswerTests(ViewTestCase):
                          [('Survey answered: %s' % self.event.event_name, ['gr-lnl-vp-db@wpi.edu'])])
         self.assertIn('/db/events/view/%d/#survey' % self.event.pk, mail.outbox[0].body)
 
+    def test_an_answer_on_a_test_event_is_not_told_to_the_vp(self):
+        self.event.kind = EventKind.for_purpose(EventKind.Purpose.TEST)
+        self.event.save()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(self.url, self.answers()), reverse('my:survey-success'))
+        self.assertEqual(SurveyResponse.objects.get().event, self.event)
+        self.assertEqual(mail.outbox, [])
+
     def test_a_question_left_out_says_so_and_keeps_the_rest(self):
         left_out, answered = question('services_quality'), question('customer_would_return')
         answers = self.answers()
@@ -233,12 +241,15 @@ class ResultTests(ViewTestCase):
 
     def test_dashboard(self):
         past_event()
+        # Never asked, so not in the response rate: the box is off, nobody to ask, canceled with its costs billed
+        past_event(send_survey=False), past_event(contact=None), past_event(state=State.REVIEWED, costs_billed=True)
         hidden = past_event(event_name='Secret Show', visibility='officers')
         old_answers(hidden, hidden.contact, services_quality=0)
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_posteventsurveyresults', 'view_events')))
         page = self.client.get(reverse('survey-dashboard'))
         self.assertOk(page)
         self.assertEqual((page.context['num_eligible_events'], page.context['num_events']), (2, 1))
+        self.assertEqual(page.context['response_rate'], 50)
         self.assertEqual([area['average'] for area in page.context['areas']], [None, 2.5, None, 1])
         self.assertNotContains(page, 'Secret Show')
         self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))

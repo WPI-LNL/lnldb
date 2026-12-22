@@ -204,7 +204,8 @@ def _by_client_type(item, counting):
 def _by_service(item, counting):
     names = sorted({line.category_name for line in item.lines})
     if not names:
-        return [(NOTHING_BOOKED, counting.of(item), GRAY)]
+        # With no service an event has no value, so by value it is in no group: a series that is always zero.
+        return [] if counting.unit == MONEY else [(NOTHING_BOOKED, counting.of(item), GRAY)]
     if counting.unit == MONEY:
         return [(name, item.value_in(name), None) for name in names]
     return [(name, 1, None) for name in names]
@@ -279,7 +280,7 @@ def _notes(counting, split, per, overlaps):
         notes.append('An event counts under each service it booked.')
     if per == 'term':
         notes.append('Each term is whole, in the fiscal year its classes start in, so a few days of July count in the '
-                     'E-Term before.')
+                     'E-Term before, and those of the first year shown are left out.')
     return ' '.join(notes)
 
 

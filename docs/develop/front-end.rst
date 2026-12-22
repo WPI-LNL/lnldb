@@ -249,7 +249,9 @@ into an × a keyboard can press and a screen reader names. Keep the ids in those
 the box: nothing for an empty search, and otherwise whatever the lookup channel finds. The people pickers
 (``accounts/lookups.py``) wait for two letters and answer with the first 30 people, Active members first, since one
 letter matches most of the club; typing more of the name narrows it. The client pickers (``events/lookups.py``) do the
-same, with the first 30 clients by name. The box's words ("Type to
+same, with the first 30 clients by name. A picker reads only ids from what a form sent
+(``helpers.widgets.pickers_take_only_row_ids``, set for every picker when the site starts): anything else, which takes
+a hand-altered post, counts as nothing picked. The box's words ("Type to
 search", "Type to add one or more", "Add another") stand in for the library's "Enter text to search."; give a picker
 its own ``help_text`` only when it says more than that, with ``show_help_text=False`` so crispy prints it once
 (``data/tests/test_pickers.py`` fails on a picker without it). The

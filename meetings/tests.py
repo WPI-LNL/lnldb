@@ -544,6 +544,8 @@ class MeetingPageFixesTest(ViewTestCase):
     def test_a_room_and_a_kind_no_longer_offered_stay_on_the_meeting(self):
         eventmodels.Location.objects.filter(pk=self.room.pk).update(available_for_meetings=False)
         models.MeetingType.objects.filter(pk=self.kind.pk).update(archived=True)
+        # Still to come, since a meeting that is over sends nothing whatever changed
+        models.Meeting.objects.update(datetime=timezone.now() + datetime.timedelta(days=7))
         self.subscribe()
         self.assertEqual(self.client.post(self.url, self.shown(agenda='Budget')).status_code, 302)
         self.meeting.refresh_from_db()

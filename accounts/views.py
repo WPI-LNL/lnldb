@@ -559,7 +559,7 @@ def shame(request):
     return render(request, 'users_shame.html', {'members': reports.shame()})
 
 
-class PasswordSetView(mixins.SetFormMsgMixin, generic.FormView):
+class PasswordSetView(mixins.LoginRequiredMixin, mixins.SetFormMsgMixin, generic.FormView):
     """Set an LNLDB password, the one the login page's own form takes."""
     user = None
     template_name = 'form_crispy.html'

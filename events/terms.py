@@ -113,12 +113,16 @@ def periods():
     hasn't been typed in, to its own last day of classes."""
     rows = _rows()
     starts = [row[4] or _usual_start(row, rows[i - 1] if i else None) for i, row in enumerate(rows)]
+    for i in range(1, len(rows)):
+        # Classes win: a term never counts from inside the classes of the one before, whatever its counts_from says,
+        # so no day is in two terms.
+        starts[i] = max(starts[i], rows[i - 1][3] + DAY)
     found = []
     for i, (row, first) in enumerate(zip(rows, starts)):
         term, year, start, end, _ = row
         after = rows[i + 1] if i + 1 < len(rows) else None
         last = starts[i + 1] - DAY if _follows(row, after) else end
-        found.append(Period(term, year, first, max(last, end), start, end))
+        found.append(Period(term, year, first, last, start, end))
     return found
 
 

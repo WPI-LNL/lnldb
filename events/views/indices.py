@@ -68,7 +68,8 @@ def survey_dashboard(request):
     events = list(eligible.filter(Q(surveys__isnull=False) | Q(survey_responses__isnull=False)).distinct())
     answers = surveys.ratings(events)
     scores = [(event, surveys.composites(answers[event.pk])) for event in events]
-    asked = eligible.count()
+    # The rate is out of the events whose client is asked (surveys.asked), and any other that was answered anyway
+    asked = surveys.asked(eligible).exclude(pk__in=[event.pk for event in events]).count() + len(events)
     return render(request, 'survey_dashboard.html', {
         'num_eligible_events': asked, 'num_events': len(events),
         'response_rate': len(events) / asked * 100 if asked else 0, 'survey_composites': scores, 'events': events,

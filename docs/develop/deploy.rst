@@ -144,7 +144,8 @@ job last ran and what it said. Only one run goes at a time: the command keeps a 
 folder ``JOBS_LOCK_DIR`` in ``.env`` names), which the site's user must be able to write to and no other account
 should. If the command hasn't run for an hour, the admin's front page says so to superusers. A
 job that fails is marked there, the others still run, and cron mails the output to the user it runs as. A weekly one
-that fails is tried again each hour until it works; the rest wait for their next turn.
+that fails is tried again each hour until it works; the rest wait for their next turn. A job that was stopped before it
+ended (the server restarted) is marked as failed too, with "Did not finish."
 
 .. list-table::
    :header-rows: 1
@@ -222,6 +223,7 @@ that fails is tried again each hour until it works; the rest wait for their next
      - ``access/jobs.py``
 
 By hand, ``python manage.py run_scheduled_jobs --list`` lists them and ``--only <name>`` runs one now, due or not.
+If the 15-minute run is going at that moment, ``--only`` runs nothing and says so: try again in a minute.
 
 A new job gets a row here in the change that adds it.
 

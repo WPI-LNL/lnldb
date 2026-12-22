@@ -536,7 +536,7 @@ class ProjViewTest(ViewTestCase):
         data.update({'form-0-%s' % k: v for k, v in dict(week, date='2030-01-05').items()})
         data.update({'form-1-%s' % k: v for k, v in dict(week, name='Jaws', DELETE='on').items()})  # its date is off
         page = self.client.get(reverse('projection:add-films') + query)
-        self.assertContains(page, 'lnl-row-drop', count=2)
+        self.assertContains(page, 'lnl-row-drop', count=3)  # the last date, a Monday, is in a third week
         self.assertNotContains(page, '>Delete<')
         self.client.post(reverse('projection:add-films') + query, data)
         self.assertEqual(sorted(Event2019.objects.values_list('event_name', flat=True)),
@@ -564,6 +564,27 @@ class ProjViewTest(ViewTestCase):
         friday.is_sga_funded = True
         self.assertEqual(friday.cost_total, 450)  # SGA covers the showing, never the rights
         self.assertEqual(pricing.problems(friday), [])
+
+    def test_every_day_in_the_dates_has_a_box_and_only_those_start_ticked(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
+        query = '?showing=lnl&contact=%s&location=%s&time=20:00&days=monday&days=friday&days=sunday' % (
+            self.user.pk, LocationFactory().pk)
+
+        def weeks(first, last):
+            page = self.client.get('%s%s&date_first=%s&date_second=%s' % (
+                reverse('projection:add-films'), query, first, last))
+            return [(str(form.initial['date']), [name for name in ('monday', 'friday', 'sunday') if form.initial[name]])
+                    for form in page.context['form'].forms]
+        # Friday to Friday: the last Friday has a row, and the Monday before the first starts unticked
+        self.assertEqual(weeks('2027-01-15', '2027-01-29'), [
+            ('2027-01-16', ['friday', 'sunday']), ('2027-01-23', ['monday', 'friday', 'sunday']),
+            ('2027-01-30', ['monday', 'friday'])])
+        # Sunday to Sunday: the first Sunday has a row
+        self.assertEqual(weeks('2027-01-17', '2027-01-31'), [
+            ('2027-01-16', ['sunday']), ('2027-01-23', ['monday', 'friday', 'sunday']),
+            ('2027-01-30', ['monday', 'friday', 'sunday'])])
+        # Dates with no Saturday in them still have their week
+        self.assertEqual(weeks('2027-01-11', '2027-01-15'), [('2027-01-16', ['monday', 'friday'])])
 
     def test_get_saturdays_for_range(self):
         # Test no Saturday in range

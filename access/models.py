@@ -77,7 +77,7 @@ class AccessQuerySet(models.QuerySet):
 
     def _held(self):
         return models.Q(status__in=Access.HOLDING) & (
-            models.Q(ends__isnull=True) | models.Q(ends__gte=datetime.date.today()))
+            models.Q(ends__isnull=True) | models.Q(ends__gte=timezone.localdate()))
 
     def held(self):
         """Not removed, and not past its end date."""
@@ -143,7 +143,7 @@ class Access(models.Model):
     @property
     def held(self):
         """Held today: not removed, and not past its end date. ``AccessQuerySet.held`` is the same for a list."""
-        return self.status in self.HOLDING and (self.ends is None or self.ends >= datetime.date.today())
+        return self.status in self.HOLDING and (self.ends is None or self.ends >= timezone.localdate())
 
     def add_note(self, text):
         """Put ``text`` on a new line of the note. Not saved."""
@@ -156,7 +156,7 @@ class Access(models.Model):
     @property
     def held_in_wpi(self):
         """WPI's system has it today."""
-        return self.in_wpi and (self.wpi_ends is None or self.wpi_ends >= datetime.date.today())
+        return self.in_wpi and (self.wpi_ends is None or self.wpi_ends >= timezone.localdate())
 
     @property
     def new_date_waiting(self):
@@ -166,7 +166,7 @@ class Access(models.Model):
     @property
     def ended(self):
         """Ran out on its end date (not taken away)."""
-        return self.status != self.REMOVED and self.ends is not None and self.ends < datetime.date.today()
+        return self.status != self.REMOVED and self.ends is not None and self.ends < timezone.localdate()
 
 
 def suggest_end(reasons, person, today):

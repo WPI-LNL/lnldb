@@ -24,3 +24,6 @@ class DataConfig(AppConfig):
         # Use the browser's own date and time pickers in every form (helpers/widgets.py).
         from helpers.widgets import use_native_date_widgets
         use_native_date_widgets()
+        # A name picker reads only ids from what was sent (helpers/widgets.py).
+        from helpers.widgets import pickers_take_only_row_ids
+        pickers_take_only_row_ids()

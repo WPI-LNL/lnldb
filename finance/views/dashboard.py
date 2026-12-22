@@ -99,8 +99,10 @@ def dashboard(request):
 
     # -- headline numbers ----------------------------------------------------
     entries = state.apply(ParsedTransaction.objects.all())
-    revenue = money(entries.revenue().aggregate(t=Sum('amount'))['t'])
-    expense = -money(entries.spending().aggregate(t=Sum('amount'))['t'])
+    # What SGA took back undoes income: off both, as on the Income and Spending report.
+    taken_back = -money(entries.taken_back_by_sga().aggregate(t=Sum('amount'))['t'])
+    revenue = money(entries.revenue().aggregate(t=Sum('amount'))['t']) - taken_back
+    expense = -money(entries.spending().aggregate(t=Sum('amount'))['t']) - taken_back
 
     # -- what clients owe -----------------------------------------------------
     # First, as it prices the most events, and what follows shares the prices.
