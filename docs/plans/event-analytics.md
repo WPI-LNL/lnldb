@@ -31,14 +31,14 @@ The old branch was never merged and never will be (D4). It is a parts bin: see "
 | # | Decision | |
 |---|---|---|
 | D1 | **Start simple.** One page and four charts, then add comparisons, breakdowns and charts as they are asked for. No later phase is built until the maintainer asks for it. | Decided 2026-12-16 |
-| D2 | **Charts first.** The chart is the page. The figures behind it are one click away under *Show figures*, closed at first, because a chart on a canvas can't be read by a screen reader or copied into a spreadsheet. | Decided 2026-12-16 (the fold is proposed) |
+| D2 | **Charts first.** The chart is the page. The figures behind it are one click away under *Show figures*, closed at first, because a chart on a canvas can't be read by a screen reader or copied into a spreadsheet. | Decided 2026-12-16; the fold decided 2026-12-21 |
 | D3 | **Terms come from the database.** Analytics asks `events/terms.py` which term a day is in and never holds dates of its own. | Decided 2026-12-16 |
-| D4 | **Take parts from the old branch, don't merge it.** | Proposed |
+| D4 | **Take parts from the old branch, don't merge it.** | Decided 2026-12-21 |
 | D5 | **A new app, `analytics`,** at `/db/analytics/`, with its own area in the top bar. It isn't part of finance, so someone can be given it without being given the books. | Decided 2026-12-11 (A1) |
 | D6 | **Never the Workday ledger.** Analytics reads events, prices and bills. Margin, payments and funding requests stay finance's. No forecasting (`finance/CLAUDE.md`). | Decided 2026-12-11 (C5) |
 | D7 | **One answer for each figure.** Prices come from `finance/activity.py`, client types from `finance.models.client_type_for`, fiscal years from finance's helpers, projection from `events.models`, terms from `events/terms.py`. Analytics may import events and finance. Nothing imports analytics. Where a rule exists, analytics calls it or links to its page: activation is the Secretary dashboard's, whose report is owed is `events/reports.py`'s, who is crew is `events/crew.py`'s. | Decided 2026-12-11 (A3, A8, C6) |
 | D8 | **Finance keeps its two reports about events** (*Student organizations and departments*, *Event activity*). *Event activity* reads the database's terms, so it and the charts put every event in the same term. Whether the charts replace it one day is asked once they cover it. | Decided 2026-12-16, built. Changes A2 |
-| D9 | **The Event Production and Projection switch is on the page.** Films are a large share of all events, so without the switch they hide what the event side is doing. | Proposed |
+| D9 | **The Event Production and Projection switch is on the page,** opening on both sides as it does everywhere else. Films are a large share of all events, so without the switch they hide what the event side is doing. | Decided 2026-12-21 |
 | D10 | **Real term dates** from WPI's published calendars. Events on a day no term covers have no term, and are still counted by year. | Decided 2026-12-16; loaded back to fall 2016 (`terms.md`) |
 | D11 | **The first four charts:** events by term, this term against last year, what people book, who we work for. | Decided 2026-12-16 |
 
@@ -136,7 +136,7 @@ An event on a day no term covers goes in a gray *No term* bar. Nothing is guesse
 
 ## Phase 1: one page, four charts
 
-Read `PRODUCT.md`, `DESIGN.md`, `docs/develop/front-end.rst`, `finance/CLAUDE.md`, `events/CLAUDE.md` and `data/CLAUDE.md` first. Branch from `claudes-plan` (or `dev` once it exists).
+Read `PRODUCT.md`, `DESIGN.md`, `docs/develop/front-end.rst`, `finance/CLAUDE.md`, `events/CLAUDE.md` and `data/CLAUDE.md` first. It is built on the branch `analytics`, off `claudes-plan` after `deep-review` was merged into it (decided 2026-12-21).
 
 ### Already built (2026-12-16)
 
@@ -145,7 +145,7 @@ Read `PRODUCT.md`, `DESIGN.md`, `docs/develop/front-end.rst`, `finance/CLAUDE.md
 
 ### 1. The terms' last helper
 
-`events/terms.py` gains the week of the term a day is in, with tests. Weeks run Monday to Sunday, and the week classes start in is week 1. Proposed: the days a term counts before week 1 are one step, *Before classes*, and the days after the week classes end in are one step, *After classes*, so orientation and a winter break each show as a step and not as a run of empty weeks.
+`events/terms.py` gains the week of the term a day is in, with tests. Weeks run Monday to Sunday, and the week classes start in is week 1. The days a term counts before week 1 are one step, *Before classes*, and the days after the week classes end in are one step, *After classes* (decided 2026-12-21), so orientation and a winter break each show as a step and not as a run of empty weeks.
 
 Lift "the terms of a fiscal year" out of `finance.reports._trend_periods` into one function that finance's report and the charts both call.
 
@@ -268,6 +268,15 @@ By far the largest piece. Needs the addendum.
 - **Adds:** `analytics.Milestone` (a day, a label, notes), edited in the admin, registered with reversion, starting empty (C2).
 - **Port from:** `analytics/migrations/0005_milestones.py`, the plugin in `static/js/analytics.js`.
 
+### Phase 11: filters on every chart
+
+Asked back into the plan on 2026-12-21.
+
+- **Shows:** every chart cut down to one building, or to SGA-funded events or the rest, beside the years and the partition switch. Each choice is kept in the address like the others.
+- **Needs:** nothing new for building and SGA-funded. A filter by program waits until events are in programs (see below).
+- **Learned:** building names are as recorded, misspellings included. A filter cuts the loaded events once, before any chart sees them, so no chart knows about it.
+- **Port from:** the filter bar of `analytics/reports.py` and its tests.
+
 ### Waiting on data that doesn't exist yet
 
 Programs and groups year on year (no event is in a program yet), rain plans used, film attendance and cost per head, a quote against its invoice, a list of reasons for calling off (C4).
@@ -277,7 +286,6 @@ Programs and groups year on year (no event is in a program yet), rain plans used
 Ask for these. They were built on the old branch and left out of the restart.
 
 - A table of people by name (hours, events, times as chief). Decided on 2026-12-14 to be open to everyone with `view_analytics`, then left out on 2026-12-16.
-- Filters by building, SGA-funded and program on every page.
 - A page of every event and a page of every charge.
 - Moving finance's two event reports into analytics (D8 replaced A2).
 
@@ -315,12 +323,9 @@ To repair one, work on a backup first, and check that nobody typed anything into
 
 ## Open questions
 
-None that stop Phase 1. Proposed and easiest to judge on the page itself:
+None for Phase 1. The maintainer answered these on 2026-12-21: the figures fold under each chart, closed (D2); the partition switch is on the page and opens on both (D9); *Before classes* and *After classes* are one step each; the old branch gives parts and is never merged (D4); filters come back as Phase 11 and the rest of "Not planned" stays out; Phase 1's figures are checked against finance's *Event activity* report, and the addendum's figures are left for Phase 9.
 
-- D2: the figures folded under each chart.
-- D9: the partition switch on the page.
-- The *Before classes* and *After classes* steps on the second chart.
-- D4, and the "Not planned" list: say if any of it should come back.
+Still proposed, each decided when its phase is asked for: A6, C3, C7 and C8.
 
 ## Progress
 
@@ -331,3 +336,4 @@ None that stop Phase 1. Proposed and easiest to judge on the page itself:
 - 2026-12-16: **finance's part of Phase 1 built.** *Event activity* by term reads `events/terms.py` (each term whole, in the fiscal year its classes start in; *No term* for days no term covers; the change from the same term a year before, up to the same point in it). `finance/activity.py`'s fixed term dates are gone. Memo matching reads a term code's days from the typed-in terms, with its months kept for years not typed in. `events/terms.py` gained `year_before` and `same_point`.
 - 2026-12-16: **the past terms are in** (`events/data/wpi_terms.csv`, A16 to E2-28, loaded by `manage.py load_terms`; see `terms.md`).
 - 2026-12-21: the three plans made one, at the maintainer's request, and checked against the code. What changed: the later phases carry what the old plans and the old build learned, so the old branch's plans are no longer needed to build them; the permission goes to the Officer group by name (`deploy.md`; on real rows it is the same group as before); Chart.js is loaded by the page once `deep-review` merges; `assertQueriesHold` is the query test once it does; projection is by kind; no vendor. Nothing built.
+- 2026-12-21: the maintainer answered the open questions (see "Open questions"), and Phase 1 was started on the branch `analytics`.
