@@ -5,23 +5,23 @@
 {% endcomment %}
 {% load finance_extras %}
 <tr class="{% if fr.is_projection %}lnl-row-projection{% endif %}">
-    <td>
+    <td data-col="title">
         <a href="{% url 'finance:fr-detail' fr.pk %}">{{ fr.name }}</a>
         {% if fr.is_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
         {% if fr.closed %}<span class="lnl-tag">Closed</span>{% endif %}
     </td>
-    <td>{{ fr.reference|or_dash }}</td>
-    <td>FY{{ fr.fiscal_year|stringformat:"s"|slice:"2:" }}</td>
-    <td class="lnl-num">{% requested fr %}</td>
-    <td class="lnl-num">{% approved fr %}</td>
-    <td class="lnl-num {{ fr.total_spent|negate|money_class }}">{{ fr.total_spent|negate|money }}</td>
-    <td class="lnl-num {{ fr.total_remaining|money_class }}">
+    <td data-label="Reference">{{ fr.reference|or_dash }}</td>
+    <td data-label="FY">FY{{ fr.fiscal_year|stringformat:"s"|slice:"2:" }}</td>
+    <td class="lnl-num" data-label="Requested">{% requested fr %}</td>
+    <td class="lnl-num" data-label="Approved">{% approved fr %}</td>
+    <td class="lnl-num {{ fr.total_spent|negate|money_class }}" data-label="Spent">{{ fr.total_spent|negate|money }}</td>
+    <td class="lnl-num {{ fr.total_remaining|money_class }}" data-label="Remaining">
         {{ fr.total_remaining|money }}
     </td>
-    <td>{% if fr.approved_known %}{% burndown_bar fr.total_spent fr.total_awarded %}{% endif %}</td>
-    <td class="lnl-num">
+    <td {% if fr.approved_known %}data-label="Burndown"{% else %}data-col="spacer"{% endif %}>{% if fr.approved_known %}{% burndown_bar fr.total_spent fr.total_awarded %}{% endif %}</td>
+    <td class="lnl-num" data-label="Reimbursed">
         {{ fr.total_received|money }}
         <div class="text-body-secondary">{{ fr.reimbursement_status }}</div>
     </td>
-    <td><a href="{% url 'finance:fr-detail' fr.pk %}" class="btn btn-outline-secondary">&rsaquo;</a></td>
+    <td data-col="spacer"><a href="{% url 'finance:fr-detail' fr.pk %}" class="btn btn-outline-secondary" aria-label="Open {{ fr.name }}">&rsaquo;</a></td>
 </tr>

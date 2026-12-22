@@ -1,5 +1,7 @@
+"""Trainings: who sees and changes what, each person's own expiry, the record that counts, the trainer check, revoking
+and restoring, and the CPD authorization page."""
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 from django.utils import timezone
 from django.contrib.auth.models import Permission
 from data.tests.util import ViewTestCase
@@ -15,7 +17,7 @@ logging.disable(logging.WARNING)
 
 class TrainingTests(ViewTestCase):
     def setUp(self):
-        super(TrainingTests, self).setUp()
+        super().setUp()
         self.user2 = UserFactory.create(password="123")
         self.training_type = models.TrainingType.objects.create(name="Truss Training", description="It's in the name")
         self.training = models.Training.objects.create(
@@ -85,8 +87,15 @@ class TrainingTests(ViewTestCase):
         self.trainee.revoked_on = timezone.now() + timezone.timedelta(days=1)
         self.trainee.save()
 
-        self.assertTrue(self.trainee.was_valid_on(timezone.now().date()))
-        self.assertFalse(self.trainee.was_valid_on(timezone.now().date() + timezone.timedelta(days=1)))
+        self.assertTrue(self.trainee.was_valid_on(timezone.localdate()))
+        self.assertFalse(self.trainee.was_valid_on(timezone.localdate() + timezone.timedelta(days=1)))
+
+        # The day here, not in UTC: revoked at 8:30 PM, it no longer counts that day
+        self.trainee.training.date = date(2026, 12, 1)
+        self.trainee.expiration_date = None
+        self.trainee.revoked_on = datetime(2026, 12, 6, 1, 30, tzinfo=dt_timezone.utc)
+        self.assertFalse(self.trainee.was_valid_on(date(2026, 12, 5)))
+        self.assertTrue(self.trainee.was_valid_on(date(2026, 12, 4)))
 
     def test_training_list(self):
         # Create some extra data
@@ -333,6 +342,12 @@ class TrainingTests(ViewTestCase):
         other.refresh_from_db()
         self.assertEqual(self.trainee.expiration_date, new)
         self.assertIsNone(other.expiration_date)
+
+        # The way back names where it goes: the session, or the profile the button was pressed on
+        self.assertContains(self.client.get(url), '&larr; %s</a>' % self.training)
+        profile = reverse('accounts:detail', args=[self.user2.pk])
+        self.assertContains(self.client.get(url, {'next': profile}),
+                            '<a class="lnl-page-back" href="%s">&larr; %s</a>' % (profile, self.user2), html=True)
 
     def test_revoke_and_restore(self):
         revoke = reverse("members:training:revoke", args=[self.trainee.pk])

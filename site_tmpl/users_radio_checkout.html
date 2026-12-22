@@ -36,7 +36,7 @@
                 {% elif missing %}<span class="lnl-tag lnl-tag-danger">Missing</span> not ticked at the last charger check
                 {% else %}<span class="lnl-tag lnl-tag-ok">In the charger</span>{% endif %}
             </td>
-            <td class="text-end" data-col="actions">
+            <td class="text-end text-nowrap" data-col="actions">
                 {% if radio.holder %}
                     <a href="{% url 'accounts:radio-move' radio.pk 'in' %}" class="btn btn-outline-secondary">Check in</a>
                     <a href="{% url 'accounts:radio-move' radio.pk 'hand-off' %}" class="btn btn-outline-secondary">Hand off</a>
@@ -54,7 +54,7 @@
 {% endif %}
 
 <section class="mt-4" aria-labelledby="log">
-    <h2 class="lnl-section-title" id="log">Radio log{% if narrowed %} <a href="{% url 'accounts:radio-checkout' %}#log" class="small fw-normal">Show all</a>{% endif %}</h2>
+    <h2 class="lnl-section-title" id="log">Radio log{% if narrowed %} <a href="{% url 'accounts:radio-checkout' %}#log" class="lnl-section-more fw-normal">Show all</a>{% endif %}</h2>
     {% if log %}
     <div class="lnl-table-wrap">
     <table class="table align-middle lnl-table lnl-stack-table">
@@ -68,7 +68,7 @@
                     {{ entry.get_kind_display }} by <a href="?person={{ entry.by_id }}#log">{{ entry.by }}</a>{% if entry.kind == 'hand-off' %} to <a href="?person={{ entry.to_id }}#log">{{ entry.to }}</a>{% endif %}
                 </td>
                 <td data-label="Charger check">
-                    {% for gone in entry.missing.all %}<span class="lnl-tag lnl-tag-danger text-wrap">{{ gone }} missing</span> {% endfor %}
+                    {% for gone in entry.missing.all %}<span class="lnl-tag lnl-tag-danger text-wrap mb-1 mb-md-0">{{ gone }} missing</span> {% endfor %}
                     {% if entry.kind == 'hand-off' %}<span class="lnl-na">&mdash;</span>{% elif not entry.missing.all %}<span class="text-body-secondary">All there</span>{% endif %}
                 </td>
             </tr>

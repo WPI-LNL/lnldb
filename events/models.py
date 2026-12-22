@@ -27,7 +27,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinLengthValidator
 from django.db import models, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Q, prefetch_related_objects
 from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.formats import time_format
@@ -58,22 +58,37 @@ EXCELLENCE_CHOICES = (
 )
 
 
+#: The Workday funds an event or a client can pay from, as the worktag form words them.
+WORKDAY_FUNDS = (
+    (810, 'Student Organization (810-FD)'),
+    (110, 'Operating (110-FD)'),
+    (220, 'Gift (220-FD)'),
+    (250, 'Gift (250-FD)'),
+    (500, 'Gift (500-FD)'),
+    (210, 'Grant (210-FD)'),
+    (900, 'Project (900-FD)'),
+    (120, 'Designated (120-FD)'),
+)
+
+
 def get_host():
-    """The site's address (``https://`` plus the first allowed host), for links in calendar files and emails."""
-    out = ''
-    if settings.SECURE_SSL_REDIRECT:
-        out += 'https://'
-    else:
-        out += 'http://'
-    out += settings.ALLOWED_HOSTS[0]
-    return out
+    """The site's address, for links in calendar files and emails: what ``get_base_url`` gives an email's template."""
+    from data.templatetags.lnldb_tags import get_base_url
+    return get_base_url({})
+
+
+def rows_of(relation, *related):
+    """A relation's rows, such as ``event.positions``: those the page loaded with it (a prefetch), else one query that
+    loads ``related`` too. For a property read both on one event and on a page of them."""
+    rows = relation.all()
+    return rows if rows._result_cache is not None else rows.select_related(*related)
 
 
 class OptimizedEventManager(PolymorphicManager):
     """``Event.objects``: loads the three 2012 service levels in the same query."""
 
     def get_queryset(self):
-        return super(OptimizedEventManager, self).get_queryset()\
+        return super().get_queryset()\
                                                  .select_related('lighting')\
                                                  .select_related('sound')\
                                                  .select_related('projection')
@@ -99,7 +114,7 @@ class EventKind(models.Model):
 
     billable = models.BooleanField(default=True, help_text="Can have charges, quotes and invoices.")
     needs_crew = models.BooleanField(default=True, help_text="Listed where crew chiefs are found and assigned.")
-    client_facing = models.BooleanField(default=True, help_text="The client gets emails about it, and the survey.")
+    client_facing = models.BooleanField(default=True, help_text="The client gets the survey after it.")
     checkin_allowed = models.BooleanField(default=True, help_text="Crew can check in to it.")
     counts_for_activity = models.BooleanField(default=True, help_text="Its hours count toward member activation.")
     times_required = models.BooleanField(default=True, help_text="Confirming one without its times warns.")
@@ -186,9 +201,9 @@ class EventSubtype(models.Model):
 
 
 class Term(models.Model):
-    """One WPI term of one year, with the first and last day of classes from WPI's academic calendar. Typed into the admin
-    once a year. ``events/terms.py`` says which term any day counts in (breaks included) and draws the terms and breaks
-    on the calendars.
+    """One WPI term of one year, with the first and last day of classes from WPI's academic calendar. Typed in once a
+    year, on the Terms and meetings page or in the admin, or loaded from a file with ``load_terms``. ``events/terms.py``
+    says which term any day counts in (breaks included) and draws the terms and breaks on the calendars.
 
     ``counts_from`` is only for a year that should be split differently: left empty, a term counts from its first day of
     classes, A from the day after the term before it ends, so orientation is A, and C from January 1, so December stays
@@ -354,7 +369,7 @@ class BaseEvent(PolymorphicModel):
     ``state`` is where the event stands (``events/states.py``), and only ``events.workflow.move`` changes it.
     ``approved``, ``reviewed``, ``closed`` and ``cancelled`` answer from it, and ``status`` is the word pages show, which
     also says where the bill is. Who changed it and when is in the status log (``StatusChange``). Subclasses must
-    implement ``has_projection``, ``eventservices``, ``categories`` and ``eventcount``.
+    implement ``eventservices``, ``categories`` and ``eventcount``.
 
     ``kind`` and ``visibility`` say what it is and who can see it (``events/visibility.py``).
     """
@@ -532,7 +547,7 @@ class BaseEvent(PolymorphicModel):
         return 'Canceled: %s' % self.event_name if self.cancelled else self.event_name
 
     def cal_desc(self):
-        """Calendar description: the clients, the crew chiefs and their services, and the first 50 characters of
+        """Calendar description: the clients, the crew chiefs and their departments, and the first 50 characters of
         the description."""
         desc = ""
         orgs = self.org.all()
@@ -573,7 +588,7 @@ class BaseEvent(PolymorphicModel):
     def chiefs(self):
         """The event's crew chiefs: the chief rows that have a person. Prefetch ``positions__person`` and
         ``positions__areas__category`` to show them for many events."""
-        return [position for position in self.positions.all() if position.person_id and position.is_chief]
+        return [position for position in rows_of(self.positions, 'person') if position.person_id and position.is_chief]
 
     @property
     def crew_needing_reports(self):
@@ -599,25 +614,17 @@ class BaseEvent(PolymorphicModel):
         its bill is (To Be Billed, Awaiting Payment, Paid or No Bill Needed). A page that shows it for many events loads
         their bills first (``with_bills``), or each reviewed one asks for its own."""
         if self.state == State.REVIEWED and self.kind.billable:
-            return "Paid" if self.paid else "Awaiting Payment" if self.unpaid else \
-                "No Bill Needed" if hasattr(self, 'no_bill_needed') else "To Be Billed"
+            if self.billings.all() or self.multibillings.all():
+                return "Paid" if self.paid else "Awaiting Payment"
+            return "No Bill Needed" if hasattr(self, 'no_bill_needed') else "To Be Billed"
         return self.get_state_display()
-
-    def _bills(self):
-        """Its bills and multi-bills, from those loaded with it (``with_bills``) or else asked for. An event has a few at
-        most, so reading them all costs no more than asking about them."""
-        return list(self.billings.all()) + list(self.multibillings.all())
-
-    @property
-    def unpaid(self):
-        """True if a bill or multi-bill covering this event was sent and isn't paid."""
-        return any(bill.date_paid is None and bill.date_billed is not None for bill in self._bills())
 
     @property
     def paid(self):
         """True if any bill or multi-bill covering this event is marked paid. Finance measures payment against the
-        latest bill (``latest_bill`` there); this older check only asks whether any is paid."""
-        return any(bill.date_paid is not None for bill in self._bills())
+        latest bill (``latest_bill`` there); an event's status goes by this on purpose, so a correction billed after a
+        payment leaves it Paid."""
+        return any(bill.date_paid is not None for bill in (*self.billings.all(), *self.multibillings.all()))
 
     @property
     def over(self):
@@ -642,15 +649,12 @@ class BaseEvent(PolymorphicModel):
     @property
     def org_to_be_billed(self):
         """The client the bill goes to: ``billing_org`` if set, otherwise the first client on the event."""
-        if not self.billing_org:
-            return self.org.all()[0] if self.org.exists() else None
-        else:
-            return self.billing_org
+        return self.billing_org or next(iter(self.org.all()), None)
 
     @property
     def last_bill(self):
         """The newest bill of the event's own (multi-bills not included)."""
-        return self.billings.order_by('-date_billed').first()
+        return max(self.billings.all(), key=lambda bill: (bill.date_billed, bill.pk), default=None)
 
     @property
     def term(self):
@@ -677,8 +681,8 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def is_film(self):
-        """Whether its kind is a film. Every film is projection, whether or not a service is booked (LNL's own showings
-        book none), and nothing else is."""
+        """Whether its kind is a film. Every film is projection, whether or not a service is booked (one with no title
+        yet may book none), and nothing else is."""
         return self.kind.purpose == EventKind.Purpose.FILM
 
     @property
@@ -688,11 +692,11 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def eventservices(self):
-        assert False, 'You did not implement eventservices in your subclass!'
+        raise NotImplementedError('You did not implement eventservices in your subclass!')
 
     @property
     def categories(self):
-        assert False, 'You did not implement categories in your subclass!'
+        raise NotImplementedError('You did not implement categories in your subclass!')
 
     @property
     def service_categories(self):
@@ -702,7 +706,7 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def eventcount(self):
-        assert False, 'You did not implement eventcount in your subclass!'
+        raise NotImplementedError('You did not implement eventcount in your subclass!')
 
     class Meta:
         verbose_name = 'Event'
@@ -772,6 +776,15 @@ def with_bills(events):
     return events.select_related('kind', 'no_bill_needed').prefetch_related('billings', 'multibillings')
 
 
+def with_2012(events):
+    """A page of events as a list, with what a 2012 event keeps on itself loaded for all of them at once: its services
+    and its crew chiefs. A queryset can't be told to prefetch these, because 2019 events don't have them."""
+    events = list(events)
+    prefetch_related_objects([event for event in events if isinstance(event, Event)], 'lighting__category',
+                             'sound__category', 'projection__category', 'otherservices__category', 'crew_chief')
+    return events
+
+
 def events_with_projection(event_ids):
     """Of these events, the ids of those on Projection's side, the films (``HAS_PROJECTION``). One query for a whole
     list, where ``has_projection`` asks about one event at a time."""
@@ -823,7 +836,7 @@ class Event(BaseEvent):
         self.ccs_needed = self.eventcount
         if update_fields is not None:
             update_fields = {*update_fields, 'ccs_needed'}
-        super(Event, self).save(force_insert=force_insert, force_update=force_update, using=using,
+        super().save(force_insert=force_insert, force_update=force_update, using=using,
                                 update_fields=update_fields)
 
     @property
@@ -863,9 +876,13 @@ class Event(BaseEvent):
         return foo
 
     # Pricing. Each service has extras (by category name) and a total of base cost plus extras.
+    def _extras_in(self, category_name):
+        return [line for line in rows_of(self.extrainstance_set, 'extra__category')
+                if line.extra.category.name == category_name]
+
     @property
     def extras_lighting(self):
-        return self.extrainstance_set.filter(extra__category__name="Lighting")
+        return self._extras_in("Lighting")
 
     @property
     def cost_lighting_extras(self):
@@ -883,7 +900,7 @@ class Event(BaseEvent):
 
     @property
     def extras_sound(self):
-        return self.extrainstance_set.filter(extra__category__name="Sound")
+        return self._extras_in("Sound")
 
     @property
     def cost_sound_extras(self):
@@ -901,7 +918,7 @@ class Event(BaseEvent):
 
     @property
     def extras_projection(self):
-        return self.extrainstance_set.filter(extra__category__name="Projection")
+        return self._extras_in("Projection")
 
     @property
     def cost_projection_extras(self):
@@ -927,7 +944,7 @@ class Event(BaseEvent):
 
     @property
     def extras_other(self):
-        return self.extrainstance_set.filter(extra__category__name="Misc")
+        return self._extras_in("Misc")
 
     @property
     def cost_other_extras(self):
@@ -1015,23 +1032,17 @@ class Event2019(BaseEvent):
       are both booked) unless ``uses_new_discounts`` is set, in which case ``applied_discounts`` and
       ``applied_fees`` apply at the price list's percentages to the categories each one names;
     - rentals, with the price list's rental fee on those marked for it;
-    - one-off charges (``EventArbitrary``).
+    - one-off charges (``EventArbitrary``);
+    - LNL's gear rented out, on a kind priced item by item: the pull list's lines that have a price.
 
-    ``is_sga_funded`` charges the client only for rentals and one-offs: LNL's own services come to $0. Finance's
+    ``is_sga_funded`` charges the client only for rentals and one-offs: LNL's own services and gear come to $0. Finance's
     billing reads ``cost_total`` and its parts, so a change to any of these changes bills.
     """
 
+    is_event2019 = True  # for a template, which can't ask the class
+
     # Where the client pays from in Workday. Billing confirms these with the client for every event.
-    workday_fund = models.IntegerField(null=True, blank=True, choices=(
-        (810, 'Student Organization (810-FD)'),
-        (110, 'Operating (110-FD)'),
-        (220, 'Gift (220-FD)'),
-        (250, 'Gift (250-FD)'),
-        (500, 'Gift (500-FD)'),
-        (210, 'Grant (210-FD)'),
-        (900, 'Project (900-FD)'),
-        (120, 'Designated (120-FD)'),
-    ))
+    workday_fund = models.IntegerField(null=True, blank=True, choices=WORKDAY_FUNDS)
     worktag = models.CharField(max_length=10, null=True, blank=True)
     workday_form_comments = models.TextField(null=True, blank=True)
     workday_entered_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
@@ -1062,13 +1073,23 @@ class Event2019(BaseEvent):
     applied_discounts = models.ManyToManyField("Discount", through='EventDiscount', blank=True,
             help_text='Discounts applied to it.')
 
-    # Set when a quote is sent or the event is billed (events/pricing.py).
+    # Set when a quote is made or the event is billed (events/pricing.py).
     prices_frozen_on = models.DateTimeField(null=True, blank=True, editable=False)
     frozen_rental_fee_percent = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True,
                                                     editable=False)
 
     is_sga_funded = models.BooleanField(default=False, verbose_name="Is SGA-funded",
             help_text='Fully funded by SGA, so the client is charged $0.')
+
+    # The price below is worked out from these rows. A page that shows it calls ``pricing.load`` first, which loads them
+    # and the price list once, or each part asks for its own again.
+    @property
+    def _service_lines(self):
+        return rows_of(self.serviceinstance_set, 'service__category')
+
+    @property
+    def _extra_lines(self):
+        return rows_of(self.extrainstance_set, 'extra__category')
 
     @property
     def eventservices(self):
@@ -1079,7 +1100,7 @@ class Event2019(BaseEvent):
     def categories(self):
         """The service categories booked. A list that shows them prefetches
         ``serviceinstance_set__service__category``."""
-        return {instance.service.category for instance in self.serviceinstance_set.all()}
+        return {instance.service.category for instance in self._service_lines}
 
     @property
     def eventcount(self):
@@ -1089,12 +1110,12 @@ class Event2019(BaseEvent):
     @property
     def services_total(self):
         """The booked services at this event's prices."""
-        return sum(si.cost for si in self.serviceinstance_set.all())
+        return sum(si.cost for si in self._service_lines)
 
     @property
     def extras_total(self):
         """The extras at this event's prices, times their quantities."""
-        return sum(ei.totalcost for ei in self.extrainstance_set.all())
+        return sum(ei.totalcost for ei in self._extra_lines)
 
     @property
     def rental_fee_percent(self):
@@ -1107,7 +1128,8 @@ class Event2019(BaseEvent):
     def rental_fee_total(self):
         """The rental fee on the rentals marked for it, rounded down to the cent."""
         percent = self.rental_fee_percent
-        applicable_total = sum(decimal.Decimal(rental.totalcost) for rental in self.rentals.filter(rental_fee_applied=True))
+        applicable_total = sum(decimal.Decimal(rental.totalcost) for rental in self.rentals.all()
+                               if rental.rental_fee_applied)
         total = applicable_total * decimal.Decimal(percent) / decimal.Decimal("100")
         return total.quantize(decimal.Decimal('.01'), rounding=decimal.ROUND_DOWN)
 
@@ -1135,8 +1157,8 @@ class Event2019(BaseEvent):
 
     def category_subtotal(self, category):
         """One category's services and extras, less its discounts and plus its fees (new discount system only)."""
-        return sum(si.cost for si in self.serviceinstance_set.filter(service__category=category)) + \
-               sum(ei.totalcost for ei in self.extrainstance_set.filter(extra__category=category)) - \
+        return sum(si.cost for si in self._service_lines if si.service.category_id == category.pk) + \
+               sum(ei.totalcost for ei in self._extra_lines if ei.extra.category_id == category.pk) - \
                sum(self.get_discount_values(category=category).values()) + \
                sum(self.get_fee_values(category=category).values())
 
@@ -1146,16 +1168,15 @@ class Event2019(BaseEvent):
         if self.uses_new_discounts:
             return False
 
-        categories = ['Lighting', 'Sound']
-        return all(self.serviceinstance_set.filter(service__category__name=category).exists() for category in categories)
+        return {'Lighting', 'Sound'} <= {category.name for category in self.categories}
 
     @property
     def discount_value(self):
         """The old discount: 15% of lighting, sound, rigging and power services plus all extras, rounded down."""
         if self.discount_applied:
             category_names = ['Lighting', 'Sound', 'Rigging', 'Power']
-            categories = Category.objects.filter(name__in=category_names)
-            discountable_total = sum(decimal.Decimal(si.cost) for si in self.serviceinstance_set.filter(service__category__in=categories)) + self.extras_total
+            discountable_total = sum(decimal.Decimal(si.cost) for si in self._service_lines
+                                     if si.service.category.name in category_names) + self.extras_total
             discount = discountable_total * decimal.Decimal(".15")
             return discount.quantize(decimal.Decimal('.01'), rounding=decimal.ROUND_DOWN)
         else:
@@ -1167,18 +1188,16 @@ class Event2019(BaseEvent):
         left out; ``pricing.problems`` is what says a percentage is missing."""
         if not self.uses_new_discounts:
             return {}
-        values = {}
+        values, services, extras = {}, self._service_lines, self._extra_lines
         for row in rows:
             percent = row.percent
             if percent is None:
                 continue
-            covered = row.item.categories.all()
-            services = self.serviceinstance_set.filter(service__category__in=covered)
-            extras = self.extrainstance_set.filter(extra__category__in=covered)
+            covered = {each.pk for each in row.item.categories.all()}
             if category:
-                services, extras = services.filter(service__category=category), extras.filter(extra__category=category)
-            total = sum(decimal.Decimal(line.cost) for line in services) \
-                + sum(decimal.Decimal(line.totalcost) for line in extras)
+                covered &= {category.pk}
+            total = sum(decimal.Decimal(line.cost) for line in services if line.service.category_id in covered) \
+                + sum(decimal.Decimal(line.totalcost) for line in extras if line.extra.category_id in covered)
             if total:
                 amount = total * decimal.Decimal(percent) / decimal.Decimal("100")
                 values[(row.item, percent)] = amount.quantize(decimal.Decimal('.01'), rounding=decimal.ROUND_DOWN)
@@ -1186,12 +1205,12 @@ class Event2019(BaseEvent):
 
     def get_discount_values(self, category=None):
         """Each applied discount's amount, keyed by ``(discount, percent)``. Empty under the old discount system."""
-        return self._percentages_of(self.discount_rows.select_related('discount'), category)
+        return self._percentages_of(rows_of(self.discount_rows, 'discount'), category)
     discount_values = property(get_discount_values)
 
     def get_fee_values(self, category=None):
         """Each applied fee's amount, keyed by ``(fee, percent)``."""
-        return self._percentages_of(self.fee_rows.select_related('fee'), category)
+        return self._percentages_of(rows_of(self.fee_rows, 'fee'), category)
     fee_values = property(get_fee_values)
 
     @property
@@ -1337,6 +1356,13 @@ class LocationRole(models.Model):
     def __str__(self):
         return self.name
 
+    def clean(self):
+        """Calling the rain plan needs a role for each purpose. Several may have the same one."""
+        had = LocationRole.objects.filter(pk=self.pk).values_list('purpose', flat=True).first()
+        if had and had != self.purpose and not LocationRole.objects.filter(purpose=had).exclude(pk=self.pk).exists():
+            raise ValidationError({'purpose': 'One role has to have "%s". Give it to another role first.'
+                                              % self.Purpose(had).label})
+
 
 @reversion.register()
 class EventLocation(models.Model):
@@ -1352,6 +1378,19 @@ class EventLocation(models.Model):
 
     def __str__(self):
         return '%s: %s' % (self.role, self.location)
+
+
+def _on_list(event, prices, **item):
+    """What an event's price list says for one thing, or None: the first of its rows in ``prices`` (``serviceprice_set``,
+    say) for ``item``, a field and its value. Reads the rows loaded with the list (``pricing.load``), else asks for this
+    one."""
+    (field, pk), = item.items()
+    if not isinstance(event, Event2019) or event.pricelist is None:
+        return None
+    rows = getattr(event.pricelist, prices).all()
+    if rows._result_cache is None:
+        return rows.filter(**item).first()
+    return next((row for row in rows if getattr(row, field) == pk), None)
 
 
 class EventFee(models.Model):
@@ -1374,8 +1413,8 @@ class EventFee(models.Model):
     @property
     def percent(self):
         """The percentage that applies: the frozen one, else the event's price list's, else None."""
-        return self.frozen_percent if self.frozen_percent is not None else FeePrice.objects.filter(
-            fee=self.fee_id, pricelist=self.event.pricelist_id).values_list('percent', flat=True).first()
+        return self.frozen_percent if self.frozen_percent is not None else getattr(
+            _on_list(self.event, 'feeprice_set', fee_id=self.fee_id), 'percent', None)
 
 
 class EventDiscount(models.Model):
@@ -1401,8 +1440,8 @@ class EventDiscount(models.Model):
     @property
     def percent(self):
         """The percentage that applies: the frozen one, else the event's price list's, else None."""
-        return self.frozen_percent if self.frozen_percent is not None else DiscountPrice.objects.filter(
-            discount=self.discount_id, pricelist=self.event.pricelist_id).values_list('percent', flat=True).first()
+        return self.frozen_percent if self.frozen_percent is not None else getattr(
+            _on_list(self.event, 'discountprice_set', discount_id=self.discount_id), 'percent', None)
 
 
 @reversion.register()
@@ -1434,9 +1473,7 @@ class ExtraInstance(models.Model):
         """The price for one: the frozen price, else the event's price list's, else the extra's own."""
         if self.frozen_unit_price is not None:
             return self.frozen_unit_price
-        if isinstance(self.event, Event2019) and self.event.pricelist and ExtraPrice.objects.filter(extra=self.extra, pricelist=self.event.pricelist).exists():
-            return ExtraPrice.objects.get(extra=self.extra, pricelist=self.event.pricelist).cost
-        return self.extra.cost
+        return (_on_list(self.event, 'extraprice_set', extra_id=self.extra_id) or self.extra).cost
 
     def __str__(self):
         return "%s ($%s)" % (self.extra.name, self.cost)
@@ -1488,8 +1525,8 @@ class Rental(models.Model):
 class Category(models.Model):
     """A kind of service: Lighting, Sound, Projection, Rigging, Power, Misc.
 
-    Code looks some of these up by name (the old discount, the service icons, crew chief and hours rows), so renaming
-    one in the admin changes prices and pages.
+    Code looks some of these up by name (the old discount, the service icons, a 2012 event's extras), so renaming one in
+    the admin changes prices and pages.
     """
     name = models.CharField(max_length=16)
     order = models.PositiveSmallIntegerField(default=100, help_text="Where this comes in lists of categories. "
@@ -1498,8 +1535,8 @@ class Category(models.Model):
         default=False, help_text="Someone needs hours on at least one event in this category, in the term, to be "
                                  "suggested for activation.")
     is_projection = models.BooleanField(
-        default=False, help_text="Services here are film projection: their events carry the purple mark, and the Head "
-                                 "Projectionist hears about changes to them.")
+        default=False, help_text="Its services are offered as film formats. An event has the purple mark, and the Head "
+                                 "Projectionist hears about it, because its kind is a film, not because of these.")
 
     class Meta:
         ordering = ['order', 'name']
@@ -1587,9 +1624,9 @@ class Pricelist(models.Model):
         if self.is_default_pricelist:
             with transaction.atomic():
                 Pricelist.objects.filter(is_default_pricelist=True).update(is_default_pricelist=False)
-                return super(Pricelist, self).save(*args, **kwargs)
+                return super().save(*args, **kwargs)
         else:
-            return super(Pricelist, self).save(*args, **kwargs)
+            return super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
@@ -1699,9 +1736,8 @@ class ServiceInstance(models.Model):
         """The frozen price, else the event's price list's, else the service's base cost."""
         if self.frozen_unit_price is not None:
             return self.frozen_unit_price
-        if isinstance(self.event, Event2019) and self.event.pricelist and ServicePrice.objects.filter(service=self.service, pricelist=self.event.pricelist).exists():
-            return ServicePrice.objects.get(service=self.service, pricelist=self.event.pricelist).cost
-        return self.service.base_cost
+        listed = _on_list(self.event, 'serviceprice_set', service_id=self.service_id)
+        return listed.cost if listed else self.service.base_cost
 
     def __str__(self):
         return '{} for {}'.format(str(self.service), str(self.event))
@@ -1722,13 +1758,14 @@ class ServiceAnswer(models.Model):
 
 
 def document_file_name(instance, filename):
-    """Where a sent document is stored: a name nobody can guess."""
+    """Where a document is stored: a name nobody can guess."""
     return 'eventdocuments/' + random_file_name(filename)
 
 
 class Document(models.Model):
-    """An estimate, quote or invoice as it was sent, for an event or a whole group (whose invoice is its multi-bill). Never changes once made: a revision
-    is a new version, and the latest of its kind is the one that counts. ``events/documents.py`` makes them."""
+    """An estimate or quote as it was made, or an invoice as it was sent, for an event or a whole group (whose invoice is
+    its multi-bill). Never changes once made: a revision is a new version, and the latest of its kind is the one that
+    counts. ``events/documents.py`` makes them."""
     class Kind(models.TextChoices):
         ESTIMATE = 'estimate', 'Estimate'
         QUOTE = 'quote', 'Quote'
@@ -1899,16 +1936,7 @@ class Organization(models.Model):
     address = models.TextField(null=True, blank=True)
     phone = models.CharField(max_length=32)
 
-    workday_fund = models.IntegerField(null=True, blank=True, choices=(
-        (810, 'Student Organization (810-FD)'),
-        (110, 'Operating (110-FD)'),
-        (220, 'Gift (220-FD)'),
-        (250, 'Gift (250-FD)'),
-        (500, 'Gift (500-FD)'),
-        (210, 'Grant (210-FD)'),
-        (900, 'Project (900-FD)'),
-        (120, 'Designated (120-FD)'),
-    ))
+    workday_fund = models.IntegerField(null=True, blank=True, choices=WORKDAY_FUNDS)
     worktag = models.CharField(max_length=10, null=True, blank=True)
 
     user_in_charge = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='orgowner')
@@ -1969,8 +1997,8 @@ class Organization(models.Model):
 
 
 class OrganizationTransfer(models.Model):
-    """A request to hand a client to a new owner. The new owner accepts it from an emailed link (``uuid``) before
-    ``expiry``."""
+    """A request to hand a client to a new owner. The link (``uuid``) is emailed to the current owner and the client's exec
+    address, and whoever opens it before ``expiry`` completes the transfer (``views.orgs.org_acceptxfer``)."""
     initiator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="xfer_initiated")
     new_user_in_charge = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="xfer_new")
     old_user_in_charge = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="xfer_old")
@@ -2046,7 +2074,7 @@ class Position(models.Model):
     group = models.ForeignKey(EventGroup, on_delete=models.CASCADE, null=True, blank=True, related_name='positions')
     tier = models.CharField(max_length=8, choices=TIERS, default=ASSIGNED)
     role = models.CharField(max_length=64, blank=True,
-                            help_text="Their job, if any, such as LD or A1. Free text; the suggestions are edited in the admin.")
+                            help_text="Their job, if any, such as LD or A1.")
     person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
                                related_name='positions', help_text="Leave empty while somebody is still wanted.")
     call_time = models.DateTimeField(null=True, blank=True,
@@ -2279,7 +2307,8 @@ class PullItem(models.Model):
             return 1
         if self.periods:
             return self.periods
-        length = self.event.datetime_end - self.event.datetime_start
+        # By the clock on the wall: a week that has a clock change in it is still a week
+        length = timezone.make_naive(self.event.datetime_end) - timezone.make_naive(self.event.datetime_start)
         unit = datetime.timedelta(weeks=1) if self.per == self.WEEK else datetime.timedelta(days=1)
         return max(1, -(-length // unit))
 

@@ -18,12 +18,14 @@ from django.core.exceptions import PermissionDenied
 from django.http import FileResponse
 from django.template.response import TemplateResponse
 from django.urls import path
+from django.utils.decorators import method_decorator
 from django.forms.models import BaseInlineFormSet
 from django.utils.html import format_html
 from mptt.admin import MPTTModelAdmin
 from reversion.admin import VersionAdmin
 
 from finance.importers import COLUMN_ALIASES
+from finance.locks import locks_books
 from finance.models import (BalanceCheckpoint, Billing, BooksTransfer, BudgetCategory, ColumnAlias, FinanceSettings,
                             FiscalYearClose, FRLineItem, FundingRequest, FundSource, FundTransfer,
                             ParsedTransaction, PartitionCode, ProjectTag, RevenueSource,
@@ -34,8 +36,7 @@ from finance.models import (BalanceCheckpoint, Billing, BooksTransfer, BudgetCat
 # ---------------------------------------------------------------------------
 # Editable vocabularies
 #
-# These are the tables a Treasurer is expected to maintain. They were hard-coded
-# choice lists until it became clear they change without the code changing.
+# These are the tables a Treasurer is expected to maintain.
 # ---------------------------------------------------------------------------
 
 class VocabularyAdmin(admin.ModelAdmin):
@@ -65,7 +66,7 @@ class VocabularyAdmin(admin.ModelAdmin):
         # would fail anyway: better to not offer it.
         if obj is not None and getattr(obj, self.usage_related_name).exists():
             return False
-        return super(VocabularyAdmin, self).has_delete_permission(request, obj)
+        return super().has_delete_permission(request, obj)
 
 
 class SuggestionRuleInline(admin.TabularInline):
@@ -81,10 +82,9 @@ class SpendCategoryAdmin(VocabularyAdmin):
     """
     LNL's own spending buckets, each with the color it charts in.
 
-    ``is_event_passthrough`` was only ever settable by a data migration, which
-    left the category that "Incurred for event" files into (and that the
-    queue's *Which event?* tag watches for) invisible to the one person who
-    decides it. It is on the list view too, so which row holds it is a glance.
+    ``is_event_passthrough`` marks the category that naming an event fills in,
+    and that the queue's *Which event?* tag watches for. It is on the list view
+    too, so which row holds it is a glance.
     """
     list_display = ('name', 'swatch', 'slug', 'is_event_passthrough',
                     'sort_order', 'is_active', 'in_use', 'rule_count')
@@ -138,9 +138,9 @@ class RevenueSourceAdmin(VocabularyAdmin):
     Where incoming money came from: SGA's three kinds of payment, gifts, sales.
 
     ``credits_fund`` has teeth: picking a source that names a fund fills that
-    fund in, and filing the money anywhere else is refused. The source whose
-    fund draws on funding requests is the one the queue offers for an SGA
-    reimbursement, so it is worth seeing on the list.
+    fund in, and putting the money anywhere else needs *Save anyway* and a
+    reason. The source whose fund draws on funding requests is the one the queue
+    offers for an SGA reimbursement, so it is worth seeing on the list.
     """
     list_display = ('name', 'slug', 'credits_fund', 'sort_order', 'is_active', 'in_use')
     list_select_related = ('credits_fund',)
@@ -190,6 +190,16 @@ class PartitionCodeAdmin(admin.ModelAdmin):
 # Ledger
 # ---------------------------------------------------------------------------
 
+class BooksAdmin(VersionAdmin):
+    """ The admin for records that figures are worked out from: a change here waits its turn, as on the finance pages. """
+    changeform_view = method_decorator(locks_books)(VersionAdmin.changeform_view)
+    changelist_view = method_decorator(locks_books)(VersionAdmin.changelist_view)
+    delete_view = method_decorator(locks_books)(VersionAdmin.delete_view)
+    # Going back to an old version writes it before the form is saved, so these can't leave it to changeform_view.
+    revision_view = method_decorator(locks_books)(VersionAdmin.revision_view)
+    recover_view = method_decorator(locks_books)(VersionAdmin.recover_view)
+
+
 @admin.register(WorkdayTransaction)
 class WorkdayTransactionAdmin(admin.ModelAdmin):
     """
@@ -226,7 +236,7 @@ class FRLineItemInlineFormSet(BaseInlineFormSet):
     """ Holds a budget's lines to one Request ID each, as the budget's own form does. """
 
     def clean(self):
-        super(FRLineItemInlineFormSet, self).clean()
+        super().clean()
         if any(self.errors) or not self.instance.is_budget:
             return
         check_request_ids(((form.cleaned_data.get('number'), form.cleaned_data.get('name'))
@@ -252,24 +262,30 @@ class FRLineItemInline(admin.TabularInline):
             parent = getattr(request, '_finance_admin_parent', None)
             kwargs['queryset'] = (BudgetCategory.objects.filter(funding_request=parent)
                                   if parent is not None else BudgetCategory.objects.none())
-        return super(FRLineItemInline, self).formfield_for_foreignkey(db_field, request, **kwargs)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 class BudgetCategoryInline(admin.TabularInline):
-    """ A budget's categories. The finance pages make them as lines name them. """
+    """ A budget's categories. The Treasurer adds them on the budget's own form. """
     model = BudgetCategory
     extra = 0
     fields = ('name', 'sort_order')
 
 
 @admin.register(FundingRequest)
-class FundingRequestAdmin(VersionAdmin):
+class FundingRequestAdmin(BooksAdmin):
     """ SGA funding requests and budgets, versioned so changes to what was approved stay traceable. """
     list_display = ('name', 'kind', 'reference', 'fiscal_year', 'requested', 'approved',
                     'total_spent', 'total_remaining', 'total_received', 'awaiting_sga', 'closed')
     list_filter = ('kind', 'fiscal_year', 'closed', 'is_projection')
     search_fields = ('name', 'reference')
     inlines = (BudgetCategoryInline, FRLineItemInline)
+
+    def get_queryset(self, request):
+        """ The list adds up every request in its one query. A request's own page adds up its own, as it is then. """
+        queryset = super().get_queryset(request)
+        listing = request.resolver_match.url_name.endswith('_changelist')
+        return queryset.with_totals() if listing else queryset
 
     @admin.display(description="Requested")
     def requested(self, obj):
@@ -282,7 +298,7 @@ class FundingRequestAdmin(VersionAdmin):
     def get_form(self, request, obj=None, **kwargs):
         """ Remember which request is open, so the line inline offers only its categories. """
         request._finance_admin_parent = obj
-        return super(FundingRequestAdmin, self).get_form(request, obj, **kwargs)
+        return super().get_form(request, obj, **kwargs)
 
 
 @admin.register(ProjectTag)
@@ -299,12 +315,12 @@ class ProjectTagAdmin(MPTTModelAdmin, VersionAdmin):
 
 
 @admin.register(ParsedTransaction)
-class ParsedTransactionAdmin(VersionAdmin):
+class ParsedTransactionAdmin(BooksAdmin):
     """
     Raw access to ledger entries, for repairs the finance pages will not do.
 
-    ``raw_id_fields`` rather than dropdowns on the three FKs: each points at a
-    table that only grows (every bank line, every event, every entry) and a
+    ``raw_id_fields`` rather than dropdowns on four of the FKs: each points at a
+    table that only grows (bank lines, events, multi-bills, entries) and a
     ``<select>`` over all of them would make the page slow to the point of
     timing out.
     """
@@ -317,9 +333,16 @@ class ParsedTransactionAdmin(VersionAdmin):
     list_select_related = ('lnl_spend_category', 'project_tag')
     date_hierarchy = 'effective_date'
 
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        """ A request's line and a PO's are named after it too, so it is loaded with them. """
+        named_after = {'fr_line_target': 'funding_request', 'po_line': 'purchase_order'}.get(db_field.name)
+        if named_after:
+            kwargs['queryset'] = db_field.remote_field.model.objects.select_related(named_after)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
 
 # ---------------------------------------------------------------------------
-# Settings that used to live in code
+# Settings and the importer's column names
 # ---------------------------------------------------------------------------
 
 @admin.register(FinanceSettings)
@@ -388,9 +411,7 @@ class ColumnAliasAdmin(admin.ModelAdmin):
         ``kwargs``. ``CharField.formfield()`` hands its own arguments to the
         form field it builds, and a plain ``forms.CharField`` accepts no
         ``choices`` while a choice field accepts no ``max_length``, so going
-        through it raised ``TypeError`` either way, and this page was a 500.
-        On the one form whose entire job is being reachable the day Workday
-        renames a column, which is a day nobody schedules.
+        through it raises ``TypeError`` either way.
         """
         if db_field.name == 'canonical':
             # Built and returned outright rather than handed to
@@ -403,7 +424,7 @@ class ColumnAliasAdmin(admin.ModelAdmin):
                 label=db_field.verbose_name.capitalize(),
                 help_text=db_field.help_text,
                 widget=admin.widgets.AdminRadioSelect(attrs={'class': 'inline'}))
-        return super(ColumnAliasAdmin, self).formfield_for_dbfield(db_field, request, **kwargs)
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -415,7 +436,7 @@ class ColumnAliasAdmin(admin.ModelAdmin):
 # ---------------------------------------------------------------------------
 
 @admin.register(BalanceCheckpoint)
-class BalanceCheckpointAdmin(VersionAdmin):
+class BalanceCheckpointAdmin(BooksAdmin):
     """ What Workday said each account held, by day. """
     list_display = ('account', 'as_of', 'balance', 'note', 'entered_by')
     list_filter = ('account',)
@@ -425,7 +446,7 @@ class BalanceCheckpointAdmin(VersionAdmin):
 
 
 @admin.register(FundTransfer)
-class FundTransferAdmin(VersionAdmin):
+class FundTransferAdmin(BooksAdmin):
     """ Money moved between funds inside one account. """
     list_display = ('date', 'account', 'from_fund', 'to_fund', 'amount', 'kind', 'description')
     list_filter = ('kind', 'account', 'from_fund', 'to_fund')
@@ -435,7 +456,7 @@ class FundTransferAdmin(VersionAdmin):
 
 
 @admin.register(FiscalYearClose)
-class FiscalYearCloseAdmin(VersionAdmin):
+class FiscalYearCloseAdmin(BooksAdmin):
     """
     The record of each closed year. Read-only: closing and reopening happen on
     the balance page, which makes and takes back the year-end transfers with it.
@@ -453,8 +474,9 @@ class FiscalYearCloseAdmin(VersionAdmin):
 # keep their history now, so the admin shows it. Each event's own admin page
 # lists its bills too.
 @admin.register(Billing)
-class BillingAdmin(VersionAdmin):
+class BillingAdmin(BooksAdmin):
     """ Bills for one event. """
+    list_select_related = ('event',)
 
 
 @admin.register(RuleOverride)
@@ -476,14 +498,17 @@ class RuleOverrideAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 
 @admin.register(BooksTransfer)
 class BooksTransferAdmin(admin.ModelAdmin):
     """
-    The log of books file exports and imports, and the page that exports one (``finance/books/``).
+    The log of books file exports and imports, and the pages that do both (``finance/books/``).
 
     Read-only: a row is written by an export or an import. Both need ``finance.transfer_books``, which the Officer
-    group holds; an import will also need a superuser.
+    group holds; an import also needs a superuser.
     """
     list_display = ('at', 'direction', 'file_name', 'by', 'with_files', 'format_version', 'release')
     list_filter = ('direction',)
@@ -512,18 +537,23 @@ class BooksTransferAdmin(admin.ModelAdmin):
             + super().get_urls()
 
     def export_view(self, request):
-        """ Ask whether to put the receipts and the history in, then send the books file. """
+        """
+        Ask whether to put the receipts and the history in, then send the books file. Only someone who may see
+        receipts can put them in.
+        """
         if not request.user.has_perm('finance.transfer_books'):
             raise PermissionDenied
+        may_have_files = request.user.has_perm('finance.view_subledger_receipts')
         if request.method == 'POST':
             from finance.books.export import file_name, write_books
             out = tempfile.TemporaryFile()
             name = file_name()
-            write_books(out, by=request.user, with_files=bool(request.POST.get('with_files')), name=name,
-                        with_history=bool(request.POST.get('with_history')))
+            write_books(out, by=request.user, with_files=may_have_files and bool(request.POST.get('with_files')),
+                        name=name, with_history=bool(request.POST.get('with_history')))
             return FileResponse(out, as_attachment=True, filename=name, content_type='application/zip')
         return TemplateResponse(request, 'finance/books/export.html', {
-            **self.admin_site.each_context(request), 'opts': self.model._meta, 'title': "Export the books"})
+            **self.admin_site.each_context(request), 'opts': self.model._meta, 'title': "Export the books",
+            'may_have_files': may_have_files})
 
     def import_view(self, request):
         """

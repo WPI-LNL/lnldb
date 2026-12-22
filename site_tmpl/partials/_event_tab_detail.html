@@ -1,0 +1,210 @@
+{% load finance_extras %}
+{% load lnldb_tags %}
+{% load markdown_deux_tags %}
+{% load permissionif %}
+{% comment %}
+    The event page's Detail tab. Drawn by uglydetail.html (events.views.flow.viewevent). Needs `event` and
+    `request`, and `sees_survey`.
+{% endcomment %}
+<div id="home" class="tab-pane active">
+    {% comment %}
+        What the event is and who to talk to on the left, where it
+        stands and who pays on the right. On a phone, in that order.
+    {% endcomment %}
+    <div class="row">
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header"><h2 class="card-title">Event</h2></div>
+                <table class="lnl-facts-table table">
+                    <tr>
+                        <th>Description</th>
+                        <td>{% if event.description %}{{ event.description|markdown }}{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+                    </tr>
+                    <tr>
+                        <th>Location</th>
+                        <td>{{ event.location }}{% if event.location.building and event.location.building|stringformat:"s" != event.location|stringformat:"s" %} <span class="text-body-secondary">({{ event.location.building }})</span>{% endif %}</td>
+                    </tr>
+                    <tr>
+                        <th>LNL contact</th>
+                        <td>
+                            {% if event.lnl_contact %}
+                            <a href="{% url "accounts:detail" event.lnl_contact.id %}">{{ event.lnl_contact }}</a>
+                            {% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% permission request.user has 'events.event_view_sensitive' of event %}
+                        <tr>
+                            <th>Internal notes</th>
+                            <td>{% if event.internal_notes %}
+                                {{ event.internal_notes | markdown }}{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+                        </tr>
+                    {% endpermission %}
+                </table>
+            </div>
+            {# Hours alone open the page (events/perms.py), but how to reach the requester is for whoever sees events, is on this one's crew or signed up for it, or is its client #}
+            {% permission request.user has 'events.view_events' or request.user has 'events.view_hidden_event' of event or signed_up %}
+            <div class="card">
+                <div class="card-header"><h2 class="card-title">Requester</h2></div>
+                <table class="lnl-facts-table table">
+                    <tr>
+                        <th>Name</th>
+                        <td>{% if event.contact %}
+                            <a href="{% url "accounts:detail" event.contact.id %}">{{ event.contact }}</a>
+                            {% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+                    </tr>
+                    <tr>
+                        <th>Phone</th>
+                        <td>{{ event.contact.phone|or_dash }}</td>
+                    </tr>
+                    <tr>
+                        <th>Email</th>
+                        <td>{% if event.contact.email %}<a href="mailto:{{ event.contact.email }}">{{ event.contact.email }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+                    </tr>
+                </table>
+            </div>
+            {% endpermission %}
+        </div>
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header"><h2 class="card-title">Progress</h2></div>
+                <table class="lnl-facts-table table">
+                    <tr>
+                        <th>Status</th>
+                        <td>{{ event.status }}{% if event.costs_billed %} (canceled, costs billed){% endif %}</td>
+                    </tr>
+                    <tr>
+                        <th>Kind</th>
+                        <td>{{ event.kind }}{% if event.subtype %}: {{ event.subtype }}{% endif %}</td>
+                    </tr>
+                    <tr>
+                        <th>Who can see it</th>
+                        <td>{{ event.get_visibility_display }}{% if event.visibility_by_hand %} <span class="text-body-secondary">(chosen by hand)</span>{% endif %}</td>
+                    </tr>
+                    <tr>
+                        <th>Submitted by</th>
+                        <td>
+                            <a href="{% url "accounts:detail" event.submitted_by.id %}">{{ event.submitted_by }}</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Submitted on</th>
+                        <td>{{ event.submitted_on|or_dash }}</td>
+                    </tr>
+                    {% permission request.user has 'events.event_view_granular' of event %}
+                    <tr>
+                        <th>Submitted from</th>
+                        <td class="text-body-secondary">{{ event.submitted_ip|or_dash }}</td>
+                    </tr>
+                    {% endpermission %}
+                    {% if event.reference_code %}
+                    <tr>
+                        <th>25Live reference code</th>
+                        <td>{{ event.reference_code }}</td>
+                    </tr>
+                    {% endif %}
+                    <tr>
+                        <th>Confirmed</th>
+                        <td>
+                            {% if event.confirmed_change.known %}
+                                {% if event.confirmed_change.by %}<a href="{% url "accounts:detail" event.confirmed_change.by.id %}">{{ event.confirmed_change.by }}</a> on {% endif %}{{ event.confirmed_change.at|when }}
+                            {% else %}
+                                {{ event.approved|yesno:"Yes,Not yet" }}
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% if event.cancelled %}
+                    <tr>
+                        <th>Canceled</th>
+                        <td>
+                            {% if event.called_off_change.known %}
+                                {% if event.called_off_change.by %}<a href="{% url "accounts:detail" event.called_off_change.by.id %}">{{ event.called_off_change.by }}</a> on {% endif %}{{ event.called_off_change.at|when }}
+                            {% else %}
+                                Yes
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% permission request.user has 'events.event_view_sensitive' of event %}
+                        <tr>
+                            <th>Why it was canceled</th>
+                            <td>{{ event.cancelled_reason|or_dash }}</td>
+                        </tr>
+                    {% endpermission %}
+                    {% endif %}
+                    {% permission request.user has 'events.view_event_billing' of event %}
+                        {% if event.reviewed %}
+                            <tr>
+                                <th>Reviewed for billing</th>
+                                <td>
+                                    {% if event.reviewed_change.known %}
+                                        {% if event.reviewed_change.by %}<a href="{% url "accounts:detail" event.reviewed_change.by.id %}">{{ event.reviewed_change.by }}</a> on {% endif %}{{ event.reviewed_change.at|when }}
+                                    {% else %}
+                                        <span class="lnl-na" title="None">&mdash;</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endif %}
+                    {% endpermission %}
+                    {% if event.closed %}
+                        <tr>
+                            <th>Closed</th>
+                            <td>
+                                {% if event.closed_change.known %}
+                                    {% if event.closed_change.by %}<a href="{% url "accounts:detail" event.closed_change.by.id %}">{{ event.closed_change.by }}</a> on {% endif %}{{ event.closed_change.at|when }}
+                                {% else %}
+                                    Yes
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endif %}
+                    {% if sees_survey %}
+                        <tr>
+                            <th>Survey</th>
+                            <td>
+                                {% if event.survey_sent %}
+                                    Sent
+                                {% elif event.send_survey and event.kind.client_facing and not event.kind.priced_by_gear and not event.lnl_own %}
+                                    Will be sent
+                                {% else %}
+                                    Will not be sent
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endif %}
+                </table>
+            </div>
+            {% permission request.user has 'events.view_event_billing' of event %}
+            <div class="card">
+                <div class="card-header"><h2 class="card-title">Billing</h2></div>
+                <table class="lnl-facts-table table">
+                    <tr>
+                        <th>Payer</th>
+                        <td>{% if event.lnl_own %}Nobody: LNL's own event{% elif not event.kind.billable %}Nobody: this kind is never billed{% else %}{{ event.org_to_be_billed|or_dash }}{% if event.org_to_be_billed and not event.billing_org_id %} <span class="text-body-secondary">(the first client, since no payer is set)</span>{% endif %}{% endif %}</td>
+                    </tr>
+                    {% if event.worktag %}
+                        <tr>
+                            <th>Worktag to be billed</th>
+                            <td>{{ event.worktag }} ({{ event.workday_fund }}-FD)</td>
+                        </tr>
+                    {% endif %}
+                    {% if event.workday_entered_by %}
+                        <tr>
+                            <th>Worktag entered by</th>
+                            <td><a href="{% url 'accounts:detail' event.workday_entered_by.id %}">{{ event.workday_entered_by }}</a></td>
+                        </tr>
+                    {% endif %}
+                    <tr>
+                        <th>Billed in bulk</th>
+                        <td>{{ event.billed_in_bulk|yesno:"Yes,No" }}</td>
+                    </tr>
+                    {% if event.pricelist %}
+                        <tr>
+                            <th>Price list</th>
+                            <td>{{ event.pricelist }}{% if event.prices_frozen_on %} <span class="text-body-secondary">prices fixed {{ event.prices_frozen_on|when }}</span>{% endif %}</td>
+                        </tr>
+                    {% endif %}
+                </table>
+            </div>
+            {% endpermission %}
+        </div>
+    </div>
+</div>

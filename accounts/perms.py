@@ -1,8 +1,8 @@
 """Who may see another person's profile (``accounts.view_user`` on that person), beyond officers.
 
-People who share an event see each other (everyone in a position, contacts, submitters and the LNL contact), and so do people
-of the same client, or of a client associated with it (one step only). The rules work like those in
-``events/perms.py``.
+Whoever submitted, asked for or leads an event sees the others who did, and so do people of the same client, or of a
+client associated with it (one step only). They open the profiles of people outside LNL: a member's needs
+``accounts.view_member`` (``views.UserDetailView``). The rules work like those in ``events/perms.py``.
 """
 from django.db.models import Q
 from permission.logics import PermissionLogic
@@ -11,7 +11,8 @@ from events.perms import AssocUsersCustomPermissionLogic
 
 
 class EventUserPermLogic(PermissionLogic):
-    """People tied to the same event."""
+    """People tied to the same event: whoever submitted it, is its contact or leads it, or is its LNL contact, sees the
+    others but the LNL contact, and a 2012 event's crew."""
     perms = ('accounts.view_user',)
 
     @staticmethod

@@ -1,6 +1,8 @@
 {# The whole of a table of lines: its rows, and the button that adds one. Drawn by the formset_table tag (data/templatetags/lnldb_tags.py). #}
 {{ formset.management_form }}
-{% for error in formset.non_form_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+{% for error in formset.non_form_errors %}<div class="alert alert-danger">{{ error }}</div>{% empty %}
+    {% if formset.total_error_count %}<div class="alert alert-danger">Not saved yet. Fix the lines marked in red and try again.</div>{% endif %}
+{% endfor %}
 <div class="table-responsive">
 <table class="table lnl-lines">
     <thead>

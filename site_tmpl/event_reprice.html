@@ -13,6 +13,7 @@
         <tr><th>It comes to</th><td>{{ was|money }}</td></tr>
         <tr><th>Repriced today</th><td>{{ now|money }}</td></tr>
     </table>
+    {% if event.kind.priced_by_gear %}<p class="lnl-form-page">Weeks and days are counted from the dates again, typed ones too.</p>{% endif %}
     <form method="post" class="lnl-form-page">
         {% csrf_token %}
         {% crispy form %}

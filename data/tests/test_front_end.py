@@ -22,9 +22,8 @@ STATIC_JS = os.path.join(REPO, 'static', 'js')
 #: Not lnldb's pages: emails and PDFs carry their own inline styles, and admin/ overrides
 #: Django admin's templates.
 SKIP_DIRS = {'emails', 'pdf_templates', 'admin'}
-#: Our own scripts; the vendored libraries in static/js are left alone.
-OWN_JS = ('budget.js', 'charts.js', 'encumbrance.js', 'formset_rows.js', 'fr_lines.js', 'ledger.js', 'lnl.js', 'po_review.js',
-          'queue.js', 'refresh-event-pricelist.js', 'routing.js', 'split.js', 'event-schedule.js', 'lnl-calendar.js')
+#: Our own scripts: everything in static/js but the one library there.
+OWN_JS = sorted(name for name in os.listdir(STATIC_JS) if name.endswith('.js') and name != 'Chart.bundle.min.js')
 
 #: Bootstrap 3 and 4 class names with no meaning in Bootstrap 5.
 OLD_CLASSES = re.compile(
@@ -179,7 +178,7 @@ class FrontEndTests(SimpleTestCase):
         self.assertEqual(found, [])
 
     def test_no_semantic_ui_form_layouts(self):
-        """ Forms lay themselves out with crispy's FormHelper; django-semanticui-forms is gone. """
+        """ Forms lay themselves out with crispy's FormHelper, not Semantic UI's field lists. """
         found = []
         for app in settings.INSTALLED_APPS:
             path = os.path.join(REPO, app.split('.')[0], 'forms.py')
@@ -234,6 +233,31 @@ class FrontEndTests(SimpleTestCase):
             self.assertEqual(f.read(), print_layout.build(), 'run python tools/print_layout.py')
         with open(os.path.join(TEMPLATES, 'partials', '_vendor_assets.html'), encoding='utf-8') as f:
             self.assertIn(print_layout.bootstrap_css().relative_to(REPO).as_posix().replace('static/', '', 1), f.read())
+
+    def test_no_script_holds_up_the_page(self):
+        """ On slow wifi a page shows once its styles are in: scripts wait (defer), and run in the order they are named.
+        One without defer would run before lnl.js, which it may need. jQuery is the exception (_vendor_assets.html). """
+        found = []
+        for path, rel in our_templates():
+            with open(path, encoding='utf-8') as f:
+                html = f.read()
+            found += ['%s: %s' % (rel, tag) for tag in re.findall(r'<script\b[^>]*\bsrc=[^>]*>', html)
+                      if ' defer ' not in tag and 'jquery.min.js' not in tag]
+            found += ['%s: %s' % (rel, tag) for tag in re.findall(r'{{ *\w+\.media *}}', html)]
+        self.assertEqual(found, [], 'write <script defer src=...>, and {{ form.media|deferred }}')
+
+    def test_the_small_icon_font_has_every_icon_we_use(self):
+        """ An icon it lacks still shows, but the page downloads all 130 KB of Bootstrap Icons for it. """
+        sys.path.insert(0, os.path.join(REPO, 'tools'))
+        try:
+            import icon_font
+        finally:
+            sys.path.pop(0)
+        names = {code: name for name, code in icon_font.codes().items()}
+        self.assertEqual(sorted(names[code] for code in icon_font.used(guess=False) - icon_font.in_font()), [],
+                         'run uv run --no-project --with fonttools --with brotli python tools/icon_font.py')
+        with open(icon_font.CSS, encoding='utf-8') as f:
+            self.assertIn(icon_font.vendored().parent.name, f.readline())
 
     def test_print_uses_the_desktop_layout(self):
         """ A printed page is narrower than the md breakpoint but laid out at desktop width (local_styles.css), so
@@ -331,14 +355,15 @@ class DesignRuleTests(SimpleTestCase):
         self.assertEqual(found, [], 'lnl-theme.css stripes every .table already')
 
     def test_no_green_or_amber_buttons(self):
-        """ Blue is the one main action, outline any other, red only the last step of a delete. """
+        """ Blue is the one main action, outline any other, red only the last step of a delete. The new member's welcome
+        screen (onboarding.html), a dark page outside the members' app, keeps its one amber button. """
         color = re.compile(r'(?<![\w-])btn-(?:success|warning|info|outline-success|outline-warning|outline-info)(?![\w-])')
         found = []
         for path, rel in our_templates():
             with open(path, encoding='utf-8') as f:
                 text = f.read()
             for value in class_values(text):
-                if color.search(value):
+                if color.search(value) and rel != 'onboarding.html':
                     found.append('%s: %s' % (rel, value))
         self.assertEqual(found, [])
 
@@ -401,8 +426,7 @@ class DesignRuleTests(SimpleTestCase):
                 self.assertGreaterEqual(ratio, 4.5, '%s in %s mode' % (side, ('light', 'dark')[mode]))
 
     def test_no_style_blocks_in_page_templates(self):
-        """ Styles live in the stylesheets. The exceptions: finance's no-script fallback, and a public page's own
-        styles kept in the database ({{ styles }}). """
+        """ Styles live in the stylesheets. The exception is finance's no-script fallback. """
         allowed = {'finance/base_finance.html'}
         found = []
         for path, rel in our_templates():

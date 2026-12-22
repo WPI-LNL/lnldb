@@ -7,11 +7,11 @@ from django.forms import modelformset_factory
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
 
 from events.forms import CalendarNoteForm
 from events.models import CalendarNote
 from helpers.revision import set_revision_comment
+from helpers.util import own_page
 
 #: Empty rows the Add notes page starts with. More come from its Add a line button.
 ROWS = 3
@@ -44,11 +44,7 @@ def add_notes(request):
 def _back(request):
     """Where to go after a note: the calendar it was clicked on (``?next=``, at the month it showed), if it is one of
     ours, else the Calendar page."""
-    asked = request.POST.get('next') or request.GET.get('next')
-    if asked and url_has_allowed_host_and_scheme(asked, allowed_hosts={request.get_host()},
-                                                 require_https=request.is_secure()):
-        return asked
-    return reverse('events:calendar')
+    return own_page(request, request.POST.get('next') or request.GET.get('next'), reverse('events:calendar'))
 
 
 def _back_label(back):

@@ -1,8 +1,9 @@
 Data
 ====
 
-This module holds what the whole site shares: navigation, search, Home's quick links and sections, template tags,
-form tools, the permission shim, redirects and website notices.
+This module holds what the whole site shares: navigation, search, Home's quick links and sections, template tags, form
+tools, Markdown, the permission shim, the limit on wrong passwords, redirects, website notices, the scheduled jobs and
+where files are kept. :doc:`../develop/front-end` explains navigation, search and the template tags.
 
 Quick links
 -----------
@@ -27,11 +28,11 @@ events, next meeting, needs a chief, waiting for approval, and a client's upcomi
 (billing and money, this term); and the foot (what is on in the next few days, ``LANDING_TIMEDELTA`` hours rounded
 to days).
 
-``HomeSection`` (admin: *Data > Home sections*) has one row per section, seeded by ``data/migrations/0012_homesection.py``. A
-row can take its section off Home (*Shown*), move it within its place (*Order*), and keep it to some groups. Groups
-only narrow a section: it still needs the permission its own page checks. A section with no row shows in its
-default order, so a section added in code appears without a migration. The sections themselves are code
-(``HOME_SECTIONS`` in ``data/models.py``), so the admin cannot add or delete rows.
+``HomeSection`` (admin: *Data > Home sections*) has one row per section, seeded by
+``data/migrations/0012_homesection.py``. A row can take its section off Home (*Shown*), move it within its place
+(*Order*), and keep it to some groups. Groups only narrow a section: it still needs the permission its own page checks.
+A section with no row shows in its default order, so a section added in code appears without a migration. The sections
+themselves are code (``HOME_SECTIONS`` in ``data/models.py``), so the admin cannot add or delete rows.
 
 A row can also be tied to officer positions (*Positions*, ``accounts.Officer``), which makes the section that role's
 work (``docs/plans/home-by-role.md``). It then shows only to the people who hold one of those positions or stand in
@@ -101,16 +102,20 @@ permission. *Groups* only narrows a section in its usual place.
 - **Members missing details** (the Webmaster's) lists active members and officers with no WPI ID, first name, last
   name or email, saying which, each linking to the person.
 
-- **Radios** (the Repeater Manager's) counts members' radios and transfers to approve, linking to Requests, LNL's
-  radios out of the charger and missing from it, linking to the Checkout view, and radio IDs two people or radios share, members who agreed to the repeater guidelines with no radio
-  ID and members who haven't answered, linking to Radio IDs
-  (:doc:`accounts`, "Radio checkout"). It needs ``accounts.edit_mdc``. Repeater Manager is a group, not an officer
-  position: ``data/migrations/0029`` kept the section to the group, and ``0031`` moved it to the group's role block
-  at the top of Home.
+- **Radios** (the Repeater Manager's) counts members' radios and transfers to approve, linking to Requests; LNL's
+  radios out of the charger and missing from it, linking to the Checkout view; and radio IDs two people or radios
+  share, members who agreed to the repeater guidelines with no radio ID and members who haven't answered, linking to
+  Radio IDs (:doc:`accounts`, "Radio checkout"). It needs ``accounts.edit_mdc``. Repeater Manager is a group, not an
+  officer position: ``data/migrations/0029`` kept the section to the group, and ``0031`` moved it to the group's role
+  block at the top of Home.
 
 ``data/migrations/0018`` tied the President's and Vice President's sections to their positions by exact title, as
 ``0016`` did the first two, ``0020`` the Treasurer's, ``0022`` the Head Projectionist's, ``0024`` the
-Secretary's and ``0027`` the Advisor's, the Technical Director's and the Webmaster's (rolling any of them back also removes a row it made and nobody changed).
+Secretary's and ``0027`` the Advisor's, the Technical Director's and the Webmaster's (rolling any of them back also
+removes a row it made and nobody changed).
+
+The box above every section that asks a member to read the repeater guidelines isn't a section: it shows to each member
+who hasn't answered, at every visit, and the admin can't turn it off (:doc:`accounts`).
 
 Models
 ------
@@ -136,8 +141,46 @@ Forms
 
 -----
 
-Decorators
-----------
+Markdown
+--------
+.. automodule:: data.markdown
+    :members:
+
+-----
+
+Sign-in and permission backends
+-------------------------------
+.. automodule:: data.backends
+    :members:
+    :undoc-members:
+
+-----
+
+Days and moments
+----------------
 .. automodule:: data.dates
     :members:
     :undoc-members:
+
+-----
+
+Scheduled jobs
+--------------
+:doc:`../develop/deploy` lists every job and when it runs.
+
+.. automodule:: data.jobs
+    :members:
+
+-----
+
+Where files are kept
+--------------------
+.. automodule:: data.storage
+    :members:
+
+-----
+
+Middleware
+----------
+.. automodule:: data.middleware
+    :members:

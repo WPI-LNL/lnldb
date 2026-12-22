@@ -1,0 +1,11 @@
+{% load crispy_forms_utils lnldb_tags %}
+{# crispy-bootstrap5's template, with one change: a form's scripts wait their turn (lnldb_tags.deferred). #}
+{% specialspaceless %}
+    {% if include_media %}{{ form.media|deferred }}{% endif %}
+    {% if form_show_errors %}
+        {% include "bootstrap5/errors.html" %}
+    {% endif %}
+    {% for field in form %}
+        {% include field_template %}
+    {% endfor %}
+{% endspecialspaceless %}

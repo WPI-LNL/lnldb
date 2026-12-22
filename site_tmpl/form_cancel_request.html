@@ -1,14 +1,14 @@
 {% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{# Canceling a PIT request. It is also opened from the link in an email, so Keep it is a link and not the browser's Back. #}
 
-{% block title %}Cancel PIT Request | Lens and Lights at WPI{% endblock %}
+{% block title %}Cancel PIT request | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ back_url }}">&larr; {{ back_label }}</a>{% endblock %}
 {% block page_title %}Cancel this training request?{% endblock %}
+{% block page_sub %}{{ object.projectionist.user }} · {{ object.level }}{% if object.scheduled_for %} · {{ object.scheduled_for|when }}{% endif %}{% endblock %}
 
 {% block page %}
 <form action="" method="post">{% csrf_token %}
-<button class="btn btn-danger" type="submit">Cancel the request</button> <button class="btn btn-outline-secondary" type="button" onclick="window.history.go(-1);">Keep it</button>
+<button class="btn btn-danger" type="submit">Cancel the request</button> <a class="btn btn-outline-secondary" href="{{ back_url }}">Keep it</a>
 </form>
-{% endblock %}
-
-{% block finalsay %}
-
 {% endblock %}

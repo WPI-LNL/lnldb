@@ -76,7 +76,7 @@ def formset_data(formset):
     return data
 
 
-class Entry(object):
+class Entry:
     """ A settled $100 purchase on a bank line, for the tests to change around it. """
 
     def entry(self, amount='-100.00', **routing):
@@ -113,7 +113,7 @@ class MessagesAreEscapedTests(FinanceViewTestCase):
     """ #1: a client's event name reached the Treasurer's page as markup. """
 
     def setUp(self):
-        super(MessagesAreEscapedTests, self).setUp()
+        super().setUp()
         self.grant('bill_event')
 
     def test_an_event_name_in_a_message_is_not_markup(self):
@@ -163,7 +163,7 @@ class SavedValuesStayOnOfferTests(Entry, FinanceViewTestCase):
     """ #3: something retired since was dropped by the next save of the entry. """
 
     def setUp(self):
-        super(SavedValuesStayOnOfferTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
 
     def test_an_archived_project_survives_fixing_a_typo(self):
@@ -218,41 +218,40 @@ class SavedValuesStayOnOfferTests(Entry, FinanceViewTestCase):
                          .fields['lnl_spend_category'].queryset)
 
 
-class BlankSplitRowsTests(Entry, FinanceViewTestCase):
+class BlankSplitRowsTests(FinanceViewTestCase):
     """
     Found while testing #3. Blank rows are drawn with the fund and category
     filled in, and a posted form isn't, so an unused row refused the save.
     """
 
     def setUp(self):
-        super(BlankSplitRowsTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
-        self.saved = self.entry()
-        self.url = reverse('finance:txn-detail', args=[self.saved.parent_transaction.pk])
+        self.txn = self.make_txn(op='OT-1', amount='-100.00', memo='Test line')
+        self.url = reverse('finance:txn-detail', args=[self.txn.pk])
+        self.formset = self.client.get(self.url).context['formset']
+        self.data = dict(formset_data(self.formset), **{
+            'slices-0-amount': '100.00', 'slices-0-fund_source': fund('legacy').pk,
+            'slices-0-lnl_spend_category': category('consumables').pk})
 
     def test_a_row_left_blank_does_not_stop_the_save(self):
-        form = self.client.get(self.url).context['formset'].forms[1]
-        self.assertTrue(form['fund_source'].value(), "This needs a blank row drawn with its fund filled in.")
-        self.resave_split(self.saved.parent_transaction)
-        self.saved.refresh_from_db()
-        self.assertEqual(self.saved.description, 'Saved from the split')
-        self.assertEqual(self.saved.parent_transaction.slices.count(), 1)
+        self.assertTrue(self.formset.forms[1]['fund_source'].value(),
+                        "This needs a blank row drawn with its fund filled in.")
+        self.client.post(self.url, self.data, follow=True)
+        self.assertEqual([entry.amount for entry in self.txn.slices.all()], [Decimal('-100.00')])
 
     def test_a_row_with_an_amount_still_has_to_be_right(self):
-        formset = self.client.get(self.url).context['formset']
-        data = formset_data(formset)
-        data['slices-1-amount'] = '50.00'
-        response = self.client.post(self.url, data, follow=True)
+        response = self.client.post(self.url, dict(self.data, **{'slices-1-amount': '50.00'}), follow=True)
         self.assertTrue(response.context['formset'].total_error_count() or
                         response.context['formset'].non_form_errors())
-        self.assertEqual(self.saved.parent_transaction.slices.count(), 1)
+        self.assertEqual(self.txn.slices.count(), 0)
 
 
 class ClosedRequestTests(Entry, FinanceViewTestCase):
     """ #7: closing a request after SGA paid froze every entry charged to it. """
 
     def setUp(self):
-        super(ClosedRequestTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.request = FundingRequest.objects.create(name='Fall lights', fiscal_year=2026)
         self.line = FRLineItem.objects.create(funding_request=self.request, name='Gels',
@@ -287,7 +286,7 @@ class BulkDrawUndoTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(BulkDrawUndoTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         from finance.tests.util import encumbrance
         self.header = encumbrance('Kit build', datetime.date(2025, 8, 1))
@@ -350,7 +349,7 @@ class EventDatesTests(FinanceViewTestCase):
     """ #5 and #15: an evening show is the next day in UTC, and MySQL needs help with __date. """
 
     def setUp(self):
-        super(EventDatesTests, self).setUp()
+        super().setUp()
         self.late = show('Late show')
         # 11pm on Sep 30 in Worcester, which is Oct 1 in UTC.
         self.late.datetime_start = timezone.make_aware(datetime.datetime(2025, 9, 30, 23, 0))
@@ -392,7 +391,7 @@ class DashboardSpendingTests(Entry, FinanceViewTestCase):
     """ #6: money only encumbered was on the dashboard as spent. """
 
     def setUp(self):
-        super(DashboardSpendingTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger')
         ParsedTransaction.objects.create(
             amount=Decimal('-750.00'), status=TransactionStatus.PENDING, effective_date=SEP,
@@ -420,7 +419,7 @@ class DeletingABillWithAnISDTests(FinanceViewTestCase):
     """ #8: the deleted bill's ISD left the worktag form locked, with no way to unlock it. """
 
     def setUp(self):
-        super(DeletingABillWithAnISDTests, self).setUp()
+        super().setUp()
         self.grant('bill_event')
         self.event = show('Spring Fest', client=OrgFactory())
 
@@ -493,7 +492,7 @@ class CrossYearOnTheSplitPageTests(Entry, FinanceViewTestCase):
     """ #9: the split page insisted on a tick box it did not have. """
 
     def setUp(self):
-        super(CrossYearOnTheSplitPageTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         request = FundingRequest.objects.create(name='Last year', fiscal_year=2025)
         self.line = FRLineItem.objects.create(funding_request=request, name='Gels', amount_awarded=Decimal('500.00'))
@@ -577,7 +576,7 @@ class ClientWorktagOnFileTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(ClientWorktagOnFileTests, self).setUp()
+        super().setUp()
         self.grant('edit_org_billing', 'view_events')
         self.org = OrgFactory(workday_fund=810, worktag='1111-AA')
         self.event = show('Spring Fest', client=self.org)

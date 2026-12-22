@@ -38,7 +38,7 @@
                     <div class="card-body">
                         {% for account, field in form.workday_rows %}
                             <div class="mb-3{% if field.errors %} lnl-has-error{% endif %}">
-                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
                                 {{ field }}
                                 {% for error in field.errors %}<div class="form-text">{{ error }}</div>{% endfor %}
                                 <div class="form-text">
@@ -69,7 +69,7 @@
                                             owed to LNL. If SGA has refused some of it, write that much off to
                                             {{ proposal.account.own_fund }}.
                                         </p>
-                                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
                                         {{ field }}
                                         <div class="form-text">{{ field.help_text }}</div>
                                     {% endif %}
@@ -99,7 +99,7 @@
                     <div class="card-header">4. Close</div>
                     <div class="card-body">
                         <div class="mb-3">
-                            <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
+                            <label class="form-label" for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
                             {{ form.notes }}
                             <div class="form-text">{{ form.notes.help_text }}</div>
                         </div>

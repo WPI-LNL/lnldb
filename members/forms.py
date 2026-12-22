@@ -27,7 +27,8 @@ def trainer_problem(training_type, trainer, day):
 
 
 class TrainerCheckMixin(forms.Form):
-    """ The trainer must have held the training on the day, unless "Record anyway" is ticked.
+    """ What recording a session and editing one both check: its date isn't in the future, and the trainer held the
+    training on the day, unless "Record anyway" is ticked.
 
     The checkbox is only shown once the check has failed (or was already ticked), so the usual case never sees it.
     """
@@ -50,6 +51,12 @@ class TrainerCheckMixin(forms.Form):
         if self.offer_override:
             fields.append('record_anyway')
         return Layout(*fields, FormActions(Submit('save', self.submit_label)))
+
+    def clean_date(self):
+        """A session can't be in the future."""
+        if self.cleaned_data['date'] > date.today():
+            raise ValidationError('This date must not be in the future.')
+        return self.cleaned_data['date']
 
     def check_trainer(self, cleaned_data):
         """Refuse a trainer who wasn't qualified on the day, and offer Record anyway."""
@@ -79,12 +86,6 @@ class TrainingForm(TrainerCheckMixin):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.build_helper()
-
-    def clean_date(self):
-        """A session can't be in the future."""
-        if self.cleaned_data['date'] > date.today():
-            raise ValidationError('This date must not be in the future.')
-        return self.cleaned_data['date']
 
     def clean(self):
         cleaned_data = super().clean()
@@ -116,12 +117,6 @@ class TrainingEditForm(TrainerCheckMixin, forms.ModelForm):
             count, 'person' if count == 1 else 'people', 'has' if count == 1 else 'have')
         self.fields['apply_expiry'].help_text = 'Anyone whose expiry was changed on its own keeps theirs.'
         self.build_helper()
-
-    def clean_date(self):
-        """A session can't be in the future."""
-        if self.cleaned_data['date'] > date.today():
-            raise ValidationError('This date must not be in the future.')
-        return self.cleaned_data['date']
 
     def clean(self):
         """The trainer can't also be trained in the session, and must pass the trainer check."""

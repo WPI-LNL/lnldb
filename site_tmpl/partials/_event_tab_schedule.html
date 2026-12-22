@@ -1,0 +1,80 @@
+{% load lnldb_tags %}
+{% load permissionif %}
+{% comment %}
+    The event page's Schedule tab: its times and parts, the other places it uses and the rain plan. Drawn by
+    uglydetail.html (events.views.flow.viewevent). Needs `event` and `request`, and what _when_and_where
+    gathers.
+{% endcomment %}
+<div id="schedule" class="tab-pane">
+    <div class="lnl-section-head">
+        <h2 class="lnl-section-title">Schedule</h2>
+        {% if not event.closed %}
+            {% permission request.user has 'events.edit_event_times' of event %}
+                <a class="btn btn-outline-primary" href="{% url "events:occurrences" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit schedule</a>
+            {% endpermission %}
+        {% endif %}
+    </div>
+    <table class="lnl-facts-table table">
+        {% if event.datetime_setup_complete %}{% include 'partials/_event_schedule_row.html' with label="Setup complete by" at=event.datetime_setup_complete only %}{% endif %}
+        {% if event.time_unknown %}
+            <tr><th>When</th><td>{{ event.datetime_nice }}</td></tr>
+        {% else %}
+            {% include 'partials/_event_schedule_row.html' with label="Start" at=event.datetime_start only %}
+            {% include 'partials/_event_schedule_row.html' with label="End" at=event.datetime_end only %}
+        {% endif %}
+    </table>
+    {% comment %}
+        Hour by hour on a screen wide enough (event-schedule.js draws the grid from flow.schedule_by_day),
+        and day by day on a phone and on paper, where seven columns can't fit.
+    {% endcomment %}
+    {% if not schedule_days %}<p class="text-body-secondary">No parts of its own yet: it runs from its start to its end. Setup, each show and strike can each have their times on Edit schedule.</p>{% endif %}
+    {% if schedule_grid %}
+        <div class="lnl-schedule-grid" id="schedule-grid" data-lnl-schedule="schedule-grid-data"></div>
+        {{ schedule_grid|json_script:"schedule-grid-data" }}
+        {% if schedule_days %}<p class="lnl-schedule-key">The shading behind the parts is the event itself, from its start to its end.</p>{% endif %}
+    {% endif %}
+    {% if schedule_days %}
+        <div class="lnl-schedule-days{% if schedule_grid %} lnl-schedule-days-narrow{% endif %}">
+            {% for day in schedule_days %}
+                <h3 class="lnl-subsection-title">{{ day.date|day }}</h3>
+                <table class="lnl-facts-table table lnl-schedule-day">
+                    {% for part in day.parts %}
+                        <tr>
+                            <th>{{ part.start|timerange:part.end }}</th>
+                            <td>{{ part.name }}{% if part.location and part.location_id != event.location_id %} <span class="text-body-secondary">in {{ part.location }}</span>{% endif %}{% if not part.display_on_cal %} <span class="text-body-secondary">· not on calendars</span>{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                </table>
+            {% endfor %}
+        </div>
+    {% endif %}
+    <div class="lnl-section-head">
+        <h2 class="lnl-section-title">Places</h2>
+        {% if not event.closed %}
+            {% permission request.user has 'events.edit_event_text' of event %}
+                <a class="btn btn-outline-primary" href="{% url "events:places" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit other places</a>
+            {% endpermission %}
+        {% endif %}
+    </div>
+    <table class="lnl-facts-table table">
+        <tr><th>{% if rain.active %}In its rain location{% else %}Now in{% endif %}</th><td>{{ event.location }}</td></tr>
+        {% for place in event.places.all %}{% if not place.active and place.location_id != event.location_id %}
+            <tr><th>{{ place.role }}</th><td>{{ place.location }}</td></tr>
+        {% endif %}{% endfor %}
+    </table>
+    {% if rain and can_call_rain %}
+        {% permission request.user has 'events.call_rain_plan' of event %}
+            <form method="post" action="{% url 'events:rain-plan' event.id %}">
+                {% csrf_token %}
+                {% if rain.active %}
+                    <input type="hidden" name="on" value="0">
+                    <button class="btn btn-outline-secondary" type="submit">Call off the rain plan</button>
+                {% else %}
+                    <input type="hidden" name="on" value="1">
+                    <button class="btn btn-outline-primary" type="submit"
+                            data-confirm="Move the event to {{ rain.location }}? The crew will be told. The client will not.">Call the rain plan</button>
+                {% endif %}
+            </form>
+        {% endpermission %}
+    {% endif %}
+</div>

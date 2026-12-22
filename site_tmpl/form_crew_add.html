@@ -1,13 +1,15 @@
 {% extends 'base_admin.html' %}
 {% load static %}
 {% load crispy_forms_tags %}
+
+{% block title %}Crew for {{ event }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
 
 {% block page %}
     <div class="row">
         <div class="col-md-12">
-                <h4>Current crew </h4>
+                <h2 class="lnl-section-title">Current crew</h2>
                 <table class="table">
                     {% for crew in event.crew.all %}
                     
@@ -16,11 +18,12 @@
                         <td class="lnl-row-remove"><form class="lnl-form-inline" action="{% url "events:remove-crew" event.id crew.id %}" method="post">{% csrf_token %}<button type="submit" class="btn btn-link text-danger lnl-x" title="Remove {{ crew }}" aria-label="Remove {{ crew }}">&times;</button></form></td>
                     </tr>
                     {% empty %}
-                    <tr class="table-warning"><td> No Crew Set </td></tr>
+                    <tr><td class="text-body-secondary">No crew yet.</td></tr>
                     {% endfor %}
                 </table>
-                <h4>Add more</h4>
+                <h2 class="lnl-section-title">Add more</h2>
                 {% crispy formset %}
+                {% include 'partials/_form_cancel.html' %}
         </div>
     </div>
 {% endblock %}

@@ -111,7 +111,7 @@
     /* A form sent back with errors keeps its ticked boxes. */
     document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('.lnl-row-flag input[type="checkbox"]:checked').forEach(function (flag) {
-            var row = flag.closest('tr');
+            var row = flag.closest('tr, [data-saved]');
             if (row.hasAttribute('data-saved')) { stage(row, true); } else { drop(row); }
         });
     });

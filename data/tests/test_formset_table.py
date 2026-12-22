@@ -169,6 +169,18 @@ class FormsetPageTests(ViewTestCase):
             with self.subTest(url=url):
                 self.assertNotContains(self.client.get(url), 'data-add-row=')
 
+    def test_more_lines_take_no_more_queries(self):
+        # A dropdown fed from the database is read once for the table, not once a line.
+        projectionist = Projectionist.objects.create(user=self.user)
+        level = PITLevel.objects.create(name_short='P1', name_long='PIT 1', ordering=1)
+
+        def passed(n):
+            for _ in range(n):
+                PitInstance.objects.create(projectionist=projectionist, pit_level=level, created_on=timezone.localdate())
+        url = reverse('projection:edit', args=[projectionist.pk])
+        self.assertQueriesHold(url, passed)
+        self.assertContains(self.client.get(url), '<option value="%d" selected>PIT 1 (P1)</option>' % level.pk, count=5)
+
     def test_a_table_opens_with_its_saved_lines_and_one_blank_line_only_when_it_has_none(self):
         url = reverse('events:oneoffs', args=[self.event.pk])
         self.assertEqual(self.client.get(url).context['formset'].total_form_count(), 1)
@@ -185,7 +197,7 @@ class FormsetPageTests(ViewTestCase):
                 page = self.client.get(reverse(name, args=[self.event.pk]))
                 self.assertContains(page, 'class="btn btn-outline-secondary lnl-form-cancel" href="%s"'
                                     % reverse('events:detail', args=[self.event.pk]))
-                self.assertContains(page, '<div class="lnl-page-sub">' + sub)
+                self.assertContains(page, sub)
 
     def test_called_for_folds_to_all_occurrences(self):
         baker.make('events.EventOccurrence', event=self.event, name='Setup')

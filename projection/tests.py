@@ -1,7 +1,8 @@
+from django.http import HttpResponse
 from django.test import TestCase
 from django.urls import reverse
 from data.tests.util import ViewTestCase
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.forms.formsets import formset_factory
 from events.tests.generators import (CategoryFactory, LeadFactory, Event2019Factory, EventFactory, LocationFactory,
                                      ServiceFactory, ServiceInstanceFactory, UserFactory)
@@ -13,6 +14,7 @@ from django.utils import timezone
 from . import models, forms, views
 import datetime
 import logging
+from unittest import mock
 
 
 # Disable annoying permission warnings
@@ -91,8 +93,35 @@ class ProjViewTest(ViewTestCase):
         proj = models.Projectionist.objects.create(user=self.user)
         proj.save()
 
-        # with people
-        self.assertOk(self.client.get(reverse("projection:grid")))
+        # with people. An expired license is in words, not only the row's color
+        self.assertNotContains(self.client.get(reverse("projection:grid")), 'Expired')
+        level = models.PITLevel.objects.create(name_long="PIT 1", name_short="P1")
+        models.PitInstance.objects.create(projectionist=proj, pit_level=level, created_on=timezone.now())
+        proj.license_expiry = timezone.localdate()
+        proj.save()
+        for name in ('grid', 'list'):
+            self.assertContains(self.client.get(reverse("projection:" + name)), '<span class="lnl-tag lnl-tag-danger">Expired</span>')
+
+    def test_the_lists_show_valid_levels_and_take_no_more_queries_for_more_people(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        levels = [models.PITLevel.objects.create(name_short='P%d' % n, name_long='PIT %d' % n, ordering=n)
+                  for n in (1, 2, 3)]
+
+        def trained(n):
+            for person in UserFactory.create_batch(n):
+                projectionist = models.Projectionist.objects.create(user=person)
+                for level in levels:  # the highest was taken away again
+                    models.PitInstance.objects.create(projectionist=projectionist, pit_level=level,
+                                                      created_on=timezone.localdate(), valid=level != levels[2])
+        for name in ('projection:list', 'projection:grid'):
+            with self.subTest(name=name):
+                self.assertQueriesHold(reverse(name), trained)
+        someone = models.Projectionist.objects.first()
+        self.assertEqual((someone.level.pit_level, sorted(someone.validlevels)), (levels[1], ['P1', 'P2']))
+        someone = models.Projectionist.objects.first()
+        with self.assertNumQueries(1):  # where nothing was prefetched, such as the PDF, not one a level either
+            self.assertEqual(len(someone.validlevels), 2)
+        self.assertContains(self.client.get(reverse('projection:list')), 'PIT 2 (P2)', count=10)
 
     def test_pdf(self):
         # make sure normies can't see this
@@ -384,13 +413,16 @@ class ProjViewTest(ViewTestCase):
         # Test posting of data (invalid and valid)
         resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue") %
                                 (reverse("projection:add-films"), self.user.pk), invalid_data)
-        self.assertNotContains(resp, "Events Added")
+        self.assertNotContains(resp, "Events added")
         self.assertOk(resp)
 
         resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue") %
-                                (reverse("projection:add-films"), self.user.pk), valid_data)
+                                (reverse("projection:add-films"), self.user.pk), valid_data, follow=True)
         self.assertContains(resp, "Events added")
         self.assertOk(resp)
+        made = Event2019.objects.count()
+        self.assertContains(self.client.get(resp.redirect_chain[-1][0]), "Test Film #2")  # opened again, it makes nothing
+        self.assertEqual(Event2019.objects.count(), made)
 
         # Check that event was automatically approved
         film = Event2019.objects.get(
@@ -418,7 +450,7 @@ class ProjViewTest(ViewTestCase):
         # test that events don't automatically get approved if we tell them not to
         valid_data['form-0-name'] = "Test Film 3"
         resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=False&save=Continue") %
-                                (reverse("projection:add-films"), self.user.pk), valid_data)
+                                (reverse("projection:add-films"), self.user.pk), valid_data, follow=True)
         self.assertContains(resp, "Events added")
         self.assertOk(resp)
         film = Event2019.objects.get(
@@ -432,7 +464,7 @@ class ProjViewTest(ViewTestCase):
         self.user.user_permissions.remove(permission)
         valid_data['form-0-name'] = "Test Film 2"
         resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue") %
-                                (reverse("projection:add-films"), self.user.pk), valid_data)
+                                (reverse("projection:add-films"), self.user.pk), valid_data, follow=True)
         self.assertContains(resp, "Events added")
         self.assertOk(resp)
         film = Event2019.objects.get(
@@ -453,7 +485,7 @@ class ProjViewTest(ViewTestCase):
         missing = forms.BulkCreateForm(data=dict(details, showing='client'))
         self.assertEqual(set(missing.errors), {'billing'})  # the service can be added on each event later
 
-        week = {'date': datetime.date(2030, 1, 5), 'name': 'Dune', 'saturday': True}
+        week = {'date': timezone.localdate() + datetime.timedelta(days=300), 'name': 'Dune', 'saturday': True}
 
         def make(**basics):
             return forms.DateEntryFormSetBase(data=week).save_objects(
@@ -577,7 +609,8 @@ class ProjViewTest(ViewTestCase):
         permission = Permission.objects.get(codename='view_pits')
         self.user.user_permissions.add(permission)
 
-        self.assertOk(self.client.get(reverse("projection:edit-request", args=[request.id])), 200)
+        page = self.client.get(reverse("projection:edit-request", args=[request.id]))
+        self.assertContains(page, '<a class="lnl-page-back" href="%s">' % reverse("projection:grid"))
         self.assertOk(self.client.get(reverse("projection:cancel-request", args=[request.id])), 200)
 
         # On valid post, without edit permissions, should redirect to projection:grid
@@ -664,7 +697,10 @@ class ProjViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="view_pits")
         self.user.user_permissions.add(permission)
 
-        self.assertOk(self.client.get(reverse("projection:cancel-request", args=[1])))
+        # Says whose request it is, and Keep it leads somewhere even when the page was opened from an email
+        page = self.client.get(reverse("projection:cancel-request", args=[1]))
+        self.assertContains(page, str(self.user))
+        self.assertContains(page, '<a class="btn btn-outline-secondary" href="%s">Keep it</a>' % reverse("projection:grid"))
 
         self.assertRedirects(self.client.post(reverse("projection:cancel-request", args=[1])),
                              reverse("projection:grid"))
@@ -675,6 +711,39 @@ class ProjViewTest(ViewTestCase):
 
         self.assertRedirects(self.client.post(reverse("projection:cancel-request", args=[2])),
                              reverse("projection:pit-schedule"))
+
+    def test_a_level_taken_away_is_not_licensed_and_nobody_is_listed_twice(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=['view_pits', 'edit_pits']))
+        level = models.PITLevel.objects.create(name_short="L", name_long="Licensed", ordering=9)
+        twice, revoked = [models.Projectionist.objects.create(user=person) for person in UserFactory.create_batch(2)]
+        for person, valid in ((twice, True), (twice, True), (revoked, False)):
+            models.PitInstance.objects.create(projectionist=person, pit_level=level, valid=valid,
+                                              created_on=timezone.localdate())
+        with mock.patch('pdfs.views.generate_pdf', side_effect=lambda data, *args: HttpResponse()) as drawn:
+            self.client.get(reverse('projection:pdf'))
+        self.assertEqual(list(drawn.call_args.args[0]['licensed_users']), [twice])
+        self.assertEqual(list(drawn.call_args.args[0]['unlicensed_users']), [revoked])
+        alumni = Group.objects.get_or_create(name='Alumni')[0]
+        alumni.user_set.add(twice.user, revoked.user)
+        with mock.patch('pdfs.views.generate_pdf', side_effect=lambda data, *args: HttpResponse()) as drawn:
+            self.client.get(reverse('projection:pdf'))
+        self.assertEqual(list(drawn.call_args.args[0]['alumni_users']), [twice])
+        alumni.user_set.clear()
+        self.assertEqual(list(self.client.get(reverse('projection:grid')).context['licensed_users']), [twice])
+        # Bulk entry gives it back on the row they have, and makes no second one
+        form = forms.BulkUpdateForm(data={'users': str(revoked.user.pk), 'date': timezone.localdate(),
+                                          'pit_level': str(level.pk)})
+        self.assertTrue(form.is_valid(), form.errors)
+        form.create_updates()
+        self.assertTrue(revoked.pitinstances.get().valid)
+
+    def test_completing_a_pit_with_no_date_records_today(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
+        person = models.Projectionist.objects.create(user=self.user)
+        level = models.PITLevel.objects.create(name_short="P2", name_long="PIT2", ordering=1)
+        request = models.PitRequest.objects.create(projectionist=person, level=level, approved=True)
+        self.client.post(reverse('projection:pit-complete', args=[request.pk]))
+        self.assertEqual(person.pitinstances.get().created_on, timezone.localdate())
 
     def test_completing_a_pit_they_have_rows_for_already(self):
         self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
@@ -716,7 +785,7 @@ class FilmsTests(ViewTestCase):
     """ Projection > Films: the films, upcoming or past. Only films are projection, whatever services an event books. """
 
     def setUp(self):
-        super(FilmsTests, self).setUp()
+        super().setUp()
         self.film = ServiceFactory.create(category=CategoryFactory(name="Projection", is_projection=True))
         self.sound = ServiceFactory.create(category=CategoryFactory(name="Sound"))
         self.url = reverse("projection:films")
@@ -751,7 +820,7 @@ class FilmsTests(ViewTestCase):
         self.event('Film With Sound', 2, self.film, self.sound, self.film)
         self.event('Film On The Quad', 2, self.film, kind=event)  # an Event that books projection isn't one
         self.event('Concert', 3, self.sound, kind=event)
-        self.event('On Now', 0)  # LNL's own showings book no service
+        self.event('On Now', 0)  # a showing with no title yet may book no service
         self.event('Last Week', -7, self.film)
         old = EventFactory.create(event_name='Old Film', approved=True, kind=EventKind.for_purpose(EventKind.Purpose.FILM),
                                   datetime_start=timezone.now() - datetime.timedelta(days=900),
@@ -763,6 +832,8 @@ class FilmsTests(ViewTestCase):
         self.assertEqual(self.names(), ['On Now', 'Film With Sound', 'Later Film'])
         self.assertEqual(self.names('?when=past'), ['Last Week', 'Old Film'])
         self.assertContains(self.client.get(self.url + '?when=past'), str(self.user))
+        self.event('Called Off', 4, cancelled=True)
+        self.assertContains(self.client.get(self.url), 'lnl-status-off')
 
     def test_leaves_out_what_the_event_list_leaves_out(self):
         self.event('Hidden Film', 1, self.film, sensitive=True)

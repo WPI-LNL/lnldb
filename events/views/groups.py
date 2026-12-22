@@ -4,6 +4,7 @@ for billing takes ``events.review_event``, as reviewing an event does."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -14,7 +15,9 @@ from events.forms import EventGroupForm, ProgramForm, StepForm
 from events.models import BaseEvent, EventGroup, Program
 from events.workflow import Refused
 from events.states import NOT_OFF, SETTLED, State
+from events.visibility import can_view, visible_to
 from helpers.revision import set_revision_comment
+from helpers.util import row_ids
 
 
 @login_required
@@ -23,8 +26,9 @@ def program_list(request):
     """Every program, and the groups that stand alone."""
     programs = groups.own_or_visible(request.user, Program.objects.all())
     alone = groups.own_or_visible(request.user, EventGroup.objects.filter(program__isnull=True))
-    show = [(title, [(item, groups.visible_events_of(request.user, item)) for item in items])
-            for title, items in (('Programs', programs), ('Groups on their own', alone))]
+    events = groups.visible_of(request.user, BaseEvent.objects.filter(Q(program__in=programs) | Q(group__in=alone)))
+    show = [(title, [(item, [event for event in events if getattr(event, under) == item.pk]) for item in items])
+            for title, items, under in (('Programs', programs, 'program_id'), ('Groups on their own', alone, 'group_id'))]
     return render(request, 'event_programs.html', {'sections': show})
 
 
@@ -56,10 +60,11 @@ def group(request, id):
     events = groups.visible_events_of(request.user, item)
     user = request.user
     sees_money = user.has_perm('events.view_event_billing')
+    sees_all = groups.sees_all(user, item)
     return render(request, 'event_group.html', {
         'group': item, 'events': events, 'summary': groups.summary(events),
         'positions': item.positions.select_related('person').prefetch_related('areas__category'),
-        'assigns': user.has_perm('events.assign_positions'),
+        'assigns': user.has_perm('events.assign_positions') and sees_all,
         'edits': user.has_perm('events.edit_event_groups') and not item.is_billed,
         'copies': user.has_perm('events.edit_event_groups') and user.has_perm('events.add_raw_event') and events,
         'sees_reports': user.has_perm('events.view_event_reports'),
@@ -68,8 +73,8 @@ def group(request, id):
         'my_report_url': reports.write_url(group=item) if reports.is_chief(user, item) else None,
         'documents': documents.history(item) if sees_money else [],
         'stale_quote': documents.stale_quote(item) if sees_money else None,
-        'sends': user.has_perm('events.send_event_documents') and documents.can_quote(item),
-        'costs': costs_of(item.events.all()) if sees_money else [], 'several': True,
+        'sends': user.has_perm('events.send_event_documents') and sees_all and documents.can_quote(item),
+        'costs': costs_of(events) if sees_money else [], 'several': True,
         'sees_money': sees_money, 'total': groups.total(events) if sees_money else None,
         'can_review': user.has_perm('events.review_event') and not item.reviewed_on and events,
         'review_due': bool(events) and all(event.over or event.state in SETTLED for event in events),
@@ -98,13 +103,19 @@ def edit_program(request, id=None):
 @login_required
 @permission_required('events.edit_event_groups', raise_exception=True)
 def edit_group(request, id=None):
-    """Make or change a group. Its events take a new payer at once, and a new place if the box says so."""
+    """Make or change a group. Its events take a new payer at once, and a new place if the box says so, so changing one
+    takes seeing them all."""
     item = get_object_or_404(EventGroup, pk=id) if id else None
+    if item is not None and not groups.sees_all(request.user, item):
+        messages.error(request, "Some of this group's events are hidden from you, so someone who can see them all has to change it.")
+        return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
     if item is not None and item.is_billed:
         messages.error(request, "This group has its bill, so it can't be changed.")
         return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
     old_location = item.location_id if item else None
-    form = EventGroupForm(request.POST or None, instance=item, initial={'program': request.GET.get('program')})
+    # Only a new group starts in the program asked for: one being changed keeps its own
+    form = EventGroupForm(request.POST or None, instance=item,
+                          initial=None if item else {'program': request.GET.get('program')})
     if request.method == 'POST' and form.is_valid():
         item = form.save()
         if id:
@@ -122,15 +133,16 @@ def edit_group(request, id=None):
 @login_required
 @permission_required('events.edit_event_groups', raise_exception=True)
 def add_to_group(request, id):
-    """Put existing events in a group."""
+    """Put existing events in a group: any the person can see."""
     item = get_object_or_404(EventGroup, pk=id)
-    soon = BaseEvent.objects.filter(NOT_OFF, group__isnull=True).exclude(state=State.CLOSED).exclude(
-        billings__isnull=False).exclude(multibillings__isnull=False).order_by('-datetime_start')
+    seen = visible_to(request.user, BaseEvent.objects.all())
+    soon = seen.filter(NOT_OFF, group__isnull=True).exclude(state=State.CLOSED).exclude(
+        billings__isnull=False).exclude(multibillings__isnull=False).select_related('location').order_by('-datetime_start')
     asked = request.GET.get('q', '').strip()
     found = soon.filter(event_name__icontains=asked)[:30] if asked else soon[:30]
     if request.method == 'POST':
         added, had_review = 0, item.reviewed_on is not None
-        for event in BaseEvent.objects.filter(pk__in=request.POST.getlist('events')):
+        for event in seen.filter(pk__in=row_ids(request.POST.getlist('events'))):
             try:
                 set_revision_comment('Added to the group "%s"' % item, None)
                 groups.join(event, item, request.user)
@@ -151,6 +163,8 @@ def add_to_group(request, id):
 def leave_group(request, id):
     """Take an event out of its group. It keeps its place and payer, and stays LNL's own if the group's were."""
     event = get_object_or_404(BaseEvent, pk=id)
+    if not can_view(request.user, event):
+        raise PermissionDenied
     item = event.group
     if item is None:
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
@@ -168,9 +182,12 @@ def leave_group(request, id):
 @login_required
 @permission_required('events.review_event', raise_exception=True)
 def review_group(request, id):
-    """Review a group for billing, in one step with every event in it."""
+    """Review a group for billing, in one step with every event in it, by someone who can see them all."""
     item = get_object_or_404(EventGroup, pk=id)
     back = HttpResponseRedirect(reverse('events:group', args=[item.pk]))
+    if not groups.sees_all(request.user, item):
+        messages.error(request, "Some of this group's events are hidden from you, so someone who can see them all has to review it.")
+        return back
     if item.reviewed_on:
         messages.info(request, "This group has already been reviewed.")
         return back

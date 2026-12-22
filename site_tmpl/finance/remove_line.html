@@ -9,11 +9,11 @@
         <div class="col-md-7">
             <div class="card">
                 <div class="card-body">
-                    <dl class="fin-kv">
+                    <dl class="fin-kv mb-3">
                         <dt>Date</dt><dd>{{ txn.accounting_date|date:"M j, Y" }}</dd>
                         <dt>Amount</dt><dd class="{{ txn.net_amount|money_class }}"><strong>{{ txn.net_amount|money }}</strong></dd>
-                        <dt>Payee</dt><dd>{{ txn.payee|default:"—" }}</dd>
-                        <dt>Reference</dt><dd>{% if txn.reference %}<code>{{ txn.reference }}</code>{% else %}—{% endif %}</dd>
+                        <dt>Payee</dt><dd>{{ txn.payee|or_dash }}</dd>
+                        <dt>Reference</dt><dd>{% if txn.reference %}<code>{{ txn.reference }}</code>{% else %}<span class="lnl-na">—</span>{% endif %}</dd>
                         {% if txn.memo %}<dt>Memo</dt><dd>{{ txn.memo }}</dd>{% endif %}
                         {% if txn.source_file %}<dt>Imported from</dt><dd>{{ txn.source_file }}</dd>{% endif %}
                     </dl>

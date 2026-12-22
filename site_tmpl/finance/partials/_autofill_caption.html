@@ -13,11 +13,11 @@
         <span class="bi {% if autofilled.source == 'default' %}bi-question-circle{% elif autofilled.source == 'kept' %}bi-bookmark{% else %}bi-box-arrow-in-down{% endif %}"></span>{{ autofilled.reason }}
     </span>
 {% elif suggestion %}
-    <span class="fin-note fin-suggest fin-suggest-{{ suggestion.css_class }}"
-          data-target="{{ field.id_for_label }}"
-          data-value="{{ suggestion.value }}"
-          data-label="{{ suggestion.label }}"
-          title="{{ suggestion.reason }}">
+    <button type="button" class="fin-note fin-suggest fin-suggest-{{ suggestion.css_class }}"
+            data-target="{{ field.id_for_label }}"
+            data-value="{{ suggestion.value }}"
+            data-label="{{ suggestion.label }}"
+            title="{{ suggestion.reason }}">
         <span class="bi bi-lightning"></span>{{ suggestion.label|truncatechars:30 }}
-    </span>
+    </button>
 {% endif %}

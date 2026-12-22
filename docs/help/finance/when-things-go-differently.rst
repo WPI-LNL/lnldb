@@ -112,6 +112,18 @@ Closing events while money is still owed                Close the event from its
 ======================================================  ===============================================================
 
 
+Two People Working at Once
+--------------------------
+
+Two people can settle, match and bill at the same time. Whoever clicks second waits a moment for the first, and then
+works from what the first one left. So a match may take less from an encumbrance than the page showed, and a line the
+other person has just settled is refused with `already has entries for its whole amount`.
+
+A page left open can show an old figure. If an encumbrance or an entry was drawn on or changed since you opened its
+page, or a line got an entry since you opened it to split it, saving is refused and the message says so. Open the page
+again and make the change there.
+
+
 Remove a Line Imported by Mistake
 ---------------------------------
 

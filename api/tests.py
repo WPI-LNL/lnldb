@@ -1,5 +1,4 @@
-# -*- coding: utf-8 -*-
-from __future__ import unicode_literals
+"""The public API: what each endpoint answers and leaves out, with no login."""
 from data.tests.util import ViewTestCase
 from django.db import connection
 from django.test.client import RequestFactory
@@ -9,6 +8,7 @@ from django.contrib.auth.models import Group
 from django.contrib.sites.shortcuts import get_current_site
 from django.utils import timezone
 import datetime
+import re
 from .templatetags import path_safe
 from accounts.models import Officer
 from events.tests.generators import UserFactory, Event2019Factory, term_around
@@ -21,7 +21,6 @@ import logging
 logging.disable(logging.WARNING)
 
 
-# Create your tests here.
 class APIViewTest(ViewTestCase):
     def test_path_safe(self):
         string = "Home/LNL/Directory"
@@ -285,9 +284,23 @@ class APIViewTest(ViewTestCase):
 
 class AskingWronglyTests(ViewTestCase):
     def test_a_value_that_makes_no_sense_is_a_bad_request(self):
-        for address in ('/api/v1/events?id=abc', '/api/v1/events?start=abc', '/api/v1/events?start=abc&end=2027-01-01',
+        for address in ('/api/v1/events?id=abc', '/api/v1/events?id=' + '9' * 23, '/api/v1/events?start=abc', '/api/v1/events?start=abc&end=2027-01-01',
                         '/api/v1/office-hours?day=x', '/api/v1/office-hours?start=x'):
             self.assertEqual(self.client.get(address, follow=True).status_code, 400, address)
+
+    def test_more_officers_and_hours_take_no_more_queries(self):
+        exec_group, term = Group.objects.create(name='Officer'), term_around(timezone.localdate(), test=self)
+        office = Location.objects.create(name="Office", building=Building.objects.create(name="Example Hall"))
+
+        def officers(n):
+            for person in UserFactory.create_batch(n):
+                exec_group.user_set.add(person)
+                Officer.objects.create(user=person, title='Officer %d' % person.pk)
+                OfficeHour.objects.create(term=term, officer=person, day=2, location=office,
+                                          hour_start=datetime.time(10), hour_end=datetime.time(11))
+        for address in ('/api/v1/officers', '/api/v1/office-hours'):
+            with self.subTest(address=address):
+                self.assertQueriesHold(address, officers)
 
     def test_more_events_take_no_more_queries(self):
         def count():
@@ -298,6 +311,13 @@ class AskingWronglyTests(ViewTestCase):
         one = count()
         Event2019Factory.create_batch(3, event_name='Show', state='confirmed')
         self.assertEqual(count(), one)
+
+
+class ReferencePageTests(ViewTestCase):
+    def test_it_loads_nothing_from_another_site(self):
+        page = self.client.get('/api/schema/swagger/').content.decode()
+        self.assertIn('swagger-ui-bundle.js', page)
+        self.assertEqual([address for address in re.findall(r'(?:src|href)="([^"]+)"', page) if '//' in address], [])
 
 
 class MeetingsAPITests(ViewTestCase):

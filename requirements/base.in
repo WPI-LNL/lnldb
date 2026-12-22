@@ -31,9 +31,11 @@ django-reversion
 django-watson
 djangorestframework
 drf-spectacular
+drf-spectacular-sidecar  # the API reference page's scripts
 django-saml2-auth-community  # was grafana-django-saml2-auth, renamed upstream
 
 # Files and documents
+html5lib  # cleans what Markdown makes (data/markdown.py)
 openpyxl
 pillow
 pypdf

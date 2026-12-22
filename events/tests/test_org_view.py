@@ -1,3 +1,4 @@
+import uuid
 from unittest import mock
 
 from django.test import override_settings
@@ -7,7 +8,7 @@ from django.utils import timezone
 from django.contrib.auth.models import Permission
 
 from .. import models
-from .generators import OrgFactory, Event2019Factory
+from .generators import OrgFactory, Event2019Factory, UserFactory
 from data.tests.util import ViewTestCase
 import logging
 
@@ -30,9 +31,105 @@ class HiddenEventTests(ViewTestCase):
         self.assertContains(self.client.get(url), 'Quiet Show')
 
 
+class ClientPeopleTests(ViewTestCase):
+    def test_everyone_on_every_client_of_an_event_has_it(self):
+        event = Event2019Factory.create(visibility='officers')
+        people = [UserFactory.create(is_superuser=False) for _ in range(4)]
+        for person in people:
+            org = OrgFactory.create()
+            org.associated_users.add(person)
+            event.org.add(org)
+        self.assertEqual([person.has_perm('events.edit_event_text', event) for person in people], [True] * 4)
+        self.assertFalse(self.user.has_perm('events.edit_event_text', event))
+
+    def test_a_clients_people_are_listed_for_who_may_see_them(self):
+        org = OrgFactory.create(name='Drama')
+        org.associated_users.add(UserFactory.create(first_name='Pat', last_name='Example'))
+        self.user.user_permissions.add(Permission.objects.get(codename='view_org'))
+        url = reverse('orgs:detail', args=[org.pk])
+        self.assertNotContains(self.client.get(url), 'Pat Example')
+        self.user.user_permissions.add(Permission.objects.get(codename='list_org_members'))
+        self.assertContains(self.client.get(url), 'Pat Example')
+
+
+class TransferTests(ViewTestCase):
+    """ Handing a client over from the emailed link: who can accept it, when, and what ends it early. """
+
+    def setUp(self):
+        super().setUp()
+        self.owner, self.friend = [UserFactory.create(is_superuser=False) for _ in range(2)]
+        self.org = OrgFactory.create(name='Drama', user_in_charge=self.owner)
+        self.org.associated_users.add(self.user, self.friend)
+        self.start()
+
+    def start(self, days_ago=0, **fields):
+        self.transfer = models.OrganizationTransfer.objects.create(**dict(dict(
+            org=self.org, initiator=self.user, new_user_in_charge=self.friend, old_user_in_charge=self.owner,
+            uuid=uuid.uuid4(), expiry=timezone.now() + timezone.timedelta(days=5)), **fields))
+        models.OrganizationTransfer.objects.filter(pk=self.transfer.pk).update(
+            created=timezone.now() - timezone.timedelta(days=days_ago))
+
+    def accept(self, person, method='post'):
+        """What the page says, and who owns the client afterwards."""
+        self.client.force_login(person)
+        page = getattr(self.client, method)(reverse('my:org-accept', args=[self.transfer.uuid.hex]))
+        self.org.refresh_from_db()
+        return page.context.get('status'), self.org.user_in_charge
+
+    def test_it_takes_signing_in(self):
+        self.start(days_ago=2)
+        self.client.logout()
+        url = reverse('my:org-accept', args=[self.transfer.uuid.hex])
+        self.assertRedirects(self.client.post(url), '/login/?next=%s' % url, fetch_redirect_response=False)
+        self.org.refresh_from_db()
+        self.assertEqual(self.org.user_in_charge, self.owner)
+
+    def test_opening_the_link_only_asks(self):
+        self.client.force_login(self.owner)
+        page = self.client.get(reverse('my:org-accept', args=[self.transfer.uuid.hex]))
+        self.assertContains(page, 'has asked to hand Drama over')
+        self.assertContains(page, '>Accept</button>')
+        self.assertEqual(self.accept(self.owner, 'get')[1], self.owner)
+        self.assertEqual(self.accept(self.owner), ('Success', self.friend))
+
+    def test_for_a_day_only_the_owner_or_an_officer_can_accept(self):
+        for person in (self.user, self.friend):
+            self.assertEqual(self.accept(person), ('Transfer Blocked', self.owner))
+        self.user.user_permissions.add(Permission.objects.get(codename='transfer_org_ownership'))
+        self.assertEqual(self.accept(self.user), ('Success', self.friend))
+
+    def test_after_a_day_whoever_has_the_link_can(self):
+        self.start(days_ago=2)
+        self.assertEqual(self.accept(self.friend), ('Success', self.friend))
+
+    def test_it_ends_when_the_client_changes(self):
+        for change in (lambda: self.org.associated_users.remove(self.user),
+                       lambda: self.org.associated_users.remove(self.friend),
+                       lambda: models.Organization.objects.filter(pk=self.org.pk).update(user_in_charge=self.user)):
+            self.org.associated_users.set([self.user, self.friend])
+            self.start(days_ago=2)
+            change()
+            self.org.refresh_from_db()
+            owner = self.org.user_in_charge
+            self.assertEqual(self.accept(self.friend), ('No longer valid', owner))
+
+    def test_a_locked_client_is_for_officers(self):
+        self.start(days_ago=2)
+        models.Organization.objects.filter(pk=self.org.pk).update(locked=True)
+        self.assertEqual(self.accept(self.owner), ('Locked', self.owner))
+        page = reverse('my:org-transfer', args=[self.org.pk])
+        self.assertOk(self.client.post(page, {'new_user_in_charge': self.user.pk}), 403)
+        self.owner.user_permissions.add(Permission.objects.get(codename='transfer_org_ownership'))
+        self.assertOk(self.client.get(page))
+        self.assertEqual(self.accept(self.owner), ('Success', self.friend))
+
+    def test_a_link_that_isnt_one(self):
+        self.assertOk(self.client.get('/my/orgs/transfer/1/accept/'), 404)
+
+
 class OrgViewTest(ViewTestCase):
     def setUp(self):
-        super(OrgViewTest, self).setUp()
+        super().setUp()
         self.o1 = OrgFactory.create(name="ababab")
 
     def test_list(self):
@@ -66,6 +163,17 @@ class OrgViewTest(ViewTestCase):
 
         response = self.client.get(reverse("orgs:detail", args=[self.o1.pk]))
         self.assertContains(response, "Test Event")
+
+    def test_a_long_list_of_events_comes_in_pages(self):
+        for number in range(51):
+            Event2019Factory(event_name="Show %02d" % number).org.add(self.o1)
+        self.o1.associated_users.add(self.user)
+        url = reverse("orgs:detail", args=[self.o1.pk])
+        first, second = self.client.get(url), self.client.get(url + "?page=2")
+        shown = [{event.pk for event in response.context["events"]} for response in (first, second)]
+        self.assertEqual([len(pks) for pks in shown], [50, 1])
+        self.assertFalse(shown[0] & shown[1])
+        self.assertContains(first, "?page=2")
 
     def test_add_org(self):
         # Should not have permission by default
@@ -165,6 +273,18 @@ class OrgViewTest(ViewTestCase):
 
         self.assertEqual(models.Organization.objects.filter(pk=self.o1.pk).first().name, "SAMPLE")
         # successfully edited it
+
+    def test_a_locked_clients_name_and_owner_stay(self):
+        self.o1.locked = True
+        self.o1.save()
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('view_org', 'edit_org', 'transfer_org_ownership', 'list_org_members')))
+        url = reverse("orgs:edit", args=[self.o1.pk])
+        self.assertEqual(self.client.post(url, {'name': 'Mine now', 'user_in_charge': self.user.pk,
+                                                'phone': '(800) 123-4567', 'exec_email': 'club@example.com'}).status_code, 302)
+        org = models.Organization.objects.get(pk=self.o1.pk)
+        self.assertEqual((org.name, org.user_in_charge, org.exec_email),
+                         ('ababab', self.o1.user_in_charge, 'club@example.com'))
 
     def test_verify(self):
         # Should not have permission by default

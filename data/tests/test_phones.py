@@ -12,7 +12,7 @@ class TidyTests(TestCase):
 
     def test_anything_else_is_kept_as_typed(self):
         for typed in ('', None, '(', '-', 'N/A', 'x1234', '(508) 5', '508 555 0100 x12', '+44 20 7946 0958',
-                      '555-0100'):
+                      '555-0100', '01 42 68 53 00', '000 000 0000', '139 2345 6789'):
             self.assertEqual(tidy(typed), typed, typed)
 
     def test_people_and_clients_are_tidied_when_saved(self):

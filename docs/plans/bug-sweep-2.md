@@ -1,6 +1,6 @@
 # Bug sweep 2, December 2026
 
-Run 2026-12-18 with `bug-sweep-2-prompt.md`, unattended, on branch `bug-sweep-2` from `claudes-plan` at 8e541209. It covers the 58 commits since the first sweep (`bug-sweep.md`, merged at 2dc01242). Status: **waiting for the maintainer's review. Nothing is pushed.**
+Run 2026-12-18 with `bug-sweep-2-prompt.md`, unattended, on branch `bug-sweep-2` from `claudes-plan` at 8e541209. It covers the 58 commits since the first sweep (`bug-sweep.md`, merged at 2dc01242). Status: **finished, its questions answered and the answers built (9f7f8e1b), and merged into `claudes-plan`.** What follows is as it was written on the day.
 
 ## Summary
 

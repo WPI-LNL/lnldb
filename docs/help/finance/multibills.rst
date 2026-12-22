@@ -93,8 +93,8 @@ grand total.
 
 **Add each event's invoice.** Tick `Add each event's invoice` when you create or edit the bill, and each event's own
 itemized invoice follows the bill's, earliest event first, in the same file. The download and every email get the same
-file. An event priced before the 2025 pricelists gets its old-style invoice. Each event's invoice is saved on the event
-every time it is made, as it is when you bill an event on its own.
+file. An event priced before the 2025 pricelists gets its old-style invoice. The invoice each email sent is kept with
+the bill; a download is drawn fresh each time.
 
 
 Email the Client
@@ -144,4 +144,4 @@ Otherwise, click `Mark paid...` on the bill's page or the list.
     credited with its share. A multi-bill with a payment linked to it can't be deleted. The multi-bill's page links to
     its payments in the ledger (*See them in the ledger*).
 
-`Last Modified: November 1, 2026`
+`Last Modified: December 21, 2026`

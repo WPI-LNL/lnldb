@@ -9,7 +9,7 @@
             <div class="card">
                 <div class="card-body">
                     {% if isd_warning %}<div class="alert alert-warning">{{ isd_warning }}</div>{% endif %}
-                    <p>Are you sure you want to delete {{ object }}?</p>
+                    <p><strong>{% firstof object.display_name object %}</strong> will be deleted. This cannot be undone.</p>
                     <form method="post">
                         {% csrf_token %}
                         <div class="text-end">

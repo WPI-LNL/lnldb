@@ -1,8 +1,9 @@
-"""PDFs: event workorders, quotes and bills, and the projectionist list.
+"""PDFs: event workorders, estimates, quotes and bills, and the projectionist list.
 
 Two engines draw them. xhtml2pdf draws workorders, the projectionist list and old-style bills. WeasyPrint draws bills
-on the new discount system (the 2025 invoice), and finance's multi-bills through ``write_weasyprint_pdf``. Local
-tests mock WeasyPrint, which needs cairo and pango; CI runs it for real.
+on the new discount system (the 2025 invoice), the first page of a group's estimate or quote, and finance's multi-bills
+through ``write_weasyprint_pdf``. An event's estimate or quote is drawn like its bill, on the same engine. Local tests
+mock WeasyPrint, which needs cairo and pango; CI runs it for real.
 """
 import datetime
 import mimetypes
@@ -12,7 +13,8 @@ from io import BytesIO
 from django.conf import settings
 from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.staticfiles import finders
-from django.core.exceptions import PermissionDenied, SuspiciousFileOperation
+from django.core.exceptions import BadRequest, PermissionDenied, SuspiciousFileOperation
+from django.db.models import prefetch_related_objects
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
@@ -27,50 +29,61 @@ except ModuleNotFoundError:
     from weasyprint.fonts import FontConfiguration
 from pypdf import PdfWriter
 
-from events import crew
-from events.models import Category, BaseEvent, Event2019, ExtraInstance, Quote
+from events import crew, pricing
+from events.models import Category, BaseEvent, Event2019, Quote, rows_of, with_2012
 from events.visibility import can_view
+from helpers.util import row_ids
 from projection.models import PITLevel, Projectionist
 
 
-def link_callback(uri, rel):
-    """Where the file behind an address in a PDF's HTML is on this machine, for xhtml2pdf. Empty, which leaves the picture
-    out, for anything that isn't one of the site's own static or media files: people put links in what they type."""
+#: The most events the pages that draw several in one PDF take at once. The event list shows 40 to a page.
+MOST_AT_ONCE = 50
+
+
+def _static_file(uri):
+    """Where the static file behind an address is on this machine, or '' when there isn't one."""
     surl = settings.STATIC_URL
     sroot = settings.STATIC_ROOT
-    murl = settings.MEDIA_URL
-    mroot = settings.MEDIA_ROOT
-    found = None
 
-    if murl and uri.startswith(murl):
-        path = os.path.join(mroot, uri.replace(murl, ""))
-    elif surl and uri.startswith(surl):
-        search_url = uri.replace(surl, "", 1)
-        try:
-            found = finders.find(search_url)
-            path = found or os.path.join(sroot, search_url)
-        except SuspiciousFileOperation:  # ../ and the like
-            return ''
-    else:
+    if not (surl and uri.startswith(surl)):
+        return ''
+    search_url = uri.replace(surl, "", 1)
+    try:
+        found = finders.find(search_url)
+    except SuspiciousFileOperation:  # ../ and the like
         return ''
 
-    path = os.path.realpath(path)
+    path = os.path.realpath(found or os.path.join(sroot, search_url))
     # finders.find looks only in the static folders, the apps' own included; joining a path by hand can climb out of one
-    inside = any(path.startswith(os.path.realpath(folder) + os.sep) for folder in (mroot, sroot) if folder)
+    inside = bool(sroot) and path.startswith(os.path.realpath(sroot) + os.sep)
     return path if (found or inside) and os.path.isfile(path) else ''
 
 
+def link_callback(uri, rel):
+    """Where the file behind an address in a PDF's HTML is on this machine, for xhtml2pdf. Only the site's own static
+    files are drawn: people put links in what they type, and a PDF can't ask who may see an uploaded file. Anything else
+    gets an empty address, which leaves the picture out: xhtml2pdf needs an answer to leave it out."""
+    return _static_file(uri) or 'data:,'
+
+
 def url_fetcher(url):
-    """Lets WeasyPrint read local static and media files (``file://`` URLs) and nothing from the internet. It says what
+    """Lets WeasyPrint read the site's static files (``file://`` URLs) and nothing from the internet. It says what
     kind of file each is: without that, WeasyPrint 52 hands a PNG to GDK-Pixbuf, which most Macs and some servers don't
     have, and the logo is left out."""
     if url.startswith("file://"):
-        path = link_callback(url[7:], "")
+        path = _static_file(url[7:])
         if not path:
-            raise Exception('%s is not a static or media file of this site' % url)
+            raise Exception('%s is not a static file of this site' % url)
         return {'file_obj': open(path, 'rb'), 'mime_type': mimetypes.guess_type(path)[0]}
     else:
         raise Exception('Non-local files are not implemented for safety reasons')
+
+
+def _xhtml2pdf(html):
+    """HTML drawn as a PDF with xhtml2pdf, in a ``BytesIO``."""
+    pdf_file = BytesIO()
+    pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback)
+    return pdf_file
 
 
 def generate_pdf(context, template, request):
@@ -78,13 +91,20 @@ def generate_pdf(context, template, request):
     layout in a browser."""
     html = render_to_string(template, context=context, request=request)
 
-    if 'raw' in request.GET and bool(request.GET['raw']):
+    if request.GET.get('raw'):
         return HttpResponse(html)
 
-    pdf_file = BytesIO()
-    pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback)
+    return HttpResponse(_xhtml2pdf(html).getvalue(), content_type='application/pdf')
 
-    return HttpResponse(pdf_file.getvalue(), content_type='application/pdf')
+
+def workorders_data(events):
+    """``get_category_data`` for several events, with everything their workorders draw loaded at once."""
+    events = with_2012(events)
+    prefetch_related_objects(
+        events, 'location__building', 'contact', 'org__user_in_charge', 'attachments__for_service', 'pull_list__source',
+        'occurrences__location', 'positions__person', 'positions__areas__category', 'extrainstance_set__extra__category',
+        'serviceinstance_set__service__category', 'serviceinstance_set__answers__prompt')
+    return [get_category_data(event) for event in events]
 
 
 def get_category_data(event):
@@ -97,16 +117,11 @@ def get_category_data(event):
         'pull_places': crew.pull_list_by_place(event),
     }
     if is_event2019:
-        categories_data = []
-        for category in Category.objects.filter(service__serviceinstance__event=event).distinct():
-            o = {'category': category, 'serviceinstances_data': []}
-            for serviceinstance in event.serviceinstance_set.filter(service__category=category):
-                o['serviceinstances_data'].append({
-                    'serviceinstance': serviceinstance,
-                    'attachment': event.attachments.filter(for_service=serviceinstance.service).exists()
-                })
-            categories_data.append(o)
-        event_data['categories_data'] = categories_data
+        attached = {service.pk for attachment in event.attachments.all() for service in attachment.for_service.all()}
+        event_data['categories_data'] = [{'category': category, 'serviceinstances_data': [
+            {'serviceinstance': line, 'attachment': line.service_id in attached}
+            for line in event.serviceinstance_set.all() if line.service.category_id == category.pk]}
+            for category in crew.booked(event)]
     return event_data
 
 
@@ -115,6 +130,12 @@ def get_quote_data(event, document=None, by=None):
     (new discount system) or its extras by category (old). A quote is good for 7 days. ``by`` is the officer who made
     it, printed beside the date."""
     is_event2019 = isinstance(event, Event2019)
+    pricing.load([event])  # drawing it only reads the prices
+    services, extras = {}, {}
+    for line in rows_of(event.serviceinstance_set, 'service__category'):
+        services.setdefault(line.service.category_id, []).append(line)
+    for line in rows_of(event.extrainstance_set, 'extra__category'):
+        extras.setdefault(line.extra.category_id, []).append(line)
     event_data = {
         'event': event,
         'extras': {},
@@ -126,8 +147,7 @@ def get_quote_data(event, document=None, by=None):
     }
     if is_event2019 and event.uses_new_discounts:
         for category in Category.objects.all():
-            service_instances = event.serviceinstance_set.filter(service__category=category)
-            extra_instances = event.extrainstance_set.filter(extra__category=category)
+            service_instances, extra_instances = services.get(category.pk, []), extras.get(category.pk, [])
             if service_instances or extra_instances:
                 event_data['categories'].append({
                     'category': category,
@@ -138,10 +158,7 @@ def get_quote_data(event, document=None, by=None):
                     'total': event.category_subtotal(category)
                 })
     else:
-        for cat in Category.objects.all():
-            e_for_cat = ExtraInstance.objects.filter(event=event).filter(extra__category=cat)
-            if len(e_for_cat) > 0:
-                event_data['extras'][cat] = e_for_cat
+        event_data['extras'] = {cat: extras[cat.pk] for cat in Category.objects.all() if cat.pk in extras}
     return event_data
 
 
@@ -149,28 +166,16 @@ def get_quote_data(event, document=None, by=None):
 @permission_required("projection.view_pits", raise_exception=True)
 def generate_projection_pdf(request):
     """The projectionist list as a PDF: unlicensed, licensed and alumni projectionists, with their PIT levels."""
-    data = {}
     levels = PITLevel.objects.exclude(name_short__in=['PP', 'L']).order_by('ordering')
-    unlicensed_users = Projectionist.objects.exclude(pitinstances__pit_level__name_short__in=['L'])
-    licensed_users = Projectionist.objects.filter(pitinstances__pit_level__name_short__in=['L']).exclude(
-        user__groups__name="Alumni")
-    alumni_users = Projectionist.objects.filter(pitinstances__pit_level__name_short__in=['PP', 'L']).filter(
+    licensed = Projectionist.objects.filter(pitinstances__pit_level__name_short='L', pitinstances__valid=True).distinct()
+    unlicensed_users = Projectionist.objects.exclude(pk__in=licensed)
+    licensed_users = licensed.exclude(user__groups__name="Alumni")
+    alumni_users = Projectionist.objects.filter(
+        pitinstances__pit_level__name_short__in=['PP', 'L'], pitinstances__valid=True).filter(
         user__groups__name="Alumni").distinct()
-    now = datetime.datetime.now(timezone.get_current_timezone())
-
-    data['now'] = now
-    data['unlicensed_users'] = unlicensed_users
-    data['licensed_users'] = licensed_users
-    data['alumni_users'] = alumni_users
-    data['levels'] = levels
-
-    html = render_to_string('pdf_templates/projection.html', context=data, request=request)
-    if 'raw' in request.GET and bool(request.GET['raw']):
-        return HttpResponse(html)
-    pdf_file = BytesIO()
-    pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback)
-
-    return HttpResponse(pdf_file.getvalue(), content_type='application/pdf')
+    data = {'now': datetime.datetime.now(timezone.get_current_timezone()), 'levels': levels,
+            'unlicensed_users': unlicensed_users, 'licensed_users': licensed_users, 'alumni_users': alumni_users}
+    return generate_pdf(data, 'pdf_templates/projection.html', request)
 
 
 def check_can_view_workorder(user, event):
@@ -181,8 +186,8 @@ def check_can_view_workorder(user, event):
 
 
 def check_can_view_bill(user, event):
-    """Refuse (403) anyone who may not see this event's bill. Before approval that takes ``events.bill_event`` too."""
-    if not user.has_perm('events.view_event_billing', event):
+    """Refuse (403) anyone who may not see this event, or its bill. Before approval that takes ``events.bill_event`` too."""
+    if not user.has_perm('events.view_event_billing', event) or not can_view(user, event):
         raise PermissionDenied
     if not event.approved and not user.has_perm('events.bill_event', event):
         raise PermissionDenied
@@ -190,8 +195,11 @@ def check_can_view_bill(user, event):
 
 def get_events_or_404(ids):
     """The events in a comma-separated list of IDs, by start time. IDs that match nothing are skipped; if none
-    match, 404."""
-    events = list(BaseEvent.objects.filter(pk__in=ids.split(',')).order_by('datetime_start'))
+    match, 404. More than ``MOST_AT_ONCE`` are refused (400)."""
+    ids = set(ids.split(','))
+    if len(ids) > MOST_AT_ONCE:
+        raise BadRequest("Pick %d events or fewer." % MOST_AT_ONCE)
+    events = list(BaseEvent.objects.filter(pk__in=row_ids(ids)).order_by('datetime_start'))
     if not events:
         raise Http404("Could not find any matching events.")
     return events
@@ -203,9 +211,7 @@ def generate_event_pdf(request, id):
     one with the schedule, who does what and the pull list, if it has any."""
     event = get_object_or_404(BaseEvent, pk=id)
     check_can_view_workorder(request.user, event)
-    data = {}
-    event_data = get_category_data(event)
-    data['events_data'] = [event_data]
+    data = {'events_data': workorders_data([event])}
 
     resp = generate_pdf(data, 'pdf_templates/events.html', request)
     resp['Content-Disposition'] = 'inline; filename="%s.pdf"' % slugify(event.event_name)
@@ -234,16 +240,15 @@ def _event_pdf(event, document=None, request=None, by=None):
 
 
 def _draw(event, html):
-    pdf_file = BytesIO()
     if isinstance(event, Event2019) and event.uses_new_discounts:
+        pdf_file = BytesIO()
         write_weasyprint_pdf(html, pdf_file)
-    else:
-        pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback)
-    return pdf_file
+        return pdf_file
+    return _xhtml2pdf(html)
 
 
 def draw_document(about, kind, preview=False, by=None):
-    """An estimate or a quote for an event or a group, as bytes (``events/documents.py`` sends and keeps it). A group's is
+    """An estimate or a quote for an event or a group, as bytes (``events/documents.py`` makes and keeps it). A group's is
     a page listing its events and their total, then each event's own pages. A preview says so in its corner. ``by`` is
     who is making it."""
     from events.documents import events_of, total_of
@@ -252,6 +257,7 @@ def draw_document(about, kind, preview=False, by=None):
     if isinstance(about, BaseEvent):
         return _event_pdf(about, word, by=by).getvalue()
     events = events_of(about)
+    pricing.load(events)
     html = render_to_string('pdf_templates/group-document.html', {
         'group': about, 'document': word, 'events': events, 'total': total_of(about),
         'has_sga_funded': any(event.is_sga_funded for event in events)})
@@ -264,18 +270,25 @@ def draw_document(about, kind, preview=False, by=None):
     return joined.getvalue()
 
 
+def sent_to_client(user, event):
+    """The latest document a client was sent for an event, which is what they read before it is reviewed rather than a
+    price LNL hasn't sent. None for whoever can see every event's billing, once it is reviewed, and when nothing was."""
+    if event.reviewed or user.has_perm('events.view_event_billing') \
+            or not user.has_perm('events.view_event_billing', event):
+        return None
+    from events.documents import history
+    return next((document for document in history(event) if document.counts), None)
+
+
 @login_required
 def generate_event_bill_pdf(request, event):
-    """An event's quote (before review) or invoice (after), drawn as it stands now. Nothing is kept: what a client was
-    sent is a ``Document``. ``?estimate=1`` prints ESTIMATE in the quote's corner, and ``?raw=1`` gives the HTML. Before
-    review, a client gets the latest document they were sent, if there is one, so nobody reads a price LNL hasn't sent."""
+    """An event's quote (before review) or invoice (after), drawn as it stands now. Nothing is kept: what LNL makes for
+    a client is a ``Document``. ``?estimate=1`` prints ESTIMATE in the quote's corner, and ``?raw=1`` gives the HTML.
+    Before review, a client gets the latest document made, if there is one, so nobody reads a price LNL hasn't given."""
     event = get_object_or_404(BaseEvent, pk=event)
-    if not event.reviewed and not request.user.has_perm('events.view_event_billing') \
-            and request.user.has_perm('events.view_event_billing', event):
-        from events.documents import history
-        sent = next((document for document in history(event) if document.counts), None)
-        if sent is not None:
-            return HttpResponseRedirect(sent.private_file_url())
+    sent = sent_to_client(request.user, event)
+    if sent is not None:
+        return HttpResponseRedirect(sent.private_file_url())
     check_can_view_bill(request.user, event)
     word = document_word(event, estimate=bool(request.GET.get('estimate')))
     # A client reading their own quote didn't make it, so only an officer's name is printed
@@ -331,9 +344,9 @@ def write_weasyprint_pdf(html, pdf_file):
 def view_quote(request, id):
     """A quote or invoice saved before documents were, as it was when it was made."""
     quote = get_object_or_404(Quote, pk=id)
-    if not request.user.has_perm('events.view_event_billing', quote.event):
+    if not request.user.has_perm('events.view_event_billing', quote.event) or not can_view(request.user, quote.event):
         raise PermissionDenied
-    if 'raw' in request.GET and bool(request.GET['raw']):
+    if request.GET.get('raw'):
         return HttpResponse(quote.html)
     resp = HttpResponse(_draw(quote.event, quote.html).getvalue(), content_type='application/pdf')
     resp['Content-Disposition'] = 'inline; filename="%s-%s.pdf"' % (
@@ -349,23 +362,8 @@ def generate_event_bill_pdf_standalone(event, request=None, return_stream=False)
 
 def generate_pdfs_standalone(ids=None):
     """The workorder PDF of one or more events as bytes, to attach to an email."""
-    if ids is None:
-        ids = []
-    timezone.activate(timezone.get_current_timezone())
-
-    data = {}
-    events = BaseEvent.objects.filter(pk__in=ids)
-    data['events_data'] = []
-    for event in events:
-        event_data = get_category_data(event)
-        data['events_data'].append(event_data)
-
-    html = render_to_string('pdf_templates/events.html', context=data)
-
-    pdf_file = BytesIO()
-    pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback)
-
-    return pdf_file.getvalue()
+    data = {'events_data': workorders_data(BaseEvent.objects.filter(pk__in=ids or []))}
+    return _xhtml2pdf(render_to_string('pdf_templates/events.html', context=data)).getvalue()
 
 
 @login_required
@@ -374,19 +372,13 @@ def generate_event_pdf_multi(request, ids=None):
 
     Each event needs the permission its own workorder needs, and one refusal refuses them all.
     """
-    # Draw times in local time, not UTC.
-    timezone.activate(timezone.get_current_timezone())
-
     if not ids:
         return HttpResponse("Should probably give some ids to return pdfs for.")
     events = get_events_or_404(ids)
     for event in events:
         check_can_view_workorder(request.user, event)
 
-    data = {'events_data': []}
-    for event in events:
-        event_data = get_category_data(event)
-        data['events_data'].append(event_data)
+    data = {'events_data': workorders_data(events)}
 
     resp = generate_pdf(data, 'pdf_templates/events.html', request)
     resp['Content-Disposition'] = 'inline; filename="events.pdf"'
@@ -397,7 +389,8 @@ def generate_event_pdf_multi(request, ids=None):
 def generate_event_bill_pdf_multi(request, ids=None):
     """Bills for several events in one PDF.
 
-    Each event needs the permission its own bill needs. One refusal refuses them all.
+    Each event needs the permission its own bill needs, and one refusal refuses them all. A client gets the latest
+    document they were sent for an event that isn't reviewed yet, as on its own page (``sent_to_client``).
     """
     if not ids:
         return HttpResponse("Should probably give some ids to return pdfs for.")
@@ -405,11 +398,16 @@ def generate_event_bill_pdf_multi(request, ids=None):
     for event in events:
         check_can_view_bill(request.user, event)
 
-    writer = PdfWriter()
+    writer, added = PdfWriter(), set()
     for event in events:
-        pdf = generate_event_bill_pdf_standalone(event, request=request, return_stream=True)
-        writer.append(pdf)
-    
+        sent = sent_to_client(request.user, event)
+        if sent is None:
+            writer.append(generate_event_bill_pdf_standalone(event, request=request, return_stream=True))
+        elif sent.pk not in added:  # a group's is one document for all of its events
+            added.add(sent.pk)
+            with sent.file.open('rb') as stored:
+                writer.append(BytesIO(stored.read()))
+
     output_file = BytesIO()
     writer.write(output_file)
 

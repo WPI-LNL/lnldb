@@ -1,4 +1,4 @@
-"""The event lists (``events/lists.py``): what each holds, and that its calendar holds the same."""
+"""The event lists (``events/lists.py``): what each holds, its links, sorting, and how much it asks the database."""
 import datetime
 from unittest import mock
 
@@ -9,12 +9,13 @@ from django.utils import timezone
 
 from data.navigation import EVENT_VIEWS
 from data.tests.util import ViewTestCase
-from events.lists import LISTS, needs_chief
-from events.models import BaseEvent, EventKind
+from events.lists import LISTS, events_url, needs_chief
+from events.models import BaseEvent, Category, EventKind, Sound
 from events.states import State
 from events.views.list import between, paginate_helper
 
-from .generators import clear_academic_calendar, crew_row, Event2019Factory, OrgFactory
+from .generators import (clear_academic_calendar, crew_row, Event2019Factory, EventFactory, LeadFactory, OrgFactory,
+                         ServiceFactory, ServiceInstanceFactory, UserFactory)
 
 DAY = datetime.timedelta(days=1)
 
@@ -77,6 +78,11 @@ class ListTests(ViewTestCase):
     def test_the_last_day_counts(self):
         event = self.make('That night', State.CONFIRMED, timezone.make_aware(datetime.datetime(2020, 5, 1, 19)))
         self.assertEqual(list(between(type(event).objects.all(), '2020-05-01', '2020-05-01')), [event])
+        # Also a show that runs past midnight, which is that day's
+        event.datetime_end = timezone.make_aware(datetime.datetime(2020, 5, 2, 2))
+        event.save()
+        self.assertEqual(list(between(type(event).objects.all(), '2020-05-01', '2020-05-01')), [event])
+        self.assertFalse(between(type(event).objects.all(), '2020-05-02', '2020-05-02').exists())
 
 
 class EmptyCellTests(ViewTestCase):
@@ -110,6 +116,36 @@ class SortTests(ViewTestCase):
         with mock.patch('events.models.Event2019.cost_total', new_callable=mock.PropertyMock) as price:
             self.names('cost_total')
         price.assert_not_called()
+
+
+class QueryTests(ViewTestCase):
+    """More events take no more queries, 2012 ones, which keep their services on themselves, included."""
+
+    def add(self, count):
+        for _ in range(count):
+            start = timezone.now() - 3 * DAY
+            for factory in (EventFactory, Event2019Factory):
+                event = factory.create(state=State.HAPPENED, datetime_start=start, datetime_end=start + DAY / 8)
+                event.org.add(self.client_of_all)
+                LeadFactory.create(event=event, crew_chief=UserFactory.create(), departments=[self.sound])
+                if factory is EventFactory:
+                    event.sound = Sound.objects.create(longname='S1', base_cost=1, addtl_cost=1, category=self.sound)
+                    event.save()
+                    event.otherservices.add(ServiceFactory.create(category=self.sound))
+                else:
+                    ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=self.sound))
+
+    def setUp(self):
+        super().setUp()
+        self.sound, self.client_of_all = Category.objects.create(name='Sound'), OrgFactory.create()
+
+    def test_a_list_and_its_missing_reports(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'review_event')))
+        self.assertQueriesHold(events_url('pending-review', sort='num_crew_needing_reports'), self.add)
+
+    def test_a_clients_page_for_one_of_its_people(self):
+        self.client_of_all.associated_users.add(self.user)
+        self.assertQueriesHold(reverse('orgs:detail', args=[self.client_of_all.pk]), self.add)
 
 
 class HelperTests(TestCase):

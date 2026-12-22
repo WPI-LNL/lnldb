@@ -202,7 +202,7 @@ Each has the choice I'd make first.
 | The queue's Projection filter and tag could disagree (16) | Only for a code such as `315-AGX`. None of the lines here has one |
 | A show's name used more than ten times (42) | **Couldn't reproduce:** the right year was picked out of 16 |
 | The ledger's bulk bar says "updated" when a side didn't change (17) | **Not a bug:** the bar has no such action |
-| Deleting a film, or changing its poster, leaves the old picture in the public media folder | As other uploads do. `private_files orphans` lists them |
+| Deleting a film, or changing its poster, leaves the old picture in the public media folder | As other public uploads do. Nothing lists them: `private_files orphans` looks only in the private folders |
 | A hand-typed address with `²` for a number, or a date in the year 9999, is an error page on the film pages | The whole site reads numbers and dates this way, and no page links to one |
 | S3, `slack` channels, `suggestions_json`, the Snipe client (19, 67) | Kept on purpose, or for a planned project |
 

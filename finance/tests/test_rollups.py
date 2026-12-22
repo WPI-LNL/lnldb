@@ -38,7 +38,7 @@ from django.test.utils import CaptureQueriesContext
 from events.tests.generators import Event2019Factory
 from finance.calculators import event_prices
 from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, ProjectTag,
-                            WorkdayTransaction, project_tag_costs)
+                            WorkdayTransaction, project_tag_costs, reset_finance_cache)
 from finance.tests.util import fund
 
 SEP = datetime.date(2025, 9, 15)
@@ -123,6 +123,7 @@ class FundingRequestRollupTest(TestCase):
         three requests and then over nine, must cost the same.
         """
         def cost():
+            reset_finance_cache()
             with CaptureQueriesContext(connection) as ctx:
                 for fr in FundingRequest.objects.with_totals().with_lines():
                     fr.total_awarded, fr.total_spent, fr.total_remaining, fr.is_overspent
@@ -209,6 +210,7 @@ class ProjectTagRollupTest(TestCase):
     def test_tree_query_count_does_not_grow_with_nodes(self):
         """ Two queries for the whole forest, however many nodes it holds. """
         self._forest()
+        reset_finance_cache()
         with CaptureQueriesContext(connection) as ctx:
             project_tag_costs()
         small = len(ctx)
@@ -216,6 +218,7 @@ class ProjectTagRollupTest(TestCase):
         for i in range(6):
             extra = ProjectTag.objects.create(name='Extra %s' % i)
             self._spend(extra, '-9.00', 20 + i)
+        reset_finance_cache()
         with CaptureQueriesContext(connection) as ctx:
             project_tag_costs()
 

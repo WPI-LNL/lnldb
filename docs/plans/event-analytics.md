@@ -62,7 +62,7 @@ The old branch was never merged and never will be (D4). It is a parts bin: see "
 
 ## What the code gives you today
 
-Checked on `claudes-plan` (cbe011dd) on 2026-12-21. `deep-review` is waiting for review and renames some of this. Where it does, both are given. **Build on whichever of the two is current, and check a name before relying on it.**
+Checked on `claudes-plan` (cbe011dd) on 2026-12-21, before `deep-review` was merged into it the same day. Where that renamed something, both names are given: **use `deep-review`'s, and check a name before relying on it.**
 
 | What | Where | Note |
 |---|---|---|
@@ -84,7 +84,7 @@ Checked on `claudes-plan` (cbe011dd) on 2026-12-21. `deep-review` is waiting for
 | Giving a permission to a group | `accounts/migrations/0028_radio_permissions.py`, and `fixtures/groups.json` for a new install | Permissions go on the Officer group (`deploy.md`). The migrations are collapsed before the deploy, so follow the pattern in use and don't invent one |
 | Menus | `Area(...)` in `data/navigation.py` | The navigation tests open every link with exactly its permission |
 | A list of things as rows of data | `events/lists.py`, `LISTS` | The model for `CHARTS` |
-| Query count test | `assertQueriesHold` in `data/tests/util.py` | On `deep-review` only. Before it merges, count with `CaptureQueriesContext` at two sizes |
+| Query count test | `assertQueriesHold` in `data/tests/util.py` | On `claudes-plan` since `deep-review` was merged |
 
 ## Rules for the app
 
@@ -136,7 +136,7 @@ An event on a day no term covers goes in a gray *No term* bar. Nothing is guesse
 
 ## Phase 1: one page, four charts
 
-Read `PRODUCT.md`, `DESIGN.md`, `docs/develop/front-end.rst`, `finance/CLAUDE.md`, `events/CLAUDE.md` and `data/CLAUDE.md` first. Branch from `claudes-plan` (or `dev` once it exists), after `deep-review` is merged if it is going to be.
+Read `PRODUCT.md`, `DESIGN.md`, `docs/develop/front-end.rst`, `finance/CLAUDE.md`, `events/CLAUDE.md` and `data/CLAUDE.md` first. Branch from `claudes-plan` (or `dev` once it exists).
 
 ### Already built (2026-12-16)
 

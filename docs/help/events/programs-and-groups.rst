@@ -13,8 +13,8 @@ Go to `Events` > `Programs` and click `New program` or `New group`. A group need
 LNL's own. Then, on the group's page:
 
 - `New event in it` starts an event with the group's payer and place filled in.
-- `Add existing events` puts events you already made in the group. They take its payer and its place. If the group had been
-  reviewed for billing, it has to be reviewed again.
+- `Add existing events` puts events you already made in the group. They take its payer and its place. If the group had
+  been reviewed for billing, it has to be reviewed again.
 
 Changing the group changes its events, except ones that are already closed or called off.
 
@@ -33,13 +33,14 @@ each day. If the days differ, make a group with an event for each day.
 Copying one to next year
 ------------------------
 
-Open the group and click `Duplicate`. It copies the group and every event in it that wasn't canceled, all moved by the same
-number of days. :doc:`duplicating` explains the choices.
+Open the group and click `Duplicate`. It copies the group and every event in it that wasn't canceled, all moved by the
+same number of days. :doc:`duplicating` explains the choices. If some of its events are hidden from you, someone who can
+see them all has to change it, copy it, or review it for billing.
 
 Reviewing and billing
 ---------------------
 
 A group is reviewed all at once: click `Review group for billing` on its page. It shows every event's price and what is
 missing. Shows still to come can be included if you say why. An event that is only requested or accepted has to be
-confirmed, declined or canceled first. The Treasurer then makes one bill for the whole group from its page, and the bill is
-kept there once it's emailed.
+confirmed, declined or canceled first. The Treasurer then makes one bill for the whole group from its page, and the bill
+is kept there once it's emailed.

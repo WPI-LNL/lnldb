@@ -16,7 +16,7 @@
     </p>
 {% else %}
 <div class="lnl-table-wrap">
-    <table class="table lnl-table lnl-stack-table">
+    <table class="table lnl-table lnl-stack-table event-list">
         <thead>
             <tr>
                 <th scope="col">Event</th>
@@ -28,9 +28,9 @@
         <tbody>
         {% projection_rows events as films %}
         {% for event in events %}
-            <tr class="{{ event|projection_class:films }}">
+            <tr class="{% if event.cancelled %}event-status-{{ event.status|slugify }} {% endif %}{{ event|projection_class:films }}">
                 <td data-col="event_name"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
-                    {% if event.cancelled %}<span class="lnl-tag lnl-tag-danger">Canceled</span>
+                    {% if event.cancelled %}<span class="lnl-status lnl-status-off"><span class="bi bi-slash-circle" aria-hidden="true"></span>{{ event.status }}</span>
                     {% elif not event.approved %}<span class="lnl-tag lnl-tag-warn">Awaiting approval</span>{% endif %}
                     {% if event.is_test %}<span class="lnl-tag">{{ event.kind }}</span>{% endif %}</td>
                 <td data-label="Showing">{{ event.datetime_nice }}</td>

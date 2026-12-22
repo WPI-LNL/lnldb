@@ -58,7 +58,8 @@ from django.utils.http import urlencode
 from rapidfuzz import process
 from rapidfuzz.distance import OSA
 
-from data.dates import midnight
+from data.dates import day_end, midnight
+from helpers.challenges import MEMBER_GROUPS
 
 #: Word lengths that may carry one typo, and two (the Typesense defaults).
 ONE_TYPO_FROM = 4
@@ -71,10 +72,9 @@ TEXT_ONLY = 89
 TYPO = 80
 TYPO_STEP = 10
 
-#: The groups that make someone an LNL member, as accounts.models.User.is_lnl has them.
-MEMBER_GROUPS = ('Alumni', 'Active', 'Officer', 'Associate', 'Away', 'Inactive')
-
-_SPLIT = re.compile(r"[^0-9a-z]+")
+_SPLIT = re.compile(r"[\W_]+")  # letters of every alphabet are kept
+#: The part of a typed email address after the name: people and clients are found by the part before the @.
+_DOMAIN = re.compile(r'(?<=\w)@[\w.-]+')
 
 
 @functools.lru_cache(maxsize=65536)
@@ -96,6 +96,7 @@ def _words(text):
 
 
 def words_of(*texts):
+    """ The words of these texts, normalized. """
     out = []
     for t in texts:
         if t:
@@ -103,7 +104,13 @@ def words_of(*texts):
     return out
 
 
+def _words_by_pk(qs, *fields):
+    """ ``{pk: words}`` of these fields, for each record. """
+    return {pk: words_of(*texts) for pk, *texts in qs.order_by().values_list('pk', *fields)}
+
+
 def typos_allowed(word):
+    """ How many typos a typed word may have and still be found. """
     # A year, a date or a number is either right or a different one: 2023 is not a typo of 2024.
     if any(c.isdigit() for c in word):
         return 0
@@ -146,38 +153,32 @@ def word_scores(word, vocabulary):
 
 
 def word_score(word, tokens):
-    """ How well one typed word is found among one record's words, 0-100 (0: not found). """
+    """ How well one typed word is found among one record's words, 0-100 (0: not found). The tests check the rule with it. """
     scores = word_scores(word, set(tokens))
     return max(scores.values()) if scores else 0
 
 
 def _score_rows(query_words, rows):
     """ ``(pk, score)`` for each row whose words hold every typed word. """
-    vocabulary = set()
-    for row in rows:
-        vocabulary.update(row[1])
+    vocabulary = set().union(*(row[1] for row in rows))
     per_word = [word_scores(w, vocabulary) for w in query_words]
+    if not all(per_word):
+        return []
     out = []
     for row in rows:
         tokens = row[1]
-        total = 0
-        for scores in per_word:
-            best = 0
-            for t in tokens:
-                v = scores.get(t, 0)
-                if v > best:
-                    best = v
-            if not best:
-                total = None
-                break
-            total += best
-        if total is not None:
-            out.append((row, total / len(per_word)))
+        # Nearly every row is out at its first word, so this is asked of the set, not of each token in turn.
+        if not any(scores.keys().isdisjoint(tokens) for scores in per_word):
+            best = [max(scores[t] for t in tokens if t in scores) for scores in per_word]
+            mean = sum(best) / len(best)
+            # One guessed word makes the whole match a close one, however exact the others are.
+            out.append((row, mean if min(best) >= EXACT else min(mean, TYPO)))
     return out
 
 
 def record_score(query_words, tokens):
-    """ ``None`` if some word is not found; else the mean word score. """
+    """ ``None`` if some word is not found; else the mean word score, held to a close match's when a word is only close.
+    The tests check the rule with it. """
     scored = _score_rows(query_words, [(None, tokens)])
     return scored[0][1] if scored else None
 
@@ -198,7 +199,7 @@ def text_matches(qs, query_words, fields):
 EXCERPT_BEFORE = 60
 EXCERPT_LENGTH = 200
 
-_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+_LINK = re.compile(r"!?\[([^\[\]]*)\]\([^)]*\)")
 _MARKUP = re.compile(r"[*_`#>|~]+|<[^>]*>")
 _SPACE = re.compile(r"\s+")
 
@@ -251,7 +252,7 @@ def _words_in(text, words):
     return sum(1 for w in set(words) if w in low)
 
 
-class Hit(object):
+class Hit:
     """ One record found: the record (filled in later), how well it matched, and how to sort it. """
 
     def __init__(self, pk, score, when=None, name=''):
@@ -312,14 +313,23 @@ def _rank(query_words, rows, text_ids=()):
 
 # -- Kinds of record -----------------------------------------------------------
 
-class Kind(object):
+class Kind:
+    """ One kind of record: who may search it, what of it is searched, and how a hit is shown. ``Events``, ``People`` and
+    the rest below each fill one in. """
     key = ''
     title = ''
     noun = ''        # "event", for "3 events"
+
+    @property
+    def title_inside(self):
+        """ The title inside a sentence: "events", but "CC reports" keeps its capitals. """
+        return self.title if self.title[:2].isupper() else self.title.lower()
+
     #: Show an excerpt for every hit, not only those found in their long text.
     always_excerpt = False
 
     def allowed(self, user):
+        """ Whether this person may open the kind's pages, and so search it. """
         raise NotImplementedError
 
     def text_fields(self, user):
@@ -341,8 +351,15 @@ class Kind(object):
 
     def ranked(self, user, query_words, rows, qs=None):
         """ ``_rank`` the rows, with the records found in long text, and remember what was searched. """
+        rows = list(rows)
         fields = self.text_fields(user)
-        text_ids = self.text_ids(qs, user, query_words) if qs is not None and fields else ()
+        text_ids = set()
+        if qs is not None and fields:
+            # Each word on its own, so one can be in the names ("gbm") and another only in the text ("elections").
+            names = {row[0]: ' '.join(row[1]) for row in rows}
+            text_ids = set(names)
+            for word in query_words:
+                text_ids &= {pk for pk, name in names.items() if word in name} | self.text_ids(qs, user, [word])
         hits = _rank(query_words, rows, text_ids)
         for h in hits:
             h.words = query_words
@@ -361,10 +378,13 @@ class Kind(object):
         if not hits:
             return
         texts = {h.pk: [] for h in hits}
-        for lookup, label, tab in hits[0].fields:
-            for pk, text in self.model().objects.filter(pk__in=list(texts)).values_list('pk', lookup):
-                if text and pk in texts:
-                    texts[pk].append((str(text), label, tab))
+        fields = hits[0].fields
+        rows = list(self.model().objects.filter(pk__in=list(texts)).values_list('pk', *(f[0] for f in fields)))
+        for i, (_, label, tab) in enumerate(fields, start=1):
+            for row in rows:
+                # A meeting with several emails is on several rows, each with its minutes again.
+                if row[i] and (row[i], label, tab) not in texts[row[0]]:
+                    texts[row[0]].append((row[i], label, tab))
         for h in hits:
             best, best_n = None, 0
             for text, label, tab in texts[h.pk]:
@@ -378,13 +398,23 @@ class Kind(object):
                 h.where, h.anchor = best[1], best[2]
 
     def objects(self, pks):
+        """ ``{pk: record}``, with what the results page shows of each. """
         raise NotImplementedError
 
     def filters_from(self, params):
+        """ The kind's filters, as chosen in the page's address. """
         return {}
 
     def filter_choices(self):
+        """ The filters the results page offers. """
         return []
+
+
+@functools.lru_cache(maxsize=12)
+def _month_words(month):
+    """ "march" and "mar". Kept, because strftime is slow to ask for every meeting. """
+    first = datetime.date(2000, month, 1)
+    return first.strftime('%B').lower(), first.strftime('%b').lower()
 
 
 def _years_and_months(dt):
@@ -392,7 +422,7 @@ def _years_and_months(dt):
     if not dt:
         return []
     local = timezone.localtime(dt) if timezone.is_aware(dt) else dt
-    return [str(local.year), local.strftime('%B').lower(), local.strftime('%b').lower()]
+    return [str(local.year), *_month_words(local.month)]
 
 
 class Events(Kind):
@@ -449,7 +479,7 @@ class Events(Kind):
         if 'from' in f:
             qs = qs.filter(datetime_start__gte=midnight(f['from']))
         if 'to' in f:
-            qs = qs.filter(datetime_start__lt=midnight(f['to'] + datetime.timedelta(days=1)))
+            qs = qs.filter(datetime_start__lt=day_end(f['to']))
         if f.get('when') == 'upcoming':
             qs = qs.filter(datetime_end__gte=timezone.now())
         elif f.get('when') == 'past':
@@ -466,20 +496,23 @@ class Events(Kind):
         return qs
 
     def search(self, user, query_words, filters):
-        from events.models import Position
+        from events.models import BaseEvent, Location, Organization, Position
         qs = self.apply_filters(self.visible(user), filters)
+        # Places, clients and people are on many events each, so their names are read and split once, not per event.
+        places = _words_by_pk(Location.objects.all(), 'name', 'building__name')
+        clients = _words_by_pk(Organization.objects.all(), 'name', 'shortname')
+        chief_rows = Position.objects.filter(tier='chief', event__isnull=False, person__isnull=False).order_by()
+        people = _words_by_pk(get_user_model().objects.filter(pk__in=chief_rows.values('person')),
+                              'first_name', 'last_name', 'nickname')
         rows = {}
-        for pk, name, start, loc, building in qs.values_list(
-                'pk', 'event_name', 'datetime_start', 'location__name', 'location__building__name'):
-            rows[pk] = [words_of(name, loc, building), start, name or '']
-        for pk, org, short in qs.filter(org__isnull=False).values_list('pk', 'org__name', 'org__shortname'):
+        for pk, name, start, place in qs.values_list('pk', 'event_name', 'datetime_start', 'location'):
+            rows[pk] = [words_of(name) + places.get(place, []), start, name or '']
+        for pk, client in BaseEvent.org.through.objects.values_list('baseevent', 'organization'):
             if pk in rows:
-                rows[pk][0].extend(words_of(org, short))
-        chiefs = Position.objects.filter(event__in=qs.values('pk'), tier='chief', person__isnull=False).values_list(
-            'event_id', 'person__first_name', 'person__last_name', 'person__nickname')
-        for pk, first, last, nick in chiefs:
+                rows[pk][0].extend(clients.get(client, []))
+        for pk, chief in chief_rows.values_list('event', 'person'):
             if pk in rows:
-                rows[pk][0].extend(words_of(first, last, nick))
+                rows[pk][0].extend(people.get(chief, []))
         return self.ranked(user, query_words, [(pk, r[0], r[1], r[2]) for pk, r in rows.items()], qs)
 
     def objects(self, pks):
@@ -690,7 +723,7 @@ KINDS = [Pages(), Events(), People(), Clients(), Meetings(), Reports()]
 KINDS_BY_KEY = {k.key: k for k in KINDS}
 
 
-class Section(object):
+class Section:
     """ What one kind of record contributed to a search. """
 
     def __init__(self, kind, hits):
@@ -716,6 +749,10 @@ def scopes_for(user):
     return [k for k in KINDS if k.allowed(user)]
 
 
+#: Only this many of the words typed are looked for: each one is another look through the long text.
+MOST_WORDS = 10
+
+
 def run(user, q, scope='all', params=None):
     """
     Search for ``q``. With ``scope`` "all", one section per kind that found
@@ -723,7 +760,7 @@ def run(user, q, scope='all', params=None):
     exactly). With a single kind, that kind's section only, with its filters.
     """
     params = params or {}
-    query_words = normalize(q).split()
+    query_words = list(dict.fromkeys(normalize(_DOMAIN.sub('', q)).split()))[:MOST_WORDS]
     if not query_words:
         return []
     kinds = scopes_for(user)
@@ -741,6 +778,7 @@ def run(user, q, scope='all', params=None):
 
 
 def url(q, scope='all', **params):
+    """ The address of the results page for a search. """
     query = {'q': q}
     if scope != 'all':
         query['in'] = scope

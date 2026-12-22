@@ -30,7 +30,7 @@ from events.tests.generators import CategoryFactory, Event2019Factory, EventFact
 from finance import activity, reports
 from finance.activity import _allocate, load_work
 from finance.calculators import event_prices
-from finance.models import Billing, money
+from finance.models import Billing, money, reset_finance_cache
 from finance.reports import Period, activity_trends, as_csv, work_split
 from finance.tests.test_views import FinanceViewTestCase
 
@@ -51,7 +51,7 @@ def show(name, start, client=None, model=Event2019Factory, **fields):
     return event
 
 
-class Catalog(object):
+class Catalog:
     """ The events app's categories and a few services, priced in round numbers. """
 
     def build_catalog(self):
@@ -305,6 +305,7 @@ class EventPriceTests(Catalog, TestCase):
             events = [self.book(show('Show %d' % index, when(2026, 3, 1)), self.l2, self.s2,
                                 haze=1)
                       for index in range(count)]
+            reset_finance_cache()
             with CaptureQueriesContext(connection) as captured:
                 event_prices([event.pk for event in events])
             return len(captured)
@@ -533,7 +534,7 @@ class ActivityTrendTests(Catalog, TestCase):
 class ActivityPageTests(Catalog, FinanceViewTestCase):
 
     def setUp(self):
-        super(ActivityPageTests, self).setUp()
+        super().setUp()
         self.build_catalog()
         self.grant('view_subledger')
         self.book(show('Fall Show', when(2025, 9, 10), self.student), self.l2)

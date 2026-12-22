@@ -1,4 +1,5 @@
 {% extends 'base_admin.html' %}
+{% load projection_marks %}
 
 {% block title %}Add events to {{ group }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% endblock %}
@@ -6,23 +7,31 @@
 {% block page_sub %}They take the group's payer{% if group.location %} and place{% endif %}{% endblock %}
 
 {% block page %}
-    <form method="get" class="lnl-filter-bar mb-3">
-        <label for="q">Name</label>
-        <input class="form-control w-auto d-inline-block" type="search" name="q" id="q" value="{{ asked }}">
+    <form method="get" class="lnl-filters">
+        <div class="lnl-filter">
+            <label for="q">Name</label>
+            <input class="form-control" type="search" name="q" id="q" value="{{ asked }}">
+        </div>
         <button class="btn btn-outline-secondary" type="submit">Find</button>
     </form>
     <form method="post">
         {% csrf_token %}
-        <ul class="list-unstyled">
+        {% projection_rows events as films %}
+        <ul class="lnl-rows border-top-0 mb-3">
             {% for event in events %}
-                <li class="form-check">
-                    <input class="form-check-input" type="checkbox" name="events" value="{{ event.pk }}" id="event-{{ event.pk }}">
-                    <label class="form-check-label" for="event-{{ event.pk }}">{{ event.event_name }} <span class="text-body-secondary">{{ event.datetime_nice }} · {{ event.location }}</span></label>
+                <li class="lnl-row {{ event|projection_class:films }}">
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" name="events" value="{{ event.pk }}" id="event-{{ event.pk }}">
+                        <label class="form-check-label" for="event-{{ event.pk }}">{{ event.event_name }}{{ event|projection_word:films }} <span class="text-body-secondary">{{ event.datetime_nice }} · {{ event.location }}</span></label>
+                    </div>
                 </li>
             {% empty %}
                 <li class="text-body-secondary">No event without a group or a bill matches.</li>
             {% endfor %}
         </ul>
-        {% if events %}<button class="btn btn-primary" type="submit">Add the ticked events</button>{% endif %}
+        {% if events %}
+            <button class="btn btn-primary" type="submit">Add the ticked events</button>
+            <a class="btn btn-outline-secondary" href="{{ group.get_absolute_url }}">Cancel</a>
+        {% endif %}
     </form>
 {% endblock %}

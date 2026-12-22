@@ -11,12 +11,23 @@ from django.utils import timezone
 
 from events.crew import chiefs_of
 from events.models import BaseEvent
+from events.states import NOT_OFF
 from helpers.widgets import NativeDateInput
 
 from .lockbox import VERBS, expected_in_box, may_hold
 from .models import (Access, AccessLevel, AccessReason, BoxEvent, KeyRing, TempCard, TempIDRequest, TempIDSettings,
                      suggest_end)
 from .tempids import may_ask, suggest
+
+
+def end_date(typed, reasons, person):
+    """The end date typed, or else the one the reasons suggest: None only when one of them never ends. A
+    ValidationError when they can't suggest one."""
+    date = typed or suggest_end(reasons, person, datetime.date.today())
+    if date is None and not any(reason.ends == AccessReason.NEVER for reason in reasons):
+        raise forms.ValidationError("Type an end date: these reasons can't suggest one%s." % (
+            '' if person.class_year else ", and %s has no class year" % person))
+    return date
 
 
 class AccessForm(forms.ModelForm):
@@ -49,12 +60,11 @@ class AccessForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
-        person, reasons = self.instance.person, data.get('reasons')
-        if reasons and not data.get('ends'):
-            data['ends'] = suggest_end(reasons, person, datetime.date.today())
-            if data['ends'] is None and not any(r.ends == AccessReason.NEVER for r in reasons):
-                self.add_error('ends', "Type an end date: these reasons can't suggest one%s." % (
-                    '' if person.class_year else ", and %s has no class year" % person))
+        if data.get('reasons'):
+            try:
+                data['ends'] = end_date(data.get('ends'), data['reasons'], self.instance.person)
+            except forms.ValidationError as error:
+                self.add_error('ends', error)
         if self.instance.status == Access.REQUESTED and 'ends' in data and data['ends'] != self.was_ending:
             # WPI was sent the old date, and marking the request done would record the new one as WPI's.
             self.add_error('ends', "This access is on a request waiting for WPI, which was sent the date it has now. "
@@ -63,6 +73,7 @@ class AccessForm(forms.ModelForm):
 
     @property
     def sends_new_date(self):
+        """Whether the end date changed and WPI has still to be sent it."""
         return ('wpi' in self.fields and self.cleaned_data.get('wpi') != self.RECORD and 'ends' in self.cleaned_data
                 and self.cleaned_data['ends'] != self.was_ending)
 
@@ -131,7 +142,7 @@ class AddAccessForm(forms.Form):
 
     def clean(self):
         data = super().clean()
-        self.taken, today = [], datetime.date.today()
+        self.taken = []
         for level in self.levels:
             take, reasons, ends = ('%s_%d' % (name, level.pk) for name in ('take', 'reasons', 'ends'))
             if not data.get(take):
@@ -141,10 +152,10 @@ class AddAccessForm(forms.Form):
             if not data.get(reasons):
                 self.add_error(reasons, "Tick at least one reason.")
                 continue
-            date = data.get(ends) or suggest_end(data[reasons], self.person, today)
-            if date is None and not any(r.ends == AccessReason.NEVER for r in data[reasons]):
-                self.add_error(ends, "Type an end date: these reasons can't suggest one%s." % (
-                    '' if self.person.class_year else ", and %s has no class year" % self.person))
+            try:
+                date = end_date(data.get(ends), data[reasons], self.person)
+            except forms.ValidationError as error:
+                self.add_error(ends, error)
                 continue
             self.taken.append((level, list(data[reasons]), date))
         if not self.taken and not self.errors:
@@ -196,7 +207,10 @@ class TempIDForm(forms.ModelForm):
     def __init__(self, *args, person, ask_for_others=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['events'].queryset = BaseEvent.objects.filter(
-            pk__in=chiefs_of(person).values('event'), datetime_end__gte=timezone.now()).order_by('datetime_start')
+            NOT_OFF, pk__in=chiefs_of(person).values('event'),
+            datetime_end__gte=timezone.now()).order_by('datetime_start')
+        if not self.fields['events'].queryset.exists():
+            self.fields['events'].help_text = "No events coming up as crew chief."
         self.fields['events'].label_from_instance = lambda event: '%s (%s)' % (event.event_name, event.datetime_nice)
         self.fields['events'].required = False
         self.fields['events'].widget.settings = TempIDSettings.load()
@@ -261,10 +275,12 @@ class MoveForm(forms.Form):
     in_box = forms.ModelMultipleChoiceField(
         KeyRing.objects.none(), required=False, widget=forms.CheckboxSelectMultiple,
         label="Tick each ring you can see in the box", help_text="Exec are told of any that aren't there.")
+    shown = forms.CharField(required=False, widget=forms.HiddenInput)  # the rings the page asks about
 
     def __init__(self, ring, kind, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['in_box'].queryset = expected_in_box(ring)
+        self.fields['shown'].initial = ' '.join(str(other.pk) for other in self.fields['in_box'].queryset)
         if kind != BoxEvent.HAND_OFF:
             del self.fields['to']
         if kind == BoxEvent.HAND_OFF or not self.fields['in_box'].queryset.exists():
@@ -278,6 +294,10 @@ class MoveForm(forms.Form):
         if not may_hold(to):
             raise forms.ValidationError("Only an Active member, officer or alum can be handed a ring.")
         return to
+
+    def clean_shown(self):
+        """The rings the page asked about, or None when it didn't say."""
+        return self.cleaned_data['shown'].split() if self.add_prefix('shown') in self.data else None
 
 
 class RemindForm(forms.ModelForm):

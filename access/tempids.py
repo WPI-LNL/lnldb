@@ -12,6 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from events.tell import link_to, tell_always as tell
+from helpers.challenges import in_group
 
 from .models import Access, TempCard, TempCardLog, TempIDRequest, TempIDSettings
 
@@ -19,16 +20,16 @@ from .models import Access, TempCard, TempCardLog, TempIDRequest, TempIDSettings
 def may_ask(user):
     """Active members, officers and alumni may ask for a temp ID, for themselves."""
     return user.is_authenticated and (
-        user.is_superuser or user.groups.filter(name__in=('Active', 'Officer', 'Alumni')).exists())
+        user.is_superuser or in_group(user, 'Active', 'Officer', 'Alumni'))
 
 
 def needs_card(person):
     """Alumni have no working WPI ID, so theirs is always a physical card (A14)."""
-    return person.groups.filter(name='Alumni').exists() and not person.groups.filter(
-        name__in=('Active', 'Officer')).exists()
+    return in_group(person, 'Alumni') and not in_group(person, 'Active', 'Officer')
 
 
 def may_ask_for_others(user):
+    """Whoever approves temp IDs may ask for one for someone else."""
     return user.has_perm('access.approve_tempidrequest')
 
 
@@ -92,6 +93,7 @@ def asked(request):
 
 @transaction.atomic
 def approve(request, user):
+    """Approve a request, and tell the person and, unless it is a physical card, whoever puts temp IDs in."""
     request.status, request.decided_by, request.decided_on = TempIDRequest.APPROVED, user, timezone.now()
     request.save()
     if request.physical:
@@ -109,6 +111,7 @@ def approve(request, user):
 
 @transaction.atomic
 def decline(request, user, because):
+    """Turn a request down, and tell the person why."""
     request.status, request.decided_by, request.decided_on = TempIDRequest.DECLINED, user, timezone.now()
     request.declined_because = because
     request.save()

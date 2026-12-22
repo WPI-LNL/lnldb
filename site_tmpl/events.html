@@ -10,9 +10,11 @@
 {% block title %}{{h2}} | Lens and Lights at WPI{% endblock %}
 {% block page_sub %}{% if events.paginator %}{{ events.paginator.count }} event{{ events.paginator.count|pluralize }}{% endif %}{% endblock %}
 {% block page_actions %}
-    <a href="#" class="btn btn-outline-secondary" id="showselect"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF select</a>
-    <a href="#" class="btn d-none btn-outline-secondary eventselect" id="submitselect-workorders">Get workorders</a>
-    <a href="#" class="btn d-none btn-outline-secondary eventselect" id="submitselect-bills">Get bills</a>
+    {% if events %}
+    <button type="button" class="btn btn-outline-secondary" id="showselect"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF select</button>
+    <button type="button" class="btn d-none btn-outline-secondary eventselect" id="submitselect-workorders" disabled>Get workorders</button>
+    <button type="button" class="btn d-none btn-outline-secondary eventselect" id="submitselect-bills" disabled>Get bills</button>
+    {% endif %}
 {% endblock %}
 
 {% block page %}
@@ -90,7 +92,7 @@
             {% projection_rows events as films %}
             {% for event in events %}
                 <tr class="event-status-{{ event.status | slugify }} {{ event|projection_class:films }}">
-                        <td class="d-none eventselect" data-col="select">
+                        <td class="d-none eventselect" data-col="tick">
                             <input type="checkbox" class="d-none eventselect" title="Select {{ event.event_name }}"
                                    value="{{ event.id }}">
                         </td>
@@ -115,7 +117,7 @@
 
                         {% elif field.name == 'crew_chief' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-cc">
-                                {% if event.crew_chief.exists %}
+                                {% if event.crew_chief.all %}
                                 {% for cc in event.crew_chief.all %}
                                     {% permission request.user has 'accounts.view_member' %}
                                         <a href="{% url 'accounts:detail' cc.id %}">
@@ -155,17 +157,17 @@
                                 {% if event.approved %}
                                     <span class="crewtask"><a href="{% url "events:add-crew" event.id %}">Crew</a></span>
                                 {% endif %}
-                                {% if event.approved and not event.reviewed and event.crew_needing_reports.exists %}
+                                {% if event.approved and not event.reviewed and event.crew_needing_reports %}
                                     {% permission request.user has 'events.review_event' of event %}
                                         <form class="lnl-form-inline" action="{% url 'events:remindall' event.id %}?next={{ request.get_full_path|urlencode }}" method="post">
                                             {% csrf_token %}
-                                            <span class="remindtask"><button class="btn btn-link" type="submit">Remind</button></span>
+                                            <span class="remindtask"><button class="btn btn-link px-0" type="submit">Remind</button></span>
                                         </form>
                                     {% endpermission %}
                                 {% endif %}
                                 {% if event.reviewed and event.last_bill and not event.paid %}
                                     {% permission request.user has 'events.bill_event' %}
-                                        <span class="markpaidtask"><a class="btn btn-link" href="{% url 'finance:bill-paid' event.id event.last_bill.id %}?next={{ request.get_full_path|urlencode }}">Mark&nbsp;Paid…</a></span>
+                                        <span class="markpaidtask"><a class="btn btn-link px-0" href="{% url 'finance:bill-paid' event.id event.last_bill.id %}?next={{ request.get_full_path|urlencode }}">Mark&nbsp;paid…</a></span>
                                     {% endpermission %}
                                 {% endif %}
                             </td>

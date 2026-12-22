@@ -1,15 +1,31 @@
-"""Admin for people and officer positions."""
+"""Admin for people, groups, superusers, officer positions, radios and the two radio logs."""
 from django.contrib import admin
-from django.contrib.auth.admin import UserAdmin
+from django.contrib.admin.utils import unquote
+from django.contrib.auth.admin import GroupAdmin, UserAdmin
+from django.contrib.auth.forms import UserChangeForm
+from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.utils.translation import gettext_lazy as _
 
+from helpers.admin import ReadOnlyAdmin
+
+from . import graph
 from .models import User, Officer, Radio, RadioChange, RadioMove
+
+
+class MemberChangeForm(UserChangeForm):
+    """A person's admin page, checking their WPI ID as the profile form does."""
+
+    def clean_student_id(self):
+        return graph.typed_wpi_id(self.instance, self.cleaned_data['student_id'])
 
 
 class MemberAdmin(UserAdmin):
     """People in the admin. Superuser status and single permissions are read-only here; superusers change those on
-    the Superusers page."""
+    the Superusers page. Only a superuser changes or deletes a superuser, and ``User.may_change_login`` says whose
+    username, email and password anyone else may change. Groups and staff status take ``accounts.change_membership``, as
+    groups do on the profile."""
+    form = MemberChangeForm
     readonly_fields = ["is_superuser", "user_permissions"]
 
     fieldsets = (
@@ -23,18 +39,36 @@ class MemberAdmin(UserAdmin):
         })
     )
 
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        if obj is not None and not request.user.may_change_login(obj):
+            fields += ['username', 'email']
+        if not request.user.has_perm('accounts.change_membership'):
+            fields += ['groups', 'is_staff']
+        return fields
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and self._not_above(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj) and self._not_above(request, obj)
+
+    @staticmethod
+    def _not_above(request, person):
+        return person is None or request.user.is_superuser or not person.is_superuser
+
     def user_change_password(self, request, id, form_url=''):
-        """Only a superuser sets a superuser's password."""
-        person = self.get_object(request, id)
-        if person is not None and person.is_superuser and not request.user.is_superuser:
+        person = self.get_object(request, unquote(id))  # as Django's page finds them
+        if person is not None and not request.user.may_change_login(person):
             raise PermissionDenied
         return super().user_change_password(request, id, form_url)
 
-# A model can have only one admin page, so a proxy of User gets a second one, where superusers manage superuser
-# status and single permissions.
+
 class Superuser(User):
+    """People again, for the Superusers page: a model can have only one admin page, so a second one needs a proxy."""
     class Meta:
         proxy = True
+
 
 class SuperuserAdmin(admin.ModelAdmin):
     """Superuser status and single permissions, for superusers only. Nobody can change their own status, so a
@@ -44,7 +78,7 @@ class SuperuserAdmin(admin.ModelAdmin):
     filter_horizontal = ("user_permissions",)
 
     fields = ["is_superuser", "user_permissions"]
-    
+
     def has_view_permission(self, request, obj=None):
         return request.user.is_superuser
 
@@ -52,14 +86,28 @@ class SuperuserAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
-        if not request.user.is_superuser: return False
-        
-        if obj and obj.pk == request.user.pk: return False
-
-        return True
+        return request.user.is_superuser and not (obj and obj.pk == request.user.pk)
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+admin.site.unregister(Group)
+
+
+@admin.register(Group)
+class SiteGroupAdmin(GroupAdmin):
+    """Groups, which only a superuser may add, change or delete: the code finds them by name, and their permissions
+    decide what everyone in them can do. Others with ``auth.change_group`` may look."""
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
 
 admin.site.register(User, MemberAdmin)
 admin.site.register(Officer)
@@ -67,8 +115,9 @@ admin.site.register(Officer)
 
 @admin.register(Radio)
 class RadioAdmin(admin.ModelAdmin):
-    """LNL's own radios. Usually edited on the Checkout page's *Edit radios*, which checks for a shared MDC. Who has a
-    radio changes only through the Checkout page, so each move is logged."""
+    """Every radio, LNL's own and members'. LNL's are usually edited on the Checkout page's *Edit radios*, which checks
+    for a shared MDC, and members add theirs on *My radios*. Who has a radio changes only through the Checkout page, so
+    each move is logged."""
     list_display = ('__str__', 'owner', 'status', 'mdc', 'checkout', 'holder', 'notes')
     list_filter = ('status', 'checkout')
     search_fields = ('name', 'mdc', 'serial', 'manufacturer', 'radio_model')
@@ -84,35 +133,17 @@ class RadioAdmin(admin.ModelAdmin):
 
 
 @admin.register(RadioChange)
-class RadioChangeAdmin(admin.ModelAdmin):
+class RadioChangeAdmin(ReadOnlyAdmin):
     """The member radio log, to read only: it can't be edited."""
     list_display = ('on', 'kind', 'radio', 'by', 'to')
     list_filter = ('kind',)
 
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
 
 @admin.register(RadioMove)
-class RadioMoveAdmin(admin.ModelAdmin):
+class RadioMoveAdmin(ReadOnlyAdmin):
     """The radio log, to read only: it can't be edited."""
     list_display = ('on', 'kind', 'radio', 'by', 'to')
     list_filter = ('kind', 'radio')
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
 
 
 admin.site.register(Superuser, SuperuserAdmin)

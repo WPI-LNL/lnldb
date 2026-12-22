@@ -37,7 +37,7 @@ def file_name(day=None):
     return 'lnl-books-%s.zip' % (day or timezone.localdate()).isoformat()
 
 
-class Writer(object):
+class Writer:
     """One export under way: the links it has met, and the figures it is adding up as it writes."""
 
     def __init__(self, with_files, with_history=True):

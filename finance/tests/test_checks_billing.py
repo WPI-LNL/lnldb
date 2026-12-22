@@ -31,7 +31,7 @@ from events.tests.generators import OrgFactory
 TOMORROW = TODAY + datetime.timedelta(days=1)
 
 
-class SaveAnywayMixin(object):
+class SaveAnywayMixin:
 
     def anyway(self, response, reason='Workday did it differently'):
         """ What to add to the same post to save past the checks ``response`` showed. """
@@ -45,7 +45,7 @@ class SaveAnywayMixin(object):
 class BillChecksTests(SaveAnywayMixin, FinanceViewTestCase):
 
     def setUp(self):
-        super(BillChecksTests, self).setUp()
+        super().setUp()
         self.grant('bill_event', 'view_events', 'view_subledger')
         self.client_org = OrgFactory.create(name='Admissions')
         self.gala = show('Gala', self.client_org)
@@ -148,7 +148,7 @@ class OneISDOnTwoBillsTests(SaveAnywayMixin, FinanceViewTestCase):
     """ Workday sometimes pays two bills with one ISD. """
 
     def setUp(self):
-        super(OneISDOnTwoBillsTests, self).setUp()
+        super().setUp()
         self.grant('bill_event', 'view_events', 'view_subledger', 'edit_subledger')
         self.gala = show('Gala')
         self.gala_bill = bill(self.gala, '250.00', emailed_days_ago=4)
@@ -192,7 +192,7 @@ class OneISDOnTwoBillsTests(SaveAnywayMixin, FinanceViewTestCase):
 class MultiBillChecksTests(SaveAnywayMixin, FinanceViewTestCase):
 
     def setUp(self):
-        super(MultiBillChecksTests, self).setUp()
+        super().setUp()
         self.grant('bill_event', 'view_events', 'view_subledger')
         self.lnl = OrgFactory.create(name='LNL')
         self.bill = priced_multibill(priced_event('A', '100.00', org=self.lnl), org=self.lnl,
@@ -264,7 +264,7 @@ class MultiBillChecksTests(SaveAnywayMixin, FinanceViewTestCase):
 class TransferCheckTests(SaveAnywayMixin, LedgerFixture, FinanceViewTestCase):
 
     def setUp(self):
-        super(TransferCheckTests, self).setUp()
+        super().setUp()
         self.build_year()
         self.grant('view_subledger', 'edit_subledger')
 
@@ -296,7 +296,7 @@ class EncumbranceCheckTests(SaveAnywayMixin, EntryWorld, FinanceViewTestCase):
     """ An encumbrance's lines run the entry checks, and carry them to what is drawn. """
 
     def setUp(self):
-        super(EncumbranceCheckTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger', 'view_fundingrequest')
         self.make_world()
 

@@ -1,12 +1,8 @@
 """
 URL map for the subledger.
 
-The five numbered blocks are the pages the app started with, in the order a
-Treasurer normally walks them: look at the dashboard, scan the ledger, clear the
-queue, drill into a line, then check a project tag. The blocks after them came
-as the app grew: what each event made, fund balances and the year end, funding
-requests, reports, and billing events, which moved here from the events app.
-Anything reached only from inside a page (bulk actions, JSON endpoints) is
+One block per tab, and one for the pages of a single line or entry. Anything
+reached only from inside a page (bulk actions, JSON endpoints) is
 grouped under the page that links to it. The pages, and the permission each
 needs, are listed in ``docs/reference/finance.rst`` under *The pages*.
 """
@@ -17,14 +13,14 @@ from finance import views
 app_name = 'finance'
 
 urlpatterns = [
-    # Page 1: executive dashboard
+    # Dashboard
     re_path(r'^$', views.dashboard, name="dashboard"),
 
-    # Page 2: spreadsheet ledger
+    # Ledger
     re_path(r'^ledger/$', views.ledger, name="ledger"),
     re_path(r'^ledger/bulk/$', views.bulk_action, name="bulk-action"),
 
-    # Page 3: ingestion queue & reconciliation
+    # Queue, and encumbrances
     re_path(r'^queue/$', views.queue, name="queue"),
     re_path(r'^queue/upload/$', views.upload, name="upload"),
     re_path(r'^queue/upload/confirm/$', views.upload_confirm, name="upload-confirm"),
@@ -45,14 +41,14 @@ urlpatterns = [
     re_path(r'^encumbrance/(?P<pk>\d+)/delete/$', views.encumbrance_delete,
             name="encumbrance-delete"),
 
-    # Page 4: line item detail & splitting
+    # One bank line, and one entry
     re_path(r'^transaction/(?P<pk>\d+)/$', views.transaction_detail, name="txn-detail"),
     re_path(r'^entry/(?P<pk>\d+)/$', views.entry_detail, name="entry-detail"),
     re_path(r'^entry/(?P<pk>\d+)/delete/$', views.entry_delete, name="entry-delete"),
     re_path(r'^receipts/(?P<kind>entry|encumbrance)/(?P<pk>\d+)/$', views.receipt, name="receipt"),
     re_path(r'^transaction/(?P<pk>\d+)/remove/$', views.remove_line, name="txn-remove"),
 
-    # Page 5: project tag explorer
+    # Projects
     re_path(r'^projects/$', views.project_explorer, name="projects"),
     re_path(r'^projects/(?P<pk>\d+)/$', views.project_explorer, name="projects-detail"),
     re_path(r'^projects/new/$', views.project_edit, name="project-new"),
@@ -70,8 +66,8 @@ urlpatterns = [
     re_path(r'^balances/transfer/(?P<pk>\d+)/delete/$', views.transfer_delete,
             name="transfer-delete"),
     re_path(r'^balances/opening/$', views.opening_balances, name="opening-balances"),
-    re_path(r'^balances/close/(?P<fiscal_year>\d{4})/$', views.close_year, name="close-year"),
-    re_path(r'^balances/close/(?P<fiscal_year>\d{4})/reopen/$', views.reopen_year,
+    re_path(r'^balances/close/(?P<fiscal_year>[12]\d{3})/$', views.close_year, name="close-year"),
+    re_path(r'^balances/close/(?P<fiscal_year>[12]\d{3})/reopen/$', views.reopen_year,
             name="reopen-year"),
 
     # Funding requests

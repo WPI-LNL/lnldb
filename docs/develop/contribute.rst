@@ -85,6 +85,9 @@ fills in every required field you don't give it. They are in ``events/tests/gene
 - CCReportFactory
 - OrgFactory
 
+The same file has ``crew_row`` (a crew row with a role and a department), and ``clear_academic_calendar`` and
+``term_around`` for a test that depends on which term it is.
+
 
 Views
 -----
@@ -149,7 +152,7 @@ cases used to check a couple of our more typical views:
 
             self.assertRedirects(
                 self.client.post(reverse("meetings:att-edit", args=[self.meeting.pk, self.attachment.pk]), valid_data),
-                reverse("meetings:detail", args=[self.meeting.pk]) + "#minutes"
+                reverse("meetings:detail", args=[self.meeting.pk]) + "#attachments"
             )
 
 From the top: ``ViewTestCase`` is our test case for views, with shortcuts. ``SimpleUploadedFile`` stands in for an
@@ -166,6 +169,22 @@ code to expect that instead).
 The second test gives the user two permissions, because posting the form redirects to another page that needs its
 own (and has its own test). The rest checks that posting valid data redirects there.
 
+A page that lists things must not ask the database more questions the longer its list is. ``assertQueriesHold`` checks
+it: give it the page's address and a function that makes *n* more of its rows, and it fails if the page asks more with
+five rows than with two.
+
+.. code-block:: python
+
+    def test_more_clients_take_no_more_queries(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="view_org"))
+
+        def clients(n):
+            for _ in range(n):
+                OrgFactory.create()
+        self.assertQueriesHold(reverse("orgs:list"), clients)
+
+When it fails, the fix is usually a ``select_related`` or ``prefetch_related`` in the view.
+
 Forms and Formsets
 ^^^^^^^^^^^^^^^^^^
 Most view tests follow this pattern of GET and POST requests. When posting, check whether the form's fields have a
@@ -174,20 +193,19 @@ prefix or the page has formsets. If so, the data looks more like this:
 .. code-block:: python
 
     valid_data = {
-        "main-TOTAL_FORMS": 1,
-        "main-INITIAL_FORMS": 0,
-        "main-MIN_NUM_FORMS": 0,
-        "main-MAX_NUM_FORMS": 1000,
-        "main-0-crew_chief": str(self.user.pk),
-        "main-0-service": str(service.pk),
-        "main-0-category": "",
-        "main-0-setup_location": str(location.pk),
-        "main-0-setup_start_0": timezone.now().date(),
-        "main-0-setup_start_1": timezone.now().time(),
-        "event_name": "Some Event",
-        "description": "We want to have an event to do event things",
-        "save": "Submit"
+        "occurrences-TOTAL_FORMS": 1,
+        "occurrences-INITIAL_FORMS": 0,
+        "occurrences-MIN_NUM_FORMS": 0,
+        "occurrences-MAX_NUM_FORMS": 1000,
+        "occurrences-0-name": "Load in",
+        "occurrences-0-start_0": "2025-08-03",
+        "occurrences-0-start_1": "02:00 PM",
+        "occurrences-0-end_0": "2025-08-03",
+        "occurrences-0-end_1": "05:00 PM",
     }
+
+``TOTAL_FORMS`` is how many rows are sent and ``INITIAL_FORMS`` how many of them were already saved. A date and time is
+two boxes, ``_0`` and ``_1``.
 
 .. seealso::
     For more details on formsets, check out the `Django Documentation <https://docs.djangoproject.com/en/5.2/topics/forms/formsets/>`_
@@ -196,6 +214,23 @@ It may take a bit of practice to get used to at first, but writing tests for you
 run and significantly limit the number of bugs you introduce. If you're new to test driven development, now is a great
 time to learn more about it! And if you are struggling with writing any of your tests, take a peek at the several tests
 that have already been written for the existing code.
+
+What GitHub checks
+------------------
+
+Every push to ``dev`` or ``master``, and every pull request into them, runs (``.github/workflows/django-ci.yml``), on
+Python 3.12 and 3.14:
+
+- the whole test suite, with the real WeasyPrint;
+- ``flake8 --select F,E722 .``: unused and undefined names, and a bare ``except``;
+- ``python manage.py makemigrations --check --dry-run``: a model change with no migration.
+
+The suite also reads the templates, styles and scripts for the rules in :doc:`front-end`. After using an icon for the
+first time, add it to the small icon font, or its test fails:
+
+.. code-block:: bash
+
+    uv run --no-project --with fonttools --with brotli python tools/icon_font.py
 
 
 Checking pages and migrations
@@ -251,9 +286,8 @@ With Claude Code
 
 The repository has four skills in ``.claude/skills/``: ``check-page`` and ``check-migration`` run these scripts and
 work through the results, ``ui-pass`` brings new or merged pages in line with the UI rules, and ``next-phase`` builds
-one phase of a plan in ``docs/plans/`` and stops for review. Type
-``/check-page``, for example, or ask for the job in your own words. They are plain files, so other agents can follow
-them too.
+one phase of a plan in ``docs/plans/`` and stops for review. Type ``/check-page``, for example, or ask for the job in
+your own words. They are plain files, so other agents can follow them too.
 
 
 Dependencies

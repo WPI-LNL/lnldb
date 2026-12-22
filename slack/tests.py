@@ -1,3 +1,5 @@
+"""Slack's signed callbacks, pages that go on without Slack, the ``slack`` template tag and the messages the site
+posts."""
 import hashlib
 import hmac
 import json
@@ -94,6 +96,22 @@ class UnreachableTests(ViewTestCase):
             self.assertOk(self.client.get(reverse('accounts:detail', args=[self.user.pk])))
 
 
+class ProfileTests(ViewTestCase):
+    @override_settings(SLACK_TOKEN='token')
+    def test_a_profile_asks_slack_only_what_it_shows(self):
+        url = reverse('accounts:detail', args=[self.user.pk])
+        answers = {'users.lookupByEmail': {'ok': True, 'user': {'id': 'U1', 'name': 'pat.example'}},
+                   'users.getPresence': {'ok': True, 'presence': 'active'}}
+        with mock.patch('slack_sdk.WebClient.api_call', side_effect=lambda method, **kw: answers[method]) as call:
+            self.assertContains(self.client.get(url), 'pat.example')
+            self.assertEqual([each.args[0] for each in call.call_args_list], list(answers))
+        # Someone who isn't on Slack: nothing more to ask
+        with mock.patch('slack.api.find_user', return_value=None), mock.patch('accounts.views.find_user', return_value=None), \
+                mock.patch('slack_sdk.WebClient.api_call') as call:
+            self.assertOk(self.client.get(url))
+            call.assert_not_called()
+
+
 class SlackTemplateTags(TestCase):
     def test_slack_channel_tag(self):
         test_with_channel = "You should totally go join #webdev on Slack!"
@@ -105,11 +123,14 @@ class SlackTemplateTags(TestCase):
         self.assertEqual(slack.slack(test_without_channel), test_without_channel)
         link = "[#webdev](https://wpilnl.slack.com/app_redirect?channel=webdev)"
         self.assertEqual(slack.slack("#webdev, yes #webdev"), "%s, yes %s" % (link, link))
+        for text in ('https://docs.example.com/edit#gid=0', '[the sheet](https://docs.example.com/edit#gid=0)',
+                     '#Announcements', 'motion #1234'):
+            self.assertEqual(slack.slack(text), text)
 
 
 class SlackViews(ViewTestCase):
     def setUp(self):
-        super(SlackViews, self).setUp()
+        super().setUp()
         self.user.first_name = "Test"
         self.user.last_name = "User"
 
@@ -123,6 +144,20 @@ class SlackViews(ViewTestCase):
                                              datetime_start=setup_start, datetime_end=setup_start)
         ServiceInstance.objects.create(event=self.event, service=service)
         self.cci = LeadFactory.create(event=self.event, crew_chief=self.user, call_time=setup_start)
+
+    def test_what_people_typed_is_shown_as_typed(self):
+        name = '<https://a.example/|Show> & <!here>'
+        shown = '&lt;https://a.example/|Show&gt; &amp; &lt;!here&gt;'
+        self.event.event_name = self.event.location.name = self.user.last_name = name
+        for blocks in (views.cc_add_notification(self.cci), views.cc_report_reminder(self.cci),
+                       views.event_edited_notification(self.event, self.user, ['location'])):
+            text = json.dumps(blocks)
+            self.assertIn(shown, text)
+            self.assertNotIn('<', text)
+        with self.settings(SLACK_TOKEN='token'), mock.patch('slack_sdk.WebClient.chat_postMessage') as post:
+            post.return_value = {'ok': True, 'message': {}}
+            api.slack_post('U1', text=name)
+        self.assertEqual(post.call_args.kwargs['text'], shown)
 
     def test_cc_add_message(self):
         expected = [

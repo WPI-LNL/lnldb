@@ -51,6 +51,7 @@ that way would be invisible to the picker this exists to feed.
 """
 import datetime
 import json
+import re
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -72,6 +73,16 @@ from finance.suggestions import event_name_from_transaction
 #: by ``id=<source pk>``. The bare marker is what ``--clear`` matches; the
 #: marker with an id is what makes re-running this idempotent.
 IMPORT_MARKER = '[lnldb-import:real-events]'
+
+
+def imported_as(source_id):
+    """ The pks of the events here that this command made from the source's event ``source_id``. """
+    marker = '%s id=%s' % (IMPORT_MARKER, source_id)
+    # The whole number: event 12's marker is also the start of event 123's.
+    whole = re.compile(re.escape(marker) + r'(?!\d)')
+    return [pk for pk, notes in BaseEvent.objects.non_polymorphic().filter(internal_notes__contains=marker)
+            .order_by('pk').values_list('pk', 'internal_notes') if whole.search(notes)]
+
 
 #: Where the production database lives. Overridable so a staging copy, or a
 #: local second instance, can be pointed at instead.
@@ -177,7 +188,7 @@ class Command(BaseCommand):
         try:
             return datetime.datetime.strptime(text, '%Y-%m-%d').date()
         except ValueError:
-            raise CommandError('Dates must be YYYY-MM-DD; got "%s".' % text)
+            raise CommandError('Dates must be YYYY-MM-DD; got "%s".' % text) from None
 
     def _from_api(self, options):
         """
@@ -191,7 +202,7 @@ class Command(BaseCommand):
             import requests
         except ImportError:  # pragma: no cover - requests is in requirements.txt
             raise CommandError('The requests library is needed to read the API; '
-                               'use --file instead.')
+                               'use --file instead.') from None
 
         start, end = self._window(options)
         url = options['url'].rstrip('/') + '/api/v1/events'
@@ -201,7 +212,7 @@ class Command(BaseCommand):
         try:
             response = requests.get(url, params=params, timeout=options['timeout'])
         except Exception as error:
-            raise CommandError('Could not reach %s: %s' % (url, error))
+            raise CommandError('Could not reach %s: %s' % (url, error)) from error
 
         if response.status_code == 204:
             return []
@@ -210,7 +221,7 @@ class Command(BaseCommand):
         try:
             payload = response.json()
         except ValueError:
-            raise CommandError('%s did not return JSON. Is the URL right?' % url)
+            raise CommandError('%s did not return JSON. Is the URL right?' % url) from None
         if not isinstance(payload, list):
             return []
         return [self._from_api_row(row) for row in payload]
@@ -241,12 +252,12 @@ class Command(BaseCommand):
     def _from_file(self, path):
         """ Read either export shape out of ``path``. """
         try:
-            with open(path, 'r', encoding='utf-8') as handle:
+            with open(path, encoding='utf-8') as handle:
                 payload = json.load(handle)
-        except (IOError, OSError) as error:
-            raise CommandError('Could not read %s: %s' % (path, error))
+        except OSError as error:
+            raise CommandError('Could not read %s: %s' % (path, error)) from error
         except ValueError as error:
-            raise CommandError('%s is not valid JSON: %s' % (path, error))
+            raise CommandError('%s is not valid JSON: %s' % (path, error)) from error
 
         if not isinstance(payload, list):
             raise CommandError('%s should contain a list of events.' % path)
@@ -336,7 +347,7 @@ class Command(BaseCommand):
         existing = 0
         for row in usable:
             marker = '%s id=%s' % (IMPORT_MARKER, row['source_id'])
-            if BaseEvent.objects.filter(internal_notes__contains=marker).exists():
+            if imported_as(row['source_id']):
                 existing += 1
                 continue
             if not dry_run:

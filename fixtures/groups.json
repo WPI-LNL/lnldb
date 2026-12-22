@@ -6,6 +6,36 @@
     "name": "Officer",
     "permissions": [
       [
+        "add_calendarnote",
+        "events",
+        "calendarnote"
+      ],
+      [
+        "change_calendarnote",
+        "events",
+        "calendarnote"
+      ],
+      [
+        "delete_calendarnote",
+        "events",
+        "calendarnote"
+      ],
+      [
+        "add_term",
+        "events",
+        "term"
+      ],
+      [
+        "change_term",
+        "events",
+        "term"
+      ],
+      [
+        "delete_term",
+        "events",
+        "term"
+      ],
+      [
         "use_radio",
         "accounts",
         "radio"

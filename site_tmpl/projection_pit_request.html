@@ -1,32 +1,29 @@
 {% extends 'base_admin.html' %}
-{% load crispy_forms_tags %}
+{% load crispy_forms_tags lnldb_tags %}
+{% comment %}
+    Asking for a PIT, and changing or reviewing a request (projection.views). One already made says whose it is, and
+    has a way back.
+{% endcomment %}
 
 {% block title %}{{title}} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% if back_url %}<a class="lnl-page-back" href="{{ back_url }}">&larr; {{ back_label }}</a>{% endif %}{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
+{% block page_sub %}{{ pit_request.projectionist.user }}{% endblock %}
 
 {% block page %}
     <div class="row">
         <div class="col-md-6">
-            {% if title %}
+            {% if desc %}
                 <p>{{ desc }}</p>
             {% endif %}
             <form method="post" action="" class="form-horizontal lnl-form-page">
                 {% crispy form %}
             </form>
+            {% if back_url %}{% include 'partials/_form_cancel.html' %}{% endif %}
         </div>
     </div>
 {% endblock %}
 
 {% block extras %}
-
-<script type="text/javascript">
-</script>
-{{ form.media }}
-
-
-{% endblock %}
-
-
-{% block finalsay %}
-
+{{ form.media|deferred }}
 {% endblock %}

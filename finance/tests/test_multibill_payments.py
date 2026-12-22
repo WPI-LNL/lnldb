@@ -26,13 +26,13 @@ from django.urls import reverse
 from events.models import EventArbitrary
 from finance import balances
 from finance.billing import mark_paid_from_payments
-from finance.calculators import (bill_payments, event_financials, event_pnl_rows,
+from finance.calculators import (bill_payments, billing_totals, event_financials, event_pnl_rows,
                                  multibill_income, received_by_event, revenue_by_source)
 from finance.forms import ReconcileForm
 from events.tests.generators import mark, UserFactory
 from finance.models import Billing, MultiBilling, ParsedTransaction, TransactionStatus
 from finance.suggestions import EXPORT, GUESS, MEMO, suggest_all
-from finance.tests.test_bill_payments import payment
+from finance.tests.test_bill_payments import filed, payment
 from finance.tests.test_billing_page import show
 from finance.tests.test_revenue_sources import CacheResetMixin
 from finance.tests.test_views import FinanceViewTestCase
@@ -41,7 +41,7 @@ from finance.tests.util import fund, revenue_source
 PAID_IN = datetime.date(2025, 10, 15)
 
 
-class MultibillFixture(object):
+class MultibillFixture:
     """ Two films on one $300 multi-bill, and a payment for it not yet filed. """
 
     def build(self):
@@ -70,7 +70,7 @@ class MultibillFixture(object):
 class RuleTests(MultibillFixture, CacheResetMixin, TestCase):
 
     def setUp(self):
-        super(RuleTests, self).setUp()
+        super().setUp()
         self.build()
 
     def entry(self, amount='300.00', **extra):
@@ -113,8 +113,27 @@ class RuleTests(MultibillFixture, CacheResetMixin, TestCase):
 class ShareTests(MultibillFixture, CacheResetMixin, TestCase):
 
     def setUp(self):
-        super(ShareTests, self).setUp()
+        super().setUp()
         self.build()
+
+    def test_what_the_events_owe_adds_up_to_what_the_bill_does(self):
+        """ $250 filed on the first film covers its $150 share and $100 of the second's. """
+        filed(self.films[0], '250.00', PAID_IN)
+
+        def owed():
+            rows = event_pnl_rows(2026, include_unlinked=True)
+            self.assertEqual(billing_totals(2026)['owed'], sum(row['owed'] for row in rows))
+            self.assertEqual({row['event'].pk for row in event_pnl_rows(2026, include_unlinked=True,
+                                                                        flag='billed_not_received')},
+                             {row['event'].pk for row in rows if row['owed']})
+            books = balances.Books()
+            unpaid = books.billed_unpaid(books.billing_account, datetime.date(2025, 12, 1))
+            self.assertEqual({bill.event.pk: bill.owed for bill in unpaid},
+                             {row['event'].pk: row['owed'] for row in rows if row['owed']})
+            return {row['event'].event_name: (row['owed'], row['payment_state']) for row in rows}
+        self.assertEqual(owed(), {'Film 1': (Decimal('0.00'), 'paid'), 'Film 2': (Decimal('50.00'), 'awaiting')})
+        filed(self.films[0], '50.00', PAID_IN)
+        self.assertEqual(owed(), {'Film 1': (Decimal('0.00'), 'paid'), 'Film 2': (Decimal('0.00'), 'paid')})
 
     def shares(self, entries=None):
         return [(event.pk, share) for _, event, share
@@ -183,7 +202,7 @@ class ShareTests(MultibillFixture, CacheResetMixin, TestCase):
     def test_the_balances_count_each_events_share_as_paid_in(self):
         self.linked('100.00')
         books = balances.Books()
-        payments = {item.event.pk: item.payments for item in books.billed_events}
+        payments = {item.event.pk: item.payments for item in books.billed_events(PAID_IN)}
         self.assertEqual(payments[self.films[0].pk], [(PAID_IN, Decimal('50.00'))])
         unpaid = books.billed_unpaid(books.billing_account, datetime.date(2025, 10, 31))
         self.assertEqual(sum(bill.owed for bill in unpaid), Decimal('200.00'))
@@ -196,7 +215,7 @@ class ShareTests(MultibillFixture, CacheResetMixin, TestCase):
 class SuggestionTests(MultibillFixture, CacheResetMixin, TestCase):
 
     def setUp(self):
-        super(SuggestionTests, self).setUp()
+        super().setUp()
         self.build()
 
     def test_the_isd_number_on_the_bill_fills_it_in(self):
@@ -235,7 +254,7 @@ class SuggestionTests(MultibillFixture, CacheResetMixin, TestCase):
 class PageTests(MultibillFixture, CacheResetMixin, FinanceViewTestCase):
 
     def setUp(self):
-        super(PageTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger', 'bill_event', 'view_events')
         self.build()
         self.bill.isd_number = '25100001-ISD'
@@ -292,7 +311,7 @@ class RefusedBeforeAnythingIsSaidTests(MultibillFixture, CacheResetMixin, TestCa
     """
 
     def setUp(self):
-        super(RefusedBeforeAnythingIsSaidTests, self).setUp()
+        super().setUp()
         self.build()
         self.linked()       # the multi-bill can't be deleted, which its page says by name
         closed = self.films[0]

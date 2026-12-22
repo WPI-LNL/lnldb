@@ -7,10 +7,10 @@ Three layers, tested from the bottom up:
   exactly fills the box in, the way an ISD memo does for revenue. One that only
   resembles a show offers a single chip, and only when one event leads
   outright, because several guesses under a box is a puzzle, not a shortcut.
-* **The figures.** Billed, received, direct costs, reserved and margin, with
+* **The figures.** Billed, received, direct costs, encumbered and margin, with
   the three decisions inside them: the year is the year the event ran, billed
   is the latest bill (a multi-bill split by price), and an encumbrance is
-  reserved rather than spent.
+  encumbered rather than spent.
 * **The pages** that show them: the event P&L, the ledger's event filter, the
   dashboard panel, the event's own Billing tab, and the queue row that asks
   for the event.
@@ -457,7 +457,7 @@ class EventPnlRowsTests(TestCase):
 class EventPnlPageTests(FinanceViewTestCase):
 
     def setUp(self):
-        super(EventPnlPageTests, self).setUp()
+        super().setUp()
         self.event = make_event('Pan Asian Festival', when(2025, 10, 4))
         revenue(self.event, '1000.00', 'R1')
         cost(self.event, '-3000.00', 'C1')
@@ -489,7 +489,7 @@ class EventPnlPageTests(FinanceViewTestCase):
 class LedgerEventFilterTests(FinanceViewTestCase):
 
     def setUp(self):
-        super(LedgerEventFilterTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger')
         self.event = make_event('Spring Gala', when(2026, 6, 20))
         self.other = make_event('Talent Show', when(2025, 11, 1))
@@ -519,7 +519,7 @@ class EventPageFinancePanelTests(FinanceViewTestCase):
     """ The Billing tab of the event's own page. """
 
     def setUp(self):
-        super(EventPageFinancePanelTests, self).setUp()
+        super().setUp()
         for codename in ('view_events', 'view_event_billing'):
             self.user.user_permissions.add(
                 Permission.objects.get(codename=codename, content_type__app_label='events'))
@@ -560,7 +560,7 @@ class QueueEventTests(FinanceViewTestCase):
     """ How a queue row asks for, fills in and offers the event. """
 
     def setUp(self):
-        super(QueueEventTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.drag = make_event('Drag Show', when(2025, 10, 4))
 

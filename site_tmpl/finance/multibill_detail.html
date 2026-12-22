@@ -34,7 +34,8 @@
                 <button type="submit" class="btn btn-outline-secondary">Mark unpaid</button>
             </form>
         {% else %}
-            <a href="{% url 'finance:multibill-paid' bill.pk %}" class="btn btn-primary">Mark paid…</a>
+            {# Blue only when Record ISD beside it isn't. #}
+            <a href="{% url 'finance:multibill-paid' bill.pk %}" class="btn {% if can_change and bill.worktag_charged and not bill.isd_number %}btn-outline-secondary{% else %}btn-primary{% endif %}">Mark paid…</a>
         {% endif %}
     {% endif %}
     <a href="{% url 'finance:multibill-pdf' bill.pk %}" class="btn btn-outline-secondary"><span class="bi bi-file-earmark"></span> Invoice PDF</a>
@@ -128,7 +129,7 @@
             {% endif %}
         </div>
         <div class="lnl-table-wrap">
-            <table class="table table-hover lnl-table">
+            <table class="table table-hover lnl-table lnl-stack-table">
                 <thead>
                 <tr>
                     <th>What</th>
@@ -141,29 +142,29 @@
                 {% projection_rows breakdown.events as films %}
                 {% for row in breakdown.events %}
                     <tr class="{{ row|projection_class:films }}">
-                        <td><a href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>{{ row|projection_word:films }}</td>
-                        <td class="text-body-secondary">
+                        <td data-col="title"><a href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>{{ row|projection_word:films }}</td>
+                        <td data-col="note" class="text-body-secondary">
                             {{ row.event.datetime_start|date:"M j, Y" }}
                             {% if row.client %}&middot; {{ row.client.retname }}{% endif %}
                             {% if row.event.closed %}&middot; closed{% endif %}
                         </td>
-                        <td class="lnl-num">{{ row.price|money }}</td>
-                        <td class="d-print-none"></td>
+                        <td data-label="Amount" class="lnl-num">{{ row.price|money }}</td>
+                        <td data-col="spacer" class="d-print-none"></td>
                     </tr>
                 {% endfor %}
                 {% if breakdown.charges %}
                     <tr>
-                        <td><strong>Events</strong></td>
-                        <td></td>
-                        <td class="lnl-num"><strong>{{ breakdown.events_total|money }}</strong></td>
-                        <td class="d-print-none"></td>
+                        <td data-col="title"><strong>Events</strong></td>
+                        <td data-col="spacer"></td>
+                        <td data-label="Amount" class="lnl-num"><strong>{{ breakdown.events_total|money }}</strong></td>
+                        <td data-col="spacer" class="d-print-none"></td>
                     </tr>
                 {% endif %}
                 {% for row in breakdown.charges %}
                     {% with charge=row.charge %}
                         <tr>
-                            <td>{{ charge.description }}</td>
-                            <td class="text-body-secondary">
+                            <td data-col="title">{{ charge.description }}</td>
+                            <td data-col="note" class="text-body-secondary">
                                 {% if charge.kind == 'percent' %}
                                     {% if charge.percent < 0 %}Discount:{% else %}Fee:{% endif %}
                                     {{ charge.percent|floatformat:"-2" }}% of the events' {{ breakdown.events_total|money }}
@@ -172,8 +173,8 @@
                                     {% if row.fee %}&middot; plus the {{ charge.rental_fee_percent|floatformat:"-2" }}% rental fee, {{ row.fee|money }}{% endif %}
                                 {% endif %}
                             </td>
-                            <td class="lnl-num">{{ row.total|money }}</td>
-                            <td class="d-print-none text-end text-nowrap">
+                            <td data-label="Amount" class="lnl-num">{{ row.total|money }}</td>
+                            <td data-col="actions" class="d-print-none text-end text-nowrap">
                                 {% if can_change %}
                                     <a href="{% url 'finance:multibill-charge-edit' bill.pk charge.pk %}" class="btn btn-link">Change</a>
                                     <form class="d-inline" method="post" action="{% url 'finance:multibill-charge-delete' bill.pk charge.pk %}"
@@ -187,10 +188,10 @@
                     {% endwith %}
                 {% endfor %}
                 <tr>
-                    <td><strong>Total</strong></td>
-                    <td></td>
-                    <td class="lnl-num"><strong>{{ breakdown.total|money }}</strong></td>
-                    <td class="d-print-none"></td>
+                    <td data-col="title"><strong>Total</strong></td>
+                    <td data-col="spacer"></td>
+                    <td data-label="Amount" class="lnl-num"><strong>{{ breakdown.total|money }}</strong></td>
+                    <td data-col="spacer" class="d-print-none"></td>
                 </tr>
                 </tbody>
             </table>
@@ -214,18 +215,18 @@
         {% endif %}
         {% if emails %}
             <div class="lnl-table-wrap">
-                <table class="table table-hover lnl-table">
+                <table class="table table-hover lnl-table lnl-stack-table">
                     <thead><tr><th>Sent</th><th>Subject</th><th>To</th><th class="d-print-none">Invoice</th></tr></thead>
                     <tbody>
                     {% for email in emails %}
                         <tr>
-                            <td>{% if email.sent_at %}{{ email.sent_at|date:"DATETIME_FORMAT" }}{% else %}<span class="text-warning">Not sent</span>{% endif %}</td>
-                            <td>{{ email.subject }}</td>
-                            <td>
+                            <td data-col="title">{% if email.sent_at %}{{ email.sent_at|date:"DATETIME_FORMAT" }}{% else %}<span class="text-warning">Not sent</span>{% endif %}</td>
+                            <td data-label="Subject">{{ email.subject }}</td>
+                            <td data-label="To">
                                 {% for user in email.email_to_users.all %}{{ user.get_full_name|default:user.email }}{% if not forloop.last or email.email_to_orgs.all %}, {% endif %}{% endfor %}
                                 {% for org in email.email_to_orgs.all %}{{ org.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
                             </td>
-                            <td class="d-print-none">{% if email.invoice %}<a href="{{ email.invoice.url }}">As it was sent</a>{% else %}<span class="text-body-secondary">not kept</span>{% endif %}</td>
+                            <td data-label="Invoice" class="d-print-none">{% if email.invoice %}<a href="{{ email.invoice.url }}">As it was sent</a>{% else %}<span class="text-body-secondary">not kept</span>{% endif %}</td>
                         </tr>
                     {% endfor %}
                     </tbody>

@@ -1,10 +1,9 @@
 """The "My" pages (``/my/...``): a person's own events, clients, crew chief reports, hours, office hours and the
 client's post-event survey.
 
-Crew chief pages here check that the person leads the event (``crew.chief_event``) rather than a permission, so a
+Crew chief pages here check that the person is a crew chief of the event (``crew.chief_event``) rather than a permission, so a
 chief can do these things for their own events only.
 """
-from __future__ import unicode_literals
 import datetime
 import logging
 from itertools import chain
@@ -15,9 +14,9 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.db.models.aggregates import Sum
-from django.forms.models import inlineformset_factory, modelformset_factory
+from django.forms.models import modelformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render, redirect
 from django.urls.base import reverse
@@ -26,50 +25,44 @@ from django.template import loader
 
 from data.forms import LinesModelFormSet
 from emails.generators import generate_selfservice_notice_email
-from events.forms import (EditHoursForm, HoursFormSet, MKHoursForm,
-                          SelfServiceOrgRequestForm, SurveyForm, OfficeHoursForm)
+from events.forms import EditHoursForm, MKHoursForm, OfficeHoursForm, SelfServiceOrgRequestForm, SurveyForm
 from events import office_hours as officehours, reports, surveys, terms
 from events.crew import chief_event, chiefs_of
 from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour, with_bills
 from events.states import OVER, State
 from events.tell import link_to, tell_exec
-from helpers.util import curry_class
+from events.views.flow import hours_bulk_page
+from helpers.util import row_id
 
 logger = logging.getLogger(__name__)
+
+
+def _led_by(user, eventid):
+    """The event, for one of its crew chiefs (``crew.chief_event``). Refuses (403) everyone else."""
+    event = chief_event(user, eventid)
+    if event is None:
+        raise PermissionDenied("You aren't a crew chief of this event.")
+    return event
 
 
 @login_required
 def mywo(request):
     """A client's workorders: the events of every client the person owns or is associated with, and the events
-    they submitted themselves."""
-    context = {}
-
+    they asked for or entered themselves."""
     user = request.user
-    orgs = user.orgusers.get_queryset()
-    ic_orgs = user.orgowner.get_queryset()
-
-    l = {}
-    for org in chain(orgs, ic_orgs):
-        l[org.name] = with_bills(BaseEvent.objects.filter(org=org)).select_related('location')
-    l["Submitted by Me"] = with_bills(BaseEvent.objects.filter(submitted_by=user)).select_related('location')
-
-    context['events'] = l
-    owned = ic_orgs.values_list('name', flat=True)
-    assoc = orgs.values_list('name', flat=True)
-    context['owned'] = list(set(list(owned) + list(assoc)))
-    return render(request, 'mywo.html', context)
+    events = {org.name: with_bills(BaseEvent.objects.filter(org=org)).select_related('location')
+              for org in chain(user.orgusers.all(), user.orgowner.all())}
+    events["Requested or entered by me"] = with_bills(BaseEvent.objects.filter(
+        Q(submitted_by=user) | Q(contact=user))).select_related('location')
+    return render(request, 'mywo.html', {'events': events})
 
 
 @login_required
 def myorgs(request):
     """The clients the person owns and the ones they are associated with."""
-    context = {}
-
     user = request.user
-    context['ownedorgs'] = user.orgowner.get_queryset()
-    context['memberorgs'] = user.orgusers.exclude(user_in_charge=user)
-
-    return render(request, 'myorgs.html', context)
+    return render(request, 'myorgs.html', {'ownedorgs': user.orgowner.all(),
+                                           'memberorgs': user.orgusers.exclude(user_in_charge=user)})
 
 
 @login_required
@@ -103,7 +96,9 @@ def myevents(request):
     """My events: what the person chiefed, the events of their clients, what they submitted, and their hours. Reports
     still owed come first, by the same rule as Home's, each with its one blue button; the rest of what they chiefed is a
     quiet list, a page at a time."""
-    led = chiefs_of(request.user).select_related('event__location').order_by('-event__datetime_start')
+    # A chief of two departments has two rows on an event, and owes it one report
+    led = list({row.event_id: row for row in chiefs_of(request.user).select_related('event__location')
+                .order_by('-event__datetime_start', 'pk')}.values())
     owed = {duty.event.pk for duty in reports.missing(person=request.user, event__state=State.HAPPENED) if duty.event}
     rest = Paginator([instance for instance in led if instance.event_id not in owed], 25)
     context = {'user': request.user, 'now': datetime.datetime.now(timezone.get_current_timezone()),
@@ -122,115 +117,66 @@ def myevents(request):
 
 @login_required
 def eventfiles(request, eventid):
-    """Old address for an event's files; sends people to the Files part of the event page."""
-    return redirect('/db/events/view/' + eventid + '/#files')
+    """Old address for an event's files; sends people to the Resources tab of the event page."""
+    return redirect(reverse('events:detail', args=[eventid]) + '#files')
 
 
 @login_required
 def hours_list(request, eventid):
     """The hours recorded on an event the person chiefs."""
-    context = {}
-    user = request.user
-
-    event = chief_event(user, eventid)
-    if event is None:
-        raise PermissionDenied("You aren't a crew chief of this event, or it's closed.")
-    context['event'] = event
+    event = _led_by(request.user, eventid)
     # The one-person form only works for pre-2019 events; newer ones add hours on
-    # the crew form, which takes one person as well as many (#582).
-    context['single_add'] = isinstance(event, Event)
-
-    hours = event.hours.all()
-    context['hours'] = hours
-
-    return render(request, 'myhours.html', context)
+    # the bulk hours form, which takes one person as well as many.
+    return render(request, 'myhours.html', {'event': event, 'single_add': isinstance(event, Event),
+                                            'hours': event.hours.all()})
 
 
 @login_required
 def hours_mk(request, eventid):
     """Add one person's hours to a 2012 event you chief. 2019 events go to the bulk form."""
-    context = {}
-
-    user = request.user
-    event = chief_event(user, eventid)
-    if event is None:
-        raise PermissionDenied("You aren't a crew chief of this event, or it's closed.")
-
+    event = _led_by(request.user, eventid)
     if not isinstance(event, Event):
         return HttpResponseRedirect(reverse("my:hours-bulk", args=(event.id,)))
 
-    context['msg'] = "Hours for '%s'" % event.event_name
     if request.method == 'POST':
-        formset = MKHoursForm(event, request.POST, typed_by=user)
+        formset = MKHoursForm(event, request.POST, typed_by=request.user)
         if formset.is_valid():
             formset.save()
             return HttpResponseRedirect(reverse("my:hours-list", args=(event.id,)))
     else:
         formset = MKHoursForm(event)
-
-    context['formset'] = formset
-
-    return render(request, 'mycrispy.html', context)
+    return render(request, 'mycrispy.html', {'msg': "Hours for '%s'" % event.event_name, 'formset': formset})
 
 
 @login_required
 def hours_edit(request, eventid, userid):
     """Change one person's hours on an event you chief."""
-    context = {}
-    user = request.user
-    event = chief_event(user, eventid)
-    if event is None:
-        raise PermissionDenied("You aren't a crew chief of this event, or it's closed.")
-
+    event = _led_by(request.user, eventid)
     # Someone with hours in two categories has two rows, so the link says which one (?row=).
     rows = Hours.objects.filter(event=event, user_id=userid)
     if 'row' in request.GET:
-        rows = rows.filter(pk=request.GET['row']) if request.GET['row'].isdigit() else rows.none()
+        rows = rows.filter(pk=row_id(request.GET['row']))
     if len(rows) > 1:
         return HttpResponseRedirect(reverse("my:hours-list", args=(event.id,)))
     hours = get_object_or_404(rows)
-    u = get_object_or_404(get_user_model(), pk=userid)
-    context['msg'] = "Hours for '%s' on '%s'" % (u, event.event_name)
+    person = get_object_or_404(get_user_model(), pk=userid)
     if request.method == 'POST':
         formset = EditHoursForm(request.POST, instance=hours)
         if formset.is_valid():
-            hours.typed_by = user
+            hours.typed_by = request.user
             formset.save()
             return HttpResponseRedirect(reverse("my:hours-list", args=(event.id,)))
     else:
         formset = EditHoursForm(instance=hours)
-
-    context['formset'] = formset
-
-    return render(request, 'mycrispy.html', context)
+    return render(request, 'mycrispy.html', {'msg': "Hours for '%s' on '%s'" % (person, event.event_name),
+                                             'formset': formset})
 
 
 @login_required
 def hours_bulk(request, eventid):
     """Hours for many people at once, on an event you chief."""
-    context = {}
-    user = request.user
-    event = chief_event(user, eventid)
-    if event is None:
-        raise PermissionDenied("You aren't a crew chief of this event, or it's closed.")
-    context['msg'] = "Bulk hours entry"
-
-    context['event'] = event
-
-    mk_event_formset = inlineformset_factory(Event, Hours, formset=HoursFormSet, exclude=[])
-    mk_event_formset.form = curry_class(MKHoursForm, event=event, typed_by=user)
-
-    if request.method == 'POST':
-        formset = mk_event_formset(request.POST, instance=event)
-        if formset.is_valid():
-            formset.save()
-            return HttpResponseRedirect(reverse("my:hours-list", args=(event.id,)))
-    else:
-        formset = mk_event_formset(instance=event)
-
-    context['formset'] = formset
-
-    return render(request, 'formset_hours_bulk.html', context)
+    event = _led_by(request.user, eventid)
+    return hours_bulk_page(request, event, reverse("my:hours-list", args=(event.id,)))
 
 
 def _survey_notice(request, title, message, address):
@@ -286,7 +232,7 @@ def office_hours(request):
     club's website and calendars show them, so they are for officers. With none set yet, they can be copied from the
     last term you had any in."""
     user, term = request.user, terms.term_now()
-    context = {'msg': "Office hours", 'term': term}
+    context = {'msg': "Office hours", 'term': term, 'back_url': reverse("accounts:detail", args=[user.id])}
     if term is None:
         return render(request, 'office_hours.html', context)
 
@@ -308,6 +254,6 @@ def office_hours(request):
             for form in formset.forms:
                 form.instance.officer, form.instance.term = user, term
             formset.save()
-            return HttpResponseRedirect(reverse("accounts:detail", args=[user.id]))
+            return HttpResponseRedirect(context['back_url'])
     context.update(formset=formset, earlier=earlier, on_exec=hasattr(user, 'exec_position'))
     return render(request, 'office_hours.html', context)

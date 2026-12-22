@@ -17,12 +17,12 @@
 {% block page_sub %}{{ org.shortname|default:'' }}{% endblock %}
 {% block page_actions %}
     {% permission user has 'events.edit_org' %}
-        <a class="btn btn-outline-secondary" href="{% url "orgs:edit" org.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+        <a class="btn btn-outline-primary" href="{% url "orgs:edit" org.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
         {% if user.is_superuser %}
             <a class="btn btn-outline-secondary" href="{% url "my:org-edit" org.id %}" title="The form the client sees">Edit as client</a>
         {% endif %}
     {% elpermission user has 'events.edit_org' of org %}
-        <a class="btn btn-outline-secondary" href="{% url "my:org-edit" org.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+        <a class="btn btn-outline-primary" href="{% url "my:org-edit" org.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
     {% endpermission %}
     {% if not org.locked %}
         {% permission user has 'events.transfer_org_ownership' of org %}
@@ -33,9 +33,9 @@
 
 {% block page %}
     <div class="row">
-        <div class="col-md-3">
+        <div class="col-md-6 col-xl-4">
             <h2 class="lnl-section-title">Contact</h2>
-            <table class="lnl-facts-table table">
+            <table class="lnl-facts-table table text-break">
                 <tr>
                     <th>Address</th>
                     <td>{{ org.address|or_dash }}</td>
@@ -63,31 +63,33 @@
             <ul class="list-unstyled">
                 <li><b>
                     {% permission request.user has 'accounts.view_member' %}
-                        <a href="{% url 'accounts:detail' org.user_in_charge.pk %}">
+                        <a class="d-block d-lg-inline py-2 py-lg-0" href="{% url 'accounts:detail' org.user_in_charge.pk %}">
                     {% endpermission %}
                     {{ org.user_in_charge }} <span class="lnl-tag">Owner</span>
                     {% permission request.user has 'accounts.view_member' %}
                         </a>
                     {% endpermission %}
                 </b></li>
-                {% for u in org.associated_users.all %}
+                {% permission request.user has 'events.list_org_members' of org %}
+                {% for u in org.associated_users.all %}{% if u != org.user_in_charge %}
                     <li>
                         {% permission request.user has 'accounts.view_member' %}
-                            <a href="{% url 'accounts:detail' u.pk %}">
+                            <a class="d-block d-lg-inline py-2 py-lg-0" href="{% url 'accounts:detail' u.pk %}">
                         {% endpermission %}
                         {{ u }}
                         {% permission request.user has 'accounts.view_member' %}
                             </a>
                         {% endpermission %}
                     </li>
-                {% endfor %}
+                {% endif %}{% endfor %}
+                {% endpermission %}
             </ul>
         </div>
         <div class="col-md-3">
             <h2 class="lnl-section-title">Related clients</h2>
             <ul class="list-unstyled">
                 {% for o in org.associated_orgs.all %}
-                <li><a href="{% url "orgs:detail" o.id %}">{{o}}</a></li>
+                <li><a class="d-block d-lg-inline py-2 py-lg-0" href="{% url "orgs:detail" o.id %}">{{ o }}</a></li>
                 {% empty %}
                 <li>{{ None|or_dash }}</li>
                 {% endfor %}
@@ -99,7 +101,7 @@
         <div class="row">
             <div class="col-md-12">
                 <h2 class="lnl-section-title">Internal notes</h2>
-                {% if org.notes %}{{ org.notes|markdown }}{% else %}<p><span class="lnl-na" title="None">&mdash;</span></p>{% endif %}
+                {% if org.notes %}<div class="text-break">{{ org.notes|markdown }}</div>{% else %}<p><span class="lnl-na" title="None">&mdash;</span></p>{% endif %}
             </div>
         </div>
         <hr>
@@ -108,47 +110,44 @@
         <div class="row">
             <div class="col-md-12">
                 <h2 class="lnl-section-title">Events</h2>
-                <table class="table lnl-table">
+                <div class="lnl-table-wrap mb-3">
+                <table class="table lnl-table lnl-stack-table">
                     <thead>
                     <tr>
-                        <th>
-                            Event name
-                        </th>
-                        <th>
-                            Date ended
-                        </th>
-                        <th>
-                            Location
-                        </th>
-                        <th>
-                            Services
-                        </th>
-                        <th>
-                            Status
-                        </th>
+                        <th scope="col">Event name</th>
+                        <th scope="col">Date ended</th>
+                        <th scope="col">Location</th>
+                        <th scope="col">Services</th>
+                        <th scope="col">Status</th>
                     </tr>
                     </thead>
+                    <tbody>
                     {% projection_rows events as films %}
                     {% for e in events %}
                         {% permission user has 'events.view_events' of e %}
                     <tr class="{{ e|projection_class:films }}">
-                        <td>
+                        <td data-col="title">
                             <a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>{{ e|projection_word:films }}
                         </td>
-                        <td class="text-nowrap">{{ e.datetime_end|when }}</td>
-                        <td>
+                        <td class="text-nowrap" data-label="Date ended">{{ e.datetime_end|when }}</td>
+                        <td data-label="Location">
                             {{ e.location }}
                         </td>
-                        <td>
-                            {% for s in e.allservices %}<i class="{{ s.i }} me-1" title="{{ s.title }}" aria-label="{{ s.title }}"></i>{% endfor %}
+                        <td data-label="Services">
+                            {% for s in e.allservices %}<i class="{{ s.i }} me-1" title="{{ s.title }}" aria-label="{{ s.title }}"></i>{% empty %}{{ None|or_dash }}{% endfor %}
                         </td>
-                        <td>
+                        <td data-label="Status">
                             {{ e|off_mark }}{{ e.status }}
                         </td>
                     </tr>
                         {% endpermission %}
+                    {% empty %}
+                    <tr><td colspan="5" class="text-body-secondary">No events yet.</td></tr>
                     {% endfor %}
+                    </tbody>
                 </table>
+                </div>
+                {% pager events %}
             </div>
         </div>
     {% endpermission %}
@@ -173,8 +172,10 @@
                                 <span class="lnl-na" title="None">&mdash;</span>
                             {% endif %}
                         </td>
-                        <td>{{ version.revision.comment }}</td>
+                        <td class="text-break">{{ version.revision.comment|or_dash }}</td>
                     </tr>
+                {% empty %}
+                    <tr><td colspan="3" class="text-body-secondary">No changes yet.</td></tr>
                 {% endfor %}
             </table>
         </div>

@@ -1,4 +1,5 @@
 {% extends 'base_admin.html' %}
+{% load lnldb_tags %}
 {% comment %}
     One of an event's lists, edited as a table of lines: its crew chiefs, hours,
     attachments or charges. A page extends this and fills in list_table with the
@@ -19,7 +20,7 @@
 {% endblock %}
 
 {% block extras %}
-    {{ formset.media }}
+    {{ formset.media|deferred }}
 {% endblock %}
 
 {% block finalsay %}

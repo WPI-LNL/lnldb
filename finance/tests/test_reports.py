@@ -19,13 +19,14 @@ import datetime
 import io
 from decimal import Decimal
 
-from django.template.loader import render_to_string
+from django.template import Context, Template
 from django.test import TestCase
 from django.urls import reverse
 
+from events.models import EventKind
 from events.tests.generators import mark, Event2019Factory, OrgFactory
 from finance import balances
-from finance.calculators import event_billing_kept, event_financials, event_pnl_rows
+from finance.calculators import billing_totals, event_billing_kept, event_financials, event_pnl_rows
 from finance.models import Billing, FiscalYearClose, FRLineItem, FundingRequest, ParsedTransaction
 from finance.reports import (AGE_BANDS, UNKNOWN, Column, Period, Report, Row, Section, Stat,
                              age_band, as_csv, event_report, fund_balances,
@@ -105,9 +106,8 @@ def column_keys(report):
 
 class SGAPaidCostTests(TestCase):
     """
-    From FY27 LNL bills only departments, and a student organization's show is
-    funded through LNL's funding requests. Its costs are real, but they are not
-    LNL's, and the event must not read as a loss.
+    A cost on a fund SGA pays is a real cost of the event, but not LNL's, so the
+    event must not read as a loss.
     """
 
     def setUp(self):
@@ -233,6 +233,12 @@ class PeriodTests(TestCase):
         self.assertEqual(period.fiscal_year, 2027)
         self.assertIn('comes after', error)
 
+    def test_dates_no_books_could_cover_fall_back_to_the_year(self):
+        for first, last in (('0001-01-01', '2026-03-31'), ('9999-01-01', '9999-12-31')):
+            period, error = parse_period(2027, first, last, TODAY)
+            self.assertEqual(period.fiscal_year, 2027)
+            self.assertIn('outside any year', error)
+
     def test_no_year_and_no_dates_is_every_year(self):
         period, error = parse_period(None, '', '', TODAY)
         self.assertFalse(period.is_bounded)
@@ -259,11 +265,11 @@ class IncomeAndSpendingTests(CacheResetMixin, TestCase):
     ===========  =========  =======================================
 
     and FY27 so far: -700 on food on Aug 20, +250 billing a department on
-    Sep 20, and a reservation of 999 that has not been charged.
+    Sep 20, and an encumbrance of 999 that has not been charged.
     """
 
     def setUp(self):
-        super(IncomeAndSpendingTests, self).setUp()
+        super().setUp()
         department, student = client('Admissions'), client('SAB', student=True)
         self.consumables = cost('400.00', datetime.date(2025, 9, 10))
         refund_line = line(datetime.date(2025, 10, 10), '50.00', 'Credit')
@@ -496,8 +502,8 @@ class ReportCellTests(TestCase):
     """ How one cell of a report is drawn: the rule every finance page follows. """
 
     def cell(self, value, kind=Column.MONEY, signed=False):
-        return render_to_string('finance/_report_cell.html', {
-            'column': Column('x', 'X', kind, signed=signed), 'value': value}).strip()
+        return Template('{% load finance_extras %}{% report_cell value column %}').render(Context({
+            'column': Column('x', 'X', kind, signed=signed), 'value': value}))
 
     def test_zero_is_zero_dollars(self):
         self.assertEqual(self.cell(Decimal('0.00')), '$0')
@@ -516,6 +522,16 @@ class ReportCellTests(TestCase):
             self.assertIn('lnl-na', self.cell(value))
             self.assertIn('>—</span>', self.cell(value))
         self.assertIn('lnl-na', self.cell(None, kind=Column.PERCENT))
+
+    def test_words_are_escaped(self):
+        self.assertEqual(self.cell('Lights & <b>sound</b>', kind=Column.TEXT),
+                         'Lights &amp; &lt;b&gt;sound&lt;/b&gt;')
+
+    def test_percent_date_and_a_change_in_a_count(self):
+        self.assertEqual(self.cell(Decimal('12.5'), kind=Column.PERCENT), '12.5%')
+        self.assertEqual(self.cell(datetime.date(2026, 9, 4), kind=Column.DATE), 'Sep 4, 2026')
+        self.assertEqual(self.cell(3, kind=Column.NUMBER, signed=True), '+3')
+        self.assertEqual(self.cell(-3, kind=Column.NUMBER, signed=True), '-3')
 
 
 # ---------------------------------------------------------------------------
@@ -594,7 +610,7 @@ class OwedToLNLTests(CacheResetMixin, TestCase):
     """ SGA owes $600 on F.26.86, since June; Admissions owes $500 on a bill. """
 
     def setUp(self):
-        super(OwedToLNLTests, self).setUp()
+        super().setUp()
         self.request = make_request()
         spend(self.request, '1000.00', datetime.date(2026, 6, 1))
         reimburse(self.request, '400.00', datetime.date(2026, 7, 1))
@@ -634,6 +650,23 @@ class OwedToLNLTests(CacheResetMixin, TestCase):
     def test_one_side_of_the_partition(self):
         report = owed_to_lnl(is_projection=True, today=TODAY)
         self.assertEqual(section(report, 'SGA: funding requests').rows, [])
+
+    def test_a_side_is_which_events_and_every_payment_for_them_counts(self):
+        """ A film's payment is Event Production's money (226-AG), and still pays for the film. """
+        film = show('Film', when(2026, 9, 12), client('SocComm'))
+        film.kind = EventKind.for_purpose(EventKind.Purpose.FILM)
+        film.save()
+        bill(film, '100.00', datetime.date(2026, 9, 15))
+        income(film, '60.00', datetime.date(2026, 9, 25))
+        for side, owed in ((None, {'Gala': Decimal('500.00'), 'Film': Decimal('40.00')}),
+                           (True, {'Film': Decimal('40.00')}), (False, {'Gala': Decimal('500.00')})):
+            with self.subTest(side=side):
+                rows = section(owed_to_lnl(is_projection=side, today=TODAY), 'Clients: event bills').rows
+                self.assertEqual({row.cells['what']: row.cells['owed'] for row in rows}, owed)
+                self.assertEqual(billing_totals(is_projection=side)['owed'], sum(owed.values()))
+                listed = {row['event'].event_name: row['owed']
+                          for row in event_pnl_rows(2027, side, include_unlinked=True)}
+                self.assertEqual(listed, owed)
 
     def test_a_request_repaid_in_full_is_not_listed(self):
         reimburse(self.request, '600.00', datetime.date(2026, 8, 1))
@@ -704,7 +737,7 @@ class CSVTests(TestCase):
 class ReportPageTests(FinanceViewTestCase):
 
     def setUp(self):
-        super(ReportPageTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger')
 
     def test_the_reports_tab_needs_the_view_permission(self):
@@ -767,7 +800,7 @@ class LedgerDownloadTests(FinanceViewTestCase):
     """ The ledger's CSV: every row the filters select, every column. """
 
     def setUp(self):
-        super(LedgerDownloadTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger')
 
     def download(self, **params):

@@ -55,7 +55,7 @@ class CloseTests(CacheResetMixin, FinanceViewTestCase):
     """ The Paid and No bill needed tabs close events, and refuse while money is owed. """
 
     def setUp(self):
-        super(CloseTests, self).setUp()
+        super().setUp()
         self.grant('bill_event', 'close_event', 'view_events', 'view_event_billing')
         # The books start at least a year before these shows, whatever today is.
         payment('26000001-ISD', '1.00', days_ago(400))
@@ -211,6 +211,12 @@ class CloseTests(CacheResetMixin, FinanceViewTestCase):
         self.assertContains(response, 'Close the ticked events')
         self.assertContains(response, reverse('finance:no-bill-needed-undo', args=[rehearsal.pk]))
 
+    def test_the_reasons_are_the_real_ones_only(self):
+        """ A radio list with a dash in it opens with the dash chosen. """
+        rehearsal = show('Rehearsal', start=days_ago(5))
+        response = self.client.get(reverse('finance:no-bill-needed', args=[rehearsal.pk]))
+        self.assertContains(response, 'type="radio"', count=len(NoBillNeeded.REASONS))
+
 
 # ---------------------------------------------------------------------------
 # The weekly digest
@@ -220,7 +226,7 @@ class DigestTests(CacheResetMixin, TestCase):
     """ What the digest lists, by the limits in Finance Configuration. """
 
     def setUp(self):
-        super(DigestTests, self).setUp()
+        super().setUp()
         payment('26000001-ISD', '1.00', days_ago(400))
 
     def names(self, key):
@@ -288,7 +294,7 @@ class DigestCommandTests(CacheResetMixin, TestCase):
     """ The billing_digest command: who it goes to, what it says, and when it says nothing. """
 
     def setUp(self):
-        super(DigestCommandTests, self).setUp()
+        super().setUp()
         payment('26000001-ISD', '1.00', days_ago(400))
         masque = OrgFactory.create(name='Masque')
         self.waiting = show('Masque Fall Production', masque)

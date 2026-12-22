@@ -1,3 +1,4 @@
+"""The finance pages, their permissions, and the flows that span several requests."""
 import datetime
 import json
 import logging
@@ -178,7 +179,7 @@ class PermissionTests(FinanceViewTestCase):
 
 class DashboardTests(FinanceViewTestCase):
     def setUp(self):
-        super(DashboardTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'view_fundingrequest')
 
     def test_renders_empty(self):
@@ -308,7 +309,7 @@ class DashboardTests(FinanceViewTestCase):
 
 class FilterBarTests(FinanceViewTestCase):
     def setUp(self):
-        super(FilterBarTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
 
     def test_partition_filters_the_queue(self):
@@ -437,7 +438,7 @@ class FilterBarTests(FinanceViewTestCase):
 
 class LedgerTests(FinanceViewTestCase):
     def setUp(self):
-        super(LedgerTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
         txn = self.make_txn(op='OT-L1')
         self.entry = ParsedTransaction.objects.create(
@@ -500,7 +501,7 @@ class LedgerTests(FinanceViewTestCase):
 
 class IngestionTests(FinanceViewTestCase):
     def setUp(self):
-        super(IngestionTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'import_workdaytransaction',
                    'settle_subledger')
 
@@ -801,7 +802,7 @@ class IngestionTests(FinanceViewTestCase):
 
 class SplitViewTests(FinanceViewTestCase):
     def setUp(self):
-        super(SplitViewTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.txn = self.make_txn(op='OT-S1', amount='-1200.00')
 
@@ -860,7 +861,7 @@ class SplitViewTests(FinanceViewTestCase):
 
 class EntryDetailTests(FinanceViewTestCase):
     def setUp(self):
-        super(EntryDetailTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'view_subledger_receipts')
         txn = self.make_txn(op='OT-D1')
         self.entry = ParsedTransaction.objects.create(
@@ -914,7 +915,7 @@ class EntryDetailTests(FinanceViewTestCase):
 
 class ProjectExplorerTests(FinanceViewTestCase):
     def setUp(self):
-        super(ProjectExplorerTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'manage_projecttag')
         self.parent = ProjectTag.objects.create(name='New Equipment List')
         self.child = ProjectTag.objects.create(name='D60 Lustrs',
@@ -991,7 +992,7 @@ class ProjectExplorerTests(FinanceViewTestCase):
 
 class FundingRequestViewTests(FinanceViewTestCase):
     def setUp(self):
-        super(FundingRequestViewTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'view_fundingrequest', 'manage_fundingrequest')
         self.fr = FundingRequest.objects.create(name='NEL26 Grant', fiscal_year=2026)
         self.line = FRLineItem.objects.create(funding_request=self.fr, name='Fixtures',
@@ -1072,12 +1073,12 @@ class FundingRequestViewTests(FinanceViewTestCase):
     def test_edit_form_offers_the_same_remove_control_on_every_row(self):
         response = self.client.get(reverse('finance:fr-edit', args=[self.fr.pk]))
         content = response.content.decode()
-        # One X per row: the saved line plus the three blank ones, and the
-        # empty row the Add buttons clone.
-        self.assertEqual(content.count('lnl-row-drop'), 5)
+        # One X per row: the saved line, and the empty row the Add buttons
+        # clone. There are no blank ones under what is saved.
+        self.assertEqual(content.count('lnl-row-drop'), 2)
         # ...and every row carries the DELETE flag the X drives, hidden, with
         # the saved one marked so that its X stages the removal.
-        self.assertEqual(content.count('lnl-row-flag'), 5)
+        self.assertEqual(content.count('lnl-row-flag'), 2)
         self.assertIn('line_items-0-DELETE', content)
         self.assertEqual(content.count('data-saved'), 1)
 
@@ -1116,7 +1117,7 @@ class ReconcileJsonTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(ReconcileJsonTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.txn = self.make_txn(op='OT-AJ1', amount='-250.00')
 
@@ -1192,7 +1193,7 @@ class FundingRequestInheritanceTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(FundingRequestInheritanceTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
         self.txn = self.make_txn(op='OT-FRI', amount='-250.00')
         fr = FundingRequest.objects.create(name='NEL26 Grant', fiscal_year=self.txn.fiscal_year)
@@ -1303,7 +1304,7 @@ class UnreconcileTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(UnreconcileTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.txn = self.make_txn(op='OT-U1', amount='-500.00')
         self.entry = ParsedTransaction.objects.create(
@@ -1401,7 +1402,7 @@ class BulkReconcileTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(BulkReconcileTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.a = self.make_txn(op='OT-B1', amount='-40.00')
         self.b = self.make_txn(op='OT-B2', amount='-55.00')
@@ -1431,6 +1432,11 @@ class BulkReconcileTests(FinanceViewTestCase):
             entry = txn.slices.get()
             self.assertEqual(entry.fund_source, fund('legacy'))
             self.assertEqual(entry.lnl_spend_category, category('consumables'))
+
+    def test_it_is_described_as_a_row_settled_alone_is(self):
+        txn = self.make_txn(op='OT-B9', amount='-15.00', memo='Velcro restock, consumables, (A.27.16)')
+        self._post(ids=[txn])
+        self.assertEqual(txn.slices.get().description, 'Velcro restock')
 
     def test_each_slice_takes_its_own_line_amount(self):
         """ One answer, but not one amount: each row keeps its own value. """
@@ -1605,7 +1611,7 @@ class AutocompleteAssetsOnPagesTests(FinanceViewTestCase):
     LOOKUP = 'ajax_select/js/ajax_select.js'
 
     def setUp(self):
-        super(AutocompleteAssetsOnPagesTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
 
     def _assert_wired(self, url_name, *args):

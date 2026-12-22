@@ -1,4 +1,4 @@
-"""Admin for Home's quick links and sections, redirects and website notices."""
+"""Admin for Home's quick links and sections, redirects, website notices and the scheduled jobs' log."""
 from django.contrib import admin, messages
 from django.contrib.redirects.models import Redirect as BaseRedirect
 from django import forms
@@ -16,7 +16,6 @@ class RedirectAdmin(admin.ModelAdmin):
     """Old addresses and where they go. Replaces Django's own redirects admin."""
 
 
-admin.site.index_template = "admin/index.html"
 admin.site.unregister(BaseRedirect)
 admin.site.register(ResizedRedirect, RedirectAdmin)
 admin.site.register(Notification)
@@ -28,6 +27,7 @@ class QuickLinkForm(forms.ModelForm):
     class Meta:
         model = QuickLink
         fields = '__all__'
+        labels = {'colour': 'Color'}  # the stored name keeps its spelling
         widgets = {'colour': forms.TextInput(attrs={'type': 'color'})}
 
 
@@ -58,8 +58,9 @@ class QuickLinkAdmin(admin.ModelAdmin):
 @admin.register(HomeSection)
 class HomeSectionAdmin(admin.ModelAdmin):
     """
-    Home's sections: shown or not, their order within their place, and which groups, officer positions or role groups see them. The sections
-    themselves are code (events/home.py), so there is one row per section: none can be added or deleted here.
+    Home's sections: shown or not, their order within their place, and which groups, officer positions or role groups
+    see them. The sections themselves are code (events/home.py), so there is one row per section: none can be added or
+    deleted here.
     """
     list_display = ('__str__', 'where', 'order', 'active', 'seen_by', 'roles')
     list_display_links = ('__str__',)

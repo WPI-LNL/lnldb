@@ -29,7 +29,7 @@ from finance import models as finance
 VERSION = 1
 
 
-class Col(object):
+class Col:
     """One column: its name in the file, the model field it comes from, and how a link is written (see the module)."""
 
     def __init__(self, name, field=None, how='value', to=None, about=''):
@@ -40,7 +40,7 @@ class Col(object):
         self.about = about
 
 
-class Sheet(object):
+class Sheet:
     """
     One CSV in the file: its rows and columns, the model they come from, and what links to it.
 

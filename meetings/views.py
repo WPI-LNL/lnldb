@@ -2,14 +2,16 @@
 crew lists, and calendar invites to subscribers. ``docs/reference/meetings.rst`` explains the rules."""
 import datetime
 import logging
+from smtplib import SMTPDataError, SMTPRecipientsRefused
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import transaction
 from django.core.exceptions import PermissionDenied
+from django.core.mail import get_connection
 from django.core.paginator import Paginator
 from django.contrib.auth import get_user_model
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.db.models.aggregates import Count
 from django.views.decorators.http import require_POST
 from django.views.generic.edit import DeleteView
@@ -20,13 +22,12 @@ from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.conf import settings
-from email.mime.base import MIMEBase
-from email.encoders import encode_base64
 
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
+from data.templatetags.lnldb_tags import day
 from data.views import serve_file
 from emails.generators import DefaultLNLEmailGenerator
-from events.models import BaseEvent
+from events.models import BaseEvent, with_2012
 from events.visibility import visible_to
 from events.cal import generate_ics, EventAttendee
 from accounts.models import UserPreferences
@@ -37,6 +38,12 @@ from . import notices
 from .models import CCNoticeSend, Meeting, MeetingAnnounce, MtgAttachment, _clock
 
 logger = logging.getLogger(__name__)
+
+
+def _back_to(meeting):
+    """The way back from a form about a meeting: its page, by the name the page has."""
+    return {'back_url': reverse('meetings:detail', args=[meeting.pk]),
+            'back_label': "%s meeting, %s" % (meeting.meeting_type.name, day(meeting.datetime))}
 
 
 @login_required
@@ -63,6 +70,8 @@ def rm_att(request, mtg_id, att_id):
     att = get_object_or_404(MtgAttachment, pk=att_id)
     if not att.meeting or att.meeting.pk != mtg.pk:
         raise PermissionDenied
+    if att.private and not request.user.has_perm('meetings.view_mtg_closed', mtg):
+        raise PermissionDenied
     att.delete()
     return HttpResponseRedirect(reverse('meetings:detail', args=(mtg.pk,)))
 
@@ -70,78 +79,75 @@ def rm_att(request, mtg_id, att_id):
 @login_required
 def modify_att(request, mtg_id, att_id):
     """Edit a meeting's attachment."""
-    context = {}
-    mtg_perms = ('meetings.edit_mtg',)
-    att_perms = []
-    context['msg'] = "Update attachment"
     mtg = get_object_or_404(Meeting, pk=mtg_id)
     att = get_object_or_404(MtgAttachment, pk=att_id)
-    if not (request.user.has_perms(mtg_perms, mtg) and
-            request.user.has_perms(att_perms, att) and
-            att.meeting and
-            att.meeting.pk == mtg.pk):
+    if not (request.user.has_perm('meetings.edit_mtg', mtg) and att.meeting_id == mtg.pk):
+        raise PermissionDenied
+    if att.private and not request.user.has_perm('meetings.view_mtg_closed', mtg):
         raise PermissionDenied
 
     if request.method == 'POST':
         form = MtgAttachmentEditForm(instance=att, data=request.POST, files=request.FILES)
         if form.is_valid():
             form.save()
-            url = reverse('meetings:detail', args=(mtg_id,)) + "#minutes"
+            url = reverse('meetings:detail', args=(mtg_id,)) + "#attachments"
             return HttpResponseRedirect(url)
     else:
         form = MtgAttachmentEditForm(instance=att)
-    context['form'] = form
-    return render(request, 'form_crispy.html', context)
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "Update attachment", **_back_to(mtg)})
 
 
 @login_required
 def viewattendance(request, mtg_id):
-    """ View event details """
+    """ A meeting's page: who came, its agenda and minutes, files, notices and the events around it """
     context = {}
     perms = ('meetings.view_mtg_attendance',)
     try:
-        m = Meeting.objects.prefetch_related('attendance').get(pk=mtg_id)
+        m = Meeting.objects.select_related('meeting_type', 'location').prefetch_related(
+            Prefetch('attendance', get_user_model().objects.order_by('first_name', 'last_name')
+                     .prefetch_related('groups'))).get(pk=mtg_id)
     except Meeting.DoesNotExist:
-        raise Http404(0)
+        raise Http404 from None
     if not (request.user.has_perms(perms) or
             request.user.has_perms(perms, m)):
         raise PermissionDenied
     context['m'] = m
     # How much of the active membership came (#1006): "Active" is the group as it stands today.
-    attendees = list(m.attendance.order_by('first_name', 'last_name').prefetch_related('groups'))
+    attendees = list(m.attendance.all())
     context['attendees'] = attendees
     context['active_present'] = sum(1 for a in attendees if any(g.name == 'Active' for g in a.groups.all()))
     context['active_total'] = get_user_model().objects.filter(groups__name='Active').distinct().count()
+    context['over'] = m.endtime < timezone.now()  # deleting it then tells no one
+    context['may_open'] = request.user.has_perm('meetings.view_mtg', m)  # what the files and the .ics link need
+    files = m.attachments.all()
+    context['files'] = files if request.user.has_perm('meetings.view_mtg_closed', m) else files.filter(private=False)
 
-    now = m.datetime
-    yest = now + datetime.timedelta(days=-1)
-    morethanaweek = now + datetime.timedelta(days=7, hours=12)
-
+    # From the day before the meeting to just past the next weekly one, then the week after that.
+    next_meeting = m.datetime + datetime.timedelta(days=7, hours=12)
     # The events tab may only name events the reader could otherwise see (#732).
-    visible = visible_to(request.user, BaseEvent.objects.all())
-
-    upcoming = visible.filter(datetime_start__gte=yest, datetime_start__lte=morethanaweek)
-    context['events'] = upcoming.prefetch_related('occurrences', 'positions__areas__category', 'positions__person')
-
-    lessthantwoweeks = morethanaweek + datetime.timedelta(days=7)
-    future = visible.filter(datetime_start__gte=morethanaweek, datetime_start__lte=lessthantwoweeks).order_by(
-        'datetime_start').prefetch_related('occurrences', 'positions__areas__category', 'positions__person')
-    context['future'] = future
+    visible = with_2012(visible_to(request.user, BaseEvent.objects.filter(
+        datetime_start__gte=m.datetime - datetime.timedelta(days=1),
+        datetime_start__lte=next_meeting + datetime.timedelta(days=7))).prefetch_related(
+        'occurrences', 'positions__areas__category', 'positions__person', 'serviceinstance_set__service__category')
+        .order_by('datetime_start', 'pk'))
+    context['events'] = [event for event in visible if event.datetime_start <= next_meeting]
+    context['future'] = [event for event in visible if event.datetime_start >= next_meeting]
     return render(request, 'meeting_view.html', context)
 
 
 @login_required
 def editattendance(request, mtg_id):
-    """ Update event details """
+    """ Edit a meeting: its details, attendance, minutes and files. Whoever subscribed is sent a moved meeting's update """
     context = {}
     perms = ('meetings.edit_mtg',)
-    m = get_object_or_404(Meeting, pk=mtg_id)
+    m = get_object_or_404(Meeting.objects.prefetch_related('attendance__groups'), pk=mtg_id)
     context['msg'] = "Edit meeting"
 
     if not (request.user.has_perms(perms) or
             request.user.has_perms(perms, m)):
         raise PermissionDenied
     if request.method == 'POST':
+        was_over = m.endtime < timezone.now()
         form = MeetingAdditionForm(data=request.POST, files=request.FILES, instance=m, request_user=request.user)
         if form.is_valid():
             for each in form.cleaned_data.get('attachments', []):
@@ -149,8 +155,9 @@ def editattendance(request, mtg_id):
             for each in form.cleaned_data.get('attachments_private', []):
                 MtgAttachment.objects.create(file=each, name=each.name, author=request.user, meeting=m, private=True)
             m = form.save()
-            # Attendees' calendars need to know when the meeting moved, in time or place.
-            if set(form.changed_data) & {'location', 'date', 'start', 'end'} and send_invites([m], is_update=True):
+            # Attendees' calendars need to know when the meeting moved, in time or place, unless it was and is over.
+            if set(form.changed_data) & {'location', 'date', 'start', 'end'} and \
+                    not (was_over and m.endtime < timezone.now()) and send_invites([m], is_update=True):
                 messages.warning(request, "The meeting is saved, but the updated calendar invites could not be sent.")
             if set(form.changed_data) & {'location', 'date', 'start'}:
                 notices.warn_if_waiting(request, [m])
@@ -169,16 +176,18 @@ def editattendance(request, mtg_id):
 def listattendance(request, page=1):
     """ List all meetings: every upcoming one, then past ones ten to a page """
     context = {}
-    mtgs = Meeting.objects         .select_related('meeting_type', 'location')         .annotate(num_attendees=Count('attendance', distinct=True),
-                  num_active=Count('attendance', filter=Q(attendance__groups__name='Active'), distinct=True))
-    past_mtgs = mtgs.filter(datetime__lte=timezone.now())         .order_by('-datetime')
+    mtgs = Meeting.objects.select_related('meeting_type', 'location').defer('agenda', 'minutes', 'minutes_private')
+    past_mtgs = mtgs.filter(datetime__lte=timezone.now()).order_by('-datetime')
     context['future'] = mtgs.filter(datetime__gte=timezone.now()).order_by('datetime')
 
     # ?page= (the shared pager), or the older /page/N/ address.
-    pages = Paginator(past_mtgs, 10)
-    # Counted without the attendance joins: the count doesn't need them, and with them it took most of a second.
-    pages.count = Meeting.objects.filter(datetime__lte=timezone.now()).count()
-    context['past'] = pages.get_page(request.GET.get('page') or page)
+    past = context['past'] = Paginator(past_mtgs, 10).get_page(request.GET.get('page') or page)
+    # Attendance is counted for the ten meetings shown, not for every meeting there has been.
+    counts = Meeting.objects.filter(pk__in=[m.pk for m in past]).annotate(
+        attendees=Count('attendance', distinct=True),
+        active=Count('attendance', filter=Q(attendance__groups__name='Active'), distinct=True)).in_bulk()
+    for m in past:
+        m.num_attendees, m.num_active = counts[m.pk].attendees, counts[m.pk].active
     return render(request, 'meeting_list.html', context)
 
 
@@ -208,33 +217,34 @@ def newattendance(request):
                 form.add_error(None, _clash_message(form.cleaned_data['meeting_type'], clashes))
                 context['clashes'] = clashes
             else:
-                with transaction.atomic():
-                    first = form.save()
-                    made = [first]
-                    for when in times[1:]:
-                        made.append(Meeting.objects.create(
-                            meeting_type=first.meeting_type, location=first.location, agenda=first.agenda,
-                            datetime=when, duration=first.duration))
+                made = _add_meetings(form, times[1:])
                 failed = send_invites(made)
                 if failed:
                     messages.warning(request, invite_failure_message(made, failed))
                 if len(made) > 1:
                     messages.success(request, "Added %d %s meetings, %s to %s." % (
-                        len(made), first.meeting_type, _day(made[0].datetime), _day(made[-1].datetime)))
+                        len(made), made[0].meeting_type, _day(made[0].datetime), _day(made[-1].datetime)))
                     return HttpResponseRedirect(reverse('meetings:list'))
-                return HttpResponseRedirect(reverse('meetings:detail', args=(first.id,)))
+                return HttpResponseRedirect(reverse('meetings:detail', args=(made[0].id,)))
         # The dates the repeat listed and which of them were ticked, so the page can tick the same ones again.
         context['repeat_ticked'] = request.POST.getlist('also_on') if request.POST.get('dates_listed') else None
     else:
-        initial = {}
-        if request.GET.get('type'):
-            initial['meeting_type'] = request.GET['type']
-        form = MeetingAdditionForm(request.user, initial=initial)
+        kind = request.GET.get('type')
+        form = MeetingAdditionForm(request.user, initial={'meeting_type': kind} if kind else {})
     context['form'] = form
     context['msg'] = "New meeting"
     context['defaults'] = meeting_defaults()
     context['back_url'] = reverse('meetings:list')
     return render(request, 'meeting_form.html', context)
+
+
+@transaction.atomic
+def _add_meetings(form, repeats):
+    """Save the form's meeting and one like it at each of the ``repeats`` times, all or none, and return them in order."""
+    first = form.save()
+    return [first] + [Meeting.objects.create(meeting_type=first.meeting_type, location=first.location,
+                                             agenda=first.agenda, datetime=when, duration=first.duration)
+                      for when in repeats]
 
 
 def _day(dt):
@@ -258,6 +268,7 @@ def _clash_message(kind, clashes):
 
 
 def invite_failure_message(made, failed):
+    """What to say when meetings are saved but some of their calendar invites failed, so nobody adds them again."""
     saved = "The meeting is saved, so don't add it again." if len(made) == 1 else \
         "All %d meetings are saved, so don't add them again." % len(made)
     return "The calendar invites for %s could not be sent. %s" % (_days(failed), saved)
@@ -275,25 +286,42 @@ class DeleteMeeting(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteVie
         return reverse("meetings:list")
 
     def get_context_data(self, **kwargs):
-        from data.templatetags.lnldb_tags import day
-        context = super(DeleteMeeting, self).get_context_data(**kwargs)
+        context = super().get_context_data(**kwargs)
         # Named as its own page is ("General meeting, Sun, Dec 7, 2026"), not by Meeting.__str__'s ISO date.
-        context['label'] = "%s meeting, %s" % (self.object.meeting_type.name, day(self.object.datetime))
+        context['label'] = _back_to(self.object)['back_label']
         return context
 
     def form_valid(self, form):
-        # DeleteView confirms through a form, so the cancellation goes out here, just
-        # before the meeting is deleted (#1010: delete() is no longer called).
+        # DeleteView confirms through a form and never calls delete(), so the cancellation goes out here, just before
+        # the meeting is deleted (#1010).
         if send_invites([self.object], is_cancellation=True):
             messages.warning(self.request, 'The meeting is deleted, but the cancellations could not be sent. Tell '
                                            'whoever had it in their calendar.')
-        return super(DeleteMeeting, self).form_valid(form)
+        return super().form_valid(form)
 
 
 def _may_send_notices(request, meeting):
     perms = ('meetings.send_mtg_notice',)
     if not (request.user.has_perms(perms) or request.user.has_perms(perms, meeting)):
         raise PermissionDenied
+
+
+def _send_now(request, notice, send, when):
+    """Send a notice from its page. If it can't be sent it goes on the waiting list, so the job tries again, or is
+    recorded as not sent when the meeting has started, since the job sends nothing that late."""
+    try:
+        sent = send(notice)
+    except Exception:
+        logger.exception("A notice for meeting %s could not be sent", notice.meeting_id)
+        if notice.meeting.datetime > when:
+            type(notice).objects.filter(pk=notice.pk).update(send_at=when)
+            messages.warning(request, "The mail server could not be reached. This will be tried again every 15 "
+                                      "minutes until the meeting starts.")
+            return
+        notices.record_not_sent(notice)
+        sent = False
+    if not sent:
+        messages.warning(request, "This could not be sent. Write it again to try again.")
 
 
 def _notice_page(request, mtg_id, notice_id, model, form_class, send, title):
@@ -310,14 +338,15 @@ def _notice_page(request, mtg_id, notice_id, model, form_class, send, title):
                 local = timezone.localtime(when)
                 messages.success(request, "Scheduled for %s at %s." % (date_format(local, 'l, F j'), _clock(local)))
             else:
-                send(notice)
+                _send_now(request, notice, send, when)
             if notices.is_late(meeting, when):
                 messages.warning(request, "This goes out less than 24 hours before the meeting. The bylaws ask for "
                                           "a meeting notice at least 24 hours before.")
             return HttpResponseRedirect(reverse('meetings:detail', args=(meeting.id,)) + "#emails")
     else:
         form = form_class(meeting, instance=notice)
-    return render(request, 'form_crispy.html', {'form': form, 'msg': title if not notice else 'Scheduled ' + title.lower()})
+    return render(request, 'form_crispy.html', dict(_back_to(meeting), form=form,
+                                                    msg=title if not notice else 'Scheduled ' + title.lower()))
 
 
 @login_required
@@ -348,7 +377,7 @@ def cancel_notice(request, mtg_id, kind, notice_id):
 
 @login_required
 def download_invite(request, mtg_id):
-    """The meeting as a calendar file, for whoever may open the meeting's page."""
+    """The meeting as a calendar file, for whoever has ``meetings.view_mtg``."""
     meeting = get_object_or_404(Meeting, pk=mtg_id)
     if not request.user.has_perm('meetings.view_mtg', meeting):
         raise PermissionDenied
@@ -366,9 +395,10 @@ def send_invites(meetings, is_update=False, is_cancellation=False):
     over one mail connection, and return the meetings whose invites
     could not be sent. A failure is logged and the rest still go: by now the
     meetings are saved, and a mail problem must not turn into an error page.
+    A new or deleted meeting that is already over sends nothing.
     """
-    from django.core.mail import get_connection
-
+    if not is_update:
+        meetings = [meeting for meeting in meetings if meeting.endtime >= timezone.now()]
     connection = get_connection()
     failed = []
     for meeting in meetings:
@@ -393,27 +423,28 @@ def _close_quietly(connection):
 def send_invite(meeting, is_update=False, is_cancellation=False, connection=None):
     """
     Send the calendar invite for a meeting (separate from a meeting notice) to everyone subscribed to invites for its
-    type, and return how many were sent.
+    type, and return how many were sent. A deactivated account gets none. Someone who may not see meetings
+    (``meetings.view_mtg``) gets them only for kinds on the public calendar, without the agenda.
 
-    Each subscriber gets their own message whose invite names only them (#598: one invite listing every subscriber and
-    everyone in the attendance as attendees made Outlook show the whole list, so replies went to all). All messages go
-    over one connection: ``connection`` when given, so a run of meetings shares one (``send_invites``). With nobody
-    subscribed, nothing is sent (#1001: it used to try to email nobody and fail). ``is_update`` and ``is_cancellation``
-    send an update or a cancellation instead.
+    Each subscriber gets their own message whose invite names only them: Outlook shows everyone an invite names, and
+    replies go to all of them (#598). All messages go over one connection: ``connection`` when given, so a run of
+    meetings shares one (``send_invites``). With nobody subscribed, nothing is sent (#1001). ``is_update`` and
+    ``is_cancellation`` send an update or a cancellation instead. An address the mail server refuses is logged and
+    left out; the rest still go.
     """
-    from django.core.mail import get_connection
-
     wanted = Q(meeting_invites_all=True) | Q(meeting_invite_subscriptions=meeting.meeting_type, meeting_invites=True)
-    subscribers = [record.user for record in UserPreferences.objects.filter(wanted).select_related('user').distinct()
+    records = UserPreferences.objects.filter(wanted, user__is_active=True).select_related('user').distinct()
+    subscribers = [(record.user, record.user.has_perm('meetings.view_mtg', meeting)) for record in records
                    if record.user.email]
+    if not meeting.meeting_type.public_calendar:
+        subscribers = [(user, member) for user, member in subscribers if member]
     if not subscribers:
         return 0
     attending = set(meeting.attendance.values_list('pk', flat=True))
 
     body = ("You get this because you asked for invites to these LNL meetings. To stop them, change your "
             "preferences at https://lnl.wpi.edu" + reverse("accounts:preferences"))
-    if meeting.agenda:
-        body = "Agenda\n" + meeting.agenda + "\n\n" + body
+    agenda = "Agenda\n" + meeting.agenda + "\n\n" if meeting.agenda else ""
 
     subject = meeting.name
     if is_update:
@@ -421,17 +452,15 @@ def send_invite(meeting, is_update=False, is_cancellation=False, connection=None
     if is_cancellation:
         subject = "Canceled: " + meeting.name
 
-    messages_out = []
-    for user in subscribers:
-        invite = MIMEBase('text', "calendar", method="REQUEST", name='meeting.ics')
-        invite.set_payload(generate_ics([meeting], [EventAttendee(meeting, user, user.pk in attending)], True,
-                                        is_cancellation))
-        encode_base64(invite)
-        invite.add_header('Content-Description', 'Add to Calendar')
-        invite.add_header('Content-Class', "urn:content-classes:calendarmessage")
-        invite.add_header('Filename', 'meeting.ics')
-        invite.add_header('Path', 'meeting.ics')
+    connection = connection or get_connection()
+    sent = 0
+    for user, member in subscribers:
+        invite = notices.calendar_part(generate_ics(
+            [meeting], [EventAttendee(meeting, user, user.pk in attending)], True, is_cancellation), 'REQUEST')
         email = DefaultLNLEmailGenerator(subject, to_emails=[user.email], from_email=settings.EMAIL_FROM_NOREPLY,
-                                         body=body, attachments=[invite])
-        messages_out.append(email.email)
-    return (connection or get_connection()).send_messages(messages_out) or 0
+                                         body=agenda + body if member else body, attachments=[invite])
+        try:
+            sent += connection.send_messages([email.email]) or 0
+        except (SMTPRecipientsRefused, SMTPDataError):
+            logger.exception("The mail server refused the invite to user %s", user.pk)
+    return sent

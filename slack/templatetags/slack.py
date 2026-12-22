@@ -6,7 +6,8 @@ from django.template.defaultfilters import stringfilter
 
 register = template.Library()
 
-regex = re.compile(r'#(?P<channel_id>[\w-]{3,})')
+#: Channel names are lower case with a letter in them, and start a word: not the end of a web address, a heading or a number.
+regex = re.compile(r'(?<![^\s(*_>])(?<!\]\()#(?P<channel_id>(?=[\d_-]*[a-z])[a-z0-9_-]{3,80})(?![\w-])')
 
 
 @register.filter

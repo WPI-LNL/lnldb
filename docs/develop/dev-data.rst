@@ -8,17 +8,18 @@ data to work with, from none at all to a full copy of production. Use the lowest
 Fixtures and seeds (anyone)
 ===========================
 
-``python manage.py migrate`` then ``python manage.py loaddata fixtures/*.json`` gives the groups, permissions and
-other reference data the site expects. The finance app seeds its own reference data (spend categories, fund and revenue
-sources, suggestion rules) in its migrations. ``python manage.py load_terms`` adds WPI's terms from fall 2016 on and the
-coming year's academic days, from ``events/data/`` (see the events reference, "Terms").
+``python manage.py migrate`` then ``python manage.py loaddata`` with every file in ``fixtures/`` (the README has the
+command, which works in any shell) gives the groups, permissions and other reference data the site expects. The finance
+app seeds its own reference data (spend categories, fund and revenue sources, suggestion rules) in its migrations.
+``python manage.py load_terms`` adds WPI's terms from fall 2016 on and the coming year's academic days, from
+``events/data/`` (see the events reference, "Terms").
 
 Real event names, from the public API (anyone)
 ==============================================
 
-``python manage.py import_real_events`` imports events from the live site's public API: name, date and location for
-approved events that are not sensitive or test events. It needs no account, and everything it brings in is already
-public. Use it to try matching memos against real event names, which is what invented names can't test. It takes the
+``python manage.py import_real_events`` imports events from the live site's public API: the name, date and location of
+the events anyone may see. It needs no account, and everything it brings in is already public. Use it to try matching
+memos against real event names, which is what invented names can't test. It takes the
 current fiscal year unless you give ``--fiscal-year`` (or ``--start`` and ``--end``). ``--dry-run`` shows what it would
 do, and ``--clear`` removes what it made. It refuses to run with ``DEBUG`` off. Run it with ``--help`` for the rest.
 

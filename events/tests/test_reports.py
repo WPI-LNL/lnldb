@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import crew, groups, home, jobs, reports
-from events.models import (BaseEvent, CCReport, CrewNote, EventGroup, EventKind, Hours, ReportPrompt, ReportReminder)
+from events.models import (BaseEvent, Category, CCReport, CrewNote, EventGroup, EventKind, Hours, ReportPrompt, ReportReminder)
 from events.states import State
 
 from .generators import crew_row, CCReportFactory, Event2019Factory, OrgFactory, UserFactory
@@ -61,6 +61,12 @@ class DutyTests(TestCase):
         self.assertEqual(self.about(), [])
         self.assertEqual(event.num_crew_needing_reports, 0)
 
+    def test_a_chief_of_two_departments_owes_one(self):
+        event = over()
+        for name in ('Lighting', 'Sound'):
+            lead(self.chief, event=event, departments=[Category.objects.create(name=name)])
+        self.assertEqual((self.about(), event.num_crew_needing_reports), ([event], 1))
+
     def test_shame_counts_each_duty_once(self):
         Group.objects.create(name='Active').user_set.add(self.chief)
         lead(person(), event=over())  # not active, so not listed
@@ -83,7 +89,7 @@ class DutyTests(TestCase):
 
 
 class GroupReportTests(TestCase):
-    """ A lead put on a whole group writes once, for the group. """
+    """ A crew chief put on a whole group writes once, for the group. """
 
     def setUp(self):
         self.chief, self.other = person(), person()
@@ -109,6 +115,11 @@ class GroupReportTests(TestCase):
         copy.person = self.other
         copy.save()
         self.assertCountEqual(self.missing(), [(self.chief, self.group), (self.other, self.shows[1])])
+
+    def test_a_group_lead_with_a_department_of_one_show_owes_only_the_groups(self):
+        lead(self.chief, event=self.shows[1], departments=[Category.objects.create(name='Sound')])
+        self.assertEqual(self.missing(), [(self.chief, self.group)])
+        self.assertEqual(self.shows[1].num_crew_needing_reports, 0)
 
     def test_not_due_until_the_last_show_is_over(self):
         groups.join(over(-2, state=State.CONFIRMED), self.group, self.chief)
@@ -152,6 +163,15 @@ class WritingTests(ViewTestCase):
         self.assertContains(self.client.get(page), 'Write your report')
         CCReport.objects.update(draft=False)
         self.assertNotContains(self.client.get(page), 'Write your report')
+
+    def test_the_tab_counts_the_reports_it_lists(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'view_event_reports')))
+        CCReport.objects.create(event=self.event, crew_chief=self.user, report=WORDS, draft=True)
+        page = reverse('events:detail', args=[self.event.pk])
+        self.assertEqual(self.client.get(page).context['reports'], [])
+        self.assertNotContains(self.client.get(page), 'Reports <span')
+        CCReport.objects.update(draft=False)
+        self.assertContains(self.client.get(page), 'Reports <span class="lnl-count">1</span>')
 
     def test_a_draft_saves_itself_until_it_is_handed_in(self):
         lead(self.user, event=self.event)
@@ -203,7 +223,10 @@ class WritingTests(ViewTestCase):
         theirs = CCReport.objects.get(crew_chief=chief)
         self.assertFalse(theirs.draft)
         # Nobody gets two
-        self.assertContains(self.client.post(add, {'report': WORDS, 'crew_chief': chief.pk}), 'already has a report')
+        self.assertNotContains(self.client.get(add), 'data-typed')
+        refused = self.client.post(add, {'report': WORDS, 'crew_chief': chief.pk})
+        self.assertContains(refused, 'already has a report')
+        self.assertContains(refused, 'data-typed')  # the script knows what is in the box isn't saved
         # Theirs is changed on the same page, and never as a draft
         edit = reverse('events:reports:edit', args=[self.event.pk, theirs.pk])
         self.assertContains(self.client.get(edit), 'data-autosave="local"')
@@ -216,7 +239,7 @@ class WritingTests(ViewTestCase):
                          (WORDS + ' Changed.', chief))
 
     def test_a_draft_handed_in_for_someone_else_is_theirs(self):
-        self.user.user_permissions.add(Permission.objects.get(codename='add_event_report'))
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('add_event_report', 'view_events')))
         self.client.post(self.url, {'autosave': 1, 'report': 'Typed before picking a name'})
         chief = person()
         CCReport.objects.create(event=self.event, crew_chief=chief, report='Their old unfinished draft', draft=True)
@@ -256,12 +279,32 @@ class WritingTests(ViewTestCase):
         self.assertRedirects(self.client.get(url), self.url)
 
     def test_a_report_is_edited_under_its_own_event_and_drafts_not_at_all(self):
-        self.user.user_permissions.add(Permission.objects.get(codename='change_ccreport'))
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('change_ccreport', 'view_events')))
         report = CCReportFactory.create(event=self.event, crew_chief=person(), report=WORDS)
         self.assertOk(self.client.get(reverse('events:reports:edit', args=[self.event.pk, report.pk])))
         self.assertEqual(self.client.get(reverse('events:reports:edit', args=[over().pk, report.pk])).status_code, 404)
         CCReport.objects.update(draft=True)
         self.assertEqual(self.client.get(reverse('events:reports:edit', args=[self.event.pk, report.pk])).status_code, 404)
+
+    def test_two_reports_by_one_person_on_an_event_both_stay(self):
+        first, second = (CCReportFactory.create(event=self.event, crew_chief=self.user, report=WORDS) for _ in range(2))
+        edit = [reverse('events:reports:edit', args=[self.event.pk, report.pk]) for report in (first, second)]
+        self.assertRedirects(self.client.get(edit[0]), self.url)
+        self.assertEqual(self.client.post(edit[1], {'report': WORDS + ' Twice.'}).status_code, 302)
+        self.assertEqual(list(CCReport.objects.order_by('pk').values_list('pk', 'report')),
+                         [(first.pk, WORDS), (second.pk, WORDS + ' Twice.')])
+
+    def test_officers_pages_open_only_on_events_they_can_see(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=(
+            'add_event_report', 'change_ccreport', 'delete_ccreport', 'view_events')))
+        report = CCReportFactory.create(event=self.event, crew_chief=person(), report=WORDS)
+        pages = [self.url, reverse('events:note', args=[self.event.pk]), reverse('events:reports:new', args=[self.event.pk]),
+                 *(reverse('events:reports:' + name, args=[self.event.pk, report.pk]) for name in ('edit', 'remove'))]
+        for page in pages:
+            self.assertOk(self.client.get(page, follow=True))
+        BaseEvent.objects.filter(pk=self.event.pk).update(visibility='officers')
+        for page in pages:
+            self.assertEqual(self.client.get(page).status_code, 403, page)
 
     def test_crew_notes(self):
         url = reverse('events:note', args=[self.event.pk])

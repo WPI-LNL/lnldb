@@ -62,7 +62,7 @@ def preview(request, key):
     try:
         subject, _, text = previews.build(key, _saved(key))
     except StopIteration:
-        raise Http404
+        raise Http404 from None
     label = next(sample[1] for sample in previews.SAMPLES if sample[0] == key)
     kind = letters.KINDS.get(key)
     return render(request, 'emails/preview.html', {'key': key, 'label': label, 'subject': subject, 'text': text,
@@ -77,7 +77,7 @@ def preview_html(request, key):
     try:
         _, html, _ = previews.build(key, _saved(key))
     except StopIteration:
-        raise Http404
+        raise Http404 from None
     if request.GET.get('nostyle'):
         html = re.sub(r'<style>.*?</style>', '', html, flags=re.S)
     response = HttpResponse(html)
@@ -143,8 +143,11 @@ def letter_edit(request, key):
     history = [(version, _readable(version)) for version in Version.objects.get_for_object(letter)[:30]] if letter else []
     here = reverse('emails:letter-edit', args=[key])
     if request.method == 'POST' and 'put_back' in request.POST:
-        old = next((words for version, words in history if str(version.pk) == request.POST['put_back'] and words), None)
-        if not old:
+        if request.POST['put_back'] == 'first':
+            old = {'subject': kind.subject or '', 'body': kind.body}
+        else:
+            old = next((words for version, words in history if str(version.pk) == request.POST['put_back'] and words), None)
+        if not old or not letter:
             raise Http404
         letter.subject, letter.body, letter.changed_by = old['subject'], old['body'], request.user
         letter.save()
@@ -154,12 +157,17 @@ def letter_edit(request, key):
         form = LetterForm(kind, request.POST)
         if form.is_valid():
             words = form.cleaned_data.get('subject', ''), form.cleaned_data['body']
-            if 'test' in request.POST:
+            if 'test' in request.POST and not request.user.email:
+                messages.error(request, "Your account has no email address, so there is nowhere to send a test.")
+            elif 'test' in request.POST:
                 subject, html, text = previews.build(key, words)
                 email = EmailMultiAlternatives('[Test] ' + subject, text, to=[request.user.email])
                 email.attach_alternative(html, 'text/html')
-                email.send()
-                messages.success(request, "A test went to %s, with invented names. Nothing is saved yet." % request.user.email)
+                try:
+                    email.send()
+                    messages.success(request, "A test went to %s, with invented names. Nothing is saved yet." % request.user.email)
+                except OSError:
+                    messages.error(request, "The test couldn't be sent. What you typed is still here, not saved yet.")
             else:
                 letter = letter or Letter(key=key)
                 letter.subject, letter.body, letter.changed_by = words + (request.user,)

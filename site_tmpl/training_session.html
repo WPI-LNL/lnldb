@@ -8,7 +8,7 @@
 {% block page_actions %}
     {% permission request.user has 'members.change_training' %}
         <a class="btn btn-primary" href="{% url 'members:training:session-add' training.pk %}"><i class="bi bi-person-plus" aria-hidden="true"></i> Add people</a>
-        <a class="btn btn-outline-secondary" href="{% url 'members:training:session-edit' training.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+        <a class="btn btn-outline-primary" href="{% url 'members:training:session-edit' training.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
     {% endpermission %}
     {% permission request.user has 'members.delete_training' %}
         <a class="btn btn-link text-danger" href="{% url 'members:training:session-delete' training.pk %}">Delete</a>
@@ -33,8 +33,8 @@
             <h2 class="lnl-section-title">People trained <span class="lnl-count">{{ trainees|length }}</span></h2>
         </div>
         {% if trainees %}
-        <div class="table-responsive">
-        <table class="table lnl-table align-middle">
+        <div class="lnl-table-wrap">
+        <table class="table lnl-table lnl-stack-table align-middle">
             <thead><tr>
                 <th>Name</th>
                 <th>Standing</th>
@@ -45,14 +45,14 @@
             <tbody>
             {% for t in trainees %}
                 <tr>
-                    <td><a href="{% url 'accounts:detail' t.person.pk %}">{{ t.person }}</a></td>
-                    <td>
+                    <td data-col="title"><a href="{% url 'accounts:detail' t.person.pk %}">{{ t.person }}</a></td>
+                    <td data-label="Standing">
                         {% include 'partials/_training_standing.html' %}
-                        {% if t.revoked %}<div class="text-body-secondary">{{ t.revoked_on|date:"M j, Y" }} by {{ t.revoked_by|or_dash }}{% if t.revoked_reason %}: {{ t.revoked_reason }}{% endif %}</div>{% endif %}
+                        {% if t.revoked %}<div class="text-body-secondary">{{ t.revoked_on|date }} by {{ t.revoked_by|or_dash }}{% if t.revoked_reason %}: {{ t.revoked_reason }}{% endif %}</div>{% endif %}
                     </td>
-                    <td>{{ t.expiration_date|or_dash }}</td>
-                    <td>{{ t.notes|or_dash|linebreaksbr }}</td>
-                    <td class="text-end text-nowrap d-print-none">
+                    <td class="text-nowrap{% if not t.expiration_date %} d-none d-md-table-cell{% endif %}" data-label="Expiry">{{ t.expiration_date|or_dash }}</td>
+                    <td data-label="Notes"{% if not t.notes %} class="d-none d-md-table-cell"{% endif %}>{{ t.notes|or_dash|linebreaksbr }}</td>
+                    <td class="text-end text-nowrap d-print-none" data-col="actions">
                         {% include 'partials/_trainee_actions.html' with back=request.path %}
                         {% permission request.user has 'members.change_training' %}
                             <form class="d-inline lnl-form-inline" action="{% url 'members:training:trainee-remove' t.pk %}" method="post"
@@ -68,7 +68,7 @@
         </table>
         </div>
         {% else %}
-            <p class="text-body-secondary">No one is recorded in this session.</p>
+            <p class="lnl-empty-state">No one is recorded in this session.</p>
         {% endif %}
     </div>
 </div>

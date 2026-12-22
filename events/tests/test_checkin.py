@@ -15,8 +15,8 @@ from .generators import LeadFactory, Event2019Factory, ServiceFactory
 
 
 class CheckinWindowTests(TestCase):
-    """ Open from the earliest start among the event, its occurrences and any chief setup time, until five hours after
-    the latest end. The query and the two times must agree. """
+    """ Open from the earliest start among the event and its occurrences, until five hours after the latest end.
+    The query and the two times must agree. """
 
     def setUp(self):
         self.now = timezone.now()
@@ -91,6 +91,14 @@ class CheckoutTests(ViewTestCase):
         self.record.refresh_from_db()
         self.assertEqual(self.record.checkin, self.start)
 
+    def test_work_over_before_check_in_opened_is_refused(self):
+        page = self.client.post(self.url, self.times(self.start - timedelta(hours=3), self.start - timedelta(hours=2)))
+        self.assertContains(page, 'ask an officer to add it to the schedule')
+        self.record.refresh_from_db()
+        self.assertIsNone(self.record.checkout)
+        # Straight out again the minute it opened is no work at all
+        self.assertEqual(self.client.post(self.url, self.times(self.start, self.start)).status_code, 302)
+
     def test_a_shift_over_a_day_keeps_its_days(self):
         # 26 real hours later; adding to a local time moves its wall clock, and a clock change makes that 25 or 27
         end = timezone.localtime(self.start.astimezone(dt_timezone.utc) + timedelta(hours=26))
@@ -149,6 +157,30 @@ class HoursRowTests(ViewTestCase):
 
     def test_the_same_category_twice_is_refused(self):
         self.assertContains(self.post((1, self.lighting.category, None), (2, self.lighting.category, None)), "twice")
+
+    def test_a_row_can_be_replaced_in_one_save(self):
+        for category, service in ((self.lighting.category, None), (None, self.lighting)):
+            old = Hours.objects.create(event=self.event, user=self.user, hours=2, service=service,
+                                       category=self.lighting.category)
+            response = self.client.post(self.url, {
+                'hours-TOTAL_FORMS': 2, 'hours-INITIAL_FORMS': 1, 'hours-0-id': old.pk, 'hours-0-user': self.user.pk,
+                'hours-0-hours': 2, 'hours-0-category': self.lighting.category.pk,
+                'hours-0-service': service.pk if service else '', 'hours-0-DELETE': 'on',
+                'hours-1-user': self.user.pk, 'hours-1-hours': 3, 'hours-1-category': category.pk if category else '',
+                'hours-1-service': service.pk if service else ''})
+            self.assertEqual(response.status_code, 302, response.context and response.context['formset'].errors)
+            self.assertEqual(Hours.objects.get().hours, 3)
+            Hours.objects.all().delete()
+
+    def test_a_row_can_take_the_service_of_one_removed_below_it(self):
+        rows = [Hours.objects.create(event=self.event, user=self.user, hours=hours, service=service, category=service.category)
+                for hours, service in ((1, self.lighting), (2, self.sound))]
+        data = {'hours-TOTAL_FORMS': 2, 'hours-INITIAL_FORMS': 2, 'hours-1-DELETE': 'on'}
+        for n, row in enumerate(rows):
+            data.update({'hours-%d-id' % n: row.pk, 'hours-%d-user' % n: self.user.pk, 'hours-%d-hours' % n: row.hours,
+                         'hours-%d-category' % n: self.sound.category.pk, 'hours-%d-service' % n: self.sound.pk})
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+        self.assertEqual([(row.pk, row.service) for row in Hours.objects.all()], [(rows[0].pk, self.sound)])
 
     def test_two_categories_are_fine_and_each_can_be_edited(self):
         self.assertEqual(self.post((1, None, self.lighting), (2, None, self.sound)).status_code, 302)

@@ -1,4 +1,6 @@
-/* Site-wide behavior shared by every page: color mode, tabs kept across reloads, tooltips. */
+/* Site-wide behavior shared by every page. Each part has a heading below: color mode and printing, tabs kept across
+   reloads, tooltips, the find box, search's drop-down, the Columns menu, pickers, dates and times, the confirmation
+   dialog, a form sent once, forms in parts, and the smaller helpers. */
 (function () {
     'use strict';
 
@@ -52,7 +54,7 @@
     /* ---- Charts ------------------------------------------------------------
        Chart.js draws on a canvas, so it can't follow CSS: give it the mode's
        text and grid colors, and redraw every chart when the mode changes.
-       base.html calls lnlThemeCharts() once Chart.js has loaded. */
+       Only the pages with charts load Chart.js. */
     function cssVar(name) {
         return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     }
@@ -110,13 +112,19 @@
         });
     }
 
+    var firstTabs = [];  // open when the page came, before its address said otherwise
+
     document.addEventListener('shown.bs.tab', function (e) {
         var target = tabTarget(e.target);
+        if (!window.location.hash && firstTabs.indexOf(e.target) !== -1) { return; }  // Back opened it
         if (target && target.charAt(0) === '#' && window.location.hash !== target) {
             history.pushState(null, '', target);
         }
     });
-    window.addEventListener('popstate', showTabFromHash);
+    window.addEventListener('popstate', function () {
+        if (window.location.hash) { showTabFromHash(); return; }
+        firstTabs.forEach(function (el) { bootstrap.Tab.getOrCreateInstance(el).show(); });
+    });
 
     /* ---- Find in a list ------------------------------------------------------
        <input data-lnl-find="#some-table"> hides the table's body rows that don't
@@ -299,11 +307,10 @@
         var key = 'lnl-cols:' + box.getAttribute('data-lnl-columns-key');
         var heads = Array.prototype.slice.call(table.querySelectorAll('thead th[data-col]'));
         if (heads.length < 2) { return; }
+        var usual = (box.getAttribute('data-lnl-columns-hidden') || '').split(',').filter(Boolean);
         var hidden;
         try { hidden = JSON.parse(localStorage.getItem(key)); } catch (e) { hidden = null; }
-        if (!Array.isArray(hidden)) {
-            hidden = (box.getAttribute('data-lnl-columns-hidden') || '').split(',').filter(Boolean);
-        }
+        if (!Array.isArray(hidden)) { hidden = usual; }
         var style = document.createElement('style');
         document.head.appendChild(style);
 
@@ -339,7 +346,7 @@
         reset.textContent = 'Show the usual columns';
         reset.addEventListener('click', function () {
             try { localStorage.removeItem(key); } catch (e) {}
-            hidden = (box.getAttribute('data-lnl-columns-hidden') || '').split(',').filter(Boolean);
+            hidden = usual;
             menu.querySelectorAll('input').forEach(function (c, n) {
                 c.checked = hidden.indexOf(heads[n].getAttribute('data-col')) === -1;
             });
@@ -427,11 +434,9 @@
        abroad, "n/a") stays as typed, and opening a form never changes what it holds.
        The server does the same when it saves (data/phones.py). */
     function tidyPhone(text) {
-        var digits = text.replace(/\D/g, '');
         var plain = /^\s*(\+\s*1)?[\d\s().-]+$/.test(text);
-        if (digits.length === 11 && digits.charAt(0) === '1') { digits = digits.slice(1); }
-        if (!plain || digits.length !== 10) { return text; }
-        return '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6);
+        var us = /^\s*(?:\+\s*1|1(?=\D))?\D*([2-9]\d\d)\D*([2-9]\d\d)\D*(\d{4})\D*$/.exec(text);
+        return plain && us ? '(' + us[1] + ') ' + us[2] + '-' + us[3] : text;
     }
 
     document.addEventListener('change', function (e) {
@@ -562,23 +567,34 @@
                 hour = hour % 12 + (m[3].toLowerCase() === 'p' ? 12 : 0);
             }
             if (hour > 23 || minute > 59) { return undefined; }
-            var at = new Date();
-            at.setHours(hour, minute, 0, 0);
-            return at;
+            return new Date(2000, 0, 1, hour, minute);  // a day the clocks don't change, when every time exists
         }
         if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) { return calendarDay(+m[1], +m[2], +m[3]); }
         if ((m = /^(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{4}|\d{2}))?$/.exec(t))) {
             var year = !m[3] ? new Date().getFullYear() : m[3].length === 2 ? 2000 + +m[3] : +m[3];
             return calendarDay(year, +m[1], +m[2]);
         }
-        var named = new Date(t.replace(/^[a-z]+\.?,?\s+(?=[a-z])/i, ''));  // "Thu, Aug 13, 2026", "August 13"
-        if (isNaN(named) || !/[a-z]/i.test(t)) { return undefined; }
-        if (!/\d{4}/.test(t)) { named.setFullYear(new Date().getFullYear()); }
-        return named;
+        // "Thu, Aug 13, 2026", "August 13", "13 Aug 27". Not Date.parse, which reads nearly anything as some date.
+        var month = /(?:^|[^a-z])(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.exec(t), numbers = t.match(/\d+/g);
+        if (!month || !numbers || numbers.length > 2) { return undefined; }
+        if (numbers[0].length === 4) { numbers.reverse(); }
+        var y = !numbers[1] ? new Date().getFullYear() : numbers[1].length === 2 ? 2000 + +numbers[1] : +numbers[1];
+        var place = 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(month[1].toLowerCase()) / 3;
+        return calendarDay(y, place + 1, +numbers[0]);
+    }
+
+    // A date and a time side by side share one heading ("Starts"), so each says which of the two it is.
+    function nameWhen(box) {
+        if (box.labels.length || box.hasAttribute('aria-label')) { return; }
+        var cell = box.closest('td[data-label]'), field = box.closest('[id^="div_id_"]');
+        var label = field && field.querySelector('label, legend');
+        var heading = cell ? cell.dataset.label : label ? label.textContent.replace('*', '').trim() : '';
+        box.setAttribute('aria-label', (heading + ' ' + box.type).trim());
     }
 
     function pickWhen(box) {
         var kind = box.type;  // read before flatpickr hides the box
+        nameWhen(box);
         if (!window.flatpickr || thumb || !WHEN[kind] || box._flatpickr || box.disabled || box.readOnly) { return; }
         var picker;
         var options = Object.assign({
@@ -616,8 +632,6 @@
         ['aria-describedby', 'aria-label', 'title'].forEach(function (name) {
             if (box.hasAttribute(name)) { shown.setAttribute(name, box.getAttribute(name)); }
         });
-        // A date and time side by side share one heading ("Starts"), so each says which it is, as the browser's did.
-        if (!labels.length && !shown.hasAttribute('aria-label')) { shown.setAttribute('aria-label', kind === 'date' ? 'Date' : 'Time'); }
         var mirror = function () {
             shown.hidden = box.hidden;
             shown.required = box.required;
@@ -782,6 +796,25 @@
         });
     }, true);
 
+    /* ---- Sent once ----------------------------------------------------------------
+       On slow wifi a page can take seconds to answer, and a second press on Save
+       would do it twice. A form that has been sent ignores another press for a few
+       seconds, or until the page is shown again (the back button). It listens on
+       the window, after every other script has had its say, so a form a script
+       kept back isn't counted as sent. */
+    var SENT_FOR = 6000;  // a form that answers with a file leaves the page where it is, so it can be sent again
+
+    window.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (e.defaultPrevented || form.method !== 'post') { return; }
+        if (form.hasAttribute('data-sent')) { e.preventDefault(); return; }
+        form.setAttribute('data-sent', '');
+        setTimeout(function () { form.removeAttribute('data-sent'); }, SENT_FOR);
+    });
+    window.addEventListener('pageshow', function () {
+        document.querySelectorAll('form[data-sent]').forEach(function (form) { form.removeAttribute('data-sent'); });
+    });
+
     /* ---- Forms in parts ---------------------------------------------------------
        The list of a form's sections at its left (partials/_form_nav.html) marks
        the first one on screen as the form scrolls. */
@@ -803,21 +836,23 @@
         });
     }
 
-    /* ---- A row of tabs that scrolls sideways ----------------------------------
-       On a narrow screen the shell's tab and view rows scroll (lnl-theme.css), and
-       the open one may start out of sight. Scroll the row, not the page, to it. */
-    /* An email's preview (emails/preview.html, letter_edit.html) grows to the email's height each time it loads, so
+    /* ---- An email's preview ------------------------------------------------------
+       Its frame (emails/preview.html, letter_edit.html) grows to the email's height each time it loads, so
        the page scrolls once rather than a box inside it. The preview is this site's own page, so it can be measured. */
     function fitFrame(frame) {
         function fit() {
             try {
-                frame.style.height = frame.contentDocument.documentElement.scrollHeight + 2 + 'px';
+                // offsetHeight is the email's own; scrollHeight is never less than the frame is now, so it couldn't shrink
+                frame.style.height = frame.contentDocument.documentElement.offsetHeight + 2 + 'px';
             } catch (e) { /* not ours to measure: it keeps its CSS height */ }
         }
         frame.addEventListener('load', fit);
         if (frame.contentDocument && frame.contentDocument.readyState === 'complete') { fit(); }
     }
 
+    /* ---- A row of tabs that scrolls sideways ----------------------------------
+       On a narrow screen the shell's tab and view rows scroll (lnl-theme.css), and
+       the open one may start out of sight. Scroll the row, not the page, to it. */
     function showOpenTab(row) {
         var open = row.querySelector('.active');
         if (!open || row.scrollWidth <= row.clientWidth) { return; }
@@ -829,7 +864,6 @@
         }
     }
 
-    /* ---- On load ---------------------------------------------------------- */
     /* ---- A document just made ------------------------------------------
        Making a quote or an estimate comes back to the event with ?download=
        and a hidden [data-auto-download] link (partials/_documents.html). The
@@ -842,8 +876,12 @@
         window.location.href = link.href;
     }
 
+    /* ---- On load ---------------------------------------------------------- */
     document.addEventListener('DOMContentLoaded', function () {
         showChoice(savedChoice());
+        firstTabs = Array.prototype.filter.call(document.querySelectorAll(TABS), function (el) {
+            return el.classList.contains('active');
+        });
         showTabFromHash();
         document.querySelectorAll('[data-lnl-find]').forEach(function (el) { if (el.value) { findIn(el); } });
         document.querySelectorAll('form[data-lnl-quick]').forEach(quickSearch);

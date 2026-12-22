@@ -1,7 +1,8 @@
 {% extends 'base_admin.html' %}
-{% load crispy_forms_tags %}
+{% load crispy_forms_tags lnldb_tags %}
 
 {% block title %}{{ title }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% form_back_link as back %}{% if back %}<a class="lnl-page-back" href="{{ back.0 }}">&larr; {{ back.1 }}</a>{% endif %}{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
 
 {% block page %}
@@ -15,4 +16,4 @@
     </form>
 {% endblock %}
 
-{% block extras %}{{ form.media }}{% endblock %}
+{% block extras %}{{ form.media|deferred }}{% endblock %}

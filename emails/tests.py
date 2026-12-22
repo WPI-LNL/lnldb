@@ -1,5 +1,5 @@
-# -*- coding: utf-8 -*-
-from __future__ import unicode_literals
+"""The emails (docs/reference/emails.rst): every template renders and keeps the layout rules, the letters officers
+edit, and the preview page."""
 from data.tests.util import ViewTestCase
 from django.contrib.auth.models import Permission
 from django.core import mail
@@ -69,6 +69,20 @@ class BodyTests(ViewTestCase):
         html = mail.outbox[0].alternatives[0][0]
         self.assertIn('Projectionist: &lt;i&gt;Pat&lt;/i&gt;', html)
         self.assertIn('<a href="https://lnl.wpi.edu%s"' % reverse('projection:pit-schedule'), html)
+
+
+class NoticePageTests(ViewTestCase):
+    def test_an_address_with_no_notice_is_not_found(self):
+        for page in ('announce', 'announcecc'):
+            for slug in ('abc', '-', '00000000-0000-0000-0000-000000000000'):
+                self.assertEqual(self.client.get('/email/%s/%s/' % (page, slug)).status_code, 404, (page, slug))
+
+
+class SubjectTests(SimpleTestCase):
+    def test_a_subject_is_always_one_line(self):
+        message = generators.DefaultLNLEmailGenerator(subject='Canceled: Client\r\nshow', body='Hi')
+        message.send()
+        self.assertEqual(mail.outbox[0].subject, 'Canceled: Client show')
 
 
 class EmailLookTests(SimpleTestCase):
@@ -164,6 +178,15 @@ class LetterTests(SimpleTestCase):
         self.assertNotIn('<script', html)
         self.assertNotIn('javascript:', html)
 
+    def test_only_the_sites_own_html_is_in_a_letter(self):
+        html = letters.to_html('![x](y\\"class=big//) and ![Plan](https://a.example/b.png)')
+        self.assertNotIn('class=', html)
+        self.assertEqual(html.count('<img'), 1)
+
+    def test_styles_go_only_on_tags(self):
+        html = letters.to_html('[a](https://lnl.wpi.edu "<p <a")')
+        self.assertEqual(html.count('style='), 2)  # the paragraph's and the link's
+
     def test_links_and_addresses(self):
         html = letters.to_html('See https://lnl.wpi.edu/list. Write to lnl-s@wpi.edu or [us](https://lnl.wpi.edu/contact).')
         self.assertIn('<p style="margin:0 0 16px;">', html)
@@ -171,6 +194,14 @@ class LetterTests(SimpleTestCase):
         self.assertIn('href="mailto:lnl-s@wpi.edu"', html)
         self.assertEqual(letters.to_text('**Slack**: [us](https://x.test/) and [https://y.test](https://y.test)'),
                          'Slack: us (https://x.test/) and https://y.test')
+
+    def test_the_text_part_keeps_an_address_with_double_underscores(self):
+        for address in ('https://x.test/d/1a__b__c/edit', 'https://x.test/d/__b__/edit', 'https://x.test/open?id=__b__'):
+            self.assertEqual(letters.to_text('__Look__: [plan](%s)' % address), 'Look: plan (%s)' % address)
+        self.assertEqual(letters.to_text('**Tech**s'), 'Techs')
+
+    def test_a_name_with_a_bar_reads_as_typed(self):
+        self.assertIn('Dance | Drama', letters.to_html(letters.escape_markdown('Dance | Drama')))
 
     def test_the_meeting_notice_preview_uses_the_letter(self):
         subject, html, text = previews.build('meeting-notice', ('{meeting_type} soon', 'Come on {date}.'))
@@ -235,6 +266,9 @@ class LetterEditorTests(ViewTestCase):
         response = self.client.post(self.url, data)
         self.assertContains(response, '{firstname} is not a placeholder')
         self.assertContains(response, 'Save anyway')
+        self.assertContains(response, 'alert-danger')
+        self.assertContains(response, 'data-typed')  # so the preview is redrawn with these words, not the saved ones
+        self.assertNotContains(self.client.get(self.url), 'data-typed')
         self.assertEqual(Letter.objects.get(key='welcome').subject, 'Welcome to LNL!')
         self.client.post(self.url, dict(data, anyway='on'))
         self.assertEqual(Letter.objects.get(key='welcome').body, 'Hi {firstname}')
@@ -246,7 +280,34 @@ class LetterEditorTests(ViewTestCase):
         self.user.save()
         self.client.post(self.url, {'subject': 'Hello {first_name}', 'body': 'Hi {first_name}\n{meetings}', 'test': ''})
         self.assertEqual([(m.subject, m.to) for m in mail.outbox], [('[Test] Hello Jordan', ['secretary@example.com'])])
+        self.assertIn('lnl@wpi.edu', mail.outbox[0].from_email)
         self.assertEqual(Letter.objects.get(key='welcome').subject, 'Welcome to LNL!')
+
+    def test_a_test_that_cant_go_says_so_and_keeps_what_was_typed(self):
+        self.may_edit()
+        data = {'subject': 'Hello', 'body': 'Brand new words {first_name}\n{meetings}', 'test': ''}
+        self.user.email = ''
+        self.user.save()
+        page = self.client.post(self.url, data)
+        self.assertContains(page, 'has no email address')
+        self.assertContains(page, 'Brand new words')
+        self.assertEqual(mail.outbox, [])
+        self.user.email = 'secretary@example.com'
+        self.user.save()
+        with mock.patch('emails.views.EmailMultiAlternatives.send', side_effect=TimeoutError):
+            page = self.client.post(self.url, data)
+        self.assertContains(page, 'be sent. What you typed is still here')
+        self.assertContains(page, 'Brand new words')
+
+    def test_the_first_wording_can_be_put_back_after_one_change(self):
+        from emails.models import Letter
+        self.may_edit()
+        self.assertNotContains(self.client.get(self.url), 'value="first"')
+        self.client.post(self.url, {'subject': 'Hey', 'body': 'Changed {first_name}\n{meetings}', 'save': ''})
+        self.assertContains(self.client.get(self.url), 'value="first"')
+        self.client.post(self.url, {'put_back': 'first'})
+        letter, kind = Letter.objects.get(key='welcome'), letters.KINDS['welcome']
+        self.assertEqual((letter.subject, letter.body), (kind.subject, kind.body))
 
     def test_the_draft_preview_draws_what_is_typed(self):
         self.may_edit()

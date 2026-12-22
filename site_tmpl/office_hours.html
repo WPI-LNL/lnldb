@@ -2,6 +2,7 @@
 {% load lnldb_tags %}
 
 {% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ back_url }}">&larr; Your profile</a>{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
 {% block page_sub %}{% if term %}For {{ term.get_term_display }} {{ term.year }} ({{ term.code }}), {{ term.classes_start|date:"M j" }} to {{ term.classes_end|date:"M j" }}{% endif %}{% endblock %}
 {% block page_actions %}{% if earlier %}

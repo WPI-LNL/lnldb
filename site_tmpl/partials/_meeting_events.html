@@ -1,0 +1,55 @@
+{% comment %}
+    One week of a meeting's Events tab (meeting_view.html). Pass events. Description opens under its row, from a button
+    and not from the row itself: Bootstrap stops every link inside a row that folds something.
+{% endcomment %}
+{% load lnldb_tags markdown_deux_tags permissionif projection_marks %}
+{% if events %}
+    <div class="lnl-table-wrap mb-4">
+        <table class="table lnl-table lnl-stack-table event-list">
+            <thead><tr>
+                <th scope="col">Name</th>
+                <th scope="col">Services</th>
+                <th scope="col">Schedule</th>
+                <th scope="col">Setup completed by</th>
+                <th scope="col">Crew chiefs</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr></thead>
+            <tbody>
+            {% projection_rows events as films %}
+            {% for e in events %}
+                <tr class="{% if e.cancelled %}event-status-{{ e.status|slugify }} {% endif %}{{ e|projection_class:films }}">
+                    <td data-col="event_name"><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>{% if e.cancelled %} <span class="lnl-status lnl-status-off"><span class="bi bi-slash-circle" aria-hidden="true"></span>{{ e.status }}</span>{% endif %}{{ e|projection_word:films }}</td>
+                    <td data-label="Services">{{ e.service_categories|or_dash }}</td>
+                    <td data-label="Schedule">
+                        {% for part in e.occurrences.all %}
+                            <strong>{{ part.name }}</strong>: {{ part.start|when }}<br />
+                        {% empty %}{{ None|or_dash }}{% endfor %}
+                    </td>
+                    <td data-label="Setup by">{{ e.datetime_setup_complete|when|or_dash }}</td>
+                    <td data-label="Crew chiefs">
+                        {% for lead in e.chiefs %}
+                            <a href="{% url "accounts:detail" lead.person.id %}">{{ lead.person }}</a>{% if lead.lead_label %} <span class="text-body-secondary">{{ lead.lead_label }}</span>{% endif %}
+                            {% if not forloop.last %}<br/>{% endif %}
+                        {% empty %}
+                            {{ None|or_dash }}
+                        {% endfor %}
+                    </td>
+                    <td class="text-nowrap text-end" data-col="actions">
+                        {% if e.description %}<button class="btn btn-link ps-0" type="button" data-bs-toggle="collapse" data-bs-target="#entry{{ e.id }}" aria-expanded="false" aria-controls="entry{{ e.id }}">Description</button>{% endif %}
+                        {% permission user has 'events.assign_positions' of e %}
+                        <a class="btn btn-outline-secondary" href="{% url "events:chiefs" e.id %}">Crew</a>
+                        {% endpermission %}
+                    </td>
+                </tr>
+                {% if e.description %}
+                <tr class="lnl-row-detail collapse {{ e|projection_class:films }}" id="entry{{ e.id }}">
+                    <td colspan="6">{{ e.description|markdown }}</td>
+                </tr>
+                {% endif %}
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% else %}
+    <p class="lnl-empty mb-4">No events.</p>
+{% endif %}

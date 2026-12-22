@@ -9,8 +9,11 @@ import requests
 import msal
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 
 
 logger = logging.getLogger(__name__)
@@ -29,8 +32,6 @@ def _app():
 def acquire_graph_access_token():
     """A Microsoft Graph token for the LNLDB itself (not for a person), from the cache or a new one. None if
     Microsoft refuses; the reason is printed."""
-    result = None
-
     # account=None: the token is for the app, not for a signed-in person.
     app = _app()
     result = app.acquire_token_silent([settings.GRAPH_API_SCOPE], account=None)
@@ -47,6 +48,7 @@ def acquire_graph_access_token():
         print(result.get("correlation_id"))  # Microsoft asks for this in bug reports
         return None
 
+
 def search_users(q):
     """Search WPI's directory (Microsoft Graph) by display name."""
     token = acquire_graph_access_token()
@@ -58,12 +60,12 @@ def search_users(q):
         },
         params={
             '$select': 'givenName,surname,mail,onPremisesSamAccountName,employeeId,OnPremisesExtensionAttributes',
-            #'$search': f'displayName:{q}'
             '$search': "\"displayName:" + q.replace('"', '') + "\""
         },
         timeout=10
     )
     return results
+
 
 def search_or_create_users(q):
     """Search WPI's directory and make an account for each person found who doesn't have one yet, so they can be
@@ -84,6 +86,8 @@ def search_or_create_users(q):
             try:
                 # Graph only provides the final two digits of the class year
                 class_year = int('20' + (graph_u.get('onPremisesExtensionAttributes') or {}).get('extensionAttribute2'))
+                if class_year > timezone.localdate().year + 6:  # the furthest ahead User.clean allows
+                    class_year -= 100
             except (ValueError, TypeError):
                 class_year = None
             given_name = graph_u.get('givenName', '')
@@ -96,6 +100,7 @@ def search_or_create_users(q):
                     'first_name': given_name,
                     'last_name': last_name,
                     'class_year': class_year,
+                    'password': make_password(None),  # they log in with WPI
                 }
             )
             if created:  # an existing account with this username may not be this person
@@ -114,6 +119,19 @@ def wpi_id(value):
 def taken(user, number):
     """Whether another account already has this WPI ID. A card swipe finds people by it, so two can't share one."""
     return get_user_model().objects.filter(student_id=number).exclude(pk=user.pk).exists()
+
+
+def typed_wpi_id(user, typed):
+    """A WPI ID typed into a form for this person, as the LNLDB stores it, or None when left blank. Refuses one that
+    isn't an ID or is on another account. The one they already have always passes, so the rest of the form saves."""
+    if not typed:
+        return None
+    number = wpi_id(typed)
+    if number is None:
+        raise ValidationError("A WPI ID is nine digits.")
+    if number != user.student_id and taken(user, number):
+        raise ValidationError("That WPI ID is already on another account. Ask an officer to correct it.")
+    return number
 
 
 def _keep_wpi_id(user, number):

@@ -56,7 +56,8 @@
                     Each line is Event Production or Projection on its own, so
                     the budget's figures are split by side as well.
                 {% endcomment %}
-                <table class="table table-hover lnl-table m-0 mt-3 fin-side-table">
+                <div class="lnl-table-wrap mt-3">
+                <table class="table table-hover lnl-table lnl-stack-table m-0 fin-side-table">
                     <thead>
                         <tr>
                             <th>Side</th><th class="lnl-num">Lines</th>
@@ -67,20 +68,21 @@
                     <tbody>
                         {% for label, side in sides %}
                             <tr>
-                                <td>{{ label }}</td>
-                                <td class="lnl-num">{{ side.line_count }}</td>
+                                <td data-col="title">{{ label }}</td>
+                                <td data-label="Lines" class="lnl-num">{{ side.line_count }}</td>
                                 {% if side.line_count %}
-                                    <td class="lnl-num">{% requested side %}</td>
-                                    <td class="lnl-num">{% approved side %}</td>
-                                    <td class="lnl-num {{ side.total_spent|negate|money_class }}">{{ side.total_spent|negate|money }}</td>
-                                    <td class="lnl-num {% if side.is_overspent %}text-danger{% endif %}">{{ side.total_remaining|money }}</td>
+                                    <td data-label="Requested" class="lnl-num">{% requested side %}</td>
+                                    <td data-label="Approved" class="lnl-num">{% approved side %}</td>
+                                    <td data-label="Spent" class="lnl-num {{ side.total_spent|negate|money_class }}">{{ side.total_spent|negate|money }}</td>
+                                    <td data-label="Remaining" class="lnl-num {% if side.is_overspent %}text-danger{% endif %}">{{ side.total_remaining|money }}</td>
                                 {% else %}
-                                    <td class="lnl-num" colspan="4"><span class="lnl-na" title="No lines on this side">—</span></td>
+                                    <td data-col="spacer" class="lnl-num" colspan="4"><span class="lnl-na" title="No lines on this side">—</span></td>
                                 {% endif %}
                             </tr>
                         {% endfor %}
                     </tbody>
                 </table>
+                </div>
             {% endif %}
 
             {% if unnumbered %}
@@ -140,24 +142,24 @@
         </div>
         {% if payments %}
             <div class="lnl-table-wrap">
-                <table class="table table-hover lnl-table">
+                <table class="table table-hover lnl-table lnl-stack-table fin-title-first">
                     <thead>
                         <tr><th>Date</th><th>Description</th><th>Workday</th><th class="lnl-num">Amount</th></tr>
                     </thead>
                     <tbody>
                         {% for entry in payments %}
                             <tr>
-                                <td class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
-                                <td>
+                                <td data-label="Date" class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
+                                <td data-col="title">
                                     <a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:"(untitled)" }}</a>
                                     {% if entry.amount < 0 %}<span class="lnl-tag">Returned to SGA</span>{% endif %}
                                 </td>
-                                <td>
+                                <td {% if entry.parent_transaction %}data-label="Workday"{% else %}data-col="spacer"{% endif %}>
                                     {% if entry.parent_transaction %}
                                         <a href="{% url 'finance:txn-detail' entry.parent_transaction.pk %}">{{ entry.parent_transaction.reference }}</a>
                                     {% endif %}
                                 </td>
-                                <td class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
+                                <td data-label="Amount" class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>
@@ -186,7 +188,7 @@
         </div>
         {% if groups %}
             <div class="lnl-table-wrap">
-                <table class="table table-hover lnl-table" id="fin-budget-lines">
+                <table class="table table-hover lnl-table lnl-stack-table fin-title-first" id="fin-budget-lines">
                     <thead>
                         <tr>
                             <th style="width:110px;">Request ID</th><th>Line</th>
@@ -198,35 +200,35 @@
                     <tbody>
                         {% for group in groups %}
                             <tr class="fin-budget-group lnl-row-apart">
-                                <td colspan="2">
+                                <td colspan="2" data-col="title">
                                     <span class="text-body-secondary" aria-hidden="true">&#9662;</span>
                                     {% if group.category %}{{ group.category.name }}{% else %}<span class="text-body-secondary">No category</span>{% endif %}
                                     <span class="text-body-secondary fw-normal">&middot; {% if group.totals.line_count %}{{ group.totals.line_count }} line{{ group.totals.line_count|pluralize }}{% else %}no lines yet{% endif %}</span>
                                 </td>
-                                <td class="lnl-num">{% requested group.totals %}</td>
-                                <td class="lnl-num">{% approved group.totals %}</td>
-                                <td class="lnl-num {{ group.totals.total_spent|negate|money_class }}">{{ group.totals.total_spent|negate|money }}</td>
-                                <td class="lnl-num {% if group.totals.is_overspent %}text-danger{% endif %}">{{ group.totals.total_remaining|money }}</td>
-                                <td></td>
+                                <td data-label="Requested" class="lnl-num">{% requested group.totals %}</td>
+                                <td data-label="Approved" class="lnl-num">{% approved group.totals %}</td>
+                                <td data-label="Spent" class="lnl-num {{ group.totals.total_spent|negate|money_class }}">{{ group.totals.total_spent|negate|money }}</td>
+                                <td data-label="Remaining" class="lnl-num {% if group.totals.is_overspent %}text-danger{% endif %}">{{ group.totals.total_remaining|money }}</td>
+                                <td data-col="spacer"></td>
                             </tr>
                             {% for line in group.lines %}
                                 <tr class="fin-budget-line{% if line.is_projection %} lnl-row-projection{% endif %}" data-line="{{ line.pk }}" tabindex="0" aria-expanded="false">
-                                    <td class="fin-line-indent">{% if line.number %}<code>{{ line.number }}</code>{% else %}<span class="fin-unknown" title="No Request ID yet">?</span>{% endif %}</td>
-                                    <td>
+                                    <td data-label="Request ID" class="fin-line-indent">{% if line.number %}<code>{{ line.number }}</code>{% else %}<span class="fin-unknown" title="No Request ID yet">?</span>{% endif %}</td>
+                                    <td data-col="title">
                                         <span class="fin-line-caret" aria-hidden="true">&#9656;</span>{{ line.name }}
                                         {% if line.is_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
                                         {% if line.description %}<div class="text-body-secondary small">{{ line.description|truncatechars:120 }}</div>{% endif %}
                                     </td>
-                                    <td class="lnl-num">{% requested line %}</td>
-                                    <td class="lnl-num">{% approved line %}</td>
-                                    <td class="lnl-num {{ line.spent|negate|money_class }}">{{ line.spent|negate|money }}</td>
-                                    <td class="lnl-num {% if line.is_overspent %}text-danger{% endif %}">{{ line.remaining|figure }}</td>
-                                    <td>{% if line.amount_awarded %}{% burndown_bar line.spent line.amount_awarded %}{% endif %}</td>
+                                    <td data-label="Requested" class="lnl-num">{% requested line %}</td>
+                                    <td data-label="Approved" class="lnl-num">{% approved line %}</td>
+                                    <td data-label="Spent" class="lnl-num {{ line.spent|negate|money_class }}">{{ line.spent|negate|money }}</td>
+                                    <td data-label="Remaining" class="lnl-num {% if line.is_overspent %}text-danger{% endif %}">{{ line.remaining|figure }}</td>
+                                    <td {% if line.amount_awarded %}data-label="Burndown"{% else %}data-col="spacer"{% endif %}>{% if line.amount_awarded %}{% burndown_bar line.spent line.amount_awarded %}{% endif %}</td>
                                 </tr>
                                 <tr class="fin-budget-entries lnl-row-apart is-folded" data-line="{{ line.pk }}">
                                     <td colspan="7">
                                         {% if line.entries %}
-                                            <table class="table table-hover lnl-table">
+                                            <table class="table table-hover lnl-table lnl-stack-table fin-title-first">
                                                 <thead>
                                                     <tr>
                                                         <th>Date</th><th>Description</th><th>Payee</th>
@@ -236,15 +238,15 @@
                                                 <tbody>
                                                     {% for entry in line.entries %}
                                                         <tr>
-                                                            <td class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
-                                                            <td>
+                                                            <td data-label="Date" class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
+                                                            <td data-col="title">
                                                                 <a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:"(untitled)" }}</a>
                                                                 {% if entry.refund_of_id %}<span class="lnl-tag lnl-tag-info">Refund</span>{% endif %}
                                                             </td>
-                                                            <td>{% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}{% else %}<span class="text-body-secondary">encumbrance</span>{% endif %}</td>
-                                                            <td class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
-                                                            <td>{% if entry.project_tag %}{{ entry.project_tag.name }}{% else %}<span class="lnl-na">—</span>{% endif %}</td>
-                                                            <td>{{ entry|status_badge }}</td>
+                                                            <td data-label="Payee">{% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}{% else %}<span class="text-body-secondary">encumbrance</span>{% endif %}</td>
+                                                            <td data-label="Amount" class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
+                                                            <td data-label="Project">{% if entry.project_tag %}{{ entry.project_tag.name }}{% else %}<span class="lnl-na">—</span>{% endif %}</td>
+                                                            <td data-label="Status">{{ entry|status_badge }}</td>
                                                         </tr>
                                                     {% endfor %}
                                                 </tbody>
@@ -278,5 +280,5 @@
 
 {% block finalsay %}
 {{ block.super }}
-<script src="{% asset 'js/budget.js' %}"></script>
+<script defer src="{% asset 'js/budget.js' %}"></script>
 {% endblock %}

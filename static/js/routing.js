@@ -1,4 +1,4 @@
-/* How the routing fields react to each other on any allocation form.
+/* How the routing fields react to each other on any form that settles a line.
 
    Six rules. The first two, the fifth and the sixth are about not making the
    Treasurer type something the database already knows; the third is about
@@ -71,7 +71,7 @@
         return $wrap.length ? $wrap : $field.parent();
     }
 
-    /* One allocation form's routing fields. In the queue every row is its own
+    /* One entry form's routing fields. In the queue every row is its own
        <form>; in the split modal each row shares one, so fields are matched by
        name suffix within the nearest common ancestor. */
     function scopeOf($field) {

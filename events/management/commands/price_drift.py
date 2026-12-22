@@ -4,6 +4,7 @@ Before prices were frozen, a change to a price list changed events that had alre
 totals as they were that day, so one that had moved stays moved, and this is the list of those. Changes nothing.
 """
 from django.core.management.base import BaseCommand
+from django.utils import timezone
 
 from events.models import Event2019
 from finance.models import dollars, money
@@ -20,6 +21,6 @@ class Command(BaseCommand):
                 drifted.append((event, bill))
         for event, bill in drifted:
             self.stdout.write('%-8d %s  %-44s billed %12s  now %12s  %s' % (
-                event.pk, event.datetime_start.date(), event.event_name[:44], dollars(bill.amount),
+                event.pk, timezone.localtime(event.datetime_start).date(), event.event_name[:44], dollars(bill.amount),
                 dollars(event.cost_total), 'paid' if bill.date_paid else 'unpaid'))
         self.stdout.write('%d billed events differ from their latest bill.' % len(drifted))

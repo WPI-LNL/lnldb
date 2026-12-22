@@ -1,0 +1,60 @@
+{% load permissionif %}
+{% comment %}
+    The event page's Reports tab: the crew chief reports, who still owes one, and everyone's hours. Drawn by
+    uglydetail.html (events.views.flow.viewevent). Needs `event` and `request`, and what _reports_tab gathers,
+    and `hours`.
+{% endcomment %}
+<div id="reports" class="tab-pane">
+    <div class="lnl-section-head">
+        <h2 class="lnl-section-title">Reports</h2>
+            {% if report_button %}
+                <a class="btn btn-outline-primary" href="{{ report_button.1 }}"><i class="bi bi-{{ report_button.2 }}" aria-hidden="true"></i> {{ report_button.0 }}</a>
+            {% endif %}
+    </div>
+    {% include 'partials/_reports.html' %}
+    {% if group_reports %}<p>Still owed for the whole group: {% for duty in group_reports %}{{ duty.person }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+    {% if event.crew_needing_reports %}
+        <div class="lnl-section-head">
+            <h2 class="lnl-section-title">Crew chiefs needing reports</h2>
+            {% permission request.user has 'events.review_event' %}
+                <form class="lnl-form-inline" action="{% url 'events:remindall' id=event.id %}" method="post">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit">Remind all</button></form>
+            {% endpermission %}
+        </div>
+        <ul>
+        {% for crew in event.crew_needing_reports %}
+            <li><a href="{% url "accounts:detail" crew.person.id %}">{{ crew.person }}</a></li>
+        {% endfor %}
+        </ul>
+    {% endif %}
+    <div class="lnl-section-head">
+        <h2 class="lnl-section-title">Hours</h2>
+            {% permission request.user has 'events.edit_event_hours' of event %}
+                <a class="btn btn-outline-primary" href="{% url 'events:add-bulk-crew' event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit hours</a>
+            {% endpermission %}
+    </div>
+    <table class="table">
+        <thead>
+        <tr>
+            <th>Member</th>
+            <th>Hours</th>
+            <th>Category</th>
+        </tr>
+        </thead>
+        {% for hour in hours %}
+            <tr>
+                <td><a href="{% url "accounts:detail" hour.user.id %}">{{ hour.user }}</a>
+                </td>
+                <td>
+                        {% if hour.hours is None %}
+                            Pending
+                        {% else %}
+                            {{ hour.hours }}{% if hour.typed_by %} <span class="text-body-secondary" title="Not from their own check-out">typed by {{ hour.typed_by }}</span>{% endif %}
+                        {% endif %}
+                </td>
+                <td>{% firstof hour.category hour.service.category "General" %}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="3" class="text-body-secondary">No hours yet.</td></tr>
+        {% endfor %}
+    </table>
+</div>

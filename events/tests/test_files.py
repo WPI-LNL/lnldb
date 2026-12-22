@@ -3,6 +3,7 @@ import io
 from unittest import mock
 
 from django.contrib.auth.models import Permission
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from PIL import Image
@@ -66,7 +67,41 @@ class FileTests(ViewTestCase):
         self.event.org.add(org)
         self.assertEqual(self.post_files(attachment=picture()).status_code,
                          302)
-        self.assertEqual(EventAttachment.objects.get().uploaded_by, self.user)
+        saved = EventAttachment.objects.get()
+        self.assertEqual((saved.uploaded_by, saved.externally_uploaded), (self.user, True))
+
+    def test_a_client_changes_only_the_files_clients_sent(self):
+        org = OrgFactory.create()
+        self.event.org.add(org)
+        ours = EventAttachment.objects.create(event=self.event, link='https://example.com/ours')
+        theirs = EventAttachment.objects.create(event=self.event, link='https://example.com/theirs', externally_uploaded=True)
+        url = reverse('events:files', args=[self.event.pk])
+
+        def delete(file):
+            self.client.post(url, {'attachments-TOTAL_FORMS': 1, 'attachments-INITIAL_FORMS': 1, 'attachments-0-id': file.pk,
+                                   'attachments-0-link': file.link, 'attachments-0-DELETE': 'on'})
+        org.associated_users.add(self.user)
+        page = self.client.get(url)
+        self.assertContains(page, 'example.com/theirs')
+        self.assertNotContains(page, 'example.com/ours')
+        delete(ours)
+        self.assertEqual(list(EventAttachment.objects.all()), [ours, theirs])
+        delete(theirs)
+        self.assertEqual(list(EventAttachment.objects.all()), [ours])
+        crew_row(event=self.event, tier='chief', person=self.user)  # a crew chief keeps them all
+        delete(ours)
+        self.assertFalse(EventAttachment.objects.exists())
+
+    def test_saving_the_files_unchanged_tells_nobody(self):
+        self.allow('event_attachments', 'view_events')
+        mail.outbox = []
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('events:files', args=[self.event.pk]),
+                             {'attachments-TOTAL_FORMS': 0, 'attachments-INITIAL_FORMS': 0})
+        self.assertEqual(mail.outbox, [])
+        with self.captureOnCommitCallbacks(execute=True):
+            self.post_files(link='https://example.com/rider')
+        self.assertEqual(len(mail.outbox), 1)
 
     def post_list(self, name, prefix, *rows):
         data = {prefix + '-TOTAL_FORMS': len(rows), prefix + '-INITIAL_FORMS': 0}
@@ -86,6 +121,15 @@ class FileTests(ViewTestCase):
         self.post_list('events:pull-list', 'pull_list', {'quantity': 4, 'item': 'XLR, 25 ft', 'pulled': 'on'})
         self.assertEqual([(str(row), row.pulled) for row in self.event.pull_list.all()], [('4 x XLR, 25 ft', True)])
         self.assertContains(self.client.get(self.page), 'XLR, 25 ft')
+
+    def test_saving_the_table_keeps_what_was_ticked_since_it_was_opened(self):
+        crew_row(event=self.event, roles=['A1'], person=self.user)
+        row = PullItem.objects.create(event=self.event, item='XLR', pulled=True)
+        data = {'pull_list-TOTAL_FORMS': 1, 'pull_list-INITIAL_FORMS': 1, 'pull_list-0-id': row.pk,
+                'pull_list-0-quantity': 1, 'pull_list-0-item': 'XLR', 'pull_list-0-note': 'The long ones'}
+        self.client.post(reverse('events:pull-list', args=[self.event.pk]), data)
+        row.refresh_from_db()
+        self.assertEqual((row.note, row.pulled), ('The long ones', True))
 
     def test_split_by_where_it_is_pulled_from(self):
         crew_row(event=self.event, roles=['A1'], person=self.user)
@@ -140,11 +184,25 @@ class FileTests(ViewTestCase):
         self.assertContains(page, 'The 1 line already here stays')
         self.assertEqual(self.client.post(url, {'source': hidden.pk}).status_code, 403)
         self.assertEqual(self.client.post(url, {'source': self.event.pk}).status_code, 403)
+        for odd in ('\u00b2', '9' * 30):
+            self.assertEqual(self.client.post(url, {'source': odd}).status_code, 404)
         self.assertRedirects(self.client.post(url, {'source': last_year.pk}), self.page + '#files',
                              fetch_redirect_response=False)
         self.assertEqual([(row.item, row.source, row.note, row.pulled) for row in self.event.pull_list.all()],
                          [('Gaff tape', None, '', False), ('Wedge', office, '', False), ('Lift', None, 'Charge it first', False)])
         self.assertEqual(last_year.pull_list.count(), 2)
+
+    def test_crew_who_cannot_see_events_copy_only_from_their_own(self):
+        crew_row(event=self.event, roles=['A1'], person=self.user)
+        theirs, public, members = (Event2019Factory.create(event_name=name, visibility=visibility) for name, visibility in (
+            ('Fall Gala', 'members'), ('Quad Concert', 'public'), ('Members Night', 'members')))
+        crew_row(event=theirs, roles=['A1'], person=self.user)
+        for event in (theirs, public, members):
+            PullItem.objects.create(event=event, item='Lift')
+        url = reverse('events:pull-list-copy', args=[self.event.pk])
+        self.assertEqual(list(self.client.get(url).context['sources']), [theirs])
+        self.assertEqual(self.client.post(url, {'source': members.pk}).status_code, 403)
+        self.assertEqual(self.client.post(url, {'source': theirs.pk}).status_code, 302)
 
     def test_copying_needs_the_crew(self):
         self.allow('view_events')

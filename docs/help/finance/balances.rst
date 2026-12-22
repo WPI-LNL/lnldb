@@ -58,8 +58,8 @@ A figure only shows when it applies. Underneath is a table with one row per fund
 
 A fund with nothing in it and nothing moved this year is grayed out.
 
-The **Not settled yet** row is every line still in the queue. With it, the funds always add up to the account's cash; once
-the queue is empty it is zero.
+The **Not settled yet** row is every line still in the queue. With it, the funds always add up to the account's cash;
+once the queue is empty it is zero.
 
 The **Event costs awaiting payment** row holds every expense on Legacy (or another fund that carries forward) that is
 linked to an event the client hasn't paid for yet. The row says how many events it is waiting for; hover over the count
@@ -72,10 +72,10 @@ to see which. A big sub-rental for a show doesn't make Legacy look short while y
 - An encumbrance linked to an event waits in the same row until the event is paid for.
 - Spending on a funding request doesn't wait. The funding request's own row already shows what SGA owes.
 
-**Billed, not paid** is filled in for you from the bills: there is nothing to log. Every bill whose event hasn't been paid
-for yet counts, less any part-payment already received, including bills you haven't emailed yet. Click the figure to see
-them listed under the table, longest-owed first, with the client, the date billed and the stage each bill is at. Every
-event's payment goes into 226-AG, Projection showings' included, so the bills are all in 226-AG.
+**Billed, not paid** is filled in for you from the bills: there is nothing to log. Every bill whose event hasn't been
+paid for yet counts, less any part-payment already received, including bills you haven't emailed yet. Click the figure
+to see them listed under the table, longest-owed first, with the client, the date billed and the stage each bill is at.
+Every event's payment goes into 226-AG, Projection showings' included, so the bills are all in 226-AG.
 
 - Beside it, **free once paid** is what Legacy will have free when all those bills are paid: what is free now, plus what
   they still owe, less the event costs and encumbrances waiting for those same events, which move into Legacy when each
@@ -110,9 +110,9 @@ The first balance you ever record is the starting point: every other day's cash 
 backwards. Each later one is a check, listed under **Workday balances** with what the ledger says for the same day:
 
 - **Agrees**: all is well.
-- **A difference**: lines are missing from the ledger (import a wider export, and the YTD Revenue export; see :doc:`import-and-settle`), the
-  balance was copied wrong, or a line posted after you read the balance. Workday dates a supplier invoice by the invoice,
-  so it can land weeks after that date.
+- **A difference**: lines are missing from the ledger (import a wider export, and the YTD Revenue export; see
+  :doc:`import-and-settle`), the balance was copied wrong, or a line posted after you read the balance. Workday dates a
+  supplier invoice by the invoice, so it can land weeks after that date.
 
 If an account has no Workday balance yet, the page says its cash isn't known and shows only what moved. Any balance
 will do: today's is fine.
@@ -129,7 +129,8 @@ Opening Balances
 The money an account held when the books started belongs to its own fund (Legacy, in 226-AG) unless you say otherwise.
 If some of it was SGA's (say SGA still owed LNL a reimbursement for spending from before the books started) click
 `Opening balances` and enter how much each fund held. Whatever you don't assign stays the account's own money. Saving
-replaces the previous split, so the page always shows the current one.
+replaces the previous split, so the page always shows the current one. Clearing the account's own box removes its Workday
+balance for that night.
 
 
 Move Money Between Funds
@@ -150,17 +151,17 @@ Close the Year
 After June 30, once June's lines are imported and settled, close the year. Click `Close FY26` (or whichever year) on the
 `Balances` tab. The page has four steps:
 
-#. **Still open**: lines still in the queue, open encumbrances, and whether each account has a June 30 Workday
+#. **Still open in FY26**: lines still in the queue, open encumbrances, and whether each account has a June 30 Workday
    balance that agrees with the ledger. None of these stops you closing, because Workday keeps posting into a year for
    weeks after it ends.
-#. **What Workday says on June 30**: enter each account's June 30 balance from Workday.
-#. **Balances that can't just carry forward:**
+#. **What Workday says on Jun 30, 2026**: enter each account's June 30 balance from Workday.
+#. **Balances that cannot just carry forward:**
 
    - An **overspent SGA budget** has to be covered from LNL's own money. This is ticked by default.
    - **Funding request money SGA still owes** carries into next year. If SGA has refused to pay some of it, write that
      much off to LNL's own money.
-   - An **unspent SGA budget** needs nothing here: SGA takes it back with a Workday line of its own, and settling that line
-     to the budget fund brings it to zero.
+   - An **unspent SGA budget** needs nothing here: SGA takes it back with a Workday line of its own, and settling that
+     line to the budget fund brings it to zero.
 
 #. **Close**: add any notes and click `Close FY26`.
 
@@ -170,4 +171,4 @@ Closing records every account's cash and fund balances as they stood, and makes 
 since the close. If the new figures are right, click `Reopen` and close the year again to record them. Reopening takes
 back the year-end transfers; the Workday balances you entered stay.
 
-`Last Modified: November 1, 2026`
+`Last Modified: December 21, 2026`

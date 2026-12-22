@@ -1,8 +1,16 @@
 {% extends 'base_admin.html' %}
 
-{% block title %}Organizational Transfer | Lens and Lights at WPI{% endblock %}
+{% block title %}Transfer an organization | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Transfer an organization{% endblock %}
 
 {% block page %}
-<div class="alert {{msgclass}}"><h4>{{status}}</h4>{{ msg }}</div>
+{% if transfer %}
+    <form method="post" class="lnl-form-page">
+        {% csrf_token %}
+        <p>{{ transfer.initiator }} has asked to hand {{ transfer.org }} over from {{ transfer.old_user_in_charge }} to {{ transfer.new_user_in_charge }}.</p>
+        <button type="submit" class="btn btn-primary">Accept</button>
+    </form>
+{% else %}
+    <div class="alert {{ msgclass|default:"alert-warning" }}"><h2 class="h4">{{ status }}</h2>{{ msg }}</div>
+{% endif %}
 {% endblock %}

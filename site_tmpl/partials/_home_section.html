@@ -1,5 +1,5 @@
 {% load permissionif %}
-{% load projection_marks status_marks finance_extras %}
+{% load projection_marks status_marks finance_extras lnldb_tags %}
 {% comment %}
     One section of rows on Home (admin.html), from events/home.py's Section `s`.
     Each kind of section draws its own rows; they share the row layout:
@@ -55,7 +55,7 @@
                             <div class="lnl-row-main">
                                 {% if row.url %}<a class="lnl-row-title" href="{{ row.url }}">{{ m.meeting_type.name }} meeting</a>
                                 {% else %}<span class="lnl-row-title">{{ m.meeting_type.name }} meeting</span>{% endif %}
-                                <div class="lnl-row-meta">{{ m.datetime|date:"TIME_FORMAT" }}–{{ m.endtime|date:"TIME_FORMAT" }}{% if m.location %} · {{ m.location }}{% endif %}</div>
+                                <div class="lnl-row-meta">{{ m.datetime|timerange:m.endtime }}{% if m.location %} · {{ m.location }}{% endif %}</div>
                             </div>
                             <div class="lnl-row-tag">{% if m.agenda %}Agenda posted{% else %}No agenda yet{% endif %}</div>
                         </li>
@@ -143,7 +143,7 @@
                             </div>
                             <div class="lnl-row-main">
                                 <a class="lnl-row-title" href="{% url 'events:detail' event.id %}">{{ event.event_name }}</a>{{ row|projection_word:films }}
-                                <div class="lnl-row-meta">{% if event.time_unknown %}time TBD{% else %}{{ event.datetime_start|date:"TIME_FORMAT" }}–{{ event.datetime_end|date:"TIME_FORMAT" }}{% endif %} · {{ event.location }}{% for org in event.org.all %}{% if forloop.first %} · {% else %}, {% endif %}{{ org.name }}{% endfor %}</div>
+                                <div class="lnl-row-meta">{% if event.time_unknown %}time TBD{% else %}{{ event.datetime_start|timerange:event.datetime_end }}{% endif %} · {{ event.location }}{% for org in event.org.all %}{% if forloop.first %} · {% else %}, {% endif %}{{ org.name }}{% endfor %}</div>
                             </div>
                             <div class="lnl-row-tag">
                                 {% for lead in event.chiefs %}{% if forloop.first %}Chief: {% endif %}<a href="{% url 'accounts:detail' lead.person.id %}">{{ lead.person }}</a>{% if not forloop.last %}, {% endif %}{% empty %}No chief yet{% endfor %}

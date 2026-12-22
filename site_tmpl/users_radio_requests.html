@@ -27,7 +27,7 @@
                     {% if radio.transfer_to %}<span class="lnl-tag lnl-tag-info">Transfer</span> to {{ radio.transfer_to }}{% if radio.transfer_to.mdc %}, MDC {{ radio.transfer_to.mdc }}{% else %}, who has no MDC yet{% endif %}
                     {% else %}<span class="lnl-tag lnl-tag-info">New</span>{% if radio.owner.mdc %} MDC {{ radio.owner.mdc }}{% else %} {{ radio.owner }} has no MDC yet{% endif %}{% endif %}
                 </td>
-                <td class="text-end" data-col="actions">
+                <td class="text-end text-nowrap" data-col="actions">
                     <a href="{% url 'accounts:radio-decide' radio.pk 'approve' %}" class="btn btn-outline-secondary">Approve</a>
                     <a href="{% url 'accounts:radio-decide' radio.pk 'turn-down' %}" class="btn btn-outline-secondary">Turn down</a>
                 </td>
@@ -46,14 +46,14 @@
     {% if in_use %}
     <div class="lnl-table-wrap">
     <table class="table align-middle lnl-table lnl-stack-table">
-        <thead><tr><th>Owner</th><th>Radio</th><th>Serial</th><th>MDC</th></tr></thead>
+        <thead><tr><th>Owner</th><th>Radio</th><th>Serial</th><th class="lnl-num">MDC</th></tr></thead>
         <tbody>
         {% for radio in in_use %}
             <tr>
                 <td data-col="title"><a href="{% url 'accounts:detail' radio.owner_id %}">{{ radio.owner }}</a></td>
                 <td data-label="Radio">{{ radio }}{% if radio.needs_help %} <span class="lnl-tag lnl-tag-warn">Needs help programming</span>{% endif %}</td>
-                <td data-label="Serial">{{ radio.serial|default:"" }}</td>
-                <td data-label="MDC" class="lnl-num">{{ radio.owner.mdc|default:"" }}{% if not radio.owner.mdc %}<span class="lnl-na">None yet</span>{% endif %}</td>
+                <td data-label="Serial">{{ radio.serial|or_dash }}</td>
+                <td data-label="MDC" class="lnl-num">{% if radio.owner.mdc %}{{ radio.owner.mdc }}{% else %}<span class="text-body-secondary">None yet</span>{% endif %}</td>
             </tr>
         {% endfor %}
         </tbody>

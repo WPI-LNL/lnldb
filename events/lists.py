@@ -1,8 +1,8 @@
 """The event lists: what each choice at ``/db/events/?status=`` holds, who may open it, and its columns.
 
-Each is one ``EventList`` in ``LISTS``, and everything that shows it reads that: the list, the Calendar page with the list
-chosen (``events/views/list.py`` and ``events/cal.py``) and Home's counts. So a list and its calendar can't disagree. To add one, add
-it here and give it a link in ``EVENT_VIEWS`` in ``data/navigation.py`` with the same permission.
+Each is one ``EventList`` in ``LISTS``, and both the list (``events/views/list.py``) and Home's counts read it, so they
+can't disagree. To add one, add it here and give it a link in ``EVENT_VIEWS`` in ``data/navigation.py`` with the same
+permission.
 
 An event that turned out not to be LNL's (``kind.purpose`` "not ours") keeps the status it had, but nobody has to answer it,
 so the lists of requests leave it out.
@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
 
-from events.models import BaseEvent, EventKind
+from events.models import BaseEvent, EventKind, Position
 from events.states import OFF, UNDECIDED, UNDER_WAY, State
 
 VIEW, DECIDE, REVIEW = 'events.view_events', 'events.approve_event', 'events.review_event'
@@ -82,7 +82,7 @@ def needs_chief(events):
     wanted (``events.crew.chief_gaps`` says which). Kinds that need no crew, such as a rental, are left out."""
     from events.crew import needs_chief_filter
     return events.filter(kind__needs_crew=True).filter(needs_chief_filter()).annotate(num_ccs=Count(
-        'positions', filter=Q(positions__tier='chief', positions__person__isnull=False), distinct=True))
+        'positions', filter=Q(positions__tier=Position.CHIEF, positions__person__isnull=False), distinct=True))
 
 
 def to_answer(events):

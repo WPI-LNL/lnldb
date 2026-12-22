@@ -19,7 +19,7 @@ from django.urls import reverse
 from finance.admin import ColumnAliasAdmin, VocabularyAdmin
 from finance.importers import COLUMN_ALIASES
 from finance.models import (ColumnAlias, FinanceSettings, ParsedTransaction, PartitionCode,
-                            ServiceColor, SpendCategory, SuggestionRule, WorkdayTransaction)
+                            RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayTransaction)
 from finance.tests.util import category, fund
 
 
@@ -207,6 +207,16 @@ class FinanceSettingsAdminTests(TestCase):
         response = self.client.get(reverse('admin:finance_financesettings_changelist'))
         self.assertEqual(response.status_code, 302)
         self.assertIn('financesettings', response['Location'])
+
+
+class RuleOverrideAdminTests(TestCase):
+
+    def test_overrides_are_read_only(self):
+        request = type('R', (), {'user': get_user_model().objects.create_superuser(
+            username='root9', email='root9@example.com', password='x')})()
+        admin = site._registry[RuleOverride]
+        self.assertFalse(admin.has_add_permission(request) or admin.has_change_permission(request)
+                         or admin.has_delete_permission(request))
 
 
 class ColumnAliasAdminTests(TestCase):

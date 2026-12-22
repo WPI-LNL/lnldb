@@ -41,7 +41,7 @@ class ImportReportingTests(FinanceViewTestCase):
     """ What an import tells the Treasurer about the file they just chose. """
 
     def setUp(self):
-        super(ImportReportingTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'import_workdaytransaction')
 
     def _upload(self, body, **extra):
@@ -196,7 +196,7 @@ class RevenueExportTests(FinanceViewTestCase):
             'Contributions - Operating,,226-AG Lens & Light Club,920 Agencies,')
 
     def setUp(self):
-        super(RevenueExportTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'import_workdaytransaction')
 
     def _import(self):
@@ -249,7 +249,7 @@ class StagedImportTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(StagedImportTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'import_workdaytransaction')
 
     def _choose(self):
@@ -388,7 +388,7 @@ class EncumbranceViewTests(FinanceViewTestCase):
     """ Encumbering funds for a purchase the bank feed has not seen yet. """
 
     def setUp(self):
-        super(EncumbranceViewTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
 
     def _post(self, url, lines=None, existing=0, **overrides):
@@ -586,7 +586,7 @@ class SettleViewTests(FinanceViewTestCase):
     """ Marking a fully-allocated bank line settled. """
 
     def setUp(self):
-        super(SettleViewTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.txn = self.make_txn(op='OT-S1', amount='-500.00')
 
@@ -677,7 +677,7 @@ class QueueSuggestionEndpointTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(QueueSuggestionEndpointTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
 
     def test_it_reports_the_direction(self):
@@ -729,7 +729,7 @@ class RerunSuggestionsTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(RerunSuggestionsTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
 
     def _row(self, txn):
@@ -777,7 +777,7 @@ class QueueRefundTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(QueueRefundTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
         self.request = FundingRequest.objects.create(name='Shop Tools', fiscal_year=2026)
         self.line = FRLineItem.objects.create(
@@ -943,7 +943,7 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(EncumbranceMatchingTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.request = FundingRequest.objects.create(name='Fall Load-ins', fiscal_year=2026)
         self.line = FRLineItem.objects.create(
@@ -951,7 +951,7 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
             amount_awarded=Decimal('500.00'))
 
     def encumber(self, amount='-200.00', description='Gaff tape', date=None, **extra):
-        """ A pending purchase reserved against the funding request line. """
+        """ A pending purchase encumbered against the funding request line. """
         fields = {
             'parent_transaction': None,
             'amount': Decimal(amount),
@@ -1004,7 +1004,7 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
 
     def test_the_date_moves_to_the_accounting_date(self):
         """
-        Otherwise a purchase reserved in one fiscal year and charged in the
+        Otherwise a purchase encumbered in one fiscal year and charged in the
         next sits in both: the entry in FY25, its bank line in FY26.
         """
         txn = self.make_txn(op='OT-ENC3', amount='-200.00',
@@ -1024,7 +1024,7 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
         self.assertEqual(entry.lnl_spend_category, category('consumables'))
 
     def test_the_description_becomes_the_workday_memo(self):
-        """ The encumbrance's name found the reservation; the memo says what was bought. """
+        """ The encumbrance's name found it; the memo says what was bought. """
         txn = self.make_txn(op='OT-ENC4M', amount='-200.00',
                             memo='Gaff tape, Consumables, (A.26.3)')
         entry = self.encumber('-200.00', description='Tape for load-ins')
@@ -1071,7 +1071,7 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
         entry = self.encumber('-500.00', description='Whole gear order')
         self.match(txn, entry)
 
-        # The reservation is the row that survives: same pk, written down by
+        # The encumbrance is the row that survives: same pk, written down by
         # what the line took. See test_the_reservation_keeps_its_identity.
         entry.refresh_from_db()
         self.assertIsNone(entry.parent_transaction)
@@ -1153,7 +1153,7 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
         self.assertIn('already has entries for its whole amount', self.messages(response)[0])
 
     def test_revenue_cannot_settle_an_encumbrance(self):
-        """ You cannot reserve money coming in. """
+        """ You cannot encumber money coming in. """
         txn = self.make_txn(op='OT-ENC14', amount='500.00')
         response = self.match(txn, self.encumber('-200.00'))
         self.assertIn('money coming in', self.messages(response)[0])
@@ -1228,7 +1228,7 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
     def test_a_wildly_different_reservation_does_not_warn_on_the_row(self):
         """
         Still offered in the picker (a badly estimated match is a match, and
-        only a person can tell) but a $900 reservation against a $12 charge
+        only a person can tell) but a $900 encumbrance against a $12 charge
         must not put a warning on the row, or the warning stops being read.
         """
         self.make_txn(op='OT-ENC24', amount='-12.00')
@@ -1265,7 +1265,7 @@ class WholeEncumbranceMatchingTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(WholeEncumbranceMatchingTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         request = FundingRequest.objects.create(name='Fall Load-ins', fiscal_year=2026)
         self.fr_line = FRLineItem.objects.create(
@@ -1394,18 +1394,18 @@ class WholeEncumbranceMatchingTests(FinanceViewTestCase):
 
 class EncumbranceDrawdownTests(FinanceViewTestCase):
     """
-    One reservation paying for many bank lines.
+    One encumbrance paying for many bank lines.
 
     The ordinary shape of a big purchase: somebody encumbers what the whole job
     will cost, and Workday delivers it as ten invoice lines weeks apart. The
-    reservation is the row that persists: it keeps its primary key, its author
+    encumbrance is the row that persists: it keeps its primary key, its author
     and its history across every line it pays for and reads down towards zero,
     so it is still recognizably the same thing in the picker on the tenth match
     as it was on the first.
     """
 
     def setUp(self):
-        super(EncumbranceDrawdownTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.author = get_user_model().objects.create_user(
             username='crew', email='crew@wpi.edu', password='x')
@@ -1495,8 +1495,8 @@ class EncumbranceDrawdownTests(FinanceViewTestCase):
 
     def test_a_line_much_larger_than_the_reservation_is_only_partly_covered(self):
         """
-        A $1,000 reservation is not evidence about a $5,000 charge. Swallowing
-        the difference would charge the budget line $4,000 nobody reserved.
+        A $1,000 encumbrance is not evidence about a $5,000 charge. Swallowing
+        the difference would charge the budget line $4,000 nobody encumbered.
         """
         txn = self.bank_line('SINV-BIG', '-5000.00')
         self.match(txn, self.encumbrance)
@@ -1514,7 +1514,7 @@ class EncumbranceDrawdownTests(FinanceViewTestCase):
         self.assertIn('$4,000.00 of this line is left to settle', warning)
 
     def test_a_slightly_larger_line_is_still_covered_whole(self):
-        """ $1,000.00 reserved against $1,003.55 charged is an estimate, not a gap. """
+        """ $1,000.00 encumbered against $1,003.55 charged is an estimate, not a gap. """
         txn = self.bank_line('SINV-1', '-1003.55')
         self.match(txn, self.encumbrance)
         self.assertEqual(txn.slices.get().amount, Decimal('-1003.55'))
@@ -1533,7 +1533,7 @@ class EncumbranceDrawdownTests(FinanceViewTestCase):
             self.assertEqual(txn.slices.get().description, 'Test line')
         self.encumbrance.refresh_from_db()
         self.assertEqual(self.encumbrance.amount, Decimal('-564.50'))
-        # Charged once: the four lines, not the four lines plus the reservation.
+        # Charged once: the four lines, not the four lines plus the encumbrance.
         self.assertEqual(self.line.spent, Decimal('1000.00'))
 
     def test_a_bulk_draw_settles_what_it_finishes(self):
@@ -1684,7 +1684,7 @@ class UndoingAMatchTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(UndoingAMatchTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         request = FundingRequest.objects.create(name='Fall Load-ins', fiscal_year=2026)
         self.fr_line = FRLineItem.objects.create(
@@ -1839,10 +1839,10 @@ class UndoingAMatchTests(FinanceViewTestCase):
         self.assertIs(payload['warning'], True)
         self.assertIn('encumbrance was restored', payload['message'])
 
-    def test_without_history_the_line_comes_back_at_what_was_charged(self):
+    def test_without_history_the_line_comes_back_at_what_was_encumbered(self):
         """
         Every encumbrance written in the app has a history; one that somehow
-        has none still goes back, at the amount on the line, under the
+        has none still goes back, at what it held before the match, under the
         encumbrance's own description.
         """
         entry = ParsedTransaction.objects.create(
@@ -1858,7 +1858,7 @@ class UndoingAMatchTests(FinanceViewTestCase):
 
         entry.refresh_from_db()
         self.assertEqual((entry.parent_transaction, entry.amount, entry.description),
-                         (None, Decimal('-203.55'), 'Gaff tape order'))
+                         (None, Decimal('-200.00'), 'Gaff tape order'))
 
     def test_the_line_page_says_the_money_goes_back(self):
         entry = self.encumber('-200.00')
@@ -2000,7 +2000,7 @@ class EncumbranceMatchRankingTests(TestCase):
     def test_a_reservation_that_covers_the_line_beats_one_that_does_not(self):
         """
         The drawdown case, and the reason the score is not symmetric: a $1,000
-        reservation against an $80 line is one encumbrance being delivered a
+        encumbrance against an $80 line is one encumbrance being delivered a
         line at a time, not a bad match. Ranking it by the raw difference would
         bury it under every small stray on the page.
         """
@@ -2018,7 +2018,7 @@ class EncumbranceMatchRankingTests(TestCase):
         self.assertEqual(suggest_encumbrance_matches(txn)[0], tight)
 
     def test_a_small_shortfall_is_not_held_against_a_match(self):
-        """ $200.00 reserved against $203.55 charged is an estimate, not a gap. """
+        """ $200.00 encumbered against $203.55 charged is an estimate, not a gap. """
         txn = self._txn('-203.55')
         near = self._encumbrance('-200.00', 'The cable order')
         self._encumbrance('-260.00', 'Something roomier')

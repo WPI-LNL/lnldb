@@ -11,8 +11,9 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import dateformat, timezone
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
+
+from helpers.util import own_page
 
 from .forms import AddPeopleForm, ReasonForm, TraineeForm, TrainingEditForm, TrainingForm
 from .models import TrainingType, Training, Trainee, current_standing
@@ -46,18 +47,20 @@ def training_list_all(request):
     """ The old address of the everyone list """
     return HttpResponseRedirect(reverse('members:training:list') + '?who=all')
 
+
 def _next_or(request, default):
     """ Where to go after an action: the page it was started from (``next``, if on this site), else ``default`` """
-    nxt = request.POST.get('next') or request.GET.get('next')
-    if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()},
-                                               require_https=request.is_secure()):
-        return nxt
-    return default
+    return own_page(request, request.POST.get('next') or request.GET.get('next'), default)
 
 
 def _session_url(training):
     """The session's page."""
     return reverse('members:training:session', args=(training.pk,))
+
+
+def _back_label(back, trainee):
+    """What the way back is called: the session, or else the person, whose profile has the same buttons."""
+    return trainee.training if back == _session_url(trainee.training) else trainee.person
 
 
 @login_required
@@ -83,7 +86,8 @@ def enter_training(request):
     else:
         form = TrainingForm()
     return render(request, 'form_crispy.html', {'form': form, 'msg': "Record a training",
-                                                'back_url': reverse('members:training:sessions')})
+                                                'back_url': reverse('members:training:sessions'),
+                                                'back_label': "Training sessions"})
 
 
 @login_required
@@ -123,7 +127,7 @@ def session_edit(request, pk):
     else:
         form = TrainingEditForm(instance=training)
     return render(request, 'form_crispy.html', {'form': form, 'msg': 'Edit {}'.format(training),
-                                                'back_url': _session_url(training)})
+                                                'back_url': _session_url(training), 'back_label': training})
 
 
 @login_required
@@ -142,7 +146,7 @@ def session_add_people(request, pk):
     else:
         form = AddPeopleForm(training=training)
     return render(request, 'form_crispy.html', {'form': form, 'msg': 'Add people to {}'.format(training),
-                                                'back_url': _session_url(training)})
+                                                'back_url': _session_url(training), 'back_label': training})
 
 
 @login_required
@@ -177,6 +181,7 @@ def trainee_edit(request, pk):
     else:
         form = TraineeForm(**kwargs)
     return render(request, 'form_crispy.html', {'form': form, 'back_url': back,
+                                                'back_label': _back_label(back, trainee),
                                                 'msg': '{}: {}'.format(trainee.person, trainee.training)})
 
 
@@ -233,6 +238,7 @@ def revoke_training(request, pk):
     else:
         form = ReasonForm(**form_kwargs)
     return render(request, 'form_crispy.html', {'form': form, 'back_url': back,
+                                                'back_label': _back_label(back, trainee),
                                                 'msg': 'Revoke {}\'s {}'.format(trainee.person, trainee.training)})
 
 
@@ -265,6 +271,7 @@ def restore_training(request, pk):
     else:
         form = ReasonForm(**form_kwargs)
     return render(request, 'form_crispy.html', {'form': form, 'back_url': back,
+                                                'back_label': _back_label(back, trainee),
                                                 'msg': 'Restore {}\'s {}'.format(trainee.person, trainee.training)})
 
 
@@ -278,20 +285,19 @@ def authorization(request):
     they sign in with their own WPI accounts, which hold no LNL permissions. The menu lists it under Training
     (data/navigation.py).
     """
-    context = {}
     standing = current_standing(
         Trainee.objects.filter(training__training_type__authorizes_above_stage=True)
-        .select_related('training', 'person'))
+        .select_related('training', 'person__exec_position'))
     # One row per person: if several types authorize, the first valid one found is shown
     authorized = {}
     for trainee in standing.values():
         if trainee.is_valid():
             authorized.setdefault(trainee.person_id, trainee)
-    context['batten_users'] = sorted(authorized.values(),
-                                     key=lambda t: (t.person.last_name.lower(), t.person.first_name.lower()))
-    context['callers'] = get_user_model().objects.filter(Q(is_active=True, groups__name="Officer") | 
-                                                         Q(is_active=True, groups__name__contains="Facilities Liaison") |
-                                                         Q(is_active=True, groups__name__contains="Authorized Caller")
-                                                         ).distinct()
-    context['fl'] = get_user_model().objects.filter(is_active=True, groups__name__contains="Facilities Liaison").distinct()
-    return render(request, 'traininglist_authorization.html', context)
+    active = get_user_model().objects.filter(is_active=True)
+    return render(request, 'traininglist_authorization.html', {
+        'batten_users': sorted(authorized.values(),
+                               key=lambda t: (t.person.last_name.lower(), t.person.first_name.lower())),
+        'callers': active.filter(Q(groups__name="Officer") | Q(groups__name__contains="Facilities Liaison")
+                                 | Q(groups__name__contains="Authorized Caller"))
+        .select_related('exec_position').distinct(),
+        'fl': active.filter(groups__name__contains="Facilities Liaison").distinct()})

@@ -20,8 +20,7 @@
                 {% for opening in item.openings %}
                     <li class="lnl-opening">
                         <div class="lnl-opening-what">
-                            <strong>{{ opening.job }}</strong>
-                            {% if opening.position.call_time %}<span class="text-body-secondary">· call {{ opening.position.call_time|when }}</span>{% endif %}
+                            <span><strong>{{ opening.job }}</strong>{% if opening.position.call_time %} <span class="text-body-secondary">· call {{ opening.position.call_time|when }}</span>{% endif %}</span>
                             {% if opening.mine %}<span class="lnl-tag lnl-tag-ok">You asked for this</span>{% endif %}
                             {% if sees and opening.interested %}<a href="{% url 'events:position-candidates' opening.position.pk %}">{{ opening.interested }} interested</a>{% endif %}
                         </div>

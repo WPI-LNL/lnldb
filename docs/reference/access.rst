@@ -29,9 +29,9 @@ An **access** row (``Access``) is one person on one level (one row per person an
   an end date is suggested: May 31 of the person's graduation year (their class year), a set day next year (Current
   Exec: February's last day), never, or typed in each time.
 - its **end date**. Left blank on the form, it is worked out from the reasons (``models.suggest_end``): none if any
-  reason never ends, otherwise the latest any reason suggests. If none can suggest one (typed in, or no class year), the
-  form asks for it. It is blank only when a reason never ends, which is the advisor's case; students always have one,
-  since WPI requires it.
+  reason never ends, otherwise the latest any reason suggests. If none can suggest one (typed in, no class year, or
+  already graduated), the form asks for it. It is blank only when a reason never ends, which is the advisor's case;
+  students always have one, since WPI requires it.
 - its **status**, following the change through the Student Activities Office: *to request*, *requested*, *active*,
   and for taking it away early *to remove*, *removal requested*, *removed*. Taking access away is only for someone
   who leaves an elected or appointed position early, or misuses their access; otherwise access simply ends on its end
@@ -60,12 +60,12 @@ since WPI was sent the old one and marking the request done records the row's da
 first.
 
 Each row also keeps **what WPI's system has** (``in_wpi`` and ``wpi_ends``), apart from the date asked for, so a new
-end date WPI refuses loses nothing. Saving keeps them in step (``Access.save``): active access is in WPI's system until
-its end date, and removed access isn't in it. While a new date waits, the list shows WPI's date under it and Change
-says which is which. If WPI refuses the new date, *Refused, drop it* puts the access back to *active* with WPI's date,
-and its note says which date was refused and why (``bulk.settle``). Taking it away while a new date waits asks WPI to remove it, and
-*Keep it* puts back WPI's date. Migrations 0018 and 0019 add these and fill them in: access that is active or on its
-way out starts in WPI's system until its end date.
+end date WPI refuses loses nothing. Saving keeps them in step (``Access.save``): active access is in WPI's system
+until its end date, and removed access isn't in it. While a new date waits, the list shows WPI's date under it and
+Change says which is which. If WPI refuses the new date, *Refused, drop it* puts the access back to *active* with
+WPI's date, and its note says which date was refused and why (``bulk.settle``). Taking it away while a new date waits
+asks WPI to remove it, and *Keep it* puts back WPI's date. Migrations 0018 and 0019 add these and fill them in: access
+that is active or on its way out starts in WPI's system until its end date.
 
 **Remove access**, in Change's header while the access is held and hasn't ended, takes it away early and asks why
 (``views.access_remove``); the reason goes in its note. Access WPI has becomes *to remove*, for the next request, and
@@ -80,10 +80,10 @@ the access waiting to go: every row *to request* or *to remove*. Tick the ones t
 (``bulk.make``) writes the SAO's form, one row each: the WPI ID as nine digits, first and last name, the end date and
 the level's full name. The time period and the building, floor, room and reader columns stay empty, since LNL's levels
 are set up in WPI's system. A removal is the same row with "Please remove this access level" in red in Notes, and the
-day the request is made as its end date. The
-file copies the look of the SAO's own form, so it doesn't stand out: its column widths, the bold heading row in gray
-with the where-it-is columns in blue, each required column's * in red, and its date format. The WPI ID is a number
-shown as nine digits, as people type it, rather than text, which Excel marks with a warning.
+day the request is made as its end date. The file copies the look of the SAO's own form, so it doesn't stand out: its
+column widths, the bold heading row in gray with the where-it-is columns in blue, each required column's * in red, and
+its date format. The WPI ID is a number shown as nine digits, as people type it, rather than text, which Excel marks
+with a warning.
 
 Making it moves each ticked row on to *requested* or *removal requested*, and keeps the file (``AccessRequest``, in
 the private store since it holds WPI IDs) with who made it and when, and a line per row (``RequestLine``) with the end
@@ -110,14 +110,14 @@ Everyone the access pages tell (about temp IDs, cards and key rings) hears by em
 notice preference says (``events.tell.tell_always``). Someone who unticked both still gets the email: these aren't
 crew notices, and nothing in Preferences says it turns them off.
 
-1. **Asking** (``TempIDRequest``): Active members, officers and alumni ask for themselves; anyone who may approve may ask for
-   someone else, who must be an Active member, officer or alum too. The form offers the person's coming events as
-   crew chief; picking someone else opens it again for them (``?person=``). Ticking events fills in From and To with
-   the suggested dates: **Days before the first event** before the first occurrence to **Days after the last event**
-   after the last, set in Temp ID settings (7 and 2 to start; ``tempids.suggest``, and ``static/js/temp-id-dates.js``
-   on the page, which leaves a date the person typed alone). A form opened from a reminder starts with them filled in,
-   and dates left blank are worked out on saving. Any dates may be given; there is no limit, since a person reads every
-   request.
+1. **Asking** (``TempIDRequest``): Active members, officers and alumni ask for themselves; anyone who may approve may
+   ask for someone else, who must be an Active member, officer or alum too. The form offers the person's coming events
+   as crew chief, leaving out any called off; picking someone else opens it again for them (``?person=``). Ticking
+   events fills in From and To with the suggested dates: **Days before the first event** before the first occurrence
+   to **Days after the last event** after the last, set in Temp ID settings (7 and 2 to start; ``tempids.suggest``,
+   and ``static/js/temp-id-dates.js`` on the page, which leaves a date the person typed alone). A form opened from a
+   reminder starts with them filled in, and dates left blank are worked out on saving. Any dates may be given; there
+   is no limit, since a person reads every request.
 2. **Approving** (``access.approve_tempidrequest``): approve, or decline with a reason the person is told. Approving
    tells the put-in positions and the person.
 3. **Putting in** (``access.put_in_tempidrequest``): each approved request is marked *new*, *extend* (with the end date
@@ -145,16 +145,15 @@ the approved ones to put in. *Hand over a card* picks a stored card (``TempCard`
 finishes the request; it makes no access row, since the card is the access (``tempids.hand_over``).
 
 The **Temp cards** page lists every card, *stored*, *out* (with whom, since when, and the request's end date) or
-*lost*, with its last few changes (``TempCardLog``). *Mark returned* puts it back in storage, *Mark lost* says to email campus
-card access to have it deactivated, and *Mark found* puts it back and says to have it turned back on
+*lost*, with its last few changes (``TempCardLog``). *Mark returned* puts it back in storage, *Mark lost* says to
+email campus card access to have it deactivated, and *Mark found* puts it back and says to have it turned back on
 (``tempids.change_card``), with the card's number and WPI ID in the message. Cards are added in the admin, with a
 label, their 5-digit **card number** and their 9-digit **WPI ID**, which only officers see: they are on the Temp cards
-page, not on a request's page. The admin
-shows where a card is but can't change it, so every change is logged.
+page, not on a request's page. The admin shows where a card is but can't change it, so every change is logged.
 
-The ``remind-temp-cards`` job (``access/jobs.py``, daily) emails whoever has a card once its request's end date is
-**Remind about cards after (days)** past (in Temp ID settings), and again every that many days until it is back.
-Blank means never.
+The ``remind-temp-cards`` job (``access/jobs.py``, daily) tells whoever has a card to bring it back once its request's
+end date is **Remind about cards after (days)** past (in Temp ID settings), and again every that many days until it is
+back. Blank means never.
 
 The asker or the person can withdraw a request until it is put in. Each step only follows the one before it. A request
 is seen by its person, its asker and those who approve or put in.
@@ -162,20 +161,22 @@ is seen by its person, its asker and those who approve or put in.
 Keys and the lockbox
 --------------------
 
-A **key ring** (``KeyRing``) has a label, its **owner** (a person) and an **order**; its keys and seal are in the wiki.
-Rings are entered in the admin, by officers, and listed lowest order first everywhere: in the rings to tick, and on the
-Keys page after the rings that are out and then any missing at the last box check. A ring with nobody holding it is in the box. The admin shows who has it but can't change that, so every move is
-logged.
+A **key ring** (``KeyRing``) has a label, its **owner** (a person) and an **order**; its keys and seal are in the
+wiki. Rings are entered in the admin, by officers, and listed lowest order first everywhere: in the rings to tick, and
+on the Keys page after the rings that are out and then any missing at the last box check. A ring with nobody holding
+it is in the box. The admin shows who has it but can't change that, so every move is logged.
 
-The **Keys** page lists each ring and where it is; on a phone each ring is one short card with its buttons at the
-right, and its reminder only when one is set or you may change it. Any Active member, officer or alum can take a ring (they ask exec
-first, often in person). *Check out* and *Check in* ask them to tick the other rings they can see in the box, shown as
-tiles to tap on a phone (with every other ring out there is nothing to tick, and the form asks for nothing); *Hand off* asks only who to, since hand-offs happen in an event space or outside, away from the
-box, and a ring can only be handed to an Active member, officer or alum (``lockbox.move``, ``lockbox.GROUPS``). Each move is a
-``BoxEvent`` in the **lockbox log**, which nobody can edit, not even in the admin; click a ring or a person to narrow
-it. A ring that should have been in the box and wasn't ticked is marked *Missing* on the page until a later check out or
-check in ticks it, and exec are told by email. The owner is told when their ring is checked out or handed off, by email
-or Slack as they prefer, unless they did it or took it themselves.
+The **Keys** page lists each ring and where it is; on a phone each ring is one short card with its buttons at the right,
+and its reminder only when one is set or you may change it. Any Active member, officer or alum can take a ring (they ask
+exec first, often in person). *Check out* and *Check in* ask them to tick the other rings they can see in the box, shown
+as tiles to tap on a phone (with every other ring out there is nothing to tick, and the form asks for nothing); *Hand
+off* asks only who to, since hand-offs happen in an event space or outside, away from the box, and a ring can only be
+handed to an Active member, officer or alum (``lockbox.move``, ``lockbox.GROUPS``). Each move is a ``BoxEvent`` in the
+**lockbox log**, which nobody can edit, not even in the admin; click a ring or a person to narrow it. A ring the page
+asked about that should have been in the box and wasn't ticked is marked *Missing* on the page until a later check out
+or check in ticks it, and exec are told by email (``events.tell.tell_exec``, the Vice President's list) at each check
+that finds one missing. The owner is told when their ring is checked out or handed off, by email or Slack as they
+prefer, unless they did it or took it themselves.
 
 The owner sets **Remind after (days)** with *Change* on the page (anyone who can change rings can too). The
 ``remind-key-rings`` job (``access/jobs.py``, daily) tells the owner who has their ring once it has been out of the box
@@ -213,10 +214,9 @@ Who can do what
 
 The Officer group holds them all, and also adds rings in the admin (migrations ``0002``, ``0005``, ``0008`` and
 ``0010``, and ``fixtures/groups.json``). The Active and Alumni groups hold ``access.use_keyring`` (``0010`` and
-``0015``). Asking for a temp ID
-needs no permission, only being in the Active, Officer or Alumni group. Handing a card over needs
-``access.approve_tempidrequest``. Levels and reasons are changed only
-in the admin, by superusers.
+``0015``). Asking for a temp ID needs no permission, only being in the Active, Officer or Alumni group. Handing a card
+over needs ``access.approve_tempidrequest``. Levels, reasons and Temp ID settings are changed only in the admin, by
+superusers.
 
 Models
 ------

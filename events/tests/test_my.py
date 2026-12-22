@@ -8,7 +8,8 @@ from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from data.tests.util import ViewTestCase
-from ..models import OfficeHour, Term, Category, Lighting, Hours, ServiceInstance, OrganizationTransfer
+from ..models import (Category, EventKind, Hours, Lighting, OfficeHour, OrganizationTransfer, ServiceInstance, Term)
+from ..states import State
 from .generators import mark, UserFactory, EventFactory, OrgFactory, LeadFactory, Event2019Factory, ServiceFactory, \
     LocationFactory, clear_academic_calendar, term_around
 
@@ -17,7 +18,7 @@ logging.disable(logging.WARNING)
 
 class MyViewTest(ViewTestCase):
     def setUp(self):
-        super(MyViewTest, self).setUp()
+        super().setUp()
         self.e = EventFactory.create(event_name="Test Event")
         self.e2 = EventFactory.create(event_name="Other Test Event")
         self.e3 = Event2019Factory.create(event_name="2019 Event")
@@ -54,6 +55,12 @@ class MyViewTest(ViewTestCase):
         self.assertContains(response, self.e.event_name)
         # I see the events I submitted
 
+    def test_my_wo_requested(self):
+        """ An officer enters it, and the client is who asked for it. """
+        self.e.contact = self.user
+        self.e.save()
+        self.assertContains(self.client.get(reverse("my:workorders")), self.e.event_name)
+
     def test_my_wo_says_when_the_event_ends(self):
         """ An event still to come counts down; it does not read as over "0 minutes ago". """
         now = timezone.now()
@@ -63,6 +70,17 @@ class MyViewTest(ViewTestCase):
                                     datetime_end=now + timezone.timedelta(hours=hours))
             self.assertContains(self.client.get(reverse("my:workorders")), words)
         self.assertNotContains(self.client.get(reverse("my:workorders")), '0\xa0minutes')
+
+    def test_my_calls_marks_the_films(self):
+        kinds = EventKind.Purpose
+        for name, purpose in (("A film", kinds.FILM), ("A concert", kinds.DEFAULT)):
+            LeadFactory.create(crew_chief=self.user, event=Event2019Factory.create(
+                event_name=name, kind=EventKind.for_purpose(purpose), state=State.CONFIRMED,
+                datetime_start=timezone.now(), datetime_end=timezone.now() + timezone.timedelta(hours=1)))
+        page = self.client.get(reverse("my:calls"))
+        self.assertContains(page, "A concert")
+        self.assertContains(page, "lnl-row-projection", 1)
+        self.assertContains(page, 'A film</a><span class="visually-hidden"> (Projection)</span>')
 
     def test_my_events(self):
         self.e.submitted_by = self.user
@@ -97,12 +115,12 @@ class MyViewTest(ViewTestCase):
         self.e.datetime_end = timezone.now() - timezone.timedelta(days=30)
         self.e.save()
 
-        self.assertNotContains(self.client.get(reverse("my:hours-new", args=[self.e.pk])), "Cannot Edit Report")
+        self.assertIn("formset", self.client.get(reverse("my:hours-new", args=[self.e.pk])).context)
 
         self.e.datetime_end = timezone.now()
         self.e.save()
 
-        self.assertNotContains(self.client.get(reverse("my:hours-new", args=[self.e.pk])), "Cannot Edit Report")
+        self.assertIn("formset", self.client.get(reverse("my:hours-new", args=[self.e.pk])).context)
 
         # The event's name is shown as it is written
         self.e.event_name = "Arts & <i>Crafts</i>"
@@ -138,12 +156,16 @@ class MyViewTest(ViewTestCase):
         self.e.datetime_end = timezone.now() - timezone.timedelta(days=30)
         self.e.save()
 
-        self.assertNotContains(self.client.get(reverse("my:hours-edit", args=[self.e.pk, self.user.pk])), "Cannot Edit Report")
+        self.assertIn("formset", self.client.get(reverse("my:hours-edit", args=[self.e.pk, self.user.pk])).context)
 
         self.e.datetime_end = timezone.now()
         self.e.save()
 
-        self.assertNotContains(self.client.get(reverse("my:hours-edit", args=[self.e.pk, self.user.pk])), "Cannot Edit Report")
+        self.assertIn("formset", self.client.get(reverse("my:hours-edit", args=[self.e.pk, self.user.pk])).context)
+
+        for hours in ("-5", ""):
+            self.assertOk(self.client.post(reverse("my:hours-edit", args=[self.e.pk, self.user.pk]), {"hours": hours}))
+        self.assertEqual(Hours.objects.get().hours, 2)
 
         # Check valid post
         valid_data = {"hours": 5.00, "save": "Save Changes"}
@@ -165,12 +187,12 @@ class MyViewTest(ViewTestCase):
         self.e.datetime_end = timezone.now() - timezone.timedelta(days=30)
         self.e.save()
 
-        self.assertNotContains(self.client.get(reverse("my:hours-bulk", args=[self.e.pk])), "Cannot Edit Report")
+        self.assertIn("formset", self.client.get(reverse("my:hours-bulk", args=[self.e.pk])).context)
 
         self.e.datetime_end = timezone.now()
         self.e.save()
 
-        self.assertNotContains(self.client.get(reverse("my:hours-bulk", args=[self.e.pk])), "Cannot Edit Report")
+        self.assertIn("formset", self.client.get(reverse("my:hours-bulk", args=[self.e.pk])).context)
 
         # Check valid post
         event_data = {
@@ -288,6 +310,9 @@ class MyViewTest(ViewTestCase):
 
     def test_accept_orgtransfer(self):
         user2 = UserFactory.create(password="123")
+        self.org.user_in_charge = user2
+        self.org.save()
+        self.org.associated_users.add(self.user)
         transfer = OrganizationTransfer.objects.create(initiator=self.user, uuid="6ab57f4a278e470b92e428b6a2594269",
                                                        new_user_in_charge=self.user, old_user_in_charge=user2,
                                                        org=self.org)
@@ -300,15 +325,13 @@ class MyViewTest(ViewTestCase):
         transfer.expiry = timezone.now() + timezone.timedelta(days=1)
         transfer.save()
 
-        # If initiator is the one who attempted to complete the transfer, make sure there is a hold in place
-        self.org.user_in_charge = user2
-        self.org.save()
-        self.assertContains(self.client.get(reverse("my:org-accept", args=[transfer.uuid])), "hold")
+        # Someone who isn't the current owner waits a day
+        self.assertContains(self.client.post(reverse("my:org-accept", args=[transfer.uuid])), "hold")
 
-        transfer.initiator = user2
-        transfer.save()
-
-        self.assertContains(self.client.get(reverse("my:org-accept", args=[transfer.uuid])), "Success")
+        OrganizationTransfer.objects.filter(pk=transfer.pk).update(created=timezone.now() - timezone.timedelta(days=2))
+        self.assertContains(self.client.post(reverse("my:org-accept", args=[transfer.uuid])), "Success")
+        self.org.refresh_from_db()
+        self.assertEqual(self.org.user_in_charge, self.user)
 
         # Now check that we get message when already completed
         self.assertContains(self.client.get(reverse("my:org-accept", args=[transfer.uuid])), "Already Completed")
@@ -385,7 +408,7 @@ class MyViewTest(ViewTestCase):
         OfficeHour.objects.create(officer=self.user, term=term, day=2, location=location,
                                   hour_start=timezone.now().time(), hour_end=timezone.now().time())
         res = self.client.get(reverse("my:office-hours"))
-        self.assertOk(res)
+        self.assertContains(res, 'lnl-form-cancel" href="%s"' % reverse("accounts:detail", args=[self.user.pk]))
 
         formset = res.context['formset']
         self.assertIsNotNone(formset.queryset)
@@ -450,6 +473,12 @@ class MyClientsTests(ViewTestCase):
 
 class CrowdedListTests(ViewTestCase):
     """ My events puts reports owed first with the one blue button; Open positions folds each note box away. """
+
+    def test_a_chief_of_two_departments_has_the_event_once(self):
+        event = Event2019Factory.create(state=State.HAPPENED)
+        LeadFactory.create_batch(2, event=event, crew_chief=self.user)
+        page = self.client.get(reverse('my:events'))
+        self.assertEqual((len(page.context['owed']), page.context['led_count']), (1, 1))
 
     def test_reports_owed_come_first_and_the_rest_are_quiet(self):
         from events.states import State

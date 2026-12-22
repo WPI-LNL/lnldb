@@ -19,13 +19,14 @@ from django.utils import timezone
 from accounts.models import Officer
 from data.tests.util import ViewTestCase
 from events import checkin, forms, surveys, workflow
-from events.models import (BaseEvent, Category, Discount, Event2019, EventGroup, EventKind, EventLocation, LocationRole, Pricelist,
-                           Program)
+from events.fields import GroupedModelChoiceField
+from events.models import (BaseEvent, Category, Discount, Event2019, EventGroup, EventKind, EventLocation, Extra,
+                           Location, LocationRole, Pricelist, Program)
 from events.places import call_rain_plan
 from events.states import State
 from finance.models import Billing, ClientType, NoBillNeeded, client_type_for
 
-from .generators import (BuildingFactory, LeadFactory, Event2019Factory, LocationFactory, OrgFactory,
+from .generators import (BuildingFactory, EventFactory, LeadFactory, Event2019Factory, LocationFactory, OrgFactory,
                          ServiceInstanceFactory, UserFactory)
 
 
@@ -37,21 +38,81 @@ def role(purpose):
     return LocationRole.objects.get(purpose=purpose)
 
 
+class DateBoxTests(TestCase):
+    """ The date and time boxes: the hour that comes twice in fall, and an end before its start. """
+
+    def test_the_hour_that_comes_twice_is_its_first(self):
+        field = forms.CrewCheckoutForm().fields['checkout']
+        self.assertEqual(field.clean(['2025-11-02', '01:30']).astimezone(datetime.timezone.utc),
+                         datetime.datetime(2025, 11, 2, 5, 30, tzinfo=datetime.timezone.utc))
+        self.assertEqual(field.clean(['2025-11-02', '02:30']), local(2025, 11, 2, 2, 30))
+        with self.assertRaises(ValidationError):  # skipped in spring
+            field.clean(['2025-03-09', '02:30'])
+
+    def test_a_part_or_slot_ends_after_it_starts(self):
+        event = Event2019Factory.create()
+        part = event.occurrences.create(name='Setup', start=local(2026, 5, 2, 9), end=local(2026, 5, 1, 9))
+
+        def errors(**sent):
+            return forms.EventOccurrenceForm({**dict(
+                name='Setup', start_0='2026-05-02', start_1='09:00', end_0='2026-05-01', end_1='09:00'), **sent},
+                instance=part).errors
+        self.assertFalse(errors(name='Load-in'))  # an old backwards one can still be renamed
+        self.assertIn('end', errors(end_1='08:00'))
+        self.assertFalse(errors(end_0='2026-05-02'))
+        slot = dict(day=1, location=LocationFactory.create(setup_only=True).pk, hour_start='22:00')
+        self.assertIn('11:59', str(forms.OfficeHoursForm(dict(slot, hour_end='00:00')).errors))
+        self.assertTrue(forms.OfficeHoursForm(dict(slot, hour_end='23:59')).is_valid())
+
+    def test_an_event_ends_after_it_starts(self):
+        event = Event2019Factory.create(datetime_start=local(2026, 5, 1, 19), datetime_end=local(2026, 5, 1, 23))
+
+        def ends(day, time):
+            return forms.EventApprovalForm(dict(datetime_start_0='2026-05-01', datetime_start_1='19:00',
+                                                datetime_end_0=day, datetime_end_1=time), instance=event).errors
+        self.assertIn('It ends before it starts', str(ends('2026-05-01', '01:00')['datetime_end']))
+        self.assertNotIn('datetime_end', ends('2026-05-02', '01:00'))
+
+
+class RetiredPlaceTests(TestCase):
+    """ A place that was taken off the forms stays on what is there, and is offered nowhere else. """
+
+    def test_it_stays_where_it_is(self):
+        retired, offered = LocationFactory.create(show_in_wo_form=False), LocationFactory.create()
+        event = Event2019Factory.create(location=retired)
+        user = UserFactory.create()
+        for form, blank in (
+                (forms.InternalEventForm2019(user, instance=event), forms.InternalEventForm2019(user)),
+                (forms.EventGroupForm(instance=EventGroup(pk=1, location=retired)), forms.EventGroupForm()),
+                (forms.EventLocationForm(instance=EventLocation(event=event, location=retired)), forms.EventLocationForm()),
+                (forms.EventOccurrenceForm(instance=event.occurrences.model(event=event, location=retired)),
+                 forms.EventOccurrenceForm())):
+            with self.subTest(type(form).__name__):
+                self.assertEqual(form.fields['location'].clean(retired.pk), retired)
+                self.assertEqual(blank.fields['location'].clean(offered.pk), offered)
+                with self.assertRaises(ValidationError):
+                    blank.fields['location'].clean(retired.pk)
+
+
 class TimeUnknownTests(ViewTestCase):
     """ An event whose date is known and times aren't fills its whole days, and every page says so. """
+    DAY = datetime.date(timezone.localdate().year + 2, 4, 5)
+
+    def at(self, *time):
+        return local(self.DAY.year, 4, 5, *time)
 
     def setUp(self):
         super().setUp()
         cache.clear()
         self.event = Event2019Factory.create(
             event_name='Spring Gala', time_unknown=True, state=State.CONFIRMED,
-            datetime_start=local(2030, 4, 5, 13), datetime_end=local(2030, 4, 5, 14))
+            datetime_start=self.at(13), datetime_end=self.at(14))
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
 
     def test_stored_as_the_whole_day(self):
         self.assertEqual((self.event.datetime_start, self.event.datetime_end),
-                         (local(2030, 4, 5, 0, 0), local(2030, 4, 5, 23, 59)))
-        self.assertEqual(self.event.datetime_nice, 'Fri, Apr 5, 2030 · time TBD')
+                         (self.at(0, 0), self.at(23, 59)))
+        self.assertEqual(self.event.datetime_nice, self.DAY.strftime('%a, Apr 5, %Y · time TBD'))
 
     def test_pages_show_the_date_only(self):
         for url in (reverse('events:detail', args=[self.event.pk]), reverse('events:list') + '?status=upcoming',
@@ -62,18 +123,19 @@ class TimeUnknownTests(ViewTestCase):
 
     def test_calendars_make_it_all_day(self):
         feed = self.client.get(reverse('cal:feed'))
-        self.assertContains(feed, 'DTSTART;VALUE=DATE:20300405')
-        self.assertContains(feed, 'DTEND;VALUE=DATE:20300406')
-        self.assertContains(self.client.get(reverse('events:ics', args=[self.event.pk])), 'DTSTART;VALUE=DATE:20300405')
+        self.assertContains(feed, 'DTSTART;VALUE=DATE:%d0405' % self.DAY.year)
+        self.assertContains(feed, 'DTEND;VALUE=DATE:%d0406' % self.DAY.year)
+        self.assertContains(self.client.get(reverse('events:ics', args=[self.event.pk])),
+                            'DTSTART;VALUE=DATE:%d0405' % self.DAY.year)
         shown = json.loads(self.client.get(reverse('cal:api-public')).content)[0]
-        self.assertEqual((shown['allDay'], shown['start'], shown['end']), (True, '2030-04-05', '2030-04-06'))
+        self.assertEqual((shown['allDay'], shown['start'], shown['end']), (True, '%d-04-05' % self.DAY.year, '%d-04-06' % self.DAY.year))
 
     def test_the_api_says_so(self):
         self.assertIs(self.client.get('/api/v1/events').json()[0]['time_unknown'], True)
 
     def test_check_in_is_open_all_day(self):
-        self.assertTrue(checkin.open_events(local(2030, 4, 5, 0, 30)).filter(pk=self.event.pk).exists())
-        self.assertFalse(checkin.open_events(local(2030, 4, 4, 23, 30)).filter(pk=self.event.pk).exists())
+        self.assertTrue(checkin.open_events(self.at(0, 30)).filter(pk=self.event.pk).exists())
+        self.assertFalse(checkin.open_events(self.at(0) - datetime.timedelta(minutes=30)).filter(pk=self.event.pk).exists())
 
     def test_confirming_warns_on_kinds_that_need_times(self):
         for name, warned in (('Event', True), ('Placeholder', False)):
@@ -271,6 +333,34 @@ class EventPageQueryTests(ViewTestCase):
         count(1)  # the first view of the page fills the caches
         self.assertEqual(count(0), count(5))
 
+    def test_more_services_extras_and_crew_take_no_more_queries(self):
+        self.user.is_superuser = True
+        self.user.save()
+        event = Event2019Factory.create(event_name='Show', state=State.CONFIRMED,
+                                        pricelist=Pricelist.objects.create(name='FY27'))
+
+        def add(count):
+            for _ in range(count):
+                service = ServiceInstanceFactory.create(event=event).service
+                extra = Extra.objects.create(name='Hazer', cost=1, desc='', category=service.category)
+                event.extrainstance_set.create(extra=extra, quant=1)
+                LeadFactory.create(event=event, crew_chief=UserFactory.create(), departments=[service.category])
+        for url in (event.get_absolute_url(), reverse('events:services', args=[event.pk]),
+                    reverse('events:pdf', args=[event.pk]) + '?raw=1'):
+            with self.subTest(url=url):
+                self.assertQueriesHold(url, add)
+
+
+class GroupedChoicesTests(TestCase):
+    def test_choices_and_their_groups_come_in_one_query(self):
+        """Every form that asks where an event is lists the places under their buildings."""
+        for name in ('Alden', 'Campus Center'):
+            LocationFactory.create(name='Hall', building=BuildingFactory.create(name=name))
+        field = GroupedModelChoiceField(queryset=Location.objects.filter(name='Hall'), group_by_field='building')
+        with self.assertNumQueries(1):
+            groups = [str(label) for label, _ in field.choices if label]
+        self.assertEqual(groups, ['Alden', 'Campus Center'])
+
 
 class ReadOnlyFormTests(ViewTestCase):
     def test_someone_who_can_change_nothing_cant_save(self):
@@ -279,6 +369,70 @@ class ReadOnlyFormTests(ViewTestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.assertOk(self.client.post(reverse('events:edit', args=[event.pk]), {'event_name': 'Mine now'}), 403)
         self.assertEqual((BaseEvent.objects.get(pk=event.pk).event_name, mail.outbox), ('Spring Gala', []))
+
+
+class ClientEditTests(ViewTestCase):
+    """ What an event's own client and payer can and can't change on its form. """
+
+    def setUp(self):
+        super().setUp()
+        self.org = OrgFactory.create()
+        self.org.associated_users.add(self.user)
+        self.event = Event2019Factory.create(event_name='Spring Gala', state=State.CONFIRMED, contact=self.user,
+                                             billing_org=self.org)
+        self.url = reverse('events:edit', args=[self.event.pk])
+
+    def save(self, **values):
+        response = self.client.post(self.url, dict({
+            'event_name': 'Spring Gala', 'location': self.event.location_id, 'reference_code': '',
+            'datetime_start_0': '2030-04-05', 'datetime_start_1': '19:00',
+            'datetime_end_0': '2030-04-05', 'datetime_end_1': '21:00'}, **values))
+        return response, Event2019.objects.get(pk=self.event.pk)
+
+    def test_entered_into_workday_is_the_treasurers(self):
+        self.assertNotIn('entered_into_workday', self.client.get(self.url).context['form'].fields)
+        self.assertIs(self.save(entered_into_workday='on')[1].entered_into_workday, False)
+        self.user.user_permissions.add(Permission.objects.get(codename='bill_event'))
+        self.assertIs(self.save(entered_into_workday='on')[1].entered_into_workday, True)
+
+    def test_why_it_was_canceled_is_for_who_sees_internal_notes(self):
+        Event2019.objects.filter(pk=self.event.pk).update(state=State.CANCELLED, cancelled_reason='Between ourselves')
+        self.assertNotContains(self.client.get(self.url), 'Between ourselves')
+        self.user.user_permissions.add(Permission.objects.get(codename='event_view_sensitive'))
+        self.assertContains(self.client.get(self.url), 'Between ourselves')
+
+    def test_a_description_has_a_longest(self):
+        long = 'a line\n' * 4000
+        response, event = self.save(description=long)
+        self.assertContains(response, 'Keep it under 20,000', status_code=400)
+        self.assertFalse(event.description)
+        # One that is already there can be saved again, whichever way its lines end
+        Event2019.objects.filter(pk=self.event.pk).update(description=long)
+        response, event = self.save(event_name='Renamed', description=long.replace('\n', '\r\n'))
+        self.assertEqual((response.status_code, event.event_name), (302, 'Renamed'))
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_event_text'))
+        self.assertEqual(self.save(description=long + 'more')[0].status_code, 302)
+
+    def test_a_services_notes_have_a_longest_too(self):
+        line = ServiceInstanceFactory.create(event=self.event)
+        page = self.client.post(reverse('events:services', args=[self.event.pk]),
+                                {'line_%d_detail' % line.pk: 'a' * 20001})
+        self.assertContains(page, 'Keep it under 20,000', status_code=400)
+
+    def test_so_do_a_2012_events_requests(self):
+        event = EventFactory.create(state=State.CONFIRMED, contact=self.user)
+        self.url = reverse('events:edit', args=[event.pk])
+        self.assertContains(self.save(sound_reqs='a' * 20001)[0], 'Keep it under 20,000', status_code=400)
+
+    def test_an_event_that_has_started_keeps_its_start(self):
+        started = timezone.now() - datetime.timedelta(hours=3)
+        Event2019.objects.filter(pk=self.event.pk).update(datetime_start=started,
+                                                          datetime_end=started + datetime.timedelta(hours=8))
+        event = self.save()[1]
+        self.assertEqual((event.datetime_start, event.datetime_end), (started, local(2030, 4, 5, 21)))
+        self.assertEqual(self.save(time_unknown='on')[1].datetime_start, started)
+        LeadFactory.create(event=self.event, crew_chief=self.user)
+        self.assertEqual(self.save()[1].datetime_start, local(2030, 4, 5, 19))
 
 
 class PriceFieldTests(ViewTestCase):

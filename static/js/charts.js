@@ -1,14 +1,15 @@
-/* Dashboard charts. Chart.js 2.4 is already loaded globally by base.html.
+/* Dashboard charts, drawn by Chart.js 2.4, which the page loads first.
    All data arrives via a json_script block so nothing is escaped by hand. */
 (function () {
     'use strict';
 
     if (typeof Chart === 'undefined') { return; }
+    window.lnlThemeCharts();
 
     var payload = document.getElementById('fin-chart-data');
     if (!payload) { return; }
 
-    /* Colors that follow the page's light or dark mode (finance.css tokens). */
+    /* Colors that follow the page's light or dark mode (lnl-theme.css's tokens). */
     function token(name) { return window.lnlCssVar ? window.lnlCssVar(name) : ''; }
     var charts = [];
 

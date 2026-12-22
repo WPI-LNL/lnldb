@@ -13,9 +13,9 @@
         <tbody>
         {% for key, label, subject in samples %}
             <tr>
-                <td data-label="Email"><a href="{% url 'emails:preview' key %}">{{ label }}</a></td>
+                <td data-col="title"><a href="{% url 'emails:preview' key %}">{{ label }}</a></td>
                 <td data-label="Subject">{{ subject }}</td>
-                <td>{% if key in editable %}<a class="btn btn-outline-secondary" href="{% url 'emails:letter-edit' key %}">Edit</a>{% endif %}</td>
+                <td data-col="actions">{% if key in editable %}<a class="btn btn-outline-primary" href="{% url 'emails:letter-edit' key %}">Edit</a>{% endif %}</td>
             </tr>
         {% endfor %}
         </tbody>

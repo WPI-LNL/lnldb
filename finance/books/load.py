@@ -33,6 +33,8 @@ from events.models import BaseEvent, Category, Organization
 from finance import models as finance
 from finance.books import format as fmt
 from finance.books.upgrades import upgrade
+from finance.locks import lock_books
+from finance.management.commands.import_real_events import imported_as
 from finance.models import BooksTransfer, fiscal_year_for
 
 #: What has to be empty before an import, unless the books are replaced. Reference data and bills may be there: a new
@@ -41,7 +43,7 @@ LEDGER = [finance.ParsedTransaction, finance.Encumbrance, finance.PurchaseOrderL
           finance.WorkdayTransaction, finance.FRLineItem, finance.BudgetCategory, finance.FundingRequest,
           finance.FundTransfer, finance.FiscalYearClose, finance.BalanceCheckpoint]
 
-#: The sheets this phase loads with their ids: everything up to and including the overrides that is not billing.
+#: The sheets loaded with their ids: everything up to and including the overrides that is not billing.
 LOADED = ['projects.csv', 'funding_requests.csv', 'budget_categories.csv', 'funding_request_lines.csv',
           'workday_lines.csv', 'purchase_orders.csv', 'purchase_order_lines.csv', 'encumbrances.csv', 'entries.csv',
           'checkpoints.csv', 'year_closes.csv', 'transfers.csv', 'overrides.csv']
@@ -73,7 +75,7 @@ STAGING_DIR = 'finance/books_staged'
 STAGING_HOURS = 24
 
 
-class Options(object):
+class Options:
     """
     The choices on the check page. ``people`` is what to do with a username the target does not have: ``stop``,
     ``blank`` (leave those rows with no one) or ``credit`` (give them to ``credit_to``). ``replace`` clears the
@@ -92,7 +94,7 @@ class Options(object):
                 'take_billing': self.take_billing}
 
 
-class Report(object):
+class Report:
     """What a check or an import found. ``problems`` stop it; everything else is for reading."""
 
     def __init__(self):
@@ -112,7 +114,7 @@ class Report(object):
             'figures', 'balances')}
 
 
-class BooksFile(object):
+class BooksFile:
     """A books file opened and read: its manifest, its sheets as lists of row dicts, and its stored files."""
 
     def __init__(self, fileobj, report):
@@ -150,9 +152,13 @@ class BooksFile(object):
             data = self.zip.read(sheet.name)
             if sheet.name in listed and hashlib.sha256(data).hexdigest() != listed[sheet.name].get('sha256'):
                 report.warnings.append("%s was changed after it was exported." % sheet.name)
-            reader = csv.DictReader(io.StringIO(data.decode('utf-8-sig')))
-            self.headers[sheet.name] = reader.fieldnames or []
-            self.sheets[sheet.name] = list(reader)
+            try:
+                reader = csv.DictReader(io.StringIO(data.decode('utf-8-sig')))
+                self.headers[sheet.name] = reader.fieldnames or []
+                self.sheets[sheet.name] = list(reader)
+            except (UnicodeDecodeError, csv.Error) as error:
+                report.problems.append("%s could not be read (%s). Save it as a UTF-8 CSV." % (sheet.name, error))
+                continue
             unknown = [c for c in self.headers[sheet.name] if c not in sheet.columns and c not in sheet.retired]
             if unknown:
                 report.warnings.append("%s has columns this lnldb does not know, which were left out: %s." % (
@@ -161,6 +167,9 @@ class BooksFile(object):
             if absent and sheet.model is not None:
                 report.notes.append("%s has no %s column; those fields take their defaults." % (
                     sheet.name, ', '.join(absent)))
+        if len(self.sheets) < len(fmt.SHEETS):
+            self.manifest = None  # one could not be read, so there is nothing to check the rest against
+            return
         self.sheets = upgrade(self.sheets, version, fmt.VERSION)
         self.totals = []
         if fmt.TOTALS in names:
@@ -194,7 +203,7 @@ class RolledBack(Exception):
     """Raised inside the transaction to undo a check, or an import that found a problem after it started."""
 
 
-class Loader(object):
+class Loader:
     """One check or import under way."""
 
     def __init__(self, books, options, report):
@@ -208,6 +217,28 @@ class Loader(object):
         self.loaded = LOADED + (TAKEN if options.take_billing else [])
 
     # -- before anything is written -----------------------------------------------------------------------------------
+    def check_cells(self):
+        """Every cell that holds more than text (a number, an amount, a date, true or false) must read as one: a file
+        saved again by a spreadsheet can have them written another way. One problem for each column, naming the first."""
+        for name, column, field in _typed_columns():
+            if name in BILLING and not self.options.take_billing:
+                continue
+            bad = []
+            for number, row in enumerate(self.books.sheets[name], start=2):
+                text = row.get(column)
+                if not text:
+                    if text is not None and column == 'id' and fmt.BY_NAME[name].key is None:
+                        bad.append((number, text))
+                    continue
+                try:
+                    fmt.decode(field, text)
+                except (ValueError, KeyError, ArithmeticError):
+                    bad.append((number, text))
+            if bad:
+                self.report.problems.append("%s: %r under %s on row %s can't be read%s." % (
+                    name, bad[0][1], column, bad[0][0],
+                    ", nor can %s more in that column" % (len(bad) - 1) if len(bad) > 1 else ''))
+
     def check_empty(self):
         """The ledger must be empty, unless the books are being replaced; then it is cleared here."""
         found = [(model, model._base_manager.count()) for model in LEDGER]
@@ -277,8 +308,7 @@ class Loader(object):
             if same is not None and same.event_name == row.get('name') and fmt.encode(None, same.datetime_start) == start:
                 self.events[old] = old
                 continue
-            marked = list(BaseEvent.objects.non_polymorphic().filter(
-                internal_notes__contains='[lnldb-import:real-events] id=%s' % old).values_list('pk', flat=True)[:2])
+            marked = imported_as(old)
             if len(marked) == 1:
                 self.events[old] = marked[0]
                 continue
@@ -919,6 +949,9 @@ class Loader(object):
 
     def run(self):
         self.fingerprints, self.left_out = 0, Counter()
+        self.check_cells()
+        if not self.report.ok:
+            return
         self.check_empty()
         self.match_people()
         self.match_events()
@@ -946,6 +979,25 @@ class Loader(object):
         if not self.options.take_billing and any(self.books.sheets[name] for name in BILLING):
             self.report.notes.append("Bills, multi-bills and what billing wrote on events are left out; the ones "
                                      "here are kept as they are. Take the file's billing to write them over these.")
+
+
+def _typed_columns():
+    """``(sheet, column, model field)`` for every column the import decodes into something other than text."""
+    from events.models import Event2019, EventFee, StatusChange
+    from reversion.models import Revision
+    for sheet in fmt.SHEETS:
+        if sheet.model is not None:
+            yield from ((sheet.name, col.name, sheet.model._meta.get_field(col.field))
+                        for col in sheet.cols if col.how == 'value')
+    for col in fmt.BY_NAME['event_billing.csv'].cols:
+        if col.how == 'value' and col.name not in ('status', 'closed_on'):
+            yield 'event_billing.csv', col.name, Event2019._meta.get_field(col.name)
+    yield 'event_billing.csv', 'closed_on', StatusChange._meta.get_field('at')
+    yield 'event_frozen_prices.csv', 'frozen', EventFee._meta.get_field('frozen_percent')
+    yield 'revisions.csv', 'at', Revision._meta.get_field('date_created')
+    for name in ('events.csv', 'clients.csv'):
+        for column in ('id', 'target_id'):
+            yield name, column, BaseEvent._meta.pk
 
 
 def _int(text):
@@ -1010,6 +1062,7 @@ def _run(fileobj, options, keep=None):
     log = None
     try:
         with transaction.atomic():
+            lock_books()
             loader.run()
             if keep is None or not report.ok:
                 raise RolledBack()
@@ -1017,9 +1070,12 @@ def _run(fileobj, options, keep=None):
                 direction=BooksTransfer.IMPORT, sha256=books.sha256, format_version=books.manifest['format_version'],
                 release=settings.GIT_RELEASE[:64], with_files=bool(books.manifest.get('with_files')),
                 counts=report.counts, report=report.as_json(), decisions=options.as_json(), **keep)
-    except RolledBack:
+    except Exception as error:
+        # Nothing else was kept, so neither are the receipts it had copied.
         for storage, name in loader.saved_files:
             storage.delete(name)
+        if not isinstance(error, RolledBack):
+            raise
     return report, log
 
 

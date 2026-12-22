@@ -28,21 +28,23 @@ def laptop_history(request, id):
     return render(request, 'laptops/laptop_history.html', {'laptop': laptop, 'retrievals': retrievals})
 
 
+def _password(request, id, which, title):
+    """The page showing one of a laptop's passwords, ``which`` being ``user`` or ``admin``, and a log entry of who
+    looked."""
+    laptop = get_object_or_404(Laptop, retired=False, pk=id)
+    if not request.user.has_perm('devices.retrieve_%s_password' % which, laptop):
+        raise PermissionDenied
+    LaptopPasswordRetrieval.objects.create(laptop=laptop, user=request.user, admin=which == 'admin')
+    return render(request, 'laptops/password.html', {
+        'title': title.format(laptop.name), 'password': getattr(laptop, which + '_password'), 'now': timezone.now()})
+
+
 @never_cache
 @login_required
 @require_GET
 def laptop_user_password(request, id):
     """Show a laptop's regular password, and log who looked."""
-    laptop = get_object_or_404(Laptop, retired=False, pk=id)
-    if not request.user.has_perm('devices.retrieve_user_password', laptop):
-        raise PermissionDenied
-    LaptopPasswordRetrieval.objects.create(laptop=laptop, user=request.user, admin=False)
-    context = {
-        'title': 'Password for {}'.format(laptop.name),
-        'password': laptop.user_password,
-        'now': timezone.now()
-    }
-    return render(request, 'laptops/password.html', context)
+    return _password(request, id, 'user', 'Password for {}')
 
 
 @never_cache
@@ -50,13 +52,4 @@ def laptop_user_password(request, id):
 @require_GET
 def laptop_admin_password(request, id):
     """Show a laptop's administrator password, and log who looked."""
-    laptop = get_object_or_404(Laptop, retired=False, pk=id)
-    if not request.user.has_perm('devices.retrieve_admin_password', laptop):
-        raise PermissionDenied
-    LaptopPasswordRetrieval.objects.create(laptop=laptop, user=request.user, admin=True)
-    context = {
-        'title': 'Admin password for {}'.format(laptop.name),
-        'password': laptop.admin_password,
-        'now': timezone.now()
-    }
-    return render(request, 'laptops/password.html', context)
+    return _password(request, id, 'admin', 'Admin password for {}')

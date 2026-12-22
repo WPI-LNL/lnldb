@@ -213,6 +213,37 @@ class MakingMeetingsTests(TestCase):
         made[0].refresh_from_db()
         self.assertEqual(timezone.localtime(made[0].datetime).date(), D(2026, 8, 26))
 
+    def test_a_meeting_never_moves_into_the_past_or_out_of_the_term(self):
+        made = terms.make(self.row, [D(2026, 8, 26), D(2026, 9, 2), D(2026, 9, 9)])
+        before = terms.snapshot(self.row)
+        self.row.day = 1  # Monday
+        self.row.save()
+        # On Wednesday morning, tonight's meeting can't go back to Monday
+        found = terms.moves(self.row, before, now=timezone.make_aware(datetime.datetime(2026, 9, 2, 10)))
+        self.assertEqual(([meeting for meeting, _ in found.to_move], found.left), ([made[2]], [made[1]]))
+        # Nor can one in the first week go to before classes start
+        self.term.classes_start = D(2026, 8, 25)
+        self.term.save()
+        self.row.refresh_from_db()
+        found = terms.moves(self.row, before, now=timezone.make_aware(datetime.datetime(2026, 8, 1)))
+        self.assertEqual(found.left, [made[0]])
+        # A new room alone moves no one's day, so it reaches one already outside the term too
+        self.row.day, self.row.location = 3, self.other_room
+        self.row.save()
+        self.term.classes_start = D(2026, 9, 1)
+        self.term.save()
+        self.row.refresh_from_db()
+        found = terms.moves(self.row, before, now=timezone.make_aware(datetime.datetime(2026, 8, 1)))
+        self.assertEqual([meeting for meeting, _ in found.to_move], made)
+
+    def test_a_meeting_moved_far_ahead_is_nudged_about_again(self):
+        made, = terms.make(self.row, [D(2026, 9, 9)])
+        made.notice_nudged = True
+        far = timezone.now() + datetime.timedelta(days=30)
+        terms.move(terms.Moves(self.row, [(made, far)], []))
+        made.refresh_from_db()
+        self.assertFalse(made.notice_nudged)
+
     def test_the_meeting_form_offers_the_terms_weekly_meeting(self):
         from meetings.forms import meeting_defaults
         with mock.patch('meetings.forms.timezone.localdate', return_value=D(2026, 9, 1)):

@@ -9,11 +9,13 @@ that disagrees with Workday's Tracking, an unknown org code, and a 315-AG line.
 import datetime
 import io
 from decimal import Decimal
+from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 from openpyxl import Workbook
+from watson.search import search_context_manager
 
 from finance.importers import JOURNAL, PURCHASE_ORDERS, export_kind
 from finance.models import (Encumbrance, FiscalYearClose, FRLineItem, FundingRequest,
@@ -148,7 +150,7 @@ class ReadingTests(PurchaseOrderTestCase):
         self.assertEqual(po_file.row_count, len(ROWS))
         self.assertEqual(len(po_file), len(ROWS) - 1)
         line = po_file.lines[('26100002-PO', 1)]
-        self.assertEqual(line.invoice_numbers, ['26100500-SINV', '26100501-SINV'])
+        self.assertEqual([invoice['number'] for invoice in line.invoices], ['26100500-SINV', '26100501-SINV'])
 
     def test_money_and_worktags(self):
         line = read_purchase_orders(io.BytesIO(report()), 'po.xlsx').lines[('26100001-PO', 1)]
@@ -477,6 +479,23 @@ class ReviewPageTests(PurchaseOrderTestCase, FinanceViewTestCase):
         self.assertEqual(again.lines, 0)
         self.assertEqual(len(again.skipped), done.lines)
         self.assertEqual(ParsedTransaction.objects.filter(po_line__isnull=False).count(), written)
+
+    def test_a_second_click_waits_for_the_first_then_adds_nothing(self):
+        self.upload(self.report_file())
+        url = reverse('finance:po-review')
+        data = self.page_values(self.client.get(url))
+
+        def first_click():
+            # The search index keeps one list of what to index per thread, so a request inside another needs its own.
+            with mock.patch('finance.views.ingest.lock_books'), mock.patch.object(search_context_manager, '_stack', []):
+                self.client.post(url, data)
+            self.written = ParsedTransaction.objects.count()
+
+        with mock.patch('finance.views.ingest.lock_books', side_effect=first_click):
+            response = self.client.post(url, data, follow=True)
+        self.assertGreater(self.written, 0)
+        self.assertEqual(ParsedTransaction.objects.count(), self.written)
+        self.assertContains(response, 'left alone: ')
 
     def test_a_line_gone_since_the_page_was_drawn_is_named_as_it_showed(self):
         self.upload(self.report_file())

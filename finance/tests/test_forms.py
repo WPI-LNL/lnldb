@@ -1,3 +1,4 @@
+"""Field-level rules, the direction split, and what each form offers (finance.forms)."""
 import datetime
 from decimal import Decimal
 
@@ -1957,13 +1958,12 @@ class RefundPickerTests(TestCase):
 
 class EncumbranceEventTests(TestCase):
     """
-    The event a reservation is for.
+    The event an encumbrance is for.
 
-    A sub-rental is booked before the invoice exists, so reserving the money is
-    the moment somebody knows which show it is for. The picker was always on the
-    page (it is declared on the base form) but the field was missing from
-    ``Meta.fields``, so a ModelForm threw the choice away on save and showed an
-    event set elsewhere as blank.
+    A sub-rental is booked before the invoice exists, so encumbering the money is
+    the moment somebody knows which show it is for. The picker is declared on
+    the base form, so the field has to be in ``Meta.fields`` too, or a ModelForm
+    throws the choice away on save and shows an event set elsewhere as blank.
     """
 
     def setUp(self):

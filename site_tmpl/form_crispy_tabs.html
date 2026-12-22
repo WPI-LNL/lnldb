@@ -11,6 +11,7 @@
 
 {% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
+{% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
 
 {% block page %}
     <div class="lnl-form-with-nav">
@@ -33,6 +34,6 @@
 {% endblock %}
 
 {% block extras %}
-    {{ form.media }}
-    <script src="{% static 'js/event-times.js' %}"></script>
+    {{ form.media|deferred }}
+    <script defer src="{% static 'js/event-times.js' %}"></script>
 {% endblock %}

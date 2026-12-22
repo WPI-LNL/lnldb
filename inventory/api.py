@@ -1,7 +1,8 @@
 """A client for Snipe-IT, where LNL's equipment lives. Nothing calls it now; it is kept so checkout and checkin can
 be rebuilt on it (see the root CLAUDE.md). Uses ``SNIPE_URL`` and ``SNIPE_API_KEY``."""
-import re
 import json
+import re
+
 import requests
 from django.conf import settings
 
@@ -66,7 +67,7 @@ def get_item_info(tag):
             rental_price = response['custom_fields']['Rental Price']['value']
             if rental_price in [None, ""]:
                 rental_price = "0"
-        except Exception:
+        except (KeyError, TypeError):  # an error, or an asset with no rental price
             pass
         response['rental_cost'] = rental_price
     return response

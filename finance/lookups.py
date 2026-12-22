@@ -18,9 +18,7 @@ value is injected into the page as raw HTML.
 
    so a channel that returns ``False`` instead of raising is not protected at
    all; the endpoint stays open to anyone who knows the URL, logged in or
-   not. These two channels did exactly that, which left every event name, date
-   and billing org, and every project name, readable by an anonymous visitor
-   at ``/db/lookups/ajax_lookup/Events``.
+   not.
 """
 from ajax_select import LookupChannel
 from django.core.exceptions import PermissionDenied

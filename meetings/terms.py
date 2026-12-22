@@ -185,6 +185,7 @@ def start_of(row, day):
 
 
 def length_of(row):
+    """How long the row's meeting is."""
     return datetime.datetime.combine(datetime.date.min, row.end) - datetime.datetime.combine(datetime.date.min, row.start)
 
 
@@ -219,7 +220,8 @@ def moved(before, row):
 @dataclass
 class Moves:
     """What changing a row does to the meetings made from it: those still as the row was (``to_move``, each with its new
-    start) and those someone changed by hand (``left``). Only meetings yet to start are counted."""
+    start), and those that stay (``left``): changed by hand, or whose new start is past or outside the term. Only
+    meetings yet to start are counted."""
     row: object
     to_move: list
     left: list
@@ -228,7 +230,7 @@ class Moves:
 def moves(row, before, now=None):
     """The ``Moves`` for changing ``row`` from ``before`` (a ``snapshot``) to how it is now. A meeting is still as the
     row was when its weekday, start, length and room all match ``before``; it moves to the same week's new weekday at
-    the new times and room."""
+    the new times and room, unless that is already past or a new day outside the term's days of classes."""
     now = now or timezone.now()
     old_start = datetime.datetime.strptime(before['start'], '%H:%M').time()
     old_end = datetime.datetime.strptime(before['end'], '%H:%M').time()
@@ -239,8 +241,9 @@ def moves(row, before, now=None):
         local = timezone.localtime(meeting.datetime)
         as_was = ((local.weekday() + 1) % 7 == before['day'] and local.time().replace(second=0, microsecond=0) ==
                   old_start and meeting.duration == old_length and meeting.location_id == before['location'])
-        if as_was:
-            day = local.date() + datetime.timedelta(days=row.day - before['day'])
+        day = local.date() + datetime.timedelta(days=row.day - before['day'])
+        in_term = day == local.date() or row.term.classes_start <= day <= row.term.classes_end
+        if as_was and start_of(row, day) >= now and in_term:
             to_move.append((meeting, start_of(row, day)))
         else:
             left.append(meeting)
@@ -250,10 +253,13 @@ def moves(row, before, now=None):
 def move(found):
     """Move the meetings in ``found.to_move`` (a ``Moves``) to the row's new day, times and room. Returns them."""
     from django.db import transaction
+
+    from meetings.notices import nudge_again
     row, done = found.row, []
     with transaction.atomic():
         for meeting, start in found.to_move:
             meeting.datetime, meeting.duration, meeting.location = start, length_of(row), row.location
+            nudge_again(meeting)
             meeting.save()
             done.append(meeting)
     return done

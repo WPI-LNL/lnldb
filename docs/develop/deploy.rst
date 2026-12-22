@@ -26,12 +26,29 @@ These come from the operating system, not from ``pip``:
 Settings a server must have
 ---------------------------
 
-These go in ``.env``. Left out, the site still starts, with values meant for a developer's machine:
+These go in ``.env``. Left out, the site uses values meant for a developer's machine:
 
 - ``SECRET_KEY``: a long random value that is this server's alone. It signs sessions, password resets and the links in
-  bill and survey emails, so changing it signs everyone out and ends the links already sent.
-- ``DEBUG=False``: otherwise an error page shows the code and the settings to whoever caused it.
-- ``ALLOWED_HOSTS``, with ``lnl.wpi.edu`` first: full links are built from the first one.
+  bill and survey emails, so changing it signs everyone out and ends the links already sent. With ``DEBUG`` off, neither
+  the site nor ``manage.py`` starts without one, so a script or a test run started that way needs one too.
+- ``DEBUG=False``: otherwise an error page shows the code and the settings to whoever caused it. It also makes the
+  sign-in cookies https only (``SESSION_COOKIE_SECURE`` and ``CSRF_COOKIE_SECURE``) and links in emails and calendars
+  start with ``https://``, so the site has to be served over https. ``local_settings.py`` can set either cookie
+  otherwise, for a test server without https.
+- ``ALLOWED_HOSTS``, with ``lnl.wpi.edu`` first: full links are built from the first one, and Markdown shows
+  pictures only from it.
+
+Three more are optional: ``EMAIL_TIMEOUT``, how many seconds to wait for a mail server that stops answering (20);
+``STUDENT_AUTO_ID=True``, which fills in WPI IDs from WPI's directory; and ``GA_ID``, the site's Google Analytics number.
+
+Signing in through Microsoft (``SAML2_ENABLED``) has two more, which are right as they are unless WPI's setup changes:
+
+- ``SAML2_WANT_ASSERTIONS_SIGNED`` (on): Microsoft has to sign the part of its answer that says who is signing in.
+- ``SAML2_WANT_RESPONSE_SIGNED`` (off): it has to sign the whole answer.
+
+If every Microsoft sign-in is refused after a change at WPI, their setup may now sign only the whole answer: turn the
+second on and the first off. One is always on: with both off, in ``.env`` or in a ``SAML2_AUTH`` in
+``local_settings.py``, the site asks for the first.
 
 ``python manage.py check --deploy`` lists what else a server should set.
 
@@ -39,10 +56,11 @@ These go in ``.env``. Left out, the site still starts, with values meant for a d
 Private files
 -------------
 
-Event and meeting attachments, receipts, uploaded bank exports and card access request files are private: the site sends them itself, after
-checking who is asking. They belong in a folder the web server doesn't serve. Profile photos and the home page's
-pictures are public and stay in ``MEDIA_ROOT``. ``PRIVATE_MEDIA_ROOT`` in ``.env`` names the private folder; until it
-is set, private files go in ``MEDIA_ROOT`` too, and ``manage.py check --deploy`` warns about it (``data.W001``).
+Event and meeting attachments, saved event documents, sent invoices, receipts, uploaded bank exports and card access
+request files are private: the site sends them itself, after checking who is asking. They belong in a folder the web
+server doesn't serve. Film posters and officers' photos are public and stay in ``MEDIA_ROOT``. ``PRIVATE_MEDIA_ROOT``
+in ``.env`` names the private folder; until it is set, private files go in ``MEDIA_ROOT`` too, and
+``manage.py check --deploy`` warns about it (``data.W001``).
 
 To move a server's files, as the user that owns the site, with a folder outside the web server's own (here
 ``<private>``):
@@ -61,6 +79,8 @@ To move a server's files, as the user that owns the site, with a folder outside 
 
 Each file keeps its path, so no row changes, and going back before ``delete-public`` is only taking the line out of
 ``.env``. Open an event's file, a meeting's file and a receipt on the site before deleting the public copies.
+``orphans`` looks only at attachments and finance's files (``eventuploads``, ``meeting_uploads`` and ``finance``), not
+at event documents or card access request files.
 
 Receipt files
 -------------
@@ -78,6 +98,30 @@ it. If httpd serves ``/media/`` (an ``Alias`` or a link in Passenger's ``public/
 Check afterwards that a receipt's ``/media/finance/receipts/...`` address answers 403, and that *View receipt* on an
 entry's page still opens it.
 
+Compressing and keeping the styles and scripts
+----------------------------------------------
+
+The site compresses its own pages. The files under ``/static/`` are Apache's to send, and unless it is told to, it sends
+them as they are: about 1 MB on a first visit, which on slow wifi is most of the wait. Compressed they are about a
+quarter of that. ``collectstatic`` gives each file a name that changes with what is in it, so a browser can keep one for
+good. Add to the site's config:
+
+.. code-block:: apache
+
+    AddOutputFilterByType DEFLATE text/css text/javascript application/javascript image/svg+xml
+    <LocationMatch "^/static/.+\.[0-9a-f]{12}\.[a-z0-9]+$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </LocationMatch>
+
+Both modules (``mod_deflate`` and ``mod_headers``) come with RHEL's httpd. Check from any computer:
+
+.. code-block:: bash
+
+    curl -s https://lnl.wpi.edu/login/ --compressed | grep -o '/static/css/lnl-theme[^"]*'
+    curl -sI --compressed https://lnl.wpi.edu<that address>
+
+The answer has ``Content-Encoding: gzip`` and ``Cache-Control: public, max-age=31536000, immutable``.
+
 Scheduled jobs
 --------------
 
@@ -93,7 +137,8 @@ To install it, run ``crontab -e`` as the user that owns the site and add one lin
 
 ``crontab -l`` shows what is installed. After 15 minutes, *Scheduled jobs* in the admin (under *Data*) shows when each
 job last ran and what it said. If the command hasn't run for an hour, the admin's front page says so to superusers. A
-job that fails is marked there, the others still run, and cron mails the output to the user it runs as.
+job that fails is marked there, the others still run, and cron mails the output to the user it runs as. A weekly one
+that fails is tried again each hour until it works; the rest wait for their next turn.
 
 .. list-table::
    :header-rows: 1
@@ -108,8 +153,8 @@ job that fails is marked there, the others still run, and cron mails the output 
      - Every 15 minutes
      - ``meetings/jobs.py``
    * - ``nudge-meeting-notices``
-     - Emails the Secretary's list about a General or Exec meeting (a type that needs 24 hours' notice) 48 hours away with no
-       notice written or scheduled, once per meeting
+     - Emails the Secretary's list about a General or Exec meeting (a type that needs 24 hours' notice) 48 hours away
+       with no notice written or scheduled, once per meeting
      - Every 15 minutes
      - ``meetings/jobs.py``
    * - ``mark-events-happened``
@@ -193,7 +238,7 @@ From the site's folder, as the user that owns it, with the virtual environment's
     pip install -r requirements_server.txt         # only if requirements_server.txt changed
     python manage.py migrate --plan                # read what is about to run
     python manage.py migrate
-    python manage.py collectstatic --noinput
+    python manage.py collectstatic --noinput       # before the restart: the site reads the files' names when it starts
     touch tmp/restart.txt                          # Passenger restarts the site on its next request
 
 Back up the database before any release that has migrations. To roll back, check out the previous commit, install
@@ -243,7 +288,8 @@ Checks after a release
 The tests mock everything that talks to an outside service, and real WeasyPrint only runs in CI, never against the
 server's own Pango. After a release that changes packages, check by hand:
 
-- Log out, and log in again through Microsoft.
+- Log out, and sign in once through Microsoft after the release, with a superuser ready at ``/local/login/`` in case it
+  is refused.
 - Open a 2025-style event invoice and a multi-bill invoice (both are drawn by WeasyPrint), and a Funding Request
   Report Form with a PDF receipt in it.
 - Add someone who has never logged in, by picking them from WPI's directory in a people picker, and check their account

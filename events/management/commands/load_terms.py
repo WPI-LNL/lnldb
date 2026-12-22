@@ -78,7 +78,7 @@ class Command(BaseCommand):
                 try:
                     term.full_clean()
                 except ValidationError as error:
-                    raise CommandError('%s in %s: %s' % (term.code, TERMS.name, '; '.join(error.messages)))
+                    raise CommandError('%s in %s: %s' % (term.code, TERMS.name, '; '.join(error.messages))) from error
                 if not dry:
                     term.save()
             for title, start, end in read_days():

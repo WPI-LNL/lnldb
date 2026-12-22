@@ -1,78 +1,71 @@
 {% extends 'base_admin.html' %}
-{% load permissionif %}
 {% load lnldb_tags %}
 
 {% block title %}Schedule PITs | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Schedule PITs{% endblock %}
 
 {% block page %}
-	<div>
-		<div>
-			{% permission request.user has 'projection.edit_pits' %}
-			<h3>Approved</h3>
-			<div class="row">
-				<div class="col-md-12">
-					<table class="table">
-						<thead><tr> 
-							<th> Name </th>
-							<th> PIT </th>
-							<th> Scheduled for </th>
-                            <th> Actions </th>
-						</tr></thead>
-						{% if not approved %}
-						<tr>
-							<td colspan="4">There are currently no PITs scheduled</td>
-						</tr>
-						{% endif %}
-						{% for pit in approved %}
-						<tr>
-							<td>{{ pit.projectionist }}</td>
-							<td>{{ pit.level }}</td>
-                            <td>{{ pit.scheduled_for }}</td>
-							<td>
-                                <form class="d-inline" action="{% url 'projection:pit-complete' pit.id %}" method="post">
-                                    {% csrf_token %}
-                                    <button class="btn btn-primary" type="submit">Complete</button>
-                                </form>
-                                <a href="{% url "projection:manage-request" pit.id %}" class="btn btn-outline-secondary">Modify</a>
-                                <a href="{% url "projection:cancel-request" pit.id %}" class="btn btn-outline-secondary">Cancel</a>
-                            </td>
-						</tr>
-						{% endfor %}
-					</table>
-				</div>
-			</div>
-			<h3>Pending</h3>
-			<div class="row">
-				<div class="col-md-12">
-					<table class="table">
-						<thead><tr> 
-							<th> Name </th>
-							<th> PIT </th>
-							<th> Date requested </th>
-                            <th> Submitted </th>
-                            <th> Actions </th>
-						</tr></thead>
-						{% if not pending %}
-						<tr>
-							<td colspan="5">There are currently no new PIT requests to review</td>
-						</tr>
-						{% endif %}
-						{% for pit in pending %}
-						<tr>
-							<td>{{ pit.projectionist }}</td>
-							<td>{{ pit.level }}</td>
-                            <td>{{ pit.scheduled_for|or_dash }}</td>
-                            <td>{{ pit.requested_on }}</td>
-							<td><a href="{% url "projection:manage-request" pit.id %}" class="btn btn-primary">Review</a>
-                            <a href="{% url "projection:cancel-request" pit.id %}" class="btn btn-outline-secondary">Cancel</a></td>
-						</tr>
-						{% endfor %}
-					</table>
-				</div>
-			</div>
-			<br>
-            {% endpermission %}
-		</div>
-    </div>
+    <section class="lnl-section">
+        <h2 class="lnl-section-title">Approved</h2>
+        <div class="lnl-table-wrap">
+            <table class="table lnl-table lnl-stack-table">
+                <thead><tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">PIT</th>
+                    <th scope="col">Scheduled for</th>
+                    <th scope="col">Actions</th>
+                </tr></thead>
+                <tbody>
+                {% for pit in approved %}
+                    <tr>
+                        <td data-col="title">{{ pit.projectionist.user }}</td>
+                        <td data-label="PIT">{{ pit.level }}</td>
+                        <td data-label="Scheduled for">{{ pit.scheduled_for|when|or_dash }}</td>
+                        <td data-col="actions">
+                            <form class="d-inline" action="{% url 'projection:pit-complete' pit.id %}" method="post">
+                                {% csrf_token %}
+                                <button class="btn btn-primary" type="submit">Complete</button>
+                            </form>
+                            <a href="{% url "projection:manage-request" pit.id %}" class="btn btn-outline-secondary">Modify</a>
+                            <a href="{% url "projection:cancel-request" pit.id %}" class="btn btn-outline-secondary">Cancel</a>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="4">There are currently no PITs scheduled</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="lnl-section">
+        <h2 class="lnl-section-title">Pending</h2>
+        <div class="lnl-table-wrap">
+            <table class="table lnl-table lnl-stack-table">
+                <thead><tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">PIT</th>
+                    <th scope="col">Date requested</th>
+                    <th scope="col">Submitted</th>
+                    <th scope="col">Actions</th>
+                </tr></thead>
+                <tbody>
+                {% for pit in pending %}
+                    <tr>
+                        <td data-col="title">{{ pit.projectionist.user }}</td>
+                        <td data-label="PIT">{{ pit.level }}</td>
+                        <td data-label="Date requested">{{ pit.scheduled_for|when|or_dash }}</td>
+                        <td data-label="Submitted">{{ pit.requested_on }}</td>
+                        <td data-col="actions">
+                            <a href="{% url "projection:manage-request" pit.id %}" class="btn btn-primary">Review</a>
+                            <a href="{% url "projection:cancel-request" pit.id %}" class="btn btn-outline-secondary">Cancel</a>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5">There are currently no new PIT requests to review</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
 {% endblock %}

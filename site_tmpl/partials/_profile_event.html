@@ -1,0 +1,7 @@
+{% comment %}
+    An event in a list on someone's profile (userdetail.html): its Projection bar (`films`, from projection_rows), its
+    name, their hours there (`worked`, an Hours, for the events they worked), its date, and that it was called off.
+{% endcomment %}
+{% load projection_marks status_marks %}
+<li class="{{ event|projection_class:films }}"><a href="{% url "events:detail" event.pk %}">{{ event }}</a>{{ event|projection_word:films }}
+    <span class="text-body-secondary">{% if worked %}{% if worked.category %}{{ worked.category }} · {% elif worked.service %}{{ worked.service.category }} · {% endif %}{{ worked.hours }}&nbsp;h · {% endif %}<span class="text-nowrap">{{ event.datetime_start|date:'M j, Y' }}</span>{% with off=event|off_mark %}{% if off %} · <span class="text-nowrap">{{ off }}{{ event.status }}</span>{% endif %}{% endwith %}</span></li>

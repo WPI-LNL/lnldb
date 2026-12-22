@@ -6,10 +6,12 @@
 
 {% block page %}
 <div class="lnl-filters d-print-none">
-    <span class="lnl-filter-label" id="f-who">Show</span>
-    <div class="btn-group" role="group" aria-labelledby="f-who">
-        <a class="btn btn-outline-secondary{% if not everyone %} active" aria-current="true{% endif %}" href="?who=active">Active members <span class="lnl-count">{{ active_count }}</span></a>
-        <a class="btn btn-outline-secondary{% if everyone %} active" aria-current="true{% endif %}" href="?who=all" title="Alumni, associates and anyone else with a training on record, too">Everyone trained <span class="lnl-count">{{ everyone_count }}</span></a>
+    <div class="lnl-filter">
+        <span class="lnl-filter-label" id="f-who">Show</span>
+        <div class="btn-group" role="group" aria-labelledby="f-who">
+            <a class="btn btn-outline-secondary{% if not everyone %} active" aria-current="true{% endif %}" href="?who=active">Active members <span class="lnl-count">{{ active_count }}</span></a>
+            <a class="btn btn-outline-secondary{% if everyone %} active" aria-current="true{% endif %}" href="?who=all" title="Alumni, associates and anyone else with a training on record, too">Everyone trained <span class="lnl-count">{{ everyone_count }}</span></a>
+        </div>
     </div>
     <div class="lnl-filter flex-grow-1">
         <label for="training-table-find" class="visually-hidden">Find a member</label>
@@ -18,8 +20,8 @@
     </div>
 </div>
 {% if training_data %}
-<div class="table-responsive">
-<table class="table table-hover align-middle lnl-table" id="training-table">
+<div class="lnl-table-wrap">
+<table class="table table-hover align-middle lnl-table lnl-pin-first" id="training-table">
     <thead><tr>
         <th>Name</th>
         {% for training_type in training_types %}
@@ -46,6 +48,6 @@
 </table>
 </div>
 {% else %}
-    <p class="text-body-secondary">No one{% if not everyone %} active{% endif %} has a training on record.</p>
+    <p class="lnl-empty-state">No one{% if not everyone %} active{% endif %} has a training on record.</p>
 {% endif %}
 {% endblock %}

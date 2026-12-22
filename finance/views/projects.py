@@ -1,5 +1,5 @@
 """
-Page 5: the project tag explorer, plus the SGA Funding screens.
+The *Projects* tab, and the *SGA Funding* tab with its requests and budgets.
 
 Project tags are an MPTT forest, so the sidebar here shows the whole tree with
 rollup totals while the main pane shows one branch. Funding requests and
@@ -16,17 +16,18 @@ from django.db.models import F, Prefetch, Sum
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
 
 from finance.calculators import sga_receivables
 from finance.checks import (OverrideForm, acknowledge, overrides_for, record_overrides,
                             take_checks, take_formset_checks, unique_checks)
-from finance.filters import filter_context, get_filter_state
+from finance.filters import back_to, filter_context, get_filter_state
 from finance.forms import (BudgetCategoryFormSet, FRLineItemFormSet, FundingRequestForm,
-                           ProjectTagForm, kind_for)
+                           ProjectTagForm, kind_for, rows_and_blank)
+from finance.locks import locks_books
 from finance.models import (FRLineItem, FundingKind, FundingRequest, LineTotals,
                             ParsedTransaction, ProjectTag, budget_name, current_fiscal_year,
                             money, project_tag_costs)
+from finance.views.shared import counted
 
 
 def _tree_context(state, selected=None, rollup=None):
@@ -79,7 +80,7 @@ def _tree_context(state, selected=None, rollup=None):
 @permission_required('finance.view_subledger', raise_exception=True)
 def project_explorer(request, pk=None):
     """
-    Page 5: two-pane project explorer. Folder tree on the left, the filtered
+    The *Projects* tab, in two panes. Folder tree on the left, the filtered
     ledger for the selected node on the right.
     """
     state = get_filter_state(request)
@@ -410,31 +411,25 @@ def category_blocks(formset, categories):
 
 @login_required
 @permission_required('finance.manage_fundingrequest', raise_exception=True)
+@locks_books
 def funding_edit(request, pk=None):
     """
     Edit a funding request or a budget: the header and its lines together.
 
     The formset is the interesting half: a request is meaningless without the
     lines that break it down, so both are validated before either is written.
-    Formset errors are surfaced as messages because the line rows are rendered
-    as a compact table with no room for per-field error text.
+    Each line and category says what is wrong beside itself, and one message at
+    the top says to look for it.
 
     A budget has one more formset, for its categories: added, renamed,
     reordered and removed on the same page, with each line nested under one.
     A line names its category by a key the page gives it (see
     :func:`category_blocks`), since a category added on the page has no pk
-    until it is saved, so the categories are saved first and the lines are
-    then nested under what each key turned out to be.
+    until it is saved.
     """
     instance = get_object_or_404(FundingRequest, pk=pk) if pk is not None else None
-    # The queue links here to add a request a memo quoted, and wants the row
-    # back afterwards. Only ever a page on this site.
-    next_url = request.GET.get('next') or ''
-    if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()},
-                                           require_https=request.is_secure()):
-        next_url = ''
     lines = _lines_in_order(instance)
-    existing_budget = None
+    categories = existing_budget = None
     override = OverrideForm(prefix='override')
     fixes_needed = False
 
@@ -446,7 +441,6 @@ def funding_edit(request, pk=None):
             # One new request either way: what the lines' checks say about the
             # budget is about the record the header form is about to save.
             formset.instance = form.instance
-        categories = None
         if kind == FundingKind.BUDGET and 'budget_categories-TOTAL_FORMS' in request.POST:
             categories = BudgetCategoryFormSet(request.POST, instance=instance,
                                                prefix='budget_categories')
@@ -461,78 +455,34 @@ def funding_edit(request, pk=None):
         valid = [form.is_valid(), formset.is_valid(),
                  categories is None or categories.is_valid()]
         if all(valid):
-            with reversion.create_revision():
-                reversion.set_user(request.user)
-                reversion.set_comment("%s saved" % FundingKind(kind).label)
-                fr = form.save()
-                by_key = {'': None}
-                if categories is not None:
-                    categories.instance = fr
-                    categories.save()
-                    by_key = categories.by_key()
-                formset.instance = fr
-                formset.assign_categories(by_key)
-                formset.save()
-                if not fr.is_budget:
-                    fr.line_items.update(number='', is_projection=False, category=None)
-                    fr.budget_categories.all().delete()
-                # Every check on the request and its lines ran in this save.
-                written = record_overrides([fr] + [line.instance for line in formset.forms],
-                                           posted.reason_given, request.user)
-            if written:
-                messages.warning(request, "Saved %s past %s. %s on the %s's page and on the "
-                                          "Overrides report." % (
-                                              fr.name, _count(len(written), "check"),
-                                              "It is" if len(written) == 1 else "They are",
-                                              "budget" if fr.is_budget else "request"))
-            else:
-                messages.success(request, "Saved %s." % fr.name)
-            return HttpResponseRedirect(next_url or reverse('finance:fr-detail', args=[fr.pk]))
+            fr = _save_request(request, kind, form, formset, categories, posted.reason_given)
+            # The queue links here to add a request a memo quoted, and wants the row back afterwards.
+            return HttpResponseRedirect(back_to(request, reverse('finance:fr-detail', args=[fr.pk])))
 
         # The checks go in the amber box; everything else is still to fix.
         checks = unique_checks(take_checks(form) + take_formset_checks(formset))
-        for errors in formset.errors:
-            for error in errors.values():
+        formsets = [formset] + ([categories] if categories is not None else [])
+        # A line or a category says what is wrong beside itself. One message here, as they are well down the page.
+        if any(any(part.errors) for part in formsets):
+            messages.error(request, "Fix the problems marked in red below.")
+        for part in formsets:
+            for error in part.non_form_errors():
                 messages.error(request, error)
-        for error in formset.non_form_errors():
-            messages.error(request, error)
-        if categories is not None:
-            for errors in categories.errors:
-                for error in errors.values():
-                    messages.error(request, error)
-            for error in categories.non_form_errors():
-                messages.error(request, error)
-        fixes_needed = bool(form.errors or any(formset.errors) or formset.non_form_errors()
-                            or (categories is not None
-                                and (any(categories.errors) or categories.non_form_errors())))
+        fixes_needed = bool(form.errors or any(any(part.errors) or part.non_form_errors() for part in formsets))
         override = posted.for_page(checks)
-        if posted.ticked_without_reason and checks:
-            override.missing_reason = True
+        override.missing_reason = bool(posted.ticked_without_reason and checks)
         if any(tripped.rule == 'one-budget-a-year' for tripped in checks):
             existing_budget = (FundingRequest.objects.budgets()
                                .filter(fiscal_year=form.instance.fiscal_year or 0)
                                .exclude(pk=instance.pk if instance is not None else None)
                                .first())
     else:
-        if instance is None:
-            wanted = request.GET.get('kind')
-            kind = wanted if wanted in FundingKind.values else FundingKind.REQUEST
+        if instance is not None:
+            kind, initial = instance.kind, {}
         else:
-            kind = instance.kind
-        # A new request can arrive pre-filled from the memo that quoted it:
-        # the number, the name written after it, and the year the number says.
-        # A new budget starts named for its year.
-        initial = {}
-        if instance is None:
-            initial = {key: request.GET[key] for key in ('reference', 'name', 'fiscal_year')
-                       if request.GET.get(key)}
-            initial['kind'] = kind
-            if kind == FundingKind.BUDGET:
-                year = initial.get('fiscal_year') or current_fiscal_year()
-                initial.setdefault('name', budget_name(year))
+            kind, initial = _new_request(request.GET)
         form = FundingRequestForm(instance=instance, initial=initial)
         formset = FRLineItemFormSet(instance=instance, kind=kind, queryset=lines)
-        categories = None
 
     # The categories are on the page whichever type it opens as, so switching
     # a new form to a budget has them to hand; a request's form hides
@@ -549,6 +499,7 @@ def funding_edit(request, pk=None):
         'form': form,
         'formset': formset,
         'categories': categories,
+        'blank_line': rows_and_blank(formset),
         'blocks': category_blocks(formset, categories),
         'kind': kind,
         'is_budget': kind == FundingKind.BUDGET,
@@ -561,6 +512,50 @@ def funding_edit(request, pk=None):
     return render(request, 'finance/funding_form.html', context)
 
 
-def _count(number, word):
-    """ ``1 check``, ``2 checks``. """
-    return "%s %s%s" % (number, word, '' if number == 1 else 's')
+def _new_request(asked):
+    """
+    ``(kind, initial answers)`` for a new request's form. It can arrive
+    pre-filled from the memo that quoted it: the number, the name written after
+    it, and the year the number says. A new budget starts named for its year.
+    """
+    kind = asked.get('kind')
+    if kind not in FundingKind.values:
+        kind = FundingKind.REQUEST
+    initial = {key: asked[key] for key in ('reference', 'name', 'fiscal_year') if asked.get(key)}
+    initial['kind'] = kind
+    if kind == FundingKind.BUDGET:
+        initial.setdefault('name', budget_name(initial.get('fiscal_year') or current_fiscal_year()))
+    return kind, initial
+
+
+def _save_request(request, kind, form, formset, categories, reason):
+    """
+    Save a valid request or budget with its lines, and say so. Returns it.
+
+    The categories are saved first, and the lines then nested under what each
+    key on the page turned out to be.
+    """
+    with reversion.create_revision():
+        reversion.set_user(request.user)
+        reversion.set_comment("%s saved" % FundingKind(kind).label)
+        fr = form.save()
+        by_key = {'': None}
+        if categories is not None:
+            categories.instance = fr
+            categories.save()
+            by_key = categories.by_key()
+        formset.instance = fr
+        formset.assign_categories(by_key)
+        formset.save()
+        if not fr.is_budget:
+            fr.line_items.update(number='', is_projection=False, category=None)
+            fr.budget_categories.all().delete()
+        # Every check on the request and its lines ran in this save.
+        written = record_overrides([fr] + [line.instance for line in formset.forms], reason, request.user)
+    if written:
+        messages.warning(request, "Saved %s past %s. %s on the %s's page and on the Overrides report." % (
+            fr.name, counted(len(written), "check"), "It is" if len(written) == 1 else "They are",
+            "budget" if fr.is_budget else "request"))
+    else:
+        messages.success(request, "Saved %s." % fr.name)
+    return fr

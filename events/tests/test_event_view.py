@@ -7,11 +7,12 @@ from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.cache import cache
 from django.conf import settings
+from django.contrib.messages import get_messages
 from django.http import QueryDict
 from django.test import TestCase
 from django.test.client import RequestFactory
 from data.tests.util import ViewTestCase
-from finance.models import Billing
+from finance.models import Billing, MultiBilling
 from django.utils import timezone
 from reversion.models import Version
 
@@ -69,6 +70,28 @@ class EventBasicViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("events:detail", args=[self.e.pk])))
         self.assertOk(self.client.get(reverse("events:detail", args=[self.e2.pk])))
+
+    def test_billing_tab_of_a_billed_event_entered_after_it_started(self):
+        self.setup()
+        self.user.is_superuser = True
+        self.user.save()
+        mark(self.e3, approved=True, reviewed=True)
+        self.e3.save()
+        models.BaseEvent.objects.filter(pk=self.e3.pk).update(datetime_start=timezone.now() - timezone.timedelta(days=2))
+        models.EventArbitrary.objects.create(event=self.e3, key_name="Video wall", key_value=12000, key_quantity=2)
+        models.EventArbitrary.objects.create(event=self.e3, key_name="Loan", key_value=0)
+        address = reverse("events:detail", args=[self.e3.pk])
+        new_bill = '<a class="btn %s" href="' + reverse("finance:bill-new", args=[self.e3.pk]) + '">Create bill</a>'
+
+        page = self.client.get(address)
+        self.assertContains(page, new_bill % 'btn-primary', html=True)
+        self.assertContains(page, "booked after it started")
+        self.assertContains(page, "$24,000.00")  # as the invoice writes it
+        self.assertNotContains(page, "-$0.00")
+
+        # A second bill is only a correction, so it isn't offered as the next step
+        Billing.objects.create(event=self.e3, date_billed=timezone.now().date(), amount=24000)
+        self.assertContains(self.client.get(address), new_bill % 'btn-outline-secondary', html=True)
 
     def test_new_event(self):
         self.setup()
@@ -528,8 +551,7 @@ class EventBasicViewTest(ViewTestCase):
         # By default user should not have permission to do this
         self.assertOk(self.client.post(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])), 403)
 
-        permission = Permission.objects.get(codename="edit_event_hours")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("edit_event_hours", "view_events")))
 
         self.assertRedirects(self.client.post(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])),
                              reverse("events:add-crew", args=[self.e.pk]))
@@ -537,10 +559,7 @@ class EventBasicViewTest(ViewTestCase):
         # Check that crew member has been removed
         self.assertNotIn(self.user, self.e.crew.all())
 
-        # If event is closed, redirect to detail page (will need view_event permission)
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
-
+        # If event is closed, redirect to detail page
         mark(self.e, closed=True)
         self.e.save()
         self.assertRedirects(self.client.post(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])),
@@ -995,6 +1014,91 @@ class EventBasicViewTest(ViewTestCase):
         event = self._billed_for_worktag(event_name='Nobody to bill')
         self.assertOk(self.client.get(reverse("events:worktag-form", args=[event.pk])))
 
+    def test_a_correction_bill_takes_a_worktag_after_the_first_was_paid(self):
+        for codename in ('view_events', 'edit_org_billing', 'bill_event'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        event = self._billed_for_worktag(event_name='Billed twice', entered_into_workday=True)
+        event.billings.update(date_paid=timezone.localdate(), isd_number='25000001-ISD')
+        url = reverse("events:worktag-form", args=[event.pk])
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.assertEqual(models.BaseEvent.objects.get(pk=event.pk).status, 'Paid')
+        second = Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=50)
+        self.assertOk(self.client.get(url))
+        event = models.BaseEvent.objects.get(pk=event.pk)
+        self.assertEqual((event.status, event.last_bill), ('Paid', second))  # Paid once any bill is
+        second.isd_number = '25000002-ISD'
+        second.save()
+        self.assertEqual(self.client.get(url).status_code, 302)
+
+    def test_worktag_form_says_nothing_before_it_is_clear_who_is_asking(self):
+        sender = UserFactory.create(first_name='Pat', last_name='Example')
+        event = self._billed_for_worktag(event_name='Paid by Drama', billing_org=OrgFactory.create(), workday_fund=810,
+                                         worktag='1111-AG', workday_entered_by=sender)
+        url = reverse("events:worktag-form", args=[event.pk])
+        self.assertOk(self.client.get(url), 403)
+        self.client.logout()
+        response = self.client.get(url)
+        self.assertRedirects(response, '/login/?next=%s' % url, fetch_redirect_response=False)
+        self.assertEqual([str(message) for message in get_messages(response.wsgi_request)], [])
+        self.client.force_login(self.user)
+        self.assertNotContains(self.client.get(reverse("my:workorders")), 'Pat Example')
+        # The emailed link still opens it, and says who filled it in
+        self.assertContains(self.client.get(url, {'verification': event.workday_form_hash}), 'Pat Example')
+
+    def test_the_worktag_form_says_it_was_filled_out_only_when_opened(self):
+        event = self._billed_for_worktag(event_name='Paid by Drama', billing_org=OrgFactory.create(), workday_fund=810,
+                                         worktag='1111-AG', workday_entered_by=self.user)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'edit_org_billing')))
+        url = reverse("events:worktag-form", args=[event.pk])
+        self.assertContains(self.client.get(url), 'You are editing it')
+        page = self.client.post(url, {'workday_fund': 810, 'worktag': '2222-AG', 'workday_form_comments': ''}, follow=True)
+        self.assertContains(page, 'Billing info received')
+        self.assertNotContains(page, 'You are editing it')
+
+    def test_the_worktag_form_says_an_event_is_on_a_bill_with_others(self):
+        event = self._billed_for_worktag(event_name='Paid by Drama', billing_org=OrgFactory.create())
+        event.billings.all().delete()
+        bill = MultiBilling.objects.create(date_billed=timezone.localdate(), amount=10)
+        bill.events.add(event)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'edit_org_billing')))
+        url = reverse("events:worktag-form", args=[event.pk])
+        self.assertContains(self.client.get(url, follow=True), 'on a bill with others')
+        bill.date_paid = timezone.localdate()
+        bill.save()
+        self.assertContains(self.client.get(url, follow=True), 'already been paid')
+
+    def test_extras_with_no_services_are_on_the_services_tab(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        event = Event2019Factory.create()
+        lighting = models.Category.objects.create(name='Lighting')
+        hazer = models.Extra.objects.create(name='Hazer', cost=10, desc='', category=lighting)
+        models.ExtraInstance.objects.create(event=event, extra=hazer, quant=2)
+        page = self.client.get(reverse('events:detail', args=[event.pk]))
+        self.assertContains(page, 'Hazer')
+        self.assertNotContains(page, 'No services yet')
+
+    def test_the_treasurer_hears_of_charges_changed_after_the_review(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'adjust_event_charges')))
+        event = Event2019Factory.create(event_name='Gala', approved=True, uses_new_discounts=True)
+
+        def post(page, prefix, **fields):
+            mail.outbox = []
+            data = {'%s-0-%s' % (prefix, name): value for name, value in fields.items()}
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(self.client.post(reverse('events:' + page, args=[event.pk]), dict({
+                    prefix + '-TOTAL_FORMS': 1 if fields else 0, prefix + '-INITIAL_FORMS': 0}, **data)).status_code, 302)
+            return [(message.subject, settings.EMAIL_TARGET_T in message.bcc) for message in mail.outbox]
+
+        charge = {'key_name': 'Credit', 'key_value': '-45.00', 'key_quantity': 1}
+        self.assertEqual(post('oneoffs', 'arbitraryfees', **charge), [])
+        mark(event, reviewed=True)
+        event.save()
+        told = [('Reviewed event edited', True)]
+        self.assertEqual(post('oneoffs', 'arbitraryfees', **charge), told)
+        self.assertIn('One-off charges', mail.outbox[0].body)
+        self.assertEqual(post('rentals', 'rentals', name='Truck', cost='80.00', quantity=1), told)
+        self.assertEqual(post('oneoffs', 'arbitraryfees'), [])  # nothing changed
+
     def test_workday_entry(self):
         self.setup()
 
@@ -1003,6 +1107,12 @@ class EventBasicViewTest(ViewTestCase):
 
         # Will need view_event permission for redirects
         permission = Permission.objects.get(codename="view_events")
+        self.user.user_permissions.add(permission)
+
+        # User will need permission (also only works with Event2019 objects)
+        self.assertOk(self.client.get(reverse("events:worktag-form", args=[self.e3.pk])), 403)
+
+        permission = Permission.objects.get(codename="edit_org_billing")
         self.user.user_permissions.add(permission)
 
         # Should redirect to detail page - Event must have been reviewed
@@ -1044,12 +1154,6 @@ class EventBasicViewTest(ViewTestCase):
 
         self.e3.entered_into_workday = False
         self.e3.save()
-
-        # User will need permission (also only works with Event2019 objects)
-        self.assertOk(self.client.get(reverse("events:worktag-form", args=[self.e3.pk])), 403)
-
-        permission = Permission.objects.get(codename="edit_org_billing")
-        self.user.user_permissions.add(permission)
 
         # Should load ok
         self.assertOk(self.client.get(reverse("events:worktag-form", args=[self.e3.pk])))
@@ -1129,7 +1233,7 @@ class EventBasicViewTest(ViewTestCase):
 
 class EventListBasicViewTest(ViewTestCase):
     def setUp(self):
-        super(EventListBasicViewTest, self).setUp()
+        super().setUp()
         # The old list addresses now redirect to the one event list (?status=...); follow them there.
         get = self.client.get
         self.client.get = lambda *args, **kwargs: get(*args, **dict({'follow': True}, **kwargs))

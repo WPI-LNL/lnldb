@@ -36,7 +36,7 @@ def workday(op, amount, day, memo='Gaff tape, consumables, (4521)', supplier='B&
                                   'ledger_account': '71100:Supplies'})
 
 
-class BudgetFormMixin(object):
+class BudgetFormMixin:
     """
     The FY27 budget: 4521 Gaff tape under Consumables, 4541 Film rights,
     4523 Gel (approved, nothing spent) and 4560 Gobos (pending). Receipts are
@@ -44,7 +44,7 @@ class BudgetFormMixin(object):
     """
 
     def setUp(self):
-        super(BudgetFormMixin, self).setUp()
+        super().setUp()
         media = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, media, True)
         storage = override_settings(MEDIA_ROOT=media)
@@ -255,7 +255,7 @@ class SaveAnswersTests(BudgetFormMixin, FinanceViewTestCase):
 class PageTests(BudgetFormMixin, FinanceViewTestCase):
 
     def setUp(self):
-        super(PageTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'manage_fundingrequest')
         entry = self.spend(self.gaff, '120.00', workday('Supplier Invoice: 26100010-SIN',
                                                         '-120.00', 2))

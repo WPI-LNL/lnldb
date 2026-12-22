@@ -22,13 +22,20 @@ from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Div, Layout
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
-from django.db.models import F, Q, Value
+from django.db.models import F, Prefetch, Q, Value
 from django.forms.models import BaseInlineFormSet, ModelChoiceIterator, inlineformset_factory
+from django.forms.utils import pretty_name
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.utils.functional import cached_property
+from django.utils.html import format_html
 from mptt.forms import TreeNodeChoiceField
 
+from data.forms import LinesInlineFormSet
+from data.templatetags.lnldb_tags import share_choices
+from events.models import BaseEvent
 from finance.checks import check_form, note_override
+from finance.filters import plausible_year
 from finance.importers import CSV_EXTENSIONS, XLSX_EXTENSIONS
 from finance.models import (ZERO, BalanceCheckpoint, BudgetCategory, DrawsOn, Encumbrance,
                             FRLineItem, FundingKind, FundingRequest, FundSource,
@@ -60,10 +67,8 @@ def finance_form_helper(**attrs):
         ``partials/_vendor_assets.html``). Crispy's copy of the form media would
         load the script a second time and bind every event picker twice.
 
-    Both were previously copied, comment and all, into six ``__init__``
-    methods. That is six places to edit the day ajax_select bumps a jQuery
-    version, and five chances to miss one, and a form that misses it renders
-    correctly right up until someone opens the event picker on it.
+    A form that misses these renders correctly right up until someone opens
+    the event picker on it, so every finance form gets its helper here.
 
     Anything else is passed as a keyword and set on the helper, which is how
     the Entry page asks for its horizontal layout without a second copy of the
@@ -75,6 +80,36 @@ def finance_form_helper(**attrs):
     for name, value in attrs.items():
         setattr(helper, name, value)
     return helper
+
+
+def share_row_choices(rows):
+    """
+    Have the forms on one page read each dropdown once between them, rather
+    than once each. Rows can have different fields (money in, money out, a
+    refund), so it goes field by field. Called just before they are drawn.
+    """
+    for name in {name for row in rows for name, field in row.fields.items()
+                 if isinstance(field, forms.ModelChoiceField) and not field.widget.is_hidden}:
+        # Rows known to offer the same take the first one's choices; the first ones are compared by their queries.
+        alike = {}
+        for row in rows:
+            if name in row.fields:
+                key = row.offer_key() if isinstance(row, BaseAllocationForm) else row
+                alike.setdefault(key, []).append(row)
+        share_choices([same[0] for same in alike.values()], [name])
+        for first, *others in alike.values():
+            for row in others:
+                row.fields[name].widget.choices = first.fields[name].widget.choices
+
+
+def rows_and_blank(formset):
+    """
+    The blank row of ``formset`` that a page copies for each one added, once it
+    and the rows before it share their dropdowns (:func:`share_row_choices`).
+    """
+    blank = formset.empty_form
+    share_row_choices([*formset, blank])
+    return blank
 
 
 class ProjectTagChoiceField(TreeNodeChoiceField):
@@ -94,7 +129,7 @@ class ProjectTagChoiceField(TreeNodeChoiceField):
         kwargs.setdefault('queryset', ProjectTag.objects.filter(archived=False))
         kwargs.setdefault('required', False)
         kwargs.setdefault('label', "Project")
-        super(ProjectTagChoiceField, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     def label_from_instance(self, obj):
         """ Render one option at its depth in the tree. """
@@ -122,7 +157,7 @@ class FRLineSelect(forms.Select):
         picker to one request's lines (routing.js, rule 6), and the kind is
         how the fund narrows it to a budget's lines or a request's (rule 1).
         """
-        option = super(FRLineSelect, self).create_option(name, value, *args, **kwargs)
+        option = super().create_option(name, value, *args, **kwargs)
         line = getattr(value, 'instance', None)
         if line is not None:
             option['attrs']['data-request'] = str(line.funding_request_id)
@@ -138,7 +173,7 @@ class FRLineChoiceIterator(ModelChoiceIterator):
     request, the way the project pickers nest a sub-project under its parent::
 
         FY26 · F.26.6 A Term Films
-            └ Film Rights — $5000.00 left
+            └ Film Rights — $5,000.00 left
             └ Concessions — $120.00 left
 
     Requests come in the order their lines first appear, which
@@ -196,7 +231,7 @@ class FRLineChoiceField(forms.ModelChoiceField):
         kwargs.setdefault('queryset', FRLineItem.objects.none())
         kwargs.setdefault('required', False)
         kwargs.setdefault('label', "Funding request line")
-        super(FRLineChoiceField, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         # What routing.js calls the box when the fund draws on budgets.
         self.widget.attrs['data-budget-label'] = "Budget line"
 
@@ -214,7 +249,7 @@ class FundingKindSelect(forms.Select):
 
     def create_option(self, name, value, *args, **kwargs):
         """ Attach ``data-kind``: request or budget. """
-        option = super(FundingKindSelect, self).create_option(name, value, *args, **kwargs)
+        option = super().create_option(name, value, *args, **kwargs)
         request = getattr(value, 'instance', None)
         if request is not None:
             option['attrs']['data-kind'] = request.kind
@@ -243,7 +278,7 @@ class LineRequestChoiceField(forms.ModelChoiceField):
         kwargs.setdefault('label', "Funding request")
         kwargs.setdefault('empty_label', "Any")
         kwargs.setdefault('help_text', "Lists only its lines in the line picker.")
-        super(LineRequestChoiceField, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.widget.attrs['data-budget-label'] = "Budget"
 
     def label_from_instance(self, obj):
@@ -324,10 +359,8 @@ class RefundTargetChoiceField(forms.ModelChoiceField):
     The "Refund of" picker.
 
     Its options are other people's purchases, and a ``ParsedTransaction``
-    stringifies as "Expense -129.00", so this dropdown was thirty rows of the
-    word Expense and a number, with nothing to say which purchase each one was.
-    See :attr:`finance.models.ParsedTransaction.picker_label` for what it says
-    instead.
+    stringifies as "Expense -129.00", which doesn't say which purchase it is.
+    So each option is its :attr:`finance.models.ParsedTransaction.picker_label`.
     """
 
     def __init__(self, *args, **kwargs):
@@ -342,7 +375,7 @@ class RefundTargetChoiceField(forms.ModelChoiceField):
         kwargs.setdefault('required', False)
         kwargs.setdefault('label', "Refund of")
         kwargs.setdefault('empty_label', "Not a refund: this is money coming in")
-        super(RefundTargetChoiceField, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     def label_from_instance(self, obj):
         """ Label the option with the purchase, not the word "Expense". """
@@ -366,7 +399,7 @@ class FundingRequestChoiceField(forms.ModelChoiceField):
         kwargs.setdefault('queryset', FundingRequest.objects.none())
         kwargs.setdefault('required', False)
         kwargs.setdefault('label', "SGA funding request")
-        super(FundingRequestChoiceField, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.widget.attrs.setdefault('data-budget-label', "SGA budget")
 
     def label_from_instance(self, obj):
@@ -374,18 +407,31 @@ class FundingRequestChoiceField(forms.ModelChoiceField):
         return obj.picker_label
 
 
+class MultiBillChoiceIterator(ModelChoiceIterator):
+    """
+    The list only counts each bill's events, for a bill named by them, so it
+    reads no more of them than that. The bill chosen is fetched whole.
+    """
+
+    def __init__(self, field):
+        super().__init__(field)
+        self.queryset = self.queryset.prefetch_related(None).prefetch_related(
+            Prefetch('events', BaseEvent.objects.non_polymorphic().only('pk')))
+
+
 class MultiBillChoiceField(forms.ModelChoiceField):
     """
     The multi-bill a payment is for, labeled with its name, when it was sent
     and what it came to: the three things a Treasurer matches a payment by.
     """
+    iterator = MultiBillChoiceIterator
 
     def __init__(self, *args, **kwargs):
         """ Start empty; the form fills the queryset in. """
         kwargs.setdefault('queryset', MultiBilling.objects.none())
         kwargs.setdefault('required', False)
         kwargs.setdefault('label', "Linked multi-bill")
-        super(MultiBillChoiceField, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     def label_from_instance(self, obj):
         """ "Fall films · Oct 3, 2026 · $1,200.00", and "paid" once it is. """
@@ -405,7 +451,7 @@ class RevenueSourceSelect(forms.Select):
 
     def create_option(self, name, value, *args, **kwargs):
         """ Attach the fund this source pays into. """
-        option = super(RevenueSourceSelect, self).create_option(name, value, *args, **kwargs)
+        option = super().create_option(name, value, *args, **kwargs)
         source = getattr(value, 'instance', None)
         if source is not None and source.credits_fund_id:
             option['attrs']['data-credits-fund'] = str(source.credits_fund_id)
@@ -414,10 +460,10 @@ class RevenueSourceSelect(forms.Select):
 
 class FundSourceSelect(forms.Select):
     """
-    Tags each option with whether that fund needs a funding request line, so
-    the browser can show or hide the FR picker without a round trip. The
-    server re-checks regardless; this only saves the Treasurer from being
-    offered a field that cannot legally be filled in.
+    Tags each option with whose lines that fund is charged to, if any, so the
+    browser can show or hide the line picker without a round trip. The server
+    re-checks regardless; this only saves the Treasurer from being offered a
+    field that shouldn't be filled in.
     """
 
     def create_option(self, name, value, *args, **kwargs):
@@ -426,17 +472,13 @@ class FundSourceSelect(forms.Select):
         ``request`` or ``budget``, which routing.js matches against each line's
         ``data-kind``.
         """
-        option = super(FundSourceSelect, self).create_option(name, value, *args, **kwargs)
+        option = super().create_option(name, value, *args, **kwargs)
         fund = getattr(value, 'instance', None)
         if fund is not None and getattr(fund, 'draws_on', ''):
             option['attrs']['data-requires-fr'] = '1'
             option['attrs']['data-draws-on'] = fund.draws_on
         return option
 
-
-# ---------------------------------------------------------------------------
-# Global filter bar
-# ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
 # Uploading a Workday export (CSV or .xlsx)
@@ -451,7 +493,7 @@ class MultipleFileField(forms.FileField):
     """ A file field whose cleaned value is a list of the files chosen, one or more. """
 
     def clean(self, data, initial=None):
-        single = super(MultipleFileField, self).clean
+        single = super().clean
         if isinstance(data, (list, tuple)):
             if not data:
                 return [single(None, initial)]
@@ -483,7 +525,7 @@ class WorkdayCSVUploadForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         """ Render without a ``<form>`` tag; the template supplies one. """
-        super(WorkdayCSVUploadForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = finance_form_helper()
 
     def clean_csv_file(self):
@@ -512,6 +554,24 @@ class WorkdayCSVUploadForm(forms.Form):
 # ---------------------------------------------------------------------------
 # Allocation slices
 # ---------------------------------------------------------------------------
+
+def name_boxes(form):
+    """
+    Name each box for a screen reader by its field, on a form drawn without labels: a table's row, or a bulk bar.
+
+    The cross-year tick box is left out, because its words are always beside it.
+    """
+    for name, field in form.fields.items():
+        if name != 'allow_cross_year_fr' and not field.widget.is_hidden:
+            field.widget.attrs['aria-label'] = field.label or pretty_name(name)
+
+
+#: What the request pickers offer: every request, closed ones included, newest
+#: first, because SGA pays for a request after the spending, often once it is
+#: closed. Budgets too, for SGA's deposit and money returned to SGA. Built once:
+#: working out its totals' SQL again for each row was a good part of the queue.
+REQUESTS_TO_PAY = FundingRequest.objects.with_totals().order_by('-fiscal_year', 'kind', 'reference', 'name')
+
 
 class BaseAllocationForm(forms.ModelForm):
     """
@@ -585,10 +645,14 @@ class BaseAllocationForm(forms.ModelForm):
         # Precomputed by callers that render many rows, so the queue works out
         # each line's routing once instead of once per form.
         self._suggestions = kwargs.pop('suggestions', None)
+        # The same dict for every new row on a page, so each question
+        # _offers() asks the database is asked once.
+        offered = kwargs.pop('offered', None)
+        self._offered = {} if offered is None else offered
         #: ``{field name: Suggestion}`` for whatever was filled in from the
         #: export, so templates can say so beside the box. Never a guess.
         self.autofilled = {}
-        super(BaseAllocationForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         if self.parent_transaction is None and self.instance.pk:
             self.parent_transaction = self.instance.parent_transaction
@@ -606,11 +670,7 @@ class BaseAllocationForm(forms.ModelForm):
                      .select_related('credits_fund'))
         self._narrow('project_tag',
                      self._live_or_saved('project_tag', ProjectTag.objects.filter(archived=False)))
-        # Every request, closed ones included, newest first: SGA pays for a
-        # request after the spending, often once it is closed. Budgets too,
-        # for SGA's deposit and money returned to SGA.
-        self._narrow('funding_request', FundingRequest.objects.with_totals()
-                     .order_by('-fiscal_year', 'kind', 'reference', 'name'))
+        self._narrow('funding_request', REQUESTS_TO_PAY)
         # Paid ones too: the payment that pays a bill is often settled after
         # the bill was marked paid by hand.
         self._narrow('linked_multibill', MultiBilling.objects.select_related('org')
@@ -640,10 +700,9 @@ class BaseAllocationForm(forms.ModelForm):
         Put ``form-control`` on every text-like widget, ``form-select`` on a select.
 
         Django renders a bare ``<select>``, crispy adds the class itself, and
-        django-ajax-selects does its own thing, so the same three fields came
-        out looking like three different form libraries depending on which page
-        they were on. Checkboxes and file inputs are left alone: Bootstrap's
-        ``form-control`` is wrong for both. A select needs Bootstrap 5's
+        django-ajax-selects does its own thing, so without this the same field
+        would look different from page to page. Checkboxes and file inputs are
+        left alone: Bootstrap's ``form-control`` is wrong for both. A select needs Bootstrap 5's
         ``form-select``, which draws its arrow; ``form-control`` hides it.
         """
         for field in self.fields.values():
@@ -680,6 +739,16 @@ class BaseAllocationForm(forms.ModelForm):
         if self.data:
             return bool(self.data.get(self.add_prefix('allow_cross_year_fr')))
         return bool(self.initial.get('allow_cross_year_fr'))
+
+    def offer_key(self):
+        """
+        What decides the choices this row's dropdowns offer. New rows of one
+        year offer the same ones, so a page reads them once; a saved or
+        submitted row can offer something only it holds, so it stands alone.
+        """
+        if self.instance.pk or self.is_bound:
+            return self
+        return type(self), self._entry_fiscal_year(), self._cross_year_requested()
 
     def _narrow_fr_lines(self):
         """
@@ -734,8 +803,8 @@ class BaseAllocationForm(forms.ModelForm):
 
         Two of the three are not model fields, and a ModelForm puts declared
         extras after every model field, so on a page crispy renders whole,
-        the box that narrows the line picker and the one that widens it came
-        out at the bottom of the form, under the receipt. The queue and the
+        the box that narrows the line picker and the one that widens it would
+        come out at the bottom of the form, under the receipt. The queue and the
         split modal place each field by hand, and are unaffected.
         """
         if 'fr_line_target' not in self.fields:
@@ -856,7 +925,10 @@ class BaseAllocationForm(forms.ModelForm):
             # subclass does not render it.
             if field is None or self.initial.get(name):
                 continue
-            if not self._offers(field, suggestion.value):
+            asked = (name, suggestion.value, self.offer_key())
+            if asked not in self._offered:
+                self._offered[asked] = self._offers(field, suggestion.value)
+            if not self._offered[asked]:
                 continue
             self.initial[name] = suggestion.value
             self.autofilled[name] = suggestion
@@ -883,7 +955,7 @@ class BaseAllocationForm(forms.ModelForm):
 
         A filled-in fund is marked whatever answered it, for rule 5: choosing
         the kind of income decides the fund, and a fund nobody chose by hand
-        must give way to that rather than be refused on save.
+        must give way to that rather than be stopped by a check on save.
         """
         if (suggestion.source != AWARD
                 and name not in ('fund_source', 'lnl_spend_category')):
@@ -953,12 +1025,13 @@ class BaseAllocationForm(forms.ModelForm):
 
         Read from the raw data rather than ``cleaned_data`` because the answer
         is needed in ``__init__``, long before validation: it decides which
-        fields the form even has. Subclasses that fix the direction from the
-        bank line still have to consult it, so it lives here rather than inline
-        in :meth:`_direction`.
+        fields the form even has. A box posted empty was cleared, so the saved
+        purchase only counts for a form without the box. Subclasses that fix
+        the direction from the bank line still have to consult it, so it lives
+        here rather than inline in :meth:`_direction`.
         """
-        return bool(self.data.get(self.add_prefix('refund_of'))
-                    or self.instance.refund_of_id)
+        key = self.add_prefix('refund_of')
+        return bool(self.data.get(key) if key in self.data else self.instance.refund_of_id)
 
     def _direction(self):
         """ ``'revenue'`` or ``'expense'`` for the row being edited. """
@@ -968,6 +1041,9 @@ class BaseAllocationForm(forms.ModelForm):
             try:
                 amount = Decimal(raw) if raw not in (None, '') else None
             except (InvalidOperation, TypeError, ValueError):
+                amount = None
+            if amount is not None and not amount.is_finite():
+                # "nan" is a Decimal, but can't be compared.
                 amount = None
         if amount is None and self.instance.pk:
             amount = self.instance.amount
@@ -1044,24 +1120,26 @@ class BaseAllocationForm(forms.ModelForm):
         Two answers cover nearly every line, and the help says which is which:
         an SGA reimbursement repays a funding request, and everything else
         (event billing above all) is the account's own money.
+
+        Crispy prints a help text as it is, so the names typed in the admin go
+        in with ``format_html``, here and in :meth:`_apply_partition_default`.
         """
         own = own_fund_for_account(getattr(self.parent_transaction, 'partition_code_label', ''))
-        tail = (" Everything else on %s is %s." % (self.parent_transaction.partition_code_label, own)
+        tail = (format_html(" Everything else on {} is {}.", self.parent_transaction.partition_code_label, own)
                 if own is not None else "")
-        return ("The pot this money adds to. An SGA reimbursement goes to the fund that "
-                "spent it, which brings that fund back towards zero." + tail)
+        return format_html("The pot this money adds to. An SGA reimbursement goes to the fund that "
+                           "spent it, which brings that fund back towards zero.{}", tail)
 
     def _apply_partition_default(self):
         """
         Start the Projection tick box from the org code the money left, and say
         what changing it means.
 
-        It used to be disabled outright. That made the common case impossible
-        to record: a Projection purchase bought out of the main account on an
+        The code only sets the starting position, and the Treasurer has the
+        final say: a Projection purchase bought out of the main account on an
         SGA funding request is 226-AG money and Projection spending at the same
-        time. So the code sets the starting position and the Treasurer has the
-        final say: with a warning, and on the account SGA funds directly for
-        Projection, with a written reason.
+        time. Crossing shows a warning, and on the account SGA funds directly
+        for Projection it needs a written reason.
         """
         parent = self.parent_transaction
         field = self.fields.get('is_projection')
@@ -1076,14 +1154,14 @@ class BaseAllocationForm(forms.ModelForm):
         side = "Projection" if match['is_projection'] else "Event Production"
         other = "Event Production" if match['is_projection'] else "Projection"
         if match.get('crossing_requires_reason'):
-            field.help_text = (
-                "Paid out of %s, so it starts as %s spending. Counting it as %s is allowed "
-                "but has to be explained in the audit note." % (match['code'], side, other))
+            field.help_text = format_html(
+                "Paid out of {}, so it starts as {} spending. Counting it as {} is allowed "
+                "but has to be explained in the audit note.", match['code'], side, other)
         else:
-            field.help_text = (
-                "Paid out of %s, so it starts as %s spending. Change it if the money was "
-                "really for %s, which is normal when SGA reimburses this account."
-                % (match['code'], side, other))
+            field.help_text = format_html(
+                "Paid out of {}, so it starts as {} spending. Change it if the money was "
+                "really for {}, which is normal when SGA reimburses this account.",
+                match['code'], side, other)
 
     def clean(self):
         """
@@ -1097,7 +1175,7 @@ class BaseAllocationForm(forms.ModelForm):
         ``Meta.fields`` clears it on every save, so a field an entry must keep
         has to be rendered.
         """
-        cleaned = super(BaseAllocationForm, self).clean()
+        cleaned = super().clean()
         # Fields stripped above are absent from cleaned_data; re-assert them as
         # None on the instance so model validation sees a consistent picture.
         for name in (ParsedTransaction.REVENUE_FIELDS + ParsedTransaction.EXPENSE_FIELDS
@@ -1114,7 +1192,31 @@ class BaseAllocationForm(forms.ModelForm):
         self._default_fund_from_source(cleaned)
         self._check_fund_and_fr_line(cleaned)
         self._default_event_expense_category(cleaned)
+        self._check_amount_seen(cleaned)
         return cleaned
+
+    def _remember_amount(self):
+        """
+        Send the amount the page was drawn with back beside the one typed, so
+        a page left open can't write an old figure over what a match has since
+        left of an encumbrance. See :meth:`_check_amount_seen`.
+        """
+        if self.instance.pk:
+            self.fields['amount_seen'] = forms.DecimalField(
+                required=False, max_digits=12, decimal_places=2, widget=forms.HiddenInput,
+                initial=self.instance.amount)
+
+    def _check_amount_seen(self, cleaned):
+        """
+        Refuse an amount typed over one that has changed since the page was
+        drawn. Typing what it is already is fine: a second click on Save does.
+        """
+        seen, typed = cleaned.get('amount_seen'), cleaned.get('amount')
+        if None not in (seen, typed) and money(self.instance.amount) not in (money(seen), money(typed)):
+            self.add_error('amount', (
+                "This was %s when you opened the page and is %s now: someone has drawn on it or changed it "
+                "since. Open the page again to change it."
+                % (dollars(abs(seen)), dollars(abs(self.instance.amount)))))
 
     def _default_fund_from_source(self, cleaned):
         """
@@ -1123,7 +1225,7 @@ class BaseAllocationForm(forms.ModelForm):
         SGA pays each of its three kinds of money into its own fund, so the
         source and the fund are one answer given twice. routing.js fills the
         box in the browser; this covers a form posted without it. Only a blank
-        is filled: a fund that disagrees is the model's to refuse, by name.
+        is filled: a fund that disagrees is for the model's check to stop, by name.
         """
         if 'fund_source' not in self.fields or cleaned.get('fund_source'):
             return
@@ -1197,7 +1299,9 @@ class BaseAllocationForm(forms.ModelForm):
 
         # Crossing fiscal years is legal, but has to be deliberate: the tick
         # box is this rule's Save anyway, and it is recorded like one.
-        entry_year = self._entry_fiscal_year()
+        # By the date being saved, where the form has one, not the date it had.
+        dated = cleaned.get('effective_date')
+        entry_year = fiscal_year_for(dated) if dated else self._entry_fiscal_year()
         request_year = line.funding_request.fiscal_year
         if request_year != entry_year:
             said = ("This is FY%s spending but %s is an FY%s %s."
@@ -1209,6 +1313,14 @@ class BaseAllocationForm(forms.ModelForm):
             else:
                 self.add_error('fr_line_target', "%s If that is right, tick “Charge "
                                                  "a different fiscal year”." % said)
+
+    def _drop_inherited_routing(self):
+        """
+        Take the boxes off for what a refund takes from its purchase: the
+        purchase already holds the one right answer for each.
+        """
+        for name in ParsedTransaction.REFUND_INHERITED + ('allow_cross_year_fr', 'fr_request'):
+            self.fields.pop(name, None)
 
     def _update_errors(self, errors):
         """
@@ -1224,7 +1336,7 @@ class BaseAllocationForm(forms.ModelForm):
                     else NON_FIELD_ERRORS
                 rehomed.setdefault(target, []).extend(messages)
             errors = ValidationError(rehomed)
-        return super(BaseAllocationForm, self)._update_errors(errors)
+        return super()._update_errors(errors)
 
 
 class AllocationForm(BaseAllocationForm):
@@ -1235,12 +1347,11 @@ class AllocationForm(BaseAllocationForm):
     and what it was for. Both are structural (reports group by them and a
     blank makes a line uncountable) so both are required.
 
-    The audit explanation and the receipt are not. They used to be, and that
-    made this page unusable for its most common job: fixing a spend category
-    that was picked wrong three weeks ago meant first producing a receipt for
-    somebody else's purchase, or inventing a sentence about it. A line missing
-    its paperwork is a line to chase, not a line to lock, so the page asks
-    for both, says which are missing, and saves either way.
+    The audit explanation and the receipt are not. This page's most common job
+    is fixing a spend category picked wrong three weeks ago, which must not
+    need a receipt for somebody else's purchase. A line missing its paperwork
+    is a line to chase, not a line to lock, so the page asks for both, says
+    which are missing, and saves either way.
     """
     REQUIRED_ON_EXPENSES = ('fund_source', 'lnl_spend_category')
     REQUIRED_ON_REVENUE = ('fund_source',)
@@ -1253,7 +1364,7 @@ class AllocationForm(BaseAllocationForm):
         as a choice. This form is for fixing a wrongly settled category, which
         should not need somebody else's receipt.
         """
-        super(AllocationForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         receipt = self.fields.get('receipt_file')
         if receipt is not None and not receipt.required:
             receipt.help_text = ("Attach one if you have it. Entries without a receipt can "
@@ -1261,6 +1372,7 @@ class AllocationForm(BaseAllocationForm):
         explanation = self.fields.get('audit_explanation')
         if explanation is not None and not explanation.required:
             explanation.help_text = "Optional, but the first thing an auditor asks for."
+        self._remember_amount()
         self.helper = finance_form_helper(
             label_class='col-md-4', field_class='col-md-8', form_class='form-horizontal')
 
@@ -1274,19 +1386,30 @@ class AllocationForm(BaseAllocationForm):
         submitted, so clearing the purchase brings the boxes back to file the
         money as something else.
         """
-        super(AllocationForm, self)._apply_direction_rules()
+        super()._apply_direction_rules()
         if self.is_bound:
             refund = self.data.get(self.add_prefix('refund_of'))
         else:
             refund = self.instance.refund_of_id or self.initial.get('refund_of')
         if refund:
-            for name in ParsedTransaction.REFUND_INHERITED + ('allow_cross_year_fr', 'fr_request'):
-                self.fields.pop(name, None)
+            self._drop_inherited_routing()
+
+    def _is_encumbrance(self):
+        return self.instance.pk is not None and self.instance.entry_type == ParsedTransaction.ENCUMBRANCE
+
+    def _direction(self):
+        """ An encumbrance is money going out, whichever sign was typed. """
+        return 'expense' if self._is_encumbrance() else super()._direction()
+
+    def clean_amount(self):
+        """ An encumbrance's amount takes either sign, as on the encumbrance's own page. """
+        amount = self.cleaned_data['amount']
+        return -abs(amount) if amount is not None and self._is_encumbrance() else amount
 
 
 class ReconcileForm(BaseAllocationForm):
     """
-    The fast single-line form used in the ingestion queue (Page 3).
+    The fast single-line form used in the queue.
 
     Amount and date are inherited from the bank line, so the Treasurer only
     supplies routing.
@@ -1297,12 +1420,6 @@ class ReconcileForm(BaseAllocationForm):
     REQUIRED_ON_EXPENSES = ('fund_source',)
     REQUIRED_ON_REVENUE = ('fund_source',)
 
-    #: Routing a credit takes from the purchase it reverses, rather than asking
-    #: for it again. There is exactly one right answer for every one of these
-    #: and the original entry already holds it, so the queue fills them in and
-    #: shows no boxes at all. See ``ParsedTransaction.REFUND_INHERITED``.
-    REFUND_INHERITED = ParsedTransaction.REFUND_INHERITED
-
     class Meta(BaseAllocationForm.Meta):
         fields = ('refund_of', 'linked_event', 'linked_multibill', 'non_event_revenue_type',
                   'fund_source', 'funding_request', 'lnl_spend_category', 'fr_line_target', 'project_tag',
@@ -1310,7 +1427,7 @@ class ReconcileForm(BaseAllocationForm):
 
     def __init__(self, *args, **kwargs):
         """ Compact styling: this form is rendered many times down one page. """
-        super(ReconcileForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = finance_form_helper()
         for field in self.fields.values():
             if getattr(field, 'empty_label', None) == '---------':
@@ -1332,7 +1449,7 @@ class ReconcileForm(BaseAllocationForm):
         """
         if self.parent_transaction is not None and self.parent_transaction.net_amount <= 0:
             return ParsedTransaction.objects.none()
-        return super(ReconcileForm, self)._refundable_queryset()
+        return super()._refundable_queryset()
 
     def _direction(self):
         """
@@ -1350,7 +1467,7 @@ class ReconcileForm(BaseAllocationForm):
         if self.parent_transaction is not None:
             positive = self.parent_transaction.net_amount > 0
             return 'revenue' if positive and not self._refund_selected() else 'expense'
-        return super(ReconcileForm, self)._direction()
+        return super()._direction()
 
     def _apply_direction_rules(self):
         """
@@ -1372,13 +1489,12 @@ class ReconcileForm(BaseAllocationForm):
           a row that renders as revenue would otherwise bounce with an error
           against a box that was never on screen to fill in.
         """
-        super(ReconcileForm, self)._apply_direction_rules()
+        super()._apply_direction_rules()
 
         if self.parent_transaction is not None and self.parent_transaction.net_amount <= 0:
             self.fields.pop('refund_of', None)
         elif self._refund_selected():
-            for name in self.REFUND_INHERITED + ('allow_cross_year_fr', 'fr_request'):
-                self.fields.pop(name, None)
+            self._drop_inherited_routing()
 
     def _inherit_refund_routing(self, original):
         """
@@ -1390,7 +1506,7 @@ class ReconcileForm(BaseAllocationForm):
         """
         if original is None:
             return
-        for name in self.REFUND_INHERITED:
+        for name in ParsedTransaction.REFUND_INHERITED:
             setattr(self.instance, name, getattr(original, name))
 
     def _inherit_from_parent(self):
@@ -1402,9 +1518,8 @@ class ReconcileForm(BaseAllocationForm):
         The amount taken is what is *left* on the line, not its full value: a
         line already part-allocated from the split page still appears in the
         queue, and allocating the whole amount again would put more against it
-        than the bank ever paid. A line with nothing left is refused rather
-        than filed again: it used to fall back to the whole amount, so a line
-        already split to the cent took a second copy of itself.
+        than the bank ever paid. A line with nothing left is refused, or it
+        would take a second copy of itself.
         """
         parent = self.parent_transaction
         if parent is None:
@@ -1431,7 +1546,7 @@ class ReconcileForm(BaseAllocationForm):
         instance: ``ModelForm`` only writes the form's values onto the instance
         in ``_post_clean``, which has not run yet.
         """
-        cleaned = super(ReconcileForm, self).clean()
+        cleaned = super().clean()
         self._inherit_from_parent()
         self._inherit_refund_routing((cleaned or {}).get('refund_of'))
         return cleaned
@@ -1446,7 +1561,7 @@ class ReconcileForm(BaseAllocationForm):
         it drops the routing copied off the refund target too, so that is
         redone here for the same reason.
         """
-        instance = super(ReconcileForm, self).save(commit=False)
+        instance = super().save(commit=False)
         self._inherit_from_parent()
         self._inherit_refund_routing(instance.refund_of if instance.refund_of_id else None)
         if commit:
@@ -1460,9 +1575,7 @@ class EncumbranceForm(forms.ModelForm):
     What an encumbrance's lines share: what the purchase is and the quote. The
     money itself is on the lines; see :class:`EncumbranceLineFormSet`.
 
-    One description is all it asks for. There used to be a second required
-    box, "What is this for?", which on nearly every encumbrance was the
-    description typed again.
+    One description is all it asks for.
     """
 
     class Meta:
@@ -1473,7 +1586,7 @@ class EncumbranceForm(forms.ModelForm):
         }
 
     def __init__(self, *args, **kwargs):
-        super(EncumbranceForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = finance_form_helper()
         self.helper.layout = Layout(Div('description', 'receipt_file', css_class='fin-form-grid is-two'))
 
@@ -1507,7 +1620,7 @@ class EncumbranceLineForm(BaseAllocationForm):
     def __init__(self, *args, **kwargs):
         self.encumbrance_date = kwargs.pop('encumbrance_date', None)
         self.encumbrance_description = kwargs.pop('encumbrance_description', '')
-        super(EncumbranceLineForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         # Shown unsigned, as it is typed: see clean_amount().
         if self.instance.pk and not self.is_bound:
             self.initial['amount'] = abs(self.instance.amount)
@@ -1516,12 +1629,17 @@ class EncumbranceLineForm(BaseAllocationForm):
         amount = self.fields['amount'].widget
         amount.attrs['step'] = '0.01'
         amount.attrs['class'] = (amount.attrs.get('class', '') + ' fin-line-amount').strip()
+        name_boxes(self)
+        self._remember_amount()
 
     def _entry_fiscal_year(self):
-        """ The encumbrance's year: a new line has no date of its own yet. """
-        if self.encumbrance_date:
+        """
+        The encumbrance's year: a new line has no date of its own yet. A saved
+        line of a purchase order keeps the PO's date, so its own year.
+        """
+        if self.encumbrance_date and not (self.instance.pk and self.instance.po_line_id):
             return fiscal_year_for(self.encumbrance_date)
-        return super(EncumbranceLineForm, self)._entry_fiscal_year()
+        return super()._entry_fiscal_year()
 
     def _direction(self):
         """ Always an expense: you cannot encumber money coming in. """
@@ -1538,7 +1656,7 @@ class EncumbranceLineForm(BaseAllocationForm):
 
     def clean(self):
         """ Take the day the encumbrance was logged, and its description when the line has none. """
-        cleaned = super(EncumbranceLineForm, self).clean()
+        cleaned = super().clean()
         # A line from a purchase order keeps the PO's date when edited later.
         if self.encumbrance_date and not self.instance.po_line_id:
             self.instance.effective_date = self.encumbrance_date
@@ -1563,13 +1681,13 @@ class POEncumbranceLineForm(EncumbranceLineForm):
     def __init__(self, *args, **kwargs):
         # Before the base runs: it sets the side while building the form.
         self.po_line = kwargs.pop('po_line')
-        super(POEncumbranceLineForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     def _apply_partition_default(self):
         """ Start on the PO line's account's side, as its journal line will. """
         saved, self.parent_transaction = self.parent_transaction, self.po_line
         try:
-            super(POEncumbranceLineForm, self)._apply_partition_default()
+            super()._apply_partition_default()
         finally:
             self.parent_transaction = saved
 
@@ -1586,24 +1704,32 @@ class BaseEncumbranceLineFormSet(BaseInlineFormSet):
     def __init__(self, *args, **kwargs):
         self.encumbrance_date = kwargs.pop('encumbrance_date', None)
         self.encumbrance_description = kwargs.pop('encumbrance_description', '')
-        super(BaseEncumbranceLineFormSet, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         # One empty line to fill in on a new encumbrance; none under the lines
         # an existing one already has. "Add a line" adds more.
         self.extra = 0 if self.instance.pk else 1
 
     def get_queryset(self):
-        return (super(BaseEncumbranceLineFormSet, self).get_queryset()
+        return (super().get_queryset()
                 .filter(parent_transaction__isnull=True).order_by('pk'))
 
     def get_form_kwargs(self, index):
-        kwargs = super(BaseEncumbranceLineFormSet, self).get_form_kwargs(index)
+        kwargs = super().get_form_kwargs(index)
         kwargs['encumbrance_date'] = self.encumbrance_date
         kwargs['encumbrance_description'] = self.encumbrance_description
         return kwargs
 
     def clean(self):
-        """ An encumbrance with no money on it sets nothing aside. """
-        super(BaseEncumbranceLineFormSet, self).clean()
+        """
+        An encumbrance with no money on it sets nothing aside. And a line gone
+        from it since the page was drawn stops the save, which would otherwise
+        leave out what was typed on that line and say nothing.
+        """
+        super().clean()
+        if any(form.instance.pk is None and not self._should_delete_form(form) for form in self.initial_forms):
+            raise ValidationError(
+                "A line here was matched to its Workday charge or removed since you opened the page. Open the "
+                "page again to change the rest.")
         if any(self.errors):
             return
         live = [form for form in self.forms
@@ -1655,21 +1781,17 @@ class SplitLineForm(BaseAllocationForm):
         """
         if not self.instance.pk and not (self.data.get(self.add_prefix('amount')) or '').strip():
             return False
-        return super(SplitLineForm, self).has_changed()
+        return super().has_changed()
 
     def _inherit_effective_date(self):
         """
         Take the date from the bank line being split.
 
         ``effective_date`` carries a ``default=timezone.localdate``, so a slice
-        built by this form is never missing one: it silently has *today's*.
-        Both callers guarded against that with ``if not entry.effective_date``,
-        which can therefore never fire, and splitting a September purchase the
-        following August filed every slice a whole fiscal year late. Nothing on
-        screen said so: the ledger showed the date it had been given.
-
-        The date is not a preference here, it is a property of the purchase, so
-        it is taken outright rather than filled in only when blank.
+        built by this form is never missing one: it silently has *today's*,
+        which can be a whole fiscal year after the purchase. The date is not a
+        preference here, it is a property of the purchase, so it is taken
+        outright rather than filled in only when blank.
         """
         parent = self.parent_transaction or self.instance.parent_transaction
         if parent is not None:
@@ -1692,7 +1814,7 @@ class SplitLineForm(BaseAllocationForm):
         if parent is not None:
             positive = parent.net_amount > 0
             return 'revenue' if positive and not self._refund_selected() else 'expense'
-        return super(SplitLineForm, self)._direction()
+        return super()._direction()
 
     def _keep_refund_routing(self):
         """
@@ -1706,7 +1828,7 @@ class SplitLineForm(BaseAllocationForm):
         if not self.instance.refund_of_id:
             return
         original = self.instance.refund_of
-        for name in ReconcileForm.REFUND_INHERITED:
+        for name in ParsedTransaction.REFUND_INHERITED:
             if name in self.fields:
                 self.cleaned_data[name] = getattr(original, name)
             setattr(self.instance, name, getattr(original, name))
@@ -1735,14 +1857,14 @@ class SplitLineForm(BaseAllocationForm):
         slice to another could never balance one slice at a time.
         """
         self._keep_refund_routing()
-        cleaned = super(SplitLineForm, self).clean()
+        cleaned = super().clean()
         self._inherit_effective_date()
         self.instance.status = TransactionStatus.PENDING
         return cleaned
 
     def save(self, commit=True):
         """ Re-inherit the date, then full-clean before writing. """
-        instance = super(SplitLineForm, self).save(commit=False)
+        instance = super().save(commit=False)
         self._inherit_effective_date()
         if commit:
             instance.full_clean()
@@ -1751,7 +1873,7 @@ class SplitLineForm(BaseAllocationForm):
 
     def __init__(self, *args, **kwargs):
         """ Mark the amount box so the modal's running total can find it. """
-        super(SplitLineForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         # Shown unsigned, as it is typed: see clean_amount().
         if self.initial.get('amount') is not None:
             self.initial['amount'] = abs(Decimal(str(self.initial['amount'])))
@@ -1767,6 +1889,7 @@ class SplitLineForm(BaseAllocationForm):
         if note is not None:
             note.widget.attrs['rows'] = 1
             note.widget.attrs.setdefault('placeholder', 'Why, if it needs saying')
+        name_boxes(self)
 
 
 class BaseSplitFormSet(BaseInlineFormSet):
@@ -1783,13 +1906,25 @@ class BaseSplitFormSet(BaseInlineFormSet):
         """
         self.parent_transaction = kwargs.pop('parent_transaction', None)
         self.can_settle = kwargs.pop('can_settle', True)
-        super(BaseSplitFormSet, self).__init__(*args, **kwargs)
+        self._offered = {}
+        super().__init__(*args, **kwargs)
+        # Two blank rows to split into; a line already split opens with its entries alone.
+        if not self.is_bound and self.initial_form_count():
+            self.extra = 0
 
     def get_form_kwargs(self, index):
         """ Pass the parent line down to each slice form. """
-        kwargs = super(BaseSplitFormSet, self).get_form_kwargs(index)
+        kwargs = super().get_form_kwargs(index)
         kwargs['parent_transaction'] = self.parent_transaction or self.instance
+        if not self.is_bound:
+            # The same line on every row, so its routing is worked out once.
+            kwargs.update(suggestions=self.suggestions, offered=self._offered)
         return kwargs
+
+    @cached_property
+    def suggestions(self):
+        """ The routing the bank line implies, for the rows and for the page. """
+        return suggest_all(self.parent_transaction or self.instance)
 
     def clean(self):
         """
@@ -1799,13 +1934,21 @@ class BaseSplitFormSet(BaseInlineFormSet):
         failed its own validation has no amount to add up, and complaining
         about the total on top of that hides the error that matters.
         """
-        super(BaseSplitFormSet, self).clean()
+        super().clean()
         if any(self.errors):
             return
 
         parent = self.parent_transaction or self.instance
         if parent is None or parent.pk is None:
             return
+
+        # Entries written since the page was drawn aren't in the total below,
+        # so the line would come to more than Workday charged.
+        on_page = [form.instance.pk for form in self.forms if form.instance.pk]
+        if parent.slices.exclude(pk__in=on_page).exists():
+            raise ValidationError(
+                "This line has entries that weren't here when you opened the page. Open the page again to "
+                "change how it is split.")
 
         for form in self.forms:
             if not form.cleaned_data or not form.cleaned_data.get('DELETE') or form.instance.pk is None:
@@ -1890,9 +2033,7 @@ class BulkSelectionForm(forms.Form):
     All three (the ledger's bulk bar, the queue's bulk reconcile and its
     bulk encumbrance draw) are the same shape: a hidden field that
     JavaScript fills with row ids, and a bar of controls rendered over a dark
-    background. They had three verbatim copies of both, which is three places
-    to fix a parsing bug in and three chances for the bars to drift apart
-    visually.
+    background.
     """
 
     # Optional so that submitting with nothing ticked reaches the view's
@@ -1912,17 +2053,14 @@ class BulkSelectionForm(forms.Form):
         one control that most needs it. Making it a hook means a subclass
         cannot get that order wrong by forgetting to re-style.
         """
-        super(BulkSelectionForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.build_fields()
         self._style_for_dark_bar()
 
     def build_fields(self):
         """
-        Hook for resolving querysets and swapping widgets. No-op by default.
-
-        Subclasses resolve their querysets here rather than at class-definition
-        time so that retiring a category in the admin takes effect without a
-        restart.
+        Hook for filling in querysets and swapping widgets, before the bar's
+        styling is put on them. No-op by default.
         """
 
     def _style_for_dark_bar(self):
@@ -1932,12 +2070,9 @@ class BulkSelectionForm(forms.Form):
 
         The bar these render into is dark and sets ``color: #fff``. A bare
         ``<select>`` inherits that color while keeping the browser's own white
-        background, so the value picker came out white-on-white: present,
-        focusable, and completely unreadable. ``form-control`` states both.
-
-        These are plain ``Form``\\ s, so they get none of
-        :meth:`BaseAllocationForm._style_widgets`; the one ``<select>`` that
-        ever looked right was the one a template wrote out by hand.
+        background, so it comes out white on white. ``form-control`` states
+        both. These are plain ``Form``\\ s, so they get none of
+        :meth:`BaseAllocationForm._style_widgets`.
         """
         for field in self.fields.values():
             # A tick box is skipped for the reason BaseAllocationForm._style_widgets
@@ -1964,7 +2099,7 @@ class BulkSelectionForm(forms.Form):
         selection, not 500 the page.
         """
         raw = self.cleaned_data.get('selected', '')
-        return [int(pk) for pk in raw.split(',') if pk.strip().isdigit()]
+        return [int(pk) for pk in raw.split(',') if pk.strip().isdecimal()]
 
 
 class BulkActionForm(BulkSelectionForm):
@@ -1990,6 +2125,10 @@ class BulkActionForm(BulkSelectionForm):
     status = forms.ChoiceField(choices=[('', '---')] + list(TransactionStatus.choices),
                                required=False)
 
+    def build_fields(self):
+        """ Name the pickers, which have no labels on the bar. """
+        name_boxes(self)
+
     def clean(self):
         """
         Require a value for whichever action was chosen.
@@ -1998,7 +2137,7 @@ class BulkActionForm(BulkSelectionForm):
         chosen action's own field is the only one that can be required, and
         which one that is is not known until the form is submitted.
         """
-        cleaned = super(BulkActionForm, self).clean()
+        cleaned = super().clean()
         action = cleaned.get('action')
         if action and not cleaned.get(action):
             self.add_error(action, "Pick a value to apply.")
@@ -2023,14 +2162,10 @@ class BulkReconcileForm(BulkSelectionForm):
     # Required for the same reason ReconcileForm requires it: an expense that
     # does not say where the money came from is not reconciled, it is filed.
     #
-    # Every active fund is offered, funding-request money included. It used to
-    # be left out, on the same grounds as BulkActionForm: a fund that draws on
-    # a request needs an FR line named beside it, so offering the fund without
-    # a way to name the line would have produced a bar whose every row came
-    # back invalid. The answer to that is the line picker below rather than a
-    # missing fund: a batch charged to one award is the ordinary shape of a
-    # funding request being spent, and it was the one batch this bar could not
-    # do.
+    # Every active fund is offered, funding-request money included: a batch
+    # charged to one award is the ordinary shape of a funding request being
+    # spent. Such a fund needs an FR line named beside it, which is what the
+    # line picker below is for.
     fund_source = forms.ModelChoiceField(
         queryset=FundSource.objects.none(), label="Fund")
     # Blank unless the chosen fund needs them, which is also when routing.js
@@ -2050,9 +2185,7 @@ class BulkReconcileForm(BulkSelectionForm):
     project_tag = ProjectTagChoiceField()
 
     def build_fields(self):
-        """ Resolve the querysets per instance and fit the two routing pickers. """
-        # Resolved per instance, not at import time, so retiring a category in
-        # the admin takes effect without a restart.
+        """ Fill in the querysets and fit the two routing pickers. """
         self.fields['fund_source'].queryset = FundSource.objects.active()
         self.fields['lnl_spend_category'].queryset = SpendCategory.objects.active()
 
@@ -2081,7 +2214,7 @@ class BulkReconcileForm(BulkSelectionForm):
         BaseAllocationForm._check_fund_and_fr_line words them, and the line has
         to be on the request chosen beside it, as on a queue row.
         """
-        cleaned = super(BulkReconcileForm, self).clean()
+        cleaned = super().clean()
         fund = cleaned.get('fund_source')
         line = cleaned.get('fr_line_target')
 
@@ -2098,7 +2231,7 @@ class BulkReconcileForm(BulkSelectionForm):
 
 
 class OpenEncumbranceChoiceField(forms.ModelChoiceField):
-    """ Open reservations, labeled with what is left rather than what was asked for. """
+    """ Open encumbrance lines, labeled with what is left rather than what was asked for. """
 
     def label_from_instance(self, obj):
         """ ``Spring gear order · Lights — $296.45 still encumbered · Aug 20, 2025``. """
@@ -2109,16 +2242,16 @@ class OpenEncumbranceChoiceField(forms.ModelChoiceField):
 
 class BulkEncumbranceForm(BulkSelectionForm):
     """
-    Draw one reservation down across a whole selection of queue rows.
+    Draw one encumbrance down across a whole selection of queue rows.
 
     The case this exists for: a single encumbrance is written for a job, and
     Workday then delivers it as ten separate invoice lines. Matching them one
-    at a time works (the reservation survives each draw) but it is the same
+    at a time works (the encumbrance survives each draw) but it is the same
     ten-times-over interaction the bulk bar exists to remove, and the balance to
     keep track of between clicks is the thing most likely to be got wrong.
 
     No routing fields, unlike :class:`BulkReconcileForm`: the answer to "where
-    does this money go" is already written on the reservation, and asking it
+    does this money go" is already written on the encumbrance, and asking it
     again here would let a bulk action contradict the thing it is drawing from.
     """
     encumbrance = OpenEncumbranceChoiceField(
@@ -2126,7 +2259,7 @@ class BulkEncumbranceForm(BulkSelectionForm):
         label="Encumbrance", empty_label="Draw from encumbrance…")
 
     def build_fields(self):
-        """ Resolve the open reservations per instance, newest first. """
+        """ Resolve the open encumbrances per instance, newest first. """
         self.fields['encumbrance'].queryset = (
             ParsedTransaction.objects
             .filter(parent_transaction__isnull=True,
@@ -2134,6 +2267,7 @@ class BulkEncumbranceForm(BulkSelectionForm):
                     amount__lt=0)
             .select_related('encumbrance')
             .order_by('-effective_date', 'encumbrance', 'pk'))
+        name_boxes(self)
 
 
 # ---------------------------------------------------------------------------
@@ -2197,9 +2331,15 @@ class FundingRequestForm(forms.ModelForm):
         Rebuilt per instance because the choices depend on the configured
         fiscal year start month, which is editable from the admin.
         """
-        super(FundingRequestForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
+        # The one it has is offered however old: with it missing, the browser
+        # would send the first in the list instead.
+        years = [str(year) for year in (self.initial.get('fiscal_year'), self.data.get(self.add_prefix('fiscal_year')))
+                 if year]
         self.fields['fiscal_year'] = forms.ChoiceField(
-            choices=fiscal_year_choices(), initial=current_fiscal_year(), label="Fiscal year")
+            choices=fiscal_year_choices(also=[int(year) for year in years
+                                              if year.isdecimal() and plausible_year(int(year))]),
+            initial=current_fiscal_year(), label="Fiscal year")
         # Almost always zero, so a blank box means zero rather than an error.
         self.fields['owed_at_books_start'].required = False
         kind = self.fields['kind']
@@ -2251,6 +2391,10 @@ class FRLineItemForm(forms.ModelForm):
     lines have none of the three, so they are cleared for one.
     """
     BUDGET_ONLY = ('category_key', 'number', 'is_projection')
+    #: The table's headings (partials/_fr_line_row.html).
+    COLUMNS = {'number': "Request ID", 'name': "Name", 'description': "Description",
+               'amount_requested': "Requested", 'amount_awarded': "Approved", 'is_projection': "Projection",
+               'lnl_spend_category': "Spend category", 'sort_order': "Order"}
 
     category_key = forms.CharField(required=False, widget=forms.HiddenInput)
 
@@ -2276,14 +2420,16 @@ class FRLineItemForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         """ Stop Django demanding a hand-typed sort order on every row. """
         self.kind = kwargs.pop('kind', None) or FundingKind.REQUEST
-        super(FRLineItemForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         # sort_order carries a model default, but Django still renders it as
         # mandatory, which meant no line could be saved without hand-typing a
         # number. The formset fills it in from row position instead.
         self.fields['sort_order'].required = False
-        self.fields['sort_order'].label = "Order"
         self.fields['sort_order'].help_text = ""
-        self.fields['lnl_spend_category'].label = "Spend category"
+        # Each box is called what its column is, for a screen reader and in an error.
+        for name, column in self.COLUMNS.items():
+            self.fields[name].label = column
+        name_boxes(self)
         if self.instance.pk is not None:
             self.initial.setdefault('category_key', str(self.instance.category_id or ''))
 
@@ -2313,7 +2459,7 @@ class FRLineItemForm(forms.ModelForm):
         changes: the line was moved.
         """
         if self.instance.pk is not None:
-            return super(FRLineItemForm, self).has_changed()
+            return super().has_changed()
         return bool(set(self.changed_data) - {'sort_order', 'category_key'})
 
     def clean(self):
@@ -2325,7 +2471,7 @@ class FRLineItemForm(forms.ModelForm):
         than LNL has already spent, which only leaves the line overspent, and
         can take a decision back.
         """
-        cleaned = super(FRLineItemForm, self).clean()
+        cleaned = super().clean()
         if self.kind != FundingKind.BUDGET:
             cleaned['category_key'] = ''
             cleaned['number'] = ''
@@ -2349,7 +2495,7 @@ class FRLineItemForm(forms.ModelForm):
         return cleaned
 
 
-class BaseFRLineItemFormSet(BaseInlineFormSet):
+class BaseFRLineItemFormSet(LinesInlineFormSet):
     """
     A request's or a budget's lines. Numbers them by where they sit in the
     table, unless told otherwise, and nests a budget's lines under their
@@ -2361,7 +2507,7 @@ class BaseFRLineItemFormSet(BaseInlineFormSet):
 
     def __init__(self, *args, **kwargs):
         self.kind = kwargs.pop('kind', None)
-        super(BaseFRLineItemFormSet, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         saved = self.instance is not None and self.instance.pk is not None
         if self.kind is None:
             self.kind = self.instance.kind if saved else FundingKind.REQUEST
@@ -2373,13 +2519,13 @@ class BaseFRLineItemFormSet(BaseInlineFormSet):
                                .values_list('fr_line_target_id', flat=True))
 
     def get_form_kwargs(self, index):
-        kwargs = super(BaseFRLineItemFormSet, self).get_form_kwargs(index)
+        kwargs = super().get_form_kwargs(index)
         kwargs['kind'] = self.kind
         return kwargs
 
     def add_fields(self, form, index):
         """ Lock the side of a line with money on it (see :class:`FRLineItem`). """
-        super(BaseFRLineItemFormSet, self).add_fields(form, index)
+        super().add_fields(form, index)
         if form.instance.pk in self.charged:
             side = form.fields['is_projection']
             side.disabled = True
@@ -2401,7 +2547,7 @@ class BaseFRLineItemFormSet(BaseInlineFormSet):
         lines with one Request ID, and number any line that was left without
         an explicit order.
         """
-        super(BaseFRLineItemFormSet, self).clean()
+        super().clean()
         if any(self.errors):
             return
         for form in self.forms:
@@ -2434,12 +2580,11 @@ class BaseFRLineItemFormSet(BaseInlineFormSet):
             form.instance.category = categories.get(key) if self.is_budget else None
 
 
-# `extra` only sets how many blank rows are rendered up front. The form's
-# "Add" buttons raise TOTAL_FORMS at runtime, so a request can carry as many
-# lines as it needs.
+# Opens with its saved lines, or one blank line when there are none
+# (data.forms.LinesInlineFormSet). The form's "Add" buttons raise TOTAL_FORMS
+# at runtime, so a request can carry as many lines as it needs.
 FRLineItemFormSet = inlineformset_factory(
-    FundingRequest, FRLineItem, form=FRLineItemForm, formset=BaseFRLineItemFormSet,
-    extra=3, can_delete=True)
+    FundingRequest, FRLineItem, form=FRLineItemForm, formset=BaseFRLineItemFormSet, can_delete=True)
 
 
 class BudgetCategoryForm(forms.ModelForm):
@@ -2462,10 +2607,12 @@ class BudgetCategoryForm(forms.ModelForm):
         }
 
     def __init__(self, *args, **kwargs):
-        super(BudgetCategoryForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.fields['sort_order'].required = False
         # Checked in clean_name, to say what to do about it.
         self.fields['name'].required = False
+        self.fields['name'].label = "Category name"
+        name_boxes(self)
         if self.instance.pk is not None:
             self.initial.setdefault('key', str(self.instance.pk))
 
@@ -2475,7 +2622,7 @@ class BudgetCategoryForm(forms.ModelForm):
         empty one the page clones new categories from has none.
         """
         if self.instance.pk is not None:
-            return super(BudgetCategoryForm, self).has_changed()
+            return super().has_changed()
         return bool(set(self.changed_data) - {'sort_order'})
 
     def clean_name(self):
@@ -2498,7 +2645,7 @@ class BaseBudgetCategoryFormSet(BaseInlineFormSet):
 
     def clean(self):
         """ Refuse two categories with one name, whatever the case. """
-        super(BaseBudgetCategoryFormSet, self).clean()
+        super().clean()
         if any(self.errors):
             return
         seen = set()
@@ -2512,6 +2659,17 @@ class BaseBudgetCategoryFormSet(BaseInlineFormSet):
                     "Two categories are both called “%s”. Rename one, or move the lines of one "
                     "into the other and remove it." % name)
             seen.add(name.lower())
+
+    def save(self, commit=True):
+        """
+        Free the names being changed or removed first. Categories are saved one
+        at a time, so two swapping names would stop on "one name per budget".
+        """
+        if commit:
+            for form in self.initial_forms:
+                if 'name' in form.changed_data or form in self.deleted_forms:
+                    BudgetCategory.objects.filter(pk=form.instance.pk).update(name='~%s' % form.instance.pk)
+        return super().save(commit)
 
     def by_key(self):
         """
@@ -2553,7 +2711,7 @@ class ProjectTagForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         """ Keep the tag, and everything under it, out of its own parent list. """
-        super(ProjectTagForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         qs = ProjectTag.objects.all()
         if self.instance.pk:
             # Prevent making a node its own ancestor.
@@ -2585,7 +2743,7 @@ class BalanceCheckpointForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         """ Default to today: the figure a Treasurer usually has open is today's. """
-        super(BalanceCheckpointForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         if not self.instance.pk:
             self.fields['as_of'].initial = timezone.localdate()
         self.fields['account'].queryset = PartitionCode.objects.order_by('code')
@@ -2608,7 +2766,7 @@ class FundTransferForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         """ Offer only funds still in use. """
         self.books_start = kwargs.pop('books_start', None)
-        super(FundTransferForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         funds = FundSource.objects.active()
         self.fields['from_fund'].queryset = funds
         self.fields['to_fund'].queryset = funds
@@ -2642,7 +2800,7 @@ class FundTransferForm(forms.ModelForm):
         account's own lines were charged to (a funding request paid out of
         315-AG, say) whose row here the year-end close squares the same way.
         """
-        cleaned = super(FundTransferForm, self).clean()
+        cleaned = super().clean()
         account = cleaned.get('account')
         if account is None:
             return cleaned
@@ -2679,7 +2837,7 @@ class OpeningBalancesForm(forms.Form):
         """ One section per account that has money of its own to split. """
         self.books_start = kwargs.pop('books_start')
         accounts = kwargs.pop('accounts')
-        super(OpeningBalancesForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         night_before = self.books_start - datetime.timedelta(days=1)
         self.sections = []
         for account, own, funds, cash, existing in accounts:
@@ -2731,7 +2889,7 @@ class YearCloseForm(forms.Form):
         """ Build one question per account, and one per balance that needs an answer. """
         self.year = kwargs.pop('year')
         self.proposals = kwargs.pop('proposals')
-        super(YearCloseForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         year_end = fiscal_year_bounds(self.year.fiscal_year)[1]
         self.workday_fields = []
         for account in self.year.accounts:

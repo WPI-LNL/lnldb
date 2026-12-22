@@ -25,6 +25,18 @@ def ways(person):
     return UserPreferences.objects.get_or_create(user=person)[0].cc_add_subscriptions or []
 
 
+def following(person, by, changed):
+    """How someone wants to hear that an event they are on was changed ``by`` someone: some of ``email`` and ``slack``, or
+    nothing. Only when they follow one of the fields in ``changed`` (their names, or ``event_status``), and not about what
+    they did themselves if they turned that off."""
+    from accounts.models import UserPreferences
+    prefs, _ = UserPreferences.objects.get_or_create(user=person)
+    if person == by and prefs.ignore_user_action or not set(changed) & set(prefs.event_edited_field_subscriptions or []):
+        return []
+    how = prefs.event_edited_notification_methods
+    return ['email', 'slack'] if how == 'all' else [how]
+
+
 def link_to(page):
     """The full address of something with a page of its own."""
     return get_host() + page.get_absolute_url()

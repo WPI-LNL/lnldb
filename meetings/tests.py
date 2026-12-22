@@ -1,16 +1,19 @@
+"""Meetings: the pages and who may open them, the form with its repeats, attendance, files, notices sent now or later,
+crew lists and calendar invites. The term's weekly meetings are in ``test_terms.py``."""
 import datetime
 
 from django.test import TestCase
 from data.tests.util import ViewTestCase
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.utils import timezone
 from . import models
 from meetings.models import get_default_email, mtg_attachment_file_name
 from events.models import get_host
 from events import models as eventmodels
-from events.tests.generators import Event2019Factory, LocationFactory, UserFactory
+from events.tests.generators import (Event2019Factory, LeadFactory, LocationFactory, ServiceFactory,
+                                     ServiceInstanceFactory, UserFactory)
 from accounts.models import UserPreferences
 from django.urls.base import reverse
 import logging
@@ -61,7 +64,7 @@ class MeetingsModelTest(TestCase):
 
 class MeetingsViewTest(ViewTestCase):
     def setUp(self):
-        super(MeetingsViewTest, self).setUp()
+        super().setUp()
         self.meeting_type1 = models.MeetingType.objects.create(name='Exec')
         self.meeting = models.Meeting.objects.create(datetime=timezone.now(), meeting_type=self.meeting_type1)
         self.meeting2 = models.Meeting.objects.create(datetime=timezone.now(), meeting_type=self.meeting_type1)
@@ -110,6 +113,11 @@ class MeetingsViewTest(ViewTestCase):
         # Check that if attachment event id does not match event id we throw permission denied
         self.assertOk(self.client.post(reverse("meetings:att-rm", args=[self.meeting2.pk, self.attachment.pk])), 403)
 
+        # A closed one also takes view_mtg_closed
+        models.MtgAttachment.objects.update(private=True)
+        self.assertOk(self.client.post(reverse("meetings:att-rm", args=[self.meeting.pk, self.attachment.pk])), 403)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_closed"))
+
         self.assertRedirects(self.client.post(reverse("meetings:att-rm", args=[self.meeting.pk, self.attachment.pk])),
                              reverse("meetings:detail", args=[self.meeting.pk]))
         self.assertFalse(models.MtgAttachment.objects.filter(pk=self.attachment.pk).exists())
@@ -141,8 +149,34 @@ class MeetingsViewTest(ViewTestCase):
 
         self.assertRedirects(
             self.client.post(reverse("meetings:att-edit", args=[self.meeting.pk, self.attachment.pk]), valid_data),
-            reverse("meetings:detail", args=[self.meeting.pk]) + "#minutes"
+            reverse("meetings:detail", args=[self.meeting.pk]) + "#attachments"
         )
+
+        # Closed now, so it takes view_mtg_closed
+        url = reverse("meetings:att-edit", args=[self.meeting.pk, self.attachment.pk])
+        self.assertOk(self.client.get(url), 403)
+        self.assertOk(self.client.post(url, {"name": "Test File"}), 403)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_closed"))
+        self.assertOk(self.client.get(url))
+
+    def test_the_admin_shows_closed_minutes_and_files_only_to_those_who_may_see_them(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=(
+            "view_meeting", "change_meeting", "view_mtgattachment", "change_mtgattachment")))
+        models.Meeting.objects.update(minutes="Open words", minutes_private="Closed words")
+        models.MtgAttachment.objects.update(name="Closed file", private=True)
+        meeting = reverse("admin:meetings_meeting_change", args=[self.meeting.pk])
+        files = reverse("admin:meetings_mtgattachment_changelist")
+        file = reverse("admin:meetings_mtgattachment_change", args=[self.attachment.pk])
+        self.assertContains(self.client.get(meeting), "Open words")
+        self.assertNotContains(self.client.get(meeting), "Closed words")
+        narrowed = {"minutes_private__contains": "Closed"}
+        self.assertOk(self.client.get(reverse("admin:meetings_meeting_changelist"), narrowed), 400)
+        self.assertContains(self.client.get(files), "0 mtg attachments")
+        self.assertOk(self.client.get(file), 302)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_closed"))
+        self.assertContains(self.client.get(meeting), "Closed words")
+        self.assertOk(self.client.get(reverse("admin:meetings_meeting_changelist"), narrowed))
+        self.assertContains(self.client.get(file), "Closed file")
 
     def test_viewattendance(self):
         # By default, should not have permission to view attendance
@@ -151,7 +185,14 @@ class MeetingsViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="view_mtg_attendance")
         self.user.user_permissions.add(permission)
 
-        self.assertOk(self.client.get(reverse("meetings:detail", args=[self.meeting.pk])))
+        page = reverse("meetings:detail", args=[self.meeting.pk])
+        self.assertContains(self.client.get(page), "Attachment1")
+
+        # A closed file is there only for those who may read closed minutes, and never a heading over nothing
+        models.MtgAttachment.objects.update(private=True)
+        self.assertContains(self.client.get(page), "No files yet.")
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_closed"))
+        self.assertContains(self.client.get(page), "Attachment1")
 
     def test_crew_button_is_for_those_who_can_fill_positions(self):
         """ Positions belong to the event, so the button follows the event's permission, not the meeting's. """
@@ -207,6 +248,43 @@ class MeetingsViewTest(ViewTestCase):
         self.user.user_permissions.add(permission)
 
         self.assertOk(self.client.get(reverse("meetings:list")))
+
+    def test_the_list_counts_who_came_and_how_many_are_active(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="list_mtgs"))
+        members = UserFactory.create_batch(3)
+        for name in ('Active', 'Alumni'):  # someone in two groups is still one person
+            Group.objects.create(name=name).user_set.add(members[0])
+        self.meeting.attendance.add(*members)
+        shown = {m.pk: (m.num_attendees, m.num_active)
+                 for m in self.client.get(reverse("meetings:list")).context['past']}
+        self.assertEqual(shown, {self.meeting.pk: (3, 1), self.meeting2.pk: (0, 0)})
+
+    def test_the_week_after_is_soonest_first(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_mtg_attendance', 'view_hidden_event')))
+        starts = [self.meeting.datetime + datetime.timedelta(days=days) for days in (10, 9, 9, 10)]
+        events = [Event2019Factory.create(datetime_start=start, datetime_end=start) for start in starts]
+        future = self.client.get(reverse("meetings:detail", args=[self.meeting.pk])).context['future']
+        self.assertEqual(future, [events[1], events[2], events[0], events[3]])
+
+    def test_more_people_or_events_take_no_more_queries(self):
+        for codename in ('view_mtg_attendance', 'edit_mtg', 'view_member'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        sound = ServiceFactory.create()
+        notice = models.MeetingAnnounce.objects.create(
+            meeting=self.meeting, subject="Hi", message="x",
+            email_to=models.TargetEmailList.objects.create(name="Test", email="test@example.com"))
+
+        def add(n):
+            for person in UserFactory.create_batch(n):
+                self.meeting.attendance.add(person)
+                event = Event2019Factory.create(approved=True)
+                ServiceInstanceFactory.create(event=event, service=sound)
+                LeadFactory.create(event=event, crew_chief=person)
+                notice.events.add(event)
+        for url in (reverse("meetings:detail", args=[self.meeting.pk]), reverse("meetings:edit", args=[self.meeting.pk]),
+                    reverse("emails:pre-meeting", args=[notice.uuid])):
+            with self.subTest(url=url):
+                self.assertQueriesHold(url, add)
 
     def test_new_attendance(self):
         office = LocationFactory(name="Office", setup_only=False, available_for_meetings=True)
@@ -326,7 +404,8 @@ class MeetingsViewTest(ViewTestCase):
 
 
 class SensitiveEventsInNoticesTest(ViewTestCase):
-    """ Sensitive and test events never reach a meeting notice or the meeting page's events tab (#732). """
+    """ Events that aren't Public, and tests, never reach a meeting notice, nor the meeting page's events tab unless
+    the reader may see hidden events (#732). """
 
     def setUp(self):
         super().setUp()
@@ -381,6 +460,93 @@ class SensitiveEventsInNoticesTest(ViewTestCase):
 
 
 
+class MeetingPageFixesTest(ViewTestCase):
+    """What the meeting page, form and admin do with rooms, kinds, files and times that are out of the ordinary."""
+
+    def setUp(self):
+        super().setUp()
+        self.kind = models.MeetingType.objects.create(name='Exec')
+        self.room = LocationFactory(name='Office', available_for_meetings=True)
+        self.meeting = models.Meeting.objects.create(
+            meeting_type=self.kind, location=self.room,
+            datetime=timezone.make_aware(datetime.datetime(2026, 3, 4, 18)))
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=(
+            'edit_mtg', 'list_mtgs', 'view_mtg_attendance')))
+        self.url = reverse('meetings:edit', args=[self.meeting.pk])
+
+    def shown(self, **changes):
+        """The edit form's answers just as the page shows them, with ``changes``."""
+        form = self.client.get(self.url).context['form']
+        data = {name: form[name].value() for name in form.fields if form[name].value() not in (None, [])}
+        return dict(data, **changes)
+
+    def subscribe(self):
+        prefs, _ = UserPreferences.objects.get_or_create(user=self.user)
+        prefs.meeting_invites = prefs.meeting_invites_all = True
+        prefs.save()
+
+    def test_a_room_and_a_kind_no_longer_offered_stay_on_the_meeting(self):
+        eventmodels.Location.objects.filter(pk=self.room.pk).update(available_for_meetings=False)
+        models.MeetingType.objects.filter(pk=self.kind.pk).update(archived=True)
+        self.subscribe()
+        self.assertEqual(self.client.post(self.url, self.shown(agenda='Budget')).status_code, 302)
+        self.meeting.refresh_from_db()
+        self.assertEqual((self.meeting.location, self.meeting.meeting_type, self.meeting.agenda),
+                         (self.room, self.kind, 'Budget'))
+        self.assertEqual(mail.outbox, [])
+
+    def test_a_meeting_past_midnight_can_still_be_given_minutes(self):
+        start = timezone.make_aware(datetime.datetime(2026, 3, 4, 23))
+        models.Meeting.objects.update(datetime=start, duration=datetime.timedelta(hours=2))
+        self.assertEqual(self.client.post(self.url, self.shown(minutes='Notes')).status_code, 302)
+        self.meeting.refresh_from_db()
+        self.assertEqual((self.meeting.minutes, self.meeting.datetime, self.meeting.duration),
+                         ('Notes', start, datetime.timedelta(hours=2)))
+
+    def test_a_meeting_that_is_over_sends_nothing(self):
+        self.subscribe()
+        self.client.post(self.url, self.shown(start='19:00', end='20:00'))
+        self.meeting.refresh_from_db()
+        self.assertEqual(timezone.localtime(self.meeting.datetime).hour, 19)
+        self.assertEqual(mail.outbox, [])
+        page = reverse('meetings:detail', args=[self.meeting.pk])
+        self.assertNotContains(self.client.get(page), 'is sent a cancellation')
+        # Put off to a day still to come, everyone is told
+        day = timezone.localdate() + datetime.timedelta(days=5)
+        self.client.post(self.url, self.shown(date=day.isoformat()))
+        self.assertContains(self.client.get(page), 'is sent a cancellation')
+        self.assertEqual([m.subject.split(':')[0] for m in mail.outbox], ['Updated'])
+        mail.outbox.clear()
+        models.Meeting.objects.update(datetime=timezone.now() - datetime.timedelta(days=9))
+        self.client.post(reverse('meetings:delete', args=[self.meeting.pk]))
+        self.assertFalse(models.Meeting.objects.exists())
+        self.assertEqual(mail.outbox, [])
+
+    def test_a_long_file_name_is_cut_to_fit_and_keeps_its_extension(self):
+        self.client.post(self.url, self.shown(attachments=SimpleUploadedFile('a' * 90 + '.pdf', b'x')))
+        self.assertEqual(models.MtgAttachment.objects.get().name, 'a' * 54 + '.pdf')
+
+    def test_files_and_the_calendar_file_are_links_only_for_those_who_can_open_them(self):
+        file = models.MtgAttachment.objects.create(name='Slides', file=SimpleUploadedFile('a.txt', b'x'),
+                                                   author=self.user, meeting=self.meeting)
+        page = reverse('meetings:detail', args=[self.meeting.pk])
+        links = (reverse('meetings:att-dl', args=[self.meeting.pk, file.pk]), reverse('meetings:invite', args=[self.meeting.pk]))
+        response = self.client.get(page)
+        self.assertContains(response, 'Slides')
+        for link in links:
+            self.assertNotContains(response, link)
+        self.user.user_permissions.add(Permission.objects.get(codename='view_mtg'))
+        response = self.client.get(page)
+        for link in links:
+            self.assertContains(response, link)
+
+    def test_a_file_added_in_the_admin_is_by_whoever_adds_it(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('add_mtgattachment', 'view_mtgattachment')))
+        self.client.post(reverse('admin:meetings_mtgattachment_add'), {
+            'name': 'Slides', 'file': SimpleUploadedFile('a.txt', b'x'), 'meeting': self.meeting.pk})
+        self.assertEqual(models.MtgAttachment.objects.get().author, self.user)
+
+
 class MeetingFormTest(ViewTestCase):
     """ The meeting form: a date, a start and an end; repeats (#994); attendance counts (#1006) and names (#1007). """
 
@@ -424,7 +590,12 @@ class MeetingFormTest(ViewTestCase):
         self.assertContains(self.client.post(reverse("meetings:new"), self.data(repeat="1")), "Say when the repeats stop")
         self.assertContains(self.client.post(reverse("meetings:new"), self.data(repeat="1", until="2028-06-01")),
                             "more than 30 meetings")
+        # 30 counts the first one: Aug 4 is the 30th Wednesday
+        self.assertContains(self.client.post(reverse("meetings:new"), self.data(repeat="1", until="2027-08-11")),
+                            "more than 30 meetings")
         self.assertFalse(models.Meeting.objects.exists())
+        self.client.post(reverse("meetings:new"), self.data(repeat="1", until="2027-08-04"))
+        self.assertEqual(models.Meeting.objects.count(), 30)
 
     def test_a_run_sent_twice_is_refused_unless_added_anyway(self):
         data = self.data(repeat="1", until="2027-01-27")
@@ -455,13 +626,15 @@ class MeetingFormTest(ViewTestCase):
         prefs.meeting_invites = True
         prefs.save()
         prefs.meeting_invite_subscriptions.add(self.gbm)
+        days = [timezone.localdate() + datetime.timedelta(days=7 * n) for n in (1, 2, 3)]  # one that is over sends none
         with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages',
                         side_effect=OSError('mail server unreachable')):
-            response = self.client.post(reverse("meetings:new"), self.data(repeat="1", until="2027-01-27"),
-                                        follow=True)
+            response = self.client.post(reverse("meetings:new"), self.data(
+                date=days[0].isoformat(), repeat="1", until=days[2].isoformat()), follow=True)
         self.assertRedirects(response, reverse("meetings:list"))
         self.assertEqual(models.Meeting.objects.count(), 3)
-        self.assertContains(response, "The calendar invites for Jan 13, Jan 20 and Jan 27 could not be sent.")
+        self.assertContains(response, "The calendar invites for %s, %s and %s could not be sent." % tuple(
+            '%s %d' % (day.strftime('%b'), day.day) for day in days))
         self.assertContains(response, "All 3 meetings are saved, so don&#x27;t add them again.")
 
     def test_new_meeting_asks_only_what_a_new_meeting_has(self):
@@ -557,6 +730,16 @@ class MeetingEmailTest(ViewTestCase):
                         side_effect=[OSError('refused'), 1]):
             self.assertEqual(send_invites([self.meeting, second]), [self.meeting])
 
+    def test_a_refused_address_stops_no_one_elses_invite(self):
+        import smtplib
+        from unittest import mock
+        from meetings.views import send_invites
+        self.subscribe(self.ann, self.bob)
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages',
+                        side_effect=[smtplib.SMTPRecipientsRefused({}), 1]) as sent:
+            self.assertEqual(send_invites([self.meeting]), [])
+        self.assertEqual(sent.call_count, 2)
+
     def test_each_subscriber_gets_an_invite_naming_only_them(self):
         """ #598: one invite listing everyone made Outlook show the whole list. """
         from meetings.views import send_invite
@@ -572,6 +755,21 @@ class MeetingEmailTest(ViewTestCase):
             self.assertEqual(message.bcc, [])
             # #602: the link to the meeting is in the description, which calendars show.
             self.assertIn(reverse('meetings:detail', args=[self.meeting.pk]), ics.split('DESCRIPTION')[1])
+
+    def test_invites_follow_who_may_see_the_meeting(self):
+        """ Outside LNL, only kinds on the public calendar are sent, without the agenda; a deactivated account gets none. """
+        from meetings.views import send_invite
+        client = UserFactory(password='x', email='client@example.com', is_superuser=False)
+        gone = UserFactory(password='x', email='gone@example.com', is_active=False)
+        self.subscribe(self.ann, client, gone)
+        send_invite(self.meeting)
+        self.assertEqual({m.to[0]: 'Vote on the console' in m.body for m in self.mail.outbox},
+                         {'ann@wpi.edu': True, 'client@example.com': False})
+        self.gbm.public_calendar = False
+        self.gbm.save()
+        self.mail.outbox.clear()
+        self.assertEqual(send_invite(models.Meeting.objects.get()), 1)
+        self.assertEqual(self.mail.outbox[0].to, ['ann@wpi.edu'])
 
     def test_every_kind_takes_in_a_kind_made_later(self):
         from meetings.views import send_invite
@@ -673,9 +871,9 @@ class ScheduledNoticeTest(ViewTestCase):
         url = reverse('meetings:email-edit', args=[self.meeting.pk, notice.pk]) if notice else \
             reverse('meetings:email', args=[self.meeting.pk])
         when = when or self.meeting.datetime - timezone.timedelta(hours=32)
+        day, time = timezone.localtime(when).strftime('%Y-%m-%d %H:%M').split()
         data = dict({'subject': 'GBM', 'message': 'Come along.', 'email_to': self.recipient.pk,
-                     'events': [self.kept.pk], 'send_at': timezone.localtime(when).strftime('%Y-%m-%dT%H:%M'),
-                     button: 'x'}, **extra)
+                     'events': [self.kept.pk], 'send_at_0': day, 'send_at_1': time, button: 'x'}, **extra)
         return self.client.post(url, data, follow=True)
 
     def run_jobs(self):
@@ -731,6 +929,33 @@ class ScheduledNoticeTest(ViewTestCase):
         self.assertContains(response, 'still scheduled, written for the old day and time. <a href="%s">'
                             % reverse('meetings:email-edit', args=[self.meeting.pk, notice.pk]))
 
+    def test_only_those_who_may_send_a_notice_are_offered_to(self):
+        self.post()
+        page = reverse('meetings:detail', args=[self.meeting.pk])
+        edit = reverse('meetings:email-edit', args=[self.meeting.pk, models.MeetingAnnounce.objects.get().pk])
+        for wanted in ('Send meeting email', edit):
+            self.assertContains(self.client.get(page), wanted)
+        self.user.user_permissions.remove(Permission.objects.get(codename='send_mtg_notice'))
+        for wanted in ('Send meeting email', edit):
+            self.assertNotContains(self.client.get(page), wanted)
+
+    def test_the_events_tab_folds_a_description_from_a_button_so_the_rows_links_work(self):
+        self.kept.description = 'Bring gloves.'
+        self.kept.save()
+        page = self.client.get(reverse('meetings:detail', args=[self.meeting.pk]))
+        self.assertContains(page, '<button class="btn btn-link ps-0" type="button" data-bs-toggle="collapse"', count=1)
+        self.assertNotContains(page, '<tr data-bs-toggle')
+
+    def test_both_weeks_of_the_events_tab_run_in_date_order(self):
+        from events.tests.generators import Event2019Factory
+        for start in (2, 9, 10):  # days after the meeting
+            Event2019Factory.create(event_name='Day %d' % start, approved=True,
+                                    datetime_start=self.meeting.datetime + timezone.timedelta(days=start),
+                                    datetime_end=self.meeting.datetime + timezone.timedelta(days=start, hours=2))
+        page = self.client.get(reverse('meetings:detail', args=[self.meeting.pk]))
+        self.assertEqual([e.event_name for e in page.context['events']], ['Spring Show', 'Day 2'])
+        self.assertEqual([e.event_name for e in page.context['future']], ['Day 9', 'Day 10'])
+
     def test_it_goes_with_the_events_that_were_ticked(self):
         from events.tests.generators import Event2019Factory
         self.post()
@@ -744,9 +969,10 @@ class ScheduledNoticeTest(ViewTestCase):
         self.assertNotIn('Late Addition', mail.outbox[0].body)
 
     def test_a_crew_list_can_wait_too(self):
+        day, time = timezone.localtime(timezone.now() + timezone.timedelta(hours=1)).strftime('%Y-%m-%d %H:%M').split()
         self.client.post(reverse('meetings:cc-email', args=[self.meeting.pk]), {
             'events': [], 'addtl_message': 'Crew list.', 'email_to': self.recipient.pk, 'schedule': 'x',
-            'send_at': timezone.localtime(timezone.now() + timezone.timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M')})
+            'send_at_0': day, 'send_at_1': time})
         self.assertEqual(mail.outbox, [])
         models.CCNoticeSend.objects.update(send_at=timezone.now())
         self.run_jobs()
@@ -773,6 +999,44 @@ class ScheduledNoticeTest(ViewTestCase):
         response = self.post(when=timezone.now() - timezone.timedelta(hours=1))
         self.assertContains(response, 'That time has passed')
         self.assertFalse(models.MeetingAnnounce.objects.exists())
+
+    def test_a_time_after_the_meeting_starts_is_refused(self):
+        response = self.post(when=self.meeting.datetime + timezone.timedelta(days=1))
+        self.assertContains(response, 'The meeting has started by then')
+        self.assertFalse(models.MeetingAnnounce.objects.exists())
+
+    def test_a_notice_the_mail_server_did_not_take_waits_to_be_tried_again(self):
+        from unittest import mock
+        crew = {'events': [], 'addtl_message': 'Crew list.', 'email_to': self.recipient.pk, 'save': 'x'}
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('down')):
+            self.assertContains(self.post(button='save'), 'tried again every 15 minutes')
+            response = self.client.post(reverse('meetings:cc-email', args=[self.meeting.pk]), crew, follow=True)
+            self.assertContains(response, 'tried again every 15 minutes')
+        self.assertIsNotNone(models.MeetingAnnounce.objects.get().send_at)
+        self.assertEqual(self.run_jobs()[0], '2 notices sent.')
+        self.assertEqual(len(mail.outbox), 2)
+        page = self.client.get(reverse('meetings:detail', args=[self.meeting.pk]))
+        self.assertNotContains(page, 'Not sent')
+
+    def test_one_that_can_not_be_sent_once_the_meeting_started_shows_as_not_sent(self):
+        from unittest import mock
+        models.Meeting.objects.update(datetime=timezone.now() - timezone.timedelta(hours=1))
+        crew = {'events': [], 'addtl_message': 'Crew list.', 'email_to': self.recipient.pk, 'save': 'x'}
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('down')):
+            self.assertContains(self.post(button='save', events=[]), 'could not be sent')
+            page = self.client.post(reverse('meetings:cc-email', args=[self.meeting.pk]), crew, follow=True)
+        self.assertContains(page, '>Not sent</span>', count=2)
+        self.assertIsNone(models.CCNoticeSend.objects.get().send_at)
+
+    def test_a_meeting_put_off_is_nudged_about_again(self):
+        def at_noon(days):
+            return (timezone.localtime() + timezone.timedelta(days=days)).replace(hour=12, minute=0, second=0, microsecond=0)
+        models.Meeting.objects.update(datetime=at_noon(1), notice_nudged=True)
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_mtg'))
+        self.client.post(reverse('meetings:edit', args=[self.meeting.pk]), {
+            'meeting_type': self.gbm.pk, 'date': at_noon(30).date(), 'start': '12:00', 'end': '13:00'})
+        self.meeting.refresh_from_db()
+        self.assertEqual((self.meeting.datetime, self.meeting.notice_nudged), (at_noon(30), False))
 
     def test_late_is_a_warning_for_general_and_exec_only(self):
         late = self.meeting.datetime - timezone.timedelta(hours=20)

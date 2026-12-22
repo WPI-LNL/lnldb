@@ -13,17 +13,15 @@ from data.jobs import daily, each, every, weekly
 from emails import letters
 from emails.generators import SurveyEmailGenerator
 from events import checkin, office_hours as officehours, reports, surveys
+from events.crew import leave_unanswered
 from events.live25 import LookupFailed, find_event_id
 from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, ReportReminder,
                            get_host, events_with_projection)
+from events.progress import plural
 from events.reminders import remind
 from events.states import OVER, State
-from events.tell import line_about, tell_exec_now, tell_hp_now, tell_now
+from events.tell import line_about, tell_exec_now, tell_hp_now, tell_now, ways
 from events.workflow import Refused, move
-
-
-def _plural(count, word):
-    return '%d %s%s' % (count, word, '' if count == 1 else 's')
 
 
 def _moving(to, comment):
@@ -45,7 +43,7 @@ def mark_happened():
     now = timezone.now()
     over = BaseEvent.objects.filter(state=State.CONFIRMED, datetime_end__lt=now).exclude(occurrences__end__gte=now)
     moved = each(over, _moving(State.HAPPENED, 'Happened'))
-    return _plural(moved, 'event') + ' happened.' if moved else ''
+    return plural(moved, 'event') + ' happened.' if moved else ''
 
 
 @every('send-surveys', minutes=15)
@@ -64,7 +62,7 @@ def send_surveys():
         return True
 
     sent = each(surveys.due(), send)
-    return _plural(sent, 'survey') + ' sent.' if sent else ''
+    return plural(sent, 'survey') + ' sent.' if sent else ''
 
 
 @every('find-25live-events', minutes=60)
@@ -80,7 +78,7 @@ def find_25live_events():
         if number:
             Event2019.objects.filter(pk=event.pk).update(event_id=number)
             found += 1
-    return _plural(found, 'event') + ' found.' if found else ''
+    return plural(found, 'event') + ' found.' if found else ''
 
 
 def without_payer(now):
@@ -99,10 +97,10 @@ def missing_payers():
     if not events:
         return ''
     tell_exec_now(
-        _plural(len(events), 'event') + ' with no payer',
+        plural(len(events), 'event') + ' with no payer',
         'These events are confirmed and happen in the next three weeks, but have no payer and no client, so nobody is '
         'set to pay for them. Set the payer on each one, or tick "LNL\'s own event".\n\n' + '\n'.join(line_about(event) for event in events))
-    return _plural(len(events), 'event') + ' with no payer.'
+    return plural(len(events), 'event') + ' with no payer.'
 
 
 @weekly('events-to-review', weekday=0, hour=8)
@@ -115,32 +113,34 @@ def to_review():
         return ''
     today = timezone.localdate()
     tell_exec_now(
-        _plural(len(events), 'event') + ' waiting for billing review',
+        plural(len(events), 'event') + ' waiting for billing review',
         'These events are over and have not been reviewed for billing, so the Treasurer cannot bill them yet. Review '
         'them from the Pending billing review list:\n%s%s\n\n' % (get_host(), events_url('pending-review'))
-        + '\n'.join('%s (over %s)' % (line_about(event), _plural(
+        + '\n'.join('%s (over %s)' % (line_about(event), plural(
             (today - timezone.localtime(event.datetime_end).date()).days, 'day')) for event in events))
-    return _plural(len(events), 'event') + ' waiting for review.'
+    return plural(len(events), 'event') + ' waiting for review.'
 
 
 @every('close-check-ins', minutes=15)
 def close_check_ins():
-    """Check-ins nobody checked out of are closed once check-in ends, and their owner is asked when they left."""
+    """Check-ins nobody checked out of are closed once check-in ends, and their owner is asked when they left. Someone
+    the message couldn't reach is asked again at the next run."""
     now = timezone.now()
 
     def close(record):
         if record.event is not None and checkin.closes_at(record.event) > now:
             return False
-        if not CrewAttendanceRecord.objects.filter(pk=record.pk, active=True).update(active=False, forgot=True):
-            return False
-        if record.event is not None:
-            tell_now([record.user], "You didn't check out of %s" % record.event.event_name,
-                     'You checked in to "%s" and never checked out, so your hours are missing. When did you leave?\n\n%s%s' % (
-                         record.event.event_name, get_host(), reverse('events:fix-checkout', args=[record.pk])))
-        return True
+        try:
+            return leave_unanswered(record, tell_now)
+        except Exception:
+            # Not asked, so it is still to do. Slack is sent even when the email fails, so someone who wants both has been
+            # asked, and isn't asked again every 15 minutes.
+            if 'slack' not in ways(record.user):
+                CrewAttendanceRecord.objects.filter(pk=record.pk).update(active=True, forgot=False)
+            raise
 
     closed = each(CrewAttendanceRecord.objects.filter(active=True).select_related('event', 'user'), close)
-    return _plural(closed, 'check-in') + ' closed.' if closed else ''
+    return plural(closed, 'check-in') + ' closed.' if closed else ''
 
 
 @daily('events-with-no-lead', hour=8)
@@ -161,10 +161,10 @@ def no_lead():
     for send, these in ((tell_exec_now, [event for event in events if event.pk not in projection]),
                         (tell_hp_now, [event for event in events if event.pk in projection])):
         if these:
-            send(_plural(len(these), 'event') + ' in the next week missing a crew chief',
+            send(plural(len(these), 'event') + ' in the next week missing a crew chief',
                  'These events are a week away or less and are still missing a crew chief.\n\n'
                  + '\n'.join('%s (%s)' % (line_about(event), '; '.join(chief_gaps(event))) for event in these))
-    return _plural(len(events), 'event') + ' missing a crew chief.'
+    return plural(len(events), 'event') + ' missing a crew chief.'
 
 
 #: Someone to remind about an event or a group: when it ended, and whether the report, the hours or both are missing.
@@ -204,7 +204,7 @@ def report_reminders():
         return True
 
     sent = each(_owed(since), send)
-    return _plural(sent, 'reminder') + ' sent.' if sent else ''
+    return plural(sent, 'reminder') + ' sent.' if sent else ''
 
 
 @daily('office-hours-reminders', hour=9)
@@ -227,7 +227,7 @@ def office_hours_reminders():
                          term.get_term_display(), 'start' if term.classes_start == today else 'started',
                          '%s %d' % (term.classes_start.strftime('%A, %B'), term.classes_start.day), get_host(), reverse('my:office-hours')))
             sent += len(people)
-    return _plural(sent, 'officer') + ' reminded.' if sent else ''
+    return plural(sent, 'officer') + ' reminded.' if sent else ''
 
 
 @every('close-events-with-no-bill', minutes=15)
@@ -245,4 +245,4 @@ def close_unbilled():
         if last is not None and last.from_state not in ('', State.CLOSED):
             events.append(event)
     moved = each(events, _moving(State.CLOSED, 'Closed'))
-    return _plural(moved, 'event') + ' closed.' if moved else ''
+    return plural(moved, 'event') + ' closed.' if moved else ''

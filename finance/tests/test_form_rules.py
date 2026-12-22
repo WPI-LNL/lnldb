@@ -16,9 +16,9 @@ from decimal import Decimal
 
 from django.test import TestCase
 
-from finance.forms import (BulkReconcileForm, EncumbranceLineForm, FRLineItemForm,
+from finance.forms import (AllocationForm, BulkReconcileForm, EncumbranceLineForm, FRLineItemForm,
                            ReconcileForm, SplitFormSet, WorkdayCSVUploadForm)
-from finance.models import FRLineItem, FundingRequest, WorkdayTransaction
+from finance.models import FRLineItem, FundingRequest, ParsedTransaction, WorkdayTransaction
 from finance.tests.util import category, fund
 
 SEP = datetime.date(2025, 9, 15)
@@ -192,7 +192,7 @@ class DirectionRuleTests(TestCase):
         self.assertNotIn('allow_cross_year_fr', revenue.fields)
 
     def test_an_encumbrance_is_always_an_expense(self):
-        """ It reserves money for a purchase; there is no revenue reading. """
+        """ It sets money aside for a purchase; there is no revenue reading. """
         form = EncumbranceLineForm()
         self.assertNotIn('non_event_revenue_type', form.fields)
         self.assertIn('fund_source', form.fields)
@@ -262,6 +262,23 @@ class FundAndFundingRequestTests(TestCase):
                              parent_transaction=self.txn, prefix='t')
         self.assertFalse(form.is_valid())
         self.assertIn('FY25', ' '.join(form.errors['fr_line_target']))
+
+    def test_an_entrys_year_is_the_date_being_saved(self):
+        entry = ParsedTransaction.objects.create(
+            parent_transaction=self.txn, amount=Decimal('-500.00'), effective_date=datetime.date(2026, 6, 20),
+            fund_source=fund('sga_fr'), lnl_spend_category=category('consumables'), fr_line_target=self.line)
+
+        def errors(day):
+            form = AllocationForm({'amount': '-500.00', 'effective_date': day, 'description': 'Rights',
+                                   'fund_source': str(fund('sga_fr').pk), 'fr_line_target': str(self.line.pk),
+                                   'lnl_spend_category': str(category('consumables').pk)}, instance=entry)
+            form.is_valid()
+            entry.refresh_from_db()
+            return ' '.join(form.errors.get('fr_line_target', []))
+        self.assertIn('FY27 spending', errors('2026-07-02'))
+        ParsedTransaction.objects.filter(pk=entry.pk).update(effective_date=datetime.date(2026, 7, 2))
+        entry.refresh_from_db()
+        self.assertEqual(errors('2026-06-28'), '')
 
     def test_ticking_the_box_allows_it(self):
         old = FundingRequest.objects.create(name='Last Year', reference='F.25.1',

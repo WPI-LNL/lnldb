@@ -34,7 +34,7 @@ from finance.suggestions import (AWARD, DEFAULT, EXPORT, GUESS, HIGH, LOW, MEDIU
                                  Suggestion, event_name_from_memo,
                                  event_name_from_transaction, parse_memo,
                                  suggest_description, suggest_linked_event,
-                                 suggest_refund_targets, term_window)
+                                 suggest_refund_target, suggest_refund_targets, term_window)
 from finance.tests.util import category, fund
 
 SEP = datetime.date(2025, 9, 15)
@@ -334,6 +334,18 @@ class SuggestLinkedEventTests(TestCase):
         self.assertIsNotNone(suggestion)
         self.assertEqual(suggestion.value, self.event.pk)
 
+    def test_a_memo_on_the_journals_header_does_not_hide_it(self):
+        memo = 'Lens and Lights services for Fall Concert A25'
+        txn = bank('Internal Service Delivery: 25000001-ISD', '500.00', journal_line_memo=memo)
+        txn.memo = memo + ' — September ISDs'
+        self.assertEqual(suggest_linked_event(txn).value, self.event.pk)
+
+    def test_the_right_run_is_found_however_many_came_after_it(self):
+        for number in range(11):
+            Event2019Factory(event_name='Fall Concert', billing_org=self.org, datetime_start=(
+                self.event.datetime_start + datetime.timedelta(days=60 + number)))
+        self.assertEqual(self._suggest('Lens and Lights services for Fall Concert').value, self.event.pk)
+
     def test_it_is_a_lookup_so_the_form_fills_the_box_in(self):
         """ The distinction this whole module turns on; see its docstring. """
         self.assertTrue(
@@ -491,6 +503,16 @@ class SuggestRefundTargetsTests(TestCase):
         credit = bank('OT-C2', '129.00', payee='b&h photo',
                       date=SEP + datetime.timedelta(days=5))
         self.assertEqual([e.pk for e in suggest_refund_targets(credit)], [self.purchase.pk])
+
+    def test_a_reversal_is_found_whatever_the_spaces_in_its_memo(self):
+        for memo in ('Spike tape', 'Gaff  tape', 'Gaff\ntape'):
+            bought, credit = [WorkdayTransaction.objects.create(
+                operational_transaction='OT-C1', accounting_date=SEP, net_amount=Decimal(amount), supplier='B&H Photo',
+                memo=memo) for amount in ('-12.00', '12.00')]
+            purchase = ParsedTransaction.objects.create(
+                parent_transaction=bought, amount=Decimal('-12.00'), effective_date=SEP,
+                fund_source=fund('sga_budget'), lnl_spend_category=category('consumables'))
+            self.assertEqual(suggest_refund_target(credit).value, purchase.pk, repr(memo))
 
     def test_an_expense_line_has_nothing_to_refund(self):
         self.assertEqual(suggest_refund_targets(bank('OT-C3', '-50.00')), [])

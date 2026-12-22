@@ -1,5 +1,5 @@
 """
-Page 2: the spreadsheet ledger.
+The *Ledger* tab: every entry, as a spreadsheet.
 
 :data:`LEDGER_COLUMNS` lists every column the page can show and whether it is
 shown by default; the column picker is built from it. The header and the
@@ -28,12 +28,15 @@ from django.urls.base import reverse
 from django.views.decorators.http import require_POST
 
 import reversion
+from finance.checks import record_overrides
 from finance.filters import FilterState, back_to, filter_context, get_filter_state
-from finance.forms import BulkActionForm, bulk_refusal
+from finance.forms import BulkActionForm
+from finance.locks import locks_books
 from finance.models import (FundSource, MultiBilling, ParsedTransaction, ProjectTag, SpendCategory,
                             TransactionStatus, money)
 from finance.reports import Period, csv_cell
 from finance.views.reports import csv_response
+from finance.views.shared import say_form_errors, say_refused
 
 # Every column the spreadsheet can show: ``(key, label, shown by default)``.
 # The key matches ``data-col`` in the template. ledger.js remembers each
@@ -204,7 +207,7 @@ def ledger_order(column, direction):
 @login_required
 @permission_required('finance.view_subledger', raise_exception=True)
 def ledger(request):
-    """ Page 2: the high-density spreadsheet ledger. """
+    """ The *Ledger* tab: every entry the filters select, a page at a time, or all of them as CSV. """
     state = get_filter_state(request)
 
     base = (ParsedTransaction.objects.select_related(
@@ -212,7 +215,7 @@ def ledger(request):
                 'funding_request', 'linked_event', 'linked_multibill__org',
                 'po_line__purchase_order', 'fund_source', 'lnl_spend_category', 'non_event_revenue_type')
             .prefetch_related('linked_event__serviceinstance_set__service__category', 'linked_event__org',
-                              'linked_multibill__events'))
+                              'linked_multibill__events__serviceinstance_set__service__category'))
 
     # One event's entries, from the event P&L or the event's own page. Every
     # year of them: a late-June show is billed in July, so its revenue and its
@@ -265,7 +268,7 @@ def ledger(request):
         qs = qs.filter(fund_source__slug=fund)
 
     project = request.GET.get('project')
-    if project and project.isdigit():
+    if project and project.isdecimal():
         qs = qs.filter(project_tag_id=int(project))
 
     # Each type is exactly the rows whose Type column says it: "Expense"
@@ -332,6 +335,7 @@ def ledger(request):
             'status': status, 'category': category, 'fund': fund,
             'project': project, 'kind': kind,
         },
+        'filters_on': sum(map(bool, (query, status, category, fund, project, kind))),
         'event_filter': event,
         'event_clear_querystring': _without(params, 'event'),
         'multibill_filter': multibill,
@@ -349,7 +353,7 @@ def _event_filter(raw):
     from events.models import BaseEvent
 
     raw = (raw or '').strip()
-    if not raw.isdigit():
+    if not raw.isdecimal():
         return None
     return BaseEvent.objects.filter(pk=int(raw)).first()
 
@@ -357,7 +361,7 @@ def _event_filter(raw):
 def _multibill_filter(raw):
     """ The multi-bill a ``?multibill=<pk>`` names, or ``None`` for anything else. """
     raw = (raw or '').strip()
-    if not raw.isdigit():
+    if not raw.isdecimal():
         return None
     return MultiBilling.objects.filter(pk=int(raw)).prefetch_related('events').first()
 
@@ -372,15 +376,14 @@ def _without(params, key):
 @login_required
 @permission_required('finance.edit_subledger', raise_exception=True)
 @require_POST
+@locks_books
 def bulk_action(request):
     """ Backs the slide-up bulk action bar. """
     form = BulkActionForm(request.POST)
     redirect_to = back_to(request, reverse('finance:ledger'))
 
     if not form.is_valid():
-        for errors in form.errors.values():
-            for error in errors:
-                messages.error(request, error)
+        say_form_errors(request, form)
         return HttpResponseRedirect(redirect_to)
 
     ids = form.selected_ids
@@ -396,8 +399,43 @@ def bulk_action(request):
     if action == 'status' and not request.user.has_perm('finance.settle_subledger'):
         messages.error(request, "You don't have permission to change whether entries are settled.")
         return HttpResponseRedirect(redirect_to)
-    entries = list(ParsedTransaction.objects.filter(pk__in=ids))
 
+    entries = _entries_to_change(request, list(ParsedTransaction.objects.filter(pk__in=ids)), action, value)
+    if not entries:
+        return HttpResponseRedirect(redirect_to)
+
+    with reversion.create_revision():
+        reversion.set_user(request.user)
+        reversion.set_comment("Bulk %s via ledger" % action.replace('_', ' '))
+        updated, refused = 0, []
+        for entry in entries:
+            setattr(entry, action, value)
+            try:
+                # Validate each row rather than trusting the selection: a bulk
+                # action must never be the thing that writes an entry the rest
+                # of the app would have rejected.
+                entry.full_clean()
+            except ValidationError as exc:
+                refused.append(("Entry #%s" % entry.pk, exc))
+                continue
+            entry.save()
+            if action == 'fund_source':
+                # Only the checks a fund decides: full_clean() doesn't ask the forms' own.
+                record_overrides([entry], '', request.user,
+                                 rules=('source-fund', 'sga-money-unnamed', 'sga-spending-no-line'))
+            updated += 1
+
+    if updated:
+        messages.success(request, "Updated %s entr%s." % (updated, 'y' if updated == 1 else 'ies'))
+    say_refused(request, refused, cause='change')
+    return HttpResponseRedirect(redirect_to)
+
+
+def _entries_to_change(request, entries, action, value):
+    """
+    The ticked ``entries`` the bulk bar can set ``action`` to ``value`` on,
+    saying which it leaves alone and why.
+    """
     # A refund is charged wherever its purchase is, and saving one puts it back
     # there, so changing its routing here could only be undone silently. One
     # whose purchase is ticked too moves with it, and isn't reported.
@@ -443,46 +481,14 @@ def bulk_action(request):
     if action == 'status' and value == TransactionStatus.SETTLED:
         # Settling in bulk still has to respect the balance rule, so anything
         # that doesn't add up is reported rather than silently skipped.
-        blocked = []
-        allowed = []
+        blocked, allowed = [], []
         for entry in entries:
             parent = entry.parent_transaction
-            if parent is None or not parent.is_fully_allocated:
-                blocked.append(entry)
-            else:
-                allowed.append(entry)
+            (allowed if parent is not None and parent.is_fully_allocated else blocked).append(entry)
         if blocked:
             messages.warning(
                 request,
                 "%s entr%s left Pending: their Workday lines still have money left to settle."
                 % (len(blocked), 'y was' if len(blocked) == 1 else 'ies were'))
         entries = allowed
-
-    if not entries:
-        return HttpResponseRedirect(redirect_to)
-
-    with reversion.create_revision():
-        reversion.set_user(request.user)
-        reversion.set_comment("Bulk %s via ledger" % action.replace('_', ' '))
-        updated, refused = 0, []
-        for entry in entries:
-            setattr(entry, action, value)
-            try:
-                # Validate each row rather than trusting the selection: a bulk
-                # action must never be the thing that writes an entry the rest
-                # of the app would have rejected.
-                entry.full_clean()
-            except ValidationError as exc:
-                refused.append((entry, exc))
-                continue
-            entry.save()
-            updated += 1
-
-    if updated:
-        messages.success(request, "Updated %s entr%s." % (updated, 'y' if updated == 1 else 'ies'))
-    for entry, exc in refused[:5]:
-        messages.warning(request, "Entry #%s unchanged: %s" % (entry.pk, bulk_refusal(exc)))
-    if len(refused) > 5:
-        messages.warning(request, "...and %s more the change would have invalidated."
-                         % (len(refused) - 5))
-    return HttpResponseRedirect(redirect_to)
+    return entries

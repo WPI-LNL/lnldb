@@ -1,8 +1,7 @@
 """Projection forms: projectionists, PITs, PIT requests, and adding a term's showings."""
-from __future__ import division
 import datetime
 
-from ajax_select.fields import (AutoCompleteSelectField, AutoCompleteSelectMultipleField)
+from ajax_select.fields import AutoCompleteSelectField, AutoCompleteSelectMultipleField
 from crispy_forms.bootstrap import FormActions, InlineCheckboxes
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import HTML, Field, Layout, Submit
@@ -12,7 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 
-from data.forms import LinesInlineFormSet, Section, form_footer
+from data.forms import LinesInlineFormSet, Section, SplitDateTimeField, form_footer
 from events.fields import GroupedModelChoiceField
 from events.making import prepare, settle
 from events import terms
@@ -32,14 +31,12 @@ class ProjectionistUpdateForm(forms.ModelForm):
         self.helper.form_action = ''
         self.helper.form_tag = False
         self.helper.layout = Layout(
-
-            # 'pit_level',
             'license_number',
             Field('license_expiry', css_class="datepick"),
             # Empties the expiry (form_crispy_projection.html); under the box, where it can't crowd it.
             HTML('<button type="button" id="resetdate" class="btn btn-outline-secondary mb-3">Reset date</button>'),
         )
-        super(ProjectionistUpdateForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     class Meta:
         model = Projectionist
@@ -55,14 +52,13 @@ class ProjectionistForm(forms.ModelForm):
         self.helper.form_action = ''
         self.helper.layout = Layout(
             'user',
-            # 'pit_level',
             'license_number',
             Field('license_expiry', css_class="datepick"),
             FormActions(
                 Submit('save', 'Add projectionist'),
             )
         )
-        super(ProjectionistForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     user = AutoCompleteSelectField('Users', required=True, plugin_options={
         'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
@@ -84,7 +80,7 @@ class InstanceForm(forms.ModelForm):
             Field('valid'),
             HTML('<hr>'),
         )
-        super(InstanceForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     created_on = forms.DateField()  # the site's date box (helpers/widgets.py), with its calendar
 
@@ -106,7 +102,7 @@ class BulkUpdateForm(forms.Form):
                 Submit('save', 'Save changes'),
             )
         )
-        super(BulkUpdateForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     users = AutoCompleteSelectMultipleField('Users', required=True, plugin_options={
         'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
@@ -114,11 +110,12 @@ class BulkUpdateForm(forms.Form):
     pit_level = forms.ModelChoiceField(queryset=PITLevel.objects.all(), empty_label=None, label="PIT level")
 
     def create_updates(self):
-        """Record the PIT for each person picked."""
+        """Record the PIT for each person picked. Someone who has it already keeps their row and its date."""
         i = self.cleaned_data
         for user in i['users']:
             p, created = Projectionist.objects.get_or_create(user_id=user)
-            PitInstance.objects.create(projectionist=p, pit_level=i['pit_level'], created_on=i['date'])
+            if not PitInstance.objects.filter(projectionist=p, pit_level=i['pit_level']).update(valid=True):
+                PitInstance.objects.create(projectionist=p, pit_level=i['pit_level'], created_on=i['date'])
 
 
 PITFormset = inlineformset_factory(Projectionist, PitInstance, form=InstanceForm, formset=LinesInlineFormSet)
@@ -130,15 +127,19 @@ DAYS = (('monday', 'Mon', -5), ('tuesday', 'Tue', -4), ('wednesday', 'Wed', -3),
 
 
 def term_buttons(today=None):
-    """Buttons that fill the bulk form's first and last dates with a term's days of classes: the term on now and the
-    next two, A to D. Nothing when no term ahead is typed in."""
+    """Buttons that fill the bulk form's first and last dates with a term's days of classes, to the Saturday of its last
+    week, which is what gives that week a row: the term on now and the next two, A to D. Nothing when no term ahead is
+    typed in."""
     today = today or timezone.localdate()
     ahead = Term.objects.filter(term__in=terms.TEACHING, classes_end__gte=today).order_by('classes_start')[:3]
     if not ahead:
         return ''
+
+    def last(term):
+        return term.classes_end + datetime.timedelta(days=max(5 - term.classes_end.weekday(), 0))
     buttons = format_html_join(' ', '<button type="button" class="btn btn-sm btn-outline-secondary" data-fill-dates='
                                '"id_date_first id_date_second {} {}">{}</button>',
-                               ((max(t.classes_start, today).isoformat(), t.classes_end.isoformat(),
+                               ((max(t.classes_start, today).isoformat(), last(t).isoformat(),
                                  terms.code_of(t.term, t.year)) for t in ahead))
     return format_html('<div class="mb-3"><span class="form-label d-block">Fill the dates with a term</span>{}'
                        '</div>', buttons)
@@ -159,20 +160,21 @@ def showing_length(film):
 
 
 class BulkCreateForm(forms.Form):
-    """Step one of adding a term's showings, in three parts. The showings: on the films page (a film for each week) or
-    not (named events only, with the name for them), and the program. Who and billing: who is showing them, requester,
-    payer, rights and service. When and where: place, date range, days, time, and (for people who confirm events)
-    whether to confirm them. The place starts as the last bulk showing's; the service starts empty.
+    """Step one of adding a term's showings, in three parts. The showings: on the films page or not (then with a name
+    for them, and not advertised; each week with a title gets a film showing either way), and the program. Who and
+    billing: who is showing them, requester, payer, rights and service. When and where: place, date range, days, time,
+    and (for people who confirm events) whether to confirm them. The place starts as the usual one for films (the Film
+    kind's), else the last bulk showing's; the service starts empty.
 
-    LNL's own films bill nobody: they need no payer and book no service. Another organization pays for the service
-    chosen, or has it covered by SGA, and pays for the rights at cost when LNL gets them."""
+    LNL's own films bill nobody: they need no payer, and book only each film's format. Another organization pays for the
+    service chosen, or has it covered by SGA, and pays for the rights at cost when LNL gets them."""
     LNL, CLIENT = 'lnl', 'client'
     LISTED, UNLISTED = 'listed', 'unlisted'
     #: Only for another organization's films: shown only then, and dropped for LNL's own.
     FOR_ANOTHER = ('billing', 'sga_funded', 'gets_rights', 'rights_cost', 'service')
 
     def __init__(self, *args, user=None, **kwargs):
-        super(BulkCreateForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         if not (user and user.has_perm('events.approve_event')):
             del self.fields['auto_approve']
         self.fields['date_second'].widget.attrs['data-not-before'] = 'id_date_first'
@@ -193,13 +195,10 @@ class BulkCreateForm(forms.Form):
                          'can be filled in later.</p>')),
             FormActions(Submit('save', 'Continue')))
 
-        last = Event2019.objects.filter(billed_in_bulk=True, serviceinstance__service__in=self.fields['service'].queryset) \
-            .order_by('-datetime_start').first()
         film = EventKind.for_purpose(EventKind.Purpose.FILM)
-        if film is not None and film.default_location_id:
-            self.fields['location'].initial = film.default_location_id
-        elif last is not None:
-            self.fields['location'].initial = last.location_id
+        if film is not None:  # one in a group: a film made by hand elsewhere says nothing about the next batch
+            self.fields['location'].initial = film.default_location_id or Event2019.objects.filter(
+                kind=film, group__isnull=False).order_by('-datetime_start', '-pk').values_list('location', flat=True).first()
 
     def clean(self):
         cleaned = super().clean()
@@ -290,9 +289,11 @@ class DateEntryFormSetBase(forms.Form):
             *self.days
         )
 
-        super(DateEntryFormSetBase, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         self.fields['date'].widget.attrs['readonly'] = True
+        for field in self.fields.values():
+            field.widget.attrs['aria-label'] = field.label  # its column's heading says it only to people who can see it
 
     date = forms.DateField(label="Saturday")
     # Wide enough to read a title on a phone, where the table scrolls sideways
@@ -314,11 +315,11 @@ class DateEntryFormSetBase(forms.Form):
         return name
 
     def save_objects(self, user, basics, ip=None, program=None):
-        """Make an event for each ticked day, from what step one was told (``basics``, its ``cleaned_data``), at its time.
-        The week's showings go in a group, under ``program`` if there is one. LNL's own bill nobody and book no service.
-        Otherwise they are billed together to the payer, with the service, if one was chosen, on each and the rights, if
-        LNL gets them, on the first. They are confirmed if that was asked and allowed. A week with no day ticked makes
-        nothing.
+        """Make an event for each ticked day, from what step one was told (``basics``, its ``cleaned_data``), at its
+        time. The week's showings go in a group, under ``program`` if there is one. LNL's own bill nobody and book only
+        the film's format. Otherwise they are billed together to the payer, with the service, if one was chosen, on each
+        and the rights, if LNL gets them, on the first. They are confirmed if that was asked and allowed. A week with no
+        day ticked makes nothing.
 
         With a title, the week is a run: a new film showing (``film_showings.run_for``), its showings attached and named
         from it, numbered from 1 when there is more than one (``LNL Presents: Die Hard in 35mm #1``). With none, they
@@ -328,35 +329,26 @@ class DateEntryFormSetBase(forms.Form):
         if not self.is_valid():
             return []
         title, series = self.cleaned_data['name'], (basics.get('series') or '').strip()
-        saturday = self.cleaned_data['date']
-        nights = [datetime.timedelta(days=days) for name, days in self.days.items() if self.cleaned_data[name]]
+        nights = sorted(datetime.timedelta(days=days) for name, days in self.days.items() if self.cleaned_data[name])
         if not nights:
             return []
         lnl_own, payer = basics.get('showing') == BulkCreateForm.LNL, basics.get('billing')
         film = EventKind.for_purpose(EventKind.Purpose.FILM)
-        start = datetime.datetime.combine(saturday, basics.get('time') or showing_time(film))
+        start = datetime.datetime.combine(self.cleaned_data['date'], basics.get('time') or showing_time(film))
         end = start + showing_length(film)
         film_showing = film_showings.run_for(title, series) if title else None
-
-        def name(n):
-            n = n if len(nights) > 1 else None
-            if film_showing is not None:
-                return film_showings.night_name(film_showing, n)
-            if series:
-                return film_showings.series_name(series)
-            return film_showings.TBD_NAME + (' #%d' % n if n else '')
 
         out = []
         with transaction.atomic():
             if film_showing is not None:
                 film_showing.save()
             group = EventGroup.objects.create(
-                name=(film_showings.series_name(series, film_showing and film_showing.title) if series
-                      else film_showing.title if film_showing else film_showings.TBD_NAME)[:128],
-                program=program, payer=None if lnl_own else payer, lnl_own=lnl_own, location=basics['location'])
-            for n, offset in enumerate(sorted(nights), start=1):
+                name=_group_name(film_showing, series)[:128], program=program, payer=None if lnl_own else payer,
+                lnl_own=lnl_own, location=basics['location'])
+            for n, offset in enumerate(nights, start=1):
                 event = prepare(Event2019(
-                    kind=film, event_name=name(n), contact=basics['contact'], location=basics['location'], program=program,
+                    kind=film, event_name=_night_name(film_showing, series, n if len(nights) > 1 else None),
+                    contact=basics['contact'], location=basics['location'], program=program,
                     lnl_own=lnl_own, is_sga_funded=bool(basics.get('sga_funded')) and not lnl_own, send_survey=False,
                     datetime_start=timezone.make_aware(start + offset), datetime_end=timezone.make_aware(end + offset)),
                     user, ip)
@@ -367,18 +359,39 @@ class DateEntryFormSetBase(forms.Form):
                 if payer is not None:
                     event.org.add(payer)
                 if not lnl_own:
-                    if basics.get('service') and not event.serviceinstance_set.filter(service=basics['service']).exists():
-                        event.serviceinstance_set.create(service=basics['service'])
-                    if basics.get('gets_rights') and not out:
-                        # Passed on at cost, so with no LNL fee on it
-                        event.rentals.create(name=film_showings.rights_name(film_showing or film_showings.TBD_NAME),
-                                             cost=basics['rights_cost'], rental_fee_applied=False)
+                    _charge_client(event, basics, film_showing, first=n == 1)
                 settle(event, user, group)
                 # Confirmed here, since there is no way to confirm many events at once.
                 if basics.get('auto_approve') and user.has_perm('events.approve_event'):
                     move(event, State.CONFIRMED, user, note='Added by the bulk film form.', quiet=True)
                 out.append(event)
         return out
+
+
+def _group_name(film_showing, series):
+    """What a week's group is called: its film, or the batch's own name (``series``) with the film after it."""
+    if series:
+        return film_showings.series_name(series, film_showing and film_showing.title)
+    return film_showing.title if film_showing else film_showings.TBD_NAME
+
+
+def _night_name(film_showing, series, n):
+    """What one night's event is called. ``n`` is its number in the week, None when it is the only one."""
+    if film_showing is not None:
+        return film_showings.night_name(film_showing, n)
+    if series:
+        return film_showings.series_name(series)
+    return film_showings.TBD_NAME + (' #%d' % n if n else '')
+
+
+def _charge_client(event, basics, film_showing, first):
+    """What another organization pays for on a night: the service, if one was chosen, and on the first the rights."""
+    if basics.get('service') and not event.serviceinstance_set.filter(service=basics['service']).exists():
+        event.serviceinstance_set.create(service=basics['service'])
+    if basics.get('gets_rights') and first:
+        # Passed on at cost, so with no LNL fee on it
+        event.rentals.create(name=film_showings.rights_name(film_showing or film_showings.TBD_NAME),
+                             cost=basics['rights_cost'], rental_fee_applied=False)
 
 
 class PITRequestForm(forms.ModelForm):
@@ -396,10 +409,10 @@ class PITRequestForm(forms.ModelForm):
                 Submit('save', 'Submit request'),
             )
         )
-        super(PITRequestForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     level = forms.ModelChoiceField(queryset=PITLevel.objects.all(), empty_label=None, label="PIT")
-    scheduled_for = forms.SplitDateTimeField(label="Request date / time", required=False)
+    scheduled_for = SplitDateTimeField(label="Request date / time", required=False)
 
     class Meta:
         model = PitRequest
@@ -410,7 +423,7 @@ class PITRequestAdminForm(PITRequestForm):
     """The Head Projectionist's version: also approve and schedule."""
 
     def __init__(self, *args, **kwargs):
-        super(PITRequestAdminForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper.layout = Layout(
             Field('level'),
             Field('scheduled_for', css_class="form-control"),
@@ -420,7 +433,7 @@ class PITRequestAdminForm(PITRequestForm):
             )
         )
 
-    scheduled_for = forms.SplitDateTimeField(label="Date / time", required=True)
+    scheduled_for = SplitDateTimeField(label="Date / time", required=True)
     approved = forms.BooleanField(label="Approve", required=False,
             help_text='Approves the request and schedules the PIT.')
 
@@ -438,13 +451,16 @@ class FilmShowingForm(forms.ModelForm):
 
     rename = forms.BooleanField(
         label="Rename its nights to match", required=False, initial=True,
-        help_text="Each night not yet closed or billed is named from the film, keeping its number: LNL Presents: "
-                  "Jaws in 35mm #1. Untick to keep names changed by hand.")
+        help_text="Each night not yet closed or billed is named from the film and numbered soonest first: LNL "
+                  "Presents: Jaws in 35mm #1. Untick to keep names changed by hand.")
 
     def __init__(self, *args, **kwargs):
-        super(FilmShowingForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.fields['format'].queryset = film_showings.formats().order_by('longname')
-        self.fields['format'].empty_label = "Not chosen yet"
+        # A format no longer offered can't be picked again, but it stays until another is
+        now = self.instance.format
+        self.retired = now if now is not None and now not in self.fields['format'].queryset else None
+        self.fields['format'].empty_label = "%s (no longer offered)" % self.retired if self.retired else "Not chosen yet"
         shown = list(self.Meta.fields)
         if self.instance.pk and self.instance.nights.exists():
             shown.append('rename')  # a new film has no showings to rename yet
@@ -453,13 +469,18 @@ class FilmShowingForm(forms.ModelForm):
         self.helper = FormHelper()
         self.helper.layout = Layout(*shown, form_footer("Save film"))
 
+    def save(self, commit=True):
+        if self.instance.format is None:
+            self.instance.format = self.retired
+        return super().save(commit)
+
 
 class EventFilmShowingForm(forms.Form):
     """The film an event shows, chosen on the event's page."""
     film_showing = forms.ModelChoiceField(queryset=FilmShowing.objects.all())
 
     def __init__(self, *args, **kwargs):
-        super(EventFilmShowingForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.layout = Layout('film_showing', form_footer("Attach"))
 
@@ -472,6 +493,6 @@ class NightForm(forms.ModelForm):
         fields = ('mywpi_url',)
 
     def __init__(self, *args, **kwargs):
-        super(NightForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.layout = Layout('mywpi_url', form_footer("Save changes"))

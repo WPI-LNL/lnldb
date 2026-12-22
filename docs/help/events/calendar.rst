@@ -3,18 +3,19 @@ The calendar
 ============
 
 `Events` > `Calendar` has LNL's events, meetings and academic days together. It is LNL's one calendar; the event lists
-are lists only. An event that was called off stays, marked *Canceled*: an outline with dashes, its name struck through, where every other event is filled with the color of its
-status. One LNL isn't doing is there too if an officer kept it on the calendar, as a gray outline.
+are lists only. An event that was called off stays, marked *Canceled*: an outline with dashes, its name struck
+through, where every other event is filled with the color of its status. One LNL isn't doing is there too if an officer
+kept it on the calendar, as a gray outline.
 
 `Show`, under the title, picks what the calendar has: `Events`, `Meetings`, `Office hours` and `Academic dates` (WPI's
 terms and breaks, and the notes below). Office hours are off at first: tick them to see which officers are in when.
 
 The arrow beside `Events` opens one list of tick boxes for events:
 
-- Where they stand, each in its color, so the list is also the key to the colors: `Not confirmed yet` (only for
-  officers who decide events; the public calendar's key shows only the colors its events can have), `Confirmed`, `Waiting for billing review`, `Billed, paid or closed`,
-  `Canceled or declined` and `Not LNL's`. Untick the ones you don't want, for example everything but `Confirmed` to
-  see only what is happening.
+- Where they stand, each in its color, so the list is also the key to the colors: `Not confirmed yet` (only for officers
+  who decide events; the public calendar's key shows only the colors its events can have), `Confirmed`, `Waiting for
+  billing review`, `Billed, paid or closed`, `Canceled or declined` and `Not LNL's`. Untick the ones you don't want, for
+  example everything but `Confirmed` to see only what is happening.
 - `Occurrences`: each event's load in, rehearsals and the like, at their own times.
 - `Only ones that need a chief`: the events still missing a crew chief, as on the event list's `Needs a chief`.
 - `Partition`: only Event Production or only Projection, as on the event list.
@@ -33,9 +34,9 @@ keeps it as you go from week to week. The address remembers the day, the view an
 sharing the link opens the same place. Your ticks are also remembered in this browser, so opening `Calendar` again
 comes back to them; another computer or phone starts from the usual ticks.
 
-The public calendar has the same `Show`, with meetings from today on. Every kind of meeting is on it unless an officer
-unticks *On the public calendar* for that kind in the admin (`Meetings` > `Meeting types`); a meeting there shows its
-kind, time and room, and opens nothing.
+The public calendar has a shorter `Show`: `Events`, `Meetings` (from today on) and `Academic dates`. Every kind of
+meeting is on it unless an officer unticks *On the public calendar* for that kind in the admin (`Meetings` > `Meeting
+types`); a meeting there shows its kind, time and room, and opens nothing.
 
 Each chip in `Show` has a sample of how its kind looks. An event is filled with the color of its status (the `Events`
 menu says which; on the public calendar, the key under it). An occurrence, such as a load in or a rehearsal, is a
@@ -61,10 +62,11 @@ academic days can go in at once. To change or delete a note, click it on the cal
 Terms
 -----
 
-WPI's terms are on the calendar: the first and last day of each, and the breaks between them, such as Fall break and Winter
-break. They come from the terms an officer types in once a year from WPI's academic calendar (the admin's *Terms*), so they
-are never typed twice. Each event shows the term it counts in next to its status, such as B26, and the event list can
-show one term with `Term`.
+WPI's terms are on the calendar: the first and last day of each, and the breaks between them, such as Fall break and
+Winter break. They come from the terms an officer types in once a year from WPI's academic calendar, on the Secretary's
+:doc:`Terms and meetings </help/meetings/term-meetings>` page or in the admin's *Terms*, so they are never typed twice.
+Each event shows the term it counts in next to its status, such as B26, and the event list can show one term with
+`Term`.
 
 An event between terms counts in the term that just ended: fall break is A, December after classes is B (holiday
 socials), spring break is C and commencement is D. Two exceptions: the weeks before A, from the day after E-Term 2 ends,

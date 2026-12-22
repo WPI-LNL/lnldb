@@ -17,6 +17,7 @@ This page is the map. The other finance guides each cover one job:
 - :doc:`balances`: fund balances, Workday balances and closing the year
 - :doc:`reports`: reports for the board and for budget requests
 - :doc:`settings`: categories, suggestion rules and settings
+- :doc:`when-things-go-differently`: saving past a check, and what to do when SGA or Workday does something unusual
 
 .. caution::
     **Permission Required:** View subledger
@@ -155,6 +156,7 @@ Dashboard      See the year at a glance: money in and out, spending by category,
 Ledger         Find any entry. Filter, sort, change many at once, or download as a spreadsheet.
 Queue          Import Workday exports and settle each new line. Also where you add an encumbrance.
 Events         See what each show made or lost, and mark a bill paid.
+Billing        See every bill at the step it is waiting on, and do that step.
 Balances       See what each fund holds; record Workday balances, move money between funds, and close a year.
 Projects       See spending grouped by project.
 SGA Funding    Enter SGA funding requests, and see what SGA still owes on each.
@@ -200,4 +202,4 @@ bill paid once the payment arrives. See :doc:`events`.
     New to the role? Read this page, then :doc:`import-and-settle`. Most of the job is the monthly import, and the queue
     fills in most of each line for you.
 
-`Last Modified: November 5, 2026`
+`Last Modified: December 21, 2026`

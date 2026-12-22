@@ -125,7 +125,7 @@ class AnswerTests(ViewTestCase):
         del answers[ratings[0]]
         page = self.client.post(self.url, answers)
         self.assertContains(page, 'required')
-        self.assertEqual(page.content.decode().count('checked="checked"'), len(ratings) - 1)
+        self.assertEqual(page.content.decode().count(' checked'), len(ratings) - 1)
 
     def test_an_answer_is_told_to_the_vp(self):
         """#630"""
@@ -134,6 +134,15 @@ class AnswerTests(ViewTestCase):
         self.assertEqual([(m.subject, m.to) for m in mail.outbox],
                          [('Survey answered: %s' % self.event.event_name, ['gr-lnl-vp-db@wpi.edu'])])
         self.assertIn('/db/events/view/%d/#survey' % self.event.pk, mail.outbox[0].body)
+
+    def test_a_question_left_out_says_so_and_keeps_the_rest(self):
+        left_out, answered = question('services_quality'), question('customer_would_return')
+        answers = self.answers()
+        del answers['question_%d' % left_out.pk]
+        page = self.client.post(self.url, answers)
+        # The class is what makes the error show; the other answers are still picked
+        self.assertContains(page, 'lnl-survey-scale is-invalid', 1)
+        self.assertContains(page, 'name="question_%d" id="id_question_%d_4" value="3" checked' % (answered.pk, answered.pk))
 
     def test_sending_it_twice_at_once(self):
         answers = self.answers()
@@ -209,11 +218,16 @@ class ResultTests(ViewTestCase):
 
     def test_dashboard(self):
         past_event()
-        self.user.user_permissions.add(Permission.objects.get(codename='view_posteventsurveyresults'))
+        hidden = past_event(event_name='Secret Show', visibility='officers')
+        old_answers(hidden, hidden.contact, services_quality=0)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_posteventsurveyresults', 'view_events')))
         page = self.client.get(reverse('survey-dashboard'))
         self.assertOk(page)
         self.assertEqual((page.context['num_eligible_events'], page.context['num_events']), (2, 1))
         self.assertEqual([area['average'] for area in page.context['areas']], [None, 2.5, None, 1])
+        self.assertNotContains(page, 'Secret Show')
+        self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
+        self.assertContains(self.client.get(reverse('survey-dashboard')), 'Secret Show')
 
 
 class OtherJobTests(TestCase):

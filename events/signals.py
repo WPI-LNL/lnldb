@@ -61,7 +61,7 @@ def remember_who_had_it(sender, instance, raw=False, **kwargs):
 
 @receiver(post_save, sender=Position)
 def tell_position(sender, instance, **kwargs):
-    """Tell someone they have been put on a crew, the way they asked to hear about being crew chief, once it is saved."""
+    """Tell someone they have been put on a crew, the way they asked to hear about that, once it is saved."""
     event, group = instance.event, instance.group
     if not getattr(instance, '_new_person', False) or getattr(instance, 'told_with_group', False) \
             or event is not None and event.is_test:

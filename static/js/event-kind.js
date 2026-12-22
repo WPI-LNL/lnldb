@@ -23,6 +23,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const kinds = JSON.parse(document.getElementById('event-kinds').textContent);
     const filled = {};  // what this script last put in each box
+    // On a form sent back with an error, what a box came with is what someone typed.
+    const sentBack = kind.form.hasAttribute('data-sent-back');
+    if (own && sentBack && own.checked) own.dataset.touched = '1';
 
     function showRow(id, shown) {
         const row = document.getElementById(id);
@@ -45,8 +48,8 @@ document.addEventListener('DOMContentLoaded', function () {
     function fill(id, value) {
         const box = document.getElementById(id);
         if (!box || !value) return;
-        const untouched = !box.value || box.value === filled[id] || box.value === box.defaultValue;
-        if (untouched || (box.tagName === 'SELECT' && filled[id] === undefined && !box.dataset.touched)) {
+        const untouched = !box.value || box.value === filled[id] || (!sentBack && box.value === box.defaultValue);
+        if (untouched || (!sentBack && box.tagName === 'SELECT' && filled[id] === undefined && !box.dataset.touched)) {
             box.value = value;
             // A time picker shows it (lnl.js), and may write it its own way. Not the place: its change means someone
             // chose it.

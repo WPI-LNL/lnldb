@@ -1,7 +1,7 @@
 {% extends 'base_admin.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}Post-Event Survey | Lens and Lights at WPI{% endblock %}
+{% block title %}Post-event survey | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Post-event survey{% endblock %}
 {% block page_sub %}{{ event.event_name }}{% endblock %}
 
@@ -11,12 +11,12 @@
             <p>
                 Thank you for choosing Lens and Lights to provide sound, lighting, or projection services for your
                 recent event! In order to improve our services, we would like your honest feedback. This survey is not
-                anonymous. Your answers are not saved until you press the submit button at the bottom of the page.
+                anonymous. Your answers are not saved until you press Send answers at the bottom of the page.
             </p>
             <p class="pb-4">
                 You are completing this survey for {{ event.event_name }}, which took place in
-                {{ event.location }} ({{ event.datetime_nice }}). See full details of
-                this event <a target="_blank" rel="noopener" href="{% url 'events:detail' event.id %}">here</a>.
+                {{ event.location }} ({{ event.datetime_nice }}). See
+                <a target="_blank" rel="noopener" href="{% url 'events:detail' event.id %}">full details of this event</a>.
             </p>
         </div>
         {% crispy form %}

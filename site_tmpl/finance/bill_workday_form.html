@@ -32,11 +32,13 @@
                         <div class="text-end">
                             <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
                             {% if isd and bill.isd_number %}
-                                <button type="submit" name="remove-isd" class="btn btn-link text-danger" formnovalidate>Remove the ISD</button>
+                                {# Posts the form below: Enter in a box presses the first button of its own form. #}
+                                <button type="submit" form="fin-isd-remove" name="remove-isd" class="btn btn-link text-danger">Remove the ISD</button>
                             {% endif %}
                             <button type="submit" class="btn btn-primary">{% if isd %}Record ISD{% else %}Record worktag{% endif %}</button>
                         </div>
                     </form>
+                    {% if isd and bill.isd_number %}<form method="post" id="fin-isd-remove">{% csrf_token %}</form>{% endif %}
                 </div>
             </div>
         </div>

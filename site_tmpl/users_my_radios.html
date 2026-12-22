@@ -29,7 +29,7 @@
                 {% else %}<span class="lnl-tag">{{ radio.get_status_display }}</span>{% endif %}
                 {% if radio.transfer_to %}<span class="lnl-tag lnl-tag-info">Transfer to {{ radio.transfer_to }} waiting</span>{% endif %}
             </td>
-            <td class="text-end" data-col="actions">
+            <td class="text-end text-nowrap" data-col="actions">
                 {% if radio.status == ACTIVE and not radio.transfer_to %}
                     <a href="{% url 'accounts:radio-mine-change' radio.pk 'transfer' %}" class="btn btn-outline-secondary">Transfer</a>
                 {% endif %}

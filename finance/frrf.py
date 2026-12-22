@@ -28,7 +28,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.text import slugify
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageSequence
 from pypdf import PdfReader, PdfWriter, Transformation
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.utils import ImageReader
@@ -49,7 +49,7 @@ PDF_EXTENSIONS = ('.pdf',)
 IMAGE_EXTENSIONS = ('.jpg', '.jpeg', '.png', '.gif', '.bmp', '.tif', '.tiff', '.webp')
 
 
-class Receipt(object):
+class Receipt:
     """
     One file of proof, numbered as the breakdown first mentions it.
 
@@ -96,7 +96,7 @@ class Receipt(object):
         return sum((purchase.amount for purchase in self.purchases), ZERO)
 
 
-class Purchase(object):
+class Purchase:
     """
     One entry charged to a line of the request: a row of the breakdown.
 
@@ -112,14 +112,14 @@ class Purchase(object):
         self.date = entry.effective_date
         self.payee = entry.payee_label
         self.description = entry.description or (txn.memo or '')[:80]
-        # The document's number without its type, "26080001-SIN": the suffix
+        # The document's number without its type, "26080001-SINV": the suffix
         # already says it is an invoice, an ISD or an expense report.
         self.workday = txn.reference.split(':', 1)[-1].strip()
         self.amount = -money(entry.amount)
         self.is_refund = entry.refund_of_id is not None
 
 
-class ReportForm(object):
+class ReportForm:
     """
     Everything the form says about one request.
 
@@ -186,16 +186,37 @@ def unsettled_lines(fr):
             if wanted in (reference_key(found) for found in funding_request_references(txn.memo))]
 
 
+def receipt_for(entry, shared):
+    """
+    ``(file, from its encumbrance)`` for the receipt behind a purchase, the
+    file ``None`` when there is none. It is the entry's own, or failing that
+    one attached to another entry on the same Workday line (an order split
+    across lines is one purchase with one receipt), or failing that its
+    encumbrance's, which may be a quote. ``shared`` is ``{bank line pk: file}``.
+    """
+    file = entry.receipt_file or shared.get(entry.parent_transaction_id)
+    if file:
+        return file, False
+    if entry.encumbrance is not None and entry.encumbrance.receipt_file:
+        return entry.encumbrance.receipt_file, True
+    return None, False
+
+
+def still_encumbered(fr):
+    """ What is encumbered on a request's or a budget's lines and not yet charged, as a positive amount. """
+    return -money(ParsedTransaction.objects
+                  .filter(fr_line_target__funding_request=fr, parent_transaction__isnull=True)
+                  .aggregate(t=Sum('amount'))['t'])
+
+
 def gather(fr):
     """
-    The request's purchases, line by line, with the receipt behind each.
+    The request's purchases, line by line, with the receipt behind each
+    (:func:`receipt_for`).
 
     A purchase is any entry charged to one of the request's lines that has
     reached Workday, settled or not; an encumbrance has not been spent, and
-    SGA pays back only what has. Its receipt is the entry's own, or failing
-    that one attached to another entry on the same Workday line (an order
-    split across lines is one purchase with one receipt) or failing that the
-    encumbrance it was logged as. Receipts are numbered in the order the
+    SGA pays back only what has. Receipts are numbered in the order the
     breakdown first reaches them.
     """
     entries = list(ParsedTransaction.objects
@@ -213,11 +234,7 @@ def gather(fr):
     receipts = {}
     by_line = {}
     for entry in entries:
-        file, from_encumbrance = entry.receipt_file, False
-        if not file:
-            file = shared.get(entry.parent_transaction_id)
-        if not file and entry.encumbrance is not None and entry.encumbrance.receipt_file:
-            file, from_encumbrance = entry.encumbrance.receipt_file, True
+        file, from_encumbrance = receipt_for(entry, shared)
         receipt = None
         if file:
             receipt = receipts.get(file.name)
@@ -237,11 +254,7 @@ def gather(fr):
                 purchase.receipt.number = len(ordered)
         lines.append((line, purchases, sum((p.amount for p in purchases), ZERO)))
 
-    encumbered = -money(ParsedTransaction.objects
-                        .filter(fr_line_target__funding_request=fr,
-                                parent_transaction__isnull=True)
-                        .aggregate(t=Sum('amount'))['t'])
-    return ReportForm(fr, lines, ordered, encumbered, unsettled_lines(fr))
+    return ReportForm(fr, lines, ordered, still_encumbered(fr), unsettled_lines(fr))
 
 
 # ---------------------------------------------------------------------------
@@ -353,8 +366,28 @@ def _pdf_pages(receipt, count, data):
 
 
 def _image_pages(receipt, count, data):
-    """ A photo or scan of a receipt, the right way up and fitted below its caption. """
-    image = ImageOps.exif_transpose(Image.open(BytesIO(data)))
+    """
+    A photo or scan of a receipt, the right way up and fitted below its
+    caption. A scan saved as TIFF can hold several pages, and each gets one
+    here; an animated GIF's frames don't.
+    """
+    image = Image.open(BytesIO(data))
+    frames = ImageSequence.Iterator(image) if image.format == 'TIFF' else [image]
+    pictures = [_picture(frame) for frame in frames]
+    waiting = iter(pictures)
+
+    def draw(sheet):
+        picture, width, height = next(waiting)
+        scale = min(BODY_WIDTH / width, BODY_HEIGHT / height)
+        sheet.drawImage(picture, MARGIN + (BODY_WIDTH - width * scale) / 2,
+                        MARGIN + BODY_HEIGHT - height * scale, width * scale, height * scale)
+
+    return _captioned_pages(receipt, count, len(pictures), draw)
+
+
+def _picture(image):
+    """ ``(picture, width, height)``: one image, ready to draw on a page. """
+    image = ImageOps.exif_transpose(image)
     if image.mode in ('RGBA', 'LA', 'P'):
         # A transparent background comes out black unless it is painted white.
         image = image.convert('RGBA')
@@ -366,15 +399,7 @@ def _image_pages(receipt, count, data):
     jpeg = BytesIO()
     image.save(jpeg, 'JPEG', quality=85)
     jpeg.seek(0)
-    picture = ImageReader(jpeg)
-    width, height = image.size
-
-    def draw(sheet):
-        scale = min(BODY_WIDTH / width, BODY_HEIGHT / height)
-        sheet.drawImage(picture, MARGIN + (BODY_WIDTH - width * scale) / 2,
-                        MARGIN + BODY_HEIGHT - height * scale, width * scale, height * scale)
-
-    return _captioned_pages(receipt, count, 1, draw)
+    return (ImageReader(jpeg), *image.size)
 
 
 def _stand_in_pages(receipt, count, reason):
@@ -423,17 +448,18 @@ def report_form_pdf(form, request=None):
     """
     The form as PDF bytes: the breakdown, then each receipt in number order.
     """
-    html = render_to_string('finance/frrf_pdf.html', {
-        'form': form,
-        'fr': form.fr,
-        'generated_on': timezone.localdate(),
-    }, request=request)
-    breakdown = BytesIO()
-    pisa.CreatePDF(html, dest=breakdown, link_callback=link_callback)
+    return with_receipts('finance/frrf_pdf.html', {'form': form, 'fr': form.fr}, form.receipts, request)
+
+
+def with_receipts(template, context, receipts, request=None):
+    """ A form for SGA as PDF bytes: ``template`` drawn with ``context``, then each of ``receipts``. """
+    html = render_to_string(template, dict(context, generated_on=timezone.localdate()), request=request)
+    front = BytesIO()
+    pisa.CreatePDF(html, dest=front, link_callback=link_callback)
     writer = PdfWriter()
-    writer.append(breakdown)
-    for receipt in form.receipts:
-        for page in receipt_pages(receipt, len(form.receipts)):
+    writer.append(front)
+    for receipt in receipts:
+        for page in receipt_pages(receipt, len(receipts)):
             writer.add_page(page)
     out = BytesIO()
     writer.write(out)

@@ -61,7 +61,7 @@ class Command(BaseCommand):
         try:
             books = open(options['file'], 'rb')
         except OSError as error:
-            raise CommandError(str(error))
+            raise CommandError(str(error)) from error
         with books:
             if options['action'] == 'check':
                 report, log = check(books, choices), None

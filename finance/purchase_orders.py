@@ -22,13 +22,14 @@ leaves the encumbrance in place for the invoices still to arrive.
 """
 import datetime
 import re
-from collections import OrderedDict, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 from decimal import Decimal
 
 import reversion
 from django.db import transaction
 from django.utils import timezone
 
+from finance.checks import inherit_overrides, record_overrides
 from finance.importers import (PURCHASE_ORDERS, _clean_header, _is_filled, _text,
                                normalize_header, parse_date, parse_decimal, read_table)
 from finance.models import (ZERO, Encumbrance, FiscalYearClose, FRLineItem, FundSource,
@@ -112,7 +113,7 @@ def parse_worktags(cell):
     return out
 
 
-class POFile(object):
+class POFile:
     """
     One upload of the report: its PO lines, de-duplicated, as unsaved model
     instances, and the rows that could not be read.
@@ -231,8 +232,10 @@ def ledger_charges(lines):
     line (its Operational Transaction reads "Supplier Invoice: <number>") and
     its memo is the line's memo. Every invoice on the example report that was in
     the ledger matched this way. When one invoice carries two lines with the
-    same memo, the line whose listed invoice amount is nearest takes it. A
-    journal line is only ever counted once.
+    same memo, the line whose listed invoice amount is nearest takes it, and
+    between two billed the same, the one charged less often on that invoice. A
+    journal line is only ever counted once. So pass every line of an order: a
+    line left out has its charges counted on the one beside it.
 
     :param lines: ``{key: PurchaseOrderLine}``
     """
@@ -247,6 +250,7 @@ def ledger_charges(lines):
         return out
     references = {"%s: %s" % (invoice['kind'], invoice['number'])
                   for line in lines.values() for invoice in line.invoices or []}
+    taken = Counter()
     for txn in (WorkdayTransaction.objects.filter(operational_transaction__in=references)
                 .order_by('accounting_date', 'pk')):
         candidates = [(key, line, invoice)
@@ -255,9 +259,18 @@ def ledger_charges(lines):
         if not candidates:
             continue
         amount = abs(money(txn.net_amount))
-        candidates.sort(key=lambda item: abs(amount - abs(money(Decimal(item[2]['amount'])))))
-        out[candidates[0][0]].append(txn)
+        reference = identity_text(txn.operational_transaction)
+        candidates.sort(key=lambda item: (abs(amount - abs(money(Decimal(item[2]['amount'])))),
+                                          taken[item[0], reference]))
+        chosen = candidates[0][0]
+        taken[chosen, reference] += 1
+        out[chosen].append(txn)
     return out
+
+
+def _charges_on(po_line):
+    """ The journal lines charged to one PO line, told apart from its order's other lines. """
+    return ledger_charges({line.pk: line for line in po_line.purchase_order.lines.all()}).get(po_line.pk, [])
 
 
 def charged(transactions):
@@ -328,7 +341,7 @@ COMMON_WORDS = frozenset((
 ))
 
 
-class ProposalRow(object):
+class ProposalRow:
     """ One encumbrance line an upload proposes, before its form is built. """
 
     def __init__(self, prefix, po_line, amount, suggestions, initial=None):
@@ -340,7 +353,7 @@ class ProposalRow(object):
         self.form = None
 
 
-class Adjustment(object):
+class Adjustment:
     """
     One open encumbrance line a later upload changes: what it holds now and
     what it would hold, both as positive amounts. ``new`` of zero releases it.
@@ -356,7 +369,7 @@ class Adjustment(object):
         return self.new - self.old
 
 
-class ProposalGroup(object):
+class ProposalGroup:
     """
     What applying one tick box does: one PO line encumbered, one hand-made
     encumbrance line replaced by its PO's lines, or the open encumbrance lines
@@ -443,7 +456,7 @@ class ProposalGroup(object):
         return self.po_lines[0].partition_code_label
 
 
-class Review(object):
+class Review:
     """ Everything one upload of the report would change, for the review page. """
 
     def __init__(self, po_file):
@@ -1073,6 +1086,62 @@ def _charged_already(done_lines, charges, exclude):
     return out
 
 
+def _adoption_group(entry, owed, ambiguous, transactions, left_cache):
+    """
+    The group that offers to take over ``entry``, an encumbrance made by hand,
+    with the PO lines it looks like: ``owed`` is ``[(PO line, amount)]``. Not
+    ticked when it is ``ambiguous``: as much like other lines of the upload.
+    """
+    lines = [line for line, _ in owed]
+    group = ProposalGroup(ADOPT, _key('h', entry.pk), lines, ticked=not ambiguous, replaces=entry)
+    kept = _kept_suggestions(entry)
+    initial = {'project_tag': entry.project_tag_id, 'is_projection': entry.is_projection}
+    for index, (line, amount) in enumerate(owed):
+        group.rows.append(ProposalRow('%s-%s' % (group.key, index), line, amount, kept, initial))
+    difference = group.total - abs(money(entry.amount))
+    if difference:
+        extras = sum((line.extras for line in lines), ZERO)
+        group.notes.append(
+            "Your encumbrance holds %s; the PO's line%s come%s to %s%s."
+            % (dollars(abs(money(entry.amount))), 's' if len(lines) > 1 else '',
+               '' if len(lines) > 1 else 's', dollars(group.total),
+               ", %s of it freight, tax and other charges" % dollars(extras)
+               if any(line.extras for line in lines) else ''))
+    if ambiguous:
+        group.warnings.append("It looks just as much like other lines of this upload, so it "
+                              "isn't ticked. Check it is the right order before applying.")
+    if entry.fr_line_target_id:
+        # The line already counts what was encumbered by hand; only the
+        # difference is new.
+        over = _over_warning(entry.fr_line_target_id, difference, left_cache, waiting_in_queue(transactions))
+        if over:
+            group.warnings.append(over)
+    return group
+
+
+def _new_group(key, line, owed, suggestions, day, transactions, left_cache):
+    """
+    The group that proposes a new encumbrance of ``owed`` for one PO line,
+    dated ``day``: under *Needs you*, and not ticked, when its memo doesn't
+    say enough to fill it in.
+    """
+    problem = _needs_you(line, suggestions, day)
+    group = ProposalGroup(NEEDS_YOU if problem else NEW, _key('l', key[0], key[1]), [line],
+                          ticked=not problem)
+    group.warnings.extend(said for said in (problem, _fund_note(line, suggestions)) if said)
+    if owed < money(line.obligation):
+        group.notes.append("%s of the line is already charged in the ledger, so only the %s "
+                           "still to come is encumbered."
+                           % (dollars(money(line.obligation) - owed), dollars(owed)))
+    target = suggestions.get('fr_line_target')
+    if target is not None and target.is_lookup:
+        over = _over_warning(target.value, owed, left_cache, waiting_in_queue(transactions))
+        if over:
+            group.warnings.append(over)
+    group.rows = [ProposalRow(group.key + '-0', line, owed, suggestions)]
+    return group
+
+
 def build_review(po_file):
     """
     Work out what an upload proposes, without writing anything.
@@ -1129,42 +1198,13 @@ def build_review(po_file):
             open_lines[key] = line
 
     # Keyed by the line's key: an unsaved model instance can't be a dict key.
-    suggestions = {}
-    for key in list(open_lines) + credited:
-        suggestions[key] = suggest_all(po_file.lines[key], rules=rules)
-
-    def waiting(keys):
-        return sum((waiting_in_queue(charges.get(key, [])) for key in keys), ZERO)
+    suggestions = {key: suggest_all(po_file.lines[key], rules=rules) for key in list(open_lines) + credited}
 
     taken, adopted = set(), set()
     for entry, keys, ambiguous in _adoptions(open_lines, amounts, suggestions):
-        group = ProposalGroup(ADOPT, _key('h', entry.pk), [open_lines[key] for key in keys],
-                              ticked=not ambiguous, replaces=entry)
-        kept = _kept_suggestions(entry)
-        initial = {'project_tag': entry.project_tag_id, 'is_projection': entry.is_projection}
-        for index, key in enumerate(keys):
-            line = open_lines[key]
-            group.rows.append(ProposalRow('%s-%s' % (group.key, index), line, amounts[key], kept,
-                                          initial))
-        difference = group.total - abs(money(entry.amount))
-        if difference:
-            group.notes.append(
-                "Your encumbrance holds %s; the PO's line%s come%s to %s%s."
-                % (dollars(abs(money(entry.amount))), 's' if len(keys) > 1 else '',
-                   '' if len(keys) > 1 else 's', dollars(group.total),
-                   ", %s of it freight, tax and other charges"
-                   % dollars(sum((line.extras for line in group.po_lines), ZERO))
-                   if any(line.extras for line in group.po_lines) else ''))
-        if ambiguous:
-            group.warnings.append("It looks just as much like other lines of this upload, so it "
-                                  "isn't ticked. Check it is the right order before applying.")
-        if entry.fr_line_target_id:
-            # The line already counts what was encumbered by hand; only the
-            # difference is new.
-            over = _over_warning(entry.fr_line_target_id, difference, left_cache, waiting(keys))
-            if over:
-                group.warnings.append(over)
-        review.groups.append(group)
+        owed = [(open_lines[key], amounts[key]) for key in keys]
+        transactions = [txn for key in keys for txn in charges.get(key, [])]
+        review.groups.append(_adoption_group(entry, owed, ambiguous, transactions, left_cache))
         taken.update(keys)
         adopted.add(entry.pk)
 
@@ -1174,29 +1214,11 @@ def build_review(po_file):
     for key, line in open_lines.items():
         if key in taken:
             continue
-        line_suggestions = suggestions[key]
         order = line.purchase_order
         if order.number not in dates:
             dates[order.number] = encumbrance_date(order)
-        problem = _needs_you(line, line_suggestions, dates[order.number])
-        group = ProposalGroup(NEEDS_YOU if problem else NEW, _key('l', key[0], key[1]), [line],
-                              ticked=not problem)
-        if problem:
-            group.warnings.append(problem)
-        note = _fund_note(line, line_suggestions)
-        if note:
-            group.warnings.append(note)
-        if amounts[key] < money(line.obligation):
-            group.notes.append("%s of the line is already charged in the ledger, so only the %s "
-                               "still to come is encumbered."
-                               % (dollars(money(line.obligation) - amounts[key]), dollars(amounts[key])))
-        target = line_suggestions.get('fr_line_target')
-        if target is not None and target.is_lookup:
-            over = _over_warning(target.value, amounts[key], left_cache, waiting([key]))
-            if over:
-                group.warnings.append(over)
-        group.rows = [ProposalRow(group.key + '-0', line, amounts[key], line_suggestions)]
-        review.groups.append(group)
+        review.groups.append(_new_group(key, line, amounts[key], suggestions[key], dates[order.number],
+                                        charges.get(key, []), left_cache))
 
     for key in credited:
         line = po_file.lines[key]
@@ -1219,8 +1241,8 @@ def save_purchase_orders(po_file, user=None):
     Record the report as Workday shows it now, and return ``{key: saved line}``.
 
     A row is saved only when something on it changed, so its history holds one
-    version per change rather than one per upload. When the date and person
-    last seen change, the PO is updated in place.
+    version per change rather than one per upload. When and by whom it was last
+    seen changes with every upload, and is written without a version.
     """
     now = timezone.now()
     saved_orders = {order.number: order for order in
@@ -1264,7 +1286,7 @@ def save_purchase_orders(po_file, user=None):
     return out
 
 
-class ApplyResult(object):
+class ApplyResult:
     """ What applying a review did, for the message afterwards. """
 
     def __init__(self):
@@ -1318,12 +1340,9 @@ def _encumbered_since(po_lines):
     review only proposes a new line for a PO line that had none, so one there
     now was written after the page was drawn: by a second click, or another tab.
     """
-    # A locking read, so MySQL reads what another apply just committed rather
-    # than this transaction's snapshot.
-    return bool(list(ParsedTransaction.objects.select_for_update()
-                     .filter(po_line__in=[line.pk for line in po_lines],
-                             parent_transaction__isnull=True, status=TransactionStatus.PENDING)
-                     .values_list('pk', flat=True)[:1]))
+    return ParsedTransaction.objects.filter(
+        po_line__in=[line.pk for line in po_lines], parent_transaction__isnull=True,
+        status=TransactionStatus.PENDING).exists()
 
 
 @transaction.atomic
@@ -1334,13 +1353,11 @@ def apply_review(review, ticked_groups, user=None):
     Every group's forms must already be valid. A group whose hand-made
     encumbrance line was matched or removed since the page was drawn is skipped
     and named, rather than replaced, and so is one whose PO lines were
-    encumbered since: applying the same page twice writes it once.
+    encumbered since: applying the same page twice writes it once. The page
+    holds the books' lock (:mod:`finance.locks`) from before it works out the
+    review, so two applies can't both see a line as not encumbered yet.
     """
     result = ApplyResult()
-    # Two applies of one report wait for each other here, so the second sees
-    # what the first wrote. Taken first, before anything else is read.
-    list(PurchaseOrder.objects.select_for_update().filter(number__in=list(review.po_file.orders))
-         .values_list('pk', flat=True))
     with reversion.create_revision():
         reversion.set_user(user)
         reversion.set_comment("Encumbered from the purchase order report %s"
@@ -1357,8 +1374,8 @@ def apply_review(review, ticked_groups, user=None):
                 continue
             header = None
             if group.kind == ADOPT:
-                entry = (ParsedTransaction.objects.select_for_update()
-                         .filter(pk=group.replaces.pk, parent_transaction__isnull=True).first())
+                entry = ParsedTransaction.objects.filter(pk=group.replaces.pk,
+                                                         parent_transaction__isnull=True).first()
                 if entry is None:
                     result.skipped.append(group.replaces.description or str(group.replaces))
                     continue
@@ -1395,9 +1412,8 @@ def _adjust(group, result):
     """
     entries = []
     for adjustment in group.adjustments:
-        entry = (ParsedTransaction.objects.select_for_update()
-                 .filter(pk=adjustment.entry.pk, parent_transaction__isnull=True,
-                         status=TransactionStatus.PENDING).first())
+        entry = ParsedTransaction.objects.filter(pk=adjustment.entry.pk, parent_transaction__isnull=True,
+                                                 status=TransactionStatus.PENDING).first()
         if entry is None or abs(money(entry.amount)) != adjustment.old:
             result.skipped.append(group.lines_label)
             return
@@ -1544,7 +1560,7 @@ def invoice_number(txn):
     return found.group(1) if found else ''
 
 
-class POMatch(object):
+class POMatch:
     """
     The PO line one journal line belongs to.
 
@@ -1623,7 +1639,7 @@ def open_po_lines(po_lines):
     return out
 
 
-class POLineIndex(object):
+class POLineIndex:
     """
     PO lines looked up by invoice and by memo, so a page of journal lines is
     matched without a query each. :meth:`for_transaction` loads just what one
@@ -1699,7 +1715,7 @@ def over_order_warning(po_line):
     for, or ``''``. A supplier that bills for a wrong shipment and credits it
     later does this between the two.
     """
-    excess = charged(ledger_charges({'line': po_line}).get('line', [])) - money(po_line.obligation)
+    excess = charged(_charges_on(po_line)) - money(po_line.obligation)
     if excess <= 0:
         return ''
     return ("%s is now charged %s more than ordered. If the supplier billed twice, a credit "
@@ -1710,9 +1726,9 @@ def suggest_po_refund_target(txn):
     """
     The purchase a supplier's credit gives back, found through its PO line.
 
-    A credit for a wrong shipment rarely mirrors one bill line for line (the
-    Color Force lenses were billed $1,587.60 for 14 and credited $226.80 at a
-    time) so :func:`finance.suggestions.suggest_refund_target` can't see it.
+    A credit for a wrong shipment rarely mirrors one bill line for line (ten
+    lenses billed together can be credited two at a time), so
+    :func:`finance.suggestions.suggest_refund_target` can't see it.
     When the report puts the credit exactly on a PO line, the purchases charged
     to that line are the ones it can give back to. It is filled in when they
     are all charged the same way, which is what decides where the money goes
@@ -1726,8 +1742,7 @@ def suggest_po_refund_target(txn):
     if match is None or not match.exact:
         return None
     po_line = match.po_line
-    bills = [charge.pk for charge in ledger_charges({'line': po_line}).get('line', [])
-             if money(charge.net_amount) < 0]
+    bills = [charge.pk for charge in _charges_on(po_line) if money(charge.net_amount) < 0]
     from django.db.models import Q
     candidates = list(_uncredited(
         ParsedTransaction.objects
@@ -1767,19 +1782,22 @@ def _same_routing(entry):
         linked_event_id=entry.linked_event_id, is_projection=entry.is_projection)
 
 
-def give_back_to_encumbrance(refund, user=None):
+def give_back_to_encumbrance(refund, user=None, still_there=ZERO):
     """
     Put a supplier's credit back on the encumbrance its bill was drawn from.
 
-    The Color Force loop: the supplier ships the wrong thing, bills it, and
-    credits the bill, again and again. Each bill draws on the PO line's
-    encumbrance when it is matched; settled as a refund, its credit would hand
-    the money back to the SGA line while the encumbrance stayed short, and the
-    line would look richer by a bill every round. So, while Workday still holds
+    A supplier can ship the wrong thing, bill it and credit the bill, again and
+    again. Each bill draws on the PO line's encumbrance when it is matched;
+    settled as a refund, its credit would hand the money back to the SGA line
+    while the encumbrance stayed short, and the line would look richer by a
+    bill every round. So, while Workday still holds
     the PO open, the credit goes back on the encumbrance (at most what its
     bill drew, less what earlier credits on the bill put back) and every round
     nets to nothing. A bill that didn't come from the encumbrance gives nothing
     back, and neither does a credit on a closed or canceled order.
+
+    ``still_there`` is how much of the credit's money the encumbrance already
+    had back and a later bill has since drawn (:func:`move_refunded_money`).
 
     :returns: ``(amount, encumbrance)``; ``(ZERO, None)`` when nothing went back.
     """
@@ -1795,12 +1813,17 @@ def give_back_to_encumbrance(refund, user=None):
         return ZERO, None
 
     header = original.encumbrance
+    refund.returned_to_encumbrance = amount
+    refund.save(update_fields=['returned_to_encumbrance'])
+    adding = amount - still_there
+    if adding <= 0:
+        return ZERO, header
     line = _same_routing(original).order_by('pk').first()
     if line is not None:
-        line.amount = money(line.amount) - amount
+        line.amount = money(line.amount) - adding
     else:
         line = ParsedTransaction(
-            encumbrance=header, po_line=original.po_line, amount=-amount,
+            encumbrance=header, po_line=original.po_line, amount=-adding,
             status=TransactionStatus.PENDING,
             effective_date=encumbrance_date(original.po_line.purchase_order),
             description=po_line_description(original.po_line),
@@ -1808,11 +1831,12 @@ def give_back_to_encumbrance(refund, user=None):
             **{name: getattr(original, name) for name in (
                 'fund_source', 'lnl_spend_category', 'fr_line_target', 'project_tag',
                 'linked_event', 'is_projection', 'audit_explanation')})
+        # Charged as its purchase was, so whatever that was saved past, this was too.
+        inherit_overrides(line, original)
     line.full_clean()
     line.save()
-    refund.returned_to_encumbrance = amount
-    refund.save(update_fields=['returned_to_encumbrance'])
-    return amount, header
+    record_overrides([line], '', user, rules=())
+    return adding, header
 
 
 def take_back_from_encumbrance(refund):
@@ -1846,3 +1870,32 @@ def take_back_from_encumbrance(refund):
             line.full_clean()
             line.save()
     return amount - left, header
+
+
+def move_refunded_money(before, entry, user=None):
+    """
+    After an entry was changed on its page or a split: take back what
+    ``before``, the entry as it was, had put on an encumbrance as a refund, and
+    give back what ``entry`` does now. Nothing moves unless the purchase it
+    refunds or its amount changed.
+
+    :returns: ``{encumbrance: amount}``, above zero for money encumbered again
+        and below for money no longer encumbered.
+    """
+    if (before.refund_of_id, money(before.amount)) == (entry.refund_of_id, money(entry.amount)):
+        return {}
+    given = money(before.returned_to_encumbrance)
+    taken, taken_from = take_back_from_encumbrance(before)
+    if given:
+        entry.returned_to_encumbrance = None
+        entry.save(update_fields=['returned_to_encumbrance'])
+    old, new = before.refund_of, entry.refund_of
+    same = (old is not None and new is not None
+            and (old.encumbrance_id, old.po_line_id) == (new.encumbrance_id, new.po_line_id))
+    gave, gave_to = give_back_to_encumbrance(entry, user, still_there=given - taken if same else ZERO)
+    moved = defaultdict(lambda: ZERO)
+    if taken:
+        moved[taken_from] -= taken
+    if gave:
+        moved[gave_to] += gave
+    return {header: amount for header, amount in moved.items() if amount}

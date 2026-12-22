@@ -35,6 +35,9 @@ For each changed page, read the template and its view. Where the page has the th
 | A person, client or event to choose | django-ajax-selects' `AutoCompleteSelectField` (one) or `AutoCompleteSelectMultipleField` (several); nothing else is needed. |
 | Something hard to take back | `data-confirm="The question?"`, with `data-confirm-danger` for a removal. Never `confirm()`. |
 | A row to remove | The X (`lnl-x`), never a box to tick. |
+| A script, or a form with scripts of its own | `defer` on the tag; `{{ form.media\|deferred }}` for a form's (`{% crispy form %}` does it). |
+| An icon nobody used before | `uv run --no-project --with fonttools --with brotli python tools/icon_font.py` run after, so it is in the small font. |
+| Something to press | The shared pieces, which grow on a touch screen by themselves; a plain list of links takes `lnl-tap-list`. |
 | Color, size, a button, a tag | `--lnl-*` tokens and `--lnl-fs-*` sizes only; `lnl-tag`; buttons as `DESIGN.md`, "Components" says. No `<style>` or `style=""`. |
 | An event's own page | Its tabs start with a section heading and the tab's Edit button. |
 

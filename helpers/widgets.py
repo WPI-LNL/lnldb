@@ -36,7 +36,7 @@ class NativeDateTimeInput(forms.DateTimeInput):
 
 
 class NativeSplitDateTimeWidget(forms.SplitDateTimeWidget):
-    """A date box and a time box side by side, as before, but both native."""
+    """A date box and a time box side by side, both native."""
     template_name = 'widgets/split_datetime.html'
 
     def __init__(self, attrs=None, date_format=None, time_format=None, date_attrs=None, time_attrs=None):

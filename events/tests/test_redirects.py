@@ -4,9 +4,6 @@ from django.test import TestCase
 from .generators import OrgFactory, UserFactory
 
 
-# from .. import models
-
-
 class DeprecationTest(TestCase):
     """
         Testing the redirecting of old urls that may still be in people's bookmarks
@@ -20,7 +17,7 @@ class DeprecationTest(TestCase):
 
     def assertRedirects(self, url, expected_url, status_code=301, **kwargs):
         response = self.client.get(url)
-        return super(DeprecationTest, self).assertRedirects(response, expected_url, status_code, **kwargs)
+        return super().assertRedirects(response, expected_url, status_code, **kwargs)
 
     def test_org_edit(self):
         self.assertRedirects("/db/clients/edit/%d/" % self.o1.pk,

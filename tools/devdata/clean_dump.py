@@ -16,6 +16,7 @@ code's virtualenv:
 
     python <lnldb>/tools/devdata/clean_dump.py prod.json prod-clean.json
 """
+import functools
 import json
 import os
 import sys
@@ -43,13 +44,11 @@ def known(natural_key):
         return False
 
 
-def content_type_fields(label, cache={}):
+@functools.cache
+def content_type_fields(label):
     """ The model's foreign keys to ContentType, as ``[(name, may be empty)]``. """
-    if label not in cache:
-        model = apps.get_model(label)
-        cache[label] = [(field.name, field.null) for field in model._meta.fields
-                        if field.is_relation and field.related_model is ContentType]
-    return cache[label]
+    return [(field.name, field.null) for field in apps.get_model(label)._meta.fields
+            if field.is_relation and field.related_model is ContentType]
 
 
 def defined_permissions():

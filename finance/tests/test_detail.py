@@ -18,16 +18,17 @@ from django.test import override_settings
 from django.urls import reverse
 from reversion.models import Version
 
-from finance.models import Encumbrance, ParsedTransaction, TransactionStatus, WorkdayTransaction
+from finance.models import (Encumbrance, FundSource, ParsedTransaction, PartitionCode, ProjectTag, TransactionStatus,
+                            WorkdayTransaction, reset_finance_cache)
 from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund
+from finance.tests.util import category, encumbrance, fund, revenue_source
 
 
 class TransactionDetailTests(FinanceViewTestCase):
     """ The immutable Workday record on the left, the split interface on the right. """
 
     def setUp(self):
-        super(TransactionDetailTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.txn = self.make_txn(op='OT-D1', amount='-1000.00')
 
@@ -188,6 +189,18 @@ class TransactionDetailTests(FinanceViewTestCase):
         self.assertEqual(sorted(self.txn.slices.values_list('amount', flat=True)),
                          [Decimal('-600.00'), Decimal('-400.00')])
 
+    def test_every_box_in_a_row_has_a_name(self):
+        """ The column names only sit over the boxes, so each box carries its own; a refusal names the box too. """
+        page = self.client.get(self._url())
+        for name in ('Amount', 'Description', 'Fund source', 'Incurred for event', 'Project'):
+            self.assertContains(page, 'aria-label="%s' % name)
+        self.assertContains(self._split('1000.00', '0', **{'slices-0-fund_source': ''}), 'Fund source: ')
+
+    def test_a_split_line_opens_with_its_entries_and_no_blank_rows(self):
+        self.assertEqual(len(self.client.get(self._url()).context['formset']), 2)
+        self._split('700.00', '200.00', '100.00')
+        self.assertEqual(len(self.client.get(self._url()).context['formset']), 3)
+
     def test_a_new_row_can_be_removed_to_leave_it_out(self):
         """ Every row has the X and the hidden box it ticks, not only the saved ones. """
         page = self.client.get(self._url()).content.decode('utf-8')
@@ -231,7 +244,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
     _split = TransactionDetailTests._split
 
     def setUp(self):
-        super(SplitLeavesTheQueueTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.txn = self.make_txn(op='OT-D95', amount='-7324.72')
 
@@ -370,7 +383,7 @@ class EntryDetailTests(FinanceViewTestCase):
     """ One slice, its form, and its history. """
 
     def setUp(self):
-        super(EntryDetailTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'view_subledger_receipts')
         self.txn = self.make_txn(op='OT-D2', amount='-120.00')
         self.entry = ParsedTransaction.objects.create(
@@ -394,6 +407,19 @@ class EntryDetailTests(FinanceViewTestCase):
 
     def test_it_renders(self):
         self.assertContains(self.client.get(self._url()), 'Gaff tape')
+
+    def test_names_typed_in_the_admin_are_shown_in_the_help_as_typed(self):
+        FundSource.objects.filter(slug='legacy').update(name='Legacy <i>& gifts</i>')
+        PartitionCode.objects.filter(code='226-AG').update(code='226-<u>AG')
+        reset_finance_cache()
+        self.addCleanup(reset_finance_cache)
+        gift = ParsedTransaction.objects.create(
+            parent_transaction=self.make_txn(op='OT-D3', amount='50.00', org='226-<u>AG'), amount=Decimal('50.00'),
+            description='Gift', fund_source=fund('legacy'), non_event_revenue_type=revenue_source('donations'))
+        page = self.client.get(reverse('finance:entry-detail', args=[gift.pk]))
+        self.assertContains(page, 'Everything else on 226-&lt;u&gt;AG is Legacy &lt;i&gt;&amp; gifts&lt;/i&gt;.')
+        self.assertContains(page, 'Paid out of 226-&lt;u&gt;AG, so it starts as')
+        self.assertNotContains(page, '226-<u>AG')
 
     def test_an_edit_is_saved(self):
         self._post(description='Spike tape')
@@ -425,6 +451,32 @@ class EntryDetailTests(FinanceViewTestCase):
         changed = [c['field'] for c in trail[0]['changes']]
         self.assertIn('Lnl Spend Category', changed)
         self.assertNotIn('Description', changed)
+        self.assertEqual([(c['old'], c['new']) for c in trail[0]['changes'] if c['field'] == 'Lnl Spend Category'],
+                         [(category('consumables').name, category('repairs').name)])
+
+    def test_the_trail_says_when_what_it_names_was_deleted(self):
+        tag = ProjectTag.objects.create(name='Old rig')
+        self._post(project_tag=str(tag.pk))
+        self._post()
+        pk = tag.pk
+        tag.delete()
+        trail = self.client.get(self._url()).context['audit_trail']
+        self.assertIn('deleted (#%s)' % pk, [c['old'] for c in trail[0]['changes']])
+
+    def test_an_amount_that_is_not_a_number_is_refused(self):
+        for typed in ('nan', 'sNaN'):
+            self.assertContains(self._post(amount=typed), 'Enter a number.')
+
+    def test_an_encumbrance_takes_its_amount_without_a_sign(self):
+        entry = ParsedTransaction.objects.create(
+            encumbrance=encumbrance('Tape order', datetime.date(2025, 9, 1)), amount=Decimal('-60.00'),
+            effective_date=datetime.date(2025, 9, 1), description='Tape order', fund_source=fund('legacy'),
+            lnl_spend_category=category('consumables'))
+        self.client.post(reverse('finance:entry-detail', args=[entry.pk]), {
+            'amount': '45.00', 'amount_seen': '-60.00', 'effective_date': '2025-09-01', 'description': 'Tape order',
+            'fund_source': fund('legacy').pk, 'lnl_spend_category': category('consumables').pk})
+        entry.refresh_from_db()
+        self.assertEqual((entry.amount, entry.lnl_spend_category), (Decimal('-45.00'), category('consumables')))
 
     def test_the_first_revision_is_marked_as_the_creation(self):
         self._post(description='Spike tape')
@@ -477,7 +529,7 @@ class EntryDeleteTests(FinanceViewTestCase):
     """ Removing one slice. The bank line it belonged to is never touched. """
 
     def setUp(self):
-        super(EntryDeleteTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger')
         self.txn = self.make_txn(op='OT-D3', amount='-120.00')
         self.entry = ParsedTransaction.objects.create(
@@ -556,7 +608,7 @@ class RemovingGuardTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(RemovingGuardTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.txn = self.make_txn(op='OT-RG1', amount='-100.00')
         self.purchase = ParsedTransaction.objects.create(
@@ -650,7 +702,7 @@ class RefundRoutingTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(RefundRoutingTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.txn = self.make_txn(op='OT-RR1', amount='-100.00')
         self.purchase = ParsedTransaction.objects.create(
@@ -756,7 +808,7 @@ class ReceiptPageTests(FinanceViewTestCase):
     """
 
     def setUp(self):
-        super(ReceiptPageTests, self).setUp()
+        super().setUp()
         media = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, media, True)
         storage = override_settings(MEDIA_ROOT=media)

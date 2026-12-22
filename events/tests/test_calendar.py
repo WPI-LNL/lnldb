@@ -53,6 +53,18 @@ class CalendarTests(ViewTestCase):
     def names(self, found):
         return {entry.cal_name() for entry in found}
 
+    def test_a_strike_in_another_month_brings_its_event(self):
+        self.allow('view_events')
+        strike = self.start + 40 * DAY
+        self.public.occurrences.create(name='Strike', start=strike, end=strike + HOUR)
+        setup = self.start - 8 * DAY
+        self.public.occurrences.create(name='Load-in', start=setup, end=setup + HOUR)
+        for page in ('cal:api-everything', 'cal:api-public'):
+            for name, day in (('Strike', strike), ('Load-in', setup)):
+                found = json.loads(self.client.get(reverse(page), {
+                    'start': (day - DAY).date().isoformat(), 'end': (day + 2 * DAY).date().isoformat()}).content)
+                self.assertTrue(any(name in entry['title'] for entry in found), (page, name))
+
     def test_who_sees_what(self):
         feed = self.names(entries.for_feed())
         # Production's one feed: confirmed events members see, their shown parts, and every meeting
@@ -306,6 +318,13 @@ class CalendarTests(ViewTestCase):
         self.assertContains(public, 'lnl-cal-key')
         self.assertEqual([stage for stage, _ in public.context['calendar_key']], list(cal.PUBLIC_STAGES))
         self.assertNotContains(public, 'Waiting for billing review')
+
+    def test_the_public_list_shows_a_dash_when_every_part_is_kept_off_it(self):
+        self.assertContains(self.client.get(reverse('cal:list')), 'Setup')
+        self.public.occurrences.get(name='Setup').delete()
+        page = self.client.get(reverse('cal:list')).content.decode()
+        self.assertNotIn('Secret meeting', page)
+        self.assertRegex(page, r'data-label="Schedule">\s*<span class="lnl-na"')
 
     def test_the_public_calendar_sends_names_as_plain_text(self):
         self.public.event_name = 'Rock & Roll'

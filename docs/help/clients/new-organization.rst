@@ -15,12 +15,14 @@ To ask for yours to be added:
 
 Fill in:
 
-- **Client Name**: The name of your organization / department
-- **Email**: Your organization's exec alias or the email address of a person who will be responsible for your organization / department
-- **Address**: Your organization's address (off campus) or office location (on campus). If your organization has no permanent address, enter "100 Institute Road"
+- **Client name**: The name of your organization / department
+- **Email**: Your organization's exec alias or the email address of a person who will be responsible for your
+  organization / department
+- **Address**: Your organization's address (off campus) or office location (on campus). If your organization has no
+  permanent address, enter "100 Institute Road"
 - **Phone**: The phone number for your organization, or for the person who answers for it. A US number is written
   as (508) 555-0100 however you type it
 
-Your request is emailed to LNL, who set the client up.
+Click `Submit request`. It is emailed to LNL, who set the client up.
 
 `Last Modified: April 21, 2021`

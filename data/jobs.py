@@ -6,8 +6,8 @@ it in the app's ``jobs.py`` with ``@every``, ``@daily`` or ``@weekly``, and add 
 
 Every job must be safe to run twice, because a run can be interrupted: check whether the work is already done (the
 event already happened, the email already sent) instead of trusting that this is the first time. A job returns a short
-line saying what it did, or nothing when there was nothing to do. One that works through a list uses ``each``, so one bad row
-doesn't hold up the rest.
+line saying what it did, or nothing when there was nothing to do. One that works through a list uses ``each``, so one
+bad row doesn't hold up the rest.
 """
 import datetime
 import hashlib
@@ -27,23 +27,26 @@ logger = logging.getLogger(__name__)
 HEARTBEAT = 'run_scheduled_jobs'
 #: How long the command can go without running before the admin warns.
 QUIET = datetime.timedelta(hours=1)
+#: How long after it failed a weekly job is tried again. The others come round soon enough.
+RETRY = datetime.timedelta(hours=1)
 
 _jobs = {}
 
 
 class Job:
-    """One scheduled job: its name, what it does, and when it is due."""
+    """One scheduled job: its name, what it does, when it is due, and whether one that failed is tried again (``RETRY``)."""
 
-    def __init__(self, name, function, schedule, due):
-        self.name, self.function, self.schedule, self._due = name, function, schedule, due
+    def __init__(self, name, function, schedule, due, retry=False):
+        self.name, self.function, self.schedule, self._due, self.retry = name, function, schedule, due, retry
 
     @property
     def description(self):
+        """The first line of the function's docstring, for the command's list and the admin."""
         return (self.function.__doc__ or '').strip().split('\n')[0]
 
-    def is_due(self, last, now):
-        """Whether to run it now, given when it last started (None if never)."""
-        return self._due(last, now)
+    def is_due(self, last, now, failed=False):
+        """Whether to run it now, given when it last started (None if never) and whether it failed then."""
+        return self._due(last, now) or self.retry and failed and now - last >= RETRY
 
 
 def every(name, minutes):
@@ -62,7 +65,8 @@ def every(name, minutes):
 
 def weekly(name, weekday, hour):
     """A job for a time of the week, such as Monday (0) at 8. It runs once, on the first run of the command after that
-    time. The first time the site ever sees it, it waits for the next one rather than catching up."""
+    time, and again each hour after one that failed. The first time the site ever sees it, it waits for the next one
+    rather than catching up."""
     def due(last, now):
         local = timezone.localtime(now)
         latest = (local - datetime.timedelta(days=(local.weekday() - weekday) % 7)).replace(
@@ -73,7 +77,7 @@ def weekly(name, weekday, hour):
 
     def register(function):
         day = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')[weekday]
-        _jobs[name] = Job(name, function, '%s at %d:00' % (day, hour), due)
+        _jobs[name] = Job(name, function, '%s at %d:00' % (day, hour), due, retry=True)
         return function
     return register
 
@@ -151,7 +155,7 @@ def run_due(now=None, only=None):
         if only is not None and job.name != only:
             continue
         record, _ = JobRun.objects.get_or_create(name=job.name)
-        if only is None and not job.is_due(record.started, now):
+        if only is None and not job.is_due(record.started, now, record.failed):
             if record.started is None:
                 record.started = now  # a daily or weekly job counts from the first time the site sees it
                 record.save()

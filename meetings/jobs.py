@@ -1,7 +1,5 @@
 """The meetings app's scheduled jobs (``data/jobs.py`` runs them): notices sent at their set time, and the Secretary
 nudged when a meeting has no notice 48 hours before it."""
-import datetime
-
 from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
@@ -12,9 +10,7 @@ from emails.generators import DefaultLNLEmailGenerator
 from events.models import get_host
 
 from . import notices
-from .models import AnnounceSend, CCNoticeSend, Meeting, MeetingAnnounce, _clock
-
-NUDGE_BEFORE = datetime.timedelta(hours=48)
+from .models import CCNoticeSend, Meeting, MeetingAnnounce, _clock
 
 
 def _claim(model, notice):
@@ -24,13 +20,9 @@ def _claim(model, notice):
 
 def _too_late(model, notice):
     """A claimed notice whose meeting has started: recorded as not sent, and the Secretary told, instead of sending
-    it late or trying again for ever."""
-    if model is MeetingAnnounce:
-        AnnounceSend.objects.create(announce=notice, sent_success=False)
-        what = 'The meeting notice "%s"' % notice.subject
-    else:
-        model.objects.filter(pk=notice.pk).update(sent_success=False, sent_at=timezone.now())
-        what = 'The crew list'
+    it late or trying again forever."""
+    notices.record_not_sent(notice)
+    what = 'The meeting notice "%s"' % notice.subject if model is MeetingAnnounce else 'The crew list'
     DefaultLNLEmailGenerator(
         subject='Not sent: a notice for %s' % notice.meeting.name, to_emails=[settings.EMAIL_TARGET_S],
         body="%s for %s wasn't sent before the meeting started, so it wasn't sent at all.\n\n%s" % (
@@ -70,7 +62,7 @@ def nudge_meeting_notices():
     """The Secretary is emailed about a meeting 48 hours away with no notice written or scheduled, once per meeting.
     Only meetings of a type that needs 24 hours' notice (General and Exec), as the bylaws ask."""
     now = timezone.now()
-    due = Meeting.objects.filter(datetime__gt=now, datetime__lte=now + NUDGE_BEFORE, notice_nudged=False,
+    due = Meeting.objects.filter(datetime__gt=now, datetime__lte=now + notices.NUDGE_BEFORE, notice_nudged=False,
                                  meetingannounce__isnull=True, meeting_type__notice_required=True)
 
     def nudge(meeting):

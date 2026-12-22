@@ -1,6 +1,6 @@
 """Frozen prices, and the checks and repairs around them.
 
-An event is priced from its price list until a quote for it is sent or it is billed. Then ``freeze`` copies each price and
+An event is priced from its price list until a quote for it is made or it is billed. Then ``freeze`` copies each price and
 percentage onto the event, so the client pays what they agreed to and a price list can change without touching it. A line
 added or changed afterwards is priced from the list until the next freeze: a revised quote or a correction bill.
 ``reprice`` undoes it all on purpose.
@@ -9,9 +9,11 @@ The sums themselves are ``Event2019.cost_total`` and its parts, which read a fro
 the same sums out in bulk in ``finance/activity.py``, so a change to one is a change to both.
 """
 from django.db import transaction
+from django.db.models import Prefetch, prefetch_related_objects
 from django.utils import timezone
 
-from events.models import Discount, Event2019, EventDiscount, PullItem
+from events.models import (Discount, Event2019, EventDiscount, EventFee, ExtraInstance, PullItem, ServiceInstance,
+                           rows_of)
 
 
 def priced(event):
@@ -19,8 +21,27 @@ def priced(event):
     return isinstance(event, Event2019)
 
 
+def load(events):
+    """Load at once what these events' prices are worked out from, so ``cost_total``, its parts and each line's ``cost``
+    ask for nothing more. For a page that only shows them: what is loaded stays as it was, so nothing that then changes
+    an event's lines or price list may call it first."""
+    prefetch_related_objects(
+        [event for event in events if priced(event)],
+        'pricelist__serviceprice_set', 'pricelist__extraprice_set', 'pricelist__discountprice_set',
+        'pricelist__feeprice_set',
+        Prefetch('serviceinstance_set', ServiceInstance.objects.select_related('service__category')),
+        Prefetch('extrainstance_set', ExtraInstance.objects.select_related('extra__category')),
+        Prefetch('discount_rows', EventDiscount.objects.select_related('discount')), 'discount_rows__discount__categories',
+        Prefetch('fee_rows', EventFee.objects.select_related('fee')), 'fee_rows__fee__categories',
+        'rentals', 'arbitraryfees', 'pull_list')
+
+
 def _lines(event):
-    return [*event.serviceinstance_set.select_related('service'), *event.extrainstance_set.select_related('extra')]
+    return [*rows_of(event.serviceinstance_set, 'service'), *rows_of(event.extrainstance_set, 'extra')]
+
+
+def _percent_rows(event):
+    return [*rows_of(event.discount_rows, 'discount'), *rows_of(event.fee_rows, 'fee')]
 
 
 def freeze(event):
@@ -31,11 +52,11 @@ def freeze(event):
         for line in _lines(event):
             if line.frozen_unit_price is None:
                 type(line).objects.filter(pk=line.pk).update(frozen_unit_price=line.cost)
-        for row in [*event.discount_rows.select_related('discount'), *event.fee_rows.select_related('fee')]:
+        for row in _percent_rows(event):
             if row.frozen_percent is None and row.percent is not None:
                 type(row).objects.filter(pk=row.pk).update(frozen_percent=row.percent)
         # A gear line's typed price is already fixed; fix how many weeks or days too, so moving the dates later
-        # doesn't change a quote that was sent
+        # doesn't change a quote that was made
         for line in event.pull_list.filter(unit_price__isnull=False, periods=None).exclude(per=PullItem.RENTAL):
             PullItem.objects.filter(pk=line.pk).update(periods=line.period_count)
         event.frozen_rental_fee_percent = event.rental_fee_percent
@@ -45,18 +66,22 @@ def freeze(event):
 
 
 def reprice(event):
-    """Let go of every frozen price, so the event is priced from its price list again."""
+    """Let go of every frozen price, so the event is priced from its price list again, and its gear by the weeks or days
+    between its dates."""
     with transaction.atomic():
         event.serviceinstance_set.update(frozen_unit_price=None)
         event.extrainstance_set.update(frozen_unit_price=None)
         event.discount_rows.update(frozen_percent=None)
         event.fee_rows.update(frozen_percent=None)
+        # A number of weeks someone typed can't be told from a fixed one, so it goes too; the reprice page says so
+        event.pull_list.filter(unit_price__isnull=False).exclude(per=PullItem.RENTAL).update(periods=None)
         event.frozen_rental_fee_percent = event.prices_frozen_on = None
         Event2019.objects.filter(pk=event.pk).update(frozen_rental_fee_percent=None, prices_frozen_on=None)
 
 
 def price_after_repricing(event):
-    """What the event would come to if it were repriced now."""
+    """What the event would come to if it were repriced now. Repriced for real and rolled back, so the two can't
+    disagree."""
     with transaction.atomic():
         reprice(event)
         total = Event2019.objects.get(pk=event.pk).cost_total
@@ -71,7 +96,7 @@ def loose_lines(event):
         return []
     return [str(getattr(line, 'service', None) or line.extra) for line in _lines(event)
             if line.frozen_unit_price is None] \
-        + [str(row.item) for row in [*event.discount_rows.all(), *event.fee_rows.all()] if row.frozen_percent is None]
+        + [str(row.item) for row in _percent_rows(event) if row.frozen_percent is None]
 
 
 def problems(event):
@@ -83,7 +108,7 @@ def problems(event):
     if event.pricelist_id is None and (event.serviceinstance_set.exists() or event.extrainstance_set.exists()) \
             and event.prices_frozen_on is None:
         found.append('It has no price list, so its services are at their old base prices.')
-    for row in [*event.discount_rows.select_related('discount'), *event.fee_rows.select_related('fee')]:
+    for row in _percent_rows(event):
         if row.percent is None:
             found.append('The price list %s has no percentage for "%s", so it counts for nothing.' % (
                 event.pricelist or '(none)', row.item))

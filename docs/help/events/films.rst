@@ -41,8 +41,7 @@ You can also go to `Projection` > `Films` > `Showings` and click `New film showi
 
 When you edit one that has nights, **Rename its nights to match** (ticked to start) names every night from it,
 numbered soonest first, as in *LNL Presents: Jaws in 35mm #1* (one night alone has no number). One that is closed or
-billed keeps its name. Untick it
-to keep names you changed by hand, such as a members-only night.
+billed keeps its name. Untick it to keep names you changed by hand, such as a members-only night.
 
 
 Attach its nights
@@ -59,8 +58,8 @@ nothing else about it.
 You can also attach an event from its own page: click *Attach to a film showing* under its name and pick one. This is
 the quickest way for a quad film. An event named *Film TBD* by the bulk film form is renamed when it is attached.
 
-Weeks the bulk film form made before their title was known are listed at the top of `Showings` on the `Films` tab, under *Waiting
-for a title*, to fill in.
+Weeks the bulk film form made before their title was known are listed at the top of `Showings` on the `Films` tab, under
+*Waiting for a title*, to fill in.
 
 On the film showing's page, each night has its **MyWPI** link, where people check in: click *Add* beside it to paste
 the link. The red × takes a night off the film showing; the event stays as it is.

@@ -3,27 +3,27 @@
     offer taking each out of its group.
 {% endcomment %}
 {% load lnldb_tags projection_marks status_marks %}
-<div class="lnl-table-wrap">
-    <table class="table lnl-table lnl-stack-table">
+<div class="lnl-table-wrap mb-4">
+    <table class="table lnl-table lnl-stack-table event-list">
         <thead><tr>
             <th scope="col">Event</th>
             <th scope="col">When</th>
             <th scope="col">Place</th>
             <th scope="col">Status</th>
-            {% if leave %}<th></th>{% endif %}
+            {% if leave %}<th scope="col"><span class="visually-hidden">Actions</span></th>{% endif %}
         </tr></thead>
         <tbody>
         {% projection_rows events as films %}
         {% for event in events %}
-            <tr class="{{ event|projection_class:films }}">
-                <td data-label="Event"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{% if event.kind.stands_out %} <span class="lnl-tag">{{ event.subtype|default:event.kind }}</span>{% endif %}{{ event|projection_word:films }}</td>
+            <tr class="event-status-{{ event.status|slugify }} {{ event|projection_class:films }}">
+                <td data-col="event_name" data-label="Event"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{% if event.kind.stands_out %} <span class="lnl-tag">{{ event.subtype|default:event.kind }}</span>{% endif %}{{ event|projection_word:films }}</td>
                 <td data-label="When">{{ event.datetime_nice }}</td>
                 <td data-label="Place">{{ event.location }}</td>
                 <td data-label="Status">{{ event|off_mark }}{{ event.status }}</td>
                 {% if leave %}
-                    <td class="text-end" data-label="">
+                    <td class="text-end" data-col="actions">
                         <form method="post" action="{% url 'events:group-leave' event.pk %}">{% csrf_token %}
-                            <button class="btn btn-link" type="submit" data-confirm="Take {{ event.event_name }} out of the group? It keeps its payer and place.">Take out</button></form>
+                            <button class="btn btn-link px-0" type="submit" data-confirm="Take {{ event.event_name }} out of the group? It keeps its payer and place.">Take out</button></form>
                     </td>
                 {% endif %}
             </tr>

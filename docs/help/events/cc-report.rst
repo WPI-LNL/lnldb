@@ -2,8 +2,8 @@
 Writing a crew chief report
 ===========================
 
-Every crew chief writes a report after their event. It tells next year's crew chiefs what worked and what to look out for,
-and it tells whoever bills the event what was really used. A paragraph or two is plenty.
+Every crew chief writes a report after their event. It tells next year's crew chiefs what worked and what to look out
+for, and it tells whoever bills the event what was really used. A paragraph or two is plenty.
 
 Writing it
 ----------
@@ -16,11 +16,12 @@ Writing it
 What you write is saved as a draft every few seconds, so you can leave and come back. Only you can see a draft, and it
 counts as missing until you submit it. You can change a report at any time afterwards, with `Edit` beside it on the
 event's `Reports` tab. Changes to a submitted report
-aren't saved until you click `Save`, but your browser keeps a copy: if you close the page first, it offers to put them
-back next time.
+aren't saved until you click `Save`, but your browser keeps a copy: if you close the page first, or the save doesn't go
+through, it offers to put them back next time.
 
 Write it the way you'd write an email. The buttons above the box format text (bold, headings, lists, links and so on),
-and `Preview` shows how it will look. The line beside `Save` says whether your writing is saved. The suggestions above the box are edited by officers in the admin, under *Report prompts*.
+and `Preview` shows how it will look. The line beside `Save` says whether your writing is saved. The suggestions above
+the box are edited by officers in the admin, under *Report prompts*.
 
 If you're crew chief of a whole group of events, you write one report for the group, once its last event is over.
 

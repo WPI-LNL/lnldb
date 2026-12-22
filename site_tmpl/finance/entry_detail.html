@@ -218,8 +218,8 @@
                                         {% for change in item.changes %}
                                             <span class="fin-audit-change">
                                                 {{ change.field }}
-                                                {% if change.old %}<span class="fin-audit-old">{{ change.old|truncatechars:28 }}</span> &rarr; {% endif %}
-                                                <span class="fin-audit-new">{{ change.new|default:"(empty)"|truncatechars:28 }}</span>
+                                                {% if change.old %}<span class="fin-audit-old">{{ change.old|truncatechars:60 }}</span> &rarr; {% endif %}
+                                                <span class="fin-audit-new">{{ change.new|default:"(empty)"|truncatechars:60 }}</span>
                                             </span>{% if not forloop.last %}, {% endif %}
                                         {% endfor %}
                                     {% else %}

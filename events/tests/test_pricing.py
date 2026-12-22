@@ -5,20 +5,22 @@ from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.core import mail
+from django.db.models import QuerySet
+from django.template.loader import render_to_string
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import documents, groups, pricing, workflow
-from events.models import (Category, Discount, DiscountPrice, Document, Event2019, EventGroup, Extra, ExtraInstance,
+from events.models import (BaseEvent, Category, Discount, DiscountPrice, Document, Event2019, EventGroup, Extra, ExtraInstance,
                            ExtraPrice, Fee, FeePrice, Pricelist, Rental, ServiceInstance, ServicePrice, ServicePrompt,
                            StatusChange)
 from events.states import State
 from finance.calculators import event_prices
 from finance.models import Billing, MultiBilling, ParsedTransaction, TransactionStatus
 
-from .generators import Event2019Factory, OrgFactory, ServiceFactory, UserFactory
+from .generators import Event2019Factory, EventFactory, OrgFactory, ServiceFactory, UserFactory
 
 
 def blank_page(html, pdf_file):
@@ -87,6 +89,26 @@ class FreezingTests(Priced, TestCase):
         self.assertEqual(event.cost_total, total)
         self.assertEqual(event_prices([event.pk])[event.pk], total)
 
+    def test_loaded_prices_are_the_same_and_ask_for_nothing_more(self):
+        """``pricing.load``: once it has run, no figure on a page of events asks the database again."""
+        def figures(event):
+            return (event.cost_total, event.cost_total_pre_discount, event.lnl_services_subtotal, event.discount_values,
+                    event.fee_values, event.discount_applied, event.rental_fee_total, event.oneoff_total,
+                    [event.category_subtotal(category) for category in (self.lighting, self.sound)],
+                    [line.cost for line in event.serviceinstance_set.all()],
+                    [line.cost for line in event.extrainstance_set.all()], pricing.problems(event))
+        frozen, unlisted = self.booked(), self.booked()
+        pricing.freeze(frozen)
+        Event2019.objects.filter(pk=unlisted.pk).update(pricelist=None)
+        self.raise_prices()
+        events = [self.event, frozen, unlisted]
+        separately = [figures(self.fresh(event)) for event in events]
+        loaded = [self.fresh(event) for event in events]
+        pricing.load(loaded)
+        with self.assertNumQueries(0):
+            together = [figures(event) for event in loaded]
+        self.assertEqual(together, separately)
+
     def test_a_frozen_event_keeps_its_price(self):
         self.assertComesTo(self.TOTAL)
         pricing.freeze(self.event)
@@ -147,6 +169,26 @@ class FreezingTests(Priced, TestCase):
         pricing.freeze(event)
         self.raise_prices()
         self.assertComesTo(was)
+
+
+class BreakdownTests(Priced, TestCase):
+    """What the price breakdown lists, on the event page, a review, a quote's page and the bill payment form."""
+
+    def rows(self, event):
+        return render_to_string('price_breakdown.html', {'event': BaseEvent.objects.get(pk=event.pk)})
+
+    def test_a_rental_is_listed_whatever_the_fee(self):
+        self.assertEqual(self.rows(self.event).count('Lift'), 1)
+        Pricelist.objects.update(rental_fee_percentage=0)
+        page = self.rows(self.event)
+        self.assertEqual((page.count('Lift'), page.count('sub-rental fee')), (1, 0))
+
+    def test_extras_are_listed_once_with_no_services_too(self):
+        only = Event2019Factory.create(pricelist=self.list, uses_new_discounts=True)
+        old = EventFactory.create()  # a 2012 event lists its extras by category
+        for event in (only, old):
+            ExtraInstance.objects.create(event=event, extra=self.hazer, quant=2)
+            self.assertEqual(self.rows(event).count('Hazer'), 1)
 
 
 class DiscountTests(Priced, TestCase):
@@ -261,6 +303,11 @@ class DocumentTests(Priced, ViewTestCase):
         self.assertEqual([(d.version, d.counts) for d in documents.history(self.event)], [(2, True), (1, False)])
         self.assertContains(self.client.get(reverse('events:accept-quote', args=[first.pk]), follow=True), 'already')
 
+    def test_versions_are_numbered_one_at_a_time(self):
+        with mock.patch.object(QuerySet, 'select_for_update', autospec=True, side_effect=QuerySet.select_for_update) as lock:
+            documents.keep(self.event, 'estimate', b'', 0)
+        self.assertEqual([call.args[0].model for call in lock.call_args_list], [BaseEvent])
+
     def test_a_revised_quote_says_so_until_it_is_accepted(self):
         self.allow()
         detail = reverse('events:detail', args=[self.event.pk])
@@ -332,6 +379,31 @@ class DocumentTests(Priced, ViewTestCase):
         self.assertEqual(documents.accepted_quote(self.fresh(other)), document)
         self.assertContains(self.client.get(group.get_absolute_url()), 'Accepted by Sam')
 
+    def test_reviewing_one_of_a_groups_events_changes_no_price(self):
+        self.allow()
+        group, other = EventGroup.objects.create(name='NSO', payer=self.payer), self.booked()
+        for event in (self.event, other):
+            groups.join(event, group, self.user)
+        self.make(about=group)
+        Event2019.objects.filter(pk=other.pk).update(state=State.REVIEWED)
+        self.assertIsNone(documents.stale_quote(group))
+        self.assertIsNone(documents.stale_quote(self.fresh()))
+        Event2019.objects.filter(pk=other.pk).update(state=State.CANCELLED)
+        self.assertEqual(documents.stale_quote(group)[1], self.TOTAL)
+
+    def test_a_quote_made_after_a_review_is_for_the_rest(self):
+        self.allow()
+        group, other = EventGroup.objects.create(name='NSO', payer=self.payer), self.booked(state=State.HAPPENED)
+        for event in (self.event, other):
+            groups.join(event, group, self.user)
+        workflow.move(self.fresh(other), State.REVIEWED, self.user)
+        self.make(about=group)
+        self.assertEqual(Document.objects.get().total, self.TOTAL)
+        self.assertIsNone(documents.stale_quote(group))
+        self.raise_prices()
+        pricing.reprice(self.fresh())
+        self.assertGreater(documents.stale_quote(group)[1], self.TOTAL)
+
     def test_a_preview_keeps_nothing(self):
         self.allow()
         page = self.client.get(reverse('events:preview-document', args=['quote', self.event.pk]))
@@ -343,8 +415,9 @@ class DocumentTests(Priced, ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename='bill_event'))
         Event2019.objects.filter(pk=self.event.pk).update(state=State.REVIEWED, billing_org=self.payer)
         bill = Billing.objects.create(event=self.event, amount=self.TOTAL, date_billed=timezone.localdate())
-        self.client.post(reverse('finance:bill-email', args=[self.event.pk, bill.pk]), {
-            'subject': 'Bill', 'message': 'Attached', 'email_to_orgs': [self.payer.pk]})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('finance:bill-email', args=[self.event.pk, bill.pk]), {
+                'subject': 'Bill', 'message': 'Attached', 'email_to_orgs': [self.payer.pk]})
         document = Document.objects.get()
         self.assertEqual((document.kind, document.total, document.sent_to), ('invoice', self.TOTAL, 'masque@example.com'))
 

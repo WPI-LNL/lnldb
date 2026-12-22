@@ -6,14 +6,14 @@ in ``PostEventSurvey``, one column per question. A question that carries on an o
 together here and nothing had to be copied.
 """
 import datetime
-from collections import OrderedDict, defaultdict
+from collections import defaultdict
 
 from django.core.signing import Signer
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 
-from events.models import Event2019, PostEventSurvey, SurveyAnswer, SurveyQuestion, SurveyResponse
+from events.models import Event2019, Position, PostEventSurvey, SurveyAnswer, SurveyQuestion, SurveyResponse
 from events.states import OVER
 
 #: How long after an event the survey is sent, if it wasn't sooner, and how long it can be answered.
@@ -24,7 +24,8 @@ NOT_APPLICABLE = -1
 
 
 def key_for(event):
-    """The part of the survey's link that says it came from the email."""
+    """The part of the survey's link that says it came from the email. It never runs out by itself: the survey closes
+    instead (``is_open``)."""
     return Signer(salt='events.survey').signature(str(event.pk))
 
 
@@ -40,14 +41,16 @@ def may_answer(user, event, key=''):
 def may_see_results(user, event):
     """Officers with the permission see every event's answers, and a crew chief sees their own events'."""
     return user.has_perm('events.view_posteventsurveyresults') or event.positions.filter(
-        tier='chief', person=user).exists()
+        tier=Position.CHIEF, person=user).exists()
 
 
 def is_open(event, now=None):
+    """Whether the survey still takes answers: once the event is over, for ``OPEN_FOR``."""
     return event.state in OVER and (now or timezone.now()) - event.datetime_end < OPEN_FOR
 
 
 def has_answered(user, event):
+    """Whether they answered already, on this survey or the one before it."""
     return SurveyResponse.objects.filter(event=event, person=user).exists() \
         or PostEventSurvey.objects.filter(event=event, person=user).exists()
 
@@ -92,6 +95,7 @@ def ratings(events):
 
 
 def average(scores):
+    """None when there are no scores, so nobody reads that as a zero."""
     return sum(scores) / len(scores) if scores else None
 
 
@@ -111,8 +115,22 @@ def results(event):
     if not old and not new:
         return None
     by_question = ratings([event])[event.pk]
-    written = OrderedDict()
-    for question in SurveyQuestion.objects.all():
+    questions = list(SurveyQuestion.objects.all())
+    return {
+        'people': [row.person for row in (*old, *new)],
+        'composites': composites(by_question),
+        'ratings': [{'question': question, 'average': average(by_question.get(question, [])),
+                     'count': len(by_question.get(question, []))}
+                    for question in questions
+                    if question.is_rating and (question.active or by_question.get(question))],
+        'written': _written(event, old, questions),
+    }
+
+
+def _written(event, old, questions):
+    """``(question, what people wrote)`` for each question that isn't a rating, the ``old`` survey's answers included."""
+    found = []
+    for question in questions:
         if question.is_rating:
             continue
         words = list(SurveyAnswer.objects.filter(response__event=event, question=question).exclude(text='')
@@ -124,13 +142,5 @@ def results(event):
                 if value not in (None, ''):
                     words.append(dict(field.choices).get(value, value) if field.choices else value)
         if words or question.active:
-            written[question] = words
-    return {
-        'people': [row.person for row in (*old, *new)],
-        'composites': composites(by_question),
-        'ratings': [{'question': question, 'average': average(by_question.get(question, [])),
-                     'count': len(by_question.get(question, []))}
-                    for question in SurveyQuestion.objects.all()
-                    if question.is_rating and (question.active or by_question.get(question))],
-        'written': list(written.items()),
-    }
+            found.append((question, words))
+    return found

@@ -1,4 +1,4 @@
-"""People: the user model, notification preferences, officer positions and photos, and LNL's own radios.
+"""People: the user model, notification preferences, officer positions and photos, and radios, LNL's own and members'.
 
 There is one ``User`` for everyone, members and clients alike. What someone is comes from their groups: Active,
 Officer, Associate, Away, Inactive and Alumni make someone an LNL member (``User.is_lnl``); anyone in none of them is a
@@ -22,6 +22,7 @@ from data.images import CompressedImageField
 from data.phones import tidy
 from data.storage import OverwriteStorage
 from events.models import Organization
+from helpers.challenges import MEMBER_GROUPS, in_group, is_officer
 from meetings.models import MeetingType
 
 import os
@@ -56,12 +57,6 @@ class User(AbstractUser):
     AGREED, ON_PAPER, NOT_NOW = 'agreed', 'paper', 'not-now'
     REPEATER_AGREEMENT = (('', 'Not asked'), (NOT_NOW, 'Not now'), (AGREED, 'Agreed'), (ON_PAPER, 'Agreed on paper'))
 
-    def save(self, *args, **kwargs):
-        """Save; a new account with no email gets ``<username>@wpi.edu``."""
-        if not self.pk and not self.email:
-            self.email = "%s@wpi.edu" % self.username
-        super(User, self).save(*args, **kwargs)
-    
     def clean(self):
         """A class year can be at most six years ahead."""
         if self.class_year is not None and self.class_year > timezone.now().year + 6:
@@ -88,7 +83,10 @@ class User(AbstractUser):
     pronouns = CharField(max_length=32, null=True, blank=True, verbose_name="Pronouns")
 
     def save(self, *args, **kwargs):
-        """A US phone number is stored as (508) 555-0100 (``data.phones``)."""
+        """A US phone number is stored as (508) 555-0100 (``data.phones``), and a new account with no email gets
+        ``<username>@wpi.edu``."""
+        if not self.pk and not self.email:
+            self.email = '%s@wpi.edu' % self.username
         self.phone = tidy(self.phone)
         super().save(*args, **kwargs)
 
@@ -121,6 +119,13 @@ class User(AbstractUser):
         else:
             return has_perm
 
+    def may_change_login(self, person):
+        """Whether this user may change someone's username, email or password: their own, or that of anyone who isn't a
+        superuser, an officer or another staff account. A superuser may change anyone's. The profile form and the
+        admin both ask this."""
+        return self.is_superuser or self == person or not (
+            person.is_superuser or person.is_staff or is_officer(person))
+
     @property
     def name(self):
         """User's full name"""
@@ -129,8 +134,7 @@ class User(AbstractUser):
     @property
     def is_lnl(self):
         """True for anyone in an LNL member group: Alumni, Active, Officer, Associate, Away or Inactive."""
-        return self.groups.filter(Q(name="Alumni") | Q(name="Active") | Q(name="Officer") | Q(name="Associate") | Q(
-            name="Away") | Q(name="Inactive")).exists()
+        return in_group(self, *MEMBER_GROUPS)
 
     @property
     def repeater_ok(self):
@@ -143,7 +147,7 @@ class User(AbstractUser):
         False until the person has a first name, last name and email. Until then every page asks them to finish
         their profile. Class year doesn't count.
         """
-        return self.first_name and self.last_name and self.email
+        return bool(self.first_name and self.last_name and self.email)
 
     @property
     def group_str(self):
@@ -244,6 +248,8 @@ def mdc_key(mdc):
 
 
 class RadioQuerySet(QuerySet):
+    """LNL's radios and members' share one table; these tell them apart."""
+
     def lnl(self):
         """LNL's own radios: the ones with no owner."""
         return self.filter(owner__isnull=True)

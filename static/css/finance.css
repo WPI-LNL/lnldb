@@ -16,7 +16,7 @@
 .fin-panel-subhead,
 .fin-panel-fold > summary,
 .lnl-table > tbody > tr.fin-fold-row > td,
-.fin-field > label,
+.fin-field > label:not(.fin-inline-check),
 .fin-brf-facts dt {
     font-size: var(--lnl-fs-label);
     font-weight: 600;
@@ -168,6 +168,7 @@
    What finance adds: a code or a tag beside a title, and a quiet note after it. */
 .lnl-page-title code { font-size: var(--lnl-fs-caption); font-weight: 400; vertical-align: 3px; }
 .fin-page-note { font-size: var(--lnl-fs-body); font-weight: 400; color: var(--lnl-muted); }
+@media screen and (max-width: 575.98px) { .fin-page-note { display: block; } }
 .lnl-page-actions .dropdown-menu { min-width: 170px; }
 
 
@@ -205,7 +206,7 @@
 
 .fin-burndown .progress-bar.is-spent { background-color: var(--lnl-alert-strong); }
 .fin-burndown .progress-bar.is-left { background-color: var(--lnl-ok-strong); }
-.fin-burndown .progress-bar.is-over { background-color: var(--lnl-alert); }
+.fin-burndown .progress-bar.is-over { background-color: var(--lnl-alert); color: var(--lnl-surface); }
 
 /* Each funding request is its own card so two requests can never be mistaken
    for one another, and its line items stay collapsed until asked for. */
@@ -223,7 +224,13 @@
     justify-content: space-between;
     align-items: baseline;
     gap: 10px;
+    width: 100%;
     padding: 10px 12px 8px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
     cursor: pointer;
     user-select: none;
 }
@@ -241,7 +248,7 @@
     transition: transform 0.15s ease;
 }
 
-/* Bootstrap 3 drops the `collapsed` class while the panel is open. */
+/* Bootstrap drops the `collapsed` class while the panel is open. */
 .fin-fr-head:not(.collapsed) .fin-fr-caret { transform: rotate(90deg); }
 
 .fin-fr-bar { padding: 0 12px 8px; }
@@ -255,7 +262,7 @@
     color: var(--lnl-muted);
 }
 
-.fin-fr-count { cursor: pointer; }
+.fin-fr-count { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .fin-fr-count:hover { color: var(--lnl-accent-dark); text-decoration: underline; }
 
 /* Line items sit inside a rule that visually ties them to their parent. */
@@ -277,7 +284,7 @@
 }
 
 /* ---- Queue row feedback ---------------------------------------------------
-   Each row is allocated on its own without reloading, so success and failure
+   Each row is settled on its own without reloading, so success and failure
    have to be reported next to the row rather than in a banner at the top. */
 .fin-queue-note {
     margin-top: 8px;
@@ -289,11 +296,9 @@
 .fin-queue-note-warning { background: var(--lnl-warn-bg); color: var(--lnl-warn); }
 .fin-queue-note-error { background: var(--lnl-alert-bg); color: var(--lnl-alert); }
 .fin-field-error { color: var(--lnl-alert); font-size: var(--lnl-fs-caption); margin-top: 3px; max-width: 240px; }
-/* A finished row recedes, but its confirmation does not.
-   ``opacity`` on the row faded everything inside it, the success message
-   included, and a child cannot be more opaque than its parent, so no rule on
-   the message could win it back. The row's own parts are faded individually
-   instead, which leaves the message at full strength where it belongs. */
+/* A finished row recedes, but its confirmation does not. The row's own parts
+   are faded one by one: ``opacity`` on the row would fade the success message
+   too, and a child cannot be more opaque than its parent. */
 .fin-queue-done > .fin-queue-head,
 .fin-queue-done > .fin-queue-body > form {
     opacity: 0.55;
@@ -301,8 +306,8 @@
 }
 .fin-busy { opacity: 0.6; cursor: progress; }
 
-/* The way back out of an allocation, offered in the row that was just
-   allocated. Underlined rather than made a button: it sits inside a success
+/* The way back out of an entry, offered in the row that was just
+   settled. Underlined rather than made a button: it sits inside a success
    message, and a second button there competes with the one just pressed. */
 .fin-queue-undo {
     margin-left: 10px;
@@ -329,6 +334,7 @@
 .fin-panel-subhead { margin: 14px 0 6px; }
 .fin-panel-actions { border-top: 1px solid var(--lnl-border-soft); }
 .fin-panel-actions .text-body-secondary { margin-left: 8px; font-size: var(--lnl-fs-caption); }
+@media screen and (max-width: 575.98px) { .fin-panel-actions .text-body-secondary { display: block; margin: .5rem 0 0; } }
 
 /* A box filled in from the funding request line, briefly, so it is visible
    that something was decided for you rather than left blank. */
@@ -340,8 +346,9 @@
 /* Two pickers stacked in one split-table cell: an FR line over the request
    SGA paid for. Each is a wrapper (.mb-3) so routing.js can hide one without
    hiding the cell, which would shift every column after it. */
-.fin-cell-group { margin-bottom: 4px; }
-.fin-cell-group:last-child { margin-bottom: 0; }
+.fin-cell-group { margin: .35rem 0 0 !important; }  /* mb-3 is !important too */
+.fin-cell-group:first-child { margin-top: 0 !important; }
+.fin-cell-group + .form-select { margin-top: .35rem; }
 
 /* The request SGA took money back for, folded under the line picker: rare,
    and unlabeled it read as a second copy of the line picker. */
@@ -349,13 +356,13 @@
 .fin-sga-return[open] > summary { margin-bottom: 4px; }
 
 /* ---- Tables --------------------------------------------------------------- */
-.fin-sort-arrow { margin-left: 3px; color: var(--lnl-faint); }
+.fin-sort-arrow { margin-left: 3px; color: var(--lnl-muted); }
 .lnl-table > tbody > tr.fin-row-selected:not(.lnl-row-apart) > * { --bs-table-bg-state: var(--lnl-accent-soft); }
 /* Quiet text one step darker where two tints meet, so it stays readable. */
 .fin-balance-table .fin-row-idle > td.fin-col-key { color: var(--lnl-text-soft); }
 
 /*
- * An entry filed on the opposite side from the account that paid for it. Not
+ * An entry on the opposite side from the account that paid for it. Not
  * an error (SGA reimburses one account for the other's spending) so it is
  * marked rather than flagged.
  */
@@ -372,11 +379,14 @@
     padding: 12px 20px;
     box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.2);
     transform: translateY(110%);
-    transition: transform 0.18s ease-out;
+    visibility: hidden;  /* off the screen, and out of the tab order with it */
+    transition: transform 0.18s ease-out, visibility 0.18s;
     z-index: 1000;
 }
 
-.fin-bulk-bar.is-visible { transform: translateY(0); }
+.fin-bulk-bar.is-visible { transform: translateY(0); visibility: visible; }
+/* Room to scroll the last rows and the pager clear of the bar. */
+body:has(.fin-bulk-bar.is-visible) { padding-bottom: 8rem; }
 .fin-bulk-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .fin-bulk-count { font-weight: 600; margin-right: 4px; }
 /* The queue's bar carries several pickers rather than one (fund, request,
@@ -384,8 +394,8 @@
    dropdowns is a guessing game. */
 .fin-bulk-label { font-weight: 400; font-size: var(--lnl-fs-caption); margin: 0 -4px 0 4px; opacity: 0.85; }
 
-/* The bar carries two different actions on one selection: reconcile these
-   rows with the same routing, or draw them all from one reservation. The word
+/* The bar carries two different actions on one selection: settle these
+   rows with the same routing, or draw them all from one encumbrance. The word
    between them is what stops the second dropdown reading as a third field of
    the first action. */
 .fin-bulk-or {
@@ -396,19 +406,20 @@
     border-left: 1px solid color-mix(in srgb, currentColor 15%, transparent);
     padding-left: 12px;
 }
-.fin-bulk-bar .form-control, .fin-bulk-bar .form-select { display: inline-block; width: auto; }
+.fin-bulk-bar .form-control, .fin-bulk-bar .form-select { display: inline-block; width: auto; max-width: 100%; }
 /* The bar's own words color, which reads on it in both modes (a border color went dark-on-dark in dark mode). */
 .fin-bulk-bar .btn-link { color: var(--lnl-on-inverse); }
 
-/* The funding request and line pickers and their "other year" tick box, which
-   routing.js shows only once a fund that draws on a request is chosen. The
-   wrapper is what gets folded away, so the labels travel with their boxes.
+/* A picker with its label. The funding request and line pickers and their
+   "other year" tick box are shown by routing.js only once a fund that draws on
+   a request is chosen. The wrapper is what gets folded away, so the label
+   travels with its box.
 
    A request's option text is its year, its number and its name, which at
    width:auto is wide enough to wrap the bar onto a second line and push the
    buttons off the bottom of the screen. Capped here; the full text is still
    there in the open dropdown. */
-.fin-bulk-fr { display: inline-flex; align-items: center; gap: 12px; }
+.fin-bulk-field { display: inline-flex; align-items: center; gap: 12px; }
 .fin-bulk-bar .fin-bulk-fr .form-control, .fin-bulk-bar .fin-bulk-fr .form-select { max-width: 240px; }
 .fin-bulk-check {
     font-weight: 400;
@@ -440,11 +451,11 @@
    Worked top to bottom, twenty-five rows at a time, so the layout is built for
    scanning: one field component used everywhere, fixed control widths so the
    same box sits in the same place on every row, and captions underneath rather
-   than beside, which is what used to make rows wrap to different heights.
+   than beside, where they would make rows wrap to different heights.
    --------------------------------------------------------------------------- */
 
 /* ---- Import ---------------------------------------------------------------
-   Folded away behind a button: importing happens once a month, reconciling is
+   Folded away behind a button: importing happens once a month, settling is
    the whole point of the page. */
 .fin-import-panel.is-folded { display: none; }
 
@@ -498,7 +509,7 @@ input.hidden-file-input { display: none; }
     border-bottom: 1px solid var(--lnl-border-soft);
 }
 
-/* The bulk-reconcile checkbox. Fixed width whether or not a row has one, so
+/* The bulk bar's checkbox. Fixed width whether or not a row has one, so
    a revenue row (which has nothing to select) does not shift its neighbors'
    amounts sideways and break the column below. */
 .fin-queue-select {
@@ -511,7 +522,7 @@ input.hidden-file-input { display: none; }
 }
 .fin-queue-select.is-empty { cursor: default; }
 .fin-queue-select input { margin: 0; cursor: pointer; }
-.fin-queue-selected { box-shadow: inset 3px 0 0 var(--lnl-accent); }
+.fin-queue-selected { background: var(--lnl-accent-soft); }
 
 /* Fixed width and tabular figures, so the amounts form a column the eye can
    run down instead of jittering with the length of each number. */
@@ -544,12 +555,20 @@ input.hidden-file-input { display: none; }
 }
 
 .fin-queue-sep { margin: 0 5px; color: var(--lnl-faint); }
-/* On a phone the head is two lines: amount and tags, then who and what it is across the whole width, so the
-   payee is never cut to one letter. Every field below takes the full width, so the boxes share one right edge. */
+/* On a phone the head is the amount and Split, then its tags, then who and what it is across the whole width,
+   wrapped rather than cut off, as a finger can't hover for the rest. Every field below takes the full width, so the
+   boxes share one right edge. */
 @media screen and (max-width: 575.98px) {
     .fin-queue-head { flex-wrap: wrap; gap: 6px 12px; }
-    .fin-queue-identity { order: 1; flex-basis: 100%; }
+    .fin-queue-select.is-empty { display: none; }
+    .fin-queue-amount { flex-basis: auto; }
+    .fin-queue-open { margin-left: auto; }
+    .fin-queue-tags { order: 1; flex: 1 1 100%; flex-wrap: wrap; }
+    .fin-queue-tags:not(:has(*)) { display: none; }
+    .fin-queue-identity { order: 2; flex-basis: 100%; }
+    .fin-queue-payee, .fin-queue-meta { white-space: normal; overflow-wrap: anywhere; }
     .fin-queue-row .fin-fields > .fin-field:not(.fin-field-check) { flex: 1 1 100%; }
+    .fin-queue-row .fin-fields { row-gap: 0; }
     .fin-queue-row .fin-fields-tail { margin-left: 0; }
 }
 .fin-queue-tags { display: flex; gap: 6px; flex-shrink: 0; }
@@ -571,10 +590,10 @@ input.hidden-file-input { display: none; }
 .fin-queue-body { padding: 12px 14px; }
 
 /* ---- "Already encumbered?" -------------------------------------------------
-   One strip above the routing form. Deliberately quieter than the Allocate
+   One strip above the routing form. Deliberately quieter than the Settle
    button below it (most lines were never encumbered, so this is a question
    being asked, not the expected next action) but tinted warning rather than
-   plain, because reconciling past an open encumbrance is the one mistake on
+   plain, because settling past an open encumbrance is the one mistake on
    this page that charges a budget line twice and leaves no trace. */
 .fin-encumbrance-match {
     display: flex;
@@ -641,7 +660,7 @@ input.hidden-file-input { display: none; }
 .fin-field-lg { flex: 0 0 260px; }
 .fin-field-check { flex: 0 0 auto; }
 
-.fin-field > label {
+.fin-field > label:not(.fin-inline-check) {
     display: block;
     margin-bottom: 4px;
     white-space: nowrap;
@@ -665,7 +684,7 @@ input.hidden-file-input { display: none; }
     font-size: var(--lnl-fs-body);
     border: 1px solid var(--lnl-border-strong);
     border-radius: var(--bs-border-radius);
-    background: var(--lnl-surface);
+    background-color: var(--lnl-surface);  /* the color alone: a select's arrow is its background image */
     box-shadow: none;
 }
 
@@ -738,6 +757,7 @@ input.hidden-file-input { display: none; }
 }
 
 .fin-note .bi { margin-right: 4px; }
+@media screen and (max-width: 575.98px) { .fin-note { white-space: normal; } }
 
 /* Already filled in: a caption, not an offer. Quiet, dashed, not clickable. */
 .fin-note-auto {
@@ -759,7 +779,7 @@ input.hidden-file-input { display: none; }
 }
 
 /* Offered: it looks like a button, because it is one: clicking it fills the box. */
-.fin-suggest { cursor: pointer; }
+.fin-suggest { width: 100%; font-weight: inherit; text-align: left; cursor: pointer; }
 .fin-suggest-success { background: var(--lnl-ok-bg); color: var(--lnl-ok); border-color: var(--lnl-ok-border); }
 .fin-suggest-info    { background: var(--lnl-accent-soft); color: var(--lnl-accent); border-color: var(--lnl-accent-border); }
 .fin-suggest-default { background: var(--lnl-surface-tint); color: var(--lnl-text-soft); border-color: var(--lnl-border); }
@@ -801,9 +821,11 @@ input.hidden-file-input { display: none; }
 .fin-remainder { font-size: var(--lnl-fs-title); font-weight: 700; font-variant-numeric: tabular-nums; }
 .fin-remainder.is-balanced { color: var(--lnl-ok); }
 .fin-remainder.is-unbalanced { color: var(--lnl-alert); }
-.fin-split-row td { padding: 6px 4px; vertical-align: top; }
-.fin-split-row .form-control, .fin-split-row .form-select { height: 30px; padding: 4px 8px; }
-.fin-split-row .form-select { padding-right: 28px; background-position: right 8px center; }
+.lnl-lines > tbody > tr > td > input[type="checkbox"] { margin-top: 5px; }  /* level with the boxes beside it */
+/* A line stacked on a phone (lnl-lines) leaves out the SGA line's name while its fund draws on no request. */
+@media screen and (max-width: 767.98px) {
+    .lnl-lines > tbody > tr > td:has(> .fin-cell-group:first-child[style*="none"]) { display: none; }
+}
 
 /* ---- Immutable / editable detail panes ------------------------------------ */
 .fin-immutable {
@@ -816,6 +838,10 @@ input.hidden-file-input { display: none; }
     background: var(--lnl-surface-tint);
     color: var(--lnl-text-soft);
 }
+/* One step darker on this gray, so they clear 4.5:1. */
+.fin-immutable .text-danger { color: var(--lnl-alert) !important; }
+.fin-immutable a { color: var(--lnl-edit); }
+.fin-immutable code { color: inherit; }
 
 /* A grid, so a label that wraps makes its row taller instead of pushing every later value out of line. */
 .fin-kv { display: grid; grid-template-columns: 42% 1fr; column-gap: 2%; margin: 0; font-size: var(--lnl-fs-body); }
@@ -989,7 +1015,14 @@ input.hidden-file-input { display: none; }
 
 /* ---- Reports ---------------------------------------------------------------- */
 .fin-report-table td, .fin-report-table th { white-space: nowrap; }
-.fin-report-table td:first-child { white-space: normal; min-width: 180px; }
+.fin-report-table td:first-child:not(.lnl-num) { white-space: normal; min-width: 180px; }
+@media screen and (max-width: 767.98px) {
+    .fin-report-table td:first-child:not(.lnl-num) { min-width: 9rem; }
+    .fin-report-table .lnl-num:first-child { min-width: 0 !important; }  /* a receipt's number needs no room for a name */
+}
+/* A step darker on a red row, so they clear 4.5:1. */
+.fin-report-table .table-danger { --bs-secondary-color: var(--lnl-text-soft); }
+.fin-report-table .table-danger a { color: var(--lnl-accent-dark); }
 /* A column of sentences (what a page said, why) wraps rather than pushing the rest off. */
 .fin-report-table td.fin-wrap { white-space: normal; min-width: 200px; }
 .fin-report-total td {
@@ -1026,14 +1059,26 @@ input.hidden-file-input { display: none; }
     .fin-form-row { flex-wrap: wrap; }
     .fin-form-row .btn { white-space: nowrap; }
     .fin-form-row > .ms-auto { display: flex; gap: .4rem; }
-    .fin-bulk-bar { padding: 10px 12px; }
-    .fin-bulk-inner { gap: 8px; }
+    /* The count and Cancel share the first line, then the pickers two to a line, each under its label. */
+    .fin-bulk-bar { padding: 10px 12px; max-height: 70vh; overflow-y: auto; }
+    .fin-bulk-inner { gap: 8px; align-items: flex-end; }
+    .fin-bulk-count { order: -2; flex: 1 1 auto; align-self: center; }
+    .fin-bulk-count:has(~ .fin-bulk-field) { flex-basis: 60%; }
+    .fin-bulk-inner > .btn-link { order: -1; }
+    .fin-bulk-field { flex: 1 1 calc(50% - 4px); min-width: 0; flex-direction: column; align-items: stretch; gap: 2px; }
+    .fin-bulk-label { margin: 0; }
     .fin-bulk-bar .form-control, .fin-bulk-bar .form-select,
-    .fin-bulk-bar .fin-bulk-fr .form-control, .fin-bulk-bar .fin-bulk-fr .form-select { flex: 1 1 10rem; max-width: 100%; min-width: 0; }
-    .fin-bulk-fr { flex-wrap: wrap; flex: 1 1 100%; }
+    .fin-bulk-bar .fin-bulk-fr .form-control, .fin-bulk-bar .fin-bulk-fr .form-select { flex: 1 1 auto; max-width: 100%; min-width: 0; }
+    .fin-bulk-inner > .form-select, .fin-bulk-value { flex: 1 1 8rem; }
+    .fin-bulk-value .form-select { width: 100%; }
+    .fin-bulk-inner > :is(.btn-primary, .fin-bulk-check) { flex: 1 1 calc(50% - 4px); }
+    .fin-bulk-or { align-self: center; padding: 0; border: 0; }
+    .fin-bulk-or ~ .form-select { flex-basis: 55%; }  /* never on Settle's line, so it keeps its own button beside it */
+    body:has(.fin-bulk-bar.is-visible) { padding-bottom: 24rem; }
 }
 /* A panel's strip of filters, above the table they drive. */
 .fin-filter-bar { padding: 10px 14px; }
+@media print, (min-width: 576px) { .fin-filter-bar .fin-search { width: 240px; } }
 .fin-filter-bar .lnl-check { margin-left: 12px; }
 
 /* A row of a form's controls, with its save button pushed to the far end. */
@@ -1111,14 +1156,17 @@ input.hidden-file-input { display: none; }
 #fin-fr-lines .fin-cat-caret { color: var(--lnl-faint); margin-right: 4px; }
 #fin-fr-lines .fin-cat-delete { display: none; }
 #fin-fr-lines select.fin-line-move { max-width: 170px; }
-#fin-fr-form.is-budget #fin-fr-lines td.fin-line-indent { position: relative; padding-left: 28px; white-space: nowrap; }
-#fin-fr-form.is-budget #fin-fr-lines td.fin-line-indent::before,
-.fin-budget-line td.fin-line-indent::before {
-    content: '\2514';
-    color: var(--lnl-faint);
-    position: absolute;
-    left: 12px;
-    top: 9px;
+@media print, (min-width: 768px) {
+    #fin-fr-form.is-budget #fin-fr-lines td.fin-line-indent { position: relative; padding-left: 28px; white-space: nowrap; }
+    .fin-budget-line td.fin-line-indent { position: relative; padding-left: 30px !important; white-space: nowrap; }
+    #fin-fr-form.is-budget #fin-fr-lines td.fin-line-indent::before,
+    .fin-budget-line td.fin-line-indent::before {
+        content: '\2514';
+        color: var(--lnl-faint);
+        position: absolute;
+        left: 12px;
+        top: 9px;
+    }
 }
 
 /* A budget's lines, grouped under their categories. */
@@ -1128,13 +1176,59 @@ input.hidden-file-input { display: none; }
     border-top: 2px solid var(--lnl-border) !important;
 }
 .fin-budget-line { cursor: pointer; }
-.fin-budget-line td.fin-line-indent { position: relative; padding-left: 30px !important; white-space: nowrap; }
 .fin-budget-line .fin-line-caret { display: inline-block; font-size: var(--lnl-fs-label); color: var(--lnl-faint); margin-right: 5px; transition: transform .15s; }
 .fin-budget-line.is-open .fin-line-caret { transform: rotate(90deg); }
 .fin-budget-entries.is-folded { display: none; }
 .fin-budget-entries > td { background: var(--lnl-surface-faint); padding: 4px 12px 10px 36px !important; }
 .fin-budget-entries .lnl-table { margin: 0; background: var(--lnl-surface); }
 .fin-budget-line .fin-burndown { margin: 3px 0 0; min-width: 90px; }
+
+/* On a phone the lines above are cards (lnl-stack-table), and the form's are stacks of boxes (lnl-lines). */
+@media screen and (max-width: 767.98px) {
+    /* A table that opens with a date or an ID still begins each card with what the line is. */
+    .fin-title-first > tbody > tr { display: flex; flex-direction: column; }
+    .fin-title-first > tbody > tr > td[data-col="title"] { order: -1; }
+    .fin-title-first > tfoot > tr { display: flex; gap: 1rem; padding: .6rem 8px; }
+    .fin-title-first > tfoot > tr > th { padding: 0; border: 0; }
+    /* The bills' total is explained in a sentence, so its words take the width and the figure what it needs. */
+    .fin-balance-table.lnl-stack-table > tfoot > tr { gap: 1rem; }
+    .fin-balance-table.lnl-stack-table > tfoot > tr > th { padding: 0; border: 0; background: none; }
+    .fin-balance-table.lnl-stack-table > tfoot > tr > :first-child { flex: 1 1 auto; }
+    .lnl-stack-table > tbody.fin-fold-body > tr.fin-fold-row { padding: 0; }
+    .lnl-stack-table > tbody.fin-fold-body > tr.fin-fold-row > td[colspan] { display: block; padding-left: 14px; }
+
+    /* A budget's category is a gray band over its lines, which need no stripes between them. */
+    #fin-budget-lines > tbody > tr { background: none; }
+    #fin-budget-lines > tbody > tr.fin-budget-group { background: var(--lnl-surface-soft); }
+    .fin-budget-group > td { border-top: 0 !important; }
+    .fin-budget-entries > td { padding: 0 !important; }
+
+    #fin-fr-lines > tbody > tr.fin-fr-row > td { padding-bottom: .2rem; }
+    #fin-fr-lines > tbody > tr.fin-fr-row > td:has(.fin-approval:not([hidden])) { padding-bottom: 22px; }
+    #fin-fr-lines > tbody > tr.fin-fr-row > td.lnl-row-remove { padding-top: .2rem; }
+    #fin-fr-lines > tbody > tr.fin-cat-row { padding: 0; }
+    #fin-fr-lines input.fin-category-name { margin-bottom: 6px; }  /* its buttons wrap under it */
+    #fin-fr-lines td.fin-fr-check { text-align: left; }
+    #fin-fr-lines select.fin-line-move { max-width: none; }
+    #fin-fr-lines textarea { height: calc(4.5em + 8px); }  /* three whole lines */
+}
+/* A finger needs more room than the dense sizes above give (lnl-theme.css, "Touch screens"). */
+@media (pointer: coarse) {
+    #fin-fr-lines :is(input[type="text"], input[type="number"], select) { height: 3.15rem; }  /* 44px: 1rem is 14px */
+    #fin-fr-lines textarea { min-height: 3.15rem; }
+    #fin-fr-lines :is(input[type="text"], input[type="number"], select, textarea) { font-size: var(--lnl-fs-section); }
+    .fin-tree-node { padding-top: .75rem; padding-bottom: .75rem; }
+    .lnl-table > tbody > tr.fin-fold-row > td { padding-top: .85rem; padding-bottom: .85rem; }
+    /* On a tablet the table scrolls sideways before an amount is cut off. */
+    @media print, (min-width: 768px) {
+        #fin-fr-lines .fin-money input { min-width: 9rem; }
+        #fin-fr-lines td > :is(select, input[name$="-name"]) { min-width: 10.5rem; }
+    }
+}
+/* Copy, at a finger's size, makes its line taller: the label stays level with the value (a memo's Copy is on its last line). */
+@media screen and (max-width: 767.98px) and (pointer: coarse) {
+    .lnl-stack-table > tbody > tr > td:has(> .fin-copy):not([data-label="Memo"])::before { top: .7rem; }
+}
 
 /* The Budget Report Form: SGA's questions for each line, in a row of facts
    above its purchases, and the answers that can be typed in on the page. */
@@ -1163,4 +1257,33 @@ input.hidden-file-input { display: none; }
 .fin-po-table input.fin-line-amount { min-width: 100px; }
 .fin-po-table input[name$="-description"] { min-width: 180px; }
 .fin-po-table select[name$="-project_tag"] { min-width: 120px; }
-.fin-po-table select[name$="-fund_source"] { min-width: 180px; }
+.fin-po-table .fin-note { white-space: normal; }  /* or a long caption pushes the last columns off the screen */
+:is(.fin-po-table, #fin-split-table, #fin-encumbrance-lines) select[name$="-fund_source"] { min-width: 180px; }
+/* The columns with the longest names take the room that is left, the line picker's only while it shows. */
+@media print, (min-width: 768px) {
+    .lnl-lines > tbody > tr > td:has(> .fin-cell-group:not([style*="none"]) > select[name$="-fr_line_target"]) { width: 260px; }
+    .lnl-lines > tbody > tr > td:has(> select[name$="-lnl_spend_category"]) { width: 170px; }
+}
+@media screen and (max-width: 767.98px) { .fin-po-table.lnl-lines > tbody > tr { padding-right: 0; } }  /* no X to leave room for */
+
+/* ---- Touch screens --------------------------------------------------------
+   Boxes, ticks and small buttons with a size of their own above, at the size a thumb needs: 44px alone, 38px in
+   running content, and 16px words in a box (lnl-theme.css, "Touch screens"). */
+@media (pointer: coarse) {
+    .fin-field .form-control, .fin-field .form-select, .fin-field select, .fin-field input[type="text"], .fin-field textarea {
+        height: 3.15rem;  /* 44px, as on every other form: 1rem is 14px */
+        font-size: var(--lnl-fs-section);
+    }
+    body:has(.fin-bulk-bar.is-visible) { padding-bottom: 24rem; }  /* the larger boxes make the bar taller */
+
+    .fin-inline-check, .fin-bulk-check, .fin-po-tick, .lnl-check > label { display: flex; align-items: center; min-height: 2.75rem; height: auto; white-space: normal; }
+    :is(.fin-inline-check, .fin-bulk-check, .fin-po-tick, .lnl-check, .fin-queue-select, .fin-col-toggle) input[type="checkbox"] { flex: none; width: 1.5rem; height: 1.5rem; }
+    .fin-queue-select:not(.is-empty) { align-self: stretch; flex-basis: 2.75rem; min-height: 2.75rem; margin: -9px 0 -9px -14px; }
+
+    .fin-queue-open, .fin-more-toggle, .fin-suggest, .fin-queue-undo { min-height: 2.75rem; }
+    .fin-queue-open { display: inline-flex; align-items: center; }
+    .fin-col-toggle { display: flex; align-items: center; gap: .5rem; }
+    .fin-queue-tags a.lnl-tag { padding: .6rem .75rem; }
+    .fin-fr-count, .fin-fr-meta a, .fin-jump a, .fin-legend-row a, .fin-rank-head a, .lnl-stat-value a { padding-top: .75rem; padding-bottom: .75rem; }
+    .fin-legend-row:has(a) { min-height: 2.75rem; }
+}

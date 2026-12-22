@@ -11,6 +11,7 @@ import shutil
 import tempfile
 import zipfile
 from decimal import Decimal
+from unittest import mock
 
 import reversion
 from django.contrib.auth.models import Permission
@@ -95,7 +96,9 @@ class RoundTripTests(ImportFixture, TestCase):
     def test_what_comes_back_exports_the_same_file(self):
         emptied()
         self.new_store()
-        report, log = load.load(self.books, load.Options(), file_name='lnl-books.zip')
+        with mock.patch('finance.books.load.lock_books') as lock:
+            report, log = load.load(self.books, load.Options(), file_name='lnl-books.zip')
+        lock.assert_called_once_with()  # nobody changes the books while they are read in
         self.assertTrue(report.ok, report.as_json())
         self.assertEqual(log.direction, BooksTransfer.IMPORT)
         again = zipfile.ZipFile(exported())
@@ -256,6 +259,38 @@ class MatchingTests(ImportFixture, TestCase):
         report, _ = load.load(books, load.Options())
         self.assertTrue(report.ok, report.as_json())
         self.assertEqual(ParsedTransaction.objects.get(pk=self.entry.pk).linked_event_id, self.event.pk)
+
+    def test_a_cell_a_spreadsheet_rewrote_stops_it_and_is_named(self):
+        books = edited(exported(), {
+            'workday_lines.csv': lambda rows: [dict(r, accounting_date='9/2/2026', net_amount='$5') for r in rows],
+            'events.csv': lambda rows: [dict(r, target_id='the gala') for r in rows]})
+        emptied()
+        report, log = load.load(books, load.Options())
+        self.assertIsNone(log)
+        told = '\n'.join(report.problems)
+        for words in ("workday_lines.csv: '9/2/2026' under accounting_date on row 2 can't be read",
+                      "workday_lines.csv: '$5' under net_amount", "events.csv: 'the gala' under target_id on row 2"):
+            self.assertIn(words, told)
+
+    def test_a_sheet_saved_in_another_encoding_is_named(self):
+        books = edited(exported(), {'events.csv': 'id,name\r\n1,Soirée\r\n'.encode('cp1252')})
+        report, log = load.load(books, load.Options())
+        self.assertIsNone(log)
+        self.assertIn('events.csv could not be read', report.problems[0])
+
+    def test_an_import_that_fails_part_way_leaves_no_receipts(self):
+        books = exported()
+        emptied()
+        self.new_store()
+        saved = []
+
+        def fail(loader):
+            saved.extend(loader.saved_files)
+            raise RuntimeError('part way')
+        with mock.patch.object(load.Loader, 'load_history', fail), self.assertRaises(RuntimeError):
+            load.load(books, load.Options())
+        self.assertTrue(saved)
+        self.assertFalse([name for storage, name in saved if storage.exists(name)])
 
     def test_people_not_here_stop_it_or_are_left_blank_or_credited(self):
         books = edited(exported(), {'people.csv': lambda rows: rows + [{'username': 'nobodyhere'}],

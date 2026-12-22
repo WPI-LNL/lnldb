@@ -1,12 +1,10 @@
-# -*- coding: utf-8 -*-
 """The API's endpoints, under ``/api/v1/``: officers, office hours, the weekly meetings, website notices, events and the
 sitemap.
 
 All are public and read-only (no authentication). Each viewset's docstring and ``extend_schema`` text is the public
-reference at ``/api/schema/swagger/``, so write them for the club's web developers. Events leave out sensitive, test
-and unapproved events.
+reference at ``/api/schema/swagger/`` (which needs a login), so write them for the club's web developers. Events are only
+those marked Public and not called off (``events.visibility.public``).
 """
-from __future__ import unicode_literals
 
 from django.db.models import Q
 from django.core.exceptions import ValidationError
@@ -19,16 +17,22 @@ from drf_spectacular.utils import extend_schema_view, extend_schema, OpenApiPara
     OpenApiExample, inline_serializer
 
 from accounts.models import Officer
-from events import office_hours, terms
-from events.models import Term
-from meetings import terms as meeting_terms
-from events.models import Event2019, Location
-from events.visibility import public
-from events.states import BEFORE_REVIEW
 from data.models import Notification, ResizedRedirect
+from events import office_hours, terms
+from events.models import Event2019, Location, Term
+from events.states import BEFORE_REVIEW
+from events.visibility import public
+from meetings import terms as meeting_terms
 from .serializers import OfficerSerializer, HourSerializer, MeetingSerializer, NotificationSerializer, \
     EventSerializer, RedirectSerializer
 from . import examples
+
+
+def _listed(rows, serializer, nothing):
+    """The rows, serialized, or 204 with ``nothing`` as the reason when there are none."""
+    if not rows:
+        return Response({'204': nothing}, status=status.HTTP_204_NO_CONTENT)
+    return Response(serializer(rows, many=True).data)
 
 
 @extend_schema_view(
@@ -60,7 +64,8 @@ class OfficerViewSet(viewsets.ReadOnlyModelViewSet):
     lookup_field = 'title'
 
     def get_queryset(self):
-        queryset = Officer.objects.filter(user__groups__name="Officer").exclude(user__isnull=True).order_by('title')
+        queryset = Officer.objects.filter(user__groups__name="Officer").exclude(user__isnull=True) \
+            .select_related('user', 'img').order_by('title')
         title = self.request.query_params.get('title', None)
         first_name = self.request.query_params.get('first_name', None)
         last_name = self.request.query_params.get('last_name', None)
@@ -116,10 +121,7 @@ class MeetingViewSet(viewsets.ReadOnlyModelViewSet):
             term = Term.objects.filter(term=parsed[0], year=parsed[1]).first()
             if term is None:
                 return Response({'204': 'That term is not in LNLDB yet'}, status=status.HTTP_204_NO_CONTENT)
-        rows = meeting_terms.public_meetings(term)
-        if not rows:
-            return Response({'204': 'No meetings are set for that term'}, status=status.HTTP_204_NO_CONTENT)
-        return Response(MeetingSerializer(rows, many=True).data)
+        return _listed(meeting_terms.public_meetings(term), MeetingSerializer, 'No meetings are set for that term')
 
     def get_queryset(self):
         return meeting_terms.public_meetings()
@@ -127,7 +129,8 @@ class MeetingViewSet(viewsets.ReadOnlyModelViewSet):
 
 class HourViewSet(viewsets.ReadOnlyModelViewSet):
     """Use this endpoint to get our officers' office hours: those of the officers on exec now, for the term whose classes
-    are on now, or between terms the next one to start."""
+    are on now, or between terms the next one to start. Add ``location`` to keep only those in a room whose name contains
+    it."""
     serializer_class = HourSerializer
     authentication_classes = []
 
@@ -139,6 +142,8 @@ class HourViewSet(viewsets.ReadOnlyModelViewSet):
                 "day", OpenApiTypes.INT, OpenApiParameter.QUERY, False,
                 "The day of the week (0 = Sunday, 1 = Monday, etc.)", list(range(7))
             ),
+            OpenApiParameter("location", OpenApiTypes.STR, OpenApiParameter.QUERY, False,
+                             "Where they are held, or part of its name"),
             OpenApiParameter("start", OpenApiTypes.TIME, OpenApiParameter.QUERY, False, "The start time"),
             OpenApiParameter("end", OpenApiTypes.TIME, OpenApiParameter.QUERY, False, "The end time")
         ],
@@ -166,14 +171,10 @@ class HourViewSet(viewsets.ReadOnlyModelViewSet):
                 '400': 'Bad request. Please ensure that you have supplied valid start and end times, if applicable.'
             }
             return Response(content, status=status.HTTP_400_BAD_REQUEST)
-        if queryset.count() == 0:
-            content = {'204': 'No entries were found for the specified parameters'}
-            return Response(content, status=status.HTTP_204_NO_CONTENT)
-        serializer = HourSerializer(queryset, many=True)
-        return Response(serializer.data)
+        return _listed(queryset, HourSerializer, 'No entries were found for the specified parameters')
 
     def get_queryset(self):
-        queryset = office_hours.showing().order_by('day', 'hour_start')
+        queryset = office_hours.showing().select_related('officer__exec_position', 'location').order_by('day', 'hour_start')
         officer = self.request.query_params.get('officer', None)
         day = self.request.query_params.get('day', None)
         location = self.request.query_params.get('location', None)
@@ -238,26 +239,20 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
         ]
     )
     def list(self, request):
-        queryset = self.get_queryset()
-        if queryset.count() == 0:
-            content = {'204': 'No alerts were found for the specified parameters'}
-            return Response(content, status=status.HTTP_204_NO_CONTENT)
-        serializer = NotificationSerializer(queryset, many=True)
-        return Response(serializer.data)
+        return _listed(self.get_queryset(), NotificationSerializer, 'No alerts were found for the specified parameters')
 
     def get_queryset(self):
         queryset = Notification.objects.filter(target__iexact='all')
         project = self.request.query_params.get('project_id', None)
         page = self.request.query_params.get('page_id', None)
         dirs = self.request.query_params.get('directory', None)
-        if project is None or project != "LNL":
+        if project != "LNL":
             raise NotFound(detail='Invalid project id', code=404)
         if page is None:
             raise ParseError(detail='Page ID is required', code=400)
         queryset |= Notification.objects.filter(target=page)
-        if dirs not in [None, '']:
-            directories = dirs.split('/')
-            queryset |= Notification.objects.filter(target__in=directories)
+        if dirs:
+            queryset |= Notification.objects.filter(target__in=dirs.split('/'))
         return queryset.filter(expires__gt=timezone.now())
 
 
@@ -287,23 +282,19 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
                 [{"id": 21, "event_name": "Test Event", "description": "A test event", "location": "Library",
                   "datetime_start": "2021-01-01T04:00:00.000Z", "datetime_end": "2021-01-01T06:00:00.000Z",
                   "time_unknown": False}],
-                description='If both "start" and "end" are provided, only events that fall fully within the specified '
-                            'time span will be returned.',
+                description='If both "start" and "end" are provided, every event that overlaps with that time span is '
+                            'returned. With no filter at all, only events that are not over yet are.',
                 response_only=True
             )
         ]
     )
     def list(self, request):
         try:
-            queryset = self.get_queryset()
-        except (ValidationError, ValueError):
+            events = list(self.get_queryset())
+        except (ValidationError, ValueError, OverflowError):  # OverflowError: an id too large for the database
             content = {'400': 'Bad request. Please ensure that the id is a number and that start and end are valid times.'}
             return Response(content, status=status.HTTP_400_BAD_REQUEST)
-        if queryset.count() == 0:
-            content = {'204': 'No events could be found with the specified parameters'}
-            return Response(content, status=status.HTTP_204_NO_CONTENT)
-        serializer = EventSerializer(queryset, many=True)
-        return Response(serializer.data)
+        return _listed(events, EventSerializer, 'No events could be found with the specified parameters')
 
     def get_queryset(self):
         queryset = public(Event2019.objects.select_related('location')).order_by('id')
@@ -335,15 +326,15 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
             default = False
             queryset = queryset.filter(datetime_end=end)
 
-        if default is True:
+        if default:
             queryset = queryset.filter(datetime_end__gt=timezone.now(), state__in=BEFORE_REVIEW)
         return queryset
 
 
 class SitemapViewSet(viewsets.ReadOnlyModelViewSet):
     """ Use this endpoint to retrieve the redirect links to display in our sitemap """
-    # The static website's sitemap reads this for its "Redirects" links. It once listed custom pages too; those moved
-    # to the static website, so asking for pages (type=page, or any category) finds nothing.
+    # The static website's sitemap reads this for its "Redirects" links. The custom pages are on that website, not here,
+    # so asking for pages (type=page, or any category) finds nothing.
     authentication_classes = []
 
     @extend_schema(
@@ -366,11 +357,7 @@ class SitemapViewSet(viewsets.ReadOnlyModelViewSet):
         ]
     )
     def list(self, request):
-        redirects = self.get_queryset()
-        if not redirects.exists():
-            content = {'204': 'No data was found for the specified parameters'}
-            return Response(content, status=status.HTTP_204_NO_CONTENT)
-        return Response(RedirectSerializer(redirects, many=True).data)
+        return _listed(self.get_queryset(), RedirectSerializer, 'No data was found for the specified parameters')
 
     def get_queryset(self):
         if self.request.query_params.get('type') == 'page' or self.request.query_params.get('category'):

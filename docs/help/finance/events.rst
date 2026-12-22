@@ -68,8 +68,8 @@ Column                      What it shows
 Billed                      The event's latest bill. A corrected bill replaces the earlier one rather than adding to
                             it. For a multi-bill, this show's share.
 Received                    Payments linked to the event, and where the bill stands: not billed, no bill needed
-                            (you decided it is not billed), billed with nothing received, part received, received
-                            in full, or received with no bill.
+                            (you decided it is not billed), not billable (its kind is never billed), billed with
+                            nothing received, part received, received in full, or received with no bill.
 Direct costs                Costs linked to the event, in parentheses as money going out. Costs paid from a funding
                             request or the SGA budget are shown as *paid by SGA*. Purchases logged in advance are
                             shown as *encumbered*.
@@ -133,4 +133,4 @@ see them all in the `Ledger`.
 .. seealso::
     :doc:`/help/events/create-bill` covers creating and sending the bill itself.
 
-`Last Modified: November 5, 2026`
+`Last Modified: December 21, 2026`

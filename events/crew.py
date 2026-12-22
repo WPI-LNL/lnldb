@@ -1,12 +1,12 @@
 """Crew: who is on an event, signing up, checking in and out, and the hours that come of it.
 
-Three ways to be on an event. **Crew chiefs** and **assigned crew** are ``Position`` rows, one per person, put on ahead of
-time; each covers one or more departments, and a chief can be marked the lead of one, which is only a label.
+Three ways to be on an event. **Crew chiefs** and **assigned crew** are ``Position`` rows, one per person and department,
+put on ahead of time; a chief can be marked the lead of the department, which is only a label.
 **Stagehands** have no row: they say they're coming (``CrewSignup``) or just turn up, check in and get hours like
 everyone else. ``turnout`` says who was expected and who came.
 
 Checking in records only the check-in. The hours are written at check-out, so an empty hours row never exists and a
-forgotten check-out never blocks anything: a scheduled job closes it, and the person or a lead says when they left.
+forgotten check-out never blocks anything: a scheduled job closes it, and the person or a crew chief says when they left.
 
 ``events/checkin.py`` has when an event is open for check-in.
 """
@@ -16,15 +16,20 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
+from django.urls import reverse
 from django.utils import timezone
 
 from events import checkin
 from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, Event2019, Hours, Position,
-                           PositionArea, ServiceInstance)
+                           PositionArea, ServiceInstance, get_host, rows_of)
 from events.states import SETTLED, UNDECIDED, State
+from events.tell import tell
 from events.visibility import Visibility, can_view
 from events.workflow import Refused
+
+#: More hours than this at one event is usually a check-out someone forgot, so nobody gets them without saying so.
+LONG_STAY = 24
 
 
 def chiefs_of(user):
@@ -34,8 +39,7 @@ def chiefs_of(user):
 
 def chief_event(user, event_id):
     """The event with this id if the person is a crew chief on it, or None."""
-    position = chiefs_of(user).filter(event=event_id).select_related('event').first()
-    return position and BaseEvent.objects.get(pk=position.event_id)
+    return BaseEvent.objects.get(pk=event_id) if chiefs_of(user).filter(event=event_id).exists() else None
 
 
 @dataclass
@@ -55,13 +59,20 @@ class Call:
     #: Whether a stagehand said they have to leave early, at ``end``.
     leaves_early: bool = False
 
+    @property
+    def event_id(self):  # what the projection_marks tags read
+        return self.event.pk
+
 
 def calls_of(user, since):
-    """Where a person is expected, soonest first, on events that are going ahead and end after ``since``: their positions,
-    and what they signed up for where they have no position. ``My calls`` and their calendar feed both show these."""
-    going = dict(person=user, event__state__in=(State.CONFIRMED, State.HAPPENED), event__datetime_end__gte=since)
-    held = Position.objects.filter(**going).select_related('event__location')
-    coming = CrewSignup.objects.filter(**going).exclude(event__in=held.values('event')).select_related('event__location')
+    """Where a person is expected, soonest first, on events that are going ahead and end after ``since``, their last part
+    (a strike) included: their positions, and what they signed up for where they have no position. ``My calls`` and their
+    calendar feed both show these."""
+    going = Q(person=user, event__state__in=(State.CONFIRMED, State.HAPPENED)) & (
+        Q(event__datetime_end__gte=since) | Q(event__occurrences__end__gte=since))
+    held = Position.objects.filter(going).distinct().select_related('event__location')
+    coming = CrewSignup.objects.filter(going).distinct().exclude(event__in=held.values('event')) \
+        .select_related('event__location')
     found = []
     for row in [*held.prefetch_related('occurrences__location', 'event__occurrences__location'),
                 *coming.prefetch_related('occurrences__location', 'event__occurrences__location')]:
@@ -168,7 +179,8 @@ def join_group(event):
 
 def save_group_position(position, old_person=None, new=False):
     """After a group's crew row changes, bring its copies along. The person only follows to the ones that still had the
-    old one, and an event that is closed or called off keeps who it had."""
+    old one, and an event that is closed or called off keeps who it had. Where the new one is in the department already,
+    they keep their own row and the old one's goes."""
     if new:
         for event in position.group.events.exclude(state__in=SETTLED):
             copy_to_event(position, event, quietly=True)
@@ -176,9 +188,14 @@ def save_group_position(position, old_person=None, new=False):
     for copy in position.copies.exclude(event__state__in=SETTLED):
         copy.tier = position.tier
         copy.told_with_group = True
-        if copy.person == old_person and not (position.person_id and copy.event.positions.filter(
-                person=position.person_id, areas__category=position.department).exclude(pk=copy.pk).exists()):
-            copy.person = position.person
+        if copy.person == old_person:
+            if position.person_id and copy.event.positions.filter(
+                    person=position.person_id, areas__category=position.department).exclude(pk=copy.pk).exists():
+                if old_person is not None and old_person != position.person:
+                    copy.delete()
+                    continue
+            else:
+                copy.person = position.person
         copy.save()
         _copy_shape(position, copy)
 
@@ -194,18 +211,21 @@ def areas_of(user, event):
     return Category.objects.filter(crew_areas__position__event=event, crew_areas__position__person=user).distinct()
 
 
+#: What a list of events prefetches to ask ``chief_gaps`` or ``interest.missing_chiefs`` about each.
+CHIEFS_AND_SERVICES = ('positions__areas__category', 'serviceinstance_set__service__category')
+
+
 def booked(event):
-    """The departments an event books services in."""
+    """The departments an event books services in, in the categories' own order. None for a 2012 event."""
     if not isinstance(event, Event2019):
-        return Category.objects.none()
-    return Category.objects.filter(service__serviceinstance__event=event).distinct()
+        return []
+    return sorted(event.categories, key=lambda category: (category.order, category.name))
 
 
 def uncovered(event):
     """The departments an event books that no crew chief covers."""
-    covered = PositionArea.objects.filter(position__event=event, position__tier=Position.CHIEF,
-                                          position__person__isnull=False).values('category')
-    return booked(event).exclude(pk__in=covered)
+    covered = {area.category_id for chief in event.chiefs for area in chief.areas.all()}
+    return [category for category in booked(event) if category.pk not in covered]
 
 
 def chief_gaps(event):
@@ -213,13 +233,8 @@ def chief_gaps(event):
     books has none, or a chief is still wanted. A kind that needs no crew, such as a rental, never needs one."""
     if not event.kind.needs_crew:
         return []
-    chiefs = event.positions.filter(tier=Position.CHIEF)
-    found = []
-    if not chiefs.filter(person__isnull=False).exists():
-        found.append('no crew chief')
-    else:
-        found += ['no %s chief' % category for category in uncovered(event)]
-    wanted = chiefs.filter(person__isnull=True).count()
+    found = ['no %s chief' % category for category in uncovered(event)] if event.chiefs else ['no crew chief']
+    wanted = sum(1 for position in event.positions.all() if position.is_chief and not position.person_id)
     if wanted:
         found.append('%s still wanted' % ('a crew chief' if wanted == 1 else '%d crew chiefs' % wanted))
     return found
@@ -228,7 +243,6 @@ def chief_gaps(event):
 def needs_chief_filter():
     """``chief_gaps`` as a filter on events: no crew chief, a booked department no chief covers, or a chief still
     wanted. Leaves the kind to the caller."""
-    from django.db.models import Exists, OuterRef
     chiefs = Position.objects.filter(event=OuterRef('pk'), tier=Position.CHIEF)
     covered = PositionArea.objects.filter(position__event=OuterRef(OuterRef('pk')), position__tier=Position.CHIEF,
                                           position__person__isnull=False).values('category')
@@ -270,8 +284,8 @@ def turnout(event, now=None):
         return ('missed' if closed else 'waiting'), None
 
     found, seen = [], set()
-    rows = event.positions.filter(person__isnull=False).select_related('person')
-    signups = event.signups.select_related('person')
+    rows = [row for row in rows_of(event.positions, 'person') if row.person_id]
+    signups = rows_of(event.signups, 'person')
     for who, items in (('chief', [row for row in rows if row.is_chief]), ('assigned', [row for row in rows if not row.is_chief]),
                        ('stagehand', list(signups))):
         for item in items:
@@ -321,7 +335,7 @@ def pull_list_by_place(event):
     """An event's pull list split by where each line is pulled from, so whoever is at the shelf sees only theirs.
     Places in name order, the lines with no place last."""
     places = {}
-    for row in event.pull_list.select_related('source'):
+    for row in rows_of(event.pull_list, 'source'):
         places.setdefault(row.source, []).append(row)
     named = sorted((place for place in places if place is not None), key=lambda place: place.name.lower())
     return [PullPlace(place, places[place]) for place in [*named, *([None] if None in places else [])]]
@@ -345,6 +359,7 @@ def events_for(user, now=None):
 
 
 def current_check_in(user):
+    """Their open check-in, or None. There is never more than one (``check_in``)."""
     return CrewAttendanceRecord.objects.filter(user=user, active=True).select_related('event').first()
 
 
@@ -366,7 +381,8 @@ def check_in(user, event):
 
 def categories_on(event):
     """What hours on an event can go under, in the categories' own order: what is booked on it, what its positions are
-    for, and projection at a film, since LNL's own showings book no service. Check-out and typed hours both offer these."""
+    for, and projection at a film, since one with no title yet may book no service. Check-out and typed hours both offer
+    these."""
     # Each part is its own small subquery: joined together, positions times services made it take over a second on a
     # big event, once per row of its hours page.
     found = Q(pk__in=PositionArea.objects.filter(position__event=event).values('category'))
@@ -426,7 +442,7 @@ def split_of(user, event):
 
 def share_out(event, user, split):
     """Share someone's hours on an event out again, ``{category or None: hours}``. The total has to stay what it was: what
-    they worked is for a lead to correct, what they worked on is theirs to say."""
+    they worked is for a crew chief or officer to correct, what they worked on is theirs to say."""
     with transaction.atomic():
         get_user_model().objects.select_for_update().get(pk=user.pk)
         if sum(split.values()) != sum(split_of(user, event).values()):
@@ -462,11 +478,29 @@ def finish(record, left_at, split, by=None):
 
 def swipe_out(record):
     """Check out by ID card, where there is nobody to ask how the hours split: all to the person's own category when
-    they have one, and otherwise to General, to correct later."""
+    they have one, and otherwise to General, to correct later. Nor is there anybody to say that more than a day
+    (``LONG_STAY``) is right, so that is left for them to answer (``leave_unanswered``). Returns whether they are out
+    with their hours."""
     left = timezone.now()
     total = checkin.hours_between(max(record.checkin, checkin.opens_at(record.event)), left)
+    if total > LONG_STAY:
+        leave_unanswered(record, tell)
+        return False
     _, theirs = categories_for(record)
     finish(record, left, {theirs[0] if len(theirs) == 1 else None: total})
+    return True
+
+
+def leave_unanswered(record, send):
+    """Close a check-in with no check-out and no hours, and ask its owner when they left, with ``send`` (``tell`` or, in a
+    job, ``tell_now``). Returns whether it was still open."""
+    if not CrewAttendanceRecord.objects.filter(pk=record.pk, active=True).update(active=False, forgot=True):
+        return False
+    if record.event is not None:
+        send([record.user], "You didn't check out of %s" % record.event.event_name,
+             'You checked in to "%s" and never checked out, so your hours are missing. When did you leave?\n\n%s%s' % (
+                 record.event.event_name, get_host(), reverse('events:fix-checkout', args=[record.pk])))
+    return True
 
 
 def forgotten(event):
@@ -477,8 +511,9 @@ def forgotten(event):
 
 
 def may_fix(user, record):
-    """Who can say when someone left: themselves, the event's leads, and officers."""
-    return record.user_id == user.pk or user.has_perm('events.edit_event_hours', record.event)
+    """Who can say when someone left: themselves, the event's crew chiefs, and officers who can see the event."""
+    return record.user_id == user.pk \
+        or user.has_perm('events.edit_event_hours', record.event) and can_view(user, record.event)
 
 
 def categories_to_share(user, event):
@@ -489,10 +524,17 @@ def categories_to_share(user, event):
     return list(dict.fromkeys(found))
 
 
-def on_the_day(event, time):
-    """A time of day a stagehand picked, as a moment on ``event``: on whichever of its days puts it nearest the event,
-    so 12:30 AM on a show that runs past midnight is the next morning."""
-    start, end = timezone.localtime(event.datetime_start), timezone.localtime(event.datetime_end)
+def _span(event, parts):
+    """When the ``parts`` of an event someone signed up for start and end, or the event when they picked none."""
+    if parts:
+        return min(part.start for part in parts), max(part.end for part in parts)
+    return event.datetime_start, event.datetime_end
+
+
+def on_the_day(event, time, parts=()):
+    """A time of day a stagehand picked, as a moment on ``event``: on whichever of the days of their ``parts``, or of the
+    event, puts it nearest them, so 12:30 AM on a show that runs past midnight is the next morning."""
+    start, end = (timezone.localtime(moment) for moment in _span(event, parts))
     days = [start.date() + datetime.timedelta(days=n) for n in range((end.date() - start.date()).days + 1)]
 
     def outside(moment):
@@ -500,13 +542,15 @@ def on_the_day(event, time):
     return min((timezone.make_aware(datetime.datetime.combine(day, time)) for day in days), key=outside)
 
 
-def outside_the_event(event, moment):
-    """Whether a stagehand's time is before the event starts or after it ends, to warn about, never refuse. An event
-    with no times yet can't tell."""
-    return not event.time_unknown and not event.datetime_start <= moment <= event.datetime_end
+def outside_the_event(event, moment, parts=()):
+    """Whether a stagehand's time is before their ``parts``, or the event, start or after they end, to warn about, never
+    refuse. An event with no times yet can't tell."""
+    start, end = _span(event, parts)
+    return not event.time_unknown and not start <= moment <= end
 
 
 def can_sign_up(user, event):
     """Signing up as a stagehand says who to expect. It holds nobody to anything, and nobody needs it to turn up. It opens
     as soon as the person can see the event, and closes once it is over or called off."""
-    return event.state in (*UNDECIDED, State.CONFIRMED) and event.kind.checkin_allowed and checkin.last_end(event) > timezone.now() and may_check_in(user, event)
+    return (event.state in (*UNDECIDED, State.CONFIRMED) and event.kind.checkin_allowed
+            and checkin.last_end(event) > timezone.now() and may_check_in(user, event))

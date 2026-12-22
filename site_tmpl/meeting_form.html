@@ -106,7 +106,7 @@
 {% endblock %}
 
 {% block extras %}
-{{ form.media }}
+{{ form.media|deferred }}
 <script>
 /* The meeting form's small helps, all optional: without them the form still works.
    - Picking a type fills its usual start, room and length, unless you already set
@@ -187,7 +187,10 @@ document.addEventListener('DOMContentLoaded', function () {
         var use = row || d;
         if (!use.start) { return; }
         if (start && !touched.start) { put(start, use.start); }
-        if (place && !touched.location && use.location) { place.value = use.location; }
+        if (place && !touched.location && use.location) {
+            place.value = use.location;
+            if (place.selectedIndex < 0) { place.value = ''; }  // a room no longer offered would leave the box blank
+        }
         if (!touched.end) { length = use.minutes; }
         if (start && end && start.value) { put(end, clock(minutes(start.value) + length)); }
         if (row && until && !touched.until) { put(until, row.last); }
@@ -243,7 +246,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         var d = new Date(date.value + 'T12:00'), last = new Date(until.value + 'T12:00'), n = 0;
         d.setDate(d.getDate() + 7 * weeks);
-        while (d <= last && n < 30) {
+        while (d <= last && n < 29) {
             var li = document.createElement('li');
             var label = document.createElement('label');
             label.className = 'form-check';

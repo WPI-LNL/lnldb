@@ -14,4 +14,5 @@
     form.addEventListener('input', later);
     form.addEventListener('keyup', later);  // EasyMDE writes to the hidden box on each change, without an input event
     form.addEventListener('change', later);
+    if ('typed' in form.dataset) refresh();  // back from a test or a refused save: the frame loads the saved words, not these
 })();

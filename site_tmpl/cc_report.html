@@ -14,7 +14,7 @@
 {% block page_sub %}{% if group %}One report for every event in {{ group }}{% else %}{{ about }}{% if not own and report.pk %} &middot; by {{ report.crew_chief }}{% endif %}{% endif %}{% endblock %}
 
 {% block page %}
-    <form method="post" class="lnl-form-page" data-autosave="{% if draft %}server{% else %}local{% endif %}" data-me="{{ request.user.pk }}" data-local-copy="{{ local_copy }}">
+    <form method="post" class="lnl-form-page" data-autosave="{% if draft %}server{% else %}local{% endif %}" data-me="{{ request.user.pk }}" data-local-copy="{{ local_copy }}"{% if form.is_bound %} data-typed{% endif %}>
         {% csrf_token %}
         <p>What would help whoever does this next time, and whoever bills it?</p>
         {{ prompts }}

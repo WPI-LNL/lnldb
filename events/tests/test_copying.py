@@ -11,8 +11,9 @@ from django.utils import timezone
 from data.tests.util import ViewTestCase
 from events import copying, crew, groups, pricing
 from events.models import (Category, Event2019, EventArbitrary, EventAttachment, EventGroup, EventLocation,
-                           Hours, LocationRole, Pricelist, Rental, ServiceAnswer, ServiceInstance,
+                           Hours, Location, LocationRole, Pricelist, Rental, ServiceAnswer, ServiceInstance,
                            ServicePrice, ServicePrompt)
+from events.places import call_rain_plan
 from events.states import State
 
 from .generators import crew_row, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory, UserFactory
@@ -165,7 +166,8 @@ class CopyTests(ViewTestCase):
         gone = self.show(start + datetime.timedelta(days=1), state=State.CANCELLED)
         for event in (*shows, gone):
             groups.join(event, group, self.user)
-        crew.save_group_position(crew_row(group=group, roles=['LD'], person=self.chief), new=True)
+        designer = UserFactory.create(is_superuser=False)
+        crew.save_group_position(crew_row(group=group, roles=['LD'], person=designer), new=True)
         url = reverse('events:group-duplicate', args=[group.pk])
         self.assertEqual(self.client.get(url).context['form'].fields['date'].initial, datetime.date(2027, 8, 19))
         self.assertContains(self.client.get(group.get_absolute_url()), url)
@@ -178,6 +180,29 @@ class CopyTests(ViewTestCase):
         for event in events:
             self.assertCountEqual([position.job for position in event.positions.all()], ['Crew chief', 'LD'])
             self.assertEqual(event.positions.get(role='LD').from_group, copy.positions.get())
+
+    def test_the_page_starts_at_the_usual_place_while_the_rain_plan_is_on(self):
+        Location.objects.filter(pk=self.place.pk).update(show_in_wo_form=False)  # still offered: it is where the show is
+        call_rain_plan(self.event, self.user, True)
+        page = self.client.get(reverse('events:duplicate', args=[self.event.pk]))
+        box = page.context['form'].fields['location']
+        self.assertEqual(box.initial, self.place.pk)
+        self.assertTrue({self.place, self.rain} <= set(box.queryset))
+
+    def test_a_copied_group_leaves_off_who_was_taken_off_one_night(self):
+        group = EventGroup.objects.create(name='NSO', payer=OrgFactory.create())
+        shows = [self.show(datetime.datetime(2026, 10, day, 19, tzinfo=EASTERN)) for day in (1, 2)]
+        for event in shows:
+            groups.join(event, group, self.user)
+        designer = UserFactory.create(is_superuser=False)
+        crew.save_group_position(crew_row(group=group, roles=['LD'], person=designer), new=True)
+        shows[1].positions.filter(person=designer).delete()
+        what = copying.What(positions=copying.WITH_PEOPLE)
+        with self.captureOnCommitCallbacks(execute=True):
+            _, events = copying.copy_group(group, 364, what, self.user, 'NSO 2027')
+        self.assertEqual([event.positions.filter(person=designer).count() for event in events], [1, 0])
+        self.assertEqual([event.billed_in_bulk for event in events], [True, True])
+        self.assertEqual(mail.outbox, [])  # they hear once, from copying.tell
 
     def test_a_copy_of_a_group_leaves_each_event_where_it_was(self):
         harrington, alden = LocationFactory.create(name='Harrington'), LocationFactory.create(name='Alden')

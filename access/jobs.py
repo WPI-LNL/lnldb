@@ -1,13 +1,28 @@
 """The access app's scheduled jobs (``data/jobs.py`` runs them): reminding whoever has a physical temp card to bring it
-back, and a key ring's owner who still has their ring."""
+back, and telling a key ring's owner who still has it."""
 import datetime
 
 from django.utils import timezone
 
 from data.jobs import daily, each
-from events.tell import tell_always as tell
+from events.tell import tell_now, ways
 
 from .models import KeyRing, TempCard, TempIDSettings
+
+
+def _remind(row, person, today, subject, body):
+    """Remind someone about a card or a ring, and note the day on it. It is noted before they are told, so a run cut
+    short can't remind twice in a day, and put back when telling them fails, so the next run tries again. Someone who
+    asked for neither email nor Slack still gets the email."""
+    this = type(row).objects.filter(pk=row.pk)
+    if not this.filter(reminded_on=row.reminded_on).update(reminded_on=today):
+        return False
+    try:
+        tell_now({person: ways(person) or ['email']}, subject, body)
+    except Exception:
+        this.update(reminded_on=row.reminded_on)
+        raise
+    return True
 
 
 @daily('remind-temp-cards', hour=10)
@@ -23,13 +38,9 @@ def remind_temp_cards():
         loan = card.loan
         if loan is None or today < loan.ends + gap or (card.reminded_on and today < card.reminded_on + gap):
             return False
-        # Claimed before telling, so a run cut short can't remind twice in a day.
-        if not TempCard.objects.filter(pk=card.pk, reminded_on=card.reminded_on).update(reminded_on=today):
-            return False
-        tell([card.holder], 'Please bring back temp card %s' % card,
-             'You still have LNL\'s temp card %s, which was for %s to %s. Please give it back to an officer.' % (
-                 card, loan.starts, loan.ends))
-        return True
+        return _remind(card, card.holder, today, 'Please bring back temp card %s' % card,
+                       'You still have LNL\'s temp card %s, which was for %s to %s. Please give it back to an officer.' % (
+                           card, loan.starts, loan.ends))
 
     sent = each(TempCard.objects.filter(state=TempCard.OUT, holder__isnull=False).select_related('holder'), remind)
     return '%d reminder%s sent.' % (sent, '' if sent == 1 else 's') if sent else ''
@@ -48,12 +59,9 @@ def remind_key_rings():
             return False
         if ring.owner_id == ring.holder_id:
             return False
-        if not KeyRing.objects.filter(pk=ring.pk, reminded_on=ring.reminded_on).update(reminded_on=today):
-            return False
-        tell([ring.owner], 'Key ring %s is still out' % ring,
-             "Your key ring %s has been out of the lockbox since %s and is with %s. It should be put back and checked "
-             "in on the Keys page." % (ring, ring.since, ring.holder))
-        return True
+        return _remind(ring, ring.owner, today, 'Key ring %s is still out' % ring,
+                       "Your key ring %s has been out of the lockbox since %s and is with %s. It should be put back and "
+                       "checked in on the Keys page." % (ring, ring.since, ring.holder))
 
     rings = KeyRing.objects.filter(holder__isnull=False, owner__isnull=False, since__isnull=False,
                                    remind_days__gt=0).select_related('holder', 'owner')

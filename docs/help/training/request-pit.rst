@@ -13,8 +13,7 @@ Requesting a PIT
 #. Pick the level under `PIT`.
 #. If you want a particular date and time, enter it under `Request date / time`. Type the date (such as
    8/13/2026) or pick it from the calendar, and type the time (such as 7:30 pm) or pick it from the clock.
-
-#. Click `Submit Request`.
+#. Click `Submit request`.
 
 The Head Projectionist gets your request and confirms a date and time with you.
 

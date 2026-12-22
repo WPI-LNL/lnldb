@@ -10,7 +10,8 @@ from dataclasses import dataclass, field
 
 from django.utils import timezone
 from django.utils.formats import date_format
-from markdown_deux import markdown
+
+from data.markdown import render
 
 PLACEHOLDER = re.compile(r'\{(\w+)\}')
 
@@ -182,7 +183,7 @@ def fill(text, values):
 def escape_markdown(value):
     """Text someone typed (an event's name), put into a letter's HTML as it reads: its stars, brackets and the like
     are escaped so they can't make a link or bold text in an LNL email."""
-    return re.sub(r'([\\`*_\[\]()#+!<>|-])', r'\\\1', str(value))
+    return re.sub(r'([\\`*_\[\]()#+!<>-])', r'\\\1', str(value))
 
 
 def fill_subject(text, values):
@@ -215,7 +216,7 @@ _STYLES = {
 def to_html(text):
     """Markdown to an email's HTML: what was typed as HTML is shown as text, bare links and addresses are links, and each
     block has its style written on it (E2)."""
-    html = markdown(text, 'email')
+    html = render(text, 'email')
     return re.sub(r'<(%s)\b' % '|'.join(_STYLES), lambda m: '<%s style="%s"' % (m.group(1), _STYLES[m.group(1)]), html)
 
 
@@ -225,7 +226,9 @@ def to_text(text):
         label, url = match.group(1), match.group(2)
         return url if label in url else '%s (%s)' % (label, url)
     text = re.sub(r'\[([^\]]+)\]\(([^)\s]+)\)', link, text)
-    text = re.sub(r'(\*\*|__)(.+?)\1', r'\2', text)
+    text = re.sub(r'\*\*(.+?)\*\*', r'\1', text)
+    # A web address keeps its underscores
+    text = re.sub(r'(https?://\S+)|(?<!\w)__(.+?)__(?!\w)', lambda match: match.group(1) or match.group(2), text)
     return re.sub(r'^#+\s*', '', text, flags=re.M).replace('\r\n', '\n')
 
 
@@ -257,4 +260,3 @@ def context(body, values):
     """What ``emails/email_letter`` needs to draw a body."""
     filled = fill(body, values)
     return {'letter_html': to_html(filled), 'letter_text': to_text(filled)}
-

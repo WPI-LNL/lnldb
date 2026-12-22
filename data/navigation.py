@@ -4,7 +4,7 @@ The members' app shell: which areas exist, which tabs each has, and who sees the
 Everything that draws navigation reads this one map (the top bar, the tab row
 under it and the row of views a list family offers) so a page cannot be in a
 menu but missing from its tabs, or the other way round. A link is shown when the
-user holds its permission, the same rule the old drop-down menus used.
+user holds its permission.
 
 How a request finds its place:
 
@@ -14,11 +14,12 @@ How a request finds its place:
   belongs to the area but to no list).
 * Within the tab, the **view** is the one whose URL name is the current view.
 
-Nothing here touches the database: permissions come from ``user.has_perm``,
-which the auth backends cache on the user for the rest of the request.
+Permissions come from ``user.has_perm``, which the auth backends cache on the
+user for the rest of the request, and the user's groups are loaded once.
 """
 from fnmatch import fnmatchcase
 
+from django.db.models import prefetch_related_objects
 from django.urls import NoReverseMatch, reverse
 from django.utils.http import urlencode
 from django.utils.functional import SimpleLazyObject
@@ -50,7 +51,7 @@ def all_of(*perms):
     return allowed
 
 
-class Link(object):
+class Link:
     """ One place to go: a named URL (or an outside address) and who may see it. """
 
     def __init__(self, label, url_name=None, perm=None, names=(), paths=(), href=None,
@@ -68,6 +69,7 @@ class Link(object):
         self.group = group                # views in one group sit together; groups are divided
 
     def url(self):
+        """ Where it goes, or None if its page isn't mounted (some are only with a setting on). """
         if self.href:
             return self.href
         try:
@@ -88,7 +90,7 @@ class Tab(Link):
     """ A tab in an area's tab row. A tab with ``views`` is a family of lists. """
 
     def __init__(self, label, url_name=None, perm=None, views=(), actions=None, carry=(), **kwargs):
-        super(Tab, self).__init__(label, url_name, perm, **kwargs)
+        super().__init__(label, url_name, perm, **kwargs)
         # Filters that stay put when you switch between this tab's views (the
         # dates you chose apply to every list).
         self.carry = tuple(carry)
@@ -116,7 +118,9 @@ class Tab(Link):
         return self.url()
 
 
-class Area(object):
+class Area:
+    """ A part of the site in the top bar, with its tab row. ``paths`` are the address prefixes it covers. """
+
     def __init__(self, key, label, paths, tabs, actions=(), icon=None):
         self.key = key
         self.label = label
@@ -126,6 +130,7 @@ class Area(object):
         self.icon = icon
 
     def path_score(self, path):
+        """ Length of the longest prefix of ``path`` this area covers, or 0. """
         return max((len(p) for p in self.paths if path.startswith(p)), default=0)
 
 
@@ -148,6 +153,12 @@ def _asks_temp_ids(user):
 
 def _is_officer(user):
     return getattr(user, 'exec_position', None) is not None
+
+
+def _load_groups(user):
+    """ Load the person's groups once: several links ask which they are in (``helpers.challenges.in_group``). """
+    if user.is_authenticated:
+        prefetch_related_objects([user], 'groups')
 
 
 # -- The map ------------------------------------------------------------------
@@ -202,7 +213,7 @@ AREAS = [
     ]),
     Area('events', 'Events', paths=('/db/events/', '/db/clients/', '/db/survey-dashboard/'), tabs=[
         Tab('Events', views=EVENT_VIEWS, carry=('from', 'to', 'projection'),
-            paths=('/db/events/view/', '/db/events/edit/')),
+            paths=('/db/events/',)),
         Tab('Calendar', 'events:calendar', 'events.view_events', paths=('/db/events/calendar/',), actions=[
             Link('Add notes', 'events:calendar-note-new', 'events.add_calendarnote', icon='plus-lg')]),
         Tab('Open positions', 'events:open-positions', 'events.view_events', paths=('/db/events/open-positions/',)),
@@ -213,7 +224,7 @@ AREAS = [
             ]),
         Tab('Clients', 'orgs:list', 'events.view_org', paths=('/db/clients/',), actions=[
             Link('Add client', 'orgs:add', ADD_CLIENT, icon='plus-lg'),
-            # Someone who may see clients but not add one asks for one, as before.
+            # Someone who may see clients but not add one asks for one.
             Link('Request a client', 'my:org-request', lambda u: not ADD_CLIENT(u), icon='plus-lg'),
         ]),
         Tab('Surveys', 'survey-dashboard', 'events.view_posteventsurveyresults', actions=[]),
@@ -336,7 +347,7 @@ AREAS = [
 
 # -- Resolving a request -------------------------------------------------------
 
-class _Item(object):
+class _Item:
     """ A link as drawn for one user: label, address, and whether it is the current one. """
 
     def __init__(self, label, url, active=False, external=False, icon=None):
@@ -365,6 +376,7 @@ def find_area(path, view_name=None):
 
 
 def find_tab(area, path, view_name):
+    """ The area's tab a page is in, by the rules at the top of this file, or None. """
     if area is None:
         return None
     for tab in area.tabs:
@@ -430,6 +442,7 @@ def _views_row(request, tab, view_name):
 def build_shell(request):
     """ Everything the shell draws for this request, already filtered by permission. """
     user = request.user
+    _load_groups(user)
     path = request.path
     view_name = _view_name(request)
     area = find_area(path, view_name)
@@ -505,7 +518,7 @@ SYNONYMS = {
 }
 
 
-class Destination(object):
+class Destination:
     """ A page someone can go to by typing its name. """
 
     def __init__(self, label, url, area='', where='', icon=None):
@@ -524,6 +537,7 @@ def destinations(user):
     never offers a page that then refuses.
     """
     out, seen = [], set()
+    _load_groups(user)
 
     def add(label, url, area, where, icon=None):
         if url and url not in seen:

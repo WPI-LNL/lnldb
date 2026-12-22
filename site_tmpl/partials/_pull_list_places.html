@@ -10,7 +10,7 @@
             <span class="lnl-pull-tally" data-pull-tally>{% if out_and_back %}{{ group.pulled }} of {{ group.rows|length }} out, {{ group.back }} back{% else %}{{ group.pulled }} of {{ group.rows|length }} pulled{% endif %}</span></h3>
         <ul class="lnl-rows">
             {% for row in group.rows %}
-                <li class="lnl-row lnl-pull-item{% if row.pulled %} is-pulled{% endif %}{% if out_and_back and row.returned %} is-returned{% endif %}">
+                <li class="lnl-row lnl-pull-item flex-nowrap{% if row.pulled %} is-pulled{% endif %}{% if out_and_back and row.returned %} is-returned{% endif %}">
                     {% if can_pull %}
                         <form method="post" action="{% url 'events:pull-list-pulled' event.id row.pk %}" class="lnl-pull-form" data-field="pulled">
                             {% csrf_token %}

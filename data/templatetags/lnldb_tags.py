@@ -25,6 +25,15 @@ def _local(value):
 
 
 @register.filter()
+def deferred(media):
+    """ A form's scripts and styles (``{{ form.media|deferred }}``), with each script waiting its turn after the shared
+    ones instead of holding up the page (partials/_vendor_assets.html). The pickers' own are left out: ``base.html``
+    has loaded them, and a second copy sets every picker up twice. """
+    tags = [tag for tag in str(media).splitlines() if '/ajax_select/' not in tag]
+    return mark_safe('\n'.join(tags).replace('<script src=', '<script defer src='))
+
+
+@register.filter()
 def when(value):
     """ A moment something is on: "Sun, Jun 9, 2019 · 1:00 PM". A date alone gets the day form; anything
     else (a generic table cell's name or number) passes through unchanged. """
@@ -112,25 +121,6 @@ def lnl_caps(text):
     return re.sub(r'lnl', 'LNL', text, flags=re.IGNORECASE)
 
 
-# Semantic UI color names, still stored on onboarding screens and passed by views, to Bootstrap 5 buttons.
-_BUTTON_COLORS = {
-    'primary': 'btn-primary', 'blue': 'btn-primary', 'teal': 'btn-info', 'green': 'btn-success',
-    'olive': 'btn-success', 'yellow': 'btn-warning', 'orange': 'btn-warning', 'red': 'btn-danger',
-    'secondary': 'btn-secondary', 'grey': 'btn-secondary', 'gray': 'btn-secondary', 'black': 'btn-dark',
-}
-
-
-@register.filter()
-def lnl_button_class(color):
-    """A color name ("yellow", "green", or a Bootstrap name like "success") as a Bootstrap 5 button class."""
-    color = (color or '').strip().lower()
-    if color in _BUTTON_COLORS:
-        return _BUTTON_COLORS[color]
-    if color in ('success', 'danger', 'warning', 'info', 'light', 'dark'):
-        return 'btn-' + color
-    return 'btn-primary'
-
-
 def pager_context(request, page, window=2):
     """
     What the page links under a long list need: first and last, the pages either
@@ -200,7 +190,7 @@ def line_cell(bound, label):
         return format_html('<div class="form-check form-switch">{}</div>', bound.as_widget(attrs=attrs))
     if isinstance(widget, forms.CheckboxSelectMultiple):
         field = bound.field
-        chosen, total = len(bound.value() or []), len(field.choices)
+        chosen, total = len(bound.value() or []), len(widget.choices)
         none, everything = getattr(field, 'none_text', 'None'), getattr(field, 'all_text', 'All')
         summary = none if not chosen else everything if chosen == total else '%d of %d' % (chosen, total)
         ticks = format_html_join('', '<label class="dropdown-item lnl-choices-item">{} {}</label>', (
@@ -231,6 +221,27 @@ def line_cell(bound, label):
     return bound.as_widget(attrs=attrs)
 
 
+def share_choices(lines, names):
+    """Read a table's dropdowns from the database once, not once a line: the lines whose field ``names`` offer the same
+    rows, by the same query, get the choices the first of them read."""
+    from django.core.exceptions import EmptyResultSet
+    from django.forms.models import ModelChoiceIterator
+    read = {}
+    for form in lines:
+        for name in names:
+            field = form.fields[name]
+            if not isinstance(getattr(field.widget, 'choices', None), ModelChoiceIterator):
+                continue
+            try:
+                key = (name, field.empty_label, vars(field).get('label_from_instance'),
+                       field.queryset.query.sql_with_params())
+            except EmptyResultSet:  # nothing to offer, which Django knows without asking the database
+                continue
+            if key not in read:
+                read[key] = [choice for choice in field.widget.choices]  # list() would count the rows first
+            field.widget.choices = read[key]
+
+
 @register.inclusion_tag('partials/_formset_table.html')
 def formset_table(formset, add_label='Add a line', **columns):
     """
@@ -243,6 +254,7 @@ def formset_table(formset, add_label='Add a line', **columns):
     empty = formset.empty_form
     if not columns:
         columns = {field.name: field.label for field in empty.visible_fields() if field.name != 'DELETE'}
+    share_choices([*formset, empty], columns)
 
     def row(form):
         errors = [('', error) for error in form.non_field_errors()]

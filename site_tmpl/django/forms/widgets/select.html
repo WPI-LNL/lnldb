@@ -1,0 +1,5 @@
+{# Django's own select, with each option written out here instead of in two more templates. A page of long dropdowns spent most of its time on those includes. data/tests/test_form_templates.py holds it to what Django draws. #}<select name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>{% for group_name, group_choices, group_index in widget.optgroups %}{% if group_name %}
+  <optgroup label="{{ group_name }}">{% endif %}{% for option in group_choices %}
+  <option value="{{ option.value|stringformat:'s' }}"{% for name, value in option.attrs.items %}{% if value is not False %} {{ name }}{% if value is not True %}="{{ value|stringformat:'s' }}"{% endif %}{% endif %}{% endfor %}>{{ option.label }}</option>{% endfor %}{% if group_name %}
+  </optgroup>{% endif %}{% endfor %}
+</select>

@@ -5,11 +5,11 @@ about rain. Switching back puts it where it was.
 """
 from django.db import transaction
 
-from events.models import EventLocation, LocationRole, StatusChange
+from events.models import EventLocation, LocationRole, StatusChange, rows_of
 
 
 def _place(event, purpose):
-    return event.places.filter(role__purpose=purpose).select_related('location').first()
+    return next((place for place in rows_of(event.places, 'location', 'role') if place.role.purpose == purpose), None)
 
 
 def rain_place(event):

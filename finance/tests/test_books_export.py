@@ -94,7 +94,7 @@ class FormatTests(TestCase):
             self.assertEqual(fmt.decode(field, text), value)
 
 
-class BooksFixture(object):
+class BooksFixture:
     """Invented books: a settled payment for a billed event, a receipt, a multi-bill and an emailed bill."""
 
     def build(self):
@@ -260,7 +260,8 @@ class AdminExportTests(BooksFixture, TestCase):
     def setUp(self):
         self.build()
         self.officer = UserFactory.create(username='officer', is_staff=True, is_superuser=False)
-        self.officer.user_permissions.add(Permission.objects.get(codename='transfer_books'))
+        self.officer.user_permissions.add(*Permission.objects.filter(
+            codename__in=('transfer_books', 'view_subledger_receipts')))
         self.url = reverse('admin:finance_bookstransfer_export')
 
     def test_someone_without_the_permission_cannot_export(self):
@@ -282,6 +283,15 @@ class AdminExportTests(BooksFixture, TestCase):
         self.assertIn('entries.csv', books.namelist())
         log = BooksTransfer.objects.get()
         self.assertEqual((log.by, log.with_files, log.report['with_history']), (self.officer, True, True))
+
+    def test_the_receipts_need_the_permission_to_view_them(self):
+        self.officer.user_permissions.remove(Permission.objects.get(codename='view_subledger_receipts'))
+        self.client.force_login(self.officer)
+        self.assertNotContains(self.client.get(self.url), 'name="with_files"')
+        response = self.client.post(self.url, {'with_files': '1'})
+        books = zipfile.ZipFile(io.BytesIO(b''.join(response.streaming_content)))
+        self.assertEqual([name for name in books.namelist() if name.startswith('files/')], [])
+        self.assertFalse(BooksTransfer.objects.get().with_files)
 
     def test_officers_hold_the_permission(self):
         call_command('loaddata', 'fixtures/groups.json', verbosity=0)

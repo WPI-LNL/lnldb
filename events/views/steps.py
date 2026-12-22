@@ -1,6 +1,6 @@
 """The pages that move an event to its next status: confirm, decline, accept, cancel, review, close, reopen and the
 rest. ``events/workflow.py`` decides which moves exist and records them. This module asks for what each needs (a
-reason, who called it off) and tells whoever should hear.
+reason, who called it off). ``events/notices.py`` says who hears.
 
 Confirming and reviewing have pages of their own, because an officer corrects the event while doing them. Everything
 else is ``step``: one page with the warnings, a box for a reason and a button.
@@ -9,16 +9,19 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import prefetch_related_objects
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
+from reversion import create_revision
 
-from events import clients, workflow
+from events import clients, pricing, workflow
 from events.forms import CancelForm, EventApprovalForm, EventDenialForm, EventReviewForm, ReopenForm, StepForm
 from events.models import BaseEvent, Event2019, StatusChange
+from events.reports import WHO_OWES
 from events.states import NOT_OFF, SETTLED, UNDECIDED, State
-from events.visibility import is_hidden
+from events.visibility import can_view, is_hidden
 from helpers.revision import set_revision_comment
 
 #: What each move is called on its button, and said to do on its page: ``(from, to): (button, sentence)``.
@@ -43,7 +46,7 @@ def _detail(event, tab=''):
 def _check(request, event, to, permission):
     """Refuse someone who may not make this move on this event, whatever its status. If they may but the event can't
     go there now, say so and return the page to send them to."""
-    if not request.user.has_perm(permission, event):
+    if not request.user.has_perm(permission, event) or not can_view(request.user, event):
         raise PermissionDenied
     if to not in workflow.moves(event):
         messages.error(request, "This event is %s, so that can't be done to it now." %
@@ -62,6 +65,13 @@ def _move(request, event, to, **details):
     return True
 
 
+def may_cancel(user, event):
+    """Officers can cancel any event that hasn't happened. The contact and the client's people can cancel their own until
+    it starts; after that they ask LNL."""
+    return user.has_perm(workflow.CANCEL) or (
+        event.datetime_start > timezone.now() and user.has_perm(workflow.CANCEL, event))
+
+
 def buttons(user, event):
     """The moves this person can make on this event, for its page: ``{'main': [...], 'more': [...]}``, each a dict of
     ``label``, ``url`` and ``style``. The likely next step is blue and comes first; everything unusual is under
@@ -72,6 +82,9 @@ def buttons(user, event):
     def page(name):
         return reverse('events:' + name, args=[event.pk])
 
+    def to_state(state):
+        return reverse('events:step', args=[event.pk, state.value])
+
     main, more = [], []
     can = {to for to in workflow.moves(event) if workflow.allowed(user, event, to)}
     state = event.state
@@ -80,8 +93,7 @@ def buttons(user, event):
     if state in UNDECIDED and State.CONFIRMED in can:
         answers.append(button('Confirm', page('approve'), 'btn-primary'))
     if state in UNDECIDED and State.ACCEPTED in can:
-        answers.append(button('Accept', reverse('events:step', args=[event.pk, State.ACCEPTED.value]),
-                              'btn-outline-primary'))
+        answers.append(button('Accept', to_state(State.ACCEPTED), 'btn-outline-primary'))
     if state == State.REQUESTED and State.DECLINED in can:
         answers.append(button('Decline', page('deny'), 'btn-outline-danger'))
     if state in (State.CONFIRMED, State.HAPPENED) and State.REVIEWED in can:
@@ -91,20 +103,20 @@ def buttons(user, event):
             more.append(button('Review early', page('review')))
     for to in (State.REQUESTED, State.ACCEPTED, State.CONFIRMED, State.HAPPENED):
         if (state, to) in WORDS and to in can and not (to == State.ACCEPTED and state in UNDECIDED):
-            more.append(button(WORDS[state, to][0], reverse('events:step', args=[event.pk, to.value])))
+            more.append(button(WORDS[state, to][0], to_state(to)))
     if state == State.REVIEWED:
         if State.CLOSED in can:
-            main.append(button('Close event', reverse('events:step', args=[event.pk, State.CLOSED.value])))
+            main.append(button('Close event', to_state(State.CLOSED)))
         before = can - {State.CLOSED}
         if before:
-            more.append(button('Undo the review', reverse('events:step', args=[event.pk, before.pop().value])))
+            more.append(button('Undo the review', to_state(before.pop())))
     if state == State.CANCELLED and State.REVIEWED in can:
         more.append(button('Bill cancellation costs', page('review')))
     if state in SETTLED and user.has_perm(workflow.REOPEN, event):
         more.append(button('Reopen', page('reopen')))
     if workflow.can_become_not_ours(event) and user.has_perm('events.edit_event_flags'):
         more.append(button('Not ours, keep on calendar', page('not-ours')))
-    if State.CANCELLED in can and state != State.REVIEWED:
+    if State.CANCELLED in can and state != State.REVIEWED and may_cancel(user, event):
         more.append(dict(button('Cancel event', page('cancel')), danger=True))
     return {'main': main, 'more': more}
 
@@ -132,17 +144,20 @@ def approval(request, id):
         form = EventApprovalForm(request.POST, instance=event)
         step_form = StepForm(request.POST, confirming=event)
         if form.is_valid() and step_form.is_valid():
-            with transaction.atomic():
+            # Asked again with the clients on the form saved: a try, always undone, and kept out of the event's history.
+            with create_revision(manage_manually=True), transaction.atomic():
                 form.save()
-                # Asked again now that the clients on the form are saved.
                 cautions = workflow.warnings_for(event, State.CONFIRMED)
-                ask_why = step_form.needs_reason(cautions)
-                if ask_why:
-                    transaction.set_rollback(True)
-                else:
+                transaction.set_rollback(True)
+            ask_why = step_form.needs_reason(cautions)
+            if not ask_why:
+                with transaction.atomic():
                     set_revision_comment("Approved", form)
+                    # The move first, so one that is refused leaves the event as it was
                     moved = _move(request, event, State.CONFIRMED, note=step_form.cleaned_data['note'],
                                   keep_hidden=step_form.cleaned_data['keep_hidden'], cautions=cautions)
+                    if moved:
+                        form.save()
             if not ask_why:
                 if moved:
                     # Exec are told (events/notices.py). The client isn't.
@@ -151,6 +166,8 @@ def approval(request, id):
                         return HttpResponseRedirect(reverse('events:add-to-clients', args=[event.pk]))
                 return _detail(event)
             context['cautions'] = cautions
+        # What to fix can be far down the page, which opens again at its top.
+        messages.warning(request, 'Not confirmed yet. Check the form and try again.')
     else:
         _warn_about_client(request, event)
         cautions = workflow.warnings_for(event, State.CONFIRMED)
@@ -162,11 +179,13 @@ def approval(request, id):
 
 
 def _warn_about_client(request, event):
-    """Warn about the client's other events that were billed and never paid, and about a delinquent client."""
-    unpaid_events = BaseEvent.objects.filter(org__in=event.org.all()) \
-        .exclude(billings__date_paid__isnull=False) \
-        .filter(NOT_OFF, billings__date_billed__isnull=False, kind__counts_in_stats=True).exclude(state=State.CLOSED) \
-        .distinct()
+    """Warn about the client's other events whose latest bill isn't paid (a corrected one counts, not the bill it
+    replaced), and about a delinquent client."""
+    from finance.calculators import latest_bills
+    theirs = BaseEvent.objects.filter(NOT_OFF, org__in=event.org.all(), kind__counts_in_stats=True) \
+        .exclude(state=State.CLOSED).values_list('pk', flat=True)
+    unpaid_events = BaseEvent.objects.filter(
+        pk__in=[pk for pk, bill in latest_bills(theirs).items() if bill.date_paid is None])
     # Name only the events this officer may see; the rest are counted, not named (#426).
     named, hidden = [], 0
     for unpaid in unpaid_events:
@@ -177,7 +196,7 @@ def _warn_about_client(request, event):
     if hidden:
         named.append("%d hidden event%s" % (hidden, "" if hidden == 1 else "s"))
     if event.org.exists() and named:
-        messages.warning(request, "Organization has unbilled events: %s" % ", ".join(named))
+        messages.warning(request, "This client has unpaid bills for: %s" % ", ".join(named))
     for org in event.org.filter(delinquent=True):
         messages.warning(request, '%s is marked delinquent: it has long-unpaid bills it should pay before you '
                                   'confirm this event.' % org)
@@ -212,6 +231,9 @@ def review(request, id):
     if event.state == State.CLOSED:
         return HttpResponseRedirect(reverse('events:reopen', args=[event.pk]))
     cancelled = event.state == State.CANCELLED
+    if request.method != 'POST':
+        prefetch_related_objects([event], *WHO_OWES)
+        pricing.load([event])
     cautions = workflow.warnings_for(event, State.REVIEWED)
     form = EventReviewForm(request.POST or None, instance=event, event=event, cautions=cautions)
     free = event.kind.billable and event.cost_total == 0
@@ -220,10 +242,12 @@ def review(request, id):
             messages.info(request, "Nothing is owed on it, so it stays canceled.")
             return _detail(event, '#billing')
         with transaction.atomic():
-            form.save()
             set_revision_comment("Cancellation costs reviewed for billing" if cancelled else "Reviewed for billing",
                                  form)
+            # The move first, so one that is refused leaves the event as it was
             moved = _move(request, event, State.REVIEWED, note=form.cleaned_data['note'], cautions=cautions)
+            if moved:
+                form.save()
         if moved:
             if event.group_id and event.kind.billable:
                 messages.info(request, "Reviewed. It is billed with its group, once the whole group is reviewed.")
@@ -234,6 +258,8 @@ def review(request, id):
             else:
                 messages.info(request, "Reviewed. It isn't billed, so it will close by itself once it's over.")
         return _detail(event, '#billing')
+    if form.errors:  # far down the page on a phone, which opens again at its top
+        messages.warning(request, 'Not reviewed yet. Check the form and try again.')
     return render(request, 'event_review.html', {
         'h2': "Bill cancellation costs" if cancelled else "Review event for billing", 'event': event,
         'formset': form, 'cautions': cautions, 'free': free and not event.group_id, 'cancelled': cancelled})
@@ -242,11 +268,14 @@ def review(request, id):
 @login_required
 def cancel(request, id):
     """Call an event off. An officer can cancel any event before it has happened. The contact and the client's people
-    can cancel their own, and then the VP is told."""
+    can cancel their own until it starts (``may_cancel``), and then the VP is told."""
     event = get_object_or_404(BaseEvent, pk=id)
     refused = _check(request, event, State.CANCELLED, workflow.CANCEL)
     if refused:
         return refused
+    if not may_cancel(request.user, event):
+        messages.error(request, "This event has started, so ask LNL to cancel it.")
+        return _detail(event)
     officer = request.user.has_perm(workflow.CANCEL)
     form = CancelForm(request.POST or None, officer=officer)
     if request.method == 'POST' and form.is_valid():
@@ -260,6 +289,7 @@ def cancel(request, id):
         return _detail(event)
     return render(request, 'event_step.html', {
         'title': "Cancel event", 'event': event, 'form': form, 'danger': True, 'button': "Cancel event",
+        'skip': "Keep the event",
         'sentence': "Canceling calls the event off. It stays on members' pages, marked canceled."})
 
 
@@ -268,7 +298,7 @@ def reopen(request, id):
     """Reopen a closed event (back to reviewed), or bring back a canceled or declined one (to the status it had, or
     an earlier one). The people assigned to an event that is back on are told."""
     event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm(workflow.REOPEN, event):
+    if not request.user.has_perm(workflow.REOPEN, event) or not can_view(request.user, event):
         raise PermissionDenied
     if event.state not in SETTLED:
         messages.error(request, "Only a closed, canceled or declined event can be reopened.")
@@ -303,7 +333,7 @@ def step(request, id, to):
     permission = workflow.moves(event).get(to)
     if permission is None:
         return _check(request, event, to, 'events.view_events') or _detail(event)
-    if not request.user.has_perm(permission, event):
+    if not request.user.has_perm(permission, event) or not can_view(request.user, event):
         raise PermissionDenied
     undoing = event.state == State.REVIEWED and to != State.CLOSED
     if not undoing:
@@ -334,6 +364,8 @@ def step(request, id, to):
 def mark_not_ours(request, id):
     """The client hired someone else, but the event still happens: keep it on the calendar as a placeholder."""
     event = get_object_or_404(BaseEvent, pk=id)
+    if not can_view(request.user, event):
+        raise PermissionDenied
     if not workflow.can_become_not_ours(event):
         messages.error(request, "Only an event LNL hasn't agreed to can be marked as not ours.")
         return _detail(event)

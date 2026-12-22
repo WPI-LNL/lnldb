@@ -1,16 +1,15 @@
 """Site-wide views: search (the top bar's box and its results page), file downloads, the maintenance page and
 the error pages. What search finds is decided in ``data/search.py``."""
-import mimetypes
 import os
-import stat
 
+from ajax_select import registry
+from ajax_select.views import ajax_lookup
 from django.contrib.auth.decorators import login_required
-from django.http import FileResponse, Http404, HttpResponseNotModified
+from django.http import FileResponse, Http404, HttpResponseNotModified, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import http_date
-from urllib.parse import quote_plus
 from django.views.static import was_modified_since
 
 
@@ -18,6 +17,16 @@ def maintenance(request):
     """Display maintenance page"""
     context = {'title': 'Down for maintenance', 'noindex': True}
     return render(request, 'maintenance.html', context)
+
+
+def lookup(request, channel):
+    """What a picker's box finds (``AJAX_LOOKUP_CHANNELS``). Each channel says who may ask. An empty search finds nothing,
+    and a channel there isn't is a 404."""
+    if not registry.is_registered(channel):
+        raise Http404
+    if not (request.POST if request.method == 'POST' else request.GET).get('term', '').strip():
+        return JsonResponse([], safe=False)
+    return ajax_lookup(request, channel)
 
 
 #: How many of each kind the "everything" results show before linking to the rest.
@@ -172,22 +181,12 @@ def serve_file(request, att_file, forced_name=None):
     try:
         statobj = os.stat(att_file.path)
     except FileNotFoundError:
-        raise Http404('The file is missing.')
+        raise Http404('The file is missing.') from None
     if not was_modified_since(request.META.get('HTTP_IF_MODIFIED_SINCE'),
                               statobj.st_mtime):
         return HttpResponseNotModified()
-    content_type, encoding = mimetypes.guess_type(att_file.path)
-    content_type = content_type or 'application/octet-stream'
-    response = FileResponse(att_file, content_type=content_type)
+    response = FileResponse(att_file, as_attachment=True, filename=str(forced_name or att_file.name).split('/')[-1])
     response["Last-Modified"] = http_date(statobj.st_mtime)
-    if stat.S_ISREG(statobj.st_mode):
-        response["Content-Length"] = statobj.st_size
-    if encoding:
-        response["Content-Encoding"] = encoding
-    name = forced_name or att_file.name
-    name = name.split('/')[-1]
-    response["Content-Disposition"] = 'attachment; filename="%s"; filename*=UTF-8\'\'%s' % \
-                                      (str(name).replace('"', ''), quote_plus(name))
     return response
 
 

@@ -1,7 +1,8 @@
 """Crew chief reports: who owes one, the drafts they save, and crew notes.
 
-Every lead (crew chief) on an event whose kind asks for reports owes one of their own. A lead who was put on a whole
-group, and is still the lead there, owes one report for the group instead of one per event. Anyone else on the crew can
+Every crew chief of an event whose kind asks for reports owes one of their own, however many departments they led. A crew
+chief who was put on a whole group, and is still its crew chief, owes one report for the group instead of one per event,
+also where they are down for something else on one of its events. Anyone else on the crew can
 leave a note, which is never owed. A report can be written at any time and never locks. A draft counts as not written.
 """
 import datetime
@@ -9,12 +10,12 @@ from dataclasses import dataclass
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import F
 from django.urls import reverse
 from django.utils import timezone
 
-from events.models import BaseEvent, CCReport, CrewAttendanceRecord, EventGroup, Position
+from events.models import BaseEvent, CCReport, CrewAttendanceRecord, EventGroup, Position, rows_of
 from events.states import OFF, OVER
+from events.visibility import can_view
 
 #: The shortest report that can be handed in.
 SHORTEST = 20
@@ -42,6 +43,7 @@ class Duty:
 
 
 def write_url(event=None, group=None):
+    """The page where someone writes their own report on an event, or on a whole group."""
     return reverse('my:report', args=[event.pk]) if event is not None else reverse('my:group-report', args=[group.pk])
 
 
@@ -59,9 +61,11 @@ def duties(over=True, **which):
         .exclude(event__state__in=OFF).exclude(event__costs_billed=True) \
         .select_related('person', 'event', 'from_group').order_by('event__datetime_end')
     found, groups = {}, {}
+    chiefs = list(chiefs)
+    for_group = {(position.event_id, position.person_id) for position in chiefs if writes_for_group(position)}
     for position in chiefs:
         event = position.event
-        if writes_for_group(position):
+        if (event.pk, position.person_id) in for_group:
             key = ('group', event.group_id, position.person_id)
             groups.setdefault(event.group_id, None)
         elif over and event.state not in OVER:
@@ -71,11 +75,6 @@ def duties(over=True, **which):
         if key not in found:
             found[key] = Duty(position.person, event if key[0] == 'event' else None, None, event.datetime_end)
         found[key].ended = max(found[key].ended, event.datetime_end)
-    # The whole event, not the half of it that came with the position
-    whole = BaseEvent.objects.in_bulk([key[1] for key in found if key[0] == 'event'])
-    for key, duty in found.items():
-        if key[0] == 'event':
-            duty.event = whole[key[1]]
     if groups:
         groups = {group.pk: group for group in EventGroup.objects.filter(pk__in=groups)}
         ahead = set(BaseEvent.objects.filter(group__in=groups, kind__needs_cc_report=True).exclude(
@@ -94,31 +93,45 @@ def duties(over=True, **which):
 
 
 def missing(over=True, **which):
-    """The reports still to come."""
-    return [duty for duty in duties(over, **which) if not duty.written]
+    """The reports still to come, each with its whole event, not the half of it that came with the position."""
+    owed = [duty for duty in duties(over, **which) if not duty.written]
+    whole = BaseEvent.objects.in_bulk([duty.event.pk for duty in owed if duty.event])
+    for duty in owed:
+        if duty.event:
+            duty.event = whole[duty.event.pk]
+    return owed
+
+
+#: What ``missing_on`` reads.
+WHO_OWES = ('positions__person', 'positions__from_group', 'ccreport_set')
 
 
 def missing_on(event):
-    """The crew chiefs on one event who still owe it a report. Chiefs who write for the whole group are left
-    out: ``missing(event__group=...)`` has those."""
+    """The crew chiefs on one event who still owe it a report, as a list with one row for each person. Chiefs who write
+    for the whole group are left out: ``missing(event__group=...)`` has those. A list of events prefetches ``WHO_OWES`` to
+    ask about all of them."""
     if not event.kind.needs_cc_report:
-        return event.positions.none()
-    chiefs = event.positions.filter(tier='chief', person__isnull=False).exclude(
-        person__in=event.ccreport_set.filter(draft=False).values('crew_chief')).select_related('person')
-    if event.group_id is None:
-        return chiefs
-    return chiefs.exclude(pk__in=event.positions.filter(from_group__group=event.group_id,
-                                                        from_group__person=F('person')).values('pk'))
+        return []
+    chiefs = [position for position in rows_of(event.positions, 'person', 'from_group')
+              if position.is_chief and position.person_id]
+    seen = {report.crew_chief_id for report in event.ccreport_set.all() if not report.draft}
+    seen |= {position.person_id for position in chiefs if event.group_id and writes_for_group(position)}
+    owing = []
+    for position in chiefs:
+        if position.person_id not in seen:
+            seen.add(position.person_id)
+            owing.append(position)
+    return owing
 
 
 def is_chief(user, about):
     """Whether someone is a crew chief on this event or group, so a report on it is theirs to write."""
-    return about.positions.filter(person=user, tier='chief').exists()
+    return about.positions.filter(person=user, tier=Position.CHIEF).exists()
 
 
 def shame():
-    """The Hall of Shame: active members who were crew chief of something that is over, the most reports missing first, as dictionaries of ``person``,
-    ``led``, ``missing`` and ``percent``. A report written for a whole group counts once."""
+    """The Hall of Shame: active members who were crew chief of something that is over, the most reports missing first, as
+    dictionaries of ``person``, ``led``, ``missing`` and ``percent``. A report written for a whole group counts once."""
     people = {}
     for duty in duties(person__groups__name='Active'):
         row = people.setdefault(duty.person.pk, {'person': duty.person, 'led': 0, 'missing': 0})
@@ -155,8 +168,13 @@ def hand_in(report):
         report.draft, report.created_on = False, timezone.now()
 
 
+def adds_for_others(user, event):
+    """Officers add anyone's report, on the events they can see."""
+    return user.has_perm('events.add_event_report') and can_view(user, event)
+
+
 def may_note(user, event):
     """Crew notes are for whoever was on the crew, named on it, checked in or with hours, and for officers."""
-    return user.has_perm('events.add_event_report') \
+    return adds_for_others(user, event) \
         or event.positions.filter(person=user).exists() or event.hours.filter(user=user).exists() \
         or CrewAttendanceRecord.objects.filter(event=event.pk, user=user).exists()

@@ -47,16 +47,16 @@
                     <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
                     <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
                     <div class="mb-3">
-                        <label class="fw-normal" for="fin-report-from">From</label>
+                        <label class="form-label fw-normal" for="fin-report-from">From</label>
                         <input type="date" id="fin-report-from" name="from" value="{{ range_from }}" class="form-control">
                     </div>
                     <div class="mb-3">
-                        <label class="fw-normal" for="fin-report-to">to</label>
+                        <label class="form-label fw-normal" for="fin-report-to">to</label>
                         <input type="date" id="fin-report-to" name="to" value="{{ range_to }}" class="form-control">
                     </div>
                     {% if fund_choices %}
                         <div class="mb-3">
-                            <select name="fund" class="form-select">
+                            <select name="fund" class="form-select" aria-label="Fund">
                                 <option value="">Every fund</option>
                                 {% for choice in fund_choices %}
                                     <option value="{{ choice.slug }}" {% if fund and fund.pk == choice.pk %}selected{% endif %}>{{ choice.name }} only</option>
@@ -191,7 +191,7 @@
         <div class="card fin-report-section">
             <div class="card-header"><span>{{ section.title }}</span></div>
             <div class="lnl-table-wrap">
-                <table class="table table-hover lnl-table fin-report-table">
+                <table class="table table-hover lnl-table fin-report-table{% if not section.columns.0.is_numeric %} lnl-pin-first{% endif %}">
                     <thead>
                         <tr>
                             {% for column in section.columns %}
@@ -205,7 +205,8 @@
                             <tr class="{{ row|projection_class:films }}{% if row.tone == 'muted' %} fin-report-muted{% elif row.tone == 'danger' %} table-danger{% endif %}">
                                 {% for column, value in cells %}
                                     <td class="{% if column.is_numeric %}lnl-num{% endif %} {% if column.wraps %}fin-wrap{% endif %} {% if column.colored and value %}{{ value|money_class }}{% endif %}">
-                                        {% if column.key == row.link and row.url %}<a href="{{ row.url }}">{% include 'finance/_report_cell.html' %}</a>{% else %}{% include 'finance/_report_cell.html' %}{% endif %}
+                                        {% if column.key == row.link and row.url %}<a href="{{ row.url }}">{% report_cell value column %}
+</a>{% else %}{% report_cell value column %}{% endif %}
                                         {% if column.key == row.link and row.note %}<div class="text-body-secondary">{{ row.note }}</div>{% endif %}
                                     </td>
                                 {% endfor %}
@@ -221,7 +222,7 @@
                             <tr class="fin-report-total lnl-row-apart">
                                 {% for column, value in section.total_cells %}
                                     <td class="{% if column.is_numeric %}lnl-num{% endif %} {% if column.colored and value %}{{ value|money_class }}{% endif %}">
-                                        {% if column.is_numeric or value is not None and value != '' %}{% include 'finance/_report_cell.html' %}{% endif %}
+                                        {% if column.is_numeric or value is not None and value != '' %}{% report_cell value column %}{% endif %}
                                     </td>
                                 {% endfor %}
                             </tr>

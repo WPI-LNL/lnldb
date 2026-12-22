@@ -1,3 +1,4 @@
+"""Search (``data/search.py``): how names are matched, what each person may find, and the results page and drop-down."""
 import datetime
 import json
 
@@ -7,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data import search as engine
-from events.models import Category, CCReport, EventGroup, ServiceInstance
+from events.models import Category, CCReport, EventGroup, EventKind, Organization, ServiceInstance
 from events.tests.generators import (Event2019Factory, EventFactory, LeadFactory, LocationFactory, OrgFactory, ServiceFactory,
                                      UserFactory)
 from meetings.models import Meeting, MeetingType
@@ -69,6 +70,16 @@ class MatchingTests(SimpleTestCase):
         tokens = engine.words_of('Spring Fling', 'Quad')
         self.assertIsNotNone(engine.record_score(['sprng', 'quad'], tokens))
         self.assertIsNone(engine.record_score(['spring', 'alden'], tokens))
+
+    def test_one_guessed_word_makes_it_a_close_match(self):
+        tokens = engine.words_of('Alden John')
+        self.assertGreaterEqual(engine.record_score(['alden', 'john'], tokens), engine.EXACT)
+        self.assertEqual(engine.record_score(['alden', 'jhon'], tokens), engine.TYPO)
+
+    def test_every_alphabet_is_kept_whole(self):
+        self.assertEqual(engine.normalize('S\u00f8ren \u0141ukasz_\u738b\u5c0f\u660e'), 's\u00f8ren \u0142ukasz \u738b\u5c0f\u660e')
+        self.assertTrue(self.found('\u738b\u5c0f\u660e', '\u738b\u5c0f\u660e'))
+        self.assertTrue(self.found('soren', 'S\u00f8ren'))
 
 
 class SearchEngineTests(ViewTestCase):
@@ -159,6 +170,21 @@ class SearchEngineTests(ViewTestCase):
         hit = section.hits[0]
         self.assertEqual((hit.where, hit.anchor), ('Minutes', '#minutes'))
         self.assertIn(('hazer', True), hit.excerpt)
+
+    def test_a_word_in_the_name_and_another_in_the_text(self):
+        perms(self.user, 'view_mtg_attendance')
+        m = self.meeting(minutes='We talked about elections.', minutes_private='And the budget.')
+        self.meeting(minutes='Nothing much.')
+        self.assertEqual(self.keys('gbm elections')['meetings'], [m.pk])
+        self.assertNotIn('meetings', self.keys('gbm budget'))  # closed minutes stay closed
+
+    def test_a_whole_email_address(self):
+        perms(self.user, 'view_member', 'view_user', 'view_org')
+        person = UserFactory.create(password='x', username='jsmith7', email='jsmith7@wpi.edu')
+        self.club.exec_email = 'chess@wpi.edu'
+        self.club.save()
+        self.assertEqual(self.keys('jsmith7@wpi.edu')['people'], [person.pk])
+        self.assertEqual(self.keys('chess@wpi.edu')['clients'], [self.club.pk])
 
     def test_closed_minutes_need_permission(self):
         perms(self.user, 'view_mtg_attendance')
@@ -297,8 +323,22 @@ class SearchPageTests(ViewTestCase):
         chief = UserFactory.create(password='x', first_name='Priya', last_name='Raman')
         CCReport.objects.create(event=self.event, crew_chief=chief, report='Fling went fine, one dead cable.')
         response = self.client.get(reverse('search'), {'q': 'dead cable', 'in': 'reports'})
+        self.assertContains(response, '1 found in CC reports.')
         self.assertContains(response, 'Report by Priya Raman')
         self.assertContains(response, reverse('events:detail', args=[self.event.pk]) + '#reports')
+
+    def test_a_film_is_marked_but_not_its_client(self):
+        film = Event2019Factory.create(event_name='Film Fling', kind=EventKind.for_purpose(EventKind.Purpose.FILM))
+        film.org.add(self.archived)
+        response = self.client.get(reverse('search'), {'q': 'fling'})
+        self.assertContains(response, 'Fling Society')
+        self.assertContains(response, 'lnl-row-projection', 1)
+
+    def test_more_clients_take_no_more_queries(self):
+        def clients(n):
+            for _ in range(n):
+                OrgFactory.create(name='Zebra Club %d' % Organization.objects.count()).events.add(self.event)
+        self.assertQueriesHold(reverse('search') + '?q=zebra', clients)
 
     def test_nothing_found(self):
         response = self.client.get(reverse('search'), {'q': 'qwzx'})
@@ -306,6 +346,15 @@ class SearchPageTests(ViewTestCase):
 
 
 class QuickSearchTests(ViewTestCase):
+    def test_only_the_first_ten_words_are_looked_for(self):
+        perms(self.user, 'view_events', 'list_mtgs', 'view_mtg_attendance')
+        Event2019Factory.create(event_name='Spring Fling')
+        data = self.client.get(reverse('search-quick'), {'q': 'spring fling ' * 40}).json()
+        self.assertEqual([hit['label'] for hit in data['records']], ['Spring Fling'])
+
+    def test_brackets_in_an_excerpt(self):
+        self.assertEqual(engine.plain_text('[note [the plan](https://a.example/)'), '[note the plan')
+
     def test_a_report_on_a_whole_group(self):
         self.user.is_superuser = True
         self.user.save()

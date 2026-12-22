@@ -92,7 +92,7 @@ def copy_sqlite(source, target):
     try:
         reader.backup(writer)
     except sqlite3.DatabaseError as error:
-        raise CheckError('%s could not be read as a SQLite database: %s' % (source, error))
+        raise CheckError('%s could not be read as a SQLite database: %s' % (source, error)) from error
     finally:
         reader.close()
         writer.close()

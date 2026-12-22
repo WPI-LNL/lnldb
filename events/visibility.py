@@ -17,6 +17,7 @@ from events.states import OFF
 
 
 class Visibility(models.TextChoices):
+    """Who finds an event, from most people to fewest. The module says what each one means."""
     PUBLIC = 'public', 'Public'
     MEMBERS = 'members', 'Members'
     INVOLVED = 'involved', 'Involved only'
@@ -28,11 +29,11 @@ LISTED = (Visibility.PUBLIC, Visibility.MEMBERS)
 
 
 def visible_to(user, events, path=''):
-    """The events this person finds in a list. ``path`` is the way to the event when the rows are something else, for
-    example ``'event__'`` for hours."""
+    """The events this person finds in a list: the Public ones only, for someone who can't see events. ``path`` is the way
+    to the event when the rows are something else, for example ``'event__'`` for hours."""
     if user.has_perm('events.view_hidden_event'):
         return events
-    return events.filter(**{path + 'visibility__in': LISTED})
+    return events.filter(**{path + 'visibility__in': LISTED if user.has_perm('events.view_events') else (Visibility.PUBLIC,)})
 
 
 def public(events, path=''):

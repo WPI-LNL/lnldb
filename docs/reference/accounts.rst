@@ -1,7 +1,34 @@
 Accounts
 ========
 
-This module is used to maintain user accounts and profile information.
+People: the one ``User`` model for members and clients, their profiles and preferences, officer positions, the radio IDs
+and radios, the Secretary's pages, the new member wizard, and login. Who someone is comes from their groups
+(:doc:`/develop/architecture`, "Who someone is").
+
+Profiles
+--------
+
+A profile (``/db/members/<id>/detail/``, ``accounts.views.UserDetailView``) opens for the person themselves. A
+member's also opens for whoever has ``accounts.view_member``, and a client's or unaffiliated account's for people who
+share an event or a client with them (``accounts/perms.py``). ``accounts.view_user`` opens every profile. Its hours
+and events leave out those hidden from whoever is looking, unless the profile is their own, while its totals count
+them all.
+
+*Edit profile* (``accounts.views.UserUpdateView``) opens for the person themselves and for ``accounts.change_user``.
+``accounts.change_membership`` and ``accounts.edit_mdc`` each let someone change fields on it, but don't open someone
+else's. Which fields each may change is in ``accounts.forms.UserEditForm``; the rest are shown read-only. Making
+someone with no group an associate member sends them the welcome email (:doc:`emails`). Taking someone out of Officer
+empties the position they held, and exec's Slack channel follows who is put in or taken out. *Update officer photo*
+(``accounts.views.officer_photos``, ``accounts.change_membership``) sets the headshot the club's website shows.
+
+Logging in
+----------
+
+``/login/`` (``accounts.views.smart_login``) offers *Sign in with Microsoft* when ``SAML2_ENABLED`` is on, and an
+LNLDB password. Someone who ticked *Always send me to Microsoft from now on* (the ``prefer_saml`` cookie) goes
+straight there. ``/local/login/`` is the same page, but never sends anyone straight to Microsoft. *Forgot password?*
+emails a link to set a new one. *Set a password for non-SSO login*, on the edit form, is for the person themselves, or
+a superuser for anyone (``PasswordSetView``).
 
 Preferences
 -----------
@@ -10,7 +37,8 @@ Preferences
 ``preferences.html``) edits the person's own ``UserPreferences``. The form shows each stored setting as tick boxes:
 
 - ``cc_add_subscriptions`` is the *News about events you crew* row's two boxes. It decides every crew notice
-  (``events.tell.ways``); card access messages fall back to email when both are off (``tell_always``).
+  (``events.tell.ways``); card access and radio messages follow it too, but fall back to email when both are off
+  (``tell_always``).
 - ``cc_report_reminders`` and ``event_edited_notification_methods`` store ``email``, ``slack`` or ``all``, so their
   rows refuse to save with neither box ticked.
 - ``event_edited_field_subscriptions`` always includes location, setup time, start time and end time
@@ -19,17 +47,50 @@ Preferences
   ``meeting_invites_all``, so there is no separate switch. ``meeting_invites_all`` (*Every kind of meeting, new kinds
   too*, off at first) sends invites for every kind, kinds made later included. While it is ticked the page shows every
   kind ticked and locked (``static/js/meeting-invites.js``), and the form keeps the kinds already saved, so unticking it
-  brings back the person's own picks. ``meetings.views.send_invite`` sends to anyone with ``meeting_invites_all``, or with ``meeting_invites`` and
-  the meeting's kind ticked.
+  brings back the person's own picks. ``meetings.views.send_invite`` sends to anyone with ``meeting_invites_all``, or
+  with ``meeting_invites`` and the meeting's kind ticked. Someone who may not see meetings (``meetings.view_mtg``)
+  is offered, and sent, only the kinds on the public calendar.
 
 Crew chief requests, LNL News and account notices are shown as fixed ticks: they are not stored here. ``theme`` is
 no longer on the page (light and dark mode are the top bar's switch, kept in the browser); the column stays.
 Saving returns to the same page.
 
+Who can change what
+-------------------
+
+A profile's edit page (``accounts.views.UserUpdateView``, ``forms.UserEditForm``) opens for the person themselves and
+for whoever may change any part of it: ``accounts.change_user`` for their details, ``accounts.change_membership`` for
+groups, away date and officer title, and ``accounts.edit_mdc`` for the radio ID and the repeater guidelines answer.
+Someone with only the last two gets only those fields. A locked person (``User.locked``) can change nothing of their
+own, on the profile or in onboarding.
+
+Usernames, emails and passwords are how people log in, so ``User.may_change_login`` asks more of them, on the site and
+in the admin:
+
+- everyone may change their own;
+- a superuser may change anyone's;
+- someone else with ``accounts.change_user`` may change a member's or a client's, but not those of a superuser, an
+  officer or another staff account.
+
+In the admin, only a superuser may change, deactivate or delete a superuser. Groups and staff status are read only there
+without ``accounts.change_membership``, and only a superuser may add, change or delete a group itself (whoever has
+``auth.change_group`` may look). Django's admin needs staff status, which is ticked there by hand for each officer.
+Taking someone out of the Officer group on their profile takes it away again, unless they are a superuser, and says so;
+it can be ticked again in the admin.
+
+A profile shows someone's phone number, address and WPI box to themselves, to whoever has ``accounts.view_user``, and,
+for people in LNL, to whoever may open the profile. People of the same client see each other's profile without them.
+
+An account made without a password (by a people picker, a WPI login or *Add user*) has an unusable one, so its person
+logs in with WPI, and can set a password from their profile. Only a superuser sets someone else's password on the site,
+on *Add user* or from the profile; for someone with no WPI login, that is how they get their first one. An officer can
+also set a member's or client's in the admin. After that, *Forgot password?* works for them.
+
 Radio IDs
 ---------
 
-The People area's *Radios* tab has two views: *Radio IDs* and *Checkout* (below).
+The People area's *Radios* tab has four views: *Radio IDs*, *Checkout*, *My radios* and *Requests* (each below), and
+shows the ones the person may open.
 
 ``/db/members/mdc/`` (``accounts.views.mdc``, template ``users_mdc.html``) lists every member's radio ID (MDC) and
 the name a radio shows for it. *Members* keeps the list to *Active and officers* or to *Alumni* (``?who=active`` or
@@ -44,16 +105,16 @@ the name a radio shows for it. *Members* keeps the list to *Active and officers*
   must match the system's name in the XPR codeplug. CPS2 needs both header rows and every column, empty or not
   (``XPR_CONTACT_COLUMNS``).
 
-Members without an MDC are left out of both. LNL's own radios (``Radio``), such as spares that aren't any one member's,
-follow the members in the table and in both files: the radio name is the radio's name in capitals, cut to 12 characters
-(``Radio.mdc_name``), and the XPR contact name is its name cut to 16. Whoever has ``accounts.edit_mdc`` (the Repeater
-Manager group) adds, changes and removes them on *Edit radios* (``/db/members/mdc/radios/``,
-``accounts.views.radios``), opened from the Checkout view; the admin has them too. Radios only read an MDC's first four
-characters, so the form refuses a radio whose first four match a member's or another radio's
+Members without an MDC are left out of both. LNL's own radios (``Radio``), such as spares that aren't any one
+member's, follow the members in the table and in both files: the radio name is the radio's name in capitals, cut to 12
+characters (``Radio.mdc_name``), and the XPR contact name is its name cut to 16. Whoever has ``accounts.edit_mdc``
+(the Repeater Manager group) adds, changes and removes them on *Edit radios* (``/db/members/mdc/radios/``,
+``accounts.views.radios``), opened from the Checkout view; the admin has them too. Radios only read an MDC's first
+four characters, so the form refuses a radio whose first four match a member's or another radio's
 (``accounts.models.mdc_key``). Radios are compared by what the table holds once saved, so an MDC can move from one
-radio to another, or two can swap, in one save (``forms.RadioFormSet``), and the Radio IDs page warns of any MDC two people or radios share, which can happen
-when a member's own MDC is edited. A radio the radio log has, or one that is out, can't be removed
-(``forms.RadioFormSet``); untick *Can be checked out* instead.
+radio to another, or two can swap, in one save (``forms.RadioFormSet``), and the Radio IDs page warns of any MDC two
+people or radios share, which can happen when a member's own MDC is edited. A radio the radio log has, or one that is
+out, can't be removed (``forms.RadioFormSet``); untick *Can be checked out* instead.
 
 Repeater guidelines
 -------------------
@@ -69,8 +130,9 @@ on paper. ``User.repeater_ok`` is true for either kind of agreed.
 - Anyone in LNL still *Not asked* sees a notice at the top of Home at every visit, with *Read and agree* and *Not
   now*, until they answer (``events.views.indices.admin``, R17). That covers people already here with no MDC, and new
   members who left onboarding before its last step.
-- One agreement lasts: nothing asks again when the guidelines change. The Repeater Manager (``accounts.edit_mdc``)
-  can change anyone's answer on their profile.
+- One agreement lasts: nothing asks again when the guidelines change. Someone with ``accounts.edit_mdc`` can change
+  anyone's answer, and their MDC, on *Edit profile*, which needs ``accounts.change_user`` too. Officers have both;
+  ``fixtures/groups.json`` and migration ``accounts`` 0028 give the Repeater Manager group only the first.
 - Radio IDs lists, for whoever has ``accounts.edit_mdc``, the Officers, Active and Away members who agreed and have no
   MDC (``views.waiting_for_mdc``), and those never asked (``views.not_agreed``; *Not now* isn't listed). Home counts
   both for the Repeater Manager.
@@ -90,9 +152,10 @@ on it, which can't be edited.
   waits for approval and the Repeater Manager group is told.
 - The owner retires a radio at once. A transfer to another member, who must be in LNL and have agreed, waits for the
   Repeater Manager, since the radio is reprogrammed with the new owner's MDC; the Repeater Manager group is told.
-- *Requests* (``/db/members/mdc/requests/``, ``accounts.edit_mdc``) lists what waits, each with Approve and Turn down
-  and a note, then every member's radio in use with its owner's MDC, and the log. The owner is told of each decision,
-  and for a transfer the new owner too, by their notification preferences (``events.tell.tell_always``).
+- *Requests* (``/db/members/mdc/requests/``, ``accounts.edit_mdc``) lists what waits, each with *Approve* and *Turn
+  down*, which take a note, then every member's radio in use with its owner's MDC, and the log. The owner is told of
+  each decision, and for a transfer the new owner too, by their notification preferences
+  (``events.tell.tell_always``).
 - Home's Radios box counts members' radios to approve.
 - Neither log (``RadioChange``, nor ``RadioMove`` for LNL's radios) can be edited or deleted on its own. Deleting a
   radio in the admin takes its logs with it, after the confirmation page lists them (``RadioAdmin`` and migration
@@ -110,13 +173,14 @@ LNL's radios ticked *Can be checked out* (``Radio.checkout``) are taken from the
   Alumni who has agreed to the repeater guidelines can take one out or be handed one (``radios.may_hold``).
 - Checking out or in asks the person to tick the other radios they can see in the charger: those marked for checkout
   that nobody holds. Each one not ticked is saved as missing on that log entry, and shows *Missing* on the Checkout
-  view until a later check ticks it (``radios.flagged``). A hand-off happens away from the charger and checks nothing.
+  view until a later check ticks it (``radios.flagged``). One brought back after the page was opened isn't, since the
+  page didn't ask about it. A hand-off happens away from the charger and checks nothing.
 - ``Radio.holder`` and ``since`` say who has a radio and since when; nobody means it is in the charger. They change only
   through ``radios.move``, which locks the row, and the admin shows them read only.
 - Each move is a ``RadioMove`` in the radio log on the same page, narrowed to one radio or one person by a click. The
   log can't be edited, in the admin either.
-- Radios have no owner, so unlike key rings nobody is told of a move and nothing is sent however long a radio is out.
-  The Repeater Manager sees the counts on Home (:doc:`data`, "Radios").
+- LNL's radios have no owner, so unlike key rings nobody is told of a move and nothing is sent however long a radio is
+  out. The Repeater Manager sees the counts on Home (:doc:`data`, "Radios").
 - The first check that finds a radio missing tells everyone in the Repeater Manager group (``radios.MANAGERS``), each
   in the ways they chose for *News about events you crew* in Preferences, or by email if they ticked neither
   (``events.tell.tell_always``, as the lockbox does). A radio still missing at later checks isn't told again.
@@ -125,11 +189,15 @@ New members
 -----------
 
 Home (``events.views.indices.admin``) sends an LNL member who hasn't been onboarded to the welcome page
-(``/onboarding/``, ``accounts.onboarding.new_member_welcome``) on their first visit only. It leads to the profile
-wizard (``/onboarding/wizard/``, ``OnboardingWizard``), which asks for their details, their contact information,
-and then whether they agree to the LNL Repeater Guidelines (below), a step left out for someone who already has. The
-phone number isn't checked. Finishing sets ``User.onboarded``. Until then, the
-members' pages show a "finish your profile" banner linking to the wizard.
+(``/onboarding/``, ``accounts.onboarding.new_member_welcome``) once after each login, when they reach Home within a
+minute of it, until they finish. It leads to the profile wizard (``/onboarding/wizard/``, ``OnboardingWizard``), which
+asks for their details, their contact information, and then whether they agree to the LNL Repeater Guidelines (above),
+a step left out for someone who already has. The phone number isn't checked. Finishing sets ``User.onboarded``.
+Someone whose profile is locked is sent back to Home instead.
+
+Anyone whose profile has no first name, last name or email (``User.is_complete``) sees a banner on every page saying
+they haven't finished it. It links to the wizard for a member who hasn't been onboarded, and to *Edit profile* for
+everyone else.
 
 WPI IDs
 -------
@@ -158,8 +226,12 @@ A person's WPI ID (``User.student_id``, shown as *Student ID*) is how a card swi
   before they used the login's username and may be a second account for someone.
 
 A WPI ID is digits only, nine at most (``graph.wpi_id``). No path gives one ID to two accounts, since a swipe would find
-the wrong person; the login and the pickers leave it blank and log it, and the import lists it. Onboarding still asks
-for the ID, already filled in when the directory had it.
+the wrong person: the login and the pickers leave it blank and log it, the import lists it, and the profile, onboarding
+and the admin refuse it (``graph.typed_wpi_id``). A person can fill in their own, on their profile or in onboarding, only
+while it is blank. After that it takes ``accounts.change_user``, so an officer corrects a wrong one.
+
+``STUDENT_AUTO_ID`` (off unless set) is an older source: a server whose own accounts are WPI's fills in a blank ID
+from them (``accounts/ldap.py``).
 
 The Secretary page
 ------------------
@@ -167,13 +239,28 @@ The Secretary page
 The Secretary tab (the ``change_membership`` permission) has two views. *Membership* (``/db/members/secretary/``,
 ``accounts.views.secretary_dashboard``) has the numbers a vote needs and who may be due a change of membership, under a
 line naming any term whose meeting rooms still need booking. Who may be due a change comes from
-``accounts.views.membership_changes``, which the Secretary's *Active status changes* on Home counts too. *Terms and meetings* (``/db/members/secretary/terms/``,
-``accounts/secretary.py``) shows one academic year (``?year=2026`` for 2026 to 2027): a card for each term with its days
-of classes, its weekly meetings (``meetings.TermMeeting``, see :doc:`meetings`) and the calendar notes in the days it
-counts, and above them *Rooms to book*. Its pages change a term's days of classes, a term's meetings, and add a new
-year's terms. Each needs ``events.change_term`` as well as ``change_membership``, and adding a year needs
-``events.add_term`` too; officers have all three (events migration 0079). The edit buttons show only to someone who has
-them. Notes are added and changed on the Calendar page's own pages, which come back here.
+``accounts.views.membership_changes``, which the Secretary's *Active status changes* on Home counts too:
+
+- **To activate:** associates who in the last 17 weeks worked 5 different events, at least one in each category ticked
+  *Required for activation* in the admin, and came to 3 meetings, and who hold PIT 1 or higher. Those missing only the
+  PIT or a category are listed apart.
+- **To deactivate:** Active members not on Away who in the last 8 weeks have fewer than 4 entries of hours and came to
+  fewer than 4 General meetings. Either one is enough to stay off the list.
+- **To make associate:** people in no group with any hours or meeting in the last 8 weeks.
+- **On away status:** Away members with an end date. Nothing ends it for them.
+
+These are suggestions: nobody's group changes until someone changes it on their profile.
+
+*Terms and meetings* (``/db/members/secretary/terms/``, ``accounts/secretary.py``) shows one academic year
+(``?year=2026`` for 2026 to 2027): a card for each term with its days of classes, its weekly meetings
+(``meetings.TermMeeting``, see :doc:`meetings`) and the calendar notes in the days it counts, and above them *Rooms to
+book*. Its pages change a term's days of classes, a term's meetings, and add a new year's terms. Each needs
+``events.change_term`` as well as ``change_membership``, and adding a year needs ``events.add_term`` too; events
+migration 0079 gave the Officer group both terms permissions. The edit buttons show only to someone who has them.
+Notes are added and changed on the Calendar page's own pages, which come back here.
+
+The Hall of Shame (``/db/members/shame/``, ``accounts.view_member``) lists active members who owe crew chief reports. No
+menu or page links to it.
 
 Models
 ------

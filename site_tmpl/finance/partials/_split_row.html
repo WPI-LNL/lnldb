@@ -1,22 +1,22 @@
 {# One entry of a split, and the template "Add an entry" copies. #}
 <tr class="fin-split-row"{% if form.instance.pk %} data-saved{% endif %}>
     {{ form.id }}
-    <td>{{ form.amount }}</td>
-    <td>{{ form.description }}</td>
+    <td data-label="Amount">{{ form.amount }}</td>
+    <td data-label="Description">{{ form.description }}</td>
     {% if txn.net_amount > 0 %}
-        <td>
+        <td data-label="Event, multi-bill or revenue type">
             {{ form.linked_event }}
             <div class="mb-3 fin-cell-group" title="{{ form.linked_multibill.help_text }}">{{ form.linked_multibill }}</div>
             {{ form.non_event_revenue_type }}
         </td>
-        <td>
+        <td data-label="Into fund / request">
             {{ form.fund_source }}
             <div class="mb-3 fin-cell-group">{{ form.funding_request }}</div>
         </td>
     {% else %}
-        <td>{{ form.fund_source }}</td>
-        <td>{{ form.lnl_spend_category }}</td>
-        <td>
+        <td data-label="Fund">{{ form.fund_source }}</td>
+        <td data-label="Spend category">{{ form.lnl_spend_category }}</td>
+        <td data-label="SGA line">
             {% comment %}
                 The request box narrows the line
                 picker under it, as on a queue row;
@@ -44,20 +44,14 @@
                 </details>
             </div>
         </td>
-        <td>{{ form.linked_event }}</td>
+        <td data-label="Incurred for event">{{ form.linked_event }}</td>
     {% endif %}
-    <td>{{ form.project_tag }}</td>
-    <td>{{ form.audit_explanation }}</td>
+    <td data-label="Project">{{ form.project_tag }}</td>
+    <td data-label="Note">{{ form.audit_explanation }}</td>
     <td class="lnl-row-remove">{% include 'partials/_row_remove.html' with form=form %}</td>
 </tr>
 {% if form.errors %}
     <tr class="lnl-row-errors"><td colspan="9">
-        <div class="text-danger small">
-            {% for field, errors in form.errors.items %}
-                {% for error in errors %}
-                    <div>{{ field }}: {{ error }}</div>
-                {% endfor %}
-            {% endfor %}
-        </div>
+        {% include 'finance/partials/_line_errors.html' with form=form only %}
     </td></tr>
 {% endif %}

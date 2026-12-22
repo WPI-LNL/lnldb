@@ -15,6 +15,7 @@ from events.forms import PullItemForm
 from events.models import BaseEvent, EventAttachment, PullItem
 from events.visibility import can_view, visible_to
 from helpers.revision import set_revision_comment
+from helpers.util import row_id
 
 #: The most events the copy page lists. The find box searches only these.
 COPY_FROM = 300
@@ -36,7 +37,7 @@ def _pull_list_editor(request, id):
     """The event, if the person can change its pull list now. Anyone on the crew can, and whoever can change what the
     client pays, until the event is closed (``crew.on_crew``)."""
     event = get_object_or_404(BaseEvent, pk=id)
-    if not crew.on_crew(request.user, event):
+    if not crew.on_crew(request.user, event) or not can_view(request.user, event):
         raise PermissionDenied
     if event.closed:
         messages.error(request, 'Event is closed.')
@@ -58,6 +59,9 @@ def edit_pull_list(request, id):
         set_revision_comment('Edited the pull list', None)
         formset.save()
         event.save()  # saving the event gives the change a revision in its history
+        if priced and formset.has_changed():
+            from events.views.flow import _tell_of_charges  # which imports this module
+            _tell_of_charges(event, request.user, 'Gear')
         return _files_of(event)
     return render(request, 'event_pull_list.html', {'event': event, 'formset': formset, 'priced': priced,
                                                     'msg': 'Gear and prices' if priced else 'Pull list'})
@@ -82,21 +86,26 @@ def add_to_pull_list(request, id):
 @login_required
 def copy_pull_list(request, id):
     """Start from another event's pull list: the events with one that the person can see, newest first, and a button on
-    each that adds its lines here, unticked."""
+    each that adds its lines here, unticked. Crew who can't see events are offered only the ones they are on."""
     event, refused = _pull_list_editor(request, id)
     if refused:
         return refused
     if request.method == 'POST':
-        source = get_object_or_404(BaseEvent, pk=request.POST['source'] if request.POST.get('source', '').isdigit() else None)
+        source = get_object_or_404(BaseEvent, pk=row_id(request.POST.get('source')))
         if source.pk == event.pk or not can_view(request.user, source):
             raise PermissionDenied
         set_revision_comment('Copied the pull list from %s' % source.event_name, None)
-        count = copying.copy_pull_list(source, event)
+        count = copying.copy_pull_list(source, event,
+                                       may_price=request.user.has_perm('events.adjust_event_charges', event))
         event.save()  # saving the event gives the change a revision in its history
         messages.success(request, 'Added %d line%s from %s.' % (count, '' if count == 1 else 's', source.event_name))
         return _files_of(event)
-    sources = visible_to(request.user, BaseEvent.objects.filter(pull_list__isnull=False).exclude(pk=event.pk)) \
-        .distinct().select_related('location').prefetch_related('pull_list__source').order_by('-datetime_start')
+    sources = BaseEvent.objects.filter(pull_list__isnull=False).exclude(pk=event.pk)
+    if request.user.has_perm('events.view_events'):
+        sources = visible_to(request.user, sources)
+    else:
+        sources = sources.filter(positions__person=request.user)
+    sources = sources.distinct().select_related('location').prefetch_related('pull_list__source').order_by('-datetime_start')
     return render(request, 'event_pull_list_copy.html', {'event': event, 'sources': sources[:COPY_FROM]})
 
 

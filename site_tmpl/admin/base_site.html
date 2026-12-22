@@ -1,9 +1,9 @@
 {% extends "admin/base.html" %}
 {% comment %}
-    LNL's only change to Django's admin: the site name, and the black header with gray
-    breadcrumbs and table captions. Everything else is Django's own template, so the admin
-    follows Django upgrades by itself. Copied from Django 5.2's admin/base_site.html; keep
-    it that small.
+    LNL's only change to Django's admin: the site name, the black header with gray
+    breadcrumbs and table captions, and lists a finger can work. Everything else is Django's
+    own template, so the admin follows Django upgrades by itself. Copied from Django 5.2's
+    admin/base_site.html; keep it that small.
 {% endcomment %}
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
@@ -11,7 +11,19 @@
 {% block extrastyle %}{{ block.super }}
 <style>
     #header { background: #000; }
-    div.breadcrumbs, .module caption { background: #888; }
+    div.breadcrumbs, .module caption { background: #595959; }
+    /* A long name wraps before it reaches the History and View on site buttons, which float beside it. */
+    @media (min-width: 768px) { #content > h2 { padding-right: 14rem; } }
+    /* An iPhone zooms the page in on a box under 16px. :root, because a list's own sheet loads after this. */
+    @media (pointer: coarse) {
+        :root #toolbar #searchbar, :root #changelist :is(select, input:not([type="checkbox"], [type="submit"])) { box-sizing: border-box; height: auto; min-height: 2.5rem; padding: 6px 8px; font-size: 1rem; }
+        #changelist-search > div, #changelist .actions label { align-items: center; }
+        #changelist .actions label { display: inline-flex; max-width: 100%; }  /* or on a tablet the menu runs under the filters */
+        :root #changelist .actions select { min-width: 0; }
+        :root #changelist :is(button, [type="submit"]) { min-height: 2.5rem; }
+        :root input[type="checkbox"] { width: 1.5rem; height: 1.5rem; }
+        .module th a:not([class]) { padding-top: .6rem; padding-bottom: .6rem; }
+    }
 </style>
 {% endblock %}
 

@@ -14,28 +14,48 @@ Who gets what on an event (``BaseEvent``):
 
 - crew chiefs (``Position.tier``), lead of a department or not: view, edit text and times, attachments, reports,
   hours, billing details, charges and sensitive notes, and change the whole crew;
-- assigned crew (``positions__person``): view it and upload images, and edit the files and notes of the departments they
-  cover;
+- assigned crew (``positions__person``): view it. Its pull list is theirs to keep too, which ``events.crew`` decides;
 - the contact, the person who submitted it, and the client's associated people: view, edit text and times,
-  attachments, reports, and fund and billing details;
-- the contact and the client's people, not the person who submitted it: cancel, until the event has happened;
-- the client's owner: everything the client's people get, plus changing the contact and client;
+  attachments and billing details. They get ``edit_event_fund`` on it too, but the price list, fees and payer ask for
+  that permission site-wide, so those stay with officers;
+- the contact and the client's people, not the person who submitted it: cancel, until the event starts (``views.steps.may_cancel``);
+- the client's owner: the same as the client's people. Changing an event's requester or clients is for officers;
 - the LNL contact: view it, and call its rain plan;
-- anyone with hours on it (``hours__user``): view, add a report, upload images;
+- anyone with hours on it (``hours__user``): view it. They can leave a note about it too (``events.reports.may_note``);
 - the people of the client being billed, and whoever is in charge of it: bill it, edit the client's billing, view it.
 
-On a client, its associated people can view it, its events and members, create events and start a transfer; its
-owner can also edit it, its billing and its people. A report's author can change or delete it. A crew chief can
-see the survey results of their events (``events.surveys.may_see_results``). ``PERMISSION_LOGICS`` at the bottom is the registry django-permission reads.
+``event_images`` comes with several of these and is unused: nothing checks it.
+
+On a client, its associated people can view it, its events, members and billing, and start a transfer; its owner can
+also edit it, its billing and its people. A report's author can change or delete it. A crew chief can
+see the survey results of their events (``events.surveys.may_see_results``). ``PERMISSION_LOGICS`` at the bottom is the
+registry django-permission reads.
 """
 import logging
-import inspect
 
 from django.core.exceptions import PermissionDenied
 from permission.logics import PermissionLogic
-from permission.utils.field_lookup import field_lookup
 
 logger = logging.getLogger(__name__)
+
+
+def _leads_to(obj, path, user):
+    """Whether ``path`` (``contact``, ``org__associated_users``) leads from ``obj`` to this user, without loading the
+    people. It uses the rows a page has loaded with ``obj``."""
+    name, _, rest = path.partition('__')
+    if not rest and hasattr(obj, name + '_id'):
+        return user.pk is not None and getattr(obj, name + '_id') == user.pk
+    found = getattr(obj, name, None)
+    if not hasattr(found, 'all'):
+        return bool(rest) and _leads_to(found, rest, user)
+    rows = found.all()
+    if not rest:
+        return rows.filter(pk=user.pk).exists() if rows._result_cache is None else user in rows
+    rows = list(rows)
+    # A third step (the people of a client's associated clients) has always been taken only from a lone row.
+    if '__' in rest and len(rows) != 1:
+        return False
+    return any(_leads_to(row, rest, user) for row in rows)
 
 
 class AssocUsersCustomPermissionLogic(PermissionLogic):
@@ -61,23 +81,10 @@ class AssocUsersCustomPermissionLogic(PermissionLogic):
         if not user_obj.is_active:
             logger.debug("%s is not an active user" % user_obj)
             return False
-        # Collect the users at each lookup, flattening querysets and generators into one list.
         if isinstance(self.field_name, str):
             self.field_name = [self.field_name]
         for lookup in self.field_name:
-            authorized_users = field_lookup(obj, lookup)
-            if inspect.isgenerator(authorized_users):
-                try:
-                    authorized_users = list(*authorized_users)
-                except TypeError:
-                    authorized_users = list(field_lookup(obj, lookup))
-            else:
-                authorized_users = [authorized_users]
-            for user in authorized_users:
-                if hasattr(user, 'all'):
-                    authorized_users.extend(user.all())
-                    authorized_users.remove(user)
-            if user_obj in authorized_users:
+            if _leads_to(obj, lookup, user_obj):
                 if perm in self.denied:
                     logger.debug("%s - DENIED for %s in lookup '%s'" % (perm, user_obj, lookup))
                     raise PermissionDenied()
@@ -91,8 +98,13 @@ class _PositionPermLogic(PermissionLogic):
     which = {}
 
     def has_perm(self, user_obj, perm, obj=None):
-        return perm in self.perms and obj is not None and user_obj.is_authenticated and user_obj.is_active \
-            and obj.positions.filter(person=user_obj, **self.which).exists()
+        if perm not in self.perms or obj is None or not user_obj.is_authenticated or not user_obj.is_active:
+            return False
+        rows = obj.positions.all()
+        if rows._result_cache is None:
+            return rows.filter(person=user_obj, **self.which).exists()
+        return any(row.person_id == user_obj.pk and all(getattr(row, name) == value for name, value in self.which.items())
+                   for row in rows)
 
 
 class CrewChiefPermLogic(_PositionPermLogic):
@@ -112,6 +124,7 @@ class PositionPermLogic(_PositionPermLogic):
 
 
 class EventContactPermLogic(AssocUsersCustomPermissionLogic):
+    """The requester: the one person LNL talks to about the event."""
     field_name = 'contact'
     perms = ('events.view_events', 'events.event_images', 'events.cancel_event',
              'events.event_attachments', 'events.edit_event_times',
@@ -121,6 +134,7 @@ class EventContactPermLogic(AssocUsersCustomPermissionLogic):
 
 
 class EventCreatorPermLogic(AssocUsersCustomPermissionLogic):
+    """Whoever submitted it, who can't cancel it as the requester can."""
     field_name = 'submitted_by'
     perms = ('events.view_events', 'events.event_images',
              'events.event_attachments', 'events.edit_event_times',
@@ -130,6 +144,7 @@ class EventCreatorPermLogic(AssocUsersCustomPermissionLogic):
 
 
 class EventOrgMemberPermLogic(AssocUsersCustomPermissionLogic):
+    """The people of the event's clients."""
     field_name = 'org__associated_users'
     perms = ('events.view_events', 'events.event_images', 'events.cancel_event',
              'events.event_attachments', 'events.edit_event_times',
@@ -139,27 +154,32 @@ class EventOrgMemberPermLogic(AssocUsersCustomPermissionLogic):
 
 
 class EventOrgOwnerPermLogic(AssocUsersCustomPermissionLogic):
+    """Whoever is in charge of one of its clients."""
     field_name = 'org__user_in_charge'
     perms = EventOrgMemberPermLogic.perms  # changing an event's requester or clients is for officers
 
 
 class LNLContactPermLogic(AssocUsersCustomPermissionLogic):
+    """The officer looking after it, who can call its rain plan."""
     field_name = 'lnl_contact'
     perms = ('events.view_events', 'events.view_hidden_event', 'events.call_rain_plan')
 
 
 class WorkedAtEventPermLogic(AssocUsersCustomPermissionLogic):
+    """Anyone with hours on it, so they can always find what they worked."""
     field_name = 'hours__user'
     perms = ('events.view_events', 'events.event_images')
 
 
 class OrgMemberPermLogic(AssocUsersCustomPermissionLogic):
+    """A client's people. ``events.create_org_event`` is unused: nothing checks it."""
     field_name = 'associated_users'
     perms = ('events.view_org', 'events.list_org_events', 'events.list_org_members', 'events.create_org_event',
              'events.show_org_billing', 'events.transfer_org_ownership')
 
 
 class OrgOwnerPermLogic(AssocUsersCustomPermissionLogic):
+    """Whoever is in charge of a client."""
     field_name = 'user_in_charge'
     perms = OrgMemberPermLogic.perms + ('events.edit_org', 'events.edit_org_billing', 'events.edit_org_members',
                                         'events.deprecate_org', 'events.list_org_hidden_events')
@@ -173,6 +193,7 @@ class BillingOrgPermLogic(AssocUsersCustomPermissionLogic):
 
 
 class ReportAuthorPermLogic(AssocUsersCustomPermissionLogic):
+    """Whoever wrote a crew chief report."""
     field_name = 'crew_chief'
     perms = ('events.delete_ccreport', 'events.change_ccreport')
 

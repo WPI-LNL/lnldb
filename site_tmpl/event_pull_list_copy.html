@@ -25,11 +25,11 @@
             <tbody>
             {% for source in sources %}
                 <tr class="{{ source|projection_class:films }}">
-                    <td data-label="Event"><a href="{% url 'events:detail' source.pk %}#files">{{ source.event_name }}</a>{{ source|projection_word:films }}</td>
-                    <td data-label="When" class="text-nowrap">{{ source.datetime_start|date:"M j, Y" }}</td>
+                    <td data-col="title"><a href="{% url 'events:detail' source.pk %}#files">{{ source.event_name }}</a>{{ source|projection_word:films }}</td>
+                    <td data-label="When" class="text-nowrap">{{ source.datetime_start|day }}</td>
                     <td data-label="Where">{{ source.location|or_dash }}</td>
                     <td data-label="On its list">{% with rows=source.pull_list.all %}{{ rows|length }} line{{ rows|length|pluralize }}<div class="lnl-row-meta">{% for row in rows %}{{ row.quantity }} &times; {{ row.item }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endwith %}</td>
-                    <td data-label="">
+                    <td data-col="actions">
                         <form method="post">
                             {% csrf_token %}
                             <input type="hidden" name="source" value="{{ source.pk }}">

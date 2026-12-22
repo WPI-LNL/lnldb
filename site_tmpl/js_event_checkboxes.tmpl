@@ -1,21 +1,22 @@
 <script type="text/javascript">
     $(document).ready(function () {
+        function ticked() {
+            return $("input.eventselect[type='checkbox']:checked").map(function () { return this.value; }).get().join(",");
+        }
+        // Nothing to get until something is ticked. Asked again as the boxes open: back from a PDF, they are still ticked.
+        function offer() {
+            $("#submitselect-workorders, #submitselect-bills").prop("disabled", !ticked());
+        }
         $("#showselect").click(function(){
             $(".eventselect").toggleClass("d-none");
+            offer();
         });
+        $("input.eventselect").on("change", offer);
         $("#submitselect-workorders").click(function(){
-            var selectedids = $("input.eventselect[type='checkbox']:checked").map(
-                function () {return this.value;}).get().join(",");
-            var baseurl = "{{pdfurl_workorders}}";
-            var target = baseurl + selectedids + "/"
-            window.location.href = target
+            window.location.href = "{{pdfurl_workorders}}" + ticked() + "/";
         });
         $("#submitselect-bills").click(function(){
-            var selectedids = $("input.eventselect[type='checkbox']:checked").map(
-                function () {return this.value;}).get().join(",");
-            var baseurl = "{{pdfurl_bills}}";
-            var target = baseurl + selectedids + "/"
-            window.location.href = target
+            window.location.href = "{{pdfurl_bills}}" + ticked() + "/";
         });
     })
 </script>

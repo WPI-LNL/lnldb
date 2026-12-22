@@ -8,8 +8,8 @@ in when you arrive and out when you leave. You don't have to be a member yet, an
 Three ways to be on an event
 ----------------------------
 
-- **Crew chiefs** are in charge. Each covers one or more departments, such as lighting or sound, and one of them may be
-  marked the lead of a department so everyone knows who to ask.
+- **Crew chiefs** are in charge. Each covers one or more departments, such as lighting or sound, and may be marked the
+  lead of one so everyone knows who to ask.
 - **Assigned crew** are people who have to be there for a job, such as the LD or an A2.
 - **Stagehands** are everyone else who comes to help. Sign up so the chiefs know to expect you, or just turn up.
 
@@ -37,26 +37,28 @@ Check in
 On your phone, go to `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_, or use the button on Home while an event is on. Tap
 `Check in` and pick the event.
 
-Check-in opens when the event's first part starts, which is setup if setup is on its schedule, and closes five hours after
-the last part ends. You can be checked in to one event at a time.
+Check-in opens when the event's first part starts, which is setup if setup is on its schedule, and closes five hours
+after the last part ends. You can be checked in to one event at a time.
 
 Check out
 ---------
 
 1. Tap `Check out`, and correct the times if you need to.
-2. Split your hours between what you helped with, such as lighting and sound. Use `General` for anything else. If you were
-   crew for one department, your hours are already filled in.
+2. Split your hours between what you helped with, such as lighting and sound. Use `General` for anything else. If you
+   were crew for one department, your hours are already filled in.
 
-Time is rounded down to the quarter hour.
+If you worked before check-in opened, such as an early load-in that isn't on the schedule, ask an officer to add it. Time
+is rounded down to the quarter hour. If it comes to more than a day, you are asked to tick that it's right.
 
-If you put the hours under the wrong thing, go to `My work` > `My events`, find the event under `Hours you worked` and click
-`Change`. You can share them out again, but the total stays the same. Ask a crew chief if that's wrong.
+If you put the hours under the wrong thing, go to `My work` > `My events`, find the event under `Hours you worked` and
+click `Change`. You can share them out again, but the total stays the same. Ask a crew chief if that's wrong.
 
 If you forget to check out
 --------------------------
 
-The site closes your check-in once the event is over and asks you when you left, by email or Slack, whichever you picked in
-your preferences. Follow the link, or find it under `My calls`. A crew chief can answer for you.
+The site closes your check-in once the event is over and asks you when you left, by email or Slack, whichever you picked
+in your preferences. Follow the link, or find it under `My calls`. A crew chief can answer for you. The same happens if
+your card is swiped out at the door more than a day after you came.
 
 For crew chiefs
 ---------------
@@ -72,20 +74,21 @@ On the event's `Crew` tab:
   parts of the event someone is called for; it then says how many, such as *2 of 7*. `Add someone` adds a row, and the
   × at the end of a row takes it away.
 - Every crew chief writes a report, lead or not, and any chief can change the whole crew.
-- The tab lists the chiefs, the assigned crew, the stagehands who signed up and anyone who walked up, each with whether they
-  came: here, came with their hours, or didn't check in once check-in has closed.
+- The tab lists the chiefs, the assigned crew, the stagehands who signed up and anyone who walked up, each with whether
+  they came: here, came with their hours, or didn't check in once check-in has closed.
 - `When did they leave?` answers for someone who never checked out. `Remove` takes away a check-in that shouldn't be
   there.
-- `Edit hours` is for correcting hours, or typing them for someone who never checked in.
+
+On its `Reports` tab, `Edit hours` is for correcting hours, or typing them for someone who never checked in.
 
 Assigned crew can see the event and keep its pull list.
 
 For exec
 --------
 
-On `Open positions`, `interested` beside a job shows who asked, how often they've done it, what else they're on that week and
-their trainings. Pick someone and click `Give it to them`. They're told, and everyone else's asking is closed. Someone
-already on the event's crew keeps their row, which gets the new job added.
+On `Open positions`, `interested` beside a job shows who asked, how often they've done it, what else they're on that
+week and their trainings. Pick someone and click `Give it to them`. They're told, and everyone else's asking is closed.
+Someone already on the event's crew keeps their row, which gets the new job added.
 
 An event needs a chief while it has none, books a department no chief covers, or has a chief still wanted. Every morning
 the VP list (the Head Projectionist's for films) gets the confirmed events in the next week that need one, and which
@@ -97,7 +100,7 @@ Checking people in by ID card
 -----------------------------
 
 On the check-in page, `Bulk check-in` lets officers and the event's crew chiefs check people in and out by scanning or
-swiping their WPI ID. The first swipe checks them in, the next one checks them out. Nobody is asked how their hours split,
-so correct those afterwards if it matters.
+swiping their WPI ID. The first swipe checks them in, the next one checks them out. Nobody is asked how their hours
+split, so correct those afterwards if it matters.
 
 It only opens while the event's check-in is open. If it says `Invalid ID`, the person's ID number isn't on their profile.

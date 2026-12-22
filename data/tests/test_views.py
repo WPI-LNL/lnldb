@@ -1,6 +1,11 @@
+"""The maintenance page, and who finds what on the search page."""
+from django.conf import settings
 from django.contrib.auth.models import Group, Permission
+from django.http import HttpResponse
+from django.test import RequestFactory, TestCase
 import logging
 from django.shortcuts import reverse
+from data.middleware import UndoFailedRevisionMiddleware
 from .util import ViewTestCase
 from events.tests.generators import UserFactory
 
@@ -22,7 +27,7 @@ class DataViewsTestCase(ViewTestCase):
         self.assertContains(self.client.get(reverse("search"), {'q': 'ell'}), "Ellen")
 
     def test_search_shows_only_what_you_may_open(self):
-        """ The old search listed every member, client and event to anyone signed in. """
+        """ A member's name is found only by someone who may see members. """
         ellen = UserFactory.create(password="123", first_name="Ellen")
         ellen.groups.add(Group.objects.get_or_create(name='Active')[0])
         response = self.client.get(reverse("search"), {'q': 'ell'})
@@ -33,6 +38,20 @@ class DataViewsTestCase(ViewTestCase):
         UserFactory.create(password="123", first_name="Ellery")
         self.user.user_permissions.add(Permission.objects.get(codename='view_member'))
         self.assertNotContains(self.client.get(reverse("search"), {'q': 'ellery'}), "Ellery")
+
+
+class UndoFailedRevisionTests(TestCase):
+    """A request that ends in an error page saves nothing (``data.middleware.UndoFailedRevisionMiddleware``)."""
+
+    def test_an_error_page_undoes_what_was_saved_and_a_normal_answer_keeps_it(self):
+        self.assertIn('data.middleware.UndoFailedRevisionMiddleware', settings.MIDDLEWARE)
+        for status, kept in ((500, False), (200, True)):
+            def view(request):
+                Group.objects.create(name='Half done')
+                return HttpResponse('Words', status=status)
+            response = UndoFailedRevisionMiddleware(view)(RequestFactory().post('/'))
+            self.assertEqual((response.status_code, response.content), (status, b'Words'))
+            self.assertEqual(Group.objects.filter(name='Half done').exists(), kept)
 
 
 class ErrorPreviewTests(ViewTestCase):

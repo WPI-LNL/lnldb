@@ -2,8 +2,9 @@
 Categories, Rules and Settings (Treasurer)
 ==========================================
 
-Most of what the finance app knows about LNL (its spend categories, its funds, which Workday codes mean what) is
-kept in tables you can change yourself, without asking the webmaster for a new version of the site. They are all in the Django admin.
+Most of what the finance app knows about LNL (its spend categories, its funds, which Workday codes mean what) is kept in
+tables you can change yourself, without asking the webmaster for a new version of the site. They are all in the Django
+admin.
 
 .. caution::
     **Permission Required:** Admin access
@@ -48,7 +49,7 @@ Fiscal year starts in                               July. Change it only if WPI 
 Student organization fund                           The Workday fund number (810) that marks a client as a student
                                                     organization rather than a department.
 Past years / Future years in the picker             How many fiscal years the filter bar offers.
-Billing digest: waiting on client after (days)      How long after a bill was last emailed the weekly billing digest
+Billing digest: waiting on client after (days)      How long after a bill was last sent the weekly billing digest
                                                     lists it, if the client hasn't sent the worktag (14). See
                                                     :doc:`billing`.
 Billing digest: waiting on approval after (days)    How long after an ISD was created the digest lists it, if the
@@ -93,9 +94,10 @@ Funds, Revenue Sources and Accounts
 -----------------------------------
 
 These rarely change, and a mistake here affects every balance, so check with the webmaster first. Each fund says which
-account it is **held in**, what happens to it **at year end**, whether spending from it **must name a funding request
-line**, and which Workday **fund codes** or **Tracking values** mean it. Each revenue source can say which fund its
-money **goes into**; the queue then fills that fund in and warns about any other, which you can still save.
+account it is **held in**, what happens to it **at year end**, whether its spending is **charged to lines of** funding
+requests, of budgets or of nothing, and which Workday **fund codes** or **Tracking values** mean it. Each revenue
+source can say which fund its money **goes into**; the queue then fills that fund in and warns about any other, which
+you can still save.
 
 A Workday code renamed or renumbered by WPI is fixed here, not in the code: change the code on the matching row.
 
@@ -104,10 +106,11 @@ Take a Copy of the Books
 
 **Books transfers** > **Export the books** downloads the whole of the books as one zip of spreadsheets (CSV files):
 every Workday line and entry, funding request, encumbrance, bill and multi-bill, with each one's history, and the
-receipts unless you untick them. Excel, Numbers or Google Sheets can open each file, and its README says what every column means. Keep it as
-private as the books: it has every client's billing in it. Each copy taken is listed there, with who took it and when.
+receipts unless you untick them (they need the permission to view uploaded receipts). Excel, Numbers or Google Sheets
+can open each file, and its README says what every column means. Keep it as private as the books: it has every client's
+billing in it. Each copy taken is listed there, with who took it and when.
 
 Bringing a copy back in (**Import a books file**) is for the webmaster, who checks it first: it only goes into empty
 books, or replaces them.
 
-`Last Modified: December 16, 2026`
+`Last Modified: December 21, 2026`

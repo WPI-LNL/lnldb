@@ -91,7 +91,7 @@
                                 </span>
                             {% endif %}
                         </span>
-                        <span class="d-print-none">
+                        <span class="d-print-none d-flex flex-wrap gap-1">
                             {# Both choices shown, the one in force pressed in, like the filter bar's side. #}
                             <span class="btn-group" role="group">
                                 <a href="?children=0&amp;{{ filter_state.querystring }}"
@@ -171,7 +171,7 @@
                 <div class="card">
                     <div class="card-header">Entries</div>
                     <div class="lnl-table-wrap">
-                        <table class="table table-hover lnl-table">
+                        <table class="table table-hover lnl-table lnl-stack-table fin-title-first">
                             <thead>
                                 <tr>
                                     <th>Date</th>
@@ -188,19 +188,19 @@
                             <tbody>
                                 {% for entry in entries %}
                                     <tr>
-                                        <td class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
-                                        <td>FY{{ entry.fiscal_year|stringformat:"s"|slice:"2:" }}</td>
-                                        <td>
+                                        <td data-label="Date" class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
+                                        <td data-label="FY">FY{{ entry.fiscal_year|stringformat:"s"|slice:"2:" }}</td>
+                                        <td data-col="title">
                                             <a href="{% url 'finance:entry-detail' entry.pk %}">
                                                 {{ entry.description|default:"(untitled)" }}</a>
                                             {% if entry.refund_of %}<span class="lnl-tag lnl-tag-info">Refund</span>{% endif %}
                                         </td>
-                                        <td>{% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}{% else %}<span class="text-body-secondary">encumbrance</span>{% endif %}</td>
-                                        <td class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
-                                        <td>{{ entry.lnl_spend_category|or_dash }}</td>
-                                        <td>{{ entry.fund_source|or_dash }}</td>
-                                        <td>{% if entry.project_tag %}{{ entry.project_tag.name }}{% endif %}</td>
-                                        <td>{% if entry.parent_transaction %}<code>{{ entry.parent_transaction.reference }}</code>{% else %}<span class="lnl-na">—</span>{% endif %}</td>
+                                        <td data-label="Payee">{% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}{% else %}<span class="text-body-secondary">encumbrance</span>{% endif %}</td>
+                                        <td data-label="Amount" class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
+                                        <td data-label="Category">{{ entry.lnl_spend_category|or_dash }}</td>
+                                        <td data-label="Fund">{{ entry.fund_source|or_dash }}</td>
+                                        <td data-label="Project">{% if entry.project_tag %}{{ entry.project_tag.name }}{% endif %}</td>
+                                        <td data-label="Workday ref">{% if entry.parent_transaction %}<code>{{ entry.parent_transaction.reference }}</code>{% else %}<span class="lnl-na">—</span>{% endif %}</td>
                                     </tr>
                                 {% empty %}
                                     <tr><td colspan="9">
@@ -215,7 +215,7 @@
                                 <tfoot>
                                     <tr>
                                         <th colspan="4" class="text-end">Total</th>
-                                        <th class="lnl-num">{{ total_cost|money }}</th>
+                                        <th class="lnl-num">{{ total_cost|negate|money }}</th>
                                         <th colspan="4"></th>
                                     </tr>
                                 </tfoot>
@@ -228,7 +228,7 @@
                     <div class="lnl-empty-state">
                         <span class="bi bi-inbox"></span>
                         <strong>Pick a project from the tree.</strong>
-                                            </div>
+                    </div>
                 </div>
             {% endif %}
         </div>

@@ -28,15 +28,45 @@ class CCAdmin(admin.ModelAdmin):
     list_display = ('uuid',)
 
 
-admin.site.register(models.Meeting)
+class MeetingAdmin(admin.ModelAdmin):
+    """Meetings. Closed minutes are left out for whoever may not see them."""
+
+    def get_exclude(self, request, obj=None):
+        return () if request.user.has_perm('meetings.view_mtg_closed') else ('minutes_private',)
+
+    def lookup_allowed(self, lookup, value, request):
+        """Nor can they narrow the list by closed minutes."""
+        return (not lookup.startswith('minutes_private') or request.user.has_perm('meetings.view_mtg_closed')) \
+            and super().lookup_allowed(lookup, value, request)
+
+
+class MtgAttachmentAdmin(admin.ModelAdmin):
+    """Meetings' files. Closed ones are left out for whoever may not see them."""
+
+    def get_queryset(self, request):
+        files = super().get_queryset(request)
+        return files if request.user.has_perm('meetings.view_mtg_closed') else files.filter(private=False)
+
+    def save_model(self, request, obj, form, change):
+        """A file added here is by whoever adds it."""
+        if not change:
+            obj.author = request.user
+        super().save_model(request, obj, form, change)
+
+
+admin.site.register(models.Meeting, MeetingAdmin)
 admin.site.register(models.MeetingType, MeetingTypeAdmin)
 admin.site.register(models.TermMeeting, TermMeetingAdmin)
 admin.site.register(models.MeetingAnnounce, MAAdmin)
+
+
 @admin.register(models.TargetEmailList)
 class TargetEmailListAdmin(admin.ModelAdmin):
     """The mailing lists notices go to. The one ticked Default is where new ones start."""
     list_display = ('name', 'email', 'is_default')
     list_editable = ('is_default',)
+
+
 admin.site.register(models.AnnounceSend)
 admin.site.register(models.CCNoticeSend, CCAdmin)
-admin.site.register(models.MtgAttachment)
+admin.site.register(models.MtgAttachment, MtgAttachmentAdmin)

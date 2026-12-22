@@ -9,6 +9,7 @@ multi-bill from ticked events; the event page's *Next step* box; and the
 site menu, where the events app's billing lists gave way to the page.
 """
 import datetime
+import re
 from decimal import Decimal
 
 import reversion
@@ -92,6 +93,21 @@ def grant(user, *codenames):
 # ---------------------------------------------------------------------------
 
 class StageTests(TestCase):
+
+    def test_a_correction_after_an_isd_starts_again(self):
+        """ The first bill's ISD left the event ticked, which says nothing about the second bill. """
+        gala = show('Gala', entered_into_workday=True)
+        first = bill(gala, billed_days_ago=20, emailed_days_ago=19, paid_days_ago=9)
+        first.isd_number = '25000001-ISD'
+        first.save()
+        second = bill(gala, '150.00', billed_days_ago=2)
+        for number in ('25000001-ISD', None):  # one from before numbers were kept is paid, which says the same
+            Billing.objects.filter(pk=first.pk).update(isd_number=number)
+            for found in (item(gala), billing.billing_items()[0]):
+                self.assertEqual((found.stage, found.not_sent, found.bill), (billing.READY, True, second))
+        gala.worktag = '1234-CC'  # sent for the first bill, and on the event still
+        gala.save()
+        self.assertEqual(item(gala).stage, billing.CREATE_ISD)
 
     def test_reviewed_with_no_bill_is_ready_to_bill_since_the_review(self):
         gala = show('Gala', reviewed_days_ago=4)
@@ -288,6 +304,12 @@ class StageDateTests(TestCase):
         self.save_with_comment(billing.WORKDAY_ENTERED_COMMENT, 1, entered_into_workday=True)
         self.assertEqual((item(self.gala).stage, item(self.gala).since), (billing.WAITING_ON_APPROVAL, days_ago(1)))
 
+    def test_a_correction_never_counts_from_before_it_was_billed(self):
+        self.save_with_comment(billing.WORKTAG_SENT_COMMENT, 9, worktag='1234-CC')
+        self.gala.billings.update(date_paid=days_ago(5))
+        bill(self.gala, '150.00', billed_days_ago=2)
+        self.assertEqual((item(self.gala).stage, item(self.gala).since), (billing.CREATE_ISD, days_ago(2)))
+
     def test_with_no_history_it_counts_from_the_last_email(self):
         self.gala.worktag = '1234-CC'
         self.gala.save()
@@ -325,7 +347,6 @@ class FilterTests(TestCase):
         self.assertEqual([found.name for found in billing.filter_items(items, is_projection=True)], ['Film'])
         self.assertEqual(sorted(found.name for found in billing.filter_items(items, is_projection=False)),
                          ['Concert with a screen', 'Film on the quad'])
-        self.assertEqual(billing.projection_event_ids([quad.pk]), set())
 
     def test_a_multibill_is_projections_when_every_event_on_it_is(self):
         films = [show('Film %s' % n, kind=film_kind()) for n in (1, 2)]
@@ -363,7 +384,7 @@ class ReadySectionTests(TestCase):
 class BillingPageTests(ViewTestCase):
 
     def setUp(self):
-        super(BillingPageTests, self).setUp()
+        super().setUp()
         grant(self.user, 'bill_event')
         self.url = reverse('finance:billing')
 
@@ -552,7 +573,7 @@ class MultiBillFromTickedEventsTests(ViewTestCase):
     """ The Ready to bill tab's ticked events open the new multi-bill form already ticked. """
 
     def setUp(self):
-        super(MultiBillFromTickedEventsTests, self).setUp()
+        super().setUp()
         grant(self.user, 'bill_event')
         self.soccomm = OrgFactory.create(name='SocComm')
 
@@ -577,6 +598,11 @@ class MultiBillFromTickedEventsTests(ViewTestCase):
         self.assertRedirects(resp, reverse('finance:multibill-detail', args=[made.pk]))
         self.assertEqual(set(made.events.all()), {gala, film})
 
+    def test_showing_more_events_keeps_the_ticked_ones(self):
+        film = show('Film', self.soccomm, billed_in_bulk=True)
+        resp = self.client.get('%s?events=%s' % (reverse('finance:multibill-new'), film.pk))
+        self.assertContains(resp, 'href="?show_nonbulk_events=true&amp;events=%s"' % film.pk)
+
     def test_ticked_events_for_different_clients_ask_first(self):
         films = [show('Film 1', self.soccomm, billed_in_bulk=True),
                  show('Film 2', OrgFactory.create(name='LNL'), billed_in_bulk=True)]
@@ -592,7 +618,7 @@ class MultiBillFromTickedEventsTests(ViewTestCase):
 class WorktagAndISDTests(ViewTestCase):
 
     def setUp(self):
-        super(WorktagAndISDTests, self).setUp()
+        super().setUp()
         grant(self.user, 'bill_event')
         self.client_org = OrgFactory.create(name='Admissions', worktag='5555-DE', workday_fund=110)
         self.gala = show('Gala', self.client_org)
@@ -623,6 +649,12 @@ class WorktagAndISDTests(ViewTestCase):
                          ('1234-CC', 810, TODAY))
         self.assertEqual(item(self.gala).stage, billing.CREATE_ISD)
 
+    def test_a_clients_name_is_shown_as_it_was_typed(self):
+        self.client_org.name = 'Stage <b>&</b> Screen'
+        self.client_org.save()
+        for url in (self.worktag_url, self.isd_url):
+            self.assertContains(self.client.get(url), 'on file for Stage &lt;b&gt;&amp;&lt;/b&gt; Screen from their')
+
     def test_a_worktag_that_does_not_look_like_one_is_a_check(self):
         resp = self.client.post(self.worktag_url, {'worktag': 'spring budget', 'fund': '110'})
         self.assertContains(resp, "SPRINGBUDGET doesn&#x27;t look like a worktag. Worktags normally look like "
@@ -638,7 +670,7 @@ class WorktagAndISDTests(ViewTestCase):
         form = resp.context['form']
         self.assertEqual((form.initial['worktag'], form.initial['fund'], form.initial['amount'],
                           form.initial['entered_on']), ('7777-GF', 220, Decimal('250.00'), TODAY))
-        self.assertContains(resp, "Filled in: sent by the client through the bill's form.")
+        self.assertContains(resp, "Filled in: sent by the client through the bill&#x27;s form.")
         self.assertContains(resp, 'Lens and Lights services for Gala')
 
     def test_recording_the_isd_locks_the_clients_form(self):
@@ -689,6 +721,30 @@ class WorktagAndISDTests(ViewTestCase):
         self.assertFalse(BaseEvent.objects.get(pk=self.gala.pk).entered_into_workday)
         self.assertEqual(item(self.gala).stage, billing.CREATE_ISD)
 
+    def test_enter_in_a_box_saves_rather_than_removes(self):
+        """ Enter presses the first submit button of the box's form, so the one that removes belongs to another form. """
+        self.isd('25000001-ISD')
+        self.bill.refresh_from_db()
+        self.bill.sent_on = TODAY
+        self.bill.save()
+        for url, name in ((self.isd_url, 'remove-isd'),
+                          (reverse('finance:bill-sent', args=[self.gala.pk, self.bill.pk]), 'unsend')):
+            page = self.client.get(url).content.decode()
+            button = re.search(r'<button[^>]*name="%s"[^>]*>' % name, page).group()
+            other = re.search(r' form="([^"]+)"', button).group(1)
+            self.assertRegex(page, r'<form method="post" id="%s"><input[^>]*csrf' % other)
+
+    def test_a_multibills_isd_follows_the_events_on_it(self):
+        soccomm = OrgFactory.create(name='SocComm')
+        kept, gone, added = [show('Film %s' % n, soccomm, billed_in_bulk=True) for n in (1, 2, 3)]
+        bulk = multibill([kept, gone], soccomm, emailed_days_ago=2)
+        self.isd('25090200-ISD', url=reverse('finance:multibill-isd', args=[bulk.pk]), amount='300.00')
+        self.client.post(reverse('finance:multibill-edit', args=[bulk.pk]),
+                         {'events': [kept.pk, added.pk], 'name': 'Films', 'date_billed': TODAY.isoformat()})
+        self.assertEqual(set(bulk.events.all()), {kept, added})
+        self.assertEqual([BaseEvent.objects.get(pk=film.pk).entered_into_workday for film in (kept, gone, added)],
+                         [True, False, True])
+
     def test_not_once_paid_or_closed(self):
         self.bill.date_paid = TODAY
         self.bill.save()
@@ -724,7 +780,7 @@ class WorktagAndISDTests(ViewTestCase):
 class NoBillNeededTests(ViewTestCase):
 
     def setUp(self):
-        super(NoBillNeededTests, self).setUp()
+        super().setUp()
         grant(self.user, 'bill_event', 'view_events')
         self.gala = show('Gala')
         self.url = reverse('finance:no-bill-needed', args=[self.gala.pk])
@@ -747,6 +803,16 @@ class NoBillNeededTests(ViewTestCase):
         self.assertEqual(resp.context['form'].initial['reason'], NoBillNeeded.SGA_FUNDED)
         self.assertContains(resp, 'Filled in: the event is marked SGA-funded')
         self.assertFalse(NoBillNeeded.objects.exists())  # only ever saved by the Treasurer
+
+    def test_a_reason_the_treasurer_changed_is_theirs(self):
+        """ Undoing the review deletes only what the site decided by itself. """
+        decided = NoBillNeeded.objects.create(event=self.gala, reason=NoBillNeeded.NOT_APPLICABLE, automatic=True)
+        self.client.post(self.url, {'reason': NoBillNeeded.NOT_APPLICABLE, 'note': ''})
+        decided.refresh_from_db()
+        self.assertTrue(decided.automatic)
+        self.client.post(self.url, {'reason': NoBillNeeded.OTHER, 'note': 'Traded for a favor'})
+        decided.refresh_from_db()
+        self.assertFalse(decided.automatic)
 
     def test_other_needs_a_note(self):
         resp = self.client.post(self.url, {'reason': NoBillNeeded.OTHER, 'note': ' '})
@@ -779,7 +845,7 @@ class NoBillNeededTests(ViewTestCase):
 class NextStepBoxTests(ViewTestCase):
 
     def setUp(self):
-        super(NextStepBoxTests, self).setUp()
+        super().setUp()
         grant(self.user, 'view_events', 'view_event_billing', 'bill_event')
 
     def page(self, event):

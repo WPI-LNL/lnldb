@@ -100,7 +100,7 @@ class Command(BaseCommand):
         try:
             people = graph.everyone()
         except Exception as error:  # the directory, the network or a refusal: nothing is changed
-            raise CommandError("WPI's directory could not be read: %s" % error)
+            raise CommandError("WPI's directory could not be read: %s" % error) from error
         users = list(get_user_model().objects.order_by('username'))
         matched, doubtful, unmatched = match(users, people)
         holder = {user.student_id: user for user in users if user.student_id}

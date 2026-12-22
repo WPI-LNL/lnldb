@@ -1,4 +1,26 @@
 """Small helpers used across apps."""
+from django.utils.http import url_has_allowed_host_and_scheme
+
+
+def own_page(request, address, default):
+    """``address`` if it is a page of this site, else ``default``. For an address the browser sent, such as ``?next=``,
+    which could otherwise send someone on to a look-alike site."""
+    if address and url_has_allowed_host_and_scheme(address, allowed_hosts={request.get_host()},
+                                                   require_https=request.is_secure()):
+        return address
+    return default
+
+
+def row_id(text):
+    """The id a row could have, from what an address or a form sent, or None for nothing, words, a digit ``int`` can't read
+    (a superscript 2, which ``str.isdigit`` lets through) or a number longer than any id."""
+    text = (text or '').strip()
+    return int(text) if text.isdecimal() and len(text) <= 18 else None
+
+
+def row_ids(texts):
+    """The ids in a list of them (``row_id``), without the ones that can't be."""
+    return [pk for pk in map(row_id, texts) if pk is not None]
 
 
 def curry_class(cls, *args, **kwargs):

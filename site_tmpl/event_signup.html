@@ -12,11 +12,12 @@
         <p>This tells the crew chiefs who to expect. It doesn't hold you to anything, and you can turn up without it.</p>
         {% crispy form %}
         <button type="submit" class="btn btn-primary">{% if mine %}Save{% else %}I'm coming{% endif %}</button>
+        <a class="btn btn-outline-secondary" href="{% url 'events:detail' event.pk %}#crew">Cancel</a>
         {% if mine %}<button type="submit" name="cancel" value="1" class="btn btn-outline-danger" formnovalidate>I can't make it</button>{% endif %}
     </form>
 {% endblock %}
 
 {% block extras %}
     {{ block.super }}
-    <script src="{% static 'js/signup-times.js' %}"></script>
+    <script defer src="{% static 'js/signup-times.js' %}"></script>
 {% endblock %}

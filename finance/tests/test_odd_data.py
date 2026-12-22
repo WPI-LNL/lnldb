@@ -52,7 +52,7 @@ def overridden(record, rule, message='Odd', reason='Really', cleared=False):
         rule=rule, message=message, reason=reason, cleared_on=timezone.now() if cleared else None)
 
 
-class OddWorld(object):
+class OddWorld:
     """ One of every kind of data a check lets through. """
 
     def make_odd_world(self):
@@ -150,7 +150,7 @@ class OddWorld(object):
 class OddDataPagesTests(OddWorld, FinanceViewTestCase):
 
     def setUp(self):
-        super(OddDataPagesTests, self).setUp()
+        super().setUp()
         type(self.user).objects.filter(pk=self.user.pk).update(is_superuser=True)
         self.user = type(self.user).objects.get(pk=self.user.pk)
         self.client.force_login(self.user)

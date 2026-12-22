@@ -34,7 +34,7 @@ to Workday's figure. The arithmetic, for one account on one day:
 
 * **What billed events will pay in** is shown beside the funds, not in them:
   no cash has moved. Every payment for an event lands in the Event Production
-  account's own fund (Legacy in 226-AG) (a Projection showing's too) so
+  account's own fund, Legacy in 226-AG, a Projection showing's too, so
   each bill not yet paid is listed there with what is still owed on it, and
   *free once paid* says what Legacy will have when they all are: the payments
   come in, and the costs waiting for those same events move in with them. See
@@ -49,14 +49,14 @@ and this year's opening in the same moment. See
 import datetime
 from collections import defaultdict, namedtuple
 
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from finance.models import (ZERO, BalanceCheckpoint, FiscalYearClose, FundBehaviour, local_day, started_between,
-                            FundSource, FundTransfer, ParsedTransaction, PartitionCode, TransactionStatus,
-                            WorkdayTransaction, account_own_funds, books_start_date, fiscal_year_bounds, money,
-                            org_code_matches, partition_codes, worktag_value)
-from events.states import OFF
+                            FundSource, FundTransfer, MultiBilling, NoBillNeeded, ParsedTransaction, PartitionCode,
+                            TransactionStatus, WorkdayTransaction, account_own_funds, books_start_date,
+                            fiscal_year_bounds, money, org_code_matches, partition_codes, worktag_value)
+from events.states import LOCKED, OFF, State
 
 ONE_DAY = datetime.timedelta(days=1)
 
@@ -70,11 +70,12 @@ WAITING = 'waiting'
 BilledEvent = namedtuple('BilledEvent', 'event bill billed stopped payments')
 
 
-class UnpaidBill(object):
+class UnpaidBill:
     """ One bill not yet paid, as a fund row lists it: the event, its bill and what is still owed. """
 
     def __init__(self, event, bill, owed):
         self.event = event
+        self.event_id = event.pk  # what projection_marks marks a row by
         self.bill = bill
         self.owed = owed
 
@@ -107,30 +108,25 @@ def event_paid_days(event_ids):
     bill is marked paid on the day the last of its money reached Workday, so the
     cost and the payment covering it land in the fund together.
     """
-    from events.models import BaseEvent
-    from finance.calculators import latest_bill
-    from finance.models import no_bill_needed_for
+    from events.models import BaseEvent, StatusChange
+    from finance.calculators import latest_bills
 
-    if not event_ids:
+    ids = list(event_ids)
+    if not ids:
         return {}
-    out = {}
-    events = (BaseEvent.objects.non_polymorphic().filter(pk__in=list(event_ids))
-              .select_related('no_bill_needed').prefetch_related('billings', 'multibillings', 'status_changes'))
-    for event in events:
-        days = []
-        bill = latest_bill(event)
-        if bill is not None and bill.date_paid:
-            days.append(bill.date_paid)
-        no_bill = no_bill_needed_for(event)
-        if no_bill is not None:
-            days.append(local_day(no_bill.decided_on))
-        if event.closed:
-            # Closed before the day was recorded: it has stopped waiting, since when is unknown.
-            change = event.closed_change
-            days.append(local_day(change.at) if change and change.known else datetime.date.min)
-        if days:
-            out[event.pk] = min(days)
-    return out
+    days = defaultdict(list)
+    for event, bill in latest_bills(ids).items():
+        if bill.date_paid:
+            days[event].append(bill.date_paid)
+    for event, decided_on in NoBillNeeded.objects.filter(event__in=ids).values_list('event', 'decided_on'):
+        days[event].append(local_day(decided_on))
+    for event in (BaseEvent.objects.non_polymorphic().filter(pk__in=ids, state__in=LOCKED).only('state')
+                  .prefetch_related(Prefetch('status_changes',
+                                             StatusChange.objects.filter(to_state=State.CLOSED)))):
+        # Closed before the day was recorded: it has stopped waiting, since when is unknown.
+        change = event.closed_change
+        days[event.pk].append(local_day(change.at) if change and change.known else datetime.date.min)
+    return {event: min(found) for event, found in days.items()}
 
 
 def account_code_for(worktags, codes=None):
@@ -147,7 +143,7 @@ def account_code_for(worktags, codes=None):
     return None
 
 
-class Books(object):
+class Books:
     """
     Everything the arithmetic reads, loaded once.
 
@@ -157,7 +153,9 @@ class Books(object):
     the hundred aggregates that would otherwise be.
     """
 
-    def __init__(self):
+    def __init__(self, prices=None):
+        #: A :class:`finance.activity.Prices` to share with the rest of the page.
+        self.prices = prices
         self.start = books_start_date()
         self.accounts = list(PartitionCode.objects.order_by('code'))
         self.funds = {fund.pk: fund for fund in FundSource.objects.select_related('account')}
@@ -169,7 +167,6 @@ class Books(object):
         self.billing_account = next((account.code for account in self.accounts
                                      if not account.is_projection
                                      and account.code in self.own_fund_ids), None)
-        self._billed_events = None
 
         codes = partition_codes()
         #: ``{line pk: (date, amount, account code)}``. Every line: cash is a
@@ -396,12 +393,12 @@ class Books(object):
         return source is not None and source.account is not None and source.account.code == code
 
     # -- bills ----------------------------------------------------------------
-    @property
-    def billed_events(self):
+    def billed_events(self, day):
         """
-        A :data:`BilledEvent` for every event billed since the books started,
-        loaded the first time anything asks: most of what reads :class:`Books`
-        never does.
+        A :data:`BilledEvent` for every event billed since the books started
+        and still waiting for its payment at the end of ``day``. The paid
+        ones, nearly all of them, are dropped before anything about them is
+        loaded.
 
         The billed figure is :func:`~finance.calculators.event_billed`'s, a
         multi-bill shared out by price, so it is the bill the Owed to LNL
@@ -409,14 +406,10 @@ class Books(object):
         out, and so are events before the books start, whose payments were
         never imported.
         """
-        if self._billed_events is None:
-            self._billed_events = self._load_billed_events()
-        return self._billed_events
-
-    def _load_billed_events(self):
         from events.models import BaseEvent
-        from finance.calculators import (_event_queryset, _price_multibilled, event_billed,
-                                         latest_bill, multibill_income)
+        from finance.activity import Prices
+        from finance.calculators import (_event_queryset, event_billed, latest_bill, multibill_income,
+                                         price_multibilled)
 
         if self.start is None:
             return []
@@ -426,22 +419,25 @@ class Books(object):
                            ~Q(state__in=OFF),
                            started_between(self.start), kind__counts_in_stats=True)
                    .values_list('pk', flat=True).distinct())
+        stopped = event_paid_days(ids)
+        ids = [pk for pk in ids if stopped.get(pk) is None or stopped[pk] > day]
         if not ids:
             return []
-        stopped = event_paid_days(ids)
         payments = defaultdict(list)
         settled = ParsedTransaction.objects.revenue().filter(parent_transaction__isnull=False)
         for event, date, amount in (settled.filter(linked_event_id__in=ids)
                                     .values_list('linked_event_id', 'effective_date', 'amount')):
             payments[event].append((date, money(amount)))
+        # Their emails too: a fund row says where each bill stands (UnpaidBill.stage).
+        events = list(_event_queryset().filter(pk__in=ids)
+                      .prefetch_related('billings__billingemail_set', 'multibillings__multibillingemail_set'))
         # One price for each event, however many bills share out by them.
-        cache, out = {'prices': {}}, []
+        cache, out = {'prices': Prices() if self.prices is None else self.prices}, []
+        price_multibilled(events, cache['prices'])
         # A multi-bill's payment counts towards each event by its share.
         for entry, event, share in multibill_income(
                 settled.filter(linked_multibill__events__in=ids).distinct(), cache['prices']):
             payments[event.pk].append((entry.effective_date, share))
-        events = list(_event_queryset().filter(pk__in=ids))
-        _price_multibilled(events, cache['prices'])
         for event in events:
             billed, _ = event_billed(event, cache)
             out.append(BilledEvent(event, latest_bill(event), billed, stopped.get(event.pk),
@@ -464,14 +460,18 @@ class Books(object):
         """
         if code != self.billing_account:
             return []
+        from finance.calculators import multibill_owed
+
+        items = [item for item in self.billed_events(day)
+                 if item.bill is not None and item.billed is not None and item.bill.date_billed <= day]
+        shared = multibill_owed({item.bill.pk: item.bill for item in items if isinstance(item.bill, MultiBilling)}.values(),
+                                {} if self.prices is None else {'prices': self.prices}, day)
         out = []
-        for item in self.billed_events:
-            if item.bill is None or item.billed is None or item.bill.date_billed > day:
-                continue
-            if item.stopped is not None and item.stopped <= day:
-                continue
-            received = sum((amount for date, amount in item.payments if date <= day), ZERO)
-            owed = item.billed - received
+        for item in items:
+            if isinstance(item.bill, MultiBilling):
+                owed = shared[item.bill.pk].get(item.event.pk, ZERO)
+            else:
+                owed = item.billed - sum((amount for date, amount in item.payments if date <= day), ZERO)
             if owed > 0:
                 out.append(UnpaidBill(item.event, item.bill, owed))
         out.sort(key=lambda unpaid: (unpaid.bill.date_billed, unpaid.event.pk))
@@ -482,7 +482,7 @@ class Books(object):
 # One year, laid out
 # ---------------------------------------------------------------------------
 
-class FundRow(object):
+class FundRow:
     """ One fund's line on an account's statement. """
 
     #: Whether this is the row of event costs waiting for their payment, and
@@ -660,7 +660,7 @@ class WaitingRow(FundRow):
 
     def __init__(self, opening, received, spent, transferred, closing, encumbered, year_over,
                  events):
-        super(WaitingRow, self).__init__(None, opening, received, spent, transferred, closing,
+        super().__init__(None, opening, received, spent, transferred, closing,
                                          encumbered, is_own=False, year_over=year_over)
         self.events = events
 
@@ -698,7 +698,7 @@ class WaitingRow(FundRow):
                         self.closing, self.encumbered))
 
 
-class CheckpointRow(object):
+class CheckpointRow:
     """ A Workday balance beside what the ledger says that day. """
 
     def __init__(self, checkpoint, computed, is_anchor):
@@ -712,7 +712,7 @@ class CheckpointRow(object):
         return money(self.checkpoint.balance) - self.computed
 
 
-class AccountStatement(object):
+class AccountStatement:
     """ One account's year: cash at each end, and the funds that make it up. """
 
     def __init__(self, account, first, last, rows, unfiled_opening, unfiled_closing,
@@ -823,7 +823,7 @@ class AccountStatement(object):
                 and not self.closing_cash)
 
 
-class Statement(object):
+class Statement:
     """ Every account's statement for one fiscal year, or the part of it booked. """
 
     def __init__(self, fiscal_year, first, last, accounts, books, year_over, before_books):

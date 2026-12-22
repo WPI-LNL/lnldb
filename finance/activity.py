@@ -3,7 +3,8 @@ What LNL's work was worth, and who it was for, read from the events app.
 
 The ledger knows what was paid. This module answers a different question
 (what LNL *did*) from the events lnldb holds: every approved event that has
-run, priced at its own price list whether or not anybody was charged for it.
+run, whether or not anybody was charged for it, at the prices frozen on it when
+it was quoted or billed, else at its own price list.
 From FY27 an SGA-funded show is charged only for its sub-rentals and one-off
 charges, so it brings in little or nothing, but the work and the wear on the
 gear are the same as any other show's. Comparing what each kind of client used
@@ -26,7 +27,9 @@ together.
 import decimal
 from collections import OrderedDict
 
+from django.db.models import Prefetch, Q
 from django.utils import timezone
+from django.utils.functional import cached_property
 
 from events.states import WENT_AHEAD
 
@@ -58,7 +61,7 @@ OLD_DISCOUNT_CATEGORIES = ('Lighting', 'Sound', 'Rigging', 'Power')
 OLD_DISCOUNT_RATE = decimal.Decimal('.15')
 
 
-class PriceBook(object):
+class PriceBook:
     """ Every price-list price, discount and fee rate, loaded once. """
 
     def __init__(self):
@@ -74,7 +77,51 @@ class PriceBook(object):
                      for row in FeePrice.objects.all()}
 
 
-class Line(object):
+class Prices(dict):
+    """
+    ``{event pk: price}``, with the :class:`PriceBook` they are worked out from,
+    loaded when the first price is needed. A page hands one around, so each
+    event is priced once and the book is loaded once.
+    """
+
+    @cached_property
+    def book(self):
+        return PriceBook()
+
+
+def _as_lists(*names):
+    """
+    Prefetches that put each relation on the show as a plain list named
+    ``priced_`` and the relation's name. A plain prefetch builds a manager and
+    a queryset for every show and relation, nearly all of them empty, which
+    took longer than the rest of the pricing together.
+    """
+    return [Prefetch(name, to_attr='priced_%s' % name) for name in names]
+
+
+def priced_shows(*filters, related=()):
+    """
+    Every show matching ``filters``, 2019 events and then 2012 ones, each with
+    what its price is worked out from loaded, and ``related`` besides: what
+    :func:`event_price` and :class:`Work` read.
+    """
+    from events.models import Event, Event2019
+
+    yield from (Event2019.objects.filter(*filters).select_related('pricelist')
+                .prefetch_related(*related, *_as_lists('serviceinstance_set', 'extrainstance_set', 'discount_rows',
+                                                       'fee_rows', 'rentals', 'arbitraryfees', 'pull_list'),
+                                  'priced_serviceinstance_set__service__category',
+                                  'priced_extrainstance_set__extra__category',
+                                  'priced_discount_rows__discount__categories',
+                                  'priced_fee_rows__fee__categories'))
+    yield from (Event.objects.filter(*filters)
+                .select_related('lighting__category', 'sound__category', 'projection__category')
+                .prefetch_related(*related, *_as_lists('otherservices', 'extrainstance_set', 'rentals',
+                                                       'arbitraryfees'),
+                                  'priced_otherservices__category', 'priced_extrainstance_set__extra__category'))
+
+
+class Line:
     """
     One priced thing on a show: a service, or an extra and how many of it.
 
@@ -136,14 +183,14 @@ def _lines_2019(event, book):
     """ A 2019 event's services and extras, priced and with discounts and fees shared out. A frozen price wins. """
     pricelist = event.pricelist_id
     lines = []
-    for instance in event.serviceinstance_set.all():
+    for instance in event.priced_serviceinstance_set:
         service = instance.service
         cost = instance.frozen_unit_price
         if cost is None and pricelist:
             cost = book.services.get((service.pk, pricelist))
         lines.append(Line(Line.SERVICE, service, service.category, 1,
                           service.base_cost if cost is None else cost))
-    for instance in event.extrainstance_set.all():
+    for instance in event.priced_extrainstance_set:
         extra = instance.extra
         cost = instance.frozen_unit_price
         if cost is None and pricelist:
@@ -165,8 +212,8 @@ def _lines_2019(event, book):
 
     # Event2019.get_discount_values and get_fee_values: each one only with a
     # frozen rate or a price list that gives it one, over the categories it names.
-    for rows, rates, sign in ((event.discount_rows.all(), book.discounts, -1),
-                              (event.fee_rows.all(), book.fees, 1)):
+    for rows, rates, sign in ((event.priced_discount_rows, book.discounts, -1),
+                              (event.priced_fee_rows, book.fees, 1)):
         for row in rows:
             adjustment, percent = row.item, row.frozen_percent
             if percent is None and pricelist:
@@ -192,24 +239,22 @@ def _lines_legacy(event):
              for service in (event.lighting, event.sound, event.projection)
              if service is not None]
     lines += [Line(Line.SERVICE, service, service.category, 1, service.base_cost)
-              for service in event.otherservices.all()]
+              for service in event.priced_otherservices]
     lines += [Line(Line.EXTRA, instance.extra, instance.extra.category, instance.quant,
                    instance.quant * instance.extra.cost)
-              for instance in event.extrainstance_set.all()
+              for instance in event.priced_extrainstance_set
               if instance.extra.category.name in ('Lighting', 'Sound', 'Projection', 'Misc')]
     if event.lighting is not None and event.sound is not None:
-        pair = [line for line in lines[:2]]
         discount = money((event.lighting.base_cost + event.sound.base_cost) * OLD_DISCOUNT_RATE)
-        _share_out(pair, discount, -1)
+        _share_out(lines[:2], discount, -1)
     return lines
 
 
 def event_price(event, book):
     """
     What the events app charges for a show, ``cost_total``, worked out in
-    memory from ``book`` and the show's prefetched services, extras, discounts,
-    fees, rentals and one-off charges (see
-    :func:`finance.calculators.event_prices`, which loads them).
+    memory from ``book`` and a show from :func:`priced_shows`, which comes with
+    its services, extras, discounts, fees, rentals and one-off charges.
 
     It follows the model step for step, quirks included, because a multi-bill
     is shared out by it and the share has to be what the model would give: a
@@ -220,12 +265,12 @@ def event_price(event, book):
     """
     from events.models import Event, Event2019
 
-    oneoffs = sum((fee.totalcost for fee in event.arbitraryfees.all()), ZERO)
+    oneoffs = sum((fee.totalcost for fee in event.priced_arbitraryfees), ZERO)
     if isinstance(event, Event2019):
         services = sum((line.net for line in _lines_2019(event, book)), ZERO)
         # LNL's own gear rented out takes no discount or fee, and like its services SGA-funded doesn't pay it
         gear = _gear(event)
-        rentals = list(event.rentals.all())
+        rentals = event.priced_rentals
         # The original discount never charged for hired gear, so there is no fee to take back off.
         rental_fee = _rental_fee(event, rentals) if event.uses_new_discounts else ZERO
         if event.uses_new_discounts:
@@ -239,10 +284,9 @@ def event_price(event, book):
     if isinstance(event, Event):
         total = sum((service.base_cost for service in (event.lighting, event.sound, event.projection)
                      if service is not None), ZERO)
-        total += sum((service.base_cost for service in event.otherservices.all()), ZERO)
-        total += sum((instance.quant * instance.extra.cost for instance in event.extrainstance_set.all()
-                      if instance.extra.category is not None and
-                      instance.extra.category.name in ('Lighting', 'Sound', 'Projection', 'Misc')),
+        total += sum((service.base_cost for service in event.priced_otherservices), ZERO)
+        total += sum((instance.quant * instance.extra.cost for instance in event.priced_extrainstance_set
+                      if instance.extra.category.name in ('Lighting', 'Sound', 'Projection', 'Misc')),
                      ZERO)
         if event.lighting is not None and event.sound is not None:
             total -= (decimal.Decimal(event.sound.base_cost + event.lighting.base_cost)
@@ -255,7 +299,7 @@ def event_price(event, book):
 # Every show in a stretch of time
 # ---------------------------------------------------------------------------
 
-class Work(object):
+class Work:
     """ One show: who it was for, what LNL brought to it, and what that was worth. """
 
     def __init__(self, event, lines, billed):
@@ -265,11 +309,11 @@ class Work(object):
         self.day = timezone.localtime(event.datetime_start).date()
         self.client = client_of(event)
         self.client_type = client_type_for(event)
-        rentals = list(event.rentals.all())
+        rentals = event.priced_rentals
         self.rental_items = sum((rental.quantity for rental in rentals), 0)
         self.rental_cost = sum((money(rental.totalcost) for rental in rentals), ZERO)
         self.rental_fee = _rental_fee(event, rentals)
-        self.oneoff_cost = sum((money(fee.totalcost) for fee in event.arbitraryfees.all()), ZERO)
+        self.oneoff_cost = sum((money(fee.totalcost) for fee in event.priced_arbitraryfees), ZERO)
         self.gear_cost = money(_gear(event))
         self.is_sga_funded = getattr(event, 'is_sga_funded', False)
 
@@ -316,7 +360,7 @@ def _gear(event):
     """
     if not hasattr(event, 'pricelist_id'):
         return ZERO
-    return sum((line.totalcost for line in event.pull_list.all() if line.charged), ZERO)
+    return sum((line.totalcost for line in event.priced_pull_list if line.charged), ZERO)
 
 
 def _rental_fee(event, rentals):
@@ -339,30 +383,21 @@ def load_work(first=None, last=None, today=None):
     priced. Either end may be ``None`` for no limit. Canceled and test events
     are left out.
     """
-    from events.models import Event, Event2019
+    from events.models import Event2019
 
-    from finance.calculators import event_billed
+    from finance.calculators import event_billed, price_multibilled
 
     today = today or timezone.localdate()
     last = min(last, today) if last is not None else today
-    book = PriceBook()
 
-    def shows(model, *related, **selected):
-        queryset = model.objects.filter(started_between(first, last), WENT_AHEAD,
-                                        kind__counts_in_stats=True)
-        return (queryset.select_related('billing_org', *selected.get('select', ()))
-                .prefetch_related('org', 'rentals', 'arbitraryfees', 'pull_list', 'billings',
-                                  'multibillings__events', 'extrainstance_set__extra__category',
-                                  *related))
-
-    cache, out = {}, []
-    for event in shows(Event2019, 'serviceinstance_set__service__category',
-                       'discount_rows__discount__categories', 'fee_rows__fee__categories',
-                       select=('pricelist',)):
-        out.append(Work(event, _lines_2019(event, book), event_billed(event, cache)[0]))
-    for event in shows(Event, 'otherservices__category',
-                       select=('lighting__category', 'sound__category', 'projection__category')):
-        out.append(Work(event, _lines_legacy(event), event_billed(event, cache)[0]))
+    shows = list(priced_shows(started_between(first, last), WENT_AHEAD, Q(kind__counts_in_stats=True),
+                              related=('billing_org', 'org', 'billings', 'multibillings__events')))
+    prices = Prices()
+    price_multibilled(shows, prices, loaded=shows)
+    cache = {'prices': prices}
+    out = [Work(event, _lines_2019(event, prices.book) if isinstance(event, Event2019) else _lines_legacy(event),
+                event_billed(event, cache)[0])
+           for event in shows]
     out.sort(key=lambda work: (work.event.datetime_start, work.event.pk))
     return out
 

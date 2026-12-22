@@ -5,7 +5,7 @@ Home is built from sections in ``events/home.py``; this view only sends a new me
 import datetime
 
 from django.contrib.auth.decorators import login_required, permission_required
-from django.db.models import Q
+from django.db.models import Q, prefetch_related_objects
 from django.http import HttpResponseRedirect
 from django.shortcuts import render, reverse
 from django.utils import timezone
@@ -16,6 +16,7 @@ from data.models import QuickLink
 from events import home
 from events.models import BaseEvent, SurveyQuestion
 from events.states import OVER
+from events.visibility import visible_to
 
 
 @login_required
@@ -26,6 +27,7 @@ def admin(request, msg=None):
     leads to the profile wizard (``accounts/onboarding.py``).
     """
     context = {'msg': msg}
+    prefetch_related_objects([request.user], 'groups')  # asked about below, and by the menus, again and again
 
     if not request.user.last_login:
         request.user.last_login = timezone.now()
@@ -57,18 +59,18 @@ def admin(request, msg=None):
 @login_required
 @permission_required('events.view_posteventsurveyresults', raise_exception=True)
 def survey_dashboard(request):
-    """ Dashboard for post-event survey results """
+    """ Dashboard for post-event survey results, over the events the person can see """
     now = timezone.now()
-    eligible = BaseEvent.objects.filter(
+    eligible = visible_to(request.user, BaseEvent.objects.filter(
         state__in=OVER, kind__counts_in_stats=True, kind__client_facing=True, kind__priced_by_gear=False, lnl_own=False,
-        datetime_start__gte=now - datetime.timedelta(days=365), datetime_end__lt=now)
+        datetime_start__gte=now - datetime.timedelta(days=365), datetime_end__lt=now))
     events = list(eligible.filter(Q(surveys__isnull=False) | Q(survey_responses__isnull=False)).distinct())
     answers = surveys.ratings(events)
     scores = [(event, surveys.composites(answers[event.pk])) for event in events]
     asked = eligible.count()
     return render(request, 'survey_dashboard.html', {
         'num_eligible_events': asked, 'num_events': len(events),
-        'response_rate': len(events) / asked * 100 if asked else 0, 'survey_composites': scores,
+        'response_rate': len(events) / asked * 100 if asked else 0, 'survey_composites': scores, 'events': events,
         'areas': [{'label': label, 'chart': SurveyChart(area, events, answers),
                    'average': surveys.average([s[area] for _, s in scores if s[area] is not None])}
                   for area, label in SurveyQuestion.Area.choices]})

@@ -1,12 +1,12 @@
-/* Ingestion queue: the import panel, the per-row "More" fold, allocating one
-   row at a time, and applying an auto-suggest with one click. */
+/* Ingestion queue: the import panel, the per-row "More" fold, settling one row
+   at a time, undo, the bulk bar, and applying a suggestion with one click. */
 (function ($) {
     'use strict';
 
     /* ---- Import panel -----------------------------------------------------
        Folded away behind a button. Importing happens once a month; the rest of
-       the month this page is for reconciling, and the drop zone was the first
-       thing between the Treasurer and the work. */
+       the month this page is for settling lines, so the drop zone stays out of
+       the way. */
     $('#fin-import-toggle').on('click', function () {
         var $button = $(this);
         var open = $('#fin-import-panel').toggleClass('is-folded').hasClass('is-folded') === false;
@@ -93,11 +93,11 @@
         });
     }
 
-    /* ---- Allocate one row without disturbing the others -------------------- */
+    /* ---- Settle one row without disturbing the others ---------------------- */
 
     /* The queue is worked a screenful at a time: you fill in five rows, then
-       start allocating them. Submitting the form used to reload the page,
-       which threw away everything typed into every other row. So each row is
+       start settling them. Reloading the page would throw away everything
+       typed into every other row, so each row is
        posted on its own and the answer is applied to that row alone.
 
        Without JavaScript the same forms still submit and redirect as before. */
@@ -112,8 +112,8 @@
     }
 
     /* ---- Undo -------------------------------------------------------------
-       The moment you notice you filed a line wrong is the moment right after
-       you filed it, so the way back is offered there and then rather than
+       The moment you notice you settled a line wrong is the moment right after
+       you settled it, so the way back is offered there and then rather than
        three pages away in the ledger. The row is kept in the DOM, grayed out,
        until the window closes: undoing has to put the Treasurer's own
        answers back in front of them, and the only copy of those answers is
@@ -162,13 +162,12 @@
     }
 
     function undoUrl(pk) {
-        // Built from the row's own allocate action so the URL prefix this app
+        // Built from the row's own settle action, so the URL prefix this app
         // is mounted under is never guessed at.
         //
-        // Pinned to the reconcile form by class rather than taken as "the form
-        // in this row": there is a second one above it now (the encumbrance
-        // picker), and .find('form') returns the first, which would have sent
-        // every Undo to the wrong endpoint.
+        // Found by class rather than taken as "the form in this row": the
+        // encumbrance picker above it is a form too, and .find('form') would
+        // return that one and send every Undo to the wrong endpoint.
         return String($('#txn-' + pk).find('form.fin-reconcile-form').attr('action'))
             .replace(/reconcile\/$/, 'undo/');
     }
@@ -193,8 +192,7 @@
                 var $group = $field.closest('.mb-3');
                 $group.addClass('lnl-has-error');
                 $('<div class="fin-field-error"></div>').text(text).appendTo($group);
-                // An error pointing at a folded field would otherwise be
-                // invisible, which is worse than the clutter the fold removes.
+                // An error on a folded field would be invisible, so open the fold.
                 if ($group.closest('.fin-fields-more').length) {
                     setFold($form.closest('.fin-queue-row'), true);
                 }
@@ -285,11 +283,13 @@
         }).done(function (data) {
             if (!data || !data.ok) {
                 $submit.prop('disabled', false).removeClass('fin-busy');
+                // The sign-in page, once the session has run out
+                rowMessage($row, "That wasn't saved. Reload the page, sign in and try again.", 'error');
                 return;
             }
             showChecks($form, null);
             if (data.done) {
-                // Fully allocated, so it has left the queue. Faded rather than
+                // Fully settled, so it has left the queue. Faded rather than
                 // yanked, so the eye can follow what happened, and it stays
                 // put while the undo window is open.
                 var pk = $row.attr('id').replace('txn-', '');
@@ -300,7 +300,7 @@
                 undoButton($row, pk);
                 $(document).trigger('fin:row-done', [pk]);
             } else {
-                // A partial allocation leaves work behind, so the row stays and
+                // Settling part of a line leaves work behind, so the row stays and
                 // says how much is still loose. A match's warning says it
                 // already.
                 $submit.prop('disabled', false).removeClass('fin-busy');
@@ -331,7 +331,7 @@
     });
 
 
-    /* ---- Bulk reconcile ----------------------------------------------------
+    /* ---- Settle several at once --------------------------------------------
        The per-row form is right when the rows differ. When they do not (a
        dozen supply orders on one export, all Consumables out of Legacy) it
        asks the same two questions a dozen times. Selecting rows
@@ -383,7 +383,7 @@
             $qselected.val(checkedIds().join(','));
         });
 
-        // A row allocated on its own leaves the queue, so its selection has to
+        // A row settled on its own leaves the queue, so its selection has to
         // go with it or the bar would keep counting a row that is not there.
         $(document).on('fin:row-done', function (event, pk) {
             $('#txn-' + pk).find('.fin-queue-check').prop('checked', false);

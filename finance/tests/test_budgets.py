@@ -421,6 +421,30 @@ class BudgetFormTests(TestCase):
         ], make_budget())
         self.assertFalse(categories.is_valid())
 
+    def test_names_can_be_swapped_and_used_again(self):
+        fr = make_budget()
+        saved = [BudgetCategory.objects.create(funding_request=fr, name=name, sort_order=n)
+                 for n, name in enumerate(('Lights', 'Audio', 'Film'))]
+        rows = [{'id': str(one.pk), 'key': str(one.pk), 'name': name, 'sort_order': str(n)}
+                for n, (one, name) in enumerate(zip(saved, ('Audio', 'Film', 'Film')))]
+        rows[2]['DELETE'] = 'on'
+        for names in (('Audio', 'Film'), ('Film', 'Audio')):  # one name taken from a removed one, then a swap
+            for row, name in zip(rows, names):
+                row['name'] = name
+            categories = self.post_categories(rows, fr)
+            self.assertTrue(categories.is_valid(), categories.errors)
+            categories.save()
+            self.assertEqual(tuple(fr.budget_categories.order_by('pk').values_list('name', flat=True)), names)
+            rows = rows[:2]
+
+    def test_an_old_requests_year_stays(self):
+        """ With its year missing from the list, the browser would send the first one instead. """
+        fr = FundingRequest.objects.create(name='Truss', fiscal_year=2009)
+        form = FundingRequestForm(instance=fr)
+        self.assertIn('<option value="2009" selected>', str(form['fiscal_year']))
+        form = FundingRequestForm({'name': 'Truss', 'fiscal_year': '2009'}, instance=fr)
+        self.assertTrue(form.is_valid(), form.errors)
+
     def test_removing_a_category_leaves_its_lines_with_none(self):
         fr = make_budget()
         film = BudgetCategory.objects.create(funding_request=fr, name='Film')
@@ -451,7 +475,7 @@ class BudgetFormTests(TestCase):
 class FundingPageTests(FinanceViewTestCase):
 
     def setUp(self):
-        super(FundingPageTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'view_fundingrequest', 'manage_fundingrequest')
 
     def test_tab_is_sga_funding_with_one_new_button_on_the_page(self):
@@ -647,6 +671,27 @@ class FundingPageTests(FinanceViewTestCase):
                          ['Consumables'])
         self.assertEqual(budget.line_items.get(name='Batteries').category, consumables)
 
+    def test_the_lines_open_as_saved_and_every_box_is_named(self):
+        """ No blank rows under the saved ones, and each box called what its column is, for a screen reader. """
+        new = FRLineItemFormSet(kind=FundingKind.REQUEST)
+        self.assertEqual(len(new.forms), 1)
+        self.client.post(reverse('finance:fr-new'), self._budget_post())
+        budget = FundingRequest.objects.budgets().get()
+        saved = FRLineItemFormSet(instance=budget, kind=FundingKind.BUDGET)
+        self.assertEqual(len(saved.forms), 3)
+        for name, label in (('number', 'Request ID'), ('amount_awarded', 'Approved'), ('is_projection', 'Projection')):
+            self.assertIn('aria-label="%s"' % label, str(saved.forms[0][name]))
+        self.assertContains(self.client.get(reverse('finance:fr-edit', args=[budget.pk])), 'aria-label="Category name"')
+
+    def test_wrong_lines_are_one_message_and_each_says_what_beside_itself(self):
+        data = self._budget_post()
+        data.update({'line_items-0-amount_awarded': 'x', 'line_items-1-amount_awarded': 'x',
+                     'budget_categories-0-name': ' '})
+        response = self.client.post(reverse('finance:fr-new'), data)
+        self.assertContains(response, 'Fix the problems marked in red below.', count=1)
+        self.assertContains(response, 'Approved: Enter a number.', count=2)
+        self.assertContains(response, 'Every category needs a name.', count=1)
+
     def test_report_form_does_not_offer_a_budget(self):
         budget = make_budget()
         response = self.client.get(reverse('finance:report', args=['fr-report-form'])
@@ -688,7 +733,7 @@ def workday(memo, amount, date=None, supplier='Amazon Capital Services, Inc.', j
         supplier=supplier, memo=memo, worktags_json=tags)
 
 
-class BudgetWorld(object):
+class BudgetWorld:
     """ This year's budget: Gaff tape under Consumables, Film rights on Projection. """
 
     def make_world(self):
@@ -973,7 +1018,7 @@ class BudgetPagesTests(BudgetWorld, FinanceViewTestCase):
     """ The dashboard's burndown and the ledger show budget lines. """
 
     def setUp(self):
-        super(BudgetPagesTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'view_fundingrequest')
         self.make_world()
         self.entry(self.gaff).save()
@@ -1159,7 +1204,7 @@ class MoneyGoingBackInReportsTests(BudgetWorld, TestCase):
 class BudgetDashboardTests(BudgetWorld, FinanceViewTestCase):
 
     def setUp(self):
-        super(BudgetDashboardTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'view_fundingrequest')
         self.make_world()
 
@@ -1181,7 +1226,7 @@ class BudgetDashboardTests(BudgetWorld, FinanceViewTestCase):
 class BudgetWordingTests(BudgetWorld, FinanceViewTestCase):
 
     def setUp(self):
-        super(BudgetWordingTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.make_world()
 
@@ -1298,7 +1343,7 @@ class DeniedLineBarTests(BudgetWorld, FinanceViewTestCase):
     """ A denied line has nothing to burn down, so it has no bar, least of all a red one. """
 
     def setUp(self):
-        super(DeniedLineBarTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'view_fundingrequest')
         self.make_world()
 

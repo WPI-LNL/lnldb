@@ -1,4 +1,4 @@
-"""Card access: end date suggestions, the pages and who may use them, adding a level that adds another, bulk requests,
+"""Card access: end date suggestions, the pages and who may use them, adding several levels at once, bulk requests,
 temp IDs and cards, and the lockbox. Every name, ID and ring here is invented."""
 import datetime
 import io
@@ -6,11 +6,14 @@ import io
 import openpyxl
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import UserPreferences
 from data.tests.util import ViewTestCase
+from events.models import BaseEvent
+from events.states import State
 from events.tests.generators import Event2019Factory, LeadFactory, UserFactory
 
 from . import bulk, lockbox, reminders, tempids
@@ -38,6 +41,16 @@ class SuggestedEndTests(TestCase):
         self.assertIsNone(self.never.suggest_end(self.student, TODAY))
         self.assertIsNone(self.typed.suggest_end(self.student, TODAY))
         self.assertIsNone(self.graduation.suggest_end(UserFactory.create(is_superuser=False), TODAY))
+
+    def test_a_graduation_already_past_suggests_nothing(self):
+        alum = UserFactory.create(is_superuser=False, class_year=2024)
+        self.assertIsNone(self.graduation.suggest_end(alum, TODAY))
+        self.assertEqual(suggest_end([self.february, self.graduation], alum, TODAY), datetime.date(2031, 2, 28))
+
+    def test_a_set_day_must_be_a_real_month_and_day(self):
+        for wrong in ({'month': 13}, {'month': 0}, {'day': 32}):
+            with self.subTest(wrong), self.assertRaises(ValidationError):
+                AccessReason(name='Wrong', ends=AccessReason.NEXT_YEAR, **{'month': 2, 'day': 1, **wrong}).full_clean()
 
     def test_several_reasons_take_the_latest_and_never_wins(self):
         self.assertEqual(suggest_end([self.february, self.graduation], self.student, TODAY), datetime.date(2032, 5, 31))
@@ -110,6 +123,8 @@ class AccessPageTests(ViewTestCase):
     def test_first_whose_then_several_levels_at_once(self):
         self.grant('view_access', 'add_access')
         self.assertContains(self.client.get(reverse('access:new')), 'Whose access is it?')
+        for odd in ('abc', '²', ''):  # no one's number: asked again
+            self.assertContains(self.client.get(reverse('access:new'), {'person': odd}), 'Whose access is it?')
         page = self.client.get(reverse('access:new'), {'person': self.person.pk, 'level': self.office.pk})
         self.assertContains(page, 'Former Exec: May 31, 2032')
         self.assertTrue(page.context['form']['take_%d' % self.office.pk].value())
@@ -274,7 +289,8 @@ class AccessPageTests(ViewTestCase):
             self.assertTrue(any('>%s<' % label in line for line in switch), show)
 
     def test_officers_get_the_permissions(self):
-        """migration 0002 and the groups fixture: officers manage access and readers, not levels or reasons."""
+        """Migration 0002 lets officers manage access, not levels or reasons. It names the removed reader permissions
+        too, which open nothing."""
         officer, _ = Group.objects.get_or_create(name='Officer')
         from importlib import import_module
         from django.apps import apps
@@ -307,6 +323,12 @@ class BulkRequestTests(ViewTestCase):
         self.assertOk(self.client.get(reverse('access:requests')), 403)
         self.assertOk(self.send(self.add), 403)
         self.assertEqual(AccessRequest.objects.count(), 0)
+
+    def test_a_request_is_named_for_the_day_here(self):
+        # 8:30 PM on Dec 3 is already Dec 4 in UTC, which is what is stored
+        made = AccessRequest(made_on=datetime.datetime(2026, 12, 4, 1, 30, tzinfo=datetime.timezone.utc))
+        self.assertEqual((str(made), made.download_name),
+                         ('Request of 2026-12-03', 'LNL card access request 2026-12-03.xlsx'))
 
     def test_making_a_request_writes_the_saos_form(self):
         response = self.send(self.add, self.remove)
@@ -458,6 +480,16 @@ class TempIDTests(ViewTestCase):
         self.assertContains(page, 'data-temp-id-ends="2030-04-13"')
         self.assertContains(page, 'js/temp-id-dates.js')
         self.assertNotIn('starts', self.client.get(reverse('access:temp-id-new')).context['form'].initial)
+        self.user.user_permissions.add(Permission.objects.get(codename='approve_tempidrequest'))
+        self.assertOk(self.client.get(reverse('access:temp-id-new'), {'event': '²', 'person': '²'}))
+
+    def test_a_called_off_event_is_not_offered(self):
+        self.assertContains(self.client.get(reverse('access:temp-id-new')), 'Spring Show')
+        BaseEvent.objects.update(state=State.CANCELLED)
+        page = self.client.get(reverse('access:temp-id-new'))
+        self.assertNotContains(page, 'Spring Show')
+        self.assertContains(page, 'No events coming up as crew chief.')
+        self.assertContains(page, 'js/temp-id-dates.js')  # it still opens the form for whoever is picked
 
     def test_any_dates_may_be_given(self):
         self.ask(events=[], starts='2030-01-01', ends='2030-12-31')
@@ -543,6 +575,13 @@ class TempIDTests(ViewTestCase):
         self.put_in(shorter)
         held.refresh_from_db()
         self.assertEqual(held.ends, made.ends)
+
+    def test_the_message_after_put_in_says_until_when(self):
+        self.put_in(self.approved())
+        self.assertContains(self.client.get(reverse('access:temp-ids')), 'until Sun, Apr 14, 2030.')
+        Access.objects.update(ends=None)
+        self.put_in(self.approved())
+        self.assertContains(self.client.get(reverse('access:temp-ids')), '%s for good.' % self.loaner)
 
     def test_put_in_after_it_ended_starts_again(self):
         ended = Access.objects.create(person=self.user, level=self.loaner, status=Access.REMOVED,
@@ -750,7 +789,6 @@ class TempCardTests(ViewTestCase):
         self.assertOk(self.client.post(reverse('access:temp-card-change', args=[self.card.pk, 'lost'])), 403)
 
     def test_the_card_number_and_wpi_id_are_checked_and_shown_only_to_officers(self):
-        from django.core.exceptions import ValidationError
         with self.assertRaises(ValidationError):
             TempCard(label='Card 2', number='1234').full_clean()
         with self.assertRaises(ValidationError):
@@ -788,6 +826,19 @@ class TempCardTests(ViewTestCase):
         TempIDSettings.objects.update(card_reminder_days=None)
         self.assertEqual(run(datetime.date(2030, 5, 20)), '')
 
+    def test_a_reminder_that_cant_be_sent_goes_the_next_day(self):
+        from unittest import mock
+        from access.jobs import remind_temp_cards
+        from data.jobs import SomeFailed
+        tempids.hand_over(self.approved(), self.card, self.user)
+        mail.outbox.clear()
+        with mock.patch('access.jobs.timezone.localdate', return_value=datetime.date(2030, 4, 17)), \
+                mock.patch('events.tell._email', side_effect=OSError), self.assertRaises(SomeFailed):
+            remind_temp_cards()
+        with mock.patch('access.jobs.timezone.localdate', return_value=datetime.date(2030, 4, 18)):
+            self.assertEqual(remind_temp_cards(), '1 reminder sent.')
+        self.assertEqual(len(mail.outbox), 1)
+
     def test_officers_get_the_card_permissions(self):
         officer, _ = Group.objects.get_or_create(name='Officer')
         from importlib import import_module
@@ -821,11 +872,23 @@ class LockboxTests(ViewTestCase):
         event = BoxEvent.objects.get()
         self.assertEqual((list(event.in_box.all()), list(event.missing.all())), ([self.other], [self.third]))
         self.assertEqual(sorted(m.to[0] for m in mail.outbox), sorted(['officer@example.com', 'gr-lnl-vp-db@wpi.edu']))
+        self.assertOk(self.client.get(reverse('access:keys'), {'ring': '²', 'person': '²'}))
         page = self.client.get(reverse('access:keys'))
         # Out first, then missing, then the rest.
         self.assertEqual([(ring, missing) for ring, missing, _ in page.context['rings']],
                          [(self.ring, False), (self.third, True), (self.other, False)])
         self.assertContains(page, 'Missing')
+
+    def test_a_ring_put_back_after_the_page_was_opened_is_not_missing(self):
+        KeyRing.objects.filter(pk=self.other.pk).update(holder=self.officer)
+        page = self.client.get(reverse('access:key-move', args=[self.ring.pk, 'out']))
+        shown = page.context['form']['shown'].value()
+        self.assertContains(page, 'name="shown"')
+        KeyRing.objects.update(holder=None)
+        self.move('out', shown=shown, in_box=[self.third.pk])
+        self.assertFalse(BoxEvent.objects.get().missing.exists())
+        self.move('in', shown='%s %s' % (self.other.pk, self.third.pk), in_box=[self.third.pk])
+        self.assertEqual(list(BoxEvent.objects.first().missing.all()), [self.other])
 
     def test_with_every_other_ring_out_there_is_nothing_to_tick(self):
         KeyRing.objects.exclude(pk=self.ring.pk).update(holder=self.officer)

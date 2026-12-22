@@ -11,7 +11,7 @@ Only tables named ``finance_*`` are emptied. Bills and multi-bills belong to
 finance but keep their ``events_*`` table names, so production's bills are not
 touched. Refuses to run on anything but SQLite.
 
-Run it from the lnldb folder (the finance branch), naming the new file:
+Run it from the lnldb folder, naming the new file:
 
     python <lnldb>/tools/devdata/clear_finance.py runtime/real.db
 """

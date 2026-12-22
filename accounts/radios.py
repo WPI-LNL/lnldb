@@ -1,9 +1,9 @@
 """LNL's radios and members' own (``docs/plans/radios.md``).
 
-Checking LNL's radios out of the multi unit charger (MUC) and back (``docs/plans/radios.md``), as key rings are in
-the lockbox (``access/lockbox.py``). Checking out or in ticks the radios in the charger; a hand-off happens away from
-it, so it checks nothing. Radios have no owner, so nobody is told of a move and nothing is sent however long one is
-out (R3). A radio not ticked shows *Missing* until a later check ticks it, and the Repeater Manager group is told the
+LNL's are checked out of the multi unit charger (MUC) and back, as key rings are in the lockbox
+(``access/lockbox.py``). Checking out or in ticks the radios in the charger; a hand-off happens away from
+it, so it checks nothing. LNL's radios have no owner, so nobody is told of a move and nothing is sent however long one
+is out (R3). A radio not ticked shows *Missing* until a later check ticks it, and the Repeater Manager group is told the
 first time a check finds it missing, each in the ways they chose in Preferences, as the lockbox tells exec (R9)."""
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -16,7 +16,8 @@ from events.tell import tell_always
 
 from .models import Radio, RadioChange, RadioMove
 
-#: The groups whose members may take a radio or be handed one (``accounts.use_radio`` is granted to the same ones).
+#: The groups whose members may take a radio or be handed one. ``accounts.use_radio``, which opens the Checkout page, is
+#: granted to these and to Repeater Manager.
 GROUPS = ('Active', 'Officer', 'Alumni')
 
 #: The group told of radios missing from the charger.
@@ -27,7 +28,8 @@ VERBS = {RadioMove.OUT: "Check out", RadioMove.IN: "Check in", RadioMove.HAND_OF
 
 
 def may_hold(user):
-    """Active, an officer or an alum, and agreed to the repeater guidelines (R13)."""
+    """Whether they may take one of LNL's radios or be handed one: Active, an officer or an alum, and agreed to the
+    repeater guidelines (R13)."""
     return user.repeater_ok and user.groups.filter(name__in=GROUPS).exists()
 
 
@@ -51,14 +53,20 @@ def allowed(radio, kind):
     return radio.holder_id is not None
 
 
+def where_it_is(radio):
+    """What to say when ``allowed`` refuses a move."""
+    return "%s is %s." % (radio, "out" if radio.holder_id else "in the charger" if radio.checkout
+                          else "not one that can be checked out")
+
+
 @transaction.atomic
-def move(radio, kind, by, in_charger, to=None):
+def move(radio, kind, by, in_charger, to=None, shown=None):
     """Check ``radio`` out to ``by``, in, or hand it off to ``to``, with ``in_charger`` the radios ticked as in the
-    charger (ignored for a hand-off). Raises ValueError if the radio isn't where that needs it to be."""
+    charger (ignored for a hand-off). ``shown`` is the pks (as text) the page asked about: a radio put back since isn't
+    missing for want of a tick. Raises ValueError if the radio isn't where that needs it to be."""
     radio = Radio.objects.select_for_update().get(pk=radio.pk)
     if not allowed(radio, kind):
-        raise ValueError("%s is %s." % (radio, "out" if radio.holder_id else "in the charger" if radio.checkout
-                                        else "not one that can be checked out"))
+        raise ValueError(where_it_is(radio))
     if kind == RadioMove.OUT and not may_hold(by):
         raise ValueError("Only an Active member, officer or alum who has agreed to the repeater guidelines can take "
                          "a radio.")
@@ -70,7 +78,8 @@ def move(radio, kind, by, in_charger, to=None):
     if kind == RadioMove.HAND_OFF:
         in_charger, missing = [], set()
     else:
-        missing = set(expected_in_charger(radio)) - set(in_charger)
+        missing = {other for other in expected_in_charger(radio) if shown is None or str(other.pk) in shown} \
+            - set(in_charger)
     news = missing - flagged()  # already reported at the last check otherwise
     to = by if kind == RadioMove.OUT else None if kind == RadioMove.IN else to
     entry = RadioMove.objects.create(kind=kind, radio=radio, by=by, to=to)

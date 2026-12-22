@@ -2,6 +2,7 @@
 {% comment %}
     The reports and crew notes of an event, to read: the event page, its billing review and a group's page. Takes
     `reports`, and for an event also `event` and `request`, which add the links to change them.
+    Padding above and below an inline link moves nothing, and makes it easier to tap.
 {% endcomment %}
 {% for report in reports %}
     <h3 class="lnl-subsection-title">Report by {{ report.crew_chief }}{% with departments=report.departments %}{% if departments %} <span class="text-body-secondary fw-normal">({{ departments }})</span>{% endif %}{% endwith %}{% if event and report.group %} <span class="text-body-secondary fw-normal">for all of <a href="{{ report.group.get_absolute_url }}">{{ report.group }}</a></span>{% endif %}</h3>
@@ -9,18 +10,18 @@
         Posted {{ report.created_on }}{% if report.updated_on|date:"U" != report.created_on|date:"U" %} &middot; updated {{ report.updated_on }}{% endif %}
         {% if event and report.event_id and request %}
             {% if report.crew_chief == request.user %}
-                &middot; <a href="{% url "my:report" report.event_id %}">Edit</a>
+                &middot; <a class="py-2" href="{% url "my:report" report.event_id %}">Edit</a>
             {% else %}{% permission request.user has 'events.change_ccreport' of report %}
-                &middot; <a href="{% url "events:reports:edit" report.event_id report.id %}">Edit</a>
+                &middot; <a class="py-2" href="{% url "events:reports:edit" report.event_id report.id %}">Edit</a>
             {% endpermission %}{% endif %}
             {% if not event.closed %}
                 {% permission request.user has 'events.delete_ccreport' of report %}
-                    &middot; <a class="text-danger" href="{% url "events:reports:remove" report.event_id report.id %}">Delete</a>
+                    &middot; <a class="py-2 text-danger" href="{% url "events:reports:remove" report.event_id report.id %}">Delete</a>
                 {% endpermission %}
             {% endif %}
         {% endif %}
     </div>
-    <blockquote class="mt-2">{{ report.report|markdown }}</blockquote>
+    <blockquote class="mt-2 text-break">{{ report.report|markdown }}</blockquote>
 {% empty %}
     <p class="lnl-empty">No reports yet.</p>
 {% endfor %}
@@ -28,6 +29,6 @@
     <h3 class="lnl-subsection-title">Notes from the crew</h3>
     {% for note in event.crew_notes.all %}
         <div class="small text-body-secondary">{{ note.author }}, {{ note.written_on }}</div>
-        <blockquote class="mt-1">{{ note.text|markdown }}</blockquote>
+        <blockquote class="mt-1 text-break">{{ note.text|markdown }}</blockquote>
     {% endfor %}
 {% endif %}

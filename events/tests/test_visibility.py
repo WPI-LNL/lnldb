@@ -2,6 +2,7 @@
 import datetime
 import json
 
+import reversion
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
@@ -10,12 +11,13 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data.tests.util import ViewTestCase
-from events.models import BaseEvent, CalendarNote, Event2019, EventKind, EventSubtype, Hours
+from events.models import (BaseEvent, CalendarNote, CrewAttendanceRecord, CrewSignup, Event2019, EventGroup, EventKind, EventSubtype,
+                           Hours, LocationRole)
 from events.states import State
 from events.lists import needs_chief
 from events.visibility import Visibility, can_view, public, visible_to
 
-from .generators import (clear_academic_calendar, LeadFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory,
+from .generators import (clear_academic_calendar, crew_row, LeadFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory,
                          ServiceInstanceFactory, UserFactory)
 
 
@@ -50,6 +52,7 @@ class VisibilityRuleTests(TestCase):
             self.assertFalse(can_view(outsider, event), visibility)
         everything = BaseEvent.objects.all()
         self.assertEqual({e.visibility for e in visible_to(member, everything)}, {'public', 'members'})
+        self.assertEqual({e.visibility for e in visible_to(outsider, everything)}, {'public'})
         self.assertEqual(visible_to(officer, everything).count(), 4)
         self.assertEqual([e.visibility for e in public(everything)], ['public'])
 
@@ -89,6 +92,85 @@ class VisibilityRuleTests(TestCase):
         for user in (org.user_in_charge, event.submitted_by):
             self.assertFalse(user.has_perm('events.edit_event_visibility', event))
             self.assertFalse(user.has_perm('events.edit_event_flags', event))
+
+
+class EventPageTests(ViewTestCase):
+    """ What the event page keeps to some of the people who can open it. """
+
+    def setUp(self):
+        super().setUp()
+        self.requester = UserFactory.create(is_superuser=False, first_name='Robin', email='robin@example.com', phone='5085550100')
+        self.event = Event2019Factory.create(contact=self.requester)
+        self.url = reverse('events:detail', args=[self.event.pk])
+
+    def test_how_to_reach_the_requester_is_for_the_crew_and_whoever_sees_events(self):
+        Hours.objects.create(event=self.event, user=self.user, hours=2)
+        page = self.client.get(self.url)  # having worked on it opens the page
+        self.assertOk(page)
+        for words in ('robin@example.com', '5085550100'):
+            self.assertNotContains(page, words)
+        signup = CrewSignup.objects.create(event=self.event, person=self.user)
+        self.assertContains(self.client.get(self.url), 'robin@example.com')
+        signup.delete()
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        self.assertContains(self.client.get(self.url), 'robin@example.com')
+
+        helper, payer, client = (UserFactory.create(is_superuser=False) for _ in range(3))
+        crew_row(event=self.event, roles=['A1'], person=helper)
+        for person, field in ((payer, 'billing_org'), (client, 'org')):
+            org = OrgFactory.create()
+            org.associated_users.add(person)
+            if field == 'org':
+                self.event.org.add(org)
+            else:
+                Event2019.objects.filter(pk=self.event.pk).update(billing_org=org)
+        for person in (helper, payer, client, self.requester):
+            self.client.force_login(person)
+            self.assertContains(self.client.get(self.url), 'robin@example.com')
+
+    def test_the_historys_comments_are_for_who_sees_internal_notes(self):
+        with reversion.create_revision():
+            reversion.set_user(self.requester)
+            reversion.set_comment('Copied from Surprise Party')
+            self.event.save()
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        page = self.client.get(self.url)
+        self.assertContains(page, str(self.requester))  # who and when are for everyone
+        self.assertNotContains(page, 'Surprise Party')
+        self.user.user_permissions.add(Permission.objects.get(codename='event_view_sensitive'))
+        self.assertContains(self.client.get(self.url), 'Surprise Party')
+
+
+class ActingOnEventsTests(ViewTestCase):
+    """ An officer's permissions work on the events they can see. """
+
+    def test_changing_an_event_takes_seeing_it(self):
+        group = EventGroup.objects.create(name='Orientation', lnl_own=True)
+        event = Event2019Factory.create(event_name='Secret Show', visibility='officers', visibility_by_hand=True)
+        BaseEvent.objects.filter(pk=event.pk).update(state=State.CONFIRMED, group=group)
+        record = CrewAttendanceRecord.objects.create(event=event, user=UserFactory.create(), active=False, forgot=True)
+        chief = crew_row(event=event, tier='chief', person=UserFactory.create())
+        opened = [reverse('events:' + name, args=args) for name, args in (
+            ('chiefs', [event.pk]), ('group-positions', [group.pk]), ('pull-list', [event.pk]), ('pull-list-copy', [event.pk]),
+            ('services', [event.pk]), ('make-document', ['quote', event.pk]), ('group-make-document', ['quote', group.pk]),
+            ('preview-document', ['quote', event.pk]), ('reprice', [event.pk]), ('fix-checkout', [record.pk]),
+            ('add-bulk-crew', [event.pk]), ('files', [event.pk]), ('oneoffs', [event.pk]), ('occurrences', [event.pk]),
+            ('places', [event.pk]), ('approve', [event.pk]), ('cancel', [event.pk]), ('review', [event.pk]),
+            ('reopen', [event.pk]), ('not-ours', [event.pk]), ('step', [event.pk, 'happened']))]
+        posted = [reverse('events:' + name, args=args) for name, args in (
+            ('pull-list-add', [event.pk]), ('remind', [event.pk, chief.person_id]), ('remindall', [event.pk]),
+            ('rain-plan', [event.pk]), ('remove-checkin', [record.pk]))]
+        self.user.user_permissions.set(Permission.objects.filter(content_type__app_label='events').exclude(
+            codename='view_hidden_event'))
+        for url in opened:
+            self.assertEqual(self.client.get(url).status_code, 403, url)
+        for url in posted:
+            self.assertEqual(self.client.post(url).status_code, 403, url)
+        self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
+        for url in opened:
+            self.assertIn(self.client.get(url).status_code, (200, 302), url)
+        for url in posted:
+            self.assertEqual(self.client.post(url).status_code, 302, url)
 
 
 class NewEventTests(TestCase):
@@ -144,6 +226,15 @@ class KindBoxTests(TestCase):
             default.purpose = purpose
             with self.assertRaisesMessage(ValidationError, 'it moves there from this one'):
                 default.full_clean()
+
+    def test_a_place_purpose_cannot_be_left_with_no_role(self):
+        """ Calling a rain plan was an error page with no main role. """
+        main = LocationRole.objects.get(purpose='main')
+        main.purpose = ''
+        with self.assertRaisesMessage(ValidationError, 'Give it to another role first'):
+            main.full_clean()
+        LocationRole.objects.create(name='Stage', purpose='main')
+        main.full_clean()
 
     def test_a_kind_with_no_crew_never_needs_a_chief(self):
         for name, wanted in (('Event', True), ('Rental', False)):

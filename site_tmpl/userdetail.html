@@ -1,16 +1,13 @@
 {% extends 'base_admin.html' %}
-{% load lnldb_tags %}
-{% load permissionif %}
+{% load lnldb_tags permissionif projection_marks %}
 {% block title %}{{u}} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% back_to_tab %}{% endblock %}
 {% block page_title %}{{ u }}{% if active == False %} <span class="lnl-status lnl-status-done">Account disabled</span>{% endif %}{% endblock %}
-{% block page_sub %}{{ u.groups.all|join:", " }}{% if u.pronouns %}{% if u.groups.exists %} · {% endif %}{{ u.pronouns }}{% endif %}{% endblock %}
+{% block page_sub %}{{ u.groups.all|join:", " }}{% if u.pronouns %}{% if u.groups.all %} · {% endif %}{{ u.pronouns }}{% endif %}{% endblock %}
 {% block page_actions %}
     {% if active != False %}
-        {% permission request.user has 'accounts.change_user' of u %}
-            <a class="btn btn-outline-secondary" href="{% url "accounts:update" u.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit profile</a>
-        {% elpermission request.user == u %}
-            <a class="btn btn-outline-secondary" href="{% url "accounts:update" u.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit profile</a>
+        {% permission request.user == u or request.user has 'accounts.change_user' of u or request.user has 'accounts.edit_mdc' of u or request.user has 'accounts.change_membership' of u %}
+            <a class="btn btn-outline-primary" href="{% url "accounts:update" u.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit profile</a>
         {% endpermission %}
         {% if request.user == u and request.user.is_lnl %}
             <a class="btn btn-outline-secondary" href="{% url "accounts:preferences" %}">Preferences</a>
@@ -48,7 +45,7 @@
                 </tr>
                 <tr>
                     <th>Events worked</th>
-                    <td>{{u.hours.count}}</td>
+                    <td>{{ hour_total.events }}</td>
                 </tr>
                 <tr>
                     <th>Films chiefed</th>
@@ -64,7 +61,7 @@
                 {% endif %}
                 <tr>
                     <th>Meetings attended</th>
-                    <td>{{ u.meeting_set.count }}</td>
+                    <td>{{ meetings|length }}</td>
                 </tr>
             </table>
             {% endif %}
@@ -77,7 +74,7 @@
                 {% if u.is_lnl or u.class_year %}
                     <tr>
                         <th>Class year</th>
-                        <td>{{ u.class_year }}</td>
+                        <td>{{ u.class_year|or_dash }}</td>
                     </tr>
                 {% endif %}
                 {% if slack_username %}
@@ -92,6 +89,7 @@
                     <th>Email</th>
                     <td>{% if u.email %}<a href="mailto:{{ u.email }}">{{ u.email }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                 </tr>
+                {% if request.user == u or u.is_lnl or perms.accounts.view_user %}
                 <tr>
                     <th>Phone</th>
                     <td>{% if u.phone %}<a href="tel:{{ u.phone }}">{{ u.phone }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
@@ -106,6 +104,7 @@
                     <th>WPI Box</th>
                     <td>{{ u.wpibox|or_dash }}</td>
                 </tr>
+                {% endif %}
                 {% if u.is_lnl or u.mdc %}
                     <tr>
                         <th>MDC</th>
@@ -135,45 +134,40 @@
                         <tr>
                             <th>Office hours</th>
                             <td>{% for hour in office_hours %}
-                                {{ hour.0 }}&nbsp;&nbsp;&nbsp;&nbsp;<span class="text-nowrap">{{ hour.1|date:"TIME_FORMAT" }} - {{ hour.2|date:"TIME_FORMAT" }}</span><br>
+                                <div>{{ hour.0 }} <span class="text-nowrap">{{ hour.1|date:"TIME_FORMAT" }} – {{ hour.2|date:"TIME_FORMAT" }}</span></div>
                             {% endfor %}{% if request.user == u and perms.events.manage_hours %}
-                                <br><div class="text-end"><a href="{% url "my:office-hours" %}">Edit hours</a></div>
+                                <a href="{% url "my:office-hours" %}">Edit hours</a>
                             {% endif %}</td>
                         </tr>
                     {% endif %}
-                    {% permission request.user has 'accounts.change_user' of u %}
+                    {% if perms.accounts.change_membership %}
                         <tr>
                             <th colspan="2"><a class="btn btn-outline-secondary" href="{% url "accounts:officer-photo" u.pk %}">Update officer photo</a></th>
                         </tr>
-                    {% endpermission %}
+                    {% endif %}
                 {% endif %}
             </table>
         </div>
 
-        {% if ccs or ccs_2012 %}
+        {% if chiefed %}
         <div class="col-md-4">
             <h2 class="lnl-section-title">Events chiefed</h2>
-            <ul class="list-unstyled">
-                {% for event in ccs|slice:":10" %}
-                    <li><a href="{% url "events:detail" event.event.id %}">{{ event.event }}</a> <span class="text-body-secondary">{{ event.event.datetime_start|date:'M j, Y' }}</span></li>
-                {% endfor %}
-                {% if ccs|length > 10 %}
-                    <li><details class="lnl-more"><summary>All {{ ccs|length }}</summary><ul class="list-unstyled">
-                        {% for event in ccs|slice:"10:" %}
-                            <li><a href="{% url "events:detail" event.event.id %}">{{ event.event }}</a> <span class="text-body-secondary">{{ event.event.datetime_start|date:'M j, Y' }}</span></li>
-                        {% endfor %}
-                    </ul></details></li>
-                {% endif %}
-                {% for event in ccs_2012 %}
-                    <li><a href="{% url "events:detail" event.id %}">{{ event }}</a> ({{ event.datetime_start }})</li>
-                {% endfor %}
+            {% projection_rows chiefed as films %}
+            <ul class="lnl-links mb-3">
+                {% for event in chiefed|slice:":10" %}{% include 'partials/_profile_event.html' %}{% endfor %}
             </ul>
+            {% if chiefed|length > 10 %}
+                <details class="lnl-more"><summary>All {{ chiefed|length }} events</summary>
+                    <ul class="lnl-links">
+                        {% for event in chiefed|slice:"10:" %}{% include 'partials/_profile_event.html' %}{% endfor %}
+                    </ul>
+                </details>
+            {% endif %}
             {% if pending_reports and request.user == u %}
-            <br>
             <h3 class="lnl-subsection-title">Reports to write</h3>
-            <ul class="list-unstyled">
+            <ul class="lnl-links mb-3">
                 {% for report in pending_reports %}
-                    <li><a href="{{ report.url }}">{{ report.about }}</a></li>
+                    <li class="{{ report.about|projection_class:films }}"><a href="{{ report.url }}">{{ report.about }}</a>{{ report.about|projection_word:films }}</li>
                 {% endfor %}
             </ul>
             {% endif %}
@@ -182,33 +176,30 @@
         {% if hours %}
         <div class="col-md-4">
             <h2 class="lnl-section-title">Events worked</h2>
-            <ul class="list-unstyled">
-                {% for h in hours|dictsortreversed:"event.datetime_start"|slice:":10" %}
-                    <li><a href="{% url "events:detail" h.event.id %}">{{ h.event }}</a> <span class="text-body-secondary">{% if h.category %}{{ h.category }} · {% elif h.service %}{{ h.service.category }} · {% endif %}{{ h.hours }} h · {{ h.event.datetime_start|date:'M j, Y' }}</span></li>
-                {% endfor %}
+            {% projection_rows hours as films %}
+            <ul class="lnl-links mb-3">
+                {% for worked in hours|dictsortreversed:"event.datetime_start"|slice:":10" %}{% include 'partials/_profile_event.html' with event=worked.event %}{% endfor %}
             </ul>
             {% if hours|length > 10 %}
-                <details class="lnl-more"><summary>All {{ hours|length }} events</summary>
-                    <ul class="list-unstyled">
-                        {% for h in hours|dictsortreversed:"event.datetime_start"|slice:"10:" %}
-                            <li><a href="{% url "events:detail" h.event.id %}">{{ h.event }}</a> <span class="text-body-secondary">{% if h.category %}{{ h.category }} · {% elif h.service %}{{ h.service.category }} · {% endif %}{{ h.hours }} h · {{ h.event.datetime_start|date:'M j, Y' }}</span></li>
-                        {% endfor %}
+                <details class="lnl-more"><summary>All {{ hours|length }} entries</summary>
+                    <ul class="lnl-links">
+                        {% for worked in hours|dictsortreversed:"event.datetime_start"|slice:"10:" %}{% include 'partials/_profile_event.html' with event=worked.event %}{% endfor %}
                     </ul>
                 </details>
             {% endif %}
         </div>
         {% endif %}
-        {% if u.meeting_set.exists %}
+        {% if meetings %}
         <div class="col-md-4">
             <h2 class="lnl-section-title">Meetings attended</h2>
-            <ul class="list-unstyled">
+            <ul class="lnl-links mb-3">
                 {% for m in meetings|slice:":10" %}
                     <li><a href="{% url "meetings:detail" m.pk %}">{{ m.meeting_type }} meeting</a> <span class="text-body-secondary">{{ m.datetime|date:'M j, Y' }}</span></li>
                 {% endfor %}
             </ul>
             {% if meetings|length > 10 %}
                 <details class="lnl-more"><summary>All {{ meetings|length }} meetings</summary>
-                    <ul class="list-unstyled">
+                    <ul class="lnl-links">
                         {% for m in meetings|slice:"10:" %}
                             <li><a href="{% url "meetings:detail" m.pk %}">{{ m.meeting_type }} meeting</a> <span class="text-body-secondary">{{ m.datetime|date:'M j, Y' }}</span></li>
                         {% endfor %}
@@ -217,29 +208,25 @@
             {% endif %}
         </div>
         {% endif %}
+        {% with owned=u.orgowner.all joined=u.orgusers.all %}
+        {% if owned or joined %}
         <div class="col-md-4">
             <h2 class="lnl-section-title">Organizations</h2>
-            {% if u.orgowner %}
+            {% if owned %}
                 <h3 class="lnl-subsection-title">Owner of</h3>
-                <ul class="list-unstyled">
-                    {% for org in u.orgowner.all %}
-                        <li><a href="{% url "orgs:detail" org.pk %}">{{ org }}</a></li>
-                    {% empty %}
-                        <li>{{ None|or_dash }}</li>
-                    {% endfor %}
+                <ul class="lnl-links mb-3">
+                    {% for org in owned %}<li><a href="{% url "orgs:detail" org.pk %}">{{ org }}</a></li>{% endfor %}
                 </ul>
             {% endif %}
-            {% if u.orgusers %}
+            {% if joined %}
                 <h3 class="lnl-subsection-title">Member of</h3>
-                <ul class="list-unstyled">
-                    {% for org in u.orgusers.all %}
-                        <li><a href="{% url "orgs:detail" org.pk %}">{{ org }}</a></li>
-                    {% empty %}
-                        <li>{{ None|or_dash }}</li>
-                    {% endfor %}
+                <ul class="lnl-links mb-3">
+                    {% for org in joined %}<li><a href="{% url "orgs:detail" org.pk %}">{{ org }}</a></li>{% endfor %}
                 </ul>
             {% endif %}
         </div>
+        {% endif %}
+        {% endwith %}
         {% permission request.user has 'members.view_training' %}
             {% if trainings %}
             <div class="col-md-4">

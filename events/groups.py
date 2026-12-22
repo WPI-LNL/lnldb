@@ -10,26 +10,38 @@ called off keeps what it had.
 from collections import Counter
 
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 
+from events import pricing
 from events.crew import join_group
-from events.models import BaseEvent
+from events.models import BaseEvent, LocationRole, with_bills
+from events.reports import WHO_OWES
 from events.states import OFF, SETTLED, State
 from events.visibility import can_view, visible_to
 from events.workflow import Caution, Refused, is_billed, move, warnings_for
 
 
+def visible_of(user, events):
+    """Of some events, the ones this person can see, tied to them or not, soonest first, with what a list of them shows."""
+    listed = set(visible_to(user, events).values_list('pk', flat=True)) if user.has_perm('events.view_events') else set()
+    return [event for event in with_bills(events).select_related('location', 'subtype').order_by('datetime_start')
+            if event.pk in listed or can_view(user, event)]
+
+
 def visible_events_of(user, parent):
     """The events under a Program or Group that this person can see, tied to them or not."""
-    events = parent.events.select_related('location', 'kind').order_by('datetime_start')
-    listed = set(visible_to(user, parent.events.all()).values_list('pk', flat=True)) \
-        if user.has_perm('events.view_events') else set()
-    return [event for event in events if event.pk in listed or can_view(user, event)]
+    return visible_of(user, parent.events.all())
 
 
 def can_open(user, parent):
     """A Program or Group's page is for anyone who can see one of its events, and for those who edit them."""
     return user.has_perm('events.edit_event_groups') or bool(visible_events_of(user, parent))
+
+
+def sees_all(user, parent):
+    """Whether this person can see every event under a Program or Group, which acting on all of them at once takes."""
+    return len(visible_events_of(user, parent)) == parent.events.count()
 
 
 def summary(events):
@@ -49,9 +61,10 @@ def why_not_join(event, group):
     return None
 
 
-def join(event, group, user, keep_place=False):
+def join(event, group, user, keep_place=False, take_crew=True):
     """Put an event in a Group, or take it out (``group`` None). Joining copies what the Group's events share: its payer,
-    positions and place, or not its place with ``keep_place``, for an event that was given one on purpose. A Group that had
+    positions and place, or not its place with ``keep_place``, for an event that was given one on purpose, nor its
+    positions without ``take_crew``, for a copied event that has its own already. A Group that had
     been reviewed has to be reviewed again, with the new event. Leaving keeps all of that, LNL's own included, because
     nobody knows what it was before; it is only no longer billed in bulk."""
     from finance.billing import sync_lnl_own
@@ -71,15 +84,22 @@ def join(event, group, user, keep_place=False):
     event.group = group
     event.billed_in_bulk = bool(group is not None and event.kind.billable and not group.lnl_own)
     event.save()
-    if group is not None:
+    if group is not None and take_crew:
         join_group(event)
     sync_lnl_own(event, user)
 
 
+def share_payment(event, group):
+    """Give an event what its group says about paying, besides the payer (``BaseEvent.save``): LNL's own or not, and held
+    for the group's bill when there will be one."""
+    event.lnl_own = group.lnl_own
+    event.billed_in_bulk = event.kind.billable and not group.lnl_own
+
+
 def apply(group, user, old_location=None):
     """Copy a changed Group onto its events: the payer and LNL's own always, and the place to those still at
-    ``old_location``, when that is given. Closed, canceled and declined ones keep what they had, all but the program.
-    Returns how many those are."""
+    ``old_location``, when that is given, or that go back there when their rain plan is called off. Closed, canceled and
+    declined ones keep what they had, all but the program. Returns how many those are."""
     from finance.billing import sync_lnl_own
 
     settled = group.events.filter(state__in=SETTLED)
@@ -87,8 +107,10 @@ def apply(group, user, old_location=None):
     for event in group.events.exclude(state__in=SETTLED):
         if old_location is not None and group.location_id and event.location_id == old_location:
             event.location = group.location
-        event.lnl_own = group.lnl_own
-        event.billed_in_bulk = event.kind.billable and not group.lnl_own
+        if old_location is not None and group.location_id:
+            event.places.filter(role__purpose=LocationRole.Purpose.MAIN, location=old_location).update(
+                location=group.location)
+        share_payment(event, group)
         event.save()
         sync_lnl_own(event, user)
     return settled.count()
@@ -96,16 +118,19 @@ def apply(group, user, old_location=None):
 
 def total(events):
     """What a Group's events come to together."""
+    pricing.load(events)
     return sum(event.cost_total for event in events if event.state not in OFF and event.kind.billable)
 
 
 def to_review(group):
     """``(event, cautions)`` for each event a Group's review would review, and the ones it can't as plain cautions."""
     found, waiting = [], []
-    for event in group.events.order_by('datetime_start'):
+    events = list(group.events.select_related('kind').prefetch_related(*WHO_OWES).order_by('datetime_start'))
+    pricing.load(events)  # the warnings read the prices, and a review changes none
+    for event in events:
         if event.state in (State.CONFIRMED, State.HAPPENED):
             found.append((event, warnings_for(event, State.REVIEWED)))
-        elif event.state not in (State.REVIEWED, State.CLOSED, *OFF):
+        elif event.state not in (State.REVIEWED, State.CLOSED, *OFF) and not event.not_ours:
             waiting.append(Caution("%s is only %s, so it can't be reviewed. Confirm, decline or cancel it first." % (
                 event.event_name, event.get_state_display().lower()), False))
     return found, waiting
@@ -134,7 +159,6 @@ def review(group, user, note=''):
 
 def bill_address(group):
     """Finance's new multi-bill page with this Group's events ticked, or None before it is reviewed or once billed."""
-    from django.urls import reverse
     from finance.billing_forms import billable_events
 
     if not group.reviewed_on or group.is_billed:

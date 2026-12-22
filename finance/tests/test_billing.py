@@ -58,6 +58,16 @@ class BillingViewTests(ViewTestCase):
         draft = self.client.get(reverse("finance:bill-email", args=[event.pk, bill.pk])).context['form'].initial
         self.assertTrue(draft['message'].startswith("Dear client,"), draft['message'][:20])
 
+    def test_emailing_a_bill_the_event_no_longer_comes_to_warns(self):
+        event = priced_event("Gala", "77.00")
+        bill = Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=100)
+        self.user.user_permissions.add(Permission.objects.get(codename="bill_event"))
+        url = reverse("finance:bill-email", args=[event.pk, bill.pk])
+        self.assertContains(self.client.get(url), "The bill is for $100.00, but the event now comes to $77.00")
+        bill.amount = 77
+        bill.save()
+        self.assertNotContains(self.client.get(url), "but the event now comes to")
+
     def test_bill_add(self):
         self.setup()
 
@@ -422,8 +432,11 @@ class BillingViewTests(ViewTestCase):
             "save": "Send Email"
         }
 
-        self.assertRedirects(self.client.post(reverse("finance:bill-email", args=[self.e.pk, b.pk]), valid_data),
-                             reverse("events:detail", args=[self.e.pk]) + "#billing")
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(reverse("finance:bill-email", args=[self.e.pk, b.pk]), valid_data),
+                                 reverse("events:detail", args=[self.e.pk]) + "#billing")
+        self.assertEqual(mail.outbox[-1].to, [self.user.email])
+        self.assertIsNotNone(b.billingemail_set.get().sent_at)
 
     def test_multibilling_email(self):
         self.setup()
@@ -453,7 +466,8 @@ class BillingViewTests(ViewTestCase):
             "save": "Send Email"
         }
 
-        with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page):
+        with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page), \
+                self.captureOnCommitCallbacks(execute=True):
             self.assertRedirects(self.client.post(reverse("finance:multibill-email", args=[b.pk]), valid_data),
                                  reverse("finance:multibill-detail", args=[b.pk]))
         self.assertIsNotNone(b.multibillingemail_set.get().sent_at)
@@ -473,7 +487,8 @@ class BillingViewTests(ViewTestCase):
         group = EventGroup.objects.create(name="Dune", payer=self.org)
         self.e.group = group
         self.e.save()
-        with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page):
+        with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page), \
+                self.captureOnCommitCallbacks(execute=True):
             self.client.post(reverse("finance:multibill-email", args=[b.pk]), valid_data)
         document = Document.objects.get()
         b.refresh_from_db()
@@ -725,7 +740,7 @@ class MultiBillPageTests(ViewTestCase):
     """ The multi-bill's pages, and when they refuse a change. """
 
     def setUp(self):
-        super(MultiBillPageTests, self).setUp()
+        super().setUp()
         self.user.user_permissions.add(Permission.objects.get(codename='bill_event'))
         self.org = OrgFactory(name='Social Committee', shortname='SocComm')
         self.first = priced_event('Film One', '500.00', org=self.org)
@@ -845,7 +860,7 @@ class MultiBillInvoiceDrawingTests(ViewTestCase):
     """
 
     def setUp(self):
-        super(MultiBillInvoiceDrawingTests, self).setUp()
+        super().setUp()
         self.user.user_permissions.add(Permission.objects.get(codename='bill_event'),
                                        Permission.objects.get(codename='view_event_billing'))
         self.socomm = OrgFactory(name='Social Committee', shortname='SocComm')

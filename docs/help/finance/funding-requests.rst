@@ -216,15 +216,17 @@ is Event Production or Projection on its own.
 **Entering it.** Click `New` at the top of the `SGA Funding` tab and choose `Budget`.
 
 #. The **Name** starts as ``FY27 SGA Budget`` and follows the **Fiscal year** box as you change it. Whatever you call
-   it, the name has to give the budget's own year: saving refuses ``FY26 SGA Budget`` on an FY27 budget. A year that
-   already has a budget refuses a second one and links to the first.
+   it, the name should give the budget's own year: saving stops at ``FY26 SGA Budget`` on an FY27 budget, and at a second
+   budget for a year that has one. If that is really what you mean, tick `Save anyway` and say why; see
+   :doc:`when-things-go-differently`.
 #. Click `Add category` for each group of similar lines and type its name. Then click `+ Line` on a category to add a
    line under it. Lines that belong to no category go under **No category**, at the bottom.
 #. For each line fill in:
 
    - **Request ID**: the line's four digits from SGA. Workday memos quote it, in the usual format:
-     ``Velcro restock, consumables, (4521)``. Two lines of one budget can't share a Request ID. A line can be saved
-     without one, but the budget's page lists those lines, because a memo can't name them.
+     ``Velcro restock, consumables, (4521)``. Saving stops when two lines of one budget share a Request ID, unless you
+     save anyway with a reason. A line can be saved without one, but the budget's page lists those lines, because a memo
+     can't name them.
    - **Name**, **Description**, **Requested** and **Approved**: as above.
    - **Projection**: tick it for a Projection line. The box locks once anything is charged to the line.
    - **Spend category**: as for a request.
@@ -302,7 +304,7 @@ rest of the list, it shows the fiscal year chosen in the filter bar, so choose *
 
 **A side can't change once money depends on it.** Each entry takes its side from its request or budget line when it is
 saved, so **Projection request** locks once a request has money charged to it or a payment from SGA, and a budget
-line's **Projection** box locks once anything is charged to the line, encumbrances included. To correct one, move the
-entries to another line first.
+line's **Projection** box locks once anything is charged to the line, encumbrances included. To correct one, use the
+button that moves it to the other side with its money; see :doc:`when-things-go-differently`.
 
-`Last Modified: November 6, 2026`
+`Last Modified: December 21, 2026`

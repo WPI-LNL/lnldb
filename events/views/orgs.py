@@ -9,7 +9,8 @@ import logging
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -23,10 +24,11 @@ from emails.generators import generate_transfer_email
 from events import clients
 from events.forms import (ExternalOrgUpdateForm, IOrgForm, IOrgVerificationForm, OrgXFerForm)
 from events.models import (BaseEvent, ClientCategory, Organization, OrganizationTransfer, OrgBillingVerificationEvent,
-                           with_bills)
+                           with_2012, with_bills)
 from events.visibility import visible_to
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.revision import set_revision_comment
+from helpers.util import row_id, row_ids
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +45,8 @@ def vieworgs(request):
     category = request.GET.get('category', '')
     if category == 'none':
         orgs = orgs.filter(category__isnull=True)
-    elif category.isdigit():
-        orgs = orgs.filter(category_id=int(category))
+    elif row_id(category) is not None:
+        orgs = orgs.filter(category_id=row_id(category))
     else:
         category = ''
     context = {'orgs': orgs.filter(archived=archived), 'archived': archived, 'sees_archived': sees_archived,
@@ -62,7 +64,7 @@ def details_for_event_form(request):
     event sees what is on file while they are talking to the client, and can fix it. A client this person can't see is
     left out, and its fund and worktag need ``show_org_billing``. Nothing is emailed or asked of the client."""
     def ids(name):
-        return [int(part) for part in request.GET.get(name, '').split(',') if part.strip().isdigit()]
+        return row_ids(request.GET.get(name, '').split(','))
     payer = (ids('payer') or [None])[0]
     wanted = list(dict.fromkeys(ids('clients') + ([payer] if payer else [])))
     found = Organization.objects.filter(pk__in=wanted).select_related('user_in_charge', 'category').in_bulk()
@@ -124,25 +126,22 @@ def addeditorgs(request, org_id=None):
 @login_required
 def orgdetail(request, org_id):
     """A client's page: details, history and events."""
-    context = {}
-    perms = ('events.view_org',)
-    try:
-        org = Organization.objects.prefetch_related('associated_users').get(pk=org_id)
-    except (Organization.DoesNotExist, Organization.MultipleObjectsReturned):
-        raise Http404('No Organization matches the given query.')
-    if not (request.user.has_perms(perms) or
-            request.user.has_perms(perms, org)):
+    org = get_object_or_404(Organization.objects.prefetch_related('associated_users'), pk=org_id)
+    if not request.user.has_perm('events.view_org', org):
         raise PermissionDenied
-    context['org'] = org
-    context['history'] = Version.objects.get_for_object(org).select_related('revision__user')
+    context = {'org': org, 'history': Version.objects.get_for_object(org).select_related('revision__user')
+               .defer('serialized_data')}
     if request.user.has_perm('events.show_org_billing', org):
         context['fund_mismatch'] = clients.fund_mismatch(org)
     events = BaseEvent.objects.filter(org=org)
     if org.user_in_charge_id != request.user.pk and not org.associated_users.filter(pk=request.user.pk).exists():
         events = visible_to(request.user, events)  # the client's own people see all of theirs
-    context['events'] = with_bills(events).prefetch_related(
-        'hours__user', 'positions__areas__category', 'positions__person', 'location', 'org',
-        'serviceinstance_set__service__category')
+    events = with_bills(events).select_related('location').prefetch_related(
+        'serviceinstance_set__service__category', 'hours__user', 'positions__areas__category', 'positions__person',
+        'org__associated_users')
+    page = Paginator(events.order_by('-datetime_start', '-pk'), 50).get_page(request.GET.get('page'))
+    page.object_list = with_2012(page.object_list)
+    context['events'] = page
     return render(request, 'org_detail.html', context)
 
 
@@ -175,11 +174,12 @@ def orgedit(request, id):
 @login_required
 def org_mkxfer(request, id):
     """Start a transfer of ownership. The current owner and the client's exec address are emailed a link that works
-    for 7 days. If ``SEND_EMAIL_ORG_TRANSFER`` is off, nothing is sent and the message says so.
+    for 7 days. If ``SEND_EMAIL_ORG_TRANSFER`` is off, nothing is sent and the message says so. A locked client is
+    only for officers who may transfer any client.
     """
     context = {}
     org = get_object_or_404(Organization, pk=id)
-    if not request.user.has_perm('events.transfer_org_ownership', org):
+    if not request.user.has_perm('events.transfer_org_ownership', None if org.locked else org):
         raise PermissionDenied
     context.update(msg="Transfer ownership of %s" % org, back_url=reverse("orgs:detail", args=(org.id,)), back_label=org)
     user = request.user
@@ -217,15 +217,30 @@ def org_mkxfer(request, id):
     return render(request, 'mycrispy.html', context)
 
 
-def org_acceptxfer(request, idstr):
-    """Finish a transfer from its emailed link.
+def _still_stands(transfer):
+    """Whether the client is still as it was when the transfer was started: the same owner, whoever started it still
+    allowed to, and the new owner still one of its people."""
+    org = transfer.org
+    return (org.user_in_charge_id == transfer.old_user_in_charge_id
+            and transfer.initiator.has_perm('events.transfer_org_ownership', org)
+            and org.associated_users.filter(pk=transfer.new_user_in_charge_id).exists())
 
-    The person who started it has to wait 24 hours, unless they are the current owner, so they can't push it through
-    behind the owner's back. Anyone else with the link can accept at once; it is only emailed to the current owner,
-    the client's exec address and the VP.
+
+@login_required
+def org_acceptxfer(request, idstr):
+    """Finish a transfer from its emailed link: the page says who the client goes to, and its button does it.
+
+    For the first 24 hours only the current owner can accept, or an officer who may transfer any client, so nobody can
+    push it through behind the owner's back. After that anyone signed in with the link can; it is only emailed to the
+    current owner, the client's exec address and the Webmaster. It stops working early when the client changes
+    (``_still_stands``), and a locked client is only for those officers.
     """
     context = {}
-    transfer = get_object_or_404(OrganizationTransfer, uuid=idstr)
+    try:
+        transfer = get_object_or_404(OrganizationTransfer, uuid=idstr)
+    except ValidationError:  # not an ID at all
+        raise Http404
+    officer = request.user.has_perm('events.transfer_org_ownership')
 
     if transfer.completed:
         context['msg'] = 'This transfer has been completed'
@@ -235,8 +250,20 @@ def org_acceptxfer(request, idstr):
     elif transfer.is_expired:
         context['msg'] = 'This transfer has expired, please make a new one (you had a week :-\\)'
         context['status'] = 'Expired'
+        context['msgclass'] = 'alert-warning'
 
-    elif not request.user == transfer.org.user_in_charge and request.user == transfer.initiator \
+    elif not _still_stands(transfer):
+        context['msg'] = 'The client or its people have changed since this transfer was started, so its link no longer ' \
+                         'works. Start a new one if it is still wanted.'
+        context['status'] = 'No longer valid'
+        context['msgclass'] = 'alert-warning'
+
+    elif transfer.org.locked and not officer:
+        context['msg'] = 'This client is locked, so only LNL can change its owner. Write to lnl-w@wpi.edu.'
+        context['status'] = 'Locked'
+        context['msgclass'] = 'alert-warning'
+
+    elif not officer and request.user != transfer.org.user_in_charge \
             and timezone.now() < transfer.created + timezone.timedelta(days=1):
         context['msg'] = 'We\'re sorry! The transfer could not be completed at this time. Since you are not the ' \
                          'current owner of the organization, this transfer has been placed on a temporary hold. This ' \
@@ -245,6 +272,9 @@ def org_acceptxfer(request, idstr):
                          'may try this link again once the hold expires.'
         context['status'] = 'Transfer Blocked'
         context['msgclass'] = 'alert-warning'
+
+    elif request.method != 'POST':
+        context['transfer'] = transfer
 
     else:
         with reversion.create_revision():
@@ -272,7 +302,7 @@ class OrgVerificationCreate(SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, C
     perms = ('events.create_verifications',)
 
     def get_form_kwargs(self):
-        kwargs = super(OrgVerificationCreate, self).get_form_kwargs()
+        kwargs = super().get_form_kwargs()
         org = get_object_or_404(Organization, pk=self.kwargs['org_id'])
         kwargs['org'] = org
         return kwargs
@@ -285,7 +315,7 @@ class OrgVerificationCreate(SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, C
 
     def form_valid(self, form):
         messages.success(self.request, "Client billing marked as valid.", extra_tags='success')
-        return super(OrgVerificationCreate, self).form_valid(form)
+        return super().form_valid(form)
 
     def get_success_url(self):
         return reverse("orgs:detail", args=(self.kwargs['org_id'],))

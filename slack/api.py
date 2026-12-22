@@ -2,6 +2,7 @@
 endpoint Slack calls when something happens in the workspace (``handle_event``). Uses ``SLACK_TOKEN``."""
 import json
 import logging
+
 from django.conf import settings
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.views.decorators.http import require_POST
@@ -27,191 +28,85 @@ def _unreachable():
 
 # Calls to Slack.
 
-def join_channel(channel):
-    """Join a public channel, when the app gets ``not_in_channel`` there. Returns Slack's response, as a dict."""
+def _call(method, timeout=TIMEOUT, **arguments):
+    """Ask Slack something: ``method`` is the ``WebClient`` method, ``arguments`` what it takes. Returns Slack's response,
+    or a dict like one, with ``ok`` False and the ``error``, when there is no token or Slack can't be reached."""
     if not settings.SLACK_TOKEN:
         return {'ok': False, 'error': 'config_error'}
-
-    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
-
     try:
-        response = client.conversations_join(channel=channel)
-        assert response['ok'] is True
-        return {'ok': response['ok']}
-    except SlackApiError as e:
-        return e.response
+        return getattr(WebClient(token=settings.SLACK_TOKEN, timeout=timeout), method)(**arguments)
+    except SlackApiError as error:
+        return error.response
     except OSError:
         return _unreachable()
+
+
+def join_channel(channel):
+    """Join a public channel, when the app gets ``not_in_channel`` there. Returns Slack's response."""
+    return _call('conversations_join', channel=channel)
 
 
 def upload(attachment, filename, title=None, message=None, channels=None):
     """
     Upload a file to Slack. ``attachment`` is its path, ``filename`` its name with extension (such as example.pdf),
     ``title`` what Slack shows, ``message`` the text introducing it, and ``channels`` a comma-separated list of channel
-    names or IDs (such as C1234567890). Returns Slack's response, as a dict.
+    names or IDs (such as C1234567890). Returns Slack's response.
     """
-
-    if not settings.SLACK_TOKEN:
-        return {'ok': False, 'error': 'config_error'}
-
-    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
-    client.timeout = 600
-
-    try:
-        if channels:
-            response = client.files_upload(channels=channels, file=attachment, filename=filename,
-                                           initial_comment=message, title=title)
-        else:
-            response = client.files_upload(file=attachment, filename=filename, title=title)
-        assert response['ok'] is True
-        return {'ok': True, 'file': response['file']}
-    except SlackApiError as e:
-        return e.response
-    except OSError:
-        return _unreachable()
+    shared = {'channels': channels, 'initial_comment': message} if channels else {}
+    return _call('files_upload', timeout=600, file=attachment, filename=filename, title=title, **shared)
 
 
 def slack_post(channel, thread=None, text=None, content=None, username=None, icon_url=None, attachment=None):
     """
     Post a message on Slack. ``channel`` is the conversation's ID, ``thread`` the timestamp of a message to reply to,
-    ``text`` the message (https://api.slack.com/reference/surfaces/formatting) and ``content`` a list of blocks
-    (https://api.slack.com/block-kit). Give ``text`` even with ``content``, as a fallback. ``username`` and ``icon_url``
+    ``text`` the message as plain words, shown as they are typed, and ``content`` a list of blocks
+    (https://api.slack.com/block-kit), for anything with links or formatting. Give ``text`` even with ``content``, as a
+    fallback. ``username`` and ``icon_url``
     set the name and picture the bot posts as. ``attachment`` is a file, such as ``{'name': 'Example File', 'filepath':
-    '/media/slack/example.pdf'}``. Returns Slack's response, as a dict.
+    '/media/slack/example.pdf'}``. Returns Slack's response.
     """
-
-    if not settings.SLACK_TOKEN:
-        return {'ok': False, 'error': 'config_error'}
-
-    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
-
+    if text:
+        text = views.typed(text)
     if attachment:
         filename = attachment['filepath'].split('/')[-1]
         return upload(attachment['filepath'], filename, attachment['name'], text, channel)
-
-    if content:
-        try:
-            if username:
-                response = client.chat_postMessage(channel=channel, thread_ts=thread, blocks=content, text=text,
-                                                   username=username, icon_url=icon_url)
-            else:
-                response = client.chat_postMessage(channel=channel, thread_ts=thread, blocks=content, text=text)
-            assert response['ok'] is True
-            return {'ok': True, 'message': response['message']}
-        except SlackApiError as e:
-            return e.response
-        except OSError:
-            return _unreachable()
-    elif text:
-        try:
-            if username:
-                response = client.chat_postMessage(channel=channel, thread_ts=thread, text=text, username=username,
-                                                   icon_url=icon_url)
-            else:
-                response = client.chat_postMessage(channel=channel, thread_ts=thread, text=text)
-            assert response['ok'] is True
-            return {'ok': True, 'message': response['message']}
-        except SlackApiError as e:
-            return e.response
-        except OSError:
-            return _unreachable()
-    elif not content and not text:
+    if not content and not text:
         return {'ok': False, 'error': 'no_text'}
+    sender = {'username': username, 'icon_url': icon_url} if username else {}
+    return _call('chat_postMessage', channel=channel, thread_ts=thread, blocks=content or None, text=text, **sender)
 
 
 def user_add(channel, users):
-    """Invite users (up to 1000 IDs) to a Slack channel the bot is in. Returns Slack's response, as a dict."""
-
-    if not settings.SLACK_TOKEN:
-        return {'ok': False, 'error': 'config_error'}
-
-    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
-
-    try:
-        response = client.conversations_invite(channel=channel, users=users)
-        assert response['ok'] is True
-        return {'ok': response['ok']}
-    except SlackApiError as e:
-        return e.response
-    except OSError:
-        return _unreachable()
+    """Invite users (up to 1000 IDs) to a Slack channel the bot is in. Returns Slack's response."""
+    return _call('conversations_invite', channel=channel, users=users)
 
 
 def user_kick(channel, user):
-    """Remove a user from a Slack channel the bot is in. Returns Slack's response, as a dict."""
-
-    if not settings.SLACK_TOKEN:
-        return {'ok': False, 'error': 'config_error'}
-
-    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
-
-    try:
-        response = client.conversations_kick(channel=channel, user=user)
-        assert response['ok'] is True
-        return {'ok': response['ok']}
-    except SlackApiError as e:
-        return e.response
-    except OSError:
-        return _unreachable()
+    """Remove a user from a Slack channel the bot is in. Returns Slack's response."""
+    return _call('conversations_kick', channel=channel, user=user)
 
 
 def user_profile(user_id):
-    """A Slack user's basic profile, by their ID (such as U123456789), as a dict."""
+    """Slack's response with a user's basic profile, by their ID (such as U123456789)."""
+    return _call('users_info', user=user_id)
 
-    if not settings.SLACK_TOKEN:
-        return {'ok': False, 'error': 'config_error'}
 
-    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
-
-    try:
-        response = client.users_info(user=user_id)
-        assert response['ok'] is True
-        return response
-    except SlackApiError as e:
-        return e.response
-    except OSError:
-        return _unreachable()
+def find_user(email):
+    """A Slack user as Slack describes them (``id``, ``name`` and so on), found by their email address, or None."""
+    answer = _call('users_lookupByEmail', email=email)
+    return answer['user'] if answer.get('ok') else None
 
 
 def lookup_user(email):
     """A Slack user's ID, found by their email address, or None."""
-
-    if not settings.SLACK_TOKEN:
-        return None
-
-    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
-
-    try:
-        response = client.users_lookupByEmail(email=email)
-        assert response['ok'] is True
-        return response['user']['id']
-    except SlackApiError:
-        return None
-    except OSError:
-        _unreachable()
-        return None
+    user = find_user(email)
+    return user['id'] if user else None
 
 
 def check_presence(user):
-    """Whether a Slack user is active now (True) or away (False)."""
-
-    if not settings.SLACK_TOKEN:
-        return None
-
-    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
-
-    try:
-        response = client.users_getPresence(user=user)
-        assert response['ok'] is True
-        if response['presence'] == 'active':
-            return True
-        else:
-            return False
-    except SlackApiError:
-        return None
-    except OSError:
-        _unreachable()
-        return None
+    """Whether a Slack user is active now (True) or away (False), or None when Slack didn't say."""
+    answer = _call('users_getPresence', user=user)
+    return answer['presence'] == 'active' if answer.get('ok') else None
 
 
 # What Slack sends us.
@@ -239,8 +134,7 @@ def handle_event(request):
         event = payload['event']
         if event['type'] == "team_join":
             slack_post(event['user']['id'], text="Welcome to LNL!", content=views.welcome_message())
-        elif event['type'] == "channel_created":
-            if settings.SLACK_AUTO_JOIN:
-                join_channel(event['channel']['id'])
+        elif event['type'] == "channel_created" and settings.SLACK_AUTO_JOIN:
+            join_channel(event['channel']['id'])
         return HttpResponse()
     return HttpResponse("Not implemented")

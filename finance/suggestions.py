@@ -81,7 +81,7 @@ def active_suggestion_rules():
                 .select_related('spend_category'))
 
 
-class Suggestion(object):
+class Suggestion:
     """
     One proposed value for one field, and why it is being proposed.
 
@@ -107,9 +107,8 @@ class Suggestion(object):
         """
         Whether this may fill the form in, rather than only offer itself.
 
-        Named for what it meant when the only two kinds were "the export said
-        so" and "we guessed": the forms and templates ask this question, not
-        which of the four filling sources it was.
+        True for any of the four sources that fill a box in. The forms and
+        templates ask this question, not which source it was.
         """
         return self.source in FILLS_IN
 
@@ -193,11 +192,11 @@ def _without_reference(segment):
     return _collapse(re.sub(r'[()\[\]]', ' ', FR_REFERENCE.sub(' ', segment)))
 
 
-class MemoFields(object):
+class MemoFields:
     """
     What a Workday memo turned out to be carrying.
 
-    Three optional fields, none of which any particular memo has to have:
+    Four optional fields, none of which any particular memo has to have:
 
     ``description``
         What the line was for, in LNL's words. The ledger's description.
@@ -234,7 +233,7 @@ BUDGET_LINE_IN_MEMO = re.compile(r'(?:,\s*\(?\s*(\d{4})\s*\)?|\(\s*(\d{4})\s*\))
 
 def parse_memo(text):
     """
-    Pull LNL's house memo format apart into its three fields.
+    Pull a memo in LNL's house format apart into its fields.
 
     The format is ``{line description}, {FR line}, {FR code}``::
 
@@ -388,10 +387,10 @@ def _line_by_wording(lines, fields):
 
 def chargeable_lines(funding_request):
     """
-    The request's lines SGA approved money for: the only ones a charge can
-    name, and so the only ones worth suggesting. A line waiting for SGA's
-    decision, or turned down at $0, is left out, as the line pickers leave it
-    out (:meth:`finance.models.FRLineItemQuerySet.chargeable`).
+    The request's lines SGA approved money for: the only ones worth filling
+    in. A line waiting for SGA's decision, or turned down at $0, is left out.
+    The line pickers still list one, because charging it is a check the
+    Treasurer can save past.
 
     Read through ``.all()``, so a caller that prefetched the lines uses them.
     """
@@ -418,8 +417,7 @@ def match_fr_line(funding_request, hint, fields=None):
        :func:`_line_by_wording`.
 
     A request with a single line falls through to that line whatever the hint
-    said, which is how this behaved before memos were parsed at all: there is
-    nowhere else the money could have come from.
+    said: there is nowhere else the money could have come from.
     """
     # ``.all()`` rather than a fresh ``select_related``, so a caller that
     # prefetched the lines (:func:`suggest_funding_request` does, once per
@@ -491,12 +489,11 @@ def near_miss_funding_request(reference, include_closed=False):
     The open request numbered like ``reference`` in every part but the letter.
 
     SGA numbers each body's requests separately, so A.27.16 and F.27.16 are two
-    different requests and nothing here may treat them as one. But LNL's memos
-    have quoted A.27.16 for weeks against a request lnldb holds as F.27.16, and
-    A.27.81 beside F.27.81: a memo whose number lnldb lacks, while the same year
-    and number exist under another letter, is far more often a typo on one side
-    than a coincidence. So the request is offered as a chip, labeled as the
-    question it is, and only a person decides which side has the typo. A ``?``
+    different requests and nothing here may treat them as one. But a memo whose
+    number lnldb lacks, while the same year and number exist under another
+    letter, is far more often a typo on one side than a coincidence. So the
+    request is offered as a chip, labeled as the question it is, and only a
+    person decides which side has the typo. A ``?``
     number is the same question from the other side: SGA left the letter out,
     and either side may since have put one in.
 
@@ -725,6 +722,53 @@ def match_budget_line(budget, fields):
     return _line_by_wording(lines, fields)
 
 
+def _charged_to_quoted_line(budget, line, fields):
+    """
+    ``(request, line, warning, label)`` for a memo quoting the Request ID of
+    ``line``. Not filled in when SGA hasn't approved the line, and a guess to
+    check when the memo's words name something else.
+    """
+    number = fields.budget_line
+    fr_request = Suggestion(budget.pk, HIGH, 'Memo quotes Request ID %s' % number,
+                            budget.short_label, source=MEMO)
+    if not line.amount_awarded:
+        state = 'pending SGA approval' if line.is_waiting else 'denied'
+        return (fr_request, None,
+                'The memo quotes Request ID %s, %s, which is %s: nothing can be charged '
+                'to it.' % (number, line.label, state), '%s %s' % (number, state))
+    if hint_fits_line(line, fields.line_hint):
+        fr_line = Suggestion(line.pk, HIGH, 'Memo quotes Request ID %s: %s' % (number, line.name),
+                             line.picker_label, source=MEMO)
+    else:
+        fr_line = Suggestion(
+            line.pk, MEDIUM, 'Memo quotes Request ID %s (%s), but says "%s". Check it'
+            % (number, line.name, fields.line_hint), line.picker_label, source=MEMO)
+    return fr_request, fr_line, '', ''
+
+
+def _charged_to_tracked_budget(txn, budget, fields):
+    """
+    The same for a line only its Tracking worktag ties to the budget: a
+    Request ID the budget doesn't have is said out loud, and with none quoted
+    the memo's words may point to one line, to check.
+    """
+    number = fields.budget_line
+    tracking = 'Workday Tracking "%s"' % txn.worktag('tracking')
+    if number:
+        return (Suggestion(budget.pk, HIGH, '%s; Request ID %s is none of its lines' % (tracking, number),
+                           budget.short_label, source=EXPORT), None,
+                'The memo quotes Request ID %s, which is not a line of %s. Add the line '
+                'to the budget, or route this line by hand.' % (number, budget.name),
+                'Unknown Request ID %s' % number)
+    fr_line = None
+    guess = match_budget_line(budget, fields)
+    if guess is not None:
+        fr_line = Suggestion(
+            guess.pk, MEDIUM, 'Tracked to the budget; the memo\'s words point to its %s '
+            'line. Check it' % guess.label, guess.picker_label, source=MEMO)
+    return Suggestion(budget.pk, HIGH, tracking, budget.short_label, source=EXPORT), fr_line, '', ''
+
+
 def _budget_spending(txn, fields, rules):
     """
     :func:`suggest_all` for spending charged to a budget line, or ``None``
@@ -799,36 +843,9 @@ def _budget_spending(txn, fields, rules):
                    % (budget.name, line.label if line is not None else 'its lines'))
         label = '%s budget closed' % short
     elif line is not None:
-        fr_request = Suggestion(budget.pk, HIGH, 'Memo quotes Request ID %s' % number,
-                                budget.short_label, source=MEMO)
-        if not line.amount_awarded:
-            state = 'pending SGA approval' if line.is_waiting else 'denied'
-            warning = ('The memo quotes Request ID %s, %s, which is %s: nothing can be charged '
-                       'to it.' % (number, line.label, state))
-            label = '%s %s' % (number, state)
-        elif hint_fits_line(line, fields.line_hint):
-            fr_line = Suggestion(line.pk, HIGH, 'Memo quotes Request ID %s: %s' % (number, line.name),
-                                 line.picker_label, source=MEMO)
-        else:
-            fr_line = Suggestion(
-                line.pk, MEDIUM, 'Memo quotes Request ID %s (%s), but says "%s". Check it'
-                % (number, line.name, fields.line_hint), line.picker_label, source=MEMO)
+        fr_request, fr_line, warning, label = _charged_to_quoted_line(budget, line, fields)
     else:
-        if number:
-            reason = 'Workday Tracking "%s"; Request ID %s is none of its lines' % (
-                txn.worktag('tracking'), number)
-            warning = ('The memo quotes Request ID %s, which is not a line of %s. Add the line '
-                       'to the budget, or route this line by hand.' % (number, budget.name))
-            label = 'Unknown Request ID %s' % number
-        else:
-            reason = 'Workday Tracking "%s"' % txn.worktag('tracking')
-        fr_request = Suggestion(budget.pk, HIGH, reason, budget.short_label, source=EXPORT)
-        if not number:
-            guess = match_budget_line(budget, fields)
-            if guess is not None:
-                fr_line = Suggestion(
-                    guess.pk, MEDIUM, 'Tracked to the budget; the memo\'s words point to its %s '
-                    'line. Check it' % guess.label, guess.picker_label, source=MEMO)
+        fr_request, fr_line, warning, label = _charged_to_tracked_budget(txn, budget, fields)
 
     spend_category = suggest_spend_category(
         txn, rules=rules, fr_line=line if fr_line is not None and line is not None else None,
@@ -1243,11 +1260,9 @@ def suggest_fund_source(txn, funding_request=None, reference=''):
        anyone has described.
 
     The last two are stated rather than read, and the queue's caption says so
-    in those words: they do not claim the export answered. Leaving the box
-    blank instead was the honest thing to do while the alternative was
-    inferring a fund from a worktag that says nothing; it is not when a
-    Treasurer has written the fallback down in the admin. Fund is required on
-    every line, so a blank box was a typing job repeated down the whole queue.
+    in those words: they do not claim the export answered. They fill the box
+    because fund is required on every line, and the fallback is the
+    Treasurer's own, written down in the admin.
 
     ``reference`` is the request number the memo quotes, matched or not;
     ``funding_request`` is lnldb's request by that number, when there is one.
@@ -1374,9 +1389,10 @@ def event_name_from_transaction(txn):
 def _event_text_of_transaction(txn):
     """
     The part of a bank line's memo that names an event, term code and all, in
-    either shape :func:`event_name_from_transaction` reads, or ``''``.
+    either shape :func:`event_name_from_transaction` reads, or ``''``. The
+    line's own memo when it has one: ``memo`` can have the header's after it.
     """
-    memo = txn.memo or ''
+    memo = txn.journal_line_memo or txn.memo or ''
     match = ISD_MEMO_PREFIX.match(memo)
     if match:
         return memo[match.end():]
@@ -1431,13 +1447,12 @@ def suggest_linked_event(txn):
     for name in names:
         named |= Q(event_name__iexact=name)
     events = BaseEvent.objects.filter(named, NOT_OFF, kind__counts_in_stats=True)
-    # A term code in the memo says when the show was. Without this, "Convocation
-    # CM27" with the code taken off matched a show called plain "Convocation"
-    # six years earlier, and filled the box in with it.
+    # A term code in the memo says when the show was, so "Convocation CM27"
+    # can't match a show of the same name from another year.
     term = term_window(_event_text_of_transaction(txn), txn.accounting_date)
     if term:
         events = events.filter(started_between(*term))
-    matches = list(events.select_related('billing_org')[:10])
+    matches = list(events.select_related('billing_org'))
     if not matches:
         return None
 
@@ -1476,6 +1491,9 @@ def suggest_bill_by_isd(txn):
     The bill a payment settles, found by the ISD number it names, as
     ``{'bill', 'number', 'reason'}``, or ``None``. ``bill`` is a
     :class:`~finance.models.Billing` or a :class:`~finance.models.MultiBilling`.
+
+    When two bills share the number, ``bill`` is ``None`` and ``shared`` lists
+    them, so the row can say why nothing is filled in.
     """
     if txn.net_amount <= 0:
         return None
@@ -1648,9 +1666,8 @@ def suggest_expense_event(txn, spend_category=None):
     * **A resemblance.** On a line that looks like an event cost (filed to the
       pass-through category, or a memo that says "rental") the events either
       side of the date whose names share a distinctive word with the memo. One
-      chip at most, and only when one event leads outright: the queue used to
-      offer five scored guesses under the revenue box, and five guesses is a
-      puzzle rather than a shortcut. An event that billed its client for
+      chip at most, and only when one event leads outright: several guesses are
+      a puzzle rather than a shortcut. An event that billed its client for
       hired-in gear scores higher, and higher again when that gear was billed
       at about this price, because a pass-through is exactly that.
 
@@ -1680,7 +1697,7 @@ def suggest_expense_event(txn, spend_category=None):
         matches = list(BaseEvent.objects.filter(
             named, started_between(*(term or (txn.accounting_date - reach,
                                               txn.accounting_date + reach))),
-            NOT_OFF, kind__counts_in_stats=True)[:10])
+            NOT_OFF, kind__counts_in_stats=True))
         if matches:
             event = min(matches, key=lambda e: abs((local_day(e.datetime_start)
                                                     - txn.accounting_date).days))
@@ -1785,9 +1802,7 @@ def suggest_refund_target(txn):
     A reversal in Workday is the original line re-emitted with the sign turned
     round: the same Journal Line Memo, the same Workday spend category, the
     same supplier, the same amount. Four fields agreeing exactly is not a
-    resemblance between two purchases, it is one purchase described twice, and
-    treating it as anything less was making the Treasurer hunt an earlier row
-    out of a dropdown to say what the file had already said.
+    resemblance between two purchases, it is one purchase described twice.
 
     So this fills the box in, and the row says what it matched on. Two things
     it will not do:
@@ -1835,7 +1850,8 @@ def _exact_reversals(txn, limit=8):
     """
     from finance.models import ParsedTransaction
 
-    memo = _collapse(txn.memo)
+    # As it is stored, runs of spaces and all: both came through the importer.
+    memo = (txn.memo or '').strip()
     if txn.net_amount <= 0 or not memo:
         return []
 
@@ -1967,10 +1983,10 @@ def suggest_all(txn, rules=None):
     # loud: either the request has not been entered yet or the memo is wrong,
     # and both are things to fix before this line is filed anywhere. When the
     # same number exists under another body's letter, that request is offered
-    # as the likely typo.
+    # as the likely typo, unless the number is a closed request's.
     unmatched = fields.reference if (fields.reference and funding_request is None) else ''
-    near_miss = near_miss_funding_request(unmatched) if unmatched else None
-    shared = requests_numbered(unmatched) if unmatched else []
+    shared = requests_numbered(unmatched, include_closed=True) if unmatched else []
+    near_miss = near_miss_funding_request(unmatched) if unmatched and not shared else None
 
     spend_category = suggest_spend_category(txn, rules=rules, fr_line=fr_line, fields=fields,
                                             funding_request=funding_request)
@@ -1993,6 +2009,7 @@ def suggest_all(txn, rules=None):
         'linked_event': linked_event,
         'needs_event': _needs_event(spend_category, linked_event),
         'warning': _unmatched_reference_warning(unmatched, near_miss, shared=shared),
+        'warning_label': 'Closed request' if len(shared) == 1 and shared[0].closed else '',
     }
 
 
@@ -2188,7 +2205,8 @@ def _suggest_budget_return(txn, fields, found):
 def _unmatched_reference_warning(reference, near_miss, revenue=False, shared=()):
     """
     What the queue row says about a request number lnldb does not have, or
-    has on more than one request, ``shared``, so it cannot say which.
+    has on more than one request, ``shared``, so it cannot say which, or only
+    on a closed one.
 
     ``revenue`` is for SGA's own payments, which name the request itself rather
     than one of its lines.
@@ -2199,6 +2217,9 @@ def _unmatched_reference_warning(reference, near_miss, revenue=False, shared=())
         return ('The memo quotes %s, which %s requests share: %s. Pick the right one by hand.'
                 % (reference, len(shared),
                    '; '.join('%s %s' % (request.reference, request.name) for request in shared)))
+    if shared and shared[0].closed:
+        return ('The memo quotes %s (%s), which is closed. Reopen it to charge this line to it, or route '
+                'this line by hand.' % (reference, shared[0].name))
     what = 'that request' if revenue else "that request's line"
     if near_miss is not None:
         return ('The memo quotes %s, which is not in lnldb, but %s (%s) has the same number. '
@@ -2256,11 +2277,11 @@ ENCUMBRANCE_LOOKAHEAD_DAYS = 30
 #: Within this fraction of the bank amount, an encumbrance is close enough to
 #: be worth warning about on the row itself. Everything inside the date window
 #: is still offered in the picker (a badly estimated match is still a match,
-#: and only a person can tell) but a $900 reservation and a $12 charge should
+#: and only a person can tell) but a $900 encumbrance and a $12 charge should
 #: not put a warning on each other, or the warning stops being read.
 #:
 #: It is also how far an encumbrance stretches over a charge bigger than it
-#: (see :func:`finance.views.ingest._encumbrance_draw`). Stretching is never
+#: (see :func:`finance.encumbrances.encumbrance_draw`). Stretching is never
 #: silent: any charge over what was encumbered is reported as a warning.
 ENCUMBRANCE_CLOSE_ENOUGH = Decimal('0.25')
 
@@ -2270,22 +2291,22 @@ def encumbrance_match_score(entry, txn):
     How well one pending encumbrance fits a bank line. Lower sorts first.
 
     Deliberately **not** symmetric about the line's amount, because the two
-    directions mean opposite things. A reservation smaller than the charge has
-    failed to cover it and something else will have to; a reservation larger
+    directions mean opposite things. An encumbrance smaller than the charge has
+    failed to cover it and something else will have to; an encumbrance larger
     than the charge is the ordinary shape of the whole feature (one
     encumbrance written for a job that Workday delivers as ten invoice lines)
-    and penalizing it by the difference would bury a $1,000 reservation under
+    and penalizing it by the difference would bury a $1,000 encumbrance under
     every $80 stray on an $80 line, which is exactly the case a Treasurer opens
     this picker to find.
 
     So the signals, in the order a person weighs them:
 
     1. **What it fails to cover**, ignoring a shortfall small enough that the
-       reservation will stretch over it; see
-       :func:`finance.views.ingest.draw_from_encumbrance`, which does the
+       encumbrance will stretch over it; see
+       :func:`finance.encumbrances.draw_from_encumbrance`, which does the
        stretching, and :data:`ENCUMBRANCE_CLOSE_ENOUGH`, which bounds it.
     2. **Whether the payee is named** in what somebody typed.
-    3. **How much would be left over**, so the tightest sufficient reservation
+    3. **How much would be left over**, so the tightest sufficient encumbrance
        is offered ahead of a larger one that would also do.
     4. **How far apart the dates are**, last: an encumbrance is written weeks
        before the charge by definition, so this separates near-ties and nothing
@@ -2312,11 +2333,21 @@ def encumbrance_match_score(entry, txn):
             float(surplus / target), days)
 
 
-def suggest_encumbrance_matches(txn, limit=8):
+def open_encumbrances():
+    """ Every encumbrance line no Workday line has met yet, with what a picker says about each. """
+    from finance.models import ParsedTransaction, TransactionStatus
+
+    return list(ParsedTransaction.objects
+                .filter(parent_transaction__isnull=True, status=TransactionStatus.PENDING, amount__lt=0)
+                .select_related('lnl_spend_category', 'fund_source', 'encumbrance',
+                                'fr_line_target__funding_request'))
+
+
+def suggest_encumbrance_matches(txn, limit=8, encumbrances=None):
     """
     Pending encumbrances that this bank line might be the arrival of.
 
-    An encumbrance is money reserved before the purchase reaches Workday, so
+    An encumbrance is money set aside before the purchase reaches Workday, so
     the line that eventually settles it has to be recognized by resemblance:
     there is no shared identifier, and there cannot be one; the encumbrance
     was written before Workday had ever heard of the charge.
@@ -2326,23 +2357,19 @@ def suggest_encumbrance_matches(txn, limit=8):
     wrong budget line and marks a genuine commitment as spent, and neither is
     visible afterwards. The filters are only what would be *wrong* to offer
     (revenue, already-matched, absurd dates); everything else is ranking.
-    """
-    from finance.models import ParsedTransaction, TransactionStatus
 
-    # Revenue never settles an encumbrance: you cannot reserve money coming in.
+    ``encumbrances`` is :func:`open_encumbrances`, when the caller has it for
+    a page of lines.
+    """
+    # Revenue never settles an encumbrance: you cannot encumber money coming in.
     if txn.net_amount >= 0:
         return []
 
     earliest = txn.accounting_date - datetime.timedelta(days=ENCUMBRANCE_LOOKBACK_DAYS)
     latest = txn.accounting_date + datetime.timedelta(days=ENCUMBRANCE_LOOKAHEAD_DAYS)
 
-    candidates = (ParsedTransaction.objects
-                  .filter(parent_transaction__isnull=True,
-                          status=TransactionStatus.PENDING,
-                          amount__lt=0,
-                          effective_date__range=(earliest, latest))
-                  .select_related('lnl_spend_category', 'fund_source', 'encumbrance',
-                                  'fr_line_target__funding_request'))
+    candidates = [entry for entry in (open_encumbrances() if encumbrances is None else encumbrances)
+                  if earliest <= entry.effective_date <= latest]
 
     return sorted(candidates, key=lambda entry: encumbrance_match_score(entry, txn))[:limit]
 
@@ -2377,12 +2404,12 @@ def _encumbrance_gap(amount, txn):
     return "%s %s" % (dollars(abs(difference)), "over" if difference > 0 else "under")
 
 
-def encumbrance_match_options(txn):
+def encumbrance_match_options(txn, encumbrances=None):
     """
     The queue's "Already encumbered?" picker for one bank line, in order.
 
     ``[{'value', 'label', 'close'}]``. An encumbrance with one open line is one
-    option, as it always was. One with several is offered whole, with its lines
+    option. One with several is offered whole, with its lines
     indented under it: an order charged partly to Legacy and partly to a
     funding request usually arrives as a single Workday line, and choosing the
     whole encumbrance divides that line the way the lines do. Each line can
@@ -2390,19 +2417,17 @@ def encumbrance_match_options(txn):
 
     Value ``all-<pk>`` is the whole encumbrance, a bare number one line; see
     :func:`finance.views.ingest.match_encumbrance`. ``close`` says whether the
-    option is near enough in size to flag the row.
+    option is near enough in size to flag the row. ``encumbrances`` is as in
+    :func:`suggest_encumbrance_matches`.
     """
     from types import SimpleNamespace
-    from finance.models import ParsedTransaction, TransactionStatus
 
-    candidates = suggest_encumbrance_matches(txn)
-    headers = {entry.encumbrance_id for entry in candidates if entry.encumbrance_id}
+    encumbrances = open_encumbrances() if encumbrances is None else encumbrances
+    candidates = suggest_encumbrance_matches(txn, encumbrances=encumbrances)
     siblings = {}
-    for line in (ParsedTransaction.objects
-                 .filter(encumbrance_id__in=headers, parent_transaction__isnull=True,
-                         status=TransactionStatus.PENDING, amount__lt=0)
-                 .select_related('encumbrance', 'fund_source').order_by('pk')):
-        siblings.setdefault(line.encumbrance_id, []).append(line)
+    for line in sorted(encumbrances, key=lambda line: line.pk):
+        if line.encumbrance_id:
+            siblings.setdefault(line.encumbrance_id, []).append(line)
 
     groups = []
     for entry in candidates:

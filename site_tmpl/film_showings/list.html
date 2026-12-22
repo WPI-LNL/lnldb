@@ -62,7 +62,7 @@
 </div>
 {% endif %}
 {% if not film_showings %}
-    <p class="lnl-empty-state">{% if counts.all %}None {% if advertised == 'no' %}not {% endif %}advertised.{% else %}No film showings yet.{% if perms.projection.add_filmshowing %} <a href="{% url 'projection:film-showing-new' %}">Add one</a>, or start one from a film's page.{% endif %}{% endif %}</p>
+    <p class="lnl-empty-state">{% if counts.all %}{% if advertised == 'no' %}All are advertised.{% else %}None are advertised.{% endif %}{% else %}No film showings yet.{% if perms.projection.add_filmshowing %} <a href="{% url 'projection:film-showing-new' %}">Add one</a>, or start one from a film's page.{% endif %}{% endif %}</p>
 {% else %}
 <div class="lnl-table-wrap">
     <table class="table lnl-table lnl-stack-table align-middle">
@@ -79,7 +79,7 @@
         {% for film_showing in film_showings %}
             <tr>
                 <td class="lnl-film-showing-thumb-cell" data-label="Poster">{% if film_showing.poster %}<img class="lnl-film-showing-thumb" src="{{ film_showing.poster.url }}" alt="">{% endif %}</td>
-                <td data-label="Film"><a href="{{ film_showing.get_absolute_url }}">{{ film_showing }}</a>
+                <td data-col="title"><a href="{{ film_showing.get_absolute_url }}">{{ film_showing }}</a>
                     {% if film_showing.advertised %}<span class="lnl-tag lnl-tag-info">Advertised</span>{% endif %}</td>
                 <td data-label="Presents">{{ film_showing.presents|or_dash }}</td>
                 <td data-label="Nights">{{ film_showing.count }}</td>

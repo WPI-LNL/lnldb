@@ -6,10 +6,9 @@ the static website's, served beside this site in production. Each app keeps its 
 them.
 """
 import permission
-from ajax_select import urls as ajax_select_urls
 from django.conf import settings
 from django.conf.urls import include
-from django.urls import re_path
+from django.urls import path, re_path
 from django.contrib import admin
 from django.views.generic.base import RedirectView
 from django.views.static import serve
@@ -55,7 +54,7 @@ urlpatterns += [
     re_path(r'^admin/doc/', include('django.contrib.admindocs.urls')),
     re_path(r'^admin/', admin.site.urls),
     re_path(r'^hijack/', include(hijack.urls)),
-    re_path(r'^db/lookups/', include(ajax_select_urls)),
+    path('db/lookups/ajax_lookup/<channel>', data.views.lookup, name='ajax_lookup'),  # ajax_select's own name for it
     re_path(r'^db/meetings/', include(('meetings.urls', 'meetings'), namespace='meetings')),
     re_path(r'^db/clients/', include(('events.urls.orgs', 'lnldb'), namespace='orgs')),
     re_path(r'^db/members/access/', include('access.urls', namespace='access')),

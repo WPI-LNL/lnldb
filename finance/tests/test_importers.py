@@ -1,3 +1,4 @@
+"""Reading Workday's CSV and .xlsx exports, and deciding what is a duplicate (finance.importers)."""
 import datetime
 import io
 from decimal import Decimal

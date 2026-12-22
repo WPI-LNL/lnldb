@@ -8,8 +8,8 @@ def get_student_id(username):
     try:
         # A list, never a command line: a username is only text
         uid = subprocess.run(['id', '-u', '--', username], capture_output=True, text=True).stdout.strip()
-        if uid not in ['', None]:
+        if uid:
             return uid
-    except:
+    except (OSError, ValueError):  # no id command, or a name it can't be given
         print('Unable to obtain id for ' + username)
     return None

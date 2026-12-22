@@ -240,17 +240,21 @@ def mysql_copy(address, copy):
         import MySQLdb
     except ImportError:
         raise CheckError('The MySQL driver is not installed. See the top of this file for the command that brings it '
-                         'along.')
+                         'along.') from None
     parts = urlsplit(address)
     if parts.scheme != 'mysql' or parts.hostname not in ('127.0.0.1', 'localhost'):
         raise CheckError('--mysql takes mysql://user:password@127.0.0.1:port/database, on this machine only.')
     source = parts.path.strip('/')
     name = MYSQL_PREFIX + secrets.token_hex(4)
-    try:
-        link = MySQLdb.connect(host=parts.hostname, port=parts.port or 3306, user=unquote(parts.username or 'root'),
+
+    def connect():
+        return MySQLdb.connect(host=parts.hostname, port=parts.port or 3306, user=unquote(parts.username or 'root'),
                                password=unquote(parts.password or ''), charset='utf8mb4')
+
+    try:
+        link = connect()
     except MySQLdb.Error as error:
-        raise CheckError('Could not connect to MySQL: %s' % error)
+        raise CheckError('Could not connect to MySQL: %s' % error) from error
     cursor = link.cursor()
     charset, collation = 'utf8mb4', 'utf8mb4_general_ci'
     if source:
@@ -278,8 +282,7 @@ def mysql_copy(address, copy):
     finally:
         # A check that ran for long may have lost this connection.
         link.close()
-        link = MySQLdb.connect(host=parts.hostname, port=parts.port or 3306, user=unquote(parts.username or 'root'),
-                               password=unquote(parts.password or ''))
+        link = connect()
         link.cursor().execute('DROP DATABASE `%s`' % name)
         link.close()
 

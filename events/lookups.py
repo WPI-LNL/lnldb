@@ -13,6 +13,7 @@ from events.models import Organization
 
 
 def require_signed_in(request):
+    """Refuse (403) a search from someone who isn't signed in."""
     if not request.user.is_authenticated:
         raise PermissionDenied
 
@@ -38,26 +39,12 @@ class OrgLookup(LookupChannel):
         return '&nbsp;<strong>%s</strong>' % escape(obj.name)
 
 
-class UserLimitedOrgLookup(LookupChannel):
-    """``UserLimitedOrgs``: only clients that aren't archived and the person owns or is associated with (and the one with short name
-    ``nl``, LNL itself)."""
-    model = Organization
-
-    def check_auth(self, request):
-        # Each person sees only their own clients (and LNL), but they have to be someone.
-        require_signed_in(request)
+class UserLimitedOrgLookup(OrgLookup):
+    """``UserLimitedOrgs``: only clients that aren't archived and the person owns or is associated with (and the one with
+    short name ``nl``, LNL itself)."""
 
     def get_query(self, q, request):
         user = request.user
         return Organization.objects.filter(
             Q(user_in_charge=user) | Q(associated_users=user) | Q(associated_orgs__user_in_charge=user)
             | Q(shortname="nl")).filter(Q(name__icontains=q) | Q(shortname__icontains=q), archived=False).distinct()
-
-    def get_result(self, obj):
-        return obj.name
-
-    def format_match(self, obj):
-        return self.format_item_display(obj)
-
-    def format_item_display(self, obj):
-        return '&nbsp;<strong>%s</strong>' % escape(obj.name)

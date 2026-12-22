@@ -2,8 +2,9 @@
 
 What each list holds is in ``events/lists.py``. ``event_list`` picks one from ``?status=``, the dates from ``?from=`` and
 ``?to=`` or a WPI term from ``?term=`` (such as B26, ``events/terms.py``). The calendar is the Calendar page's alone;
-``?view=calendar``, from old links, sends a list there, ticking that list's stage where it is one (``cal.LIST_TICKS``). Everything that narrows a list is in its address, so a view can be
-bookmarked and sent to someone. The old one-page-per-status addresses redirect here through ``old_list``.
+``?view=calendar``, from old links, sends a list there, ticking that list's stage where it is one (``cal.LIST_TICKS``).
+Everything that narrows a list is in its address, so a view can be bookmarked and sent to someone.
+The old one-page-per-status addresses redirect here through ``old_list``.
 """
 import datetime
 import re
@@ -11,17 +12,17 @@ import re
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Min
+from django.db.models import Min, Prefetch
 from django.http.response import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
 
-from data.dates import midnight
-from events import cal, terms
-from events.lists import LISTS, RENAMED
-from events.models import BaseEvent, projection_filter, with_bills
+from data.dates import day_end, midnight
+from events import cal, reports, terms
+from events.lists import LISTS, RENAMED, TASKS
+from events.models import BaseEvent, EventOccurrence, projection_filter, with_2012, with_bills
 from events.states import LOCKED
 from events.visibility import public, visible_to
 
@@ -39,11 +40,12 @@ def _day(value):
 
 
 def between(events, first=None, last=None):
-    """The events that start on or after one day and end by another, both ``YYYY-MM-DD`` and both counted."""
+    """The events that start on one of the days between two, both ``YYYY-MM-DD`` and both counted. One that runs past
+    midnight on the last day is still that day's, as it is its term's."""
     if first:
         events = events.filter(datetime_start__gte=midnight(datetime.date.fromisoformat(first)))
     if last:
-        events = events.filter(datetime_end__lt=midnight(datetime.date.fromisoformat(last) + datetime.timedelta(days=1)))
+        events = events.filter(datetime_start__lt=day_end(datetime.date.fromisoformat(last)))
     return events
 
 
@@ -58,13 +60,15 @@ def paginate_helper(events, page, sort=None, count=DEFAULT_ENTRY_COUNT):
             events = events.annotate(first_client=Min('org__name')).order_by(
                 '-first_client' if down else 'first_client', 'datetime_start', 'pk')
         elif name in {field.name for field in events.model._meta.get_fields()}:
-            events = events.order_by(sort)
+            events = events.order_by(sort, 'pk')  # without the tie-break, two pages can repeat one event and skip another
         else:
             try:
                 events = sorted(events, key=lambda event: getattr(event, name), reverse=down)
             except (AttributeError, TypeError):
                 pass
-    return Paginator(events, count).get_page(page)
+    page = Paginator(events, count).get_page(page)
+    page.object_list = with_2012(page.object_list)
+    return page
 
 
 def _remembered_projection(request):
@@ -84,8 +88,9 @@ def _remember_projection(request, response):
 
 @login_required
 def event_list(request):
-    """One of the lists, or the same list on the Calendar page. With no status, or one that doesn't exist, it opens the
-    first list the person may see, in the order of the views row, so ``/db/events/`` always lands somewhere useful."""
+    """One of the lists. An old link to a list's calendar goes to the Calendar page. With no status, or one that doesn't
+    exist, it opens the first list the person may see, in the order of the views row, so ``/db/events/`` always lands
+    somewhere useful."""
     from data.navigation import EVENT_VIEWS, _allowed
     key = RENAMED.get(request.GET.get('status'), request.GET.get('status'))
     if key not in LISTS:
@@ -112,6 +117,8 @@ def event_list(request):
     events = with_bills(projection_filter(events, request.GET.get('projection'))) \
         .select_related('location__building', 'lnl_contact') \
         .prefetch_related('org', 'positions__areas__category', 'positions__person', 'serviceinstance_set__service__category')
+    if TASKS in which.columns:
+        events = events.prefetch_related(*reports.WHO_OWES)
     # Only by a column that offers it: any other name would be worked out for every event there is
     sort = request.GET.get('sort')
     if sort not in {way + column.name for column in which.columns if column.sortable for way in ('', '-')}:
@@ -146,7 +153,8 @@ def public_facing(request):
     """The Public events that haven't ended yet. No login needed."""
     events = public(BaseEvent.objects.filter(datetime_end__gte=timezone.now()).exclude(state__in=LOCKED)) \
         .order_by('datetime_start').select_related('location__building') \
-        .prefetch_related('org', 'occurrences', 'positions__areas__category', 'positions__person',
+        .prefetch_related('org', Prefetch('occurrences', EventOccurrence.objects.filter(display_on_cal=True)),
+                          'positions__areas__category', 'positions__person',
                           'serviceinstance_set__service__category')
     return render(request, "events_public.html", {
         'h2': "Active events", 'events': events, 'bootcal_endpoint': reverse('cal:api-public'),

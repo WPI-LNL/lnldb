@@ -21,19 +21,22 @@ agendas, attendance and files.
 #. Pick the `Date`, then the `Start` and `End` times. Moving the start moves the end with it, so the meeting keeps its
    length. The end has to be after the start on the same day.
 #. Choose the `Location`. If the meeting will be virtual, select `Zoom – Virtual Meeting`.
-#. To add the same meeting every week, or every two weeks, choose it under `Repeat` and pick the last date in `Until`
-   (filled in with the term's last day of classes when the Secretary has set the meeting for the term). The page lists
-   every date it will add; untick any you want to skip (a holiday, a break). One repeat adds up to 30 meetings.
+#. To add the same meeting every week, or every two weeks, choose it in `How often`, under `Repeat it`, and pick the
+   last date in `Until` (filled in with the term's last day of classes when the Secretary has set the meeting for the
+   term). The page lists every date it will add; untick any you want to skip (a holiday, a break). One repeat adds up
+   to 30 meetings, counting the first.
 #. Add an agenda if you have one, then click `Add meeting` (or `Add 12 meetings`, and so on, when repeating).
 
-Everyone subscribed to calendar invites for that type of meeting gets one invite per meeting.
+Everyone subscribed to calendar invites for that type of meeting gets one invite per meeting. Adding, changing or
+deleting a meeting that is already over sends nothing.
 
 **To edit a meeting, take attendance or add minutes:**
 
 #. Open the meeting from the `Meetings` page and click `Edit`.
 #. The page has a section each for when and where, attendance, the agenda, the minutes (open and closed) and files.
    For attendance, see :ref:`Update Attendance <Update Attendance>`.
-#. Click `Save changes`. If you changed the date, the times or the room, everyone who gets invites for that kind of meeting gets an updated one.
+#. Click `Save changes`. If you changed the date, the times or the room, everyone who gets invites for that kind of
+   meeting gets an updated one.
 
 The meeting page shows how many active members came, out of all active members (the Active group as it is today).
 

@@ -25,7 +25,7 @@ Create ISD              A worktag has come back: through the bill's form, onto
                         the event, or recorded on the bill by the Treasurer
 Waiting on approval     The ISD's number is recorded on the bill, or, for a
                         bill from before the number was kept, the event is
-                        marked entered into Workday
+                        marked entered into Workday (:func:`isd_made`)
 Paid                    The bill is paid and the event is still open
 ======================  =====================================================
 
@@ -47,13 +47,14 @@ import logging
 from collections import OrderedDict
 
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Max, Q
+from django.db import router
+from django.db.models import Max, Prefetch, Q, prefetch_related_objects
 from django.urls import reverse
 from django.utils import timezone
 
 from events.visibility import visible_to
 from events.states import LOCKED, State
-from finance.calculators import bill_payments, days_owed, latest_bill, received_by_event
+from finance.calculators import bill_payments, days_owed, latest_bill, latest_bills, received_by_event
 from finance.models import (ZERO, Billing, MultiBilling, books_start_date, client_of, dollars, finance_settings,
                             local_day,
                             NoBillNeeded, fiscal_year_for, money, no_bill_needed_for)
@@ -101,7 +102,7 @@ WORKTAG_SENT_COMMENT = "Entered Workday billing info"
 WORKDAY_ENTERED_COMMENT = "Marked entered into Workday"
 
 
-class BillItem(object):
+class BillItem:
     """
     One row of the Billing page: an event billed on its own, or a multi-bill
     with every event on it.
@@ -379,10 +380,28 @@ def _history_days(events, comment):
     if not events:
         return {}
     types = list(ContentType.objects.get_for_models(BaseEvent, Event2019).values())
-    rows = (Version.objects.filter(content_type__in=types, object_id__in=[str(e.pk) for e in events],
+    # ``db`` changes nothing in what is found: the index on an object's versions starts with it, and without it
+    # this reads every version of every event.
+    rows = (Version.objects.filter(db=router.db_for_write(BaseEvent), content_type__in=types,
+                                   object_id__in=[str(e.pk) for e in events],
                                    revision__comment__startswith=comment)
             .values('object_id').annotate(last=Max('revision__date_created')))
     return {int(row['object_id']): local_day(row['last']) for row in rows}
+
+
+def isd_made(event, bill):
+    """
+    Whether the ISD for ``bill``, an event's latest, is in Workday: its number
+    is recorded on it, or the event is ticked "entered into Workday", as for a
+    bill from before numbers were kept. The tick says nothing about a
+    correction when an earlier bill's ISD left it: one of the event's bills has
+    a number, or another of them is paid.
+    """
+    if bill is not None and bill.isd_number:
+        return True
+    return bool(getattr(event, 'entered_into_workday', False)
+                and not any(other.isd_number or (other.date_paid and other != bill)
+                            for other in (*event.billings.all(), *event.multibillings.all())))
 
 
 def event_item(event, bill, no_bill=None):
@@ -403,11 +422,8 @@ def event_item(event, bill, no_bill=None):
     # A worktag on the event is only ever put there by the client's form; the
     # fund can be there without one, so it is not read.
     worktag_sent = bool(getattr(event, 'worktag', None))
-    entered = getattr(event, 'entered_into_workday', False)
-    if bill.isd_number:
+    if isd_made(event, bill):
         return BillItem(WAITING_ON_APPROVAL, [event], bill, since=bill.isd_entered_on)
-    if entered:
-        return BillItem(WAITING_ON_APPROVAL, [event], bill)
     if bill.worktag_charged:
         return BillItem(CREATE_ISD, [event], bill, since=bill.worktag_entered_on)
     if worktag_sent:
@@ -440,7 +456,8 @@ def _date_from_history(items):
     were recorded, the day its event was marked entered into Workday; both
     from the event's history. An event with no such history (one imported, or
     changed outside the site) counts from the last step that left a date, back
-    to the day it was billed.
+    to the day it was billed. Never from before that day: the worktag on the
+    event can be from an earlier bill.
     """
     undated = [item for item in items if item.since is None and not item.is_multibill
                and item.stage in (CREATE_ISD, WAITING_ON_APPROVAL)]
@@ -453,22 +470,19 @@ def _date_from_history(items):
         pk = item.event.pk
         fallback = (worktag_days.get(pk) or item.bill.worktag_entered_on or item.last_sent
                     or item.bill.date_billed)
-        item.since = entered_days.get(pk, fallback) if item.stage == WAITING_ON_APPROVAL else fallback
+        since = entered_days.get(pk, fallback) if item.stage == WAITING_ON_APPROVAL else fallback
+        item.since = max(since, item.bill.date_billed)
 
 
 def _billing_events(user=None):
     """
     Every event that has a stage: of a kind that can be billed, reviewed for
-    billing and not yet closed, with what working out its stage reads. Hidden and test events are left out
-    for a ``user`` who may not see them, as every event list does.
+    billing and not yet closed. Hidden and test events are left out for a
+    ``user`` who may not see them, as every event list does.
     """
     from events.models import BaseEvent
 
-    events = (BaseEvent.objects.filter(state=State.REVIEWED, kind__billable=True)
-              .select_related('billing_org', 'contact')
-              .prefetch_related('org', 'status_changes', 'no_bill_needed__decided_by', 'billings__billingemail_set',
-                                'multibillings__org__user_in_charge', 'multibillings__events',
-                                'multibillings__multibillingemail_set'))
+    events = BaseEvent.objects.filter(state=State.REVIEWED, kind__billable=True)
     # A group is billed together, so none of its events is ready until the whole group has been reviewed.
     events = events.exclude(group__isnull=False, group__reviewed_on__isnull=True, billings__isnull=True,
                             multibillings__isnull=True)
@@ -482,10 +496,36 @@ def billing_items(user=None):
     Everything with a stage, as :class:`BillItem`\\ s: one per event billed
     (or to be billed, or not to be billed) on its own, and one per multi-bill
     that still has an open event on it.
+
+    Nearly all of them are paid and only wait to be closed, years of them, so
+    each comes with what its stage is read off and no more, and a paid event
+    is a plain ``BaseEvent``, without what only an ``Event2019`` has. A page
+    that shows some of them calls :func:`load_shown` with those first.
     """
+    from events.models import BaseEvent
+
+    events = list(_billing_events(user).non_polymorphic())
+    latest = latest_bills([event.pk for event in events])
+    whole = BaseEvent.objects.in_bulk(
+        [event.pk for event in events if event.pk not in latest or not latest[event.pk].date_paid])
+    events = [whole.get(event.pk, event) for event in events]
+    bills = {model: model.objects.in_bulk({bill.pk for bill in latest.values() if bill.model is model})
+             for model in (Billing, MultiBilling)}
+    prefetch_related_objects([event for event in events if event.pk not in latest],
+                             'status_changes', 'no_bill_needed__decided_by')
+    # What says whether that tick is about the latest bill (isd_made).
+    prefetch_related_objects([event for event in events if getattr(event, 'entered_into_workday', False)],
+                             'billings', 'multibillings')
+    unpaid = {model: [bill for bill in found.values() if not bill.date_paid] for model, found in bills.items()}
+    prefetch_related_objects(unpaid[Billing], 'billingemail_set')
+    prefetch_related_objects(unpaid[MultiBilling], 'multibillingemail_set', 'events')
+    prefetch_related_objects([bill for bill in bills[MultiBilling].values() if bill.date_paid],
+                             Prefetch('events', BaseEvent.objects.non_polymorphic()))
+
     items, multibills = [], OrderedDict()
-    for event in _billing_events(user):
-        bill = latest_bill(event)
+    for event in events:
+        found = latest.get(event.pk)
+        bill = bills[found.model][found.pk] if found else None
         if isinstance(bill, MultiBilling):
             if bill.pk not in multibills:
                 multibills[bill.pk] = multibill_item(bill)
@@ -494,6 +534,21 @@ def billing_items(user=None):
     items.extend(multibills.values())
     _date_from_history(items)
     return items
+
+
+def load_shown(items):
+    """
+    Load at once what a table of these items reads from each: its client, whom
+    to ask, and, while nothing is paid, what it costs now.
+    """
+    from events import pricing
+
+    multibills = [item.bill for item in items if item.is_multibill]
+    unpaid = [event for item in items if item.bill is None or not item.bill.date_paid for event in item.events]
+    prefetch_related_objects(multibills, 'org__user_in_charge', 'charges')
+    prefetch_related_objects([item.event for item in items if not item.is_multibill] + unpaid, 'billing_org', 'org')
+    prefetch_related_objects(unpaid, 'contact')
+    pricing.load(unpaid)
 
 
 def item_for_event(event):
@@ -523,26 +578,18 @@ def stage_of(event, bill=None):
     return event_item(event, bill).stage
 
 
-def projection_event_ids(event_ids):
-    """
-    Of these events, the ones on Projection's side of the partition: the
-    films (``events.models.HAS_PROJECTION``), whatever services they book.
-    """
-    from events.models import events_with_projection
-
-    return events_with_projection(event_ids)
-
-
 def filter_items(items, fiscal_year=None, is_projection=None):
     """
     The items in a fiscal year (by the day their first event started) and on
     one side of the partition, as the finance filter bar asks. A multi-bill
-    is Projection's when every event on it is.
+    is Projection's when every event on it is a film.
     """
+    from events.models import events_with_projection
+
     if fiscal_year:
         items = [item for item in items if item.fiscal_year == fiscal_year]
     if is_projection is not None:
-        films = projection_event_ids({event.pk for item in items for event in item.events})
+        films = events_with_projection({event.pk for item in items for event in item.events})
         items = [item for item in items
                  if bool(item.events) and all(e.pk in films for e in item.events) == is_projection]
     return items
@@ -911,7 +958,7 @@ def digest():
     * ``waiting_on_client``: bills the client has not answered at least
       ``client_days`` days after they were last sent (14 to start);
     * ``waiting_on_approval``: ISDs still waiting at least ``approval_days``
-      days after they were recorded (21 to start);
+      days after the day each was created in Workday (21 to start);
     * ``to_close``: events paid, or needing no bill, that are still open.
       Each item's ``close_refusal`` says why the Billing page will not close
       it, if it will not.
@@ -922,8 +969,9 @@ def digest():
     events are left out.
     """
     config = finance_settings()
-    items = [item for item in billing_items()
-             if any(event.kind.counts_in_stats for event in item.events)]
+    items = billing_items()
+    prefetch_related_objects([event for item in items for event in item.events], 'kind')
+    items = [item for item in items if any(event.kind.counts_in_stats for event in item.events)]
     stages = by_stage(items)
     client = [item for item in stages[WAITING_ON_CLIENT]
               if item.days is not None and item.days >= config.digest_client_days]
@@ -931,6 +979,7 @@ def digest():
                 if item.days is not None and item.days >= config.digest_approval_days]
     to_close = sorted(stages[PAID] + stages[NO_BILL_NEEDED],
                       key=lambda item: (item.since or datetime.date.max, item.date))
+    load_shown(client + approval + to_close)
     attach_payments(client + approval, paid=True)
     attach_closing(to_close)
     return {'ready_to_bill': stages[READY],

@@ -18,6 +18,7 @@ import csv
 import reversion
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 from reversion.models import Version
 
 COLUMNS = ['id', 'date', 'name', 'kind', 'services', 'client', 'move', 'version']
@@ -37,6 +38,7 @@ def version_of(event):
 
 
 def services_of(event):
+    """What the event books, for the list: its services, or for a 2012 event the kinds of service."""
     lines = getattr(event, 'serviceinstance_set', None)
     if lines is not None:
         return ', '.join(str(line.service) for line in lines.all())
@@ -63,8 +65,8 @@ class Command(BaseCommand):
             writer.writerow(COLUMNS)
             for event in candidates():
                 client = getattr(event, 'org_to_be_billed', None) or ''
-                writer.writerow([event.pk, event.datetime_start.date() if event.datetime_start else '', event.event_name,
-                                 event.kind, services_of(event), client, '', version_of(event)])
+                day = timezone.localtime(event.datetime_start).date() if event.datetime_start else ''
+                writer.writerow([event.pk, day, event.event_name, event.kind, services_of(event), client, '', version_of(event)])
                 count += 1
         self.stdout.write("Listed %d events in %s. Put an x in the move column of each film, then run move." % (
             count, file))

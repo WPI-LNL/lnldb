@@ -1,0 +1,70 @@
+{% load markdown_deux_tags %}
+{% comment %}
+    The event page's Services tab: what is booked, and what the client said about each. Drawn by uglydetail.html
+    (events.views.flow.viewevent). Needs `event` and `request`, and what _services_tab gathers.
+{% endcomment %}
+<div id="services" class="tab-pane">
+    <div class="lnl-section-head">
+        <h2 class="lnl-section-title">Services</h2>
+        {% if edits_services %}
+            <a class="btn btn-outline-primary" href="{% url "events:services" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit services</a>
+        {% endif %}
+    </div>
+    {# A 2012 event keeps one service of each kind on itself; every event since has service lines, in the table below. #}
+    {% if event.lighting %}
+        <h3 class="lnl-subsection-title">Lighting: {{ event.lighting }}</h3>
+        {% include 'partials/_event_service_2012.html' with reqs=event.lighting_reqs extras=event.extras_lighting only %}
+    {% endif %}
+    {% if event.sound %}
+        <h3 class="lnl-subsection-title">Sound: {{ event.sound }}</h3>
+        {% include 'partials/_event_service_2012.html' with reqs=event.sound_reqs extras=event.extras_sound only %}
+    {% endif %}
+    {% if event.projection %}
+        <h3 class="lnl-subsection-title">Projection: {{ event.projection }}</h3>
+        {% include 'partials/_event_service_2012.html' with reqs=event.proj_reqs extras=event.extras_projection only %}
+    {% endif %}
+    {% if event.otherservices.all %}
+        <h3 class="lnl-subsection-title">Other services: {{ event.otherservices.all|join:", " }}</h3>
+        {% include 'partials/_event_service_2012.html' with reqs=event.otherservice_reqs only %}
+    {% endif %}
+    {% if event.extras_other %}
+        <h3 class="lnl-subsection-title">Additional extras</h3>
+        <ul>
+            {% for e in event.extras_other %}
+                <li>{{ e }} x{{ e.quant }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    {% if categorized_services_and_extras %}
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Service</th>
+                        <th>Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for category_name, services_and_extras in categorized_services_and_extras.items %}
+                        <tr class="lnl-row-apart lnl-row-group"><th colspan="2" scope="colgroup">{{ category_name }}</th></tr>
+                        {% for service_instance in services_and_extras.0 %}
+                            <tr>
+                                <td>{{ service_instance.service }}{% if service_instance.service.help_desc %}<div class="small text-body-secondary">{{ service_instance.service.help_desc }}</div>{% endif %}</td>
+                                <td>{% for answer in service_instance.answers.all %}<div>{{ answer.prompt }} <strong>{{ answer.text }}</strong></div>{% endfor %}{% if service_instance.detail %}{{ service_instance.detail|markdown:"notes" }}{% elif not service_instance.answers.exists %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                        {% for extra_instance in services_and_extras.1 %}
+                            <tr>
+                                <td>{{ extra_instance }} <strong>x{{ extra_instance.quant }}</strong> <span class="lnl-tag">Extra</span></td>
+                                <td><span class="lnl-na" title="None">&mdash;</span></td>
+                            </tr>
+                        {% endfor %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% elif not event.lighting and not event.sound and not event.projection and not event.otherservices.all %}
+        <p class="lnl-empty">No services yet.</p>
+    {% endif %}
+</div>

@@ -72,8 +72,8 @@ def access_new(request):
     """Add someone to one or more levels: first whose (``?person=<id>``), then a row per level with its reasons and end
     date. ``?level=<id>`` ticks one."""
     pk = request.POST.get('person') or request.GET.get('person', '')
-    if not pk.isdigit():
-        pick = PickPersonForm(request.GET if 'person' in request.GET else None)
+    if not pk.isdecimal():
+        pick = PickPersonForm(request.GET if request.GET.get('person') == '' else None)
         return render(request, 'form_crispy.html', {
             'form': pick, 'msg': "Add access", 'back_url': reverse('access:list'), 'back_label': "Card access",
             'sub': "Whose access is it?"})
@@ -232,9 +232,9 @@ def _may_see_temp_ids(user):
 
 @login_required
 def temp_id_list(request):
-    """Temp IDs: those waiting for approval and the crew chiefs of coming events with no temp ID (for those who
-    approve), those approved and waiting to be put in, each marked new or an extension (for those who put them in), and
-    the person's own."""
+    """Temp IDs: those waiting for approval, the physical cards to hand over and the crew chiefs of coming events with
+    no temp ID (for those who approve), those approved and waiting to be put in, each marked new or an extension (for
+    those who put them in), and the person's own."""
     if not _may_see_temp_ids(request.user):
         raise PermissionDenied
     level = TempIDSettings.load().level
@@ -266,9 +266,9 @@ def temp_id_new(request):
         raise PermissionDenied
     others = tempids.may_ask_for_others(request.user)
     person = request.user
-    if others and (request.POST.get('person') or request.GET.get('person', '')).isdigit():
+    if others and (request.POST.get('person') or request.GET.get('person', '')).isdecimal():
         person = get_object_or_404(get_user_model(), pk=request.POST.get('person') or request.GET['person'])
-    initial = {'person': person.pk, 'events': [request.GET['event']] if request.GET.get('event', '').isdigit() else []}
+    initial = {'person': person.pk, 'events': [request.GET['event']] if request.GET.get('event', '').isdecimal() else []}
     form = TempIDForm(request.POST or None, person=person, ask_for_others=others, initial=initial)
     if request.method == 'POST' and form.is_valid():
         made = form.save(commit=False)
@@ -281,7 +281,7 @@ def temp_id_new(request):
         messages.success(request, "Asked. Exec are told, and you'll hear when it is approved.")
         return HttpResponseRedirect(made.get_absolute_url())
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "Ask for a temp ID", 'back_url': reverse('access:temp-ids'),
+        'form': form, 'msg': "Ask for a temp ID", 'back_url': reverse('access:temp-ids'), 'back_label': "Temp IDs",
         'sub': "Your WPI ID added to LNL's loaner access for some dates, usually to crew chief events."})
 
 
@@ -318,15 +318,16 @@ def temp_id_step(request, pk, step):
     if step == 'approve' and made.status == TempIDRequest.ASKED and \
             request.user.has_perm('access.approve_tempidrequest'):
         tempids.approve(made, request.user)
-        messages.success(request, "Approved. Whoever puts temp IDs in is told.")
+        messages.success(request, "Approved. %s is told." % made.person if made.physical else
+                         "Approved. Whoever puts temp IDs in is told.")
     elif step == 'put-in' and made.status == TempIDRequest.APPROVED and not made.physical and \
             request.user.has_perm('access.put_in_tempidrequest'):
         if TempIDSettings.load().level is None:
             messages.error(request, "Set the temp ID level in the admin first (Access, Temp ID settings).")
         else:
             access = tempids.put_in(made, request.user)
-            messages.success(request, "Marked put in. %s now has %s until %s." % (
-                made.person, access.level, access.ends or 'it never ends'))
+            messages.success(request, "Marked put in. %s now has %s %s." % (
+                made.person, access.level, "until %s" % when(access.ends) if access.ends else "for good"))
     elif step == 'withdraw' and made.status in TempIDRequest.OPEN and request.user in (made.person, made.asked_by):
         made.status = TempIDRequest.WITHDRAWN
         made.save()
@@ -424,15 +425,15 @@ def keys(request):
     rings = KeyRing.objects.select_related('owner', 'holder')
     log = BoxEvent.objects.select_related('ring', 'by', 'to').prefetch_related('missing')
     ring_id, person_id = request.GET.get('ring', ''), request.GET.get('person', '')
-    if ring_id.isdigit():
+    if ring_id.isdecimal():
         log = log.filter(ring=ring_id)
-    if person_id.isdigit():
+    if person_id.isdecimal():
         log = log.filter(Q(by=person_id) | Q(to=person_id))
     rings = [(ring, ring in flagged, lockbox.may_set_reminder(request.user, ring)) for ring in rings]
     rings.sort(key=lambda row: (row[0].holder is None, not row[1]))  # out, then missing, then the rest in order
     return render(request, 'access/keys.html', {
         'rings': rings,
-        'log': log[:100], 'narrowed': ring_id.isdigit() or person_id.isdigit()})
+        'log': log[:100], 'narrowed': ring_id.isdecimal() or person_id.isdecimal()})
 
 
 @login_required
@@ -448,7 +449,8 @@ def key_move(request, pk, kind):
     if request.method == 'POST' and form.is_valid():
         data = form.cleaned_data
         try:
-            event = lockbox.move(ring, kind, request.user, data.get('in_box', []), to=data.get('to'))
+            event = lockbox.move(ring, kind, request.user, data.get('in_box', []), to=data.get('to'),
+                                 shown=data.get('shown'))
         except ValueError as error:
             messages.error(request, str(error))
         else:

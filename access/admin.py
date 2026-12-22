@@ -3,6 +3,8 @@ own pages."""
 from django.contrib import admin
 from reversion.admin import VersionAdmin
 
+from helpers.admin import ReadOnlyAdmin
+
 from .models import (Access, AccessLevel, AccessReason, AccessRequest, BoxEvent, KeyRing, RequestLine,
                      TempCard, TempCardLog, TempIDRequest, TempIDSettings)
 
@@ -86,16 +88,7 @@ class KeyRingAdmin(VersionAdmin):
 
 
 @admin.register(BoxEvent)
-class BoxEventAdmin(admin.ModelAdmin):
+class BoxEventAdmin(ReadOnlyAdmin):
     """The lockbox log, to read only: it can't be edited (A11)."""
     list_display = ('on', 'kind', 'ring', 'by', 'to')
     list_filter = ('kind', 'ring')
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False

@@ -8,12 +8,14 @@ from django.utils import timezone
 from django.utils.functional import cached_property
 
 from data.images import CompressedImageField
+from events.models import rows_of
 
 # A license this many days from expiring is shown as expiring.
 EXPIRY_WARNING_DAYS = 30
 
 class Projectionist(models.Model):
-    """A member's projection record: their license and the PIT levels they have passed."""
+    """A member's projection record: their license and the PIT levels they have passed. A page that shows their levels
+    prefetches ``pitinstances__pit_level``."""
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
 
     license_number = models.CharField(max_length=10, null=True, blank=True)
@@ -24,12 +26,9 @@ class Projectionist(models.Model):
 
     @property
     def level(self):
-        """Their highest valid PIT. A list loads them all at once into ``valid_pits`` (``projection.views.plist``)."""
-        if hasattr(self, 'valid_pits'):
-            return self.valid_pits[0] if self.valid_pits else None
-        return self.pitinstances.filter(valid=True) \
-            .select_related('pit_level').order_by('-pit_level__ordering') \
-            .first()
+        """Their highest valid PIT."""
+        return max((pit for pit in rows_of(self.pitinstances, 'pit_level') if pit.valid),
+                   key=lambda pit: pit.pit_level.ordering, default=None)
 
     @property
     def expiring(self):
@@ -57,8 +56,7 @@ class Projectionist(models.Model):
     @cached_property
     def validlevels(self):
         """Short names of every valid PIT they hold."""
-        return self.pitinstances.filter(valid=True) \
-            .values_list('pit_level__name_short', flat=True)
+        return [pit.pit_level.name_short for pit in rows_of(self.pitinstances, 'pit_level') if pit.valid]
 
     class Meta:
         permissions = (

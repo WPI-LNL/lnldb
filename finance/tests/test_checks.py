@@ -180,7 +180,7 @@ class SaveAnywayPageTests(FinanceViewTestCase):
     """ The amber box on a funding request's form, from first try to the report. """
 
     def setUp(self):
-        super(SaveAnywayPageTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'view_fundingrequest', 'manage_fundingrequest')
 
     def tokens(self, response):
@@ -339,7 +339,7 @@ class SaveAnywayPageTests(FinanceViewTestCase):
 class OverridesReportTests(FinanceViewTestCase):
 
     def setUp(self):
-        super(OverridesReportTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'view_fundingrequest', 'manage_fundingrequest')
         request = FundingRequest.objects.create(name='A24 Films', reference='?.%s.X' % yy(),
                                                 fiscal_year=year())
@@ -461,7 +461,7 @@ def form_post(form, **changes):
     return data
 
 
-class EntryWorld(object):
+class EntryWorld:
     """ This year's Truss request: one approved line, one still pending SGA approval. """
 
     def make_world(self):
@@ -563,7 +563,7 @@ class EntryPagesTests(EntryWorld, FinanceViewTestCase):
     """ Save anyway on a queue row, the split page and the entry page. """
 
     def setUp(self):
-        super(EntryPagesTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger', 'view_fundingrequest')
         self.make_world()
         self.txn = workday('Truss bolts', '-50.00')

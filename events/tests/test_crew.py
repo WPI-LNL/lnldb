@@ -10,6 +10,8 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.models import UserPreferences
+from data.jobs import SomeFailed
 from data.tests.util import ViewTestCase
 from events import checkin, crew, groups, jobs, workflow
 from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, EventGroup, EventKind,
@@ -99,7 +101,7 @@ class PositionTests(Categories, TestCase):
         self.assertEqual(short(), (True, ['no Sound chief']))
         chief.areas.create(category=self.sound)
         self.assertEqual(short(), (False, []))
-        crew_row(event=self.event, roles=['A2'])  # a wanted named row is not a missing chief
+        crew_row(event=self.event, roles=['A2'])  # a wanted assigned crew row is not a missing chief
         self.assertEqual(short(), (False, []))
         crew_row(event=self.event, tier='chief', departments=[self.sound])
         self.assertEqual(short(), (True, ['a crew chief still wanted']))
@@ -231,6 +233,18 @@ class GroupPositionTests(Categories, TestCase):
         crew.save_group_position(crew_row(group=self.group, roles=['A1'], person=designer), new=True)
         self.assertEqual(sorted(position.job for position in self.shows[0].positions.all()), ['A1', 'Spot op'])
 
+    def test_the_old_chief_goes_where_the_new_one_is_already(self):
+        old, new = person(), person()
+        position = crew_row(group=self.group, tier='chief', departments=[self.lighting], person=old)
+        for event in self.shows:
+            groups.join(event, self.group, self.user)
+        own = crew_row(event=self.shows[0], departments=[self.lighting], person=new)
+        position.person = new
+        position.save()
+        crew.save_group_position(position, old_person=old)
+        self.assertEqual(list(self.shows[0].positions.all()), [own])
+        self.assertEqual(self.people()[1], [new])
+
     def test_a_closed_event_keeps_who_it_had(self):
         designer, other = person(), person()
         position = crew_row(group=self.group, roles=['LD'], person=designer)
@@ -354,6 +368,16 @@ class PositionPageTests(Categories, ViewTestCase):
         self.assertEqual(self.post({'tier': 'chief', 'person': outsider.pk, 'department': self.lighting.pk}).status_code,
                          302)
 
+    def test_a_chief_who_left_the_club_holds_up_nobody_else(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
+        former, new = person(), person()
+        row = crew_row(event=self.event, tier='chief', person=former, departments=[self.lighting])
+        data = {'positions-TOTAL_FORMS': 2, 'positions-INITIAL_FORMS': 1, 'positions-0-id': row.pk,
+                'positions-0-tier': 'chief', 'positions-0-person': former.pk, 'positions-0-department': self.lighting.pk,
+                'positions-1-tier': 'assigned', 'positions-1-person': new.pk, 'positions-1-department': self.sound.pk}
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+        self.assertCountEqual([position.person for position in self.event.positions.all()], [former, new])
+
     def test_a_group(self):
         self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
         group = EventGroup.objects.create(name='NSO', payer=OrgFactory.create())
@@ -418,6 +442,26 @@ class PositionPageTests(Categories, ViewTestCase):
         page = self.client.post(url, {'plan': 'late', 'arrive_time': '18:00'}, follow=True)
         self.assertContains(page, 'outside the event')
         self.assertEqual(CrewSignup.objects.get().hours_text, 'from 6:00\u00a0PM')
+
+    def test_a_late_arrival_is_on_the_day_of_the_part_they_picked(self):
+        event = self.evening(19, 4)
+        setup = event.occurrences.create(name='Setup', start=event.datetime_start - 25 * HOUR,
+                                         end=event.datetime_start - 21 * HOUR)  # 6 to 10 PM the day before
+        url = reverse('events:sign-up', args=[event.pk])
+        page = self.client.post(url, {'plan': 'late', 'arrive_time': '20:00', 'occurrences': [setup.pk]}, follow=True)
+        self.assertNotContains(page, 'Check the time')
+        self.assertEqual(timezone.localdate(CrewSignup.objects.get().arrives), timezone.localdate(setup.start))
+
+    def test_a_strike_after_the_show_is_still_a_call(self):
+        now = timezone.now()
+        event = on_now(datetime_start=now - 20 * HOUR, datetime_end=now - 15 * HOUR)
+        event.occurrences.create(name='Strike', start=now + HOUR, end=now + 3 * HOUR)
+        event.occurrences.create(name='Second strike', start=now + 4 * HOUR, end=now + 5 * HOUR)
+        crew_row(event=event, roles=['A1'], person=self.user)
+        self.assertEqual([call.event_id for call in crew.calls_of(self.user, now - 12 * HOUR)], [event.pk])
+        stagehand = person()
+        CrewSignup.objects.create(event=event, person=stagehand)
+        self.assertEqual([call.event_id for call in crew.calls_of(stagehand, now)], [event.pk])
 
     def test_signing_up_opens_before_the_event_is_confirmed(self):
         start = timezone.now() + 24 * HOUR
@@ -532,6 +576,8 @@ class SwipeTests(Categories, ViewTestCase):
 
     def test_only_officers_and_the_events_leads(self):
         self.assertContains(self.client.get(self.url), "open for that event")
+        for odd in ('\u00b2', '9' * 30):
+            self.assertContains(self.client.get(reverse('events:crew-bulk'), {'id': odd}), "open for that event")
         self.assertContains(self.client.get(reverse('events:crew-bulk')), 'No events open for check-in')
         LeadFactory.create(event=self.event, crew_chief=self.user)
         self.assertOk(self.client.get(self.url))
@@ -547,6 +593,22 @@ class SwipeTests(Categories, ViewTestCase):
         self.assertEqual([(row.user, row.category, row.hours) for row in Hours.objects.all()],
                          [(self.helper, None, Decimal('1.5'))])
 
+    def test_more_than_a_day_is_asked_about(self):
+        """ Nobody at the door can say that a check-in from days ago is right, so the person does. """
+        LeadFactory.create(event=self.event, crew_chief=self.user)
+        BaseEvent.objects.filter(pk=self.event.pk).update(datetime_start=timezone.now() - 72 * HOUR)
+        record = CrewAttendanceRecord.objects.create(user=self.helper, event=self.event, checkin=timezone.now() - 48 * HOUR)
+        mail.outbox = []
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertContains(self.client.post(self.url, {'id': 123456789}), 'asked when they left')
+        self.assertFalse(Hours.objects.exists())
+        self.assertEqual(list(crew.forgotten(self.event)), [record])
+        self.assertIn(reverse('events:fix-checkout', args=[record.pk]), mail.outbox[0].body)
+        self.assertContains(self.client.post(self.url, {'id': 123456789}), 'Welcome')  # and in again
+        # The event is still on, so its end can't be what is filled in
+        page = self.client.get(reverse('events:fix-checkout', args=[record.pk]))
+        self.assertLessEqual(page.context['form'].initial['checkout'], timezone.now())
+
     def test_a_card_at_an_event_they_cannot_see(self):
         LeadFactory.create(event=self.event, crew_chief=self.user)
         BaseEvent.objects.filter(pk=self.event.pk).update(visibility='involved')
@@ -557,7 +619,7 @@ class SwipeTests(Categories, ViewTestCase):
 
 
 class ForgottenTests(Categories, ViewTestCase):
-    """ A forgotten check-out blocks nothing: it closes by itself, and the person or a lead says when they left. """
+    """ A forgotten check-out blocks nothing: it closes by itself, and the person or a crew chief says when they left. """
 
     def setUp(self):
         super().setUp()
@@ -578,6 +640,26 @@ class ForgottenTests(Categories, ViewTestCase):
         self.assertTrue(still_open.active)
         self.assertFalse(Hours.objects.exists())
 
+    def test_still_open_when_the_question_cant_be_sent(self):
+        from data.jobs import SomeFailed
+        with mock.patch('events.tell._email', side_effect=OSError), self.assertRaises(SomeFailed):
+            jobs.close_check_ins()
+        self.record.refresh_from_db()
+        self.assertEqual((self.record.active, self.record.forgot), (True, False))
+        self.assertEqual(jobs.close_check_ins(), '1 check-in closed.')
+
+    def test_someone_asked_on_slack_is_not_asked_again_when_the_email_fails(self):
+        from accounts.models import UserPreferences
+        from data.jobs import SomeFailed
+        UserPreferences.objects.update_or_create(user=self.user, defaults={'cc_add_subscriptions': ['email', 'slack']})
+        with mock.patch('events.tell._email', side_effect=OSError), mock.patch('events.tell.slack') as slack:
+            with self.assertRaises(SomeFailed):
+                jobs.close_check_ins()
+            self.assertEqual(jobs.close_check_ins(), '')
+        slack.assert_called_once()
+        self.record.refresh_from_db()
+        self.assertEqual((self.record.active, self.record.forgot), (False, True))
+
     def fix(self):
         left = timezone.localtime(self.event.datetime_end)
         came = timezone.localtime(self.record.checkin)
@@ -592,6 +674,21 @@ class ForgottenTests(Categories, ViewTestCase):
         self.assertEqual([(row.user, row.hours, row.typed_by) for row in Hours.objects.all()], [(self.user, 4, None)])
         self.assertFalse(crew.forgotten(self.event).exists())
         self.assertEqual(self.client.get(self.url).status_code, 404)
+
+    def test_more_than_a_day_is_filed_only_once_they_say_it_is_right(self):
+        start = timezone.now() - 720 * HOUR
+        BaseEvent.objects.filter(pk=self.event.pk).update(datetime_start=start, datetime_end=start + 2 * HOUR)
+        CrewAttendanceRecord.objects.update(checkin=start)
+        jobs.close_check_ins()
+        came, left = timezone.localtime(start), timezone.localtime(timezone.now() - HOUR)
+        page = self.client.post(self.url, {'checkin_0': came.date(), 'checkin_1': came.time(),
+                                           'checkout_0': left.date(), 'checkout_1': left.time()}, follow=True)
+        self.assertContains(page, "more than a day")
+        hours = str(page.context['form'].total_hrs)
+        self.assertContains(self.client.post(self.url, {'hours_general': hours}), 'This field is required')
+        self.assertFalse(Hours.objects.exists())
+        self.assertEqual(self.client.post(self.url, {'hours_general': hours, 'long_stay': 'on'}).status_code, 302)
+        self.assertEqual(Hours.objects.get().hours, Decimal(hours))
 
     def test_a_lead_answers_for_them(self):
         jobs.close_check_ins()
@@ -609,8 +706,28 @@ class ForgottenTests(Categories, ViewTestCase):
         texts = [caution.text for caution in workflow.warnings_for(event, State.REVIEWED)]
         self.assertIn('1 person never checked out, so their hours are missing.', texts)
         workflow.move(event, State.REVIEWED, self.user)
+        # Still checked in, so they can check out, and are asked like anyone else when check-in ends
         self.record.refresh_from_db()
-        self.assertTrue(self.record.forgot)
+        self.assertEqual((self.record.active, self.record.forgot), (True, False))
+        self.assertEqual(jobs.close_check_ins(), '1 check-in closed.')
+        self.assertIn(self.url, mail.outbox[-1].body)
+
+    def test_asked_again_when_the_message_could_not_be_sent(self):
+        with mock.patch('events.jobs.tell_now', side_effect=OSError('refused')), \
+                self.assertLogs('data.jobs', 'ERROR'), self.assertRaises(SomeFailed):
+            jobs.close_check_ins()
+        self.assertEqual(jobs.close_check_ins(), '1 check-in closed.')
+        self.assertIn(self.url, mail.outbox[-1].body)
+
+    def test_not_asked_again_and_again_on_slack(self):
+        prefs, _ = UserPreferences.objects.get_or_create(user=self.record.user)
+        prefs.cc_add_subscriptions = ['email', 'slack']
+        prefs.save()
+        with mock.patch('events.tell._email', side_effect=OSError('refused')), mock.patch('events.tell.slack') as slack, \
+                self.assertLogs('data.jobs', 'ERROR'), self.assertRaises(SomeFailed):
+            jobs.close_check_ins()
+        slack.assert_called_once()
+        self.assertEqual(jobs.close_check_ins(), '')
 
     def test_a_lead_removes_a_check_in(self):
         url = reverse('events:remove-checkin', args=[self.record.pk])

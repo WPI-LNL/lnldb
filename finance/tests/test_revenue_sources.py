@@ -85,7 +85,7 @@ def make_request(reference='F.26.86', name='Film Posters and Concessions', fisca
 
 
 def spend(request, amount, date, encumbrance=False):
-    """ Spending against the request's line: on a bank line, or only reserved. """
+    """ Spending against the request's line: on a bank line, or only encumbered. """
     line = request.line_items.first()
     if encumbrance:
         return ParsedTransaction.objects.create(
@@ -138,11 +138,11 @@ def event_income(event, amount, date=datetime.date(2026, 5, 15)):
         status=TransactionStatus.SETTLED, linked_event=event, fund_source=fund('legacy'))
 
 
-class CacheResetMixin(object):
+class CacheResetMixin:
     """ Cached table reads outlive a test's rollback; start each test clean. """
 
     def setUp(self):
-        super(CacheResetMixin, self).setUp()
+        super().setUp()
         reset_finance_cache()
 
 
@@ -190,7 +190,7 @@ class SourceDecidesFundTests(CacheResetMixin, TestCase):
     """ SGA pays each kind of money into its own pot. """
 
     def setUp(self):
-        super(SourceDecidesFundTests, self).setUp()
+        super().setUp()
         self.txn = sga_line('FY27 SGA budget', '30000.00', tracking='SGA Budget')
 
     def _entry(self, **kwargs):
@@ -224,7 +224,7 @@ class SGAPaymentRuleTests(CacheResetMixin, TestCase):
     """ What SGA pays for a request names the request, and never one of its lines. """
 
     def setUp(self):
-        super(SGAPaymentRuleTests, self).setUp()
+        super().setUp()
         self.request = make_request()
 
     def test_a_reimbursement_names_the_request(self):
@@ -311,7 +311,7 @@ class AwaitingSGATests(CacheResetMixin, TestCase):
     """ Spending that reached Workday, less what SGA paid for it. """
 
     def setUp(self):
-        super(AwaitingSGATests, self).setUp()
+        super().setUp()
         self.request = make_request()
 
     def test_nothing_spent_is_nothing_owed(self):
@@ -371,10 +371,24 @@ class AwaitingSGATests(CacheResetMixin, TestCase):
         reimburse(self.request, '30.00', date=datetime.date(2026, 6, 20))
         self.assertIsNone(self.request.unreimbursed_since())
 
+    def test_a_refunded_purchase_does_not_age_the_debt(self):
+        """ A refund comes off the purchase it is of, not off the oldest one. """
+        def refund(purchase, amount, date):
+            ParsedTransaction.objects.create(
+                parent_transaction=supplier_line('Returned', amount, date=date), amount=Decimal(amount),
+                refund_of=purchase, effective_date=date, fund_source=fund('sga_fr'),
+                fr_line_target=purchase.fr_line_target, lnl_spend_category=category('consumables'))
+        returned = spend(self.request, '100.00', datetime.date(2025, 9, 1))
+        refund(returned, '100.00', datetime.date(2025, 10, 1))
+        spend(self.request, '50.00', datetime.date(2026, 2, 1))
+        self.assertEqual(self.request.unreimbursed_since(), datetime.date(2026, 2, 1))
+        refund(spend(self.request, '50.00', datetime.date(2026, 3, 1)), '50.00', datetime.date(2026, 4, 1))
+        self.assertEqual(self.request.unreimbursed_since(), datetime.date(2026, 2, 1))
+
     def test_the_picker_says_what_is_owed(self):
         spend(self.request, '100.00', datetime.date(2025, 9, 1))
         self.assertEqual(self.request.picker_label,
-                         'FY26 · F.26.86 Film Posters and Concessions — awaiting $100.00 from sga')
+                         'FY26 · F.26.86 Film Posters and Concessions — awaiting $100.00 from SGA')
 
 
 class ReceivableTests(CacheResetMixin, TestCase):
@@ -427,7 +441,7 @@ class ReimbursementSuggestionTests(CacheResetMixin, TestCase):
     """ The number in SGA's memo fills the source, the request and the fund. """
 
     def setUp(self):
-        super(ReimbursementSuggestionTests, self).setUp()
+        super().setUp()
         self.request = make_request()
 
     def test_all_three_are_filled_in(self):
@@ -486,7 +500,7 @@ class SGAReturnSuggestionTests(CacheResetMixin, TestCase):
     """ SGA taking back a payment it made twice. """
 
     def setUp(self):
-        super(SGAReturnSuggestionTests, self).setUp()
+        super().setUp()
         self.request = make_request(reference='F.25.33', name='Gear', fiscal_year=2025)
         self.txn = sga_line('SGA FR F.25.33 was doubled paid to 226-AG', '-15000.00',
                             date=datetime.date(2025, 7, 1))
@@ -518,7 +532,7 @@ class ReconcileFormTests(CacheResetMixin, TestCase):
     """ The queue's revenue row. """
 
     def setUp(self):
-        super(ReconcileFormTests, self).setUp()
+        super().setUp()
         self.request = make_request()
         self.txn = sga_line('F.26.86 Film Posters and Concessions', '500.00')
 
@@ -599,7 +613,7 @@ class MultiBillSuggestionTests(CacheResetMixin, TestCase):
     """ One payment for a bill covering several shows. """
 
     def setUp(self):
-        super(MultiBillSuggestionTests, self).setUp()
+        super().setUp()
         self.org = OrgFactory(name='Orientation', shortname='NSO')
         self.concert = make_event('NSO Concert', when(2025, 8, 20))
         self.social = make_event('NSO Social', when(2025, 8, 21))
@@ -687,6 +701,18 @@ class ClientRetentionTests(CacheResetMixin, TestCase):
                          (1, Decimal('300.00')))
         self.assertEqual([c['name'] for c in split['new_clients']], [stranger.retname])
 
+    def test_a_client_billed_by_multi_bill_before_is_returning(self):
+        payer, booker = OrgFactory(name='Student Life', shortname='SL'), OrgFactory(name='Film Club', shortname='FC')
+        for year in (2024, 2026):
+            event = make_event('Gala %s' % year, when(year, 4, 1))
+            event.org.set([booker])
+            bill = MultiBilling.objects.create(org=payer, date_billed=datetime.date(year, 4, 2),
+                                               amount=Decimal('100.00'))
+            bill.events.add(event)
+        event_income(event, '100.00')
+        split = client_retention(2026)
+        self.assertEqual((split['returning']['count'], split['new']['count']), (1, 0))
+
     def test_every_year_at_once_has_no_new(self):
         self.assertIsNone(client_retention(None))
 
@@ -695,7 +721,7 @@ class EventPaymentStateTests(CacheResetMixin, TestCase):
     """ What lnldb says was billed and paid, against what the ledger received. """
 
     def setUp(self):
-        super(EventPaymentStateTests, self).setUp()
+        super().setUp()
         self.event = make_event('Spring Gala', when(2026, 4, 25))
         self.bill = Billing.objects.create(event=self.event, date_billed=datetime.date(2026, 4, 30),
                                            amount=Decimal('500.00'))
@@ -753,7 +779,7 @@ class FundingPageTests(CacheResetMixin, FinanceViewTestCase):
     """ What SGA owes, on the funding request pages. """
 
     def setUp(self):
-        super(FundingPageTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'view_fundingrequest', 'manage_fundingrequest')
         self.request = make_request()
         spend(self.request, '100.00', datetime.date(2025, 9, 1))
@@ -802,7 +828,7 @@ class QueuePageTests(CacheResetMixin, FinanceViewTestCase):
     """ The queue row for SGA's money. """
 
     def setUp(self):
-        super(QueuePageTests, self).setUp()
+        super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'manage_fundingrequest')
 
     def test_an_unknown_request_can_be_added_from_the_row(self):

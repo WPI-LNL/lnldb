@@ -267,7 +267,7 @@ def main():
     try:
         import playwright  # noqa: F401
     except ImportError:
-        raise CheckError('Playwright is not installed. See the top of this file for the command that brings it along.')
+        raise CheckError('Playwright is not installed. See the top of this file for the command that brings it along.') from None
     return run(options)
 
 

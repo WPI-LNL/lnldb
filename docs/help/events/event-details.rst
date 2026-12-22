@@ -26,10 +26,10 @@ something needs fixing when you save, it says which part it is in. Check the hel
    *clients* are the organizations it is for. The *LNL contact* is responsible for it overall; left empty, a new event
    gets the officer its kind names. Type a name in a box and pick it from the results. A box that takes one name shows
    it in the box, with an × to change it; *Clients* takes several, each shown above the box with its own ×. If the
-   requester isn't a member of one of the clients, you are asked after saving whether to add them. Only do that for someone who should see that
-   client's events and billing. Under the clients, each one's details on file are shown, and the payer's too: its email,
-   person in charge, phone and worktag. Check them with the client while you have them, and use `Edit client` (it opens
-   in a new tab) to fix anything; the panel catches up when you come back.
+   requester isn't a member of one of the clients, you are asked after saving whether to add them. Only do that for
+   someone who should see that client's events and billing. Under the clients, each one's details on file are shown, and
+   the payer's too: its email, person in charge, phone and worktag. Check them with the client while you have them, and
+   use `Edit client` (it opens in a new tab) to fix anything; the panel catches up when you come back.
 #. **Billing:** On a new event this is folded under one line saying what it will use, because the usual choices are
    nearly always right. Click `Change` to open it. The *payer* is the organization that is billed, which can be
    different from the clients; left empty, a new event gets the payer its program or kind names, if there is one.
@@ -77,7 +77,8 @@ Add One-Off Charges
     to adjust event charges. By default, only Officers and the event Crew Chiefs will have this permission.
 
 These are usually specific or custom charges that need to be added to a client's bill. To add one of these charges,
-go to the `Billing` tab, then click `Add one-off charges`.
+go to the `Billing` tab, then click `Add one-off charges`. Once the event is reviewed for billing, the Treasurer is
+emailed when its charges change.
 
 Rain Plans and Other Places
 ---------------------------

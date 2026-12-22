@@ -4,7 +4,6 @@ Most values come from the environment or a ``.env`` file at the repository root 
 ``local_settings.py`` beside this file, if there is one, runs last and can change anything. ``manage.py`` always uses
 this module; to point a command elsewhere, pass ``--settings=<module>``.
 """
-from __future__ import print_function
 
 import atexit
 import importlib.util
@@ -14,10 +13,13 @@ import re
 import shutil
 import sys
 import tempfile
+
 import environ
+from django.core.exceptions import ImproperlyConfigured
 from django.urls import reverse, NoReverseMatch
 
 from lnldb.release import git_sha
+
 
 def here(*x):
     """A path inside ``lnldb/``."""
@@ -58,8 +60,6 @@ if SENTRY_DSN:
 SNIPE_URL = env.str('SNIPE_URL', '')
 SNIPE_API_KEY = env.str('SNIPE_API_KEY', '')
 
-
-
 TESTING = sys.argv[1:2] == ['test']
 if TESTING:
     # The real hasher takes over a second a password, and the test factories set one for every user they make.
@@ -80,6 +80,8 @@ ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[]) + ['lnl.wpi.edu', '127.0.0
                                                          'userweb.wpi.edu']
 INTERNAL_IPS = ['127.0.0.1']
 
+# Seconds to wait for a mail server that stops answering, so it can't hold up a page or the scheduled jobs.
+EMAIL_TIMEOUT = env.int('EMAIL_TIMEOUT', 20)
 if env.str('EMAIL_URL', ""):
     vars().update(env.email_url("EMAIL_URL"))
 elif env.str("WPI_SMTP_USERNAME", ""):
@@ -114,6 +116,7 @@ DATABASES = {
 if TESTING and '--keepdb' in sys.argv and DATABASES['default']['ENGINE'] == 'django.db.backends.sqlite3':
     DATABASES['default']['TEST'] = {'NAME': 'default.sqlite3'}
 TEST_RUNNER = 'data.test_runner.TestRunner'
+# The default is for development only: at the end of this file, a site with DEBUG off refuses to start with it.
 SECRET_KEY = env.str("SECRET_KEY", "I am insecure.")
 
 GRAPH_API_AUTHORITY = env.str('GRAPH_API_AUTHORITY', '')
@@ -131,6 +134,8 @@ SLACK_SIGNING_SECRET = env.str('SLACK_SIGNING_SECRET', '')
 # Whether the Slack bot joins each new channel as it is made.
 SLACK_AUTO_JOIN = env.bool('SLACK_AUTO_JOIN', default=False)
 
+# The channels the site knows. Only exec's is used so far; the others wait for the Slack integration
+# (docs/plans/deploy.md).
 SLACK_TARGET_GENERAL = env.str('SLACK_TARGET_GENERAL', None)
 SLACK_TARGET_EXEC = env.str('SLACK_TARGET_EXEC', None)
 SLACK_TARGET_ACTIVE = env.str('SLACK_TARGET_ACTIVE', None)
@@ -160,8 +165,10 @@ SAML2_AUTH = {
     'USE_JWT': False,
     'AUTHN_REQUESTS_SIGNED': False,
     'LOGOUT_REQUESTS_SIGNED': False,
-    'WANT_ASSERTIONS_SIGNED': False,
-    'WANT_RESPONSE_SIGNED': False,
+    # Microsoft signs the assertion (who is signing in) and leaves the response around it unsigned. If WPI's setup ever
+    # signs only the response, swap the two in .env. One of them is always on: see the end of this file.
+    'WANT_ASSERTIONS_SIGNED': env.bool('SAML2_WANT_ASSERTIONS_SIGNED', True),
+    'WANT_RESPONSE_SIGNED': env.bool('SAML2_WANT_RESPONSE_SIGNED', False),
     'TOKEN_REQUIRED': False,
     # Fills in a new account's WPI ID from the directory, once (accounts.graph.fill_wpi_id)
     'TRIGGER': {'CREATE_USER': 'accounts.graph.fill_wpi_id'},
@@ -179,9 +186,7 @@ for key in DATABASES:
 
     # MySQL: strict mode, and full Unicode (utf8mb4) so names with any character save.
     if db['ENGINE'] == 'django.db.backends.mysql':
-        if not 'OPTIONS' in db:
-            db['OPTIONS'] = {}
-        db['OPTIONS'].update({
+        db.setdefault('OPTIONS', {}).update({
             'sql_mode': 'TRADITIONAL',
             'charset': 'utf8mb4',
             'init_command': 'SET NAMES utf8mb4'
@@ -189,35 +194,30 @@ for key in DATABASES:
 
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
-SESSION_ENGINE = 'django.contrib.sessions.backends.cached_db'
+# In the database only, so signing out ends a session in every process: the cache below is one per process.
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
 
-# Local time zone for this installation. Choices can be found here:
-# http://en.wikipedia.org/wiki/List_of_tz_zones_by_name
-# although not all choices may be available on all operating systems.
-# In a Windows environment this must be set to your system time zone.
+# Times are shown and typed in this zone; the database keeps them in UTC.
 TIME_ZONE = 'America/New_York'
 
-# Language code for this installation. All choices can be found here:
-# http://www.i18nguy.com/unicode/language-identifiers.html
 LANGUAGE_CODE = 'en-us'
 
 SITE_ID = 1
 
-# If you set this to False, Django will make some optimizations so as not
-# to load the internationalization machinery.
+# The site is in English only, so nothing is translated.
 USE_I18N = False
 
-# Set the default formatting for localized input fields (i.e. time)
+# How dates and times are written, and what a typed one may look like (lnldb/formats/en/formats.py).
 FORMAT_MODULE_PATH = ['lnldb.formats']
 
-# If you set this to False, Django will not use timezone-aware datetimes.
 USE_TZ = True
 
-# Where uploaded files go. STORAGES replaced DEFAULT_FILE_STORAGE, which Django 5.1 ignores
-# without a word: with the old setting, a server on S3 would quietly save uploads to its own disk.
+# Where uploaded files go, and how static files are named (data/storage.py).
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
-    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    # Tests use the plain names, whatever collectstatic has left in this machine's runtime folder.
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage' if TESTING else
+                    'data.storage.HashedStaticStorage'},
 }
 if env.str("AWS_ACCESS_KEY_ID", ""):
     STORAGES['default'] = {'BACKEND': 'storages.backends.s3boto3.S3Boto3Storage'}
@@ -230,9 +230,7 @@ if env.str("AWS_ACCESS_KEY_ID", ""):
     STORAGES['private'] = STORAGES['default']
     PRIVATE_MEDIA_ROOT = ''
 else:
-    # Absolute filesystem path to the directory that will hold user-uploaded files.
-    # Example: "/home/media/media.lawrence.com/media/"
-    # noinspection PyUnresolvedReferences
+    # The public uploads: film posters and officers' photos.
     print("Warning: using local storage for a file store", file=sys.stderr)
     MEDIA_ROOT = env.str("MEDIA_ROOT", from_runtime('media/'))
     MEDIA_URL = '/media/'
@@ -246,23 +244,13 @@ if TESTING:
     MEDIA_ROOT, PRIVATE_MEDIA_ROOT = tempfile.mkdtemp(prefix='lnldb-test-media-'), ''
     atexit.register(shutil.rmtree, MEDIA_ROOT, ignore_errors=True)
 
-# Absolute path to the directory static files should be collected to.
-# Don't put anything in this directory yourself; store your static files
-# in apps' "static/" subdirectories and in STATICFILES_DIRS.
-# Example: "/home/media/media.lawrence.com/static/"
-# noinspection PyUnresolvedReferences
+# The folder collectstatic fills and the web server serves. Edit the files in static/ instead, never here.
 STATIC_ROOT = env.str("STATIC_ROOT", from_runtime('static'))
 
-# URL prefix for static files.
-# Example: "http://media.lawrence.com/static/"
 STATIC_URL = '/static/'
 
-# Additional locations of static files
-# noinspection PyUnresolvedReferences
+# Our own styles, scripts and pictures.
 STATICFILES_DIRS = (
-    # Put strings here, like "/home/html/static" or "C:/www/django/static".
-    # Always use forward slashes, even on Windows.
-    # Don't forget to use absolute paths, not relative paths.
     from_root("static"),
 )
 FILE_UPLOAD_PERMISSIONS = 0o644
@@ -271,12 +259,10 @@ FILE_UPLOAD_PERMISSIONS = 0o644
 # a budget can run past a hundred lines, so the limit has to clear that comfortably.
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 10000
 
-# List of finder classes that know how to find static files in
-# various locations.
+# The folder above, and each installed app's own static/ (the admin's, the form widgets').
 STATICFILES_FINDERS = (
     'django.contrib.staticfiles.finders.FileSystemFinder',
     'django.contrib.staticfiles.finders.AppDirectoriesFinder',
-    # 'django.contrib.staticfiles.finders.DefaultStorageFinder',
 )
 
 _tmpl_loaders = [
@@ -303,6 +289,8 @@ TEMPLATES = [{
             'data.context_processors.analytics',
             'data.navigation.shell',
         ],
+        # The |markdown filter is ours, which cleans the HTML (data/markdown.py), under the name templates load.
+        'libraries': {'markdown_deux_tags': 'data.markdown'},
         'debug': DEBUG
     },
 }]
@@ -321,23 +309,29 @@ DEBUG_TOOLBAR_MIDDLEWARE = ('debug_toolbar.middleware.DebugToolbarMiddleware',) 
 USE_WHITENOISE = env.bool("USE_WHITENOISE", default=False)
 WN_MIDDLEWARE = ('whitenoise.middleware.WhiteNoiseMiddleware',) if USE_WHITENOISE else tuple()
 MIDDLEWARE = (
+                 'data.middleware.CompressTextMiddleware',  # first, so it packs what every other one has done
+                 'django.middleware.security.SecurityMiddleware',
                  'django.middleware.common.CommonMiddleware',
              ) + WN_MIDDLEWARE + (
                  'django.contrib.sessions.middleware.SessionMiddleware',
                  'django.middleware.csrf.CsrfViewMiddleware',
                  'watson.middleware.SearchContextMiddleware',
-                 'reversion.middleware.RevisionMiddleware',
+                 'data.middleware.UndoFailedRevisionMiddleware',
                  'django.contrib.auth.middleware.AuthenticationMiddleware',
                  'django.contrib.messages.middleware.MessageMiddleware',
+                 'django.middleware.clickjacking.XFrameOptionsMiddleware',
              ) + DEBUG_TOOLBAR_MIDDLEWARE + (
                  'data.middleware.SwappableRedirectMiddleware',
                  'data.middleware.HttpResponseNotAllowedMiddleware',
                  'hijack.middleware.HijackUserMiddleware',
              )
 
+# The email previews show LNLDB's own pages in a frame. No other site may.
+X_FRAME_OPTIONS = 'SAMEORIGIN'
+
 ROOT_URLCONF = 'lnldb.urls'
 
-# Python dotted path to the WSGI application used by Django's runserver.
+# What runserver runs. The server loads passenger_wsgi.py instead.
 WSGI_APPLICATION = 'lnldb.wsgi.application'
 
 INSTALLED_APPS = (
@@ -351,7 +345,6 @@ INSTALLED_APPS = (
     'django.contrib.admin',
     'django.contrib.admindocs',
     'django.forms',
-    'markdown_deux',
     'django_extensions',
 
     'accounts',
@@ -391,6 +384,9 @@ INSTALLED_APPS = (
 )
 if SAML2_ENABLED:
     INSTALLED_APPS += ('django_saml2_auth',)
+# Only the API reference page needs it, so the site still starts where requirements.txt hasn't been installed since.
+if importlib.util.find_spec('drf_spectacular_sidecar') is not None:
+    INSTALLED_APPS += ('drf_spectacular_sidecar',)
 if USE_DEBUG_TOOLBAR:
     INSTALLED_APPS += ('debug_toolbar',)
 
@@ -400,26 +396,16 @@ MIGRATION_MODULES = {'redirects': 'data.redirects_migrations'}
 GA_ID = env.str("GA_ID", "")
 
 # Logging goes to the console. Django's own and the object permission checks (events.perms, verbose under DEBUG)
-# are logged; errors are reported to Sentry (above). The mail_admins handler is defined but no logger uses it.
+# are logged; errors are reported to Sentry (above).
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
-    'filters': {
-        'require_debug_false': {
-            '()': 'django.utils.log.RequireDebugFalse'
-        }
-    },
     'formatters': {
         'console': {
             'format': '%(asctime)s %(name)s [%(levelname)s] %(message)s'
         }
     },
     'handlers': {
-        'mail_admins': {
-            'level': 'ERROR',
-            'filters': ['require_debug_false'],
-            'class': 'django.utils.log.AdminEmailHandler'
-        },
         'console': {
             'level': 'DEBUG' if DEBUG else 'INFO',
             'formatter': 'console',
@@ -463,6 +449,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 AUTHENTICATION_BACKENDS = (
+    'data.backends.SignInLimitBackend',  # first, so it is asked before a password is
     'django.contrib.auth.backends.ModelBackend',  # default
     'data.backends.PermissionShimBackend',
     'permission.backends.PermissionBackend',
@@ -490,7 +477,10 @@ SPECTACULAR_SETTINGS = {
     },
     'SERVE_PUBLIC': False,
     'SERVE_PERMISSIONS': ['rest_framework.permissions.IsAuthenticated'],
-    'SERVE_INCLUDE_SCHEMA': False
+    'SERVE_INCLUDE_SCHEMA': False,
+    # The reference page's scripts come with drf-spectacular-sidecar and are served from here, never a CDN.
+    'SWAGGER_UI_DIST': 'SIDECAR',
+    'SWAGGER_UI_FAVICON_HREF': 'SIDECAR',
 }
 
 # How far ahead Home's "coming up" section looks, in hours.
@@ -498,7 +488,7 @@ LANDING_TIMEDELTA = 72
 
 # Email addresses the site sends from and to.
 DEFAULT_TO_ADDR = "lnl@wpi.edu"
-DEFAULT_FROM_ADDR = 'WPI Lens and Lights <lnl@wpi.edu>'
+DEFAULT_FROM_ADDR = DEFAULT_FROM_EMAIL = 'WPI Lens and Lights <lnl@wpi.edu>'
 EMAIL_FROM_NOREPLY = "WPI Lens and Lights <lnl-no-reply@wpi.edu>"
 EMAIL_TARGET_VP = "lnl-vp@wpi.edu"
 EMAIL_TARGET_VP_DB = "gr-lnl-vp-db@wpi.edu"
@@ -511,8 +501,6 @@ SEND_EMAIL_ORG_TRANSFER = True
 
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/db/"
-
-AIRPLANE_MODE = True
 
 # crispy_forms
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
@@ -555,6 +543,7 @@ MARKDOWN_DEUX_STYLES = {
             "link-patterns": None,
             "cuddled-lists": None,
             "task_list": None,  # "- [ ]" and "- [x]" draw as check boxes nobody can tick
+            "demote-headers": 3,  # a page has one h1 and its sections h2 and h3, so what people type starts at h4
         },
         "safe_mode": "escape",
     },
@@ -570,18 +559,18 @@ MARKDOWN_DEUX_STYLES["notes"] = dict(
 )
 # A letter's body in an email (emails/letters.py): no @ links, which point into the site, but bare links and email
 # addresses become links, and a new line shows as one.
-_BARE_ADDRESS = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
+_BARE_ADDRESS = re.compile(r"\b[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+\b")
 MARKDOWN_DEUX_STYLES["email"] = dict(
     MARKDOWN_DEUX_STYLES["default"],
     link_patterns=[(_BARE_LINK, lambda m: m.group(0) if m.group(0).startswith("http") else "https://" + m.group(0)),
                    (_BARE_ADDRESS, lambda m: "mailto:" + m.group(0))],
-    extras=dict(MARKDOWN_DEUX_STYLES["default"]["extras"], breaks={"on_newline": True}),
+    extras={key: value for key, value in MARKDOWN_DEUX_STYLES["notes"]["extras"].items() if key != "demote-headers"},
 )
 
 EASYMDE_OPTIONS = {
     'status': False,
     'forceSync': True,
-    'parsingConfig' : { 'allowAtxHeaderWithoutSpace': True, },
+    'parsingConfig': {'allowAtxHeaderWithoutSpace': True},
     'promptURLs': True,
     'spellChecker': False,
     'inputStyle': 'contenteditable',
@@ -591,11 +580,13 @@ EASYMDE_OPTIONS = {
     'tabSize': 4,
     'sideBySideFullscreen': False,
     'minHeight': '80px',
-    'previewImagesInEditor': True,
+    'previewImagesInEditor': False,
+    # Preview shows typed HTML as text and drops javascript: links, as the page itself does (data/markdown.py). EasyMDE
+    # draws it with marked 4; marked dropped this option in version 8, so an EasyMDE upgrade needs another way.
+    'renderingConfig': {'markedOptions': {'sanitize': True}},
     # Left to itself EasyMDE fetches Font Awesome from a CDN for its toolbar, and the site never loads anything from one.
     # lnl-theme.css draws the toolbar's fa-* icons with Bootstrap Icons instead.
     'autoDownloadFontAwesome': False,
-
 }
 
 CACHES = {
@@ -609,12 +600,22 @@ MPTT_ADMIN_LEVEL_INDENT = 20
 
 # local_settings.py, if present, runs last and can override anything above.
 try:
-    local_settings_file = open(here('local_settings.py'), 'r')
-    local_settings_script = local_settings_file.read()
-    exec (local_settings_script)
+    with open(here('local_settings.py')) as local_settings:
+        exec(local_settings.read())
     print("Successfully loaded local settings file", file=sys.stderr)
-except IOError:
+except OSError:
     pass
+
+if not DEBUG and not TESTING and SECRET_KEY == "I am insecure.":
+    raise ImproperlyConfigured("DEBUG is off, so this site needs a SECRET_KEY of its own: a long random value, set in .env. "
+                               "See docs/develop/deploy.rst.")
+# Microsoft's answer is always signed, whatever .env or a SAML2_AUTH in local_settings.py says.
+if not SAML2_AUTH.get('WANT_RESPONSE_SIGNED', True):
+    SAML2_AUTH['WANT_ASSERTIONS_SIGNED'] = True
+# Worked out here because local_settings.py may be what turns DEBUG off. A browser sends these cookies only over https, so
+# a development server on http needs DEBUG on, or these two set to False in local_settings.py.
+SESSION_COOKIE_SECURE = globals().get('SESSION_COOKIE_SECURE', not DEBUG)
+CSRF_COOKIE_SECURE = globals().get('CSRF_COOKIE_SECURE', not DEBUG)
 
 if "STATIC_ROOT" in locals() and not os.path.exists(STATIC_ROOT):
     os.makedirs(STATIC_ROOT)

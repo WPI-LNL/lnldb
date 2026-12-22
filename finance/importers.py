@@ -124,12 +124,9 @@ def _clean_header(raw):
     A header reduced to lowercase words: ``"  Credit - Debit "`` -> ``"credit debit"``.
 
     Both sides of every alias comparison go through this, which is the point of
-    having it as a function. They did not always: the incoming header was
-    cleaned and the alias table was not, so an alias written with any
-    punctuation could never match. ``'credit - debit'`` sat in
-    :data:`COLUMN_ALIASES` matching nothing, and an export whose amount column
-    was headed that way was rejected as missing a required column: a file
-    that looks fine in Excel, refused for a reason nobody could see.
+    having it as a function. Cleaning only the incoming header would leave an
+    alias written with punctuation, such as ``'credit - debit'``, matching
+    nothing.
     """
     cleaned = raw.replace('\ufeff', '').replace('\xa0', ' ').strip().lower()
     return re.sub(r'[^a-z0-9]+', ' ', cleaned).strip()
@@ -234,7 +231,7 @@ def build_memo(row):
     return MEMO_SEPARATOR.join(parts)
 
 
-class RowResult(object):
+class RowResult:
     """ Outcome of a single row of the file, CSV or spreadsheet. """
     CREATED, DUPLICATE, ERROR = 'created', 'duplicate', 'error'
 
@@ -262,7 +259,7 @@ class RowResult(object):
         return self.status == self.ERROR
 
 
-class ImportResult(object):
+class ImportResult:
     """
     Every row of one import, and the tallies the UI reports from them.
 
@@ -468,8 +465,7 @@ def _near_duplicate_key(txn):
 
     ``None`` when the line names neither a document nor a person: journal entry
     lines carry only a date and an amount, and two of those matching means
-    nothing; one October journal in this ledger holds four separate $100
-    projector rentals.
+    nothing: one journal can hold several separate charges of the same amount.
     """
     document = identity_text(txn.operational_transaction)
     supplier = identity_text(txn.supplier)
@@ -487,10 +483,8 @@ def _find_near_duplicates(to_create):
 
     The fingerprint is an exact hash of the whole exported line, which is the
     only honest answer to "is this the same line", but it means any drift in
-    how a line is *read* reads as a brand new charge. A bad CSV dialect that
-    shifted a memo across four worktag columns did exactly that: the line
-    imported a second time, months after the first copy had been reconciled,
-    and nothing in the import counts looked unusual.
+    how a line is *read*, such as a memo shifted into the next column, makes it
+    a brand new charge, and nothing in the import counts looks unusual.
 
     So the fingerprint still decides what gets written, and this decides what
     gets said about it. A match here is not proof of a duplicate (one
@@ -553,12 +547,12 @@ def _decode(file_obj):
     raw = file_obj.read()
     if isinstance(raw, str):
         return raw
-    for encoding in ('utf-8-sig', 'utf-8', 'cp1252', 'latin-1'):
+    for encoding in ('utf-8-sig', 'cp1252'):
         try:
             return raw.decode(encoding)
         except UnicodeDecodeError:
             continue
-    return raw.decode('utf-8', errors='replace')
+    return raw.decode('latin-1')  # takes any byte
 
 
 def _looks_like_header(cells):
@@ -629,10 +623,10 @@ def _read_csv(raw):
     # Sniff the *delimiter* only (Workday sometimes hands out tab-separated
     # files) and keep Excel's quoting rules regardless.
     #
-    # Taking the sniffer's whole dialect was silently corrupting data: on the
-    # FY26 export it guessed doublequote=False, which breaks the RFC-4180 ""
-    # escape, so a memo reading  Planar 22" touchscreen  came back with a stray
-    # quote on the end. Two lines in 314, and nothing on screen to suggest it.
+    # The sniffer's whole dialect can say
+    # doublequote=False, which breaks the RFC-4180 "" escape: a memo reading
+    # Planar 22" touchscreen  comes back with a stray quote on the end, and
+    # nothing on screen suggests it.
     try:
         delimiter = csv.Sniffer().sniff(text[:8192], delimiters=',\t;').delimiter
     except csv.Error:
@@ -641,7 +635,7 @@ def _read_csv(raw):
         return list(csv.reader(io.StringIO(text), delimiter=delimiter))
     except csv.Error as exc:
         raise ImportError_("That file could not be read as a CSV (%s). Export it from Workday "
-                           "again." % exc)
+                           "again." % exc) from exc
 
 
 def _read_xlsx(raw):
@@ -658,7 +652,7 @@ def _read_xlsx(raw):
         raise ImportError_(
             "Reading .xlsx files needs the openpyxl package, which is not installed on "
             "this server. Export the journal as CSV instead, or ask the webmaster to "
-            "install it.")
+            "install it.") from None
 
     try:
         # read_only streams the sheet instead of building the whole object
@@ -667,7 +661,7 @@ def _read_xlsx(raw):
         workbook = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
     except Exception as exc:
         raise ImportError_("That .xlsx file could not be opened (%s). If Excel can open "
-                           "it, try re-saving it as .xlsx or CSV." % exc)
+                           "it, try re-saving it as .xlsx or CSV." % exc) from exc
 
     try:
         best = None
@@ -678,10 +672,8 @@ def _read_xlsx(raw):
             # A read-only worksheet trusts the ``<dimension>`` element in the
             # sheet XML and clips every row to that width. Workday's exporter
             # writes one that understates the table (``A1:A1`` on a
-            # thirty-column export) so every row arrived one cell wide and
-            # the header read simply ``Accounting Date``. The file opened, the
-            # sheet was found, and the only symptom was the importer insisting
-            # a perfectly good export was not one.
+            # thirty-column export), so every row would arrive one cell wide
+            # and a perfectly good export would not be recognized as one.
             #
             # openpyxl provides this for exactly that case, and it costs
             # nothing on a file whose dimension was honest.
@@ -754,6 +746,90 @@ def export_kind(file_obj, filename=''):
     return None
 
 
+class RowProblem(Exception):
+    """ Why one line of an export can't be imported, in words for the Treasurer. """
+
+
+def _line_from(headers, raw_row, user, filename):
+    """
+    The :class:`WorkdayTransaction`, not saved, that one row of an export
+    describes. Raises :class:`RowProblem` for a row that can't be trusted.
+    """
+    # A row wider than the header means the line did not split where the
+    # header did, and every cell after the break is under the wrong column.
+    # Cutting it to the header's width would import a line that reads
+    # plausibly and is wrong in every worktag: a memo like
+    # Stereo 1/4" cables, Maintenance and Repair, split at its comma, shifts
+    # the fund, cost center, ledger account and spend category one column each
+    # and pushes the student organization off the end. Nothing downstream can
+    # tell that from a real line, and its fingerprint never matches the same
+    # line exported again, so it would double-count on the next import.
+    #
+    # Trailing empty cells are not that: a stray delimiter at the end of a
+    # line is ordinary, so only cells with something in them count.
+    overflow = [cell for cell in raw_row[len(headers):] if _is_filled(cell)]
+    if overflow:
+        raise RowProblem(
+            "This line has %s more value(s) than there are columns, so the "
+            "columns after the overflow cannot be trusted. Usually a quote or a "
+            "delimiter inside a memo. Extra value(s): %s"
+            % (len(overflow), ", ".join(repr(_text(c)) for c in overflow[:3])))
+
+    row = {header: raw_row[index] if index < len(raw_row) else ''
+           for index, header in enumerate(headers) if header}
+
+    net_amount = parse_decimal(row.get('credit_minus_debit'))
+    if net_amount is None:
+        raise RowProblem("Could not read 'Credit Minus Debit' (got %r)." % _text(row.get('credit_minus_debit')))
+    if net_amount == 0:
+        raise RowProblem("Net amount is $0.00, so there is nothing to settle.")
+    accounting_date = parse_date(row.get('accounting_date'))
+    if accounting_date is None:
+        raise RowProblem("Could not read 'Accounting Date' (got %r)." % _text(row.get('accounting_date')))
+
+    worktags = {}
+    for header, value in row.items():
+        cleaned = '' if header in STRUCTURAL_COLUMNS else _text(value)
+        if cleaned:
+            worktags[header] = cleaned
+
+    # Kept separately as well as concatenated into `memo`, because it is
+    # what seeds an allocation's Description and the two memos cannot be
+    # pulled back apart reliably once joined.
+    line_memo = _text(row.get('journal_line_memo'))
+    if line_memo:
+        worktags['journal_line_memo'] = line_memo
+
+    txn = WorkdayTransaction(
+        # Blank on every journal entry line, which is a normal thing for an
+        # export to contain. Identity does not depend on it.
+        operational_transaction=_text(row.get('operational_transaction'))[:128],
+        accounting_date=accounting_date,
+        net_amount=net_amount,
+        supplier=_text(row.get('supplier'))[:255],
+        employee=_text(row.get('employee'))[:255],
+        memo=build_memo(row),
+        worktags_json=worktags,
+        imported_by=user,
+        source_file=filename[:255],
+    )
+    txn.row_fingerprint = txn.compute_fingerprint()
+    return txn
+
+
+def _preview(txn):
+    """ What the confirmation page shows of a line that isn't saved yet. """
+    return {
+        'operational_transaction': txn.operational_transaction,
+        'reference': txn.reference,
+        'accounting_date': txn.accounting_date,
+        'net_amount': txn.net_amount,
+        'payee': txn.payee,
+        'ledger_account': txn.worktags_json.get('ledger_account', ''),
+        'is_projection': txn.defaults_to_projection,
+    }
+
+
 def import_workday_export(file_obj, user=None, filename='', dry_run=False):
     """
     Parse a Workday export and create :class:`WorkdayTransaction` rows.
@@ -784,115 +860,26 @@ def import_workday_export(file_obj, user=None, filename='', dry_run=False):
             "This doesn't look like a Workday journal export. Missing required column(s): %s. "
             "Found: %s" % (pretty, ", ".join(h.replace('_', ' ').title() for h in headers if h)))
 
-    known = set(COLUMN_ALIASES.keys())
-    result.unmapped_headers = [h for h in headers if h and h not in known]
+    result.unmapped_headers = [h for h in headers if h and h not in COLUMN_ALIASES]
 
     candidates = []
-    previews = {}
-
     for line_number, raw_row in data_rows:
         if not any(_is_filled(cell) for cell in raw_row):
             continue  # blank spacer row
-
-        # A row wider than the header means the line did not split where the
-        # header did, and every cell after the break is under the wrong
-        # column. Silently truncating to the header width (which is what
-        # indexing alone does) turns that into a row that imports cleanly,
-        # reads plausibly, and is wrong in every worktag. It has happened: a
-        # memo reading  Stereo 1/4" cables, Maintenance and Repair  was split
-        # at its commas by a bad CSV dialect, shifting the fund, cost center,
-        # ledger account and spend category one column each and pushing the
-        # student organization off the end. Nothing downstream can tell that
-        # from a real line, and its fingerprint will never match the same line
-        # exported again, so it double-counts on the next import.
-        #
-        # Trailing empty cells are not that: a stray delimiter at the end of a
-        # line is ordinary, so only cells with something in them count.
-        overflow = [cell for cell in raw_row[len(headers):] if _is_filled(cell)]
-        if overflow:
-            result.add(RowResult(
-                line_number, RowResult.ERROR,
-                "This line has %s more value(s) than there are columns, so the "
-                "columns after the overflow cannot be trusted. Usually a quote or a "
-                "delimiter inside a memo. Extra value(s): %s"
-                % (len(overflow), ", ".join(repr(_text(c)) for c in overflow[:3]))))
-            continue
-
-        row = {}
-        for index, header in enumerate(headers):
-            if not header:
-                continue
-            row[header] = raw_row[index] if index < len(raw_row) else ''
-
-        # Blank on every journal entry line, which is a normal thing for an
-        # export to contain. Identity does not depend on it.
-        op_txn = _text(row.get('operational_transaction'))[:128]
-
-        net_amount = parse_decimal(row.get('credit_minus_debit'))
-        if net_amount is None:
-            result.add(RowResult(line_number, RowResult.ERROR,
-                                 "Could not read 'Credit Minus Debit' (got %r)."
-                                 % _text(row.get('credit_minus_debit'))))
-            continue
-        if net_amount == 0:
-            result.add(RowResult(line_number, RowResult.ERROR,
-                                 "Net amount is $0.00, so there is nothing to settle."))
-            continue
-
-        accounting_date = parse_date(row.get('accounting_date'))
-        if accounting_date is None:
-            result.add(RowResult(line_number, RowResult.ERROR,
-                                 "Could not read 'Accounting Date' (got %r)."
-                                 % _text(row.get('accounting_date'))))
-            continue
-
-        worktags = {}
-        for header, value in row.items():
-            if header in STRUCTURAL_COLUMNS or not header:
-                continue
-            cleaned = _text(value)
-            if cleaned:
-                worktags[header] = cleaned
-
-        # Kept separately as well as concatenated into `memo`, because it is
-        # what seeds an allocation's Description and the two memos cannot be
-        # pulled back apart reliably once joined.
-        line_memo = _text(row.get('journal_line_memo'))
-        if line_memo:
-            worktags['journal_line_memo'] = line_memo
-
-        txn = WorkdayTransaction(
-            operational_transaction=op_txn,
-            accounting_date=accounting_date,
-            net_amount=net_amount,
-            supplier=_text(row.get('supplier'))[:255],
-            employee=_text(row.get('employee'))[:255],
-            memo=build_memo(row),
-            worktags_json=worktags,
-            imported_by=user,
-            source_file=filename[:255],
-        )
-        txn.row_fingerprint = txn.compute_fingerprint()
-        candidates.append((line_number, txn))
-        previews[line_number] = {
-            'operational_transaction': op_txn,
-            'reference': txn.reference,
-            'accounting_date': accounting_date,
-            'net_amount': net_amount,
-            'payee': txn.payee,
-            'ledger_account': worktags.get('ledger_account', ''),
-            'is_projection': txn.defaults_to_projection,
-        }
+        try:
+            candidates.append((line_number, _line_from(headers, raw_row, user, filename)))
+        except RowProblem as problem:
+            result.add(RowResult(line_number, RowResult.ERROR, str(problem)))
 
     # Deferred to here because deciding what is a duplicate needs the whole
     # file: a line repeated within one export is two charges, the same line
     # arriving in a second export is one.
     to_create, decisions = _resolve_duplicates(candidates)
 
-    # A second guard alongside the overflow check above: that one catches a
-    # line that arrived misaligned, this one a line that arrived clean but
-    # disagrees with a copy already on file. Both exist because a wrong row
-    # imports silently.
+    # A second guard alongside the overflow check in _line_from: that one
+    # catches a line that arrived misaligned, this one a line that arrived
+    # clean but disagrees with a copy already on file. Both exist because a
+    # wrong row imports silently.
     near = _find_near_duplicates(
         [(line_number, txn) for line_number, txn in candidates
          if decisions[line_number] is None])
@@ -902,8 +889,7 @@ def import_workday_export(file_obj, user=None, filename='', dry_run=False):
         if skip_reason:
             result.add(RowResult(line_number, RowResult.DUPLICATE, skip_reason))
         else:
-            result.add(RowResult(line_number, RowResult.CREATED, transaction=txn,
-                                 preview=previews[line_number],
+            result.add(RowResult(line_number, RowResult.CREATED, transaction=txn, preview=_preview(txn),
                                  warning=_describe_near_duplicates(near.get(line_number))))
     result.rows.sort(key=lambda r: r.line_number)
 

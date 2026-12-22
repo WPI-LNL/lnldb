@@ -2,6 +2,7 @@
 {% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load permissionif %}
+{% load projection_marks %}
 
 {% block page_title %}Balances{% endblock %}
 {% block page_sub %}
@@ -204,7 +205,7 @@
             {% endcomment %}
             <div class="fin-panel-divider">Funds</div>
             <div class="lnl-table-wrap">
-                <table class="table table-hover lnl-table fin-balance-table">
+                <table class="table table-hover lnl-table fin-balance-table lnl-pin-first">
                     <thead>
                         <tr>
                             <th>Fund</th>
@@ -281,7 +282,7 @@
             {% if account.unpaid_bills %}
                 <div class="fin-panel-divider fin-anchor" id="fin-unpaid-{{ slug }}">Bills not yet paid</div>
                 <div class="lnl-table-wrap">
-                    <table class="table table-hover lnl-table fin-balance-table">
+                    <table class="table table-hover lnl-table lnl-stack-table fin-balance-table">
                         <thead>
                             <tr>
                                 <th>Event</th>
@@ -292,13 +293,14 @@
                             </tr>
                         </thead>
                         <tbody>
+                            {% projection_rows account.unpaid_bills as films %}
                             {% for unpaid in account.unpaid_bills %}
-                                <tr>
-                                    <td><a href="{% url 'events:detail' unpaid.event.pk %}">{{ unpaid.event }}</a></td>
-                                    <td>{{ unpaid.client|default:"No client on file" }}</td>
-                                    <td>{{ unpaid.bill.date_billed|date:"M j, Y" }}</td>
-                                    <td>{{ unpaid.stage }}</td>
-                                    <td class="lnl-num">{{ unpaid.owed|figure }}</td>
+                                <tr class="{{ unpaid|projection_class:films }}">
+                                    <td data-col="title"><a href="{% url 'events:detail' unpaid.event.pk %}">{{ unpaid.event }}</a>{{ unpaid|projection_word:films }}</td>
+                                    <td data-label="Client">{{ unpaid.client|default:"No client on file" }}</td>
+                                    <td data-label="Billed on">{{ unpaid.bill.date_billed|date:"M j, Y" }}</td>
+                                    <td data-label="Stage">{{ unpaid.stage }}</td>
+                                    <td class="lnl-num" data-label="Still owed">{{ unpaid.owed|figure }}</td>
                                 </tr>
                             {% endfor %}
                         </tbody>
@@ -320,7 +322,7 @@
             {% if account.checkpoints %}
                 <div class="fin-panel-divider fin-anchor" id="fin-workday-{{ slug }}">Workday balances</div>
                 <div class="lnl-table-wrap">
-                    <table class="table table-hover lnl-table fin-balance-table">
+                    <table class="table table-hover lnl-table lnl-stack-table lnl-stack-side-actions fin-balance-table">
                         <thead>
                             <tr>
                                 <th>As of</th>
@@ -334,16 +336,16 @@
                         <tbody>
                             {% for row in account.checkpoints %}
                                 <tr>
-                                    <td>
+                                    <td data-col="title">
                                         {{ row.checkpoint.as_of|date:"M j, Y" }}
                                         {% if row.checkpoint.note %}<div class="text-body-secondary">{{ row.checkpoint.note }}</div>{% endif %}
                                     </td>
-                                    <td class="lnl-num">{{ row.checkpoint.balance|figure }}</td>
-                                    <td class="lnl-num">{{ row.computed|figure }}</td>
-                                    <td class="lnl-num {% if row.difference and not row.is_anchor %}text-danger{% endif %}">
+                                    <td class="lnl-num" data-label="Workday">{{ row.checkpoint.balance|figure }}</td>
+                                    <td class="lnl-num" data-label="Ledger">{{ row.computed|figure }}</td>
+                                    <td class="lnl-num {% if row.difference and not row.is_anchor %}text-danger{% endif %}" data-label="Difference">
                                         {% if row.is_anchor %}<span class="lnl-na" title="Every other day is counted from this balance, so there is nothing to compare it with">—</span>{% else %}{{ row.difference|figure }}{% endif %}
                                     </td>
-                                    <td class="text-body-secondary">
+                                    <td class="text-body-secondary" data-col="note">
                                         {% if row.is_anchor %}
                                             Everything is counted from this one.
                                         {% elif row.difference %}
@@ -352,7 +354,7 @@
                                             Agrees.
                                         {% endif %}
                                     </td>
-                                    <td class="text-end">
+                                    <td class="text-end" data-col="actions">
                                         {% permission request.user has 'finance.edit_subledger' %}
                                             <form method="post" action="{% url 'finance:checkpoint-delete' row.checkpoint.pk %}"
                                                   data-confirm="Remove this Workday balance?" data-confirm-danger>
@@ -386,7 +388,7 @@
                 <span class="lnl-card-note">no cash moves, so Workday never shows these</span>
             </div>
             <div class="lnl-table-wrap">
-                <table class="table table-hover lnl-table fin-balance-table">
+                <table class="table table-hover lnl-table lnl-stack-table lnl-stack-side-actions fin-balance-table">
                     <thead>
                         <tr>
                             <th>Date</th>
@@ -400,15 +402,15 @@
                     <tbody>
                         {% for transfer in transfers %}
                             <tr>
-                                <td>
+                                <td data-col="title">
                                     {{ transfer.date|date:"M j, Y" }}
                                     {% if transfer.kind != 'transfer' %}<div class="text-body-secondary">{{ transfer.get_kind_display }}</div>{% endif %}
                                 </td>
-                                <td>{{ transfer.account.code }}</td>
-                                <td>{{ transfer.from_fund }} &rarr; {{ transfer.to_fund }}</td>
-                                <td class="lnl-num">{{ transfer.amount|figure }}</td>
-                                <td>{{ transfer.description }}</td>
-                                <td class="text-end">
+                                <td data-label="Account">{{ transfer.account.code }}</td>
+                                <td data-label="From &rarr; to">{{ transfer.from_fund }} &rarr; {{ transfer.to_fund }}</td>
+                                <td class="lnl-num" data-label="Amount">{{ transfer.amount|figure }}</td>
+                                <td data-label="Why">{{ transfer.description }}</td>
+                                <td class="text-end" data-col="actions">
                                     {% if transfer.kind == 'transfer' %}
                                         {% permission request.user has 'finance.edit_subledger' %}
                                             <form method="post" action="{% url 'finance:transfer-delete' transfer.pk %}"

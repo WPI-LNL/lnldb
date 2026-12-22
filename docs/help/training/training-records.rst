@@ -36,8 +36,8 @@ View Training Records
 ---------------------
 
 .. caution::
-    No `People` > `Training` in the menu? You can't see training records. It usually takes being an active or alumni
-    member.
+    No `People` > `Training` in the menu? You can't see training records. It usually takes being an active, away or
+    alumni member.
 
 Select `People` > `Training` from the navigation bar. The row of views under the tabs offers:
 
@@ -49,7 +49,7 @@ Select `People` > `Training` from the navigation bar. The row of views under the
 - **Authorized for CPD**: the list given to Campus Police of who may call in for LNL and who may work above the Alden
   stage.
 
-Use the search box above a list to find a person, type or date.
+Use the search box above either of the first two to find a person, type or date.
 
 You can also see someone's trainings on their profile page, under `Trainings`.
 
@@ -93,8 +93,8 @@ Change a Training Session
 
 Open the session (from `Sessions`, or from the training's link on someone's profile). From its page you can:
 
-- **Edit** the type, date, trainer, notes and default expiry. If you change the default expiry, tick the box to give
-  the new date to everyone who still had the old one; anyone whose expiry was changed on its own keeps theirs.
+- **Edit** the type, date, trainer, notes and default expiry. A new default expiry also goes to everyone who still had
+  the old one, unless you untick the box that says so; anyone whose expiry was changed on its own keeps theirs.
 - **Add people** who were trained in the session but left off.
 - **Remove** someone from the session who was recorded in it by mistake. To end someone's training, expire or revoke
   it instead, so the record is kept.

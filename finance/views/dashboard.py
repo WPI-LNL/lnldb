@@ -1,5 +1,5 @@
 """
-Page 1: the executive dashboard.
+The *Dashboard* tab.
 
 This module is deliberately thin. Every number on the page is produced by
 :mod:`finance.calculators`; the view's whole job is to run the active filter
@@ -13,14 +13,16 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import Sum
 from django.shortcuts import render
 
-from finance.balances import statement
-from finance.calculators import (billing_receivables, cash_flow_by_month, client_retention,
+from finance.activity import Prices
+from finance.balances import Books, statement
+from finance.calculators import (billing_totals, cash_flow_by_month, client_retention,
                                  client_type_breakdown, event_billing_kept, event_pnl_rows,
                                  project_composition, revenue_by_client, revenue_by_source,
                                  revenue_rows, service_mix, sga_receivables, spend_by_category)
 from finance.filters import filter_context, get_filter_state
 from finance.models import (FundingKind, FundingRequest, LineTotals, ParsedTransaction,
-                            TransactionStatus, WorkdayTransaction, current_fiscal_year, money)
+                            TransactionStatus, WorkdayTransaction, books_start_date, current_fiscal_year,
+                            money)
 
 
 def _doughnut(rows, label_key='label'):
@@ -41,7 +43,7 @@ def _doughnut(rows, label_key='label'):
 @login_required
 @permission_required('finance.view_subledger', raise_exception=True)
 def dashboard(request):
-    """ Page 1: the executive dashboard. """
+    """ The *Dashboard* tab: the year at a glance. """
     state = get_filter_state(request)
     projection_flag = state.projection_flag
 
@@ -58,15 +60,20 @@ def dashboard(request):
     revenue = money(entries.revenue().aggregate(t=Sum('amount'))['t'])
     expense = -money(entries.spending().aggregate(t=Sum('amount'))['t'])
 
-    # -- charts --------------------------------------------------------------
+    # -- what clients owe -----------------------------------------------------
+    # First, as it prices the most events, and what follows shares the prices.
     fy, proj = state.fiscal_year, projection_flag
+    prices = Prices()
+    unpaid_bills = billing_totals(is_projection=proj, since=books_start_date(), prices=prices)
+
+    # -- charts --------------------------------------------------------------
 
     categories = spend_by_category(fiscal_year=fy, is_projection=proj)
     cash_flow = cash_flow_by_month(fiscal_year=fy, is_projection=proj)
 
     # One enriched revenue pass feeds every revenue widget below rather than
     # re-resolving the polymorphic events once per widget.
-    rev_rows = revenue_rows(fiscal_year=fy, is_projection=proj)
+    rev_rows = revenue_rows(fiscal_year=fy, is_projection=proj, prices=prices)
     clients = revenue_by_client(rows=rev_rows)
     client_types = client_type_breakdown(rows=rev_rows)
     services = service_mix(rows=rev_rows)
@@ -75,15 +82,13 @@ def dashboard(request):
     # -- what is owed ----------------------------------------------------------
     # Today's balances whatever year the filter shows: what a fund holds, and
     # what LNL is owed, are questions about now.
-    funds_now = statement(current_fiscal_year())
+    funds_now = statement(current_fiscal_year(), books=Books(prices))
     receivables = sga_receivables(statement_=funds_now)
-    unpaid_bills = billing_receivables(is_projection=proj)
 
     projects = project_composition(fiscal_year=fy, is_projection=proj)
 
     # Already worst-first, so the first five losses are the five biggest.
-    event_losses = [row for row in event_pnl_rows(fiscal_year=fy, is_projection=proj)
-                    if 'loss' in row['flag_keys']][:5]
+    event_losses = event_pnl_rows(fiscal_year=fy, is_projection=proj, flag='loss', prices=prices)[:5]
 
     # -- funding request burndowns ------------------------------------------
     # with_totals() puts the request's own figures in SQL; with_lines() does
@@ -159,9 +164,9 @@ def dashboard(request):
         'retention': retention,
         'funds_now': funds_now,
         'owed_by_sga': receivables['owed'],
-        'owed_by_clients': sum((row['owed'] for row in unpaid_bills), Decimal('0.00')),
-        'owed_by_clients_count': len(unpaid_bills),
-        'oldest_bill_days': max([row['days_owed'] or 0 for row in unpaid_bills] + [0]),
+        'owed_by_clients': unpaid_bills['owed'],
+        'owed_by_clients_count': unpaid_bills['unpaid'],
+        'oldest_bill_days': unpaid_bills['oldest'],
 
         'chart_data': {
             'categories': _doughnut(categories),

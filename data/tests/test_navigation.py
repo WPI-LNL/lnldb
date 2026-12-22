@@ -3,8 +3,10 @@ The app shell (data/navigation.py): every page the old menus reached is still on
 click from the shell, and permissions still decide who sees what.
 """
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
+from django.db import connection
 from django.test import Client, RequestFactory, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import resolve, reverse
 from django.utils.http import urlencode
 from urllib.parse import parse_qsl
@@ -12,7 +14,8 @@ from urllib.parse import parse_qsl
 from data.navigation import AREAS, build_shell, find_area, find_tab
 
 #: Every link the drop-down menus offered before the shell replaced them
-#: (site_tmpl/admin.nav.html at fedbfff), as URL names, less the equipment, MDM, Messages, Slack reports and Workshops pages removed since.
+#: (site_tmpl/admin.nav.html at fedbfff), as URL names, less the equipment, MDM, Messages, Slack reports and Workshops
+#: pages, which were removed.
 OLD_MENU = [
     'my:events', 'events:new', 'events:prerequest', 'events:prospective', 'events:findchief',
     'events:incoming', 'events:confirmed', 'events:open', 'events:closed', 'events:all', 'events:allfuture',
@@ -86,6 +89,16 @@ class ShellTests(TestCase):
         shell = _shell_for(self.crew, reverse('home'))
         self.assertIn('Meetings', [a.label for a in shell['areas']])
         self.assertNotIn('Finance', [a.label for a in shell['areas']])
+
+    def test_the_menus_ask_for_a_persons_groups_once(self):
+        # My radios, Temp IDs and Emails each depend on them, on every page.
+        self.crew.groups.add(Group.objects.create(name='Officer'))
+        self.crew = get_user_model().objects.get(pk=self.crew.pk)
+        with CaptureQueriesContext(connection) as queries:
+            shell = _shell_for(self.crew, reverse('home'))
+        self.assertIn('People', [a.label for a in shell['areas']])
+        self.assertEqual(sum('"accounts_user_groups"."user_id"' in q['sql'].replace('`', '"') and
+                             'auth_permission' not in q['sql'] for q in queries), 1)
 
     def test_area_without_access_draws_no_tab_row(self):
         shell = _shell_for(self.crew, reverse('finance:dashboard'))

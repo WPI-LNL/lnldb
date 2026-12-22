@@ -1,4 +1,5 @@
-"""Meeting forms: new and edit (one form, with repeats), attachments, and the two kinds of notice."""
+"""Meeting forms: new and edit (one form, with repeats), attachments, the two kinds of notice, and a term's weekly
+meetings."""
 import datetime
 
 from ajax_select.fields import AutoCompleteSelectMultipleField
@@ -6,22 +7,21 @@ from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Button, Layout, Submit
 from django import forms
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 from django.urls.base import reverse
 from django.utils import timezone
 from multiupload.fields import MultiFileField
 from easymde.widgets import EasyMDEEditor
 
-from data.forms import FieldAccessForm, FieldAccessLevel
+from data.forms import FieldAccessForm, FieldAccessLevel, SplitDateTimeField
 from emails import letters
-from helpers.widgets import NativeDateTimeInput
 from events.models import Event2019, Location
 from meetings import notices
 from meetings.models import (CCNoticeSend, Meeting, MeetingAnnounce, MeetingType, MtgAttachment, TermMeeting,
                              get_default_email)
 
 
-#: The most meetings one "repeat" may make, so a wrong "until" date cannot fill a year.
+#: The most meetings one "repeat" may make after the first, so a wrong "until" date cannot fill a year.
 REPEAT_LIMIT = 30
 REPEAT_CHOICES = (('', 'Does not repeat'), ('1', 'Every week'), ('2', 'Every 2 weeks'))
 
@@ -47,8 +47,11 @@ def meeting_defaults():
             'minutes': int((datetime.datetime.combine(datetime.date.min, row.end) -
                             datetime.datetime.combine(datetime.date.min, row.start)).total_seconds() // 60),
         })
-    for kind in MeetingType.objects.filter(archived=False):
-        last = Meeting.objects.filter(meeting_type=kind).order_by('-datetime').first()
+    kinds = MeetingType.objects.filter(archived=False).annotate(last=Subquery(
+        Meeting.objects.filter(meeting_type=OuterRef('pk')).order_by('-datetime').values('pk')[:1]))
+    latest = Meeting.objects.only('datetime', 'duration', 'location').in_bulk([kind.last for kind in kinds if kind.last])
+    for kind in kinds:
+        last = latest.get(kind.last)
         terms = by_type.get(kind.pk, [])
         if last is None and not terms:
             continue
@@ -118,8 +121,14 @@ class MeetingAdditionForm(FieldAccessForm):
         )
 
     def __init__(self, *args, **kwargs):
-        super(MeetingAdditionForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.is_new = self.instance.pk is None
+        # A room or kind no longer offered stays on the meeting that has it.
+        for name, offered in (('location', Q(available_for_meetings=True)), ('meeting_type', Q(archived=False))):
+            if name in self.fields and not self.is_new:
+                field = self.fields[name]
+                field.queryset = field.queryset.model.objects.filter(
+                    offered | Q(pk=getattr(self.instance, name + '_id')))
         if self.is_new:
             # Nothing to record yet on a meeting that hasn't happened.
             for name in ('attendance', 'minutes', 'minutes_private', 'attachments', 'attachments_private'):
@@ -142,9 +151,11 @@ class MeetingAdditionForm(FieldAccessForm):
 
     def clean(self):
         """Work out the stored start and duration from the date, start and end, and the repeat dates."""
-        cleaned = super(MeetingAdditionForm, self).clean()
+        cleaned = super().clean()
         if not self._times_editable():
             return cleaned
+        if not self.is_new and not {'date', 'start', 'end'} & set(self.changed_data):
+            return cleaned  # as saved, even an old one that ran past midnight
         date, start, end = cleaned.get('date'), cleaned.get('start'), cleaned.get('end')
         if date and start and end:
             if end <= start:
@@ -159,7 +170,7 @@ class MeetingAdditionForm(FieldAccessForm):
                 self.add_error('until', "Say when the repeats stop.")
             elif date and until <= date:
                 self.add_error('until', "Pick a date after the first meeting.")
-            elif date and len(self.repeat_dates(date, int(cleaned['repeat']), until)) > REPEAT_LIMIT:
+            elif date and len(self.repeat_dates(date, int(cleaned['repeat']), until)) >= REPEAT_LIMIT:  # and the first
                 self.add_error('until', "That would make more than %d meetings. Pick an earlier date." % REPEAT_LIMIT)
         return cleaned
 
@@ -188,10 +199,11 @@ class MeetingAdditionForm(FieldAccessForm):
 
     def save(self, commit=True):
         """Save the meeting with the start and duration worked out in ``clean``."""
-        meeting = super(MeetingAdditionForm, self).save(commit=False)
+        meeting = super().save(commit=False)
         if 'datetime' in self.cleaned_data:
             meeting.datetime = self.cleaned_data['datetime']
             meeting.duration = self.cleaned_data['duration']
+            notices.nudge_again(meeting)
         if commit:
             meeting.save()
             self.save_m2m()
@@ -204,7 +216,7 @@ class MtgAttachmentEditForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.add_input(Submit('submit', 'Save changes'))
-        super(MtgAttachmentEditForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         # Sends this form to the delete page instead of saving it. The file goes with it, so it asks first.
         delete = Button('delete', 'Delete', css_class='btn-link text-danger', formnovalidate='formnovalidate',
                         formaction=reverse('meetings:att-rm', args=(self.instance.meeting.pk, self.instance.pk)),
@@ -221,14 +233,16 @@ class _SentNowOrLater(forms.ModelForm):
     """What both notices share: the events offered, and *Send now* or *Schedule* for a time (E15 in
     ``docs/plans/emails.md``). A new one's time is 32 hours before the meeting."""
     days_after = None
-    send_at = forms.DateTimeField(
-        required=False, label="Send at", widget=NativeDateTimeInput(),
+    send_at = SplitDateTimeField(
+        required=False, label="Send at",
         help_text="For Schedule. General and Exec meetings need their notice at least 24 hours before.")
 
     def __init__(self, meeting, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.meeting = meeting
         self.fields['events'].queryset = notices.offered(meeting, self.days_after)
+        if not self.fields['events'].queryset.exists():
+            self.fields['events'].help_text = "None around this meeting."  # not a heading over nothing
         self.fields['send_at'].initial = self.instance.send_at or notices.default_send_at(meeting)
         if not self.instance.pk:
             self.fields['email_to'].initial = get_default_email()
@@ -257,6 +271,8 @@ class _SentNowOrLater(forms.ModelForm):
                 raise forms.ValidationError("Give the time to send it.")
             if when <= timezone.now():
                 raise forms.ValidationError("That time has passed. Send it now instead.")
+            if when >= self.meeting.datetime:
+                raise forms.ValidationError("The meeting has started by then. Pick an earlier time.")
         return when
 
     def save(self, commit=True):
@@ -270,8 +286,8 @@ class _SentNowOrLater(forms.ModelForm):
 
 
 class AnnounceSendForm(_SentNowOrLater):
-    """A meeting notice. Offers events from 4 days before the meeting to 9 days after, never sensitive
-    or test events."""
+    """A meeting notice. Offers Public events from 4 days before the meeting to 9 days after, never a test
+    (``notices.offered``)."""
     days_after = notices.NOTICE_DAYS
     events = forms.ModelMultipleChoiceField(queryset=Event2019.objects.none(), required=False,
                                             widget=forms.CheckboxSelectMultiple)
@@ -285,8 +301,8 @@ class AnnounceSendForm(_SentNowOrLater):
 
 
 class AnnounceCCSendForm(_SentNowOrLater):
-    """A crew list notice. Offers events from 4 days before the meeting to 17 days after, never
-    sensitive or test events."""
+    """A crew list notice. Offers Public events from 4 days before the meeting to 17 days after, never a test
+    (``notices.offered``)."""
     days_after = notices.CREW_LIST_DAYS
 
     class Meta:
@@ -329,9 +345,12 @@ class BaseTermMeetingFormSet(forms.BaseModelFormSet):
 
     def clean(self):
         super().clean()
+        # What each saved row holds as the rows are saved in turn: a type an earlier row gave up is free by then
+        saved = {form.instance.pk: form.initial.get('meeting_type') for form in self.initial_forms}
         seen = set()
         for form in self.forms:
             if not getattr(form, 'cleaned_data', None) or form.cleaned_data.get('DELETE'):
+                saved.pop(form.instance.pk, None)
                 continue
             kind = form.cleaned_data.get('meeting_type')
             if kind is None:
@@ -339,4 +358,9 @@ class BaseTermMeetingFormSet(forms.BaseModelFormSet):
             if kind.pk in seen:
                 raise forms.ValidationError("%s is in the list twice. A term has one weekly time for each meeting."
                                             % kind.name)
+            if form.instance.pk:
+                if any(kind.pk == other and pk != form.instance.pk for pk, other in saved.items()):
+                    raise forms.ValidationError("%s has a row of its own already. Change the days and times there "
+                                                "instead." % kind.name)
+                saved[form.instance.pk] = kind.pk
             seen.add(kind.pk)
