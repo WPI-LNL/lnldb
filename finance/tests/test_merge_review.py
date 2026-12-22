@@ -48,7 +48,7 @@ from finance.tests.test_billing_page import bill as make_bill
 from finance.tests.test_billing_page import show
 from finance.tests.test_views import CSV_HEADER, CSV_ROW, FinanceViewTestCase
 from finance.tests.util import category, fund, revenue_source
-from finance.views import billing as billing_views
+from finance import multibill_invoice
 
 SEP = datetime.date(2025, 9, 15)
 
@@ -661,14 +661,14 @@ class InvoiceTotalTests(TestCase):
 
     def test_before_it_is_sent_it_follows_the_prices(self):
         self.raise_the_price()
-        data = billing_views.get_multibill_data(self.bill)
+        data = multibill_invoice.get_multibill_data(self.bill)
         self.assertEqual(data['total_cost'], Decimal('650.00'))
         self.assertEqual(data['adjustment'], 0)
 
     def test_once_sent_it_is_the_saved_figure_and_still_adds_up(self):
         self.sent()
         self.raise_the_price()
-        data = billing_views.get_multibill_data(self.bill)
+        data = multibill_invoice.get_multibill_data(self.bill)
         self.assertEqual(data['total_cost'], Decimal('500.00'))
         self.assertEqual(data['adjustment'], Decimal('-150.00'))
         self.assertEqual(data['breakdown']['total'] + data['adjustment'], data['total_cost'])
@@ -677,20 +677,20 @@ class InvoiceTotalTests(TestCase):
         self.bill.date_paid = datetime.date(2026, 3, 9)
         self.bill.save()
         self.raise_the_price()
-        self.assertEqual(billing_views.get_multibill_data(self.bill)['total_cost'], Decimal('500.00'))
+        self.assertEqual(multibill_invoice.get_multibill_data(self.bill)['total_cost'], Decimal('500.00'))
 
     def test_update_total_moves_it_on_purpose(self):
         self.sent()
         self.raise_the_price()
         self.bill.recalculate()
-        data = billing_views.get_multibill_data(self.bill)
+        data = multibill_invoice.get_multibill_data(self.bill)
         self.assertEqual((data['total_cost'], data['adjustment']), (Decimal('650.00'), 0))
 
     def test_an_email_sent_last_counts_as_sent(self):
         MultiBillingEmail.objects.create(multibilling=self.bill, subject='Bill', message='Bill',
                                          sent_at=timezone.now())
         self.raise_the_price()
-        self.assertEqual(billing_views.get_multibill_data(self.bill)['total_cost'], Decimal('500.00'))
+        self.assertEqual(multibill_invoice.get_multibill_data(self.bill)['total_cost'], Decimal('500.00'))
 
 
 class FirstSendingTests(FinanceViewTestCase):

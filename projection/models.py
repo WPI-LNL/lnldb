@@ -4,6 +4,7 @@ import reversion
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.functional import cached_property
 
@@ -12,6 +13,27 @@ from events.models import rows_of
 
 # A license this many days from expiring is shown as expiring.
 EXPIRY_WARNING_DAYS = 30
+
+#: The license's ``PITLevel.name_short``. The levels are rows the admin can rename, and code knows these by name, so
+#: renaming one there takes a change here.
+LICENSE = 'L'
+#: The levels that are no column of the grid or the PDF: holding one puts someone on a list instead.
+NOT_COLUMNS = ('PP', LICENSE)
+#: The group of those who have left: a projectionist in it has retired.
+ALUMNI_GROUP = 'Alumni'
+#: Picks the retired out of a queryset of projectionists.
+ALUMNI = Q(user__groups__name=ALUMNI_GROUP)
+
+
+def grid_levels():
+    """The PIT levels that are columns of the grid and the PDF, in order."""
+    return PITLevel.objects.exclude(name_short__in=NOT_COLUMNS).order_by('ordering')
+
+
+def holding(projectionists, *levels):
+    """Those of a queryset of projectionists with a valid PIT at one of ``levels``, given by short name."""
+    return projectionists.filter(pitinstances__pit_level__name_short__in=levels, pitinstances__valid=True).distinct()
+
 
 class Projectionist(models.Model):
     """A member's projection record: their license and the PIT levels they have passed. A page that shows their levels
@@ -23,6 +45,17 @@ class Projectionist(models.Model):
 
     def __str__(self):
         return self.user.get_full_name()
+
+    @property
+    def is_alumni(self):
+        """Whether they have retired: a lapsed license is no problem then. A page of many prefetches ``user__groups``."""
+        return any(group.name == ALUMNI_GROUP for group in self.user.groups.all())
+
+    def grant(self, level, on):
+        """Record that they passed a PIT level ``on`` a date. One taken away before counts again and keeps its row and
+        date, and bulk entry can have made two."""
+        if not PitInstance.objects.filter(projectionist=self, pit_level=level).update(valid=True):
+            PitInstance.objects.create(projectionist=self, pit_level=level, created_on=on)
 
     @property
     def level(self):

@@ -1,0 +1,17 @@
+{# A table of events on My events: name, date, place and status. Takes events. #}{% load lnldb_tags projection_marks status_marks %}
+<div class="table-responsive">
+    <table class="table table-sm table-hover align-middle lnl-table lnl-stack-table">
+        <thead><tr><th>Event</th><th>Date</th><th>Location</th><th>Status</th></tr></thead>
+        <tbody>
+            {% projection_rows events as films %}
+            {% for event in events %}
+                <tr class="{{ event|projection_class:films }}">
+                    <td data-col="title"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}</td>
+                    <td class="text-nowrap" data-label="Date">{{ event.datetime_start|day }}</td>
+                    <td data-label="Location">{{ event.location }}</td>
+                    <td data-label="Status">{{ event|off_mark }}{{ event.status }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

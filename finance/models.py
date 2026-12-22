@@ -2498,6 +2498,21 @@ class LineTotals:
                                   if line.amount_awarded is not None), ZERO)
         self.total_spent = sum((line.spent for line in self.lines), ZERO)
 
+    @classmethod
+    def for_side(cls, lines, projection):
+        """
+        The figures of the ``lines`` on one side: Projection's (``True``),
+        Event Production's (``False``) or all of them (``None``, the filter
+        bar's Both). ``None`` when there are lines but none on that side, so
+        a budget with nothing there is left off the list.
+        """
+        if projection is None:
+            return cls(lines)
+        side = [line for line in lines if line.is_projection == projection]
+        if lines and not side:
+            return None
+        return cls(side)
+
     approved_known = FundingRequest.approved_known
     total_remaining = FundingRequest.total_remaining
     requested_known = FundingRequest.requested_known

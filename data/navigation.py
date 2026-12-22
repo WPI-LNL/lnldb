@@ -345,6 +345,15 @@ AREAS = [
 ]
 
 
+#: The menu under the person's name, which search's "Go to" offers too: label, address for this person, who sees it.
+ACCOUNT = [
+    ('Profile', lambda user: reverse('accounts:detail', args=[user.pk]), None),
+    ('Preferences', lambda user: reverse('accounts:preferences'), None),
+    ('Office hours', lambda user: reverse('my:office-hours'), 'events.manage_hours'),
+    ('Admin site', lambda user: reverse('admin:index'), lambda user: user.is_staff),
+]
+
+
 # -- Resolving a request -------------------------------------------------------
 
 class _Item:
@@ -388,6 +397,11 @@ def find_tab(area, path, view_name):
         if s > score:
             best, score = tab, s
     return best
+
+
+def account_links(user):
+    """ The account menu's links this person sees. """
+    return [_Item(label, url(user)) for label, url, perm in ACCOUNT if _allowed(user, perm)]
 
 
 def _with(request, keep, **changes):
@@ -478,6 +492,7 @@ def build_shell(request):
         'tabs': tabs,
         'views': views,
         'actions': actions,
+        'account': account_links(user),
     }
 
 
@@ -554,18 +569,14 @@ def destinations(user):
             where = a.label if t.label == a.label else '%s › %s' % (a.label, t.label)
             add(t.label, t.url_for(user), a.label, where, a.icon)
             for v in t.visible_views(user):
+                # A view called All or Active says nothing alone, so search shows "Members: All".
                 label = v.label if v.label not in ('All', 'Active') else '%s: %s' % (t.label, v.label)
                 add(label, v.url(), a.label, where)
             for act in (t.actions or ()):
                 if _allowed(user, act.perm):
                     add(act.label, act.url(), a.label, where, act.icon)
-    if user.is_authenticated:
-        add('Profile', reverse('accounts:detail', args=[user.pk]), 'Account', 'Account')
-        add('Preferences', reverse('accounts:preferences'), 'Account', 'Account')
-        if user.has_perm('events.manage_hours'):
-            add('Office hours', reverse('my:office-hours'), 'Account', 'Account')
-        if user.is_staff:
-            add('Admin site', reverse('admin:index'), 'Account', 'Account')
+    for link in account_links(user):
+        add(link.label, link.url, 'Account', 'Account')
     return out
 
 

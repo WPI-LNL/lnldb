@@ -18,13 +18,13 @@ from formtools.wizard.views import SessionWizardView
 from helpers.mixins import LoginRequiredMixin
 
 from . import graph, radios
-from .forms import RepeaterAgreementForm
+from .forms import SECTION_HEADING, RepeaterAgreementForm
 from .ldap import get_student_id
 
 
 def _section(title):
     """A section heading inside an onboarding form."""
-    return HTML('<h2 class="h5 border-bottom pb-1 mt-4 mb-3">%s</h2>' % title)
+    return HTML(SECTION_HEADING % title)
 
 
 def _helper(*layout):
@@ -63,12 +63,7 @@ class OnboardingUserInfoForm(forms.ModelForm):
         )
 
     def clean_student_id(self):
-        student_id = graph.typed_wpi_id(self.instance, self.cleaned_data['student_id'])
-        if not student_id and settings.SYNC_STUDENT_ID:
-            uid = graph.wpi_id(get_student_id(self.instance.username))
-            if uid and not graph.taken(self.instance, uid):
-                return uid
-        return student_id
+        return graph.wpi_id_for_form(self.instance, self.cleaned_data['student_id'])
 
     class Meta:
         model = get_user_model()
@@ -134,13 +129,9 @@ class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
         return super().get_form_instance(step)
 
     def get_form_initial(self, step):
+        self.initial_dict = {'1': {'phone': self.request.user.phone}}
         if settings.SYNC_STUDENT_ID:
-            self.initial_dict = {
-                '0': {'student_id': get_student_id(self.request.user.username)},
-                '1': {'phone': self.request.user.phone}
-            }
-        else:
-            self.initial_dict = {'1': {'phone': self.request.user.phone}}
+            self.initial_dict['0'] = {'student_id': get_student_id(self.request.user.username)}
         return super().get_form_initial(step)
 
     def get_form_kwargs(self, step=None):
@@ -158,16 +149,10 @@ class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
         for form in form_list:
             form.save()
         if contact_info['address'] or contact_info['city'] or contact_info['state']:
-            if contact_info['address'] and contact_info['line_2']:
-                line_1 = ', '.join([contact_info['address'], contact_info['line_2']])
-            else:
-                line_1 = contact_info['address'] + contact_info['line_2']
-            if contact_info['city'] and contact_info['state']:
-                line_2 = ', '.join([contact_info['city'], contact_info['state']])
-            else:
-                line_2 = contact_info['city'] + contact_info['state']
-            address = '\n'.join([line_1, line_2]).strip('\n')
-            self.request.user.addr = address
+            # Two lines, "street, building" then "city, state", leaving out whatever is blank.
+            lines = (', '.join(filter(None, (contact_info[one], contact_info[other])))
+                     for one, other in (('address', 'line_2'), ('city', 'state')))
+            self.request.user.addr = '\n'.join(filter(None, lines))
         self.request.user.phone = contact_info['phone']
         self.request.user.onboarded = True
         self.request.user.save()

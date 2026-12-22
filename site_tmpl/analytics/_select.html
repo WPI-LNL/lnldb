@@ -1,0 +1,7 @@
+{# One choice on the analytics page, drawn from an analytics.charts.Select. Takes "select". #}
+<div class="lnl-filter">
+    <label for="f-{{ select.name }}">{{ select.label }}</label>
+    <select id="f-{{ select.name }}" class="form-select" name="{{ select.name }}">
+        {% for value, label in select.options %}<option value="{{ value }}"{% if value == select.chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+</div>

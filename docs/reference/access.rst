@@ -70,7 +70,8 @@ that is active or on its way out starts in WPI's system until its end date.
 **Remove access**, in Change's header while the access is held and hasn't ended, takes it away early and asks why
 (``views.access_remove``); the reason goes in its note. Access WPI has becomes *to remove*, for the next request, and
 *Keep it* undoes that until it is sent (``views.access_keep``). Access never sent (*to request*) is removed at once,
-with nothing to send. Every change is kept in its history (django-reversion).
+with nothing to send. ``access/removal.py`` holds these rules, and what is held today is ``Access.objects.held()`` for
+a list and ``Access.held`` for one row. Every change is kept in its history (django-reversion).
 
 The bulk request
 ----------------
@@ -125,6 +126,9 @@ crew notices, and nothing in Preferences says it turns them off.
    past its end. *Mark put in* makes that access, active until the request's end date, or extends it; it never
    shortens it, and access that had ended or been removed starts again (``tempids.put_in``). The person is told.
 
+Who may take each step, and from which status, is ``tempids.may``: the request's page shows a button for each step it
+allows, and each press asks it again.
+
 Crew chiefs are reminded (``access/reminders.py``). A chief is *covered* for an event when, through its last day,
 they hold a level in **Levels that need no temp ID** (Current Executive Board) or the temp ID level, with access that
 is held or waiting to go in, or have a temp ID asked for, approved or put in for all its days. When someone is made
@@ -171,7 +175,8 @@ and its reminder only when one is set or you may change it. Any Active member, o
 exec first, often in person). *Check out* and *Check in* ask them to tick the other rings they can see in the box, shown
 as tiles to tap on a phone (with every other ring out there is nothing to tick, and the form asks for nothing); *Hand
 off* asks only who to, since hand-offs happen in an event space or outside, away from the box, and a ring can only be
-handed to an Active member, officer or alum (``lockbox.move``, ``lockbox.GROUPS``). Each move is a ``BoxEvent`` in the
+handed to an Active member, officer or alum (``lockbox.move``, ``lockbox.GROUPS``; the form, what a check found
+missing and the log's table are shared with the radio charger, in ``helpers/moves.py`` and ``partials/_move_log.html``). Each move is a ``BoxEvent`` in the
 **lockbox log**, which nobody can edit, not even in the admin; click a ring or a person to narrow it. A ring the page
 asked about that should have been in the box and wasn't ticked is marked *Missing* on the page until a later check out
 or check in ticks it, and exec are told by email (``events.tell.tell_exec``, the Vice President's list) at each check

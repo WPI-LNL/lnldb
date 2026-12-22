@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.utils.http import urlencode
 
 from events.models import BaseEvent, EventKind, Position
-from events.states import OFF, UNDECIDED, UNDER_WAY, State
+from events.states import OFF, REVIEWABLE, UNDECIDED, UNDER_WAY, State
 
 VIEW, DECIDE, REVIEW = 'events.view_events', 'events.approve_event', 'events.review_event'
 
@@ -112,7 +112,7 @@ LISTS = {
     'open': EventList('Open events', lambda: BaseEvent.objects.filter(UNDER_WAY),
                       columns=(NAME, CLIENT, PLACE, CHIEFS, CONTACT, STARTS, SERVICES, TASKS), old=('open',)),
     'pending-review': EventList(
-        'Pending billing review', lambda: BaseEvent.objects.filter(state__in=(State.CONFIRMED, State.HAPPENED),
+        'Pending billing review', lambda: BaseEvent.objects.filter(state__in=REVIEWABLE,
                                                                    datetime_end__lte=timezone.now()),
         REVIEW, (NAME, CLIENT, PLACE, STARTS, CONTACT, CHIEFS, REPORTS, SERVICES, TASKS), old=('unreviewed',)),
     'closed': EventList('Closed events', _in(State.CLOSED), columns=(NAME, CLIENT, PLACE, STARTS, CHIEFS, SERVICES),

@@ -32,7 +32,7 @@ Everything day-to-day is done in the site; the Django admin is only needed to ad
   else in the session.
 - **Revoke** and **Restore** need ``members.revoke_training`` and both ask for a reason. Only a valid record can be
   revoked. Revoking records who, when and why; restoring clears that and adds one line with both reasons to the
-  person's notes.
+  person's notes (``Trainee.revoke``, ``Trainee.restore`` and, for *Expire now*, ``Trainee.expire_now``).
 - **The trainer check:** a session's trainer must have held a valid training of the same type on the day (an
   external type needs no trainer). When the check fails the form offers *Record anyway*, for a first session of a new
   type or a trainer whose own record isn't in the database.

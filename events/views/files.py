@@ -11,11 +11,13 @@ from django.views.decorators.http import require_POST
 
 from data.forms import LinesInlineFormSet
 from events import copying, crew
+from events.edits import tell_of_charges
 from events.forms import PullItemForm
 from events.models import BaseEvent, EventAttachment, PullItem
 from events.visibility import can_view, visible_to
 from helpers.revision import set_revision_comment
 from helpers.util import row_id
+from .access import closed
 
 #: The most events the copy page lists. The find box searches only these.
 COPY_FROM = 300
@@ -28,9 +30,9 @@ def uploaded(formset, user):
 
 
 def _files_of(event):
-    """Back to the tab with the pull list: Resources, or Gear on a rental of LNL's gear, which has no Resources tab."""
-    return HttpResponseRedirect(reverse('events:detail', args=[event.pk])
-                                + ('#gear' if event.kind.priced_by_gear else '#files'))
+    """The address of the tab with the pull list: Resources, or Gear on a rental of LNL's gear, which has no Resources
+    tab."""
+    return reverse('events:detail', args=[event.pk]) + ('#gear' if event.kind.priced_by_gear else '#files')
 
 
 def _pull_list_editor(request, id):
@@ -40,8 +42,7 @@ def _pull_list_editor(request, id):
     if not crew.on_crew(request.user, event) or not can_view(request.user, event):
         raise PermissionDenied
     if event.closed:
-        messages.error(request, 'Event is closed.')
-        return event, _files_of(event)
+        return event, closed(request, event, _files_of(event))
     return event, None
 
 
@@ -60,9 +61,8 @@ def edit_pull_list(request, id):
         formset.save()
         event.save()  # saving the event gives the change a revision in its history
         if priced and formset.has_changed():
-            from events.views.flow import _tell_of_charges  # which imports this module
-            _tell_of_charges(event, request.user, 'Gear')
-        return _files_of(event)
+            tell_of_charges(event, request.user, 'Gear')
+        return HttpResponseRedirect(_files_of(event))
     return render(request, 'event_pull_list.html', {'event': event, 'formset': formset, 'priced': priced,
                                                     'msg': 'Gear and prices' if priced else 'Pull list'})
 
@@ -80,7 +80,7 @@ def add_to_pull_list(request, id):
         form.save()
     else:
         messages.error(request, "Say what to bring, and how many.")
-    return _files_of(event)
+    return HttpResponseRedirect(_files_of(event))
 
 
 @login_required
@@ -99,7 +99,7 @@ def copy_pull_list(request, id):
                                        may_price=request.user.has_perm('events.adjust_event_charges', event))
         event.save()  # saving the event gives the change a revision in its history
         messages.success(request, 'Added %d line%s from %s.' % (count, '' if count == 1 else 's', source.event_name))
-        return _files_of(event)
+        return HttpResponseRedirect(_files_of(event))
     sources = BaseEvent.objects.filter(pull_list__isnull=False).exclude(pk=event.pk)
     if request.user.has_perm('events.view_events'):
         sources = visible_to(request.user, sources)
@@ -138,4 +138,4 @@ def mark_pulled(request, id, item):
     row.save(update_fields=[field])
     if request.headers.get('Accept') == 'application/json':
         return JsonResponse({field: getattr(row, field)})
-    return _files_of(event)
+    return HttpResponseRedirect(_files_of(event))

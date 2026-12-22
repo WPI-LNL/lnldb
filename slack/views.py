@@ -1,13 +1,11 @@
 """Slack messages, as Block Kit blocks: the welcome message, crew chief and report notifications, and event
 edit notices. Each function returns the blocks; ``slack.api.slack_post`` sends them. A block's ``mrkdwn`` text holds what
 people typed only through ``typed``."""
-from html import escape
-
 from django.shortcuts import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
-from .api import find_user
+from .api import find_user, typed
 
 #: Where the buttons lead. ``events.models.get_host`` won't do: it answers http:// unless SECURE_SSL_REDIRECT is set.
 SITE = "https://lnl.wpi.edu"
@@ -34,11 +32,6 @@ def _button(text, address, action_id, primary=False):
 def _buttons(*buttons):
     return {"type": "actions", "elements": list(buttons)}
 
-
-def typed(text):
-    """What someone typed (an event's name, a place), for a message to show as it reads: Slack takes ``<`` and ``>`` for
-    links and mentions, and asks for these three characters to be escaped."""
-    return escape(str(text), quote=False)
 
 
 def welcome_message():

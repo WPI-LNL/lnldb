@@ -26,6 +26,7 @@ from events.workflow import Refused
 from helpers.challenges import is_officer
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class, row_id
+from .access import refuse
 
 #: How long step one's times wait for step two of checking out, and what stands for none kept.
 KEEP_TIMES = timedelta(minutes=30)
@@ -58,11 +59,9 @@ def _rows(request):
 def positions(request, id):
     """Who is on an event's crew. Officers and any of the event's crew chiefs change all of it."""
     event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm('events.assign_positions', event) or not can_view(request.user, event):
-        raise PermissionDenied
-    if event.closed:
-        messages.error(request, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
+    refused = refuse(request, event, 'events.assign_positions')
+    if refused:
+        return refused
     mk = inlineformset_factory(BaseEvent, Position, form=PositionForm, formset=CrewFormSet, fk_name='event')
     mk.form = curry_class(PositionForm, parent=event, departments=PositionForm.departments_for(event))
     prefetch_related_objects([event], 'occurrences')  # every row offers them

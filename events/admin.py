@@ -12,6 +12,7 @@ from polymorphic.admin import PolymorphicChildModelAdmin, PolymorphicParentModel
 from reversion.admin import VersionAdmin
 
 from finance.models import Billing
+from helpers.admin import ReadOnlyAdmin
 from . import models
 
 
@@ -267,19 +268,10 @@ class LocationRoleAdmin(admin.ModelAdmin):
     list_display = ('name', 'order', 'purpose')
 
 
-class EventLocationInline(admin.TabularInline):
-    model = models.EventLocation
-    extra = 0
-
-
-class ReadOnlyAdmin(admin.ModelAdmin):
-    """For records to read, such as what a client answered."""
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
+class SurveyAnswersAdmin(ReadOnlyAdmin):
+    """What clients answered on the survey: read here, never added or changed. Unlike the other logs, a row can still
+    be deleted by someone with the permission, as it always could."""
+    has_delete_permission = admin.ModelAdmin.has_delete_permission
 
 
 class SurveyQuestionAdmin(admin.ModelAdmin):
@@ -420,8 +412,8 @@ admin.site.register(models.Sound)
 admin.site.register(models.Projection)
 admin.site.register(models.Category, CategoryAdmin)
 admin.site.register(models.Service, ServiceAdmin)
-admin.site.register(models.PostEventSurvey, ReadOnlyAdmin)
-admin.site.register(models.SurveyResponse, ReadOnlyAdmin)
+admin.site.register(models.PostEventSurvey, SurveyAnswersAdmin)
+admin.site.register(models.SurveyResponse, SurveyAnswersAdmin)
 admin.site.register(models.SurveyQuestion, SurveyQuestionAdmin)
 admin.site.register(models.OfficeHour, OfficeHourAdmin)
 admin.site.register(models.Pricelist, PricelistAdmin)

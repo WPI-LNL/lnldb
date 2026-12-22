@@ -7,7 +7,6 @@ from django.contrib import messages
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
 from django.conf import settings
 from django.forms.formsets import formset_factory
 from django.http import HttpResponseRedirect
@@ -20,7 +19,7 @@ from django.utils.formats import date_format
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBase, ProjectionistForm,
                               ProjectionistUpdateForm, PITRequestForm, PITRequestAdminForm, PITFormset)
-from projection.models import PITLevel, Projectionist, PitRequest, PitInstance
+from projection.models import ALUMNI, LICENSE, Projectionist, PitRequest, grid_levels, holding
 from emails.generators import DefaultLNLEmailGenerator
 from events.models import BaseEvent, HAS_PROJECTION, Program
 from events.tell import later
@@ -68,25 +67,13 @@ def plist(request):
 @permission_required('projection.view_pits', raise_exception=True)
 def plist_detail(request):
     """ Grid view of projectionists and their completed PITs """
-    context = {}
-    levels = PITLevel.objects.exclude(name_short__in=['PP', 'L']) \
-        .order_by('ordering')
-
-    users = Projectionist.objects \
-        .select_related('user')
-
-    licensed = Q(pitinstances__pit_level__name_short='L', pitinstances__valid=True)
-    alumni = Q(user__groups__name="Alumni")
-    valid_pits = Q(pitinstances__valid=True)
-
-    context['current_users'] = users.exclude(alumni).filter(valid_pits).distinct() \
-        .prefetch_related('pitinstances__pit_level')
-    context['licensed_users'] = users.filter(licensed).exclude(alumni).distinct()
-    context['alumni_users'] = users.filter(licensed).filter(alumni).distinct()
-    context['levels'] = levels
-    context['h2'] = "Projectionists by PIT"
-
-    return render(request, 'projectionlist_detail.html', context)
+    users = Projectionist.objects.select_related('user')
+    licensed = holding(users, LICENSE)
+    return render(request, 'projectionlist_detail.html', {
+        'current_users': users.exclude(ALUMNI).filter(pitinstances__valid=True).distinct().prefetch_related(
+            'pitinstances__pit_level'),
+        'licensed_users': licensed.exclude(ALUMNI), 'alumni_users': licensed.filter(ALUMNI),
+        'levels': grid_levels(), 'h2': "Projectionists by PIT"})
 
 
 @login_required
@@ -291,10 +278,7 @@ def pit_complete(request, id):
     """ Mark a PIT as complete """
     pit = get_object_or_404(PitRequest, pk=id)
 
-    # Add the PIT to the user's record automatically. One taken away before counts again, and bulk entry can have made two
-    if not PitInstance.objects.filter(projectionist=pit.projectionist, pit_level=pit.level).update(valid=True):
-        PitInstance.objects.create(projectionist=pit.projectionist, pit_level=pit.level,
-                                   created_on=pit.scheduled_for or timezone.now())
+    pit.projectionist.grant(pit.level, pit.scheduled_for or timezone.now())
 
     pit.delete()
     messages.success(request, 'PIT saved.')

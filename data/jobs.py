@@ -27,6 +27,8 @@ logger = logging.getLogger(__name__)
 HEARTBEAT = 'run_scheduled_jobs'
 #: How long the command can go without running before the admin warns.
 QUIET = datetime.timedelta(hours=1)
+#: What a job that returned nothing is recorded as. The command prints nothing for it.
+NOTHING_TO_DO = 'Nothing to do.'
 #: How long after it failed a weekly job is tried again. The others come round soon enough.
 RETRY = datetime.timedelta(hours=1)
 
@@ -163,7 +165,7 @@ def run_due(now=None, only=None):
         record.started, record.finished = now, None
         record.save()
         try:
-            record.message, record.failed = (job.function() or 'Nothing to do.'), False
+            record.message, record.failed = (job.function() or NOTHING_TO_DO), False
         except Exception:
             logger.exception('The scheduled job %s failed.', job.name)
             record.message, record.failed = traceback.format_exc()[-2000:], True

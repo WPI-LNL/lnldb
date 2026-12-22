@@ -72,6 +72,22 @@ class AccessLevel(models.Model):
         return self.short_name
 
 
+class AccessQuerySet(models.QuerySet):
+    """What is held today, the one place that says so for a list (``Access.held`` says it for one row)."""
+
+    def _held(self):
+        return models.Q(status__in=Access.HOLDING) & (
+            models.Q(ends__isnull=True) | models.Q(ends__gte=datetime.date.today()))
+
+    def held(self):
+        """Not removed, and not past its end date."""
+        return self.filter(self._held())
+
+    def not_held(self):
+        """Ran out on its date, or taken away."""
+        return self.exclude(self._held())
+
+
 class Access(models.Model):
     """One person on one level: why, until when, and where the change stands with WPI.
 
@@ -106,6 +122,8 @@ class Access(models.Model):
     note = models.TextField(blank=True)
     changed = models.DateTimeField(auto_now=True)
 
+    objects = AccessQuerySet.as_manager()
+
     class Meta:
         ordering = ('level', 'person__last_name', 'person__first_name')
         constraints = [models.UniqueConstraint(fields=('person', 'level'), name='access_one_row_per_level')]
@@ -121,6 +139,19 @@ class Access(models.Model):
         elif self.status == self.REMOVED:
             self.in_wpi, self.wpi_ends = False, None
         super().save(*args, **kwargs)
+
+    @property
+    def held(self):
+        """Held today: not removed, and not past its end date. ``AccessQuerySet.held`` is the same for a list."""
+        return self.status in self.HOLDING and (self.ends is None or self.ends >= datetime.date.today())
+
+    def add_note(self, text):
+        """Put ``text`` on a new line of the note. Not saved."""
+        self.note = ('%s\n%s' % (self.note, text)).strip() if self.note else text
+
+    def back_to_wpi(self):
+        """Active again with the end date WPI's system has, dropping a change that never reached it. Not saved."""
+        self.status, self.ends = self.ACTIVE, self.wpi_ends
 
     @property
     def held_in_wpi(self):
@@ -395,6 +426,11 @@ class BoxEvent(models.Model):
         ordering = ('-on', '-pk')
         verbose_name = 'lockbox log entry'
         verbose_name_plural = 'lockbox log'
+
+    @property
+    def item(self):
+        """The ring, by the name the log table reads (``partials/_move_log.html``, shared with the radio log)."""
+        return self.ring
 
 
 for model in (AccessReason, AccessLevel, Access, AccessRequest, RequestLine, TempIDSettings, TempIDRequest,

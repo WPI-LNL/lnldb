@@ -1,0 +1,18 @@
+{% load permissionif %}
+{% comment %}
+    The name and LNL position cells of one row on the CPD authorization page (traininglist_authorization.html), for both
+    of its tables. Takes person, and fallback, what to call someone who is neither a Facilities Liaison nor an officer;
+    reads fl, the Facilities Liaisons, from the page.
+{% endcomment %}
+<td data-col="title">
+    {% permission request.user has 'accounts.view_user' or request.user has 'accounts.view_member' %}
+        <a href="{% url 'accounts:detail' person.pk %}">{{ person.name }}</a>
+    {% else %}
+        {{ person.name }}
+    {% endpermission %}
+</td>
+<td data-label="LNL position">
+    {% if person in fl %}Facilities Liaison{% if person.exec_position %} and {{ person.exec_position.title }}{% endif %}
+    {% elif person.exec_position %}{{ person.exec_position.title }}
+    {% else %}{{ fallback }}{% endif %}
+</td>

@@ -4,6 +4,7 @@ import json
 import re
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from django.db import connection
 from django.test import TestCase
@@ -86,7 +87,8 @@ class EveryChartTests(Shows, TestCase):
         static = Path(__file__).resolve().parents[2] / 'static'
         defined = set(re.findall(r'(--lnl-[\w-]+):', (static / 'css' / 'lnl-theme.css').read_text(encoding='utf-8')))
         named = set(re.findall(r"'(--lnl-[\w-]+)'", (static / 'js' / 'analytics.js').read_text(encoding='utf-8')))
-        self.assertTrue(named)
+        # The script names no color itself: each series and the muted gray come in the answer.
+        self.assertEqual(named, set())
         self.assertLessEqual(named | set(charts.COLORS) | {PURPLE, GRAY}, defined)
         # The first colors are the ones that show on a white panel, and none of them is the purple one.
         self.assertEqual(charts.COLORS[:4], tuple('--lnl-chart-%d' % n for n in (1, 4, 8, 3)))
@@ -135,6 +137,7 @@ class OverTimeTests(Shows, TestCase):
         self.assertEqual(answer.labels[-1], 'No term')
         self.assertEqual(sum(series.data[-1] for series in answer.series), 1)
         self.assertEqual(answer.payload()['muted'], [len(answer.labels) - 1])
+        self.assertEqual(answer.payload()['quiet'], GRAY)
 
     def test_by_client_type_what_cant_be_placed_is_gray(self):
         self.book(show('Mystery', when(2026, 9, 11), OrgFactory.create(name='Nobody Knows')), self.l2)
@@ -342,6 +345,19 @@ class LoadTests(Shows, TestCase):
                         self.assertFalse(chart.answer(work, ask).is_empty, (chart.key, count, split, per))
                     column = charts.over_time(work, ask).labels.index('FY21' if per == 'year' else 'No term')
                     self.assertTrue(sum(series.data[column] for series in charts.over_time(work, ask).series))
+
+    def test_a_row_says_whether_it_reads_prices_and_no_choice_is_named_for_it(self):
+        self.book(show('Long Ago', when(2020, 9, 10), self.student), self.l2, self.s2)
+        years = tuple(range(2018, 2028))
+        added = {'gear': charts.Split('Gear', charts._by_service, priced=True)}
+        with mock.patch.dict(charts.SPLITS, added):
+            ask = Ask(TODAY, years, split='gear')
+            work = charts.load(ask)
+            self.assertIsNotNone(work[0].lines)
+            self.assertFalse(charts.over_time(work, ask).is_empty)
+        counted = {'dollars': charts.Counting('Dollars', 'Dollars', charts.MONEY, lambda item: item.value)}
+        with mock.patch.dict(charts.COUNTS, counted):
+            self.assertIsNotNone(charts.load(Ask(TODAY, years, count='dollars'))[0].lines)
 
     def test_an_old_term_loads_its_own_days_and_the_year_befores_and_nothing_between_those_and_the_years(self):
         from events.models import Term

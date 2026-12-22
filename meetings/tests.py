@@ -8,7 +8,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.utils import timezone
-from . import models
+from . import forms, models
 from meetings.models import get_default_email, mtg_attachment_file_name
 from events.models import get_host
 from events import models as eventmodels
@@ -668,6 +668,13 @@ class MeetingFormTest(ViewTestCase):
         self.client.post(reverse("meetings:new"), self.data())
         self.assertRedirects(self.client.post(reverse("meetings:new"), self.data(start="18:00", end="19:00")),
                              reverse("meetings:detail", args=[models.Meeting.objects.latest('pk').pk]))
+
+    def test_the_page_lists_as_many_dates_as_the_form_allows(self):
+        self.assertContains(self.client.get(reverse("meetings:new")),
+                            'data-repeat-most="%d"' % (forms.REPEAT_LIMIT - 1))
+        first = datetime.date(2027, 1, 13)
+        dates = forms.MeetingAdditionForm.repeat_dates(first, 1, first + datetime.timedelta(weeks=200))
+        self.assertEqual(len(dates), forms.REPEAT_LIMIT)
 
     def test_unticked_dates_stay_unticked_after_an_error(self):
         response = self.client.post(reverse("meetings:new"), self.data(

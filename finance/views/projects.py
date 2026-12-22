@@ -179,13 +179,9 @@ def budget_rows(state):
         budgets = budgets.filter(fiscal_year=state.fiscal_year)
     rows = []
     for budget in budgets:
-        lines = list(budget.line_items.all())
-        if state.projection_flag is not None:
-            side = [line for line in lines if line.is_projection == state.projection_flag]
-            if lines and not side:
-                continue
-            lines = side
-        rows.append({'budget': budget, 'totals': LineTotals(lines)})
+        totals = LineTotals.for_side(list(budget.line_items.all()), state.projection_flag)
+        if totals is not None:
+            rows.append({'budget': budget, 'totals': totals})
     return rows
 
 

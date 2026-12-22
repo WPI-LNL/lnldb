@@ -46,6 +46,24 @@ class SectionTests(SimpleTestCase):
         self.assertNotIn('id="notes"', self.draw(form))
         self.assertEqual([section['title'] for section in form_sections(form)], ['Contact details'])
 
+    def test_a_removed_field_draws_nothing_and_the_rest_of_its_part_stays(self):
+        form = PartsForm()
+        del form.fields['email']
+        with self.assertNoLogs('crispy_forms', 'WARNING'):
+            html = self.draw(form)
+        self.assertIn('id="id_name"', html)
+        self.assertNotIn('id="id_email"', html)
+
+    def test_an_error_while_drawing_a_field_is_not_hidden(self):
+        """ Only a removed field is skipped: a real fault must reach the error page, not empty the form. """
+        class Broken(forms.TextInput):
+            def render(self, *args, **kwargs):
+                raise ValueError('a fault in a widget')
+        form = PartsForm()
+        form.fields['email'].widget = Broken()
+        with self.assertRaises(ValueError):
+            self.draw(form)
+
     def test_the_list_counts_the_boxes_to_fix_in_each_part(self):
         form = PartsForm({'name': '', 'email': 'not an email', 'notes': ''})
         self.assertFalse(form.is_valid())

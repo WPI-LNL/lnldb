@@ -80,8 +80,14 @@ def get_host():
 def rows_of(relation, *related):
     """A relation's rows, such as ``event.positions``: those the page loaded with it (a prefetch), else one query that
     loads ``related`` too. For a property read both on one event and on a page of them."""
-    rows = relation.all()
-    return rows if rows._result_cache is not None else rows.select_related(*related)
+    return relation.all() if loaded(relation) is not None else relation.select_related(*related)
+
+
+def loaded(relation):
+    """The rows of a relation, such as ``event.positions``, that the page loaded with it (a prefetch), as a list. None
+    when it didn't, so the caller can ask the database for just what it needs."""
+    # Django keeps a prefetch here and offers no public way to ask, so this line is the only one that reads it
+    return relation.all()._result_cache
 
 
 class OptimizedEventManager(PolymorphicManager):
@@ -762,11 +768,13 @@ BOOKS_PROJECTION = Q(serviceinstance__service__category__is_projection=True) | Q
 def projection_filter(events, choice):
     """The partition switch on event lists and calendars: ``only`` (Projection) keeps the films and ``hide`` (Event
     Production) everything else, so every event is on one side. Anything else keeps all."""
-    if choice == 'only':
-        return events.filter(HAS_PROJECTION)
-    if choice == 'hide':
-        return events.exclude(HAS_PROJECTION)
-    return events
+    side = projection_q(choice)
+    return events if side is None else events.filter(side)
+
+
+def projection_q(choice):
+    """The side of the partition a choice of the switch keeps, as a filter on events, or None when it keeps all."""
+    return {'only': HAS_PROJECTION, 'hide': ~HAS_PROJECTION}.get(choice)
 
 
 def with_bills(events):
@@ -1387,9 +1395,9 @@ def _on_list(event, prices, **item):
     (field, pk), = item.items()
     if not isinstance(event, Event2019) or event.pricelist is None:
         return None
-    rows = getattr(event.pricelist, prices).all()
-    if rows._result_cache is None:
-        return rows.filter(**item).first()
+    rows = loaded(getattr(event.pricelist, prices))
+    if rows is None:
+        return getattr(event.pricelist, prices).filter(**item).first()
     return next((row for row in rows if getattr(row, field) == pk), None)
 
 

@@ -94,16 +94,16 @@ shows the ones the person may open.
 
 ``/db/members/mdc/`` (``accounts.views.mdc``, template ``users_mdc.html``) lists every member's radio ID (MDC) and
 the name a radio shows for it. *Members* keeps the list to *Active and officers* or to *Alumni* (``?who=active`` or
-``alumni``, ``views.MDC_WHO``), and a file downloaded then holds the same people; LNL's own radios are in every one. Its
+``alumni``, ``mdc.MDC_WHO``), and a file downloaded then holds the same people; LNL's own radios are in every one. Its
 *Download for radios* menu has two files, both needing ``accounts.view_member``:
 
 - *Motorola XTS/APX call list* (``mdc_raw``, template ``users_mdc_raw.csv``): one call list named ``LNL``, each
   entry the first four characters of the MDC and ``User.mdc_name`` (12 upper-case characters).
 - *Motorola XPR contacts for CPS2* (``mdc_xpr_raw``): CPS2's contact import, written with ``csv`` so a comma in a
   name stays in its cell. Each member is an MDC private call: the full name cut to 16 characters, the call ID
-  ``0x`` plus the first four characters of the MDC, and the MDC system ``LNL MDC 1200`` (``XPR_MDC_SYSTEM``), which
+  ``0x`` plus the first four characters of the MDC, and the MDC system ``LNL MDC 1200`` (``mdc.XPR_MDC_SYSTEM``), which
   must match the system's name in the XPR codeplug. CPS2 needs both header rows and every column, empty or not
-  (``XPR_CONTACT_COLUMNS``).
+  (``mdc.XPR_CONTACT_COLUMNS``). The lists and the file format are ``accounts/mdc.py``.
 
 Members without an MDC are left out of both. LNL's own radios (``Radio``), such as spares that aren't any one
 member's, follow the members in the table and in both files: the radio name is the radio's name in capitals, cut to 12
@@ -134,7 +134,7 @@ on paper. ``User.repeater_ok`` is true for either kind of agreed.
   anyone's answer, and their MDC, on *Edit profile*, which needs ``accounts.change_user`` too. Officers have both;
   ``fixtures/groups.json`` and migration ``accounts`` 0028 give the Repeater Manager group only the first.
 - Radio IDs lists, for whoever has ``accounts.edit_mdc``, the Officers, Active and Away members who agreed and have no
-  MDC (``views.waiting_for_mdc``), and those never asked (``views.not_agreed``; *Not now* isn't listed). Home counts
+  MDC (``mdc.waiting_for_mdc``), and those never asked (``mdc.not_agreed``; *Not now* isn't listed). Home counts
   both for the Repeater Manager.
 
 Members' radios
@@ -166,7 +166,9 @@ Radio checkout
 
 LNL's radios ticked *Can be checked out* (``Radio.checkout``) are taken from the multi unit charger and brought back on
 *Checkout* (``/db/members/mdc/checkout/``, ``accounts.views.radio_checkout``), as key rings are in the lockbox
-(:doc:`access`). The plan is ``docs/plans/radios.md``. ``accounts/radios.py`` holds the rules:
+(:doc:`access`). The plan is ``docs/plans/radios.md``. ``accounts/radios.py`` holds the rules; the form that ticks the
+charger, what a check found missing and the log's table are shared with the lockbox (``helpers/moves.py``,
+``partials/_move_log.html``):
 
 - Anyone with ``accounts.use_radio`` may check a radio in or hand it off. Active, Officer, Alumni and Repeater
   Manager have it (migration ``accounts`` 0028 and ``fixtures/groups.json``). Only a member of Active, Officer or
@@ -241,7 +243,7 @@ The Secretary page
 The Secretary tab (the ``change_membership`` permission) has two views. *Membership* (``/db/members/secretary/``,
 ``accounts.views.secretary_dashboard``) has the numbers a vote needs and who may be due a change of membership, under a
 line naming any term whose meeting rooms still need booking. Who may be due a change comes from
-``accounts.views.membership_changes``, which the Secretary's *Active status changes* on Home counts too:
+``accounts.membership.membership_changes``, which the Secretary's *Active status changes* on Home counts too:
 
 - **To activate:** associates who in the last 17 weeks worked 5 different events, at least one in each category ticked
   *Required for activation* in the admin, and came to 3 meetings, and who hold PIT 1 or higher. Those missing only the

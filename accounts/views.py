@@ -1,7 +1,6 @@
 """People: profiles, the member lists, adding and editing people, radio (MDC) lists, radios (LNL's own and members') and
 the repeater guidelines, the Secretary's *Membership* page, Preferences, officer photos, passwords and login. The
 Secretary's *Terms and meetings* is ``secretary.py``, and the new member wizard ``onboarding.py``."""
-from datetime import timedelta
 import csv
 import logging
 import math
@@ -20,7 +19,6 @@ from django.forms import modelformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
-from django.utils import timezone
 from django.utils.formats import date_format
 from django.views import generic
 from django_saml2_auth.views import signin as saml_login
@@ -30,19 +28,23 @@ from data.forms import form_footer
 from emails import letters
 from events import office_hours, reports
 from events.crew import chiefs_of
-from events.models import Category, Event2019, HAS_PROJECTION, Hours
+from events.models import Category, Event2019, HAS_PROJECTION
 from events.states import State
 from events.visibility import visible_to
 from meetings import terms as meeting_terms
-from meetings.models import Meeting
 from helpers import mixins, challenges
+from helpers.moves import VERBS, narrow_log
 from helpers.util import own_page
-from projection.models import PITLevel, PitInstance, Projectionist
+from projection.models import Projectionist
 from slack.api import find_user, lookup_user, check_presence, user_add, user_kick
 
 from . import forms, radios as radio_moves
 from .forms import RadioFormSet
-from .models import Officer, ProfilePhoto, Radio, RadioChange, RadioMove, UserPreferences, mdc_key
+from .mdc import (MDC_WHO, XPR_CONTACT_COLUMNS, not_agreed, people_with_mdc, radios_with_mdc, shared_mdcs,
+                  waiting_for_mdc, xpr_contact_row)
+from .membership import membership_changes
+from .perms import may_open_profile
+from .models import Officer, ProfilePhoto, Radio, RadioChange, RadioMove, UserPreferences
 
 logger = logging.getLogger(__name__)
 
@@ -113,8 +115,7 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
         if exec_group not in new:
             position = Officer.objects.filter(user=self.object).first()
             if position:
-                position.user = position.img = None
-                position.save()
+                position.vacate()
             if exec_group in old and self.object.is_staff and not self.object.is_superuser:
                 self.object.is_staff = False
                 messages.info(self.request, "%s can no longer open the admin. Tick Staff status there if they still "
@@ -146,13 +147,7 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
         return self.object
 
     def user_passes_test(self, request, *args, **kwargs):
-        # members looking at other members is fine, and you should always be able to look at yourself.
-        person = self.get_object()
-        if request.user == person:
-            return True
-        if person.is_lnl:
-            return request.user.has_perm('accounts.view_member')
-        return request.user.has_perm('accounts.view_user', person)
+        return may_open_profile(request.user, self.get_object())
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -323,57 +318,13 @@ def mdc(request):
     also sees who agreed to the repeater guidelines and has none, and who hasn't answered."""
     who = request.GET.get('who')
     return render(request, 'users_mdc.html', {
-        'users': _with_mdc(who).order_by('last_name', 'first_name', 'mdc'),
+        'users': people_with_mdc(who).order_by('last_name', 'first_name', 'mdc'),
         'who': who if who in MDC_WHO else '',
         'radios': Radio.objects.lnl(),
         'shared': shared_mdcs(),
         'waiting_for_mdc': waiting_for_mdc().order_by('first_name', 'last_name'),
         'not_agreed': not_agreed().order_by('first_name', 'last_name'),
         'h2': "Radio IDs"})
-
-
-#: Whose radio IDs the page and the two files can be kept to (``?who=``), and the groups each choice keeps (#888).
-#: Anything else is everyone. LNL's own radios are always listed.
-MDC_WHO = {'active': ('Active', 'Officer'), 'alumni': ('Alumni',)}
-
-
-def _with_mdc(who=None):
-    users = get_user_model().objects.exclude(mdc__isnull=True).exclude(mdc='')
-    if who in MDC_WHO:
-        users = users.filter(pk__in=get_user_model().objects.filter(groups__name__in=MDC_WHO[who]).values('pk'))
-    return users
-
-
-def _radios_with_mdc():
-    """LNL's own radios that have a radio ID. One saved in the admin may have none yet."""
-    return Radio.objects.lnl().exclude(mdc__isnull=True).exclude(mdc='')
-
-
-def _members():
-    return get_user_model().objects.filter(groups__name__in=['Officer', 'Active', 'Away']).distinct()
-
-
-def waiting_for_mdc():
-    """Officers, Active and Away members who agreed to the repeater guidelines and have no radio ID yet: the
-    Repeater Manager's to do, on Radio IDs and Home (docs/plans/radios.md, Phase 3)."""
-    User = get_user_model()
-    return _members().filter(Q(mdc__isnull=True) | Q(mdc=''), repeater_agreement__in=(User.AGREED, User.ON_PAPER))
-
-
-def not_agreed():
-    """Officers, Active and Away members never asked about the repeater guidelines, or who haven't answered. Someone
-    who chose Not now isn't listed (R12)."""
-    return _members().filter(repeater_agreement='')
-
-
-def shared_mdcs():
-    """Each MDC that more than one member or radio has, as ``(mdc, [names])``. Radios can't tell them apart."""
-    holders = {}
-    everyone = [*((user.name, user.mdc) for user in _with_mdc()),
-                *((radio.name, radio.mdc) for radio in _radios_with_mdc())]
-    for name, mdc in everyone:
-        holders.setdefault(mdc_key(mdc), []).append(name)
-    return sorted((mdc, names) for mdc, names in holders.items() if len(names) > 1)
 
 
 @login_required
@@ -399,13 +350,8 @@ def radio_checkout(request):
     rows = sorted(((radio, radio in missing) for radio in found),
                   key=lambda row: (row[0].holder_id is None, not row[1]))  # out, then missing, then the rest
     log = RadioMove.objects.select_related('radio', 'by', 'to').prefetch_related('missing')
-    radio_id, person_id = request.GET.get('radio', ''), request.GET.get('person', '')
-    if radio_id.isdecimal():
-        log = log.filter(radio=radio_id)
-    if person_id.isdecimal():
-        log = log.filter(Q(by=person_id) | Q(to=person_id))
-    return render(request, 'users_radio_checkout.html', {
-        'rows': rows, 'log': log[:100], 'narrowed': radio_id.isdecimal() or person_id.isdecimal()})
+    log, narrowed = narrow_log(log, request, 'radio')
+    return render(request, 'users_radio_checkout.html', {'rows': rows, 'log': log, 'narrowed': narrowed})
 
 
 def _member_only(request):
@@ -549,7 +495,7 @@ def radio_move(request, pk, kind):
                                  ', '.join(str(gone) for gone in entry.missing.all()))
             return HttpResponseRedirect(back)
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "%s %s" % (radio_moves.VERBS[kind], radio), 'back_url': back,
+        'form': form, 'msg': "%s %s" % (VERBS[kind], radio), 'back_url': back,
         'sub': "With %s" % radio.holder if radio.holder_id else "In the charger"})
 
 
@@ -557,7 +503,7 @@ def radio_move(request, pk, kind):
 @permission_required('accounts.view_member', raise_exception=True)
 def mdc_raw(request):
     """Downloads the XTS/APX call list: members' radio MDCs, then LNL's own radios"""
-    context = {'users': [*_with_mdc(request.GET.get('who')).order_by('last_name'), *_radios_with_mdc()]}
+    context = {'users': [*people_with_mdc(request.GET.get('who')).order_by('last_name'), *radios_with_mdc()]}
 
     response = render(request, 'users_mdc_raw.csv', context)
     response['Content-Disposition'] = 'attachment; filename="lnl_mdc.csv"'
@@ -565,78 +511,11 @@ def mdc_raw(request):
     return response
 
 
-# Motorola CPS2's contact import for XPR radios: every column of its Contacts sheet, as (column key, column label).
-# CPS2 wants both header rows, and every column present even when empty.
-XPR_CONTACT_COLUMNS = (
-    ('ContactName', 'Contact Name'),
-    ('Delete_Contact', 'Delete_Contact'),
-    ('Rename_Contact', 'Rename_Contact'),
-    ('Comments', 'Comments'),
-    ('Delete_FiveToneCalls', 'Delete_FiveToneCalls'),
-    ('FiveToneCalls-S5CLDLL_5TTELEGRAM', 'Five Tone Calls - Telegram'),
-    ('FiveToneCalls-S5CLDLL_5TCALLADD', 'Five Tone Calls - Address'),
-    ('Delete_MDCCalls', 'Delete_MDCCalls'),
-    ('MDCCalls-AU_CALLLSTID', 'MDC Calls - Call ID (Hex)'),
-    ('MDCCalls-AU_MDCSYS', 'MDC Calls - MDC System'),
-    ('MDCCalls-AU_RVRTPERS_Zone', 'MDC Calls - Revert Channel Zone'),
-    ('MDCCalls-AU_RVRTPERS', 'MDC Calls - Revert Channel'),
-    ('MDCCalls-AU_SPTPLDPL', 'MDC Calls - Strip TPL/DPL'),
-    ('MDCCalls-AU_CALLTYPE', 'MDC Calls - Call Type'),
-    ('Delete_QuikCallIICalls', 'Delete_QuikCallIICalls'),
-    ('QuikCallIICalls-QU_QCIISYS', 'Quik CallII Calls - Quik-Call II System'),
-    ('QuikCallIICalls-QU_RVRTPERS_Zone', 'Quik CallII Calls - Revert Channel Zone'),
-    ('QuikCallIICalls-QU_RVRTPERS', 'Quik CallII Calls - Revert Channel'),
-    ('QuikCallIICalls-QU_CALLFORMAT', 'Quik CallII Calls - Call Format'),
-    ('QuikCallIICalls-QU_TONEATXFRE', 'Quik CallII Calls - Tone A Freq (Hz)'),
-    ('QuikCallIICalls-QU_CODEA', 'Quik CallII Calls - Tone A Code'),
-    ('QuikCallIICalls-QU_TONEBTXFRE', 'Quik CallII Calls - Tone B Freq (Hz)'),
-    ('QuikCallIICalls-QU_CODEB', 'Quik CallII Calls - Tone B Code'),
-    ('QuikCallIICalls-QU_STRIPPLDPL', 'Quik CallII Calls - Strip TPL/DPL'),
-    ('Delete_DigitalCalls', 'Delete_DigitalCalls'),
-    ('DigitalCalls-DU_CALLLSTID', 'Digital Calls - Call ID'),
-    ('DigitalCalls-DU_ROUTETYPE', 'Digital Calls - Route Type'),
-    ('DigitalCalls-DU_CALLPRCDTNEN', 'Digital Calls - Call Receive Tone'),
-    ('DigitalCalls-DU_RINGTYPE', 'Digital Calls - Ring Style'),
-    ('DigitalCalls-DU_TXTMSGALTTNTP', 'Digital Calls - Text Message Alert Tone'),
-    ('DigitalCalls-DU_CALLTYPE', 'Digital Calls - Call Type'),
-    ('DigitalCalls-DU_OVCMCALL', 'Digital Calls - DU_OVCMCALL'),
-    ('Delete_CapacityPlusCalls', 'Delete_CapacityPlusCalls'),
-    ('CapacityPlusCalls-CAPPLUSUCL_CALLLSTID', 'Capacity Plus Calls - Call ID'),
-    ('CapacityPlusCalls-CAPPLUSUCL_ROUTETYPE', 'Capacity Plus Calls - Route Type'),
-    ('CapacityPlusCalls-CAPPLUSUCL_CALLPRCDTNEN', 'Capacity Plus Calls - Call Receive Tone'),
-    ('CapacityPlusCalls-CAPPLUSUCL_RINGTYPE', 'Capacity Plus Calls - Ring Style'),
-    ('CapacityPlusCalls-CAPPLUSUCL_TXTMSGALTTNTP', 'Capacity Plus Calls - Text Message Alert Tone'),
-    ('CapacityPlusCalls-CAPPLUSUCL_CALLTYPE', 'Capacity Plus Calls - Call Type'),
-    ('Delete_PhoneCalls', 'Delete_PhoneCalls'),
-    ('PhoneCalls-PHNUCLELL_CALLID', 'Phone Calls - Number'),
-    ('PhoneCalls-PHNUCLELL_RINGTYPE', 'Phone Calls - Ring Type'),
-)
-XPR_CONTACT_NAME_LENGTH = 16  # the longest contact name CPS2 accepts
-XPR_MDC_SYSTEM = 'LNL MDC 1200'  # the MDC system's name in the XPR codeplug; contacts must name it exactly
-
-
-def xpr_contact_row(name, mdc):
-    """One row in the CPS2 contact import, for a member or one of LNL's radios: an MDC private call to its radio ID"""
-    row = dict.fromkeys((key for key, _ in XPR_CONTACT_COLUMNS), '')
-    for key in ('Delete_Contact', 'Delete_FiveToneCalls', 'Delete_MDCCalls', 'MDCCalls-AU_SPTPLDPL',
-                'Delete_QuikCallIICalls', 'Delete_DigitalCalls', 'Delete_CapacityPlusCalls', 'Delete_PhoneCalls'):
-        row[key] = 'FALSE'
-    row.update({
-        'ContactName': name.strip()[:XPR_CONTACT_NAME_LENGTH],
-        'MDCCalls-AU_CALLLSTID': '0x' + mdc.strip()[:4],
-        'MDCCalls-AU_MDCSYS': XPR_MDC_SYSTEM,
-        'MDCCalls-AU_RVRTPERS_Zone': 'None',
-        'MDCCalls-AU_RVRTPERS': 'Selected',
-        'MDCCalls-AU_CALLTYPE': 'Private Call',
-    })
-    return [row[key] for key, _ in XPR_CONTACT_COLUMNS]
-
-
 @login_required
 @permission_required('accounts.view_member', raise_exception=True)
 def mdc_xpr_raw(request):
     """Downloads members' radio MDCs, then LNL's own radios, for importing into Motorola CPS2 as XPR radio contacts"""
-    users = _with_mdc(request.GET.get('who')).order_by('first_name', 'last_name')
+    users = people_with_mdc(request.GET.get('who')).order_by('first_name', 'last_name')
 
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = 'attachment; filename="lnl_xpr_mdc.csv"'
@@ -645,85 +524,9 @@ def mdc_xpr_raw(request):
     writer.writerow(label for _, label in XPR_CONTACT_COLUMNS)
     for user in users:
         writer.writerow(xpr_contact_row(user.name, user.mdc))
-    for radio in _radios_with_mdc():
+    for radio in radios_with_mdc():
         writer.writerow(xpr_contact_row(radio.name, radio.mdc))
     return response
-
-
-def missing_activation_categories(members, since):
-    """For each member, the names of the categories activation asks for that they have no hours in since a date. Hours
-    count in their own category, or their service's when they have none of their own."""
-    missing = {member.pk: [] for member in members}
-    for category in Category.objects.filter(required_for_activation=True):
-        done = set(Hours.objects.filter(Q(category=category) | Q(category__isnull=True, service__category=category),
-                                        user__in=missing, hours__gt=0, event__datetime_start__gte=since,
-                                        event__kind__counts_for_activity=True)
-                   .values_list('user', flat=True))
-        for pk, names in missing.items():
-            if pk not in done:
-                names.append(category.name)
-    return missing
-
-
-def _with_at_least(number, rows, of):
-    """The people (their pks) with at least ``number`` different ``of`` among ``rows`` of hours or attendance."""
-    return set(rows.values('user').annotate(number=Count(of, distinct=True)).filter(number__gte=number)
-               .values_list('user', flat=True))
-
-
-def membership_changes():
-    """
-    The Secretary's suggestions for who changes group: the dashboard lists them and Home counts them.
-
-    An associate is suggested for activation when, in the last 17 weeks, they have crewed at least 5 different
-    events (several hour entries on one event count once) and attended at least 3 meetings, and they have a valid
-    PIT 1 or any higher PIT. At least one of those events has to be in each category ticked "required for
-    activation" in the admin (lighting, sound and projection). An event counts for a category when they have hours on
-    it there. Associates who meet the events and meetings but not a category are listed with what is missing, and those
-    with everything but PIT 1 as waiting on PIT 1.
-
-    An Active member who isn't on Away is suggested for deactivation when, in the last 8 weeks, they have fewer than 4
-    entries of hours and came to fewer than 4 General meetings. Someone in no group with any hours or meeting in those
-    weeks is suggested for associate.
-
-    Hours and attendance are counted apart: in one query each meeting would be joined to every hour.
-    """
-    semester_ago = timezone.now() - timedelta(weeks=17)
-    term_ago = timezone.now() - timedelta(weeks=8)
-
-    hours = Hours.objects.filter(event__kind__counts_for_activity=True)
-    attended = Meeting.attendance.through.objects
-
-    activation_candidates = get_user_model().objects.filter(
-        groups__name='Associate',
-        pk__in=_with_at_least(5, hours.filter(event__datetime_start__gte=semester_ago), 'event')
-        & _with_at_least(3, attended.filter(meeting__datetime__gte=semester_ago), 'meeting')).order_by('pk')
-    # PIT 1 or anything above it, which implies PIT 1.
-    pit1 = PITLevel.objects.filter(name_short='P1').order_by('ordering').first()
-    holders = set(PitInstance.objects.filter(valid=True, pit_level__ordering__gte=pit1.ordering)
-                  .values_list('projectionist__user', flat=True)) if pit1 else set()
-    missing = missing_activation_categories(activation_candidates, semester_ago)
-    members_to_activate, members_waiting_on_pit1, members_missing_categories = [], [], []
-    for member in activation_candidates:
-        if missing[member.pk]:
-            member.activation_missing = missing[member.pk] + ([] if member.pk in holders else ['PIT 1'])
-            members_missing_categories.append(member)
-        elif member.pk in holders:
-            members_to_activate.append(member)
-        else:
-            members_waiting_on_pit1.append(member)
-    members_to_deactivate = get_user_model().objects.filter(groups__name='Active').exclude(groups__name='Away') \
-        .exclude(pk__in=_with_at_least(4, hours.filter(event__datetime_start__gte=term_ago), 'pk')
-                 | _with_at_least(4, attended.filter(meeting__datetime__gte=term_ago,
-                                                     meeting__meeting_type__name='General'), 'meeting')).order_by('pk')
-    members_to_associate = get_user_model().objects.filter(
-        groups=None, pk__in={*attended.filter(meeting__datetime__gte=term_ago).values_list('user', flat=True),
-                             *Hours.objects.filter(event__datetime_start__gte=term_ago).values_list('user', flat=True)})
-    members_on_away = get_user_model().objects.filter(groups__name='Away', away_exp__isnull=False)
-
-    return {'members_to_activate': members_to_activate, 'members_waiting_on_pit1': members_waiting_on_pit1,
-            'members_missing_categories': members_missing_categories, 'members_to_deactivate': members_to_deactivate,
-            'members_to_associate': members_to_associate, 'members_on_away': members_on_away}
 
 
 @login_required
@@ -758,7 +561,6 @@ def shame(request):
 
 class PasswordSetView(mixins.SetFormMsgMixin, generic.FormView):
     """Set an LNLDB password, the one the login page's own form takes."""
-    model = get_user_model()
     user = None
     template_name = 'form_crispy.html'
     msg = "Set an LNLDB password"

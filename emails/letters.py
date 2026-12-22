@@ -9,7 +9,6 @@ import re
 from dataclasses import dataclass, field
 
 from django.utils import timezone
-from django.utils.formats import date_format
 
 from data.markdown import render
 
@@ -242,9 +241,9 @@ def welcome_values(person, meetings):
 
 def notice_values(meeting):
     """The meeting notice's placeholders for ``meeting``."""
-    from meetings.models import _clock
+    from meetings.models import clock, day_words
     start = timezone.localtime(meeting.datetime)
-    return {'meeting_type': meeting.meeting_type.name, 'date': date_format(start, 'l, F j'), 'time': _clock(start),
+    return {'meeting_type': meeting.meeting_type.name, 'date': day_words(start), 'time': clock(start),
             'place': str(meeting.location) if meeting.location_id else 'a room to be announced'}
 
 

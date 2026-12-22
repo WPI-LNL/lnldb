@@ -21,7 +21,6 @@ already did. The Billing page then closes the events, one at a time or ticked
 together, as long as no money is still owed on them.
 """
 from collections import OrderedDict
-from io import BytesIO
 
 from django.conf import settings
 from django.contrib import messages
@@ -40,7 +39,6 @@ from django.utils.formats import date_format
 from django.utils.text import capfirst, slugify
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, UpdateView
-from pypdf import PdfWriter
 
 from emails import letters
 from emails.generators import BillingEmailGenerator, DefaultLNLEmailGenerator as DLEG
@@ -62,12 +60,18 @@ from finance.checks import (OverrideForm, acknowledge, clear_overrides, override
                             saved_past, stopped_page)
 from finance.filters import back_to, filter_context, get_filter_state
 from finance.locks import lock_books, locks_books
-from finance.models import (ZERO, Billing, BillingEmail, MultiBilling, MultiBillingCharge, MultiBillingEmail,
+from finance.multibill_invoice import (get_multibill_data, invoice_total, multibill_invoice_name,
+                                       multibill_invoice_pdf)
+from finance.models import (Billing, BillingEmail, MultiBilling, MultiBillingCharge, MultiBillingEmail,
                             NoBillNeeded, books_start_date, dollars, money, no_bill_needed_for)
 from finance.views.shared import counted
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.revision import set_revision_comment
-from pdfs.views import generate_event_bill_pdf_standalone, load_bills, write_weasyprint_pdf
+from pdfs.views import generate_event_bill_pdf_standalone
+
+
+#: Multi-bills on one page of their list.
+MULTIBILLS_PAGE = 40
 
 
 class BillingPageMixin:
@@ -86,12 +90,13 @@ class BillingPageMixin:
         return context
 
 
-class BillingCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, CreateView):
-    """ Make a bill for one event, at its price as it is now. """
-    model = Billing
-    form_class = BillingForm
-    template_name = "finance/bill_form.html"
-    msg = "New bill"
+class EventBillMixin:
+    """
+    How the three pages for one event's bill start: for someone who may bill,
+    take the books' lock on a POST, load the event as ``self.event``, and
+    send a closed event's bill back to the event. ``refusal`` is for a
+    view's own reasons to turn the person away after that.
+    """
     perms = 'events.bill_event'
 
     def dispatch(self, request, *args, **kwargs):
@@ -104,6 +109,21 @@ class BillingCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
         self.event = get_object_or_404(BaseEvent, pk=self.kwargs['event'])
         if self.event.closed:
             return _refuse_closed_event(request, self.event)
+        return self.refusal(request) or super().dispatch(request, *args, **kwargs)
+
+    def refusal(self, request):
+        """ Where to send the person instead, with the reason said, or ``None`` to go on. """
+        return None
+
+
+class BillingCreate(EventBillMixin, BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, CreateView):
+    """ Make a bill for one event, at its price as it is now. """
+    model = Billing
+    form_class = BillingForm
+    template_name = "finance/bill_form.html"
+    msg = "New bill"
+
+    def refusal(self, request):
         decided = no_bill_needed_for(self.event)
         if decided is not None:
             messages.error(request, "%s is marked No bill needed (%s). Undo that first to bill it."
@@ -121,12 +141,10 @@ class BillingCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
                                     "multi-bill first to bill it on its own."
                            % (self.event.event_name, multibill.display_name))
             return HttpResponseRedirect(reverse('events:detail', args=(self.kwargs['event'],)) + "#billing")
-        return super().dispatch(request, *args, **kwargs)
+        return None
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        if self.event.closed:
-            raise PermissionDenied
         orgs = self.event.org.all()
         orgstrings = ", ".join(["%s's billing account was last verified: %s" % (
             o.name, date_format(o.verifications.latest().date, 'M j, Y') if o.verifications.exists() else "Never")
@@ -151,26 +169,18 @@ class BillingCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
             return reverse("events:detail", args=(self.kwargs['event'],)) + "#billing"
 
 
-class BillingUpdate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, UpdateView):
+class BillingUpdate(EventBillMixin, BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, UpdateView):
     """ Change an event's bill, until it is paid. """
     model = Billing
     form_class = BillingUpdateForm
     template_name = "finance/bill_form.html"
     msg = "Update bill"
-    perms = 'events.bill_event'
 
-    def dispatch(self, request, *args, **kwargs):
-        if not request.user.has_perm(self.perms):
-            return super().dispatch(request, *args, **kwargs)    # refuses, saying nothing
-        if request.method == 'POST':
-            lock_books()
-        self.event = get_object_or_404(BaseEvent, pk=self.kwargs['event'])
-        if self.event.closed:
-            return _refuse_closed_event(request, self.event)
+    def refusal(self, request):
         bill = self.get_queryset().filter(pk=self.kwargs['pk']).first()
         if bill is not None and bill.date_paid:
             return _refuse_paid(request, bill, "changed")
-        return super().dispatch(request, *args, **kwargs)
+        return None
 
     def get_queryset(self):
         return Billing.objects.filter(event=self.event)
@@ -265,22 +275,12 @@ class DeleteBillMixin:
         return response
 
 
-class BillingDelete(DeleteBillMixin, BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, DeleteView):
+class BillingDelete(EventBillMixin, DeleteBillMixin, BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequiredMixin,
+                    DeleteView):
     """ Delete an event's bill, until it is paid. """
     model = Billing
     template_name = "finance/bill_confirm_delete.html"
     msg = "Delete this bill?"
-    perms = 'events.bill_event'
-
-    def dispatch(self, request, *args, **kwargs):
-        if not request.user.has_perm(self.perms):
-            return super().dispatch(request, *args, **kwargs)    # refuses, saying nothing
-        if request.method == 'POST':
-            lock_books()
-        self.event = get_object_or_404(BaseEvent, pk=self.kwargs['event'])
-        if self.event.closed:
-            return _refuse_closed_event(request, self.event)
-        return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
         return Billing.objects.filter(event=self.event)
@@ -848,7 +848,7 @@ def multibill_list(request):
              .annotate(last_emailed=Max('multibillingemail__sent_at'),
                        closed_events=Count('events', filter=Q(events__state__in=LOCKED), distinct=True))
              .order_by('-date_billed', '-pk'))
-    page = Paginator(bills, 40).get_page(request.GET.get('page'))
+    page = Paginator(bills, MULTIBILLS_PAGE).get_page(request.GET.get('page'))
     for bill in page.object_list:
         bill.last_sent = sent_on(bill)
         bill.sent_by_hand = bill.sent_on is not None and bill.sent_on == bill.last_sent
@@ -1199,111 +1199,18 @@ def bill_mark_unpaid(request, event, pk):
 # makes it when the event is billed alone.
 # ---------------------------------------------------------------------------
 
-def get_multibill_data(multibilling):
-    """
-    What the invoice draws: the bill and its clients, its events, and its own
-    charges grouped the way the 2025 invoice groups an event's.
-
-    A percentage fee or discount sits under the events it is a percentage of,
-    as an event's sits under its services. Rentals carrying LNL's fee come
-    first, then one fee line for each rate, then the rest, as an event's
-    rentals do. One-offs are the additional fees.
-    """
-    breakdown = multibilling.breakdown()
-    events = [row['event'] for row in breakdown['events']]
-    orgs = []
-    for event in events:
-        for org in event.org.all():
-            if org not in orgs:
-                orgs.append(org)
-    charges = {kind: [] for kind, _ in MultiBillingCharge.KIND_CHOICES}
-    for row in breakdown['charges']:
-        charges[row['charge'].kind].append(row)
-    total_cost = invoice_total(multibilling, breakdown)
-    adjustments = charges[MultiBillingCharge.PERCENT]
-    rentals = charges[MultiBillingCharge.RENTAL]
-    oneoffs = charges[MultiBillingCharge.ONE_OFF]
-    rental_fees = {}
-    for row in rentals:
-        if row['charge'].rental_fee_percent:
-            percent = row['charge'].rental_fee_percent
-            rental_fees[percent] = rental_fees.get(percent, ZERO) + row['fee']
-    return {
-        'multibilling': multibilling, 'breakdown': breakdown, 'events': events, 'orgs': orgs,
-        'billing_org': multibilling.org, 'orgs_differ': bool(orgs) and orgs != [multibilling.org],
-        'mixed_clients': len(client_tally(events)) > 1,
-        'has_sga_funded': any(getattr(event, 'is_sga_funded', False) for event in events),
-        'first_start': events[0].datetime_start if events else None,
-        'last_end': max(event.datetime_end for event in events) if events else None,
-        'adjustments': adjustments,
-        'events_subtotal': breakdown['events_total'] + sum((row['total'] for row in adjustments), ZERO),
-        'rentals_with_fee': [row for row in rentals if row['charge'].rental_fee_percent],
-        'rental_fees': sorted(rental_fees.items()),
-        'rentals_without_fee': [row for row in rentals if not row['charge'].rental_fee_percent],
-        'oneoffs': oneoffs,
-        'oneoffs_total': sum((row['total'] for row in oneoffs), ZERO),
-        'adjustment': total_cost - breakdown['total'],
-        'total_cost': total_cost,
-    }
-
-
-def invoice_total(bill, breakdown):
-    """
-    What a multi-bill's invoice says it comes to.
-
-    What the prices come to, until the client has it. From then on it is the
-    saved amount: that is the figure the client was given, and what payments
-    are matched against, so re-sending or re-downloading the invoice mustn't
-    change it because an event's price moved. The Treasurer changes it with
-    *Update the total*, while it is unpaid.
-    """
-    if bill.date_paid or sent_on(bill):
-        return money(bill.amount)
-    return breakdown['total']
-
-
-def multibill_invoice_name(multibilling):
-    """ The invoice's file name, the same for the download and the email: "fall-films-bill.pdf". """
-    return '%s-bill.pdf' % slugify(multibilling.display_name)
-
-
-def multibill_invoice_pdf(multibilling, request=None):
-    """
-    The invoice as PDF bytes: the bill's own page, followed (when the bill
-    says so) by each event's invoice, earliest event first.
-
-    Each event's invoice is the one it would get billed alone: the 2025 style,
-    or the old style for an event priced before the 2025 pricelists.
-    """
-    data = get_multibill_data(multibilling)
-    html = render_to_string('finance/multibill_invoice.html', data, request=request)
-    invoice = write_weasyprint_pdf(html, BytesIO())
-    if not multibilling.attach_event_invoices:
-        return invoice.getvalue()
-    writer = PdfWriter()
-    writer.append(invoice)
-    load_bills(data['events'])
-    for event in data['events']:
-        writer.append(generate_event_bill_pdf_standalone(event, request=request, return_stream=True))
-    joined = BytesIO()
-    writer.write(joined)
-    return joined.getvalue()
-
-
 @login_required
+@permission_required('events.view_event_billing', raise_exception=True)
 def sent_multibill_pdf(request, pk):
     """ A multi-bill's invoice as one of its emails sent it. """
-    if not request.user.has_perm('events.view_event_billing'):
-        raise PermissionDenied
     email = get_object_or_404(MultiBillingEmail.objects.exclude(invoice=''), pk=pk)
     return serve_file(request, email.invoice, forced_name=multibill_invoice_name(email.multibilling))
 
 
 @login_required
+@permission_required('events.view_event_billing', raise_exception=True)
 def generate_multibill_pdf(request, multibilling):
     """ The multi-bill's invoice. ``?raw=true`` gives the bill's own page as HTML, without the events' invoices. """
-    if not request.user.has_perm('events.view_event_billing'):
-        raise PermissionDenied
     multibilling = _shown_multibill(multibilling)
     if request.GET.get('raw'):
         return HttpResponse(render_to_string('finance/multibill_invoice.html', get_multibill_data(multibilling),

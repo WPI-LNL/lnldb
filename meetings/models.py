@@ -259,7 +259,7 @@ class TermMeeting(models.Model):
     @property
     def when(self):
         """Its day and times as people say them: "Wednesdays, 5 to 6 PM", "Mondays, 11:30 AM to 12:30 PM"."""
-        start, end = _clock(self.start), _clock(self.end)
+        start, end = clock(self.start), clock(self.end)
         if start[-2:] == end[-2:]:
             start = start[:-3]
         return '%ss, %s to %s' % (self.get_day_display(), start, end)
@@ -270,10 +270,15 @@ class TermMeeting(models.Model):
         return str(self.location) if self.location_id else ''
 
 
-def _clock(moment):
+def clock(moment):
     """A time as people say it: 5 PM, 5:30 PM."""
     hour = moment.hour % 12 or 12
     return '%d%s %s' % (hour, ':%02d' % moment.minute if moment.minute else '', 'AM' if moment.hour < 12 else 'PM')
+
+
+def day_words(moment):
+    """A day as people say it: Wednesday, January 14. Give it a local time."""
+    return date_format(moment, 'l, F j')
 
 
 class CCNoticeSend(models.Model):
@@ -295,7 +300,7 @@ class CCNoticeSend(models.Model):
     @property
     def subject(self):
         """The crew list email's subject."""
-        return "Lens and Lights Crew List for %s" % date_format(timezone.localtime(self.meeting.datetime), 'l, F j')
+        return "Lens and Lights Crew List for %s" % day_words(timezone.localtime(self.meeting.datetime))
 
     @property
     def reverse_ordered_events(self):

@@ -90,7 +90,7 @@ permission. *Groups* only narrows a section in its usual place.
 - **Attendance to record** and **Minutes to write** (the Secretary's) list meetings of those types from the last 30
   days with nobody marked present, or with no open minutes, each with a button to the meeting's edit page.
 - **Active status changes** (the Secretary's) counts the Secretary dashboard's suggestions
-  (``accounts.views.membership_changes``): to activate, waiting on PIT 1, missing a required category, to
+  (``accounts.membership.membership_changes``): to activate, waiting on PIT 1, missing a required category, to
   deactivate, to associate and on Away, each linking to the dashboard where the names are.
 
 - **Temp IDs to put in** (the Advisor's) lists approved temp IDs, not physical cards, waiting to be put into WPI's

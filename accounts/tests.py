@@ -2045,3 +2045,67 @@ class WordsAndPiecesTests(ViewTestCase):
         page = self.client.get(reverse("accounts:secretary_dashboard"))
         self.assertContains(page, "fewer than 4 hour entries and fewer than 4 General meetings in the last 8 weeks")
         self.assertContains(page, "In no group, with hours or a meeting in the last 8 weeks.")
+
+
+class SharedPieceTests(ViewTestCase):
+    """Pieces several pages share: the profile's folded lists, the radio log, the WPI ID a form takes, and an officer
+    position changing hands."""
+
+    def test_a_profile_shows_ten_of_a_long_list_and_folds_the_rest(self):
+        from meetings.models import Meeting, MeetingType
+        general = MeetingType.objects.create(name="General")
+        for days in range(12):
+            Meeting.objects.create(datetime=timezone.now() - timezone.timedelta(days=days + 1),
+                                   meeting_type=general).attendance.add(self.user)
+        page = self.client.get(reverse("accounts:detail", args=[self.user.pk]))
+        self.assertContains(page, "<summary>All 12 meetings</summary>", html=True)
+        shown, folded = page.content.decode().split('<details class="lnl-more">')
+        self.assertEqual((shown.count("General meeting</a>"), folded.count("General meeting</a>")), (10, 2))
+
+    def test_the_radio_log_names_each_move_and_what_the_check_found(self):
+        Group.objects.get_or_create(name="Active")[0].user_set.add(self.user)
+        self.user.user_permissions.add(Permission.objects.get(codename="use_radio"))
+        self.user.repeater_agreement = 'agreed'
+        self.user.save()
+        one = models.Radio.objects.create(name="Spare 1", mdc="0101", checkout=True)
+        models.Radio.objects.create(name="Spare 2", mdc="0102", checkout=True)
+        radios.move(one, 'out', self.user, [])
+        url = reverse("accounts:radio-checkout")
+        page = self.client.get(url)
+        self.assertContains(page, '<h2 class="lnl-section-title" id="log">Radio log</h2>', html=True)
+        self.assertContains(page, '<th>Charger check</th>', html=True)
+        self.assertContains(page, '<td data-label="Radio"><a href="?radio=%d#log">Spare 1</a></td>' % one.pk, html=True)
+        self.assertContains(page, '<a href="?person=%d#log">%s</a>' % (self.user.pk, self.user), html=True)
+        self.assertContains(page, 'Spare 2 missing')
+        self.assertNotContains(page, 'Show all')
+        page = self.client.get(url, {'radio': one.pk})
+        self.assertContains(page, '<a href="%s#log" class="lnl-section-more fw-normal">Show all</a>' % url, html=True)
+        self.assertEqual(list(forms.RadioMoveForm(one, 'in').fields), ['in_charger', 'shown'])
+        self.assertEqual(list(forms.RadioMoveForm(one, 'hand-off').fields), ['to', 'shown'])
+
+    def test_a_blank_wpi_id_is_looked_up_only_when_asked_and_no_one_else_has_it(self):
+        with mock.patch('accounts.graph.get_student_id', return_value='123456789'):
+            with self.settings(SYNC_STUDENT_ID=False):
+                self.assertIsNone(graph.wpi_id_for_form(self.user, ''))
+            with self.settings(SYNC_STUDENT_ID=True):
+                self.assertEqual(graph.wpi_id_for_form(self.user, ''), 123456789)
+                self.assertIsNone(graph.wpi_id_for_form(self.user, '', lookup=False))
+                self.assertEqual(graph.wpi_id_for_form(self.user, '987654321'), 987654321)
+                UserFactory.create(student_id=123456789)
+                self.assertIsNone(graph.wpi_id_for_form(self.user, ''))
+
+    def test_a_refused_graph_token_goes_to_the_error_log(self):
+        refused = {'error': 'invalid_client', 'error_description': 'An example refusal', 'correlation_id': 'abc-123'}
+        app = mock.Mock(**{'acquire_token_silent.return_value': None, 'acquire_token_for_client.return_value': refused})
+        with mock.patch('accounts.graph._app', return_value=app), self.assertLogs('accounts.graph', 'ERROR') as logs:
+            self.assertIsNone(graph.acquire_graph_access_token())
+        self.assertIn('invalid_client: An example refusal (correlation id abc-123)', logs.output[0])
+
+    def test_a_position_is_given_and_vacated_in_one_step(self):
+        position = models.Officer.objects.create(title="Example Officer")
+        position.give_to(self.user)
+        position.refresh_from_db()
+        self.assertEqual((position.user, position.img), (self.user, None))
+        position.vacate()
+        position.refresh_from_db()
+        self.assertEqual((position.user, position.img), (None, None))

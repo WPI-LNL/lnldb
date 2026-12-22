@@ -9,7 +9,7 @@ from django.contrib.sites.shortcuts import get_current_site
 from django.utils import timezone
 import datetime
 import re
-from .templatetags import path_safe
+
 from accounts.models import Officer
 from events.tests.generators import UserFactory, Event2019Factory, term_around
 from events.models import OfficeHour, Building, Location, Term
@@ -22,10 +22,6 @@ logging.disable(logging.WARNING)
 
 
 class APIViewTest(ViewTestCase):
-    def test_path_safe(self):
-        string = "Home/LNL/Directory"
-        output = "Home-LNL-Directory"
-        self.assertEqual(path_safe.path_safe(string), output)
 
     def test_officer_endpoint(self):
         # Test that we get 404 when there are no officers

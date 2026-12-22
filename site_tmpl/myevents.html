@@ -74,22 +74,7 @@
     <section class="lnl-section" aria-labelledby="submitted">
         <h2 class="lnl-section-title" id="submitted">Events you requested or entered</h2>
         {% if submitted_events %}
-            <div class="table-responsive">
-                <table class="table table-sm table-hover align-middle lnl-table lnl-stack-table">
-                    <thead><tr><th>Event</th><th>Date</th><th>Location</th><th>Status</th></tr></thead>
-                    <tbody>
-                        {% projection_rows submitted_events as films %}
-                        {% for event in submitted_events %}
-                            <tr class="{{ event|projection_class:films }}">
-                                <td data-col="title"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}</td>
-                                <td class="text-nowrap" data-label="Date">{{ event.datetime_start|day }}</td>
-                                <td data-label="Location">{{ event.location }}</td>
-                                <td data-label="Status">{{ event|off_mark }}{{ event.status }}</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+            {% include 'partials/_my_event_table.html' with events=submitted_events %}
         {% else %}
             <p class="lnl-empty">None yet.</p>
         {% endif %}
@@ -102,22 +87,7 @@
                 <h3 class="lnl-subsection-title"><a href="{% url 'orgs:detail' org.pk %}">{{ org }}</a></h3>
                 {% with events=org.events.all %}
                     {% if events %}
-                        <div class="table-responsive">
-                            <table class="table table-sm table-hover align-middle lnl-table lnl-stack-table">
-                                <thead><tr><th>Event</th><th>Date</th><th>Location</th><th>Status</th></tr></thead>
-                                <tbody>
-                                    {% projection_rows events as films %}
-                                    {% for event in events %}
-                                        <tr class="{{ event|projection_class:films }}">
-                                            <td data-col="title"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}</td>
-                                            <td class="text-nowrap" data-label="Date">{{ event.datetime_start|day }}</td>
-                                            <td data-label="Location">{{ event.location }}</td>
-                                            <td data-label="Status">{{ event|off_mark }}{{ event.status }}</td>
-                                        </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
+                        {% include 'partials/_my_event_table.html' with events=events %}
                     {% else %}
                         <p class="lnl-empty">{{ org }} hasn&rsquo;t asked for any events.</p>
                     {% endif %}

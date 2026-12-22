@@ -5,8 +5,9 @@ from datetime import date, datetime, timedelta, timezone as dt_timezone
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from data.tests.util import ViewTestCase
+from accounts.models import Officer
 from events.tests.generators import UserFactory
 from django.urls.base import reverse
 from django.utils.dateformat import format
@@ -508,3 +509,20 @@ class AuthorizationPageTests(ViewTestCase):
         self.assertContains(page, "No authorized callers on record.")
         self.assertContains(page, "No one is trained and authorized on record.")
         self.assertNotContains(page, "<thead")
+
+    def test_a_name_links_to_the_profile_only_for_who_may_open_one(self):
+        officer = UserFactory.create(first_name="Olive", last_name="Example", is_superuser=False)
+        caller = UserFactory.create(first_name="Cal", last_name="Example", is_superuser=False)
+        Group.objects.get_or_create(name="Officer")[0].user_set.add(officer)
+        Group.objects.get_or_create(name="Authorized Caller")[0].user_set.add(caller)
+        Group.objects.get_or_create(name="Facilities Liaison")[0].user_set.add(officer)
+        Officer.objects.create(title="Example Officer", user=officer)
+        url = reverse("accounts:detail", args=[officer.pk])
+        page = self.client.get(reverse("members:authorization"))
+        self.assertContains(page, officer.name)
+        self.assertNotContains(page, url)
+        self.assertContains(page, "Facilities Liaison and Example Officer")
+        self.assertContains(page, "Active Member and Authorized Caller", count=1)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_member"))
+        page = self.client.get(reverse("members:authorization"))
+        self.assertContains(page, '<a href="%s">%s</a>' % (url, officer.name), html=True)

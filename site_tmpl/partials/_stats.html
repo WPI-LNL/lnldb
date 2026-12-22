@@ -1,0 +1,13 @@
+{# A row of stat tiles from finance.reports.Stat rows. Takes "stats". Finance's reports and the analytics page draw their tiles with it. #}
+{% load finance_extras %}
+<div class="lnl-stats">
+    {% for stat in stats %}
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">{{ stat.label }}</div>
+            <div class="lnl-stat-value {{ stat.tone }}">
+                {% if stat.value.is_unknown %}<span class="fin-unknown" title="Not known yet">?</span>{% elif stat.value is None %}<span class="lnl-na" title="Does not apply here">&mdash;</span>{% elif stat.kind == 'money' %}{{ stat.value|money }}{% elif stat.kind == 'percent' %}{{ stat.value }}%{% else %}{{ stat.value }}{% endif %}
+            </div>
+            {% if stat.sub %}<div class="lnl-stat-sub">{{ stat.sub }}</div>{% endif %}
+        </div>
+    {% endfor %}
+</div>

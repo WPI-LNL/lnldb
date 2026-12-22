@@ -56,7 +56,7 @@ URGENT_HORIZON = datetime.timedelta(days=7)
 MEETING_HORIZON = datetime.timedelta(days=14)
 #: Meetings attended this far back tell which kinds of meeting someone goes to.
 MEETING_HISTORY = datetime.timedelta(days=180)
-#: The meeting type that counts toward staying active (accounts.views.secretary_dashboard).
+#: The meeting type that counts toward staying active (accounts.membership.membership_changes).
 GENERAL_MEETING = 'General'
 
 
@@ -576,7 +576,7 @@ def _for_secretary(user, now, allowed):
             yield Section('minutes', 'Minutes to write', no_minutes, more_url=reverse('meetings:list'),
                           more_label='Meetings', empty='Every meeting in the last 30 days has its minutes.')
     if allowed('membership') and user.has_perm('accounts.change_membership'):
-        from accounts.views import membership_changes
+        from accounts.membership import membership_changes
         changes = membership_changes()
         url = reverse('accounts:secretary_dashboard')
         yield Section('membership', 'Active status changes', note='Suggested on the Secretary dashboard', counts=[
@@ -604,7 +604,7 @@ def _for_other_officers(user, now, allowed):
     if allowed('radios') and user.has_perm('accounts.edit_mdc'):
         from accounts import radios
         from accounts.models import Radio
-        from accounts.views import not_agreed, shared_mdcs, waiting_for_mdc
+        from accounts.mdc import not_agreed, shared_mdcs, waiting_for_mdc
         checkout, ids = reverse('accounts:radio-checkout'), reverse('accounts:mdc')
         yield Section('radios', 'Radios', counts=[
             ("Members' radios to approve", radios.waiting().count(), reverse('accounts:radio-requests')),

@@ -131,6 +131,14 @@ class SearchEngineTests(ViewTestCase):
         self.assertEqual(self.keys('fling', 'events', {'location': 'alden'})['events'], [self.event.pk])  # 744
         self.assertEqual(self.keys('fling', 'events', {'location': 'harrington'}), {})
 
+    def test_a_kind_names_every_filter_it_reads_so_the_results_page_keeps_them(self):
+        asked = {'from': '2026-01-01', 'to': '2026-02-01', 'when': 'past', 'service': 'Lighting', 'location': 'alden',
+                 'group': 'none', 'student': '1'}
+        for kind in engine.KINDS:
+            self.assertEqual(set(kind.filters_from(asked)), set(kind.filter_names), kind.key)
+        response = self.client.get(reverse('search'), {'q': 'fling', 'in': 'events', 'location': 'alden'})
+        self.assertEqual(response.context['filter_params'], {'location': 'alden'})
+
     def test_people_need_permission_and_filter_by_group_and_class(self):
         self.assertNotIn('people', self.keys('priya'))
         perms(self.user, 'view_member', 'view_user')
@@ -418,6 +426,7 @@ class QuickSearchTests(ViewTestCase):
         self.assertEqual(data['records'][0]['label'], 'Spring Fling')
         self.assertEqual(data['records'][0]['url'], reverse('events:detail', args=[event.pk]))
         self.assertEqual(data['records'][0]['kind'], 'event')
+        self.assertEqual(data['records'][0]['icon'], 'calendar-event')
 
         data = json.loads(self.client.get(reverse('search-quick'), {'q': 'meetngs'}).content)
         self.assertIn(reverse('meetings:list'), [p['url'] for p in data['pages']])

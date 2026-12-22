@@ -203,6 +203,6 @@ def review_group(request, id):
             messages.error(request, str(refusal))
         return back
     owing = [duty.person for duty in reports.missing(over=False, event__group=item) if duty.group]
-    ready = [event for event, _ in events] + list(item.events.filter(state='reviewed'))
+    ready = [event for event, _ in events] + list(item.events.filter(state=State.REVIEWED))
     return render(request, 'event_group_review.html', {
         'group': item, 'events': events, 'waiting': waiting, 'form': form, 'owing': owing, 'total': groups.total(ready)})

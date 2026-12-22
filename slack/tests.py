@@ -3,6 +3,8 @@ posts."""
 import hashlib
 import hmac
 import json
+import subprocess
+import sys
 import time
 import zoneinfo
 import logging
@@ -84,13 +86,21 @@ class SlackAPITests(ViewTestCase):
         self.assertOk(signed_post(self.client, validation_info, secret='anything'), 403)
 
 
+class ImportTests(TestCase):
+    def test_either_module_loads_first(self):
+        """``slack.api`` and ``slack.views`` once imported each other, and the site started only when views came first."""
+        for first in ('slack.api', 'slack.views'):
+            run = subprocess.run([sys.executable, '-c', 'import %s' % first], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+
+
 class UnreachableTests(ViewTestCase):
     @override_settings(SLACK_TOKEN='token')
     def test_pages_do_without_slack(self):
         with mock.patch('slack_sdk.WebClient.api_call', side_effect=TimeoutError('timed out')):
             self.assertIsNone(api.lookup_user('pat@example.test'))
             self.assertIsNone(api.check_presence('U1'))
-            for answer in (api.user_profile('U1'), api.user_add('C1', ['U1']), api.user_kick('C1', 'U1'),
+            for answer in (api.user_add('C1', ['U1']), api.user_kick('C1', 'U1'),
                            api.slack_post('U1', text='Hello')):
                 self.assertFalse(answer['ok'])
             self.assertOk(self.client.get(reverse('accounts:detail', args=[self.user.pk])))
@@ -149,7 +159,7 @@ class SlackViews(ViewTestCase):
         """ Three chiefs who follow an event on Slack cost a look-up and a post each, and one look-up of the editor. """
         from accounts.models import UserPreferences
         from events.tests.generators import UserFactory
-        from events.views.mkedrm import tell_of_edit
+        from events.edits import tell_of_edit
         for chief in (self.user, *(LeadFactory.create(event=self.event, crew_chief=UserFactory.create()).person
                                    for _ in range(2))):
             UserPreferences.objects.update_or_create(user=chief, defaults={

@@ -275,6 +275,8 @@ Where                                        What it holds
                                              receipt behind each, and the PDF for SGA
 :mod:`finance.brf`                           The Budget Report Form: each budget line's payment request,
                                              one PDF a line and a zip of them all
+:mod:`finance.multibill_invoice`             A multi-bill's invoice: what it draws, what it comes to,
+                                             and the PDF
 :mod:`finance.activity`                      What LNL's work was worth, priced from the events app
 :mod:`finance.filters`                       The filter bar: fiscal year and partition
 :mod:`finance.locks`                         One change to the books at a time; see *Two people at once*
@@ -292,7 +294,8 @@ Where                                        What it holds
 ``site_tmpl/finance/``                       The templates, whose comments explain the layout choices
 ``static/js/``, ``static/css/finance.css``   ``queue.js``, ``routing.js``, ``split.js``,
                                              ``encumbrance.js``, ``fr_lines.js``, ``budget.js``,
-                                             ``ledger.js``, ``charts.js``, ``po_review.js``
+                                             ``ledger.js``, ``charts.js``, ``po_review.js``,
+                                             ``billing.js``
 ``fixtures/groups.json``                     Who holds the finance permissions
 ===========================================  ===========================================================
 
@@ -2642,7 +2645,7 @@ Bills made before totals were worked out kept the figure typed for them, and
 are flagged the same way if it differs.
 
 **What the invoice says it comes to** follows the same rule
-(:func:`finance.views.billing.invoice_total`). Until the bill is sent it is what
+(:func:`finance.multibill_invoice.invoice_total`). Until the bill is sent it is what
 the prices come to, and the first email saves that figure. Once it is sent or
 paid it is the saved total, however often the invoice is drawn again. If the
 prices have moved since, an *Adjustment to the amount billed* row makes the
@@ -2678,7 +2681,7 @@ documents.
 
 **The invoice** is ``site_tmpl/finance/multibill_invoice.html``, drawn by
 WeasyPrint in the style of the 2025 single-event invoice.
-``get_multibill_data`` in ``finance/views/billing.py`` groups the bill's
+``get_multibill_data`` in ``finance/multibill_invoice.py`` groups the bill's
 charges the way that invoice groups an event's: percentage fees and discounts
 under the events, rentals with LNL's fee, and one-offs as additional fees.
 ``multibill_invoice_pdf`` makes the PDF for the download and the email alike.
@@ -3444,7 +3447,7 @@ What stays in code, and why:
     so changing it would orphan every fingerprint on file and make the next
     import look like a ledger full of new transactions. This is the clearest
     case of something that looks like data but is not.
-``LEDGER_COLUMNS``, ``SORTABLE``, the partition filter tokens
+``LEDGER_HIDDEN_AT_FIRST``, ``SORTABLE``, the partition filter tokens
     Each entry is bound to template markup, an ORM path or a URL. A row here
     without the code beside it would render nothing.
 ``MEMO_SEPARATOR``, the date formats, the structural column lists
@@ -4054,6 +4057,14 @@ Funding Request Report Form
 Budget Report Form
 ~~~~~~~~~~~~~~~~~~
 .. automodule:: finance.brf
+    :members:
+    :undoc-members:
+
+-----
+
+Multi-bill invoice
+~~~~~~~~~~~~~~~~~~
+.. automodule:: finance.multibill_invoice
     :members:
     :undoc-members:
 

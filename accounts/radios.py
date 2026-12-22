@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from events.models import get_host
 from events.tell import tell_always
+from helpers.moves import missing_from
 
 from .models import Radio, RadioChange, RadioMove
 
@@ -22,9 +23,6 @@ GROUPS = ('Active', 'Officer', 'Alumni')
 
 #: The group told of radios missing from the charger.
 MANAGERS = 'Repeater Manager'
-
-#: The button and page title for each move.
-VERBS = {RadioMove.OUT: "Check out", RadioMove.IN: "Check in", RadioMove.HAND_OFF: "Hand off"}
 
 
 def may_hold(user):
@@ -78,8 +76,7 @@ def move(radio, kind, by, in_charger, to=None, shown=None):
     if kind == RadioMove.HAND_OFF:
         in_charger, missing = [], set()
     else:
-        missing = {other for other in expected_in_charger(radio) if shown is None or str(other.pk) in shown} \
-            - set(in_charger)
+        missing = missing_from(expected_in_charger(radio), in_charger, shown)
     news = missing - flagged()  # already reported at the last check otherwise
     to = by if kind == RadioMove.OUT else None if kind == RadioMove.IN else to
     entry = RadioMove.objects.create(kind=kind, radio=radio, by=by, to=to)

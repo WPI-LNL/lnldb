@@ -4,10 +4,10 @@ client's post-event survey.
 Crew chief pages here check that the person is a crew chief of the event (``crew.chief_event``) rather than a permission, so a
 chief can do these things for their own events only.
 """
-import datetime
 import logging
 from itertools import chain
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, permission_required
@@ -17,11 +17,9 @@ from django.db import IntegrityError
 from django.db.models import Prefetch, Q
 from django.db.models.aggregates import Sum
 from django.forms.models import modelformset_factory
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render, redirect
 from django.urls.base import reverse
-from django.utils import timezone
-from django.template import loader
 
 from data.forms import LinesModelFormSet
 from emails.generators import generate_selfservice_notice_email
@@ -52,9 +50,13 @@ def mywo(request):
     user = request.user
     events = {org.name: with_bills(BaseEvent.objects.filter(org=org)).select_related('location')
               for org in chain(user.orgusers.all(), user.orgowner.all())}
-    events["Requested or entered by me"] = with_bills(BaseEvent.objects.filter(
-        Q(submitted_by=user) | Q(contact=user))).select_related('location')
+    events["Requested or entered by me"] = _asked_or_entered(user)
     return render(request, 'mywo.html', {'events': events})
+
+
+def _asked_or_entered(user):
+    """The events someone asked for or entered themselves, for My workorders and My events, which list the same ones."""
+    return with_bills(BaseEvent.objects.filter(Q(submitted_by=user) | Q(contact=user))).select_related('location')
 
 
 @login_required
@@ -102,14 +104,12 @@ def myevents(request):
                 .order_by('-event__datetime_start', 'pk')}.values())
     owed = {duty.event.pk for duty in reports.missing(person=request.user, event__state=State.HAPPENED) if duty.event}
     rest = Paginator([instance for instance in led if instance.event_id not in owed], 25)
-    context = {'user': request.user, 'now': datetime.datetime.now(timezone.get_current_timezone()),
-               'owed': [instance for instance in led if instance.event_id in owed],
+    context = {'owed': [instance for instance in led if instance.event_id in owed],
                'led_count': len(led), 'led': rest.get_page(request.GET.get('page')),
                'did_cc_report': set(CCReport.objects.filter(crew_chief=request.user, draft=False).values_list('event', flat=True)),
                'orgs': request.user.all_orgs.prefetch_related(
                    Prefetch('events', queryset=with_bills(BaseEvent.objects.select_related('location')))),
-               'submitted_events': with_bills(BaseEvent.objects.filter(
-                   Q(submitted_by=request.user) | Q(contact=request.user)).select_related('location')),
+               'submitted_events': _asked_or_entered(request.user),
                'hours': request.user.hours.select_related('event__location', 'category', 'service__category')}
 
     context.update(request.user.hours.aggregate(totalhours=Sum('hours')))
@@ -181,9 +181,10 @@ def hours_bulk(request, eventid):
     return hours_bulk_page(request, event, reverse("my:hours-list", args=(event.id,)))
 
 
-def _survey_notice(request, title, message, address):
+def _survey_notice(request, title, message, address, **more):
+    """A page with one sentence that ends in an address to write to."""
     return render(request, 'default.html', {'title': title, 'message': message, 'link': 'mailto:' + address,
-                                            'link_desc': address, 'NO_FOOT': True})
+                                            'link_desc': address, 'NO_FOOT': True, **more})
 
 
 @login_required
@@ -194,12 +195,12 @@ def survey(request, eventid):
     event = get_object_or_404(BaseEvent, pk=eventid, state__in=OVER)
     if not surveys.may_answer(request.user, event, request.GET.get('key', '')):
         raise PermissionDenied
-    already = ("You have already taken this survey", "If that's wrong, email ", "lnl-vp@wpi.edu")
+    already = ("You have already taken this survey", "If that's wrong, email ", settings.EMAIL_TARGET_VP)
     if surveys.has_answered(request.user, event):
         return _survey_notice(request, *already)
     if not surveys.is_open(event):
         return _survey_notice(request, "Sorry, this link has expired",
-                              'This survey is closed. To tell us how it went, email ', "lnl@wpi.edu")
+                              'This survey is closed. To tell us how it went, email ', settings.DEFAULT_TO_ADDR)
     form = SurveyForm(surveys.questions_for(event), request.POST or None)
     if request.method == 'POST' and form.is_valid():
         try:
@@ -216,15 +217,8 @@ def survey(request, eventid):
 
 def survey_success(request):
     """ Displayed to the user after successfully completing a survey """
-    template = loader.get_template('default.html')
-    return HttpResponse(template.render({
-        'title': "Thank you!",
-        'message': 'Your answers are saved. For anything else, email ',
-        'link': "mailto:lnl@wpi.edu",
-        'link_desc': "lnl@wpi.edu",
-        'NO_FOOT': True,
-        'EXIT_BTN': True
-    }, request))
+    return _survey_notice(request, "Thank you!", 'Your answers are saved. For anything else, email ',
+                          settings.DEFAULT_TO_ADDR, EXIT_BTN=True)
 
 
 @login_required

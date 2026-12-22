@@ -4,5 +4,5 @@
 
 {% get_base_url %}{% url "my:org-accept" object.uuid.hex %}
 
-If you didn't expect this, write to our webmaster at lnl-w@wpi.edu.
+If you didn't expect this, write to our webmaster at {% webmaster_email %}.
 {% endautoescape %}

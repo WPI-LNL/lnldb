@@ -33,7 +33,7 @@ from events import crew, pricing
 from events.models import BaseEvent, Event2019, Quote, rows_of, with_2012
 from events.visibility import can_view
 from helpers.util import row_ids
-from projection.models import PITLevel, Projectionist
+from projection.models import ALUMNI, LICENSE, NOT_COLUMNS, Projectionist, grid_levels, holding
 
 
 #: The most events the pages that draw several in one PDF take at once. The event list shows 40 to a page.
@@ -171,17 +171,12 @@ def get_quote_data(event, document=None, by=None):
 @permission_required("projection.view_pits", raise_exception=True)
 def generate_projection_pdf(request):
     """The projectionist list as a PDF: unlicensed, licensed and alumni projectionists, with their PIT levels."""
-    levels = PITLevel.objects.exclude(name_short__in=['PP', 'L']).order_by('ordering')
     # The list prints each person's name and levels, so both come with the rows
     people = Projectionist.objects.select_related('user').prefetch_related('pitinstances__pit_level')
-    licensed = people.filter(pitinstances__pit_level__name_short='L', pitinstances__valid=True).distinct()
-    unlicensed_users = people.exclude(pk__in=licensed.values('pk'))
-    licensed_users = licensed.exclude(user__groups__name="Alumni")
-    alumni_users = people.filter(
-        pitinstances__pit_level__name_short__in=['PP', 'L'], pitinstances__valid=True).filter(
-        user__groups__name="Alumni").distinct()
-    data = {'now': datetime.datetime.now(timezone.get_current_timezone()), 'levels': levels,
-            'unlicensed_users': unlicensed_users, 'licensed_users': licensed_users, 'alumni_users': alumni_users}
+    licensed = holding(people, LICENSE)
+    data = {'now': datetime.datetime.now(timezone.get_current_timezone()), 'levels': grid_levels(),
+            'unlicensed_users': people.exclude(pk__in=licensed.values('pk')),
+            'licensed_users': licensed.exclude(ALUMNI), 'alumni_users': holding(people, *NOT_COLUMNS).filter(ALUMNI)}
     return generate_pdf(data, 'pdf_templates/projection.html', request)
 
 

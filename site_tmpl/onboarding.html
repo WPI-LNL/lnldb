@@ -40,5 +40,13 @@
             </div>
         </div>
     </div>
+    <script>
+        function nextPage() {
+            document.getElementById('page').classList.add('lnl-leaving');
+            setTimeout(function () {
+                window.location.href = '{{ next_href|escapejs }}';
+            }, 1000);
+        }
+    </script>
     {% endif %}
 {% endblock %}

@@ -14,7 +14,8 @@ How it works
   last day of classes as *Until*; otherwise from the type's last meeting.
 - **Repeat** (New only) makes a meeting each week or every two weeks until a date. The page lists the dates and any
   can be unticked, and a date someone unticked stays unticked when the form comes back with an error. It makes at most
-  ``REPEAT_LIMIT`` (30) meetings, the first included, all in one transaction, each with its own invite.
+  ``REPEAT_LIMIT`` (30) meetings, the first included, all in one transaction, each with its own invite. The page's
+  script is ``static/js/meeting-form.js``; the form tells it how many dates to list (``data-repeat-most``).
 - **Clashes:** New refuses a meeting of the same type at one of the same times, unless *Add anyway* is ticked, so
   sending the form twice doesn't make every meeting twice.
 - **Invites** (``meetings.views.send_invite``) go to each subscriber as a separate message that names only them, so no

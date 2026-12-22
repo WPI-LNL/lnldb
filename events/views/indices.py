@@ -33,8 +33,8 @@ def admin(request, msg=None):
         request.user.last_login = timezone.now()
         request.user.save()
     if request.user.is_lnl and not request.user.onboarded and \
-            request.user.last_login > timezone.now() + timezone.timedelta(minutes=-1):
-        request.user.last_login = timezone.now() + timezone.timedelta(minutes=-1)
+            request.user.last_login > timezone.now() + datetime.timedelta(minutes=-1):
+        request.user.last_login = timezone.now() + datetime.timedelta(minutes=-1)
         request.user.save()
         return HttpResponseRedirect(reverse("accounts:new-member"))
 

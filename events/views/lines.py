@@ -8,10 +8,12 @@ from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 
 from events import pricing
+from events.edits import tell_of_edit
 from events.forms import ServicesForm
 from events.models import BaseEvent, Event2019, EventKind
 from events.visibility import can_view
 from helpers.revision import set_revision_comment
+from .access import closed
 
 
 @login_required
@@ -30,12 +32,11 @@ def services(request, id):
     text = request.user.has_perm('events.edit_event_text', event)
     if not (charges or text) or not can_view(request.user, event):
         raise PermissionDenied
-    if event.closed:
-        messages.error(request, 'Event is closed.')
-        return HttpResponseRedirect(back)
+    refused = closed(request, event, back)
+    if refused:
+        return refused
     form = ServicesForm(request.POST or None, event=event, charges=charges, text=text)
     if request.method == 'POST' and form.is_valid():
-        from events.views.mkedrm import tell_of_edit
         had_projection = event.has_projection
         booked_projection = _books_projection(event)
         set_revision_comment('Edited services', None)

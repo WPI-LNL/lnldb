@@ -51,6 +51,7 @@ from django.db import router
 from django.db.models import Max, Prefetch, Q, prefetch_related_objects
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from events.visibility import visible_to
 from events.states import LOCKED, State
@@ -681,6 +682,35 @@ def mark_paid_from_payments(bill):
     return last
 
 
+def mark_paid_on_settling(bill, linked, not_linked):
+    """
+    Mark ``bill`` (an event's or a multi-bill) paid because its *Mark paid*
+    box was ticked while a payment was settled, and say what happened, as a
+    sentence or ``''``.
+
+    ``linked`` is whether the payment was settled against the bill, and
+    ``not_linked`` ends the sentence that says it was not. A bill that is
+    gone, already paid or locked by a closed event is left alone and nothing
+    is said. Otherwise it is marked paid when what has been received covers
+    it (:func:`mark_paid_from_payments`). The queue and the split page both
+    come here.
+    """
+    if bill is None or bill.date_paid or bill_closed(bill):
+        return ''
+    if isinstance(bill, MultiBilling):
+        name = first = bill.display_name
+    else:
+        name, first = 'the bill for %s' % bill.event.event_name, 'The bill for %s' % bill.event.event_name
+    if not linked:
+        return "%s was not marked paid, because %s." % (first, not_linked)
+    paid_on = mark_paid_from_payments(bill)
+    if paid_on is None:
+        received, _ = bill_payments(bill)
+        return ("%s was not marked paid: %s of its %s has been received."
+                % (first, dollars(received), dollars(bill.amount)))
+    return "Marked %s paid on %s." % (name, date_format(paid_on, 'M j, Y'))
+
+
 # ---------------------------------------------------------------------------
 # Payments taken back
 #
@@ -692,7 +722,7 @@ def mark_paid_from_payments(bill):
 # made, and take the paid date off the ones it did, after.
 # ---------------------------------------------------------------------------
 
-def _covered(bill):
+def bill_covered(bill):
     """ Whether the payments filed against ``bill`` add up to it. """
     received, _ = bill_payments(bill)
     owed = money(bill.amount)
@@ -726,7 +756,7 @@ def bills_paid_from(entries):
     bills += list(MultiBilling.objects.filter(Q(pk__in=multibills) | Q(events__in=events),
                                               date_paid__isnull=False, paid_note='')
                   .distinct().prefetch_related('events'))
-    return [bill for bill in bills if _covered(bill)]
+    return [bill for bill in bills if bill_covered(bill)]
 
 
 def unpay_uncovered(bills, user):
@@ -741,7 +771,7 @@ def unpay_uncovered(bills, user):
     notes = []
     for bill in bills:
         bill.refresh_from_db(fields=['date_paid', 'paid_note', 'amount'])
-        if not bill.date_paid or bill.paid_note or _covered(bill):
+        if not bill.date_paid or bill.paid_note or bill_covered(bill):
             continue
         if isinstance(bill, MultiBilling):
             name = bill.display_name

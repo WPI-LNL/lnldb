@@ -1,8 +1,9 @@
 {% extends 'base_error.html' %}
+{% load lnldb_tags %}
 
 {% block error %}
     <h1 class="h3">That can't be done here</h1>
     <p>This page doesn't accept that kind of request. If you think that's a mistake, tell our
-        <a href="mailto:lnl-w@wpi.edu">Webmaster</a>.</p>
+        <a href="mailto:{% webmaster_email %}">Webmaster</a>.</p>
     <a class="btn btn-primary" href="{% url "home" %}">LNLDB home</a>
 {% endblock %}

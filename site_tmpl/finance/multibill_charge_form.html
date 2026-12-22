@@ -51,31 +51,3 @@
         </div>
     </div>
 {% endblock %}
-
-{% block finalsay %}
-    {{ block.super }}
-    {% comment %}
-        Shows only the boxes that apply to the kind chosen. Without it every box
-        is on screen and the form clears whichever ones do not apply.
-    {% endcomment %}
-    <script>
-        (function () {
-            var kind = document.getElementById('id_kind');
-            if (!kind) { return; }
-            var shownFor = {
-                quantity: ['oneoff', 'rental'],
-                unit_price: ['oneoff', 'rental'],
-                add_rental_fee: ['rental'],
-                percent: ['percent']
-            };
-            function update() {
-                Object.keys(shownFor).forEach(function (name) {
-                    var row = document.getElementById('div_id_' + name);
-                    if (row) { row.style.display = shownFor[name].indexOf(kind.value) === -1 ? 'none' : ''; }
-                });
-            }
-            kind.addEventListener('change', update);
-            update();
-        })();
-    </script>
-{% endblock %}

@@ -16,7 +16,6 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.formats import date_format
 from django.views.decorators.http import require_POST
 
 from finance import balances
@@ -25,9 +24,9 @@ from finance.filters import filter_context, get_filter_state
 from finance.forms import (BalanceCheckpointForm, FundTransferForm, OpeningBalancesForm,
                            YearCloseForm)
 from finance.locks import locks_books
-from finance.models import (ZERO, BalanceCheckpoint, FiscalYearClose, FundSource,
+from finance.models import (BalanceCheckpoint, FiscalYearClose, FundSource,
                             FundTransfer, books_start_date, current_fiscal_year,
-                            dollars, fiscal_year_bounds, fiscal_year_for, money,
+                            dollars, fiscal_year_bounds, fiscal_year_for,
                             own_fund_for_account)
 
 ONE_DAY = balances.ONE_DAY
@@ -236,16 +235,7 @@ def opening_balances(request):
         if own is None:
             skipped.append(account)
             continue
-        existing = {}
-        for transfer in books.transfers:
-            if transfer.kind != FundTransfer.OPENING or transfer.account_id != account.pk:
-                continue
-            amount = money(transfer.amount)
-            if transfer.to_fund_id != own.pk:
-                existing[transfer.to_fund_id] = existing.get(transfer.to_fund_id, ZERO) + amount
-            if transfer.from_fund_id != own.pk:
-                existing[transfer.from_fund_id] = (existing.get(transfer.from_fund_id, ZERO)
-                                                   - amount)
+        existing = books.opening_split(account, own)
         # A fund with an opening stays on the page once retired or moved to
         # another account: saving writes back only the funds shown.
         funds = list(FundSource.objects.filter(Q(is_active=True, account=account) | Q(pk__in=existing))
@@ -297,62 +287,6 @@ def opening_balances(request):
 # ---------------------------------------------------------------------------
 # The year-end close
 # ---------------------------------------------------------------------------
-
-def _year_checklist(year):
-    """
-    What is still open in a year, as ``[(ok, text, link)]``.
-
-    None of it blocks the close (Workday posts into a year for weeks after it
-    ends, and the Treasurer may close knowing that) but each is something a
-    closing balance would be wrong about.
-    """
-    from finance.models import ParsedTransaction, TransactionStatus, WorkdayTransaction
-
-    first, last = fiscal_year_bounds(year.fiscal_year)
-    lines = WorkdayTransaction.objects.filter(accounting_date__range=(first, last))
-    unreconciled = lines.unreconciled().count()
-    # One left from an earlier year counts too: it is in this year's figures.
-    still_open = ParsedTransaction.objects.filter(
-        parent_transaction__isnull=True, status=TransactionStatus.PENDING, effective_date__lte=last)
-    pending_encumbrances = still_open.count()
-    older = still_open.filter(effective_date__lt=first).exists()
-    queue = '%s?fy=%s' % (reverse('finance:queue'), year.fiscal_year)
-    ledger = '%s?fy=%s&kind=encumbrance' % (reverse('finance:ledger'), 'all' if older else year.fiscal_year)
-
-    out = [
-        (unreconciled == 0,
-         "Every line in FY%s is settled" % str(year.fiscal_year)[-2:]
-         if not unreconciled else
-         "%s line%s still in the queue. Unsettled money shows as its own row and belongs to "
-         "no fund." % (unreconciled, '' if unreconciled == 1 else 's'),
-         None if not unreconciled else queue),
-        (pending_encumbrances == 0,
-         "No encumbrances left open" if not pending_encumbrances else
-         "%s encumbrance%s still open. They carry into next year as "
-         "encumbrances." % (pending_encumbrances, '' if pending_encumbrances == 1 else 's'),
-         None if not pending_encumbrances else ledger),
-    ]
-    for account in year.accounts:
-        at_end = [row for row in account.checkpoints if row.checkpoint.as_of == last]
-        if not account.cash_known:
-            out.append((False, "No Workday balance for %s yet, so its own money cannot be "
-                               "worked out. Enter its June 30 balance below." % account.code,
-                        None))
-        elif not at_end:
-            out.append((False, "No Workday balance for %s on %s to check the ledger against. "
-                               "Enter it below." % (account.code, date_format(last, 'M j, Y')),
-                        None))
-        elif at_end[0].difference:
-            out.append((False, "%s: Workday and the ledger differ by %s on %s. Lines are "
-                               "missing or a balance was copied wrong."
-                        % (account.code, dollars(abs(at_end[0].difference)),
-                           date_format(last, 'M j, Y')),
-                        None))
-        else:
-            out.append((True, "%s agrees with Workday on %s" % (
-                account.code, date_format(last, 'M j, Y')), None))
-    return out
-
 
 @login_required
 @permission_required('finance.close_fiscalyear', raise_exception=True)
@@ -420,7 +354,7 @@ def close_year(request, fiscal_year):
         'year': year,
         'form': form,
         'proposals': proposals,
-        'checklist': _year_checklist(year),
+        'checklist': balances.year_checklist(year),
         'cancel_url': _balances_url(fiscal_year),
     }
     context.update(filter_context(request))

@@ -379,10 +379,6 @@ class Work:
         return sum((line.net for line in self.lines if line.category_name == category_name),
                    ZERO)
 
-    def uses(self, category_name):
-        """ Whether LNL brought anything in that category. """
-        return any(line.category_name == category_name for line in self.lines)
-
 
 def _gear(event):
     """

@@ -11,7 +11,7 @@ from django.urls import resolve, reverse
 from django.utils.http import urlencode
 from urllib.parse import parse_qsl
 
-from data.navigation import AREAS, build_shell, find_area, find_tab
+from data.navigation import AREAS, build_shell, destinations, find_area, find_tab
 
 #: Every link the drop-down menus offered before the shell replaced them
 #: (site_tmpl/admin.nav.html at fedbfff), as URL names, less the equipment, MDM, Messages, Slack reports and Workshops
@@ -77,6 +77,21 @@ class ShellTests(TestCase):
             if _norm(url) not in reachable:
                 missing.append(name)
         self.assertEqual(missing, [], 'Pages the old menus linked to that the shell no longer reaches')
+
+    def test_the_account_menu_and_search_offer_the_same_pages(self):
+        """ The menu under the person's name is drawn from the same list search's Go to reads. """
+        for user, labels in ((self.crew, ['Profile', 'Preferences']),
+                             (self.admin, ['Profile', 'Preferences', 'Office hours', 'Admin site'])):
+            menu = _shell_for(user, reverse('home'))['account']
+            self.assertEqual([a.label for a in menu], labels)
+            self.assertEqual([(d.label, d.url) for d in destinations(user) if d.area == 'Account'],
+                             [(a.label, a.url) for a in menu])
+            self.client.force_login(user)
+            page = self.client.get(reverse('accounts:preferences')).content.decode()
+            for a in menu:
+                self.assertIn('<a class="dropdown-item" href="%s">%s</a>' % (a.url, a.label), page)
+            if 'Admin site' not in labels:
+                self.assertNotIn('>Admin site<', page)
 
     def test_member_without_permissions_sees_only_home(self):
         shell = _shell_for(self.crew, reverse('home'))

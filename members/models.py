@@ -1,6 +1,6 @@
 """Trainings: the kinds, the sessions, and each person's record in a session with their own expiry.
 ``docs/reference/members.rst`` explains the rules."""
-from datetime import date
+from datetime import date, timedelta
 
 import reversion
 from django.conf import settings
@@ -87,6 +87,27 @@ class Trainee(models.Model):
         if self.revoked and (self.revoked_on is None or day >= timezone.localdate(self.revoked_on)):
             return False
         return True
+
+    def expire_now(self):
+        """End this person's training now: its expiry becomes yesterday, the last day it counted."""
+        self.expiration_date = date.today() - timedelta(days=1)
+        self.save()
+
+    def revoke(self, by, reason):
+        """Revoke it, keeping who did, when and why."""
+        self.revoked, self.revoked_by, self.revoked_on, self.revoked_reason = True, by, timezone.now(), reason
+        self.save()
+
+    def restore(self, by, reason):
+        """Undo a revocation. Both reasons go into the person's notes, since the revoked fields are cleared."""
+        revoked_on = timezone.localtime(self.revoked_on).date() if self.revoked_on else None
+        line = 'Revoked {} by {}: {}. Restored {} by {}: {}.'.format(
+            dateformat.format(revoked_on, 'M j, Y') if revoked_on else 'on an unknown date',
+            self.revoked_by or 'unknown', self.revoked_reason or 'no reason given',
+            dateformat.format(timezone.localdate(), 'M j, Y'), by, reason)
+        self.notes = (self.notes.rstrip() + '\n' + line).strip()
+        self.revoked, self.revoked_by, self.revoked_on, self.revoked_reason = False, None, None, ''
+        self.save()
 
 
 def standing_key(trainee):

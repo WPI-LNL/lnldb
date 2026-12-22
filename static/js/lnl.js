@@ -160,8 +160,8 @@
        opens the highlighted one (or, with none highlighted, the full results),
        Escape closes it. "/" or Ctrl+K puts you in the box from anywhere. Without
        JavaScript the box is a plain form that opens the results page. */
-    var KIND_ICON = {event: 'calendar-event', person: 'person', client: 'building', meeting: 'people',
-                     page: 'arrow-return-right'};
+    /* A record's icon comes with it, from its kind in data/search.py. */
+    var PAGE_ICON = 'arrow-return-right';
 
     function quickSearch(form) {
         var input = form.querySelector('input[name=q]');
@@ -229,14 +229,14 @@
             if (data.pages.length) {
                 list.appendChild(head('Go to'));
                 data.pages.forEach(function (p) {
-                    list.appendChild(item(n++, p.url, KIND_ICON.page, p.label, p.where));
+                    list.appendChild(item(n++, p.url, PAGE_ICON, p.label, p.where));
                 });
             }
             if (data.records.length) {
                 list.appendChild(head('Found'));
                 data.records.forEach(function (r) {
                     var meta = (r.close ? 'close match · ' : '') + r.meta;
-                    list.appendChild(item(n++, r.url, KIND_ICON[r.kind] || 'dot', r.label, meta));
+                    list.appendChild(item(n++, r.url, r.icon || 'dot', r.label, meta));
                 });
             }
             if (!n) {
@@ -669,15 +669,19 @@
     });
 
     // A box needed only for some choices: data-shown-for="<name>:<value>" shows its field while that radio choice is
-    // picked, "<name>" while that tick box is ticked, and several, space-separated, while all of them hold. The server
-    // ignores or refuses it otherwise on its own.
+    // picked or that dropdown holds it ("<name>:<value>,<value>" for any of several values), "<name>" while that tick
+    // box is ticked, and several, space-separated, while all of them hold. The server ignores or refuses it otherwise
+    // on its own.
     function shownFor(box) {
         var rules = box.getAttribute('data-shown-for').split(' ').map(function (rule) { return rule.split(':'); });
         var field = box.closest('[id^="div_id_"]') || box.parentElement;
-        var inputs = function (rule) { return document.querySelectorAll('input[name="' + rule[0] + '"]'); };
+        var inputs = function (rule) {
+            return document.querySelectorAll('input[name="' + rule[0] + '"], select[name="' + rule[0] + '"]');
+        };
         var holds = function (rule) {
+            var values = rule.length < 2 ? null : rule[1].split(',');
             return Array.prototype.some.call(inputs(rule), function (input) {
-                return input.checked && (rule.length < 2 || input.value === rule[1]);
+                return (input.checked || input.tagName === 'SELECT') && (!values || values.indexOf(input.value) !== -1);
             });
         };
         var follow = function () { field.hidden = !rules.every(holds); };

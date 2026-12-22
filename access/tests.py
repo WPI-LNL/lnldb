@@ -16,7 +16,8 @@ from events.models import BaseEvent
 from events.states import State
 from events.tests.generators import Event2019Factory, LeadFactory, UserFactory
 
-from . import bulk, lockbox, reminders, tempids
+from . import bulk, lockbox, reminders, removal, tempids
+from .forms import MoveForm
 from .models import (Access, AccessLevel, AccessReason, AccessRequest, BoxEvent, KeyRing, RequestLine,
                      TempCard, TempIDRequest, TempIDSettings, suggest_end)
 
@@ -1058,9 +1059,96 @@ class LockboxTests(ViewTestCase):
         self.assertTrue({'use_keyring', 'change_keyring'} <= set(
             officer.permissions.values_list('codename', flat=True)))
 
+    def test_the_log_names_each_move_and_what_the_check_found(self):
+        self.move('out', in_box=[self.other.pk])
+        url = reverse('access:keys')
+        page = self.client.get(url)
+        self.assertContains(page, '<h2 class="lnl-section-title" id="log">Lockbox log</h2>', html=True)
+        self.assertContains(page, '<th>Box check</th>', html=True)
+        self.assertContains(page, '<td data-label="Ring"><a href="?ring=%d#log">Ring A</a></td>' % self.ring.pk,
+                            html=True)
+        self.assertContains(page, '<a href="?person=%d#log">%s</a>' % (self.user.pk, self.user), html=True)
+        self.assertContains(page, 'Ring C missing')
+        self.assertNotContains(page, 'Show all')
+        page = self.client.get(url, {'ring': self.ring.pk})
+        self.assertContains(page, '<a href="%s#log" class="lnl-section-more fw-normal">Show all</a>' % url, html=True)
+
+    def test_the_form_asks_for_the_same_boxes_in_the_same_order(self):
+        self.assertEqual(list(MoveForm(self.ring, 'out').fields), ['in_box', 'shown'])
+        self.assertEqual(list(MoveForm(self.ring, 'hand-off').fields), ['to', 'shown'])
+
     def test_rings_are_listed_in_their_set_order(self):
         KeyRing.objects.filter(pk=self.third.pk).update(order=1)
         page = self.client.get(reverse('access:keys'))
         self.assertEqual([ring for ring, _, _ in page.context['rings']], [self.third, self.ring, self.other])
         form = self.client.get(reverse('access:key-move', args=[self.ring.pk, 'out'])).context['form']
         self.assertEqual(list(form.fields['in_box'].queryset), [self.third, self.other])
+
+
+class SharedRuleTests(ViewTestCase):
+    """Rules several pages ask: what is held today, taking access away and keeping it, and who may take each step on
+    a temp ID."""
+
+    def setUp(self):
+        super().setUp()
+        self.level = AccessLevel.objects.create(name='Student Org - Example - Office', short_name='Office Group')
+
+    def test_held_says_the_same_for_a_list_and_for_one_row(self):
+        today = datetime.date.today()
+        for status, _ in Access.STATUSES:
+            for ends in (None, today, today - datetime.timedelta(days=1)):
+                Access.objects.create(person=UserFactory.create(), level=self.level, status=status, ends=ends)
+        held = set(Access.objects.held())
+        self.assertEqual(len(held), 2 * len(Access.HOLDING))
+        self.assertEqual(held, {access for access in Access.objects.all() if access.held})
+        self.assertEqual(set(Access.objects.not_held()), set(Access.objects.all()) - held)
+
+    def test_removing_and_keeping_follow_what_wpi_has(self):
+        never_sent = Access.objects.create(person=UserFactory.create(), level=self.level, note='Asked in March')
+        self.assertTrue(removal.removable(never_sent))
+        removal.remove(never_sent, 'Removed early: left')
+        self.assertEqual((never_sent.status, never_sent.note), (Access.REMOVED, 'Asked in March\nRemoved early: left'))
+        self.assertFalse(removal.keep(never_sent))
+        end = datetime.date.today() + datetime.timedelta(days=30)
+        active = Access.objects.create(person=UserFactory.create(), level=self.level, status=Access.ACTIVE, ends=end)
+        removal.remove(active, 'Removed early: left')
+        self.assertEqual((active.status, active.note), (Access.TO_REMOVE, 'Removed early: left'))
+        self.assertFalse(removal.removable(active))
+        active.ends = None
+        self.assertTrue(removal.keep(active))
+        active.refresh_from_db()
+        self.assertEqual((active.status, active.ends), (Access.ACTIVE, end))
+
+    def test_each_temp_id_step_follows_one_status_and_belongs_to_someone(self):
+        def steps(user, made):
+            user = type(user).objects.get(pk=user.pk)  # permissions are read once for each copy of a person
+            return [step for step in ('approve', 'decline', 'put-in', 'hand-over', 'withdraw', 'other')
+                    if tempids.may(user, made, step)]
+
+        approver, puts_in = (UserFactory.create(is_superuser=False) for _ in range(2))
+        approver.user_permissions.add(Permission.objects.get(codename='approve_tempidrequest'))
+        puts_in.user_permissions.add(Permission.objects.get(codename='put_in_tempidrequest'))
+        today = datetime.date.today()
+        made = TempIDRequest.objects.create(person=self.user, asked_by=self.user, starts=today, ends=today)
+        self.assertEqual([steps(who, made) for who in (self.user, approver, puts_in)],
+                         [['withdraw'], ['approve', 'decline'], []])
+        made.status = TempIDRequest.APPROVED
+        self.assertEqual([steps(who, made) for who in (self.user, approver, puts_in)], [['withdraw'], [], ['put-in']])
+        made.physical = True
+        self.assertEqual([steps(who, made) for who in (self.user, approver, puts_in)],
+                         [['withdraw'], ['hand-over'], []])
+        tempids.withdraw(made)
+        made.refresh_from_db()
+        self.assertEqual(made.status, TempIDRequest.WITHDRAWN)
+        self.assertEqual([steps(who, made) for who in (self.user, approver, puts_in)], [[], [], []])
+
+    def test_put_in_has_no_button_until_the_level_is_set(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='put_in_tempidrequest'))
+        today = datetime.date.today()
+        made = TempIDRequest.objects.create(person=self.user, asked_by=self.user, starts=today, ends=today,
+                                            status=TempIDRequest.APPROVED)
+        self.assertFalse(self.client.get(made.get_absolute_url()).context['may_put_in'])
+        settings = TempIDSettings.load()
+        settings.level = self.level
+        settings.save()
+        self.assertTrue(self.client.get(made.get_absolute_url()).context['may_put_in'])

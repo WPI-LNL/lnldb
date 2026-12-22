@@ -16,7 +16,8 @@ How it works
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``
   takes it away, and nobody then lists them as having it. Bulk entry gives a level back on the row someone has already,
   with its first date. The levels ``PP`` (past practical) and ``L`` (licensed) are looked up by short name for the list
-  by PIT and the PDF.
+  by PIT and the PDF: the names are ``NOT_COLUMNS`` and ``LICENSE`` in ``projection/models.py``, beside the querysets
+  both pages share (``grid_levels``, ``holding``, ``ALUMNI``), so renaming either level in the admin takes a change there.
 - **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it. Only
   the person who asked, and whoever has ``projection.edit_pits``, can change or cancel a request.
 - **Bulk showings** (``views.bulk_projection``): step one, in three parts (``data.forms.Section``), says whether the

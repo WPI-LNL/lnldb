@@ -21,9 +21,9 @@
     <tbody>
     {% for user in users %}
         {# Red and amber are for someone still projecting; a retired projectionist's license is no problem. #}
-        {% if user.expired and 'Alum' not in user.user.group_str %}
+        {% if user.expired and not user.is_alumni %}
             <tr class="table-danger">
-        {% elif user.expiring and 'Alum' not in user.user.group_str %}
+        {% elif user.expiring and not user.is_alumni %}
             <tr class="table-warning">
         {% else %}
             <tr>
@@ -36,7 +36,7 @@
                     {% else %}
                         {{ user.user }}
                     {% endpermission %}
-                    {% if 'Alum' not in user.user.group_str %}{% if user.expired %}<span class="lnl-tag lnl-tag-danger">Expired</span>{% elif user.expiring %}<span class="lnl-tag lnl-tag-warn">Expiring soon</span>{% endif %}{% endif %}
+                    {% if not user.is_alumni %}{% if user.expired %}<span class="lnl-tag lnl-tag-danger">Expired</span>{% elif user.expiring %}<span class="lnl-tag lnl-tag-warn">Expiring soon</span>{% endif %}{% endif %}
                 </td>
                 <td>
                     {{ user.level.pit_level|or_dash }}

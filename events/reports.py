@@ -18,8 +18,6 @@ from events.models import BaseEvent, CCReport, CrewAttendanceRecord, EventGroup,
 from events.states import OFF, OVER
 from events.visibility import can_view
 
-#: The shortest report that can be handed in.
-SHORTEST = 20
 #: Reminders go this many days after the event.
 REMIND_AFTER = (1, 8, 15, 22)
 

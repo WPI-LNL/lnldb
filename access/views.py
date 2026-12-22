@@ -16,9 +16,10 @@ from django.urls import reverse
 
 from data.templatetags.lnldb_tags import when
 from data.views import serve_file
+from helpers.moves import VERBS, narrow_log
 from helpers.revision import set_revision_comment
 
-from . import bulk, lockbox, reminders, tempids
+from . import bulk, lockbox, reminders, removal, tempids
 from .forms import (AccessForm, AddAccessForm, DeclineForm, HandOverForm, MoveForm, PickPersonForm, RemindForm,
                     RemoveAccessForm, TempIDForm)
 from .models import (Access, AccessLevel, AccessRequest, BoxEvent, KeyRing, RequestLine, TempCard,
@@ -38,15 +39,13 @@ def access_list(request):
     the next two months, to renew, ``?show=ended`` what ran out on its date or was taken away early. ``?level=<id>``
     narrows to one level."""
     show = request.GET.get('show') if request.GET.get('show') in ('soon', 'ended') else ''
-    today = datetime.date.today()
     rows = Access.objects.select_related('person', 'level').prefetch_related('reasons')
-    held = Q(status__in=Access.HOLDING) & (Q(ends__isnull=True) | Q(ends__gte=today))
     if show == 'soon':
-        rows = rows.filter(held, ends__lte=today + SOON)
+        rows = rows.held().filter(ends__lte=datetime.date.today() + SOON)
     elif show == 'ended':
-        rows = rows.exclude(held).order_by('-ends', 'person__last_name')
+        rows = rows.not_held().order_by('-ends', 'person__last_name')
     else:
-        rows = rows.filter(held)
+        rows = rows.held()
     levels = list(AccessLevel.objects.all())
     level = next((each for each in levels if str(each.pk) == request.GET.get('level')), None)
     if level:
@@ -103,23 +102,17 @@ def access_edit(request, pk):
         return response
     return render(request, 'access/access_edit.html', {
         'form': form, 'msg': str(access), 'access': access, 'back_url': reverse('access:list'),
-        'back_label': "Card access", 'may_remove': removable(access)})
-
-
-def removable(access):
-    """Active access WPI's system still has can be taken away, and access waiting to be sent dropped (or, when WPI
-    still has it, taken away); not while a request waits for WPI's answer, nor once it has ended."""
-    return access.status == Access.TO_REQUEST or (access.status == Access.ACTIVE and access.held_in_wpi)
+        'back_label': "Card access", 'may_remove': removal.removable(access)})
 
 
 @login_required
 @permission_required('access.change_access', raise_exception=True)
 def access_remove(request, pk):
     """Take access away before its end date, saying why. Access WPI has goes on the next request as *to remove*;
-    access never sent is removed at once, with nothing to send."""
+    access never sent is removed at once, with nothing to send (``removal.remove``)."""
     access = get_object_or_404(Access.objects.select_related('person', 'level'), pk=pk)
     back = reverse('access:edit', args=[access.pk])
-    if not removable(access):
+    if not removal.removable(access):
         messages.error(request, "%s can't be removed now: it is %s." % (
             access, "ended" if access.ended else access.get_status_display().lower()))
         return HttpResponseRedirect(back)
@@ -127,11 +120,9 @@ def access_remove(request, pk):
     form = RemoveAccessForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         why = "Removed early: %s" % form.cleaned_data['why']
-        access.status = Access.TO_REMOVE if sent else Access.REMOVED
-        access.note = ('%s\n%s' % (access.note, why)).strip() if access.note else why
         with transaction.atomic():
             reversion.set_comment(why)
-            access.save()
+            removal.remove(access, why)
         if sent:
             messages.success(request, "%s goes on the next request to WPI, to be removed. Keep it undoes that until "
                                       "then." % access)
@@ -148,11 +139,11 @@ def access_remove(request, pk):
 def access_keep(request, pk):
     """Undo a removal that hasn't been sent yet: the access is active again."""
     access = get_object_or_404(Access, pk=pk)
-    if access.status == Access.TO_REMOVE:
-        access.status, access.ends = Access.ACTIVE, access.wpi_ends  # as WPI's system has it
-        with transaction.atomic():
+    with transaction.atomic():
+        kept = removal.keep(access)
+        if kept:
             reversion.set_comment("Kept: the removal was undone before it was sent")
-            access.save()
+    if kept:
         messages.success(request, "Kept %s: the removal won't be sent." % access)
     else:
         messages.error(request, "The removal of %s has already gone to WPI." % access)
@@ -304,37 +295,35 @@ def temp_id_detail(request, pk):
     level = TempIDSettings.load().level
     return render(request, 'access/temp_id.html', {
         'made': made, 'does': tempids.what_it_does(made, level) if level else None, 'set_up': level is not None,
-        'may_approve': made.status == TempIDRequest.ASKED and request.user.has_perm('access.approve_tempidrequest'),
-        'may_put_in': made.status == TempIDRequest.APPROVED and not made.physical and level is not None
-        and request.user.has_perm('access.put_in_tempidrequest'),
-        'may_hand_over': made.status == TempIDRequest.APPROVED and made.physical
-        and request.user.has_perm('access.approve_tempidrequest'),
-        'may_withdraw': made.status in TempIDRequest.OPEN and request.user in (made.person, made.asked_by)})
+        'may_approve': tempids.may(request.user, made, 'approve'),
+        # No button until the level is set in the admin; a press then is told to set it (temp_id_step).
+        'may_put_in': level is not None and tempids.may(request.user, made, 'put-in'),
+        'may_hand_over': tempids.may(request.user, made, 'hand-over'),
+        'may_withdraw': tempids.may(request.user, made, 'withdraw')})
 
 
 @login_required
 @require_POST
 def temp_id_step(request, pk, step):
-    """Approve, put in or withdraw, each only from the status it follows."""
+    """Approve, put in or withdraw, each only from the status it follows and by whoever may (``tempids.may``)."""
     made = _temp_id_for(request, pk)
-    if step == 'approve' and made.status == TempIDRequest.ASKED and \
-            request.user.has_perm('access.approve_tempidrequest'):
+    if not tempids.may(request.user, made, step):
+        raise PermissionDenied
+    if step == 'approve':
         tempids.approve(made, request.user)
         messages.success(request, "Approved. %s is told." % made.person if made.physical else
                          "Approved. Whoever puts temp IDs in is told.")
-    elif step == 'put-in' and made.status == TempIDRequest.APPROVED and not made.physical and \
-            request.user.has_perm('access.put_in_tempidrequest'):
+    elif step == 'put-in':
         if TempIDSettings.load().level is None:
             messages.error(request, "Set the temp ID level in the admin first (Access, Temp ID settings).")
         else:
             access = tempids.put_in(made, request.user)
             messages.success(request, "Marked put in. %s now has %s %s." % (
                 made.person, access.level, "until %s" % when(access.ends) if access.ends else "for good"))
-    elif step == 'withdraw' and made.status in TempIDRequest.OPEN and request.user in (made.person, made.asked_by):
-        made.status = TempIDRequest.WITHDRAWN
-        made.save()
+    elif step == 'withdraw':
+        tempids.withdraw(made)
         messages.success(request, "Withdrawn.")
-    else:
+    else:  # 'decline' and 'hand-over' have their own pages, which ask why and which card
         raise PermissionDenied
     return HttpResponseRedirect(made.get_absolute_url())
 
@@ -344,7 +333,7 @@ def temp_id_step(request, pk, step):
 def temp_id_decline(request, pk):
     """Decline a request waiting for approval, saying why; the person is told."""
     made = _temp_id_for(request, pk)
-    if made.status != TempIDRequest.ASKED:
+    if not tempids.may(request.user, made, 'decline'):
         messages.error(request, "Only a request waiting for approval can be declined.")
         return HttpResponseRedirect(made.get_absolute_url())
     form = DeclineForm(request.POST or None)
@@ -361,7 +350,7 @@ def temp_id_decline(request, pk):
 def temp_id_hand_over(request, pk):
     """Hand a stored physical card over for an approved request that asked for one, which finishes it."""
     made = _temp_id_for(request, pk)
-    if made.status != TempIDRequest.APPROVED or not made.physical:
+    if not tempids.may(request.user, made, 'hand-over'):
         messages.error(request, "Only an approved request for a physical card can have one handed over.")
         return HttpResponseRedirect(made.get_absolute_url())
     form = HandOverForm(request.POST or None)
@@ -428,16 +417,11 @@ def keys(request):
     flagged = lockbox.flagged()
     rings = KeyRing.objects.select_related('owner', 'holder')
     log = BoxEvent.objects.select_related('ring', 'by', 'to').prefetch_related('missing')
-    ring_id, person_id = request.GET.get('ring', ''), request.GET.get('person', '')
-    if ring_id.isdecimal():
-        log = log.filter(ring=ring_id)
-    if person_id.isdecimal():
-        log = log.filter(Q(by=person_id) | Q(to=person_id))
+    log, narrowed = narrow_log(log, request, 'ring')
     rings = [(ring, ring in flagged, lockbox.may_set_reminder(request.user, ring)) for ring in rings]
     rings.sort(key=lambda row: (row[0].holder is None, not row[1]))  # out, then missing, then the rest in order
     return render(request, 'access/keys.html', {
-        'rings': rings,
-        'log': log[:100], 'narrowed': ring_id.isdecimal() or person_id.isdecimal()})
+        'rings': rings, 'log': log, 'narrowed': narrowed})
 
 
 @login_required
@@ -463,7 +447,7 @@ def key_move(request, pk, kind):
                 messages.warning(request, "Exec have been told what wasn't in the box.")
             return HttpResponseRedirect(back)
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "%s key ring %s" % (lockbox.VERBS[kind], ring), 'back_url': back,
+        'form': form, 'msg': "%s key ring %s" % (VERBS[kind], ring), 'back_url': back,
         'sub': "With %s" % ring.holder if ring.holder else "In the box"})
 
 

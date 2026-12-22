@@ -1,0 +1,15 @@
+{% comment %}
+    A list on someone's profile (userdetail.html) that shows its first ten rows and folds the rest away. Takes rows,
+    kind (what each row is, for partials/_profile_row.html: "event", "worked" or "meeting") and noun, the word after
+    the count on the fold ("events"). The event rows read films (from projection_rows) from the page.
+{% endcomment %}
+<ul class="lnl-links mb-3">
+    {% for row in rows|slice:":10" %}{% include 'partials/_profile_row.html' %}{% endfor %}
+</ul>
+{% if rows|length > 10 %}
+    <details class="lnl-more"><summary>All {{ rows|length }} {{ noun }}</summary>
+        <ul class="lnl-links">
+            {% for row in rows|slice:"10:" %}{% include 'partials/_profile_row.html' %}{% endfor %}
+        </ul>
+    </details>
+{% endif %}

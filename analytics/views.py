@@ -9,7 +9,7 @@ import csv
 import io
 
 from django.contrib.auth.decorators import login_required, permission_required
-from django.http import Http404, HttpResponse
+from django.http import Http404
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.http import require_GET
@@ -19,6 +19,7 @@ from events.models import BaseEvent
 from events.visibility import visible_to
 from finance.models import fiscal_year_for, money
 from finance.reports import csv_cell
+from finance.views.reports import csv_response
 
 from . import charts
 from .charts import CHARTS, Ask, Select
@@ -42,9 +43,9 @@ def _ask(params, today):
     term = (next((period for period in started if period.code == params.get('term')), None)
             or terms.term_for(today) or (started[0] if started else None))
     return Ask(today, tuple(range(year - back + 1, year + 1)),
-               count=_one_of(params, 'count', charts.COUNTS, 'events'),
-               split=_one_of(params, 'split', charts.SPLITS, 'kind'),
-               per=_one_of(params, 'per', charts.PER, 'term'), term=term)
+               count=_one_of(params, 'count', charts.COUNTS, Ask.count),
+               split=_one_of(params, 'split', charts.SPLITS, Ask.split),
+               per=_one_of(params, 'per', charts.PER, Ask.per), term=term)
 
 
 def _visible(user, work):
@@ -68,9 +69,7 @@ def _csv(chart, answer):
     writer.writerow([csv_cell(answer.first)] + [csv_cell(series.label) for series in answer.series])
     for label, values in answer.rows():
         writer.writerow([csv_cell(label)] + [cell(value) for value in values])
-    response = HttpResponse(out.getvalue(), content_type='text/csv; charset=utf-8')
-    response['Content-Disposition'] = 'attachment; filename="lnl-analytics-%s.csv"' % chart.key
-    return response
+    return csv_response(out.getvalue(), 'lnl-analytics-%s.csv' % chart.key)
 
 
 @login_required
@@ -87,7 +86,7 @@ def page(request):
         # One chart's file doesn't load the older years only the first chart reads.
         ask.years = (ask.fiscal_year,)
     work = charts.load(ask, request.GET.get('projection'))
-    ask.visible = _visible(request.user, charts.this_year(work, ask))
+    ask.visible = _visible(request.user, charts.shows_this_year(work, ask))
     if asked is not None:
         return _csv(asked, asked.answer(work, ask))
 
@@ -102,6 +101,7 @@ def page(request):
         'cards': cards,
         'tiles': charts.tiles(work, ask),
         'years': years,
+        'page_names': [years.name],
         'kept': [(name, request.GET[name]) for name in PARAMS if request.GET.get(name)],
         'payload': {card['chart'].key: card['answer'].payload() for card in cards if not card['answer'].is_empty},
     })

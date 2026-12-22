@@ -53,31 +53,6 @@
     <p class="lnl-empty-state">No radios can be checked out yet. Whoever edits the radios ticks Can be checked out on the ones that can.</p>
 {% endif %}
 
-<section class="mt-4" aria-labelledby="log">
-    <h2 class="lnl-section-title" id="log">Radio log{% if narrowed %} <a href="{% url 'accounts:radio-checkout' %}#log" class="lnl-section-more fw-normal">Show all</a>{% endif %}</h2>
-    {% if log %}
-    <div class="lnl-table-wrap">
-    <table class="table align-middle lnl-table lnl-stack-table">
-        <thead><tr><th>When</th><th>Radio</th><th>What</th><th>Charger check</th></tr></thead>
-        <tbody>
-        {% for entry in log %}
-            <tr>
-                <td data-col="title">{{ entry.on|when }}</td>
-                <td data-label="Radio"><a href="?radio={{ entry.radio_id }}#log">{{ entry.radio }}</a></td>
-                <td data-label="What">
-                    {{ entry.get_kind_display }} by <a href="?person={{ entry.by_id }}#log">{{ entry.by }}</a>{% if entry.kind == 'hand-off' %} to <a href="?person={{ entry.to_id }}#log">{{ entry.to }}</a>{% endif %}
-                </td>
-                <td data-label="Charger check">
-                    {% for gone in entry.missing.all %}<span class="lnl-tag lnl-tag-danger text-wrap mb-1 mb-md-0">{{ gone }} missing</span> {% endfor %}
-                    {% if entry.kind == 'hand-off' %}<span class="lnl-na">&mdash;</span>{% elif not entry.missing.all %}<span class="text-body-secondary">All there</span>{% endif %}
-                </td>
-            </tr>
-        {% endfor %}
-        </tbody>
-    </table>
-    </div>
-    {% else %}
-        <p class="lnl-empty-state">Nothing in the log{% if narrowed %} for this{% endif %}.</p>
-    {% endif %}
-</section>
+{% url 'accounts:radio-checkout' as all_url %}
+{% include 'partials/_move_log.html' with title='Radio log' what='Radio' query='radio' check='Charger check' %}
 {% endblock %}

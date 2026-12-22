@@ -22,6 +22,11 @@ from projection import film_showings
 from projection.models import FilmShowing, PitInstance, PITLevel, Projectionist, PitRequest, Night
 
 
+#: What each picker here has always been given: a string where jQuery UI wants an object, naming an element no page has.
+#: Kept as it is until the three forms are looked at in a browser, since the dropdown may open elsewhere without it.
+_PICKER = {'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"}
+
+
 class ProjectionistUpdateForm(forms.ModelForm):
     """A projectionist's license number and expiry."""
 
@@ -60,8 +65,7 @@ class ProjectionistForm(forms.ModelForm):
         )
         super().__init__(*args, **kwargs)
 
-    user = AutoCompleteSelectField('Users', required=True, plugin_options={
-        'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
+    user = AutoCompleteSelectField('Users', required=True, plugin_options=_PICKER)
 
     class Meta:
         model = Projectionist
@@ -104,8 +108,7 @@ class BulkUpdateForm(forms.Form):
         )
         super().__init__(*args, **kwargs)
 
-    users = AutoCompleteSelectMultipleField('Users', required=True, plugin_options={
-        'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
+    users = AutoCompleteSelectMultipleField('Users', required=True, plugin_options=_PICKER)
     date = forms.DateField()
     pit_level = forms.ModelChoiceField(queryset=PITLevel.objects.all(), empty_label=None, label="PIT level")
 
@@ -114,8 +117,7 @@ class BulkUpdateForm(forms.Form):
         i = self.cleaned_data
         for user in i['users']:
             p, created = Projectionist.objects.get_or_create(user_id=user)
-            if not PitInstance.objects.filter(projectionist=p, pit_level=i['pit_level']).update(valid=True):
-                PitInstance.objects.create(projectionist=p, pit_level=i['pit_level'], created_on=i['date'])
+            p.grant(i['pit_level'], i['date'])
 
 
 PITFormset = inlineformset_factory(Projectionist, PitInstance, form=InstanceForm, formset=LinesInlineFormSet)
@@ -235,10 +237,9 @@ class BulkCreateForm(forms.Form):
                                         'aren&rsquo;t advertised, such as the CS department&rsquo;s weekly film.</span>'))))
     showing = forms.ChoiceField(label="Who is showing the films?", initial=LNL, widget=forms.RadioSelect,
                                 choices=((LNL, "LNL"), (CLIENT, "Another organization")))
-    contact = AutoCompleteSelectField('Users', required=True, label="Requester", plugin_options={
-        'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
-    billing = AutoCompleteSelectField('Orgs', required=False, label="Payer", help_text="Billed for the showings, a bill for each week.", show_help_text=False, plugin_options={
-        'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
+    contact = AutoCompleteSelectField('Users', required=True, label="Requester", plugin_options=_PICKER)
+    billing = AutoCompleteSelectField('Orgs', required=False, label="Payer", show_help_text=False,
+                                      help_text="Billed for the showings, a bill for each week.", plugin_options=_PICKER)
     sga_funded = forms.BooleanField(label="SGA-funded", required=False,
                                     help_text="For another organization whose showings SGA covers in full.")
     gets_rights = forms.BooleanField(
@@ -343,7 +344,7 @@ class DateEntryFormSetBase(forms.Form):
             if film_showing is not None:
                 film_showing.save()
             group = EventGroup.objects.create(
-                name=_group_name(film_showing, series)[:128], program=program, payer=None if lnl_own else payer,
+                name=_group_name(film_showing, series)[:film_showings.GROUP_NAME_MAX], program=program, payer=None if lnl_own else payer,
                 lnl_own=lnl_own, location=basics['location'])
             for n, offset in enumerate(nights, start=1):
                 event = prepare(Event2019(

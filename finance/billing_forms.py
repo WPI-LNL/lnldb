@@ -278,6 +278,11 @@ class MultiBillChargeForm(forms.ModelForm):
         if self.instance.pk:
             self.fields['add_rental_fee'].initial = self.instance.rental_fee_percent is not None
         self.fields['quantity'].min_value = 1
+        # Only the boxes of the kind chosen are on screen (lnl.js, data-shown-for); clean() clears the rest.
+        priced = '%s,%s' % (MultiBillingCharge.ONE_OFF, MultiBillingCharge.RENTAL)
+        for name, kinds in (('quantity', priced), ('unit_price', priced),
+                            ('add_rental_fee', MultiBillingCharge.RENTAL), ('percent', MultiBillingCharge.PERCENT)):
+            self.fields[name].widget.attrs['data-shown-for'] = 'kind:%s' % kinds
         self.helper = finance_form_helper()
         self.helper.layout = Layout('kind', 'description', 'quantity', 'unit_price', 'add_rental_fee', 'percent')
 

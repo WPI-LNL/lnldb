@@ -246,7 +246,7 @@ class BillPagesTakeTurnsTests(TakingTurnsTestCase):
         words = {'subject': 'Your bill', 'message': 'Here it is.', 'email_to_users': str(self.user.pk)}
         for url in (reverse('finance:multibill-email', args=[self.multi.pk]),
                     reverse('finance:bill-email', args=[self.gala.pk, self.bill.pk])):
-            with self.subTest(url), mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page), \
+            with self.subTest(url), mock.patch('finance.multibill_invoice.write_weasyprint_pdf', blank_page), \
                     mock.patch('finance.views.billing.generate_event_bill_pdf_standalone', return_value=b'%PDF'):
                 mail.outbox.clear()
                 with self.captureOnCommitCallbacks(execute=True):
@@ -263,7 +263,7 @@ class BillPagesTakeTurnsTests(TakingTurnsTestCase):
                                               description='Crew call', quantity=1, unit_price=Decimal('50.00'))
 
         with self.while_waiting(add_a_charge, 'finance.views.billing'), \
-                mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page):
+                mock.patch('finance.multibill_invoice.write_weasyprint_pdf', blank_page):
             self.client.post(reverse('finance:multibill-email', args=[self.multi.pk]),
                              {'subject': 'Your bill', 'message': 'Here it is.', 'email_to_users': str(self.user.pk)})
         self.multi.refresh_from_db()

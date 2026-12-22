@@ -173,12 +173,12 @@ class User(AbstractUser):
 
     @property
     def owns(self):
-        """Organizations the user owns"""
+        """Organizations the user owns. Unused: only the watson registration (``apps.py``) reads it."""
         return ', '.join(map(str, self.orgowner.all()))
 
     @property
     def orgs(self):
-        """Organizations the user belongs to"""
+        """Organizations the user belongs to. Unused: only the watson registration (``apps.py``) reads it."""
         return ', '.join(map(str, self.orgusers.all()))
 
     @property
@@ -353,6 +353,11 @@ class RadioMove(Model):
         verbose_name = 'radio log entry'
         verbose_name_plural = 'radio log'
 
+    @property
+    def item(self):
+        """The radio, by the name the log table reads (``partials/_move_log.html``, shared with the lockbox log)."""
+        return self.radio
+
 
 class Officer(Model):
     """An officer position, such as Treasurer, and who holds it. The club's website reads these through the API."""
@@ -373,6 +378,16 @@ class Officer(Model):
         """Who does this job now: the first person standing in for it, or whoever holds it. None if nobody does."""
         stand_in = self.stand_ins.filter(user__isnull=False).order_by('order', 'pk').first()
         return stand_in.user if stand_in else self.user
+
+    def vacate(self):
+        """Nobody holds the position now, and it shows no photo."""
+        self.user = self.img = None
+        self.save()
+
+    def give_to(self, user):
+        """``user`` holds the position now, and it shows their photo if they have one."""
+        self.user, self.img = user, ProfilePhoto.objects.filter(officer=user).first()
+        self.save()
 
 
 event_fields = [

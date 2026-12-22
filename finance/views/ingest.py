@@ -20,11 +20,11 @@ from django.db import IntegrityError, transaction
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
-from django.utils.formats import date_format
 from django.views.decorators.http import require_POST
 
-from finance.billing import bill_closed, bills_paid_from, mark_paid_from_payments, payment_offer, unpay_uncovered
-from finance.calculators import bill_payments, latest_bill
+from finance.billing import (bill_closed, bill_covered, bills_paid_from, mark_paid_on_settling, payment_offer,
+                             unpay_uncovered)
+from finance.calculators import latest_bill
 from finance.filters import back_to, filter_context, get_filter_state
 from finance.checks import (OverrideForm, acknowledge, checks_payload, note_override, overrides_for,
                             record_overrides, saved_past, stopped_page, take_checks, unique_checks)
@@ -33,7 +33,7 @@ from finance.encumbrances import (charged_to, draw_from_encumbrance, draw_messag
                                   whole_draw_message, withdraw_entry)
 from finance.forms import (BulkEncumbranceForm, BulkReconcileForm, EncumbranceForm,
                            EncumbranceLineFormSet, POEncumbranceLineForm, ReconcileForm,
-                           WorkdayCSVUploadForm, rows_and_blank, share_row_choices)
+                           WorkdayCSVUploadForm, cross_year_problem, rows_and_blank, share_row_choices)
 from finance.importers import (PURCHASE_ORDERS, ImportError_, discard_staged, export_kind,
                                import_workday_export, purge_stale_staged, read_staged, stage_upload)
 from finance.locks import lock_books, locks_books
@@ -54,6 +54,18 @@ STAGED_SESSION_KEY = 'finance_staged_import'
 
 #: The same for a Purchase Order Status report waiting for its review page.
 PO_STAGED_SESSION_KEY = 'finance_staged_purchase_orders'
+
+#: Lines to settle on one page of the queue.
+QUEUE_PAGE = 25
+#: How many of an import's problem rows the banner after it names. The rest are counted.
+BANNER_ERRORS = 10
+#: How many problem rows, and how many lines resembling one already in the
+#: ledger, a confirmation or review page lists, and how many look-alikes the
+#: banner names. Fewer than the banner's errors: the page is read before
+#: anything is saved, and the file can still be fixed and uploaded again.
+LISTED = 5
+#: The rows of a file shown on its confirmation page, and the unmapped Workday categories a banner names.
+PREVIEW_ROWS = 8
 
 
 @login_required
@@ -76,7 +88,7 @@ def queue(request):
         state.apply_to_workday(WorkdayTransaction.objects.unreconciled())
         .order_by('-accounting_date', '-pk'))
 
-    paginator = Paginator(unreconciled, 25)
+    paginator = Paginator(unreconciled, QUEUE_PAGE)
     page = paginator.get_page(request.GET.get('page'))
 
     # Loaded once for the whole page rather than per row.
@@ -212,20 +224,20 @@ def _report_import(request, result, dry_run=False):
     if result.duplicate_count and not result.created_count:
         messages.info(request, "Every line in that file had already been imported.")
 
-    for row in result.errors[:10]:
+    for row in result.errors[:BANNER_ERRORS]:
         messages.warning(request, "Line %s: %s" % (row.line_number, row.message))
-    if result.error_count > 10:
-        messages.warning(request, "...and %s more problem rows." % (result.error_count - 10))
+    if result.error_count > BANNER_ERRORS:
+        messages.warning(request, "...and %s more problem rows." % (result.error_count - BANNER_ERRORS))
 
     # Louder than an error would be wrong (these rows are fine as far as the
     # ledger can tell) but quieter than this is how a double-counted line got
     # all the way to a reconciled entry without anyone seeing it.
     suspects = result.suspects
-    for row in suspects[:5]:
+    for row in suspects[:LISTED]:
         messages.warning(request, "Line %s: %s" % (row.line_number, row.warning))
-    if len(suspects) > 5:
+    if len(suspects) > LISTED:
         messages.warning(request, "...and %s more line(s) resembling something already in "
-                                  "the ledger." % (len(suspects) - 5))
+                                  "the ledger." % (len(suspects) - LISTED))
 
     # A Workday spend category nothing maps is a category the Treasurer will
     # pick by hand on every line that carries it. One admin row ends that.
@@ -237,7 +249,7 @@ def _report_import(request, result, dry_run=False):
             "Suggestion Rules and those lines will fill themselves in: %s"
             % ("these Workday categories" if len(unmapped) > 1 else "this Workday category",
                ", ".join("%s (%s line%s)" % (name, count, '' if count == 1 else 's')
-                         for name, count in unmapped[:8])))
+                         for name, count in unmapped[:PREVIEW_ROWS])))
 
     if result.unmapped_headers:
         messages.info(
@@ -416,15 +428,15 @@ def upload(request):
                           if moved else []),
         'duplicate_count': result.duplicate_count,
         'error_count': result.error_count,
-        'errors': result.errors[:5],
-        'more_errors': max(0, result.error_count - 5),
-        'suspects': result.suspects[:5],
+        'errors': result.errors[:LISTED],
+        'more_errors': max(0, result.error_count - LISTED),
+        'suspects': result.suspects[:LISTED],
         'suspect_count': len(result.suspects),
-        'more_suspects': max(0, len(result.suspects) - 5),
+        'more_suspects': max(0, len(result.suspects) - LISTED),
         # Enough of the file to recognize it as the right one, without
         # reprinting a 253-line export on a confirmation screen.
-        'preview_rows': [r.preview for r in result.created[:8]],
-        'preview_more': max(0, result.created_count - 8),
+        'preview_rows': [r.preview for r in result.created[:PREVIEW_ROWS]],
+        'preview_more': max(0, result.created_count - PREVIEW_ROWS),
         'net_total': sum((r.preview.get('net_amount') or Decimal('0.00')
                           for r in result.created), Decimal('0.00')),
         'orders_filename': (request.session.get(PO_STAGED_SESSION_KEY) or {}).get('filename'),
@@ -553,8 +565,8 @@ def po_review(request):
         'fin_page': 'queue',
         'review': review,
         'filename': staged.get('filename', ''),
-        'errors': po_file.errors[:5],
-        'more_errors': max(0, len(po_file.errors) - 5),
+        'errors': po_file.errors[:LISTED],
+        'more_errors': max(0, len(po_file.errors) - LISTED),
     }
     context.update(filter_context(request))
     return render(request, 'finance/po_review.html', context)
@@ -666,27 +678,15 @@ def _mark_paid_on_filing(request, entry):
     ticked = request.POST.get('mark_bill_paid', '')
     if ticked.isdecimal():
         bill = Billing.objects.select_related('event').filter(pk=ticked).first()
-        if bill is None or bill.date_paid or bill.event.closed:
-            return ''
-        if entry.linked_event_id != bill.event_id or entry.refund_of_id:
-            return ("The bill for %s was not marked paid, because the payment was linked to another "
-                    "event." % bill.event.event_name)
-        paid_on = mark_paid_from_payments(bill)
-        if paid_on is None:
-            received, _ = bill_payments(bill)
-            return ("The bill for %s was not marked paid: %s of its %s has been received."
-                    % (bill.event.event_name, dollars(received), dollars(bill.amount)))
-        return "Marked the bill for %s paid on %s." % (bill.event.event_name, date_format(paid_on, 'M j, Y'))
+        linked = bill is not None and entry.linked_event_id == bill.event_id and not entry.refund_of_id
+        return mark_paid_on_settling(bill, linked, "the payment was linked to another event")
     if request.POST.get('bill_offered') or not entry.linked_event_id or entry.refund_of_id or entry.amount <= 0:
         return ''
     from events.models import BaseEvent
 
     event = BaseEvent.objects.filter(pk=entry.linked_event_id).prefetch_related('billings', 'multibillings').first()
     bill = latest_bill(event) if event is not None else None
-    if bill is None or bill.date_paid or event.closed:
-        return ''
-    received, _ = bill_payments(bill)
-    if received < money(bill.amount) or money(bill.amount) <= ZERO:
+    if bill is None or bill.date_paid or event.closed or not bill_covered(bill):
         return ''
     return ("The payments received now cover the bill for %s. Mark it paid from the Billing page."
             % (bill.display_name if not isinstance(bill, Billing) else event.event_name))
@@ -701,24 +701,12 @@ def _mark_multibill_paid_on_filing(request, entry):
     ticked = request.POST.get('mark_multibill_paid', '')
     if ticked.isdecimal():
         bill = MultiBilling.objects.filter(pk=ticked).prefetch_related('events').first()
-        if bill is None or bill.date_paid or bill_closed(bill):
-            return ''
-        if entry.linked_multibill_id != bill.pk:
-            return ("%s was not marked paid, because the payment was not linked to it."
-                    % bill.display_name)
-        paid_on = mark_paid_from_payments(bill)
-        if paid_on is None:
-            received, _ = bill_payments(bill)
-            return ("%s was not marked paid: %s of its %s has been received."
-                    % (bill.display_name, dollars(received), dollars(bill.amount)))
-        return "Marked %s paid on %s." % (bill.display_name, date_format(paid_on, 'M j, Y'))
+        linked = bill is not None and entry.linked_multibill_id == bill.pk
+        return mark_paid_on_settling(bill, linked, "the payment was not linked to it")
     if request.POST.get('bill_offered'):
         return ''
     bill = entry.linked_multibill
-    if bill.date_paid or bill_closed(bill):
-        return ''
-    received, _ = bill_payments(bill)
-    if received < money(bill.amount) or money(bill.amount) <= ZERO:
+    if bill.date_paid or bill_closed(bill) or not bill_covered(bill):
         return ''
     return ("The payments received now cover %s. Mark it paid from the Billing page."
             % bill.display_name)
@@ -1372,7 +1360,8 @@ def _bulk_entry(txn, answers, user):
 
     A funding request line belongs to a fiscal year, and a selection can
     straddle a July. The model doesn't check the year (only the entry forms
-    do, and none is used here), so it is checked here for each row.
+    do, and none is used here), so it is checked here for each row, with the
+    forms' own :func:`~finance.forms.cross_year_problem`.
     """
     line = answers.get('fr_line_target')
     entry = ParsedTransaction(
@@ -1385,12 +1374,8 @@ def _bulk_entry(txn, answers, user):
         project_tag=answers.get('project_tag'),
         fr_line_target=line,
         created_by=user)
-    entry_year = fiscal_year_for(txn.accounting_date)
-    if line is not None and line.funding_request.fiscal_year != entry_year:
-        request = line.funding_request
-        other_year = "This is FY%s spending but %s is an FY%s %s." % (
-            str(entry_year)[-2:], request.name, str(request.fiscal_year)[-2:],
-            "budget" if request.is_budget else "request")
+    other_year = cross_year_problem(line, fiscal_year_for(txn.accounting_date)) if line is not None else ''
+    if other_year:
         if not answers.get('allow_cross_year_fr'):
             raise ValidationError({'fr_line_target': [
                 "%s If that is right, tick “Other year”." % other_year]})

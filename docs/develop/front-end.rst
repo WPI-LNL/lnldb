@@ -224,8 +224,9 @@ while empty its calendar opens on the first one's month. A button with ``data-fi
 date> <last date>"`` (ISO dates) fills both, as the bulk film form's term buttons do.
 
 A box needed only for some choices takes ``data-shown-for``: ``"<radio name>:<value>"`` shows its field only while that
-radio choice is picked, ``"<tick box name>"`` only while that box is ticked, and several, space-separated, only while
-all of them hold (``"showing:client gets_rights"``). The server still has to ignore or refuse it for the other choices,
+radio choice is picked, the same with a dropdown's name while the dropdown holds that value (``"kind:oneoff,rental"``
+for either of two values, as a multi-bill's charge form does), ``"<tick box name>"`` only while that box is ticked, and
+several, space-separated, only while all of them hold (``"showing:client gets_rights"``). The server still has to ignore or refuse it for the other choices,
 as the bulk film form's name for its showings does.
 
 **Dropdowns** are Django's own select, drawn by ``site_tmpl/django/forms/widgets/select.html``: the same markup as

@@ -1,0 +1,35 @@
+{% comment %}
+    What SGA paid towards a funding request or a budget (``payments``), one
+    row an entry. Money going the other way is tagged: a budget's unspent
+    money goes back to SGA every year (``budget`` set), while a request's is
+    only ever taken back by mistake or correction.
+{% endcomment %}
+{% load finance_extras %}
+<div class="lnl-table-wrap">
+    <table class="table table-hover lnl-table lnl-stack-table fin-title-first">
+        <thead>
+            <tr><th>Date</th><th>Description</th><th>Workday</th><th class="lnl-num">Amount</th></tr>
+        </thead>
+        <tbody>
+            {% for entry in payments %}
+                <tr>
+                    <td data-label="Date" class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
+                    <td data-col="title">
+                        <a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:"(untitled)" }}</a>
+                        {% if budget %}
+                            {% if entry.amount < 0 %}<span class="lnl-tag">Returned to SGA</span>{% endif %}
+                        {% elif entry.is_sga_return %}
+                            <span class="lnl-tag lnl-tag-danger">Taken back</span>
+                        {% endif %}
+                    </td>
+                    <td {% if entry.parent_transaction %}data-label="Workday"{% else %}data-col="spacer"{% endif %}>
+                        {% if entry.parent_transaction %}
+                            <a href="{% url 'finance:txn-detail' entry.parent_transaction.pk %}">{{ entry.parent_transaction.reference }}</a>
+                        {% endif %}
+                    </td>
+                    <td data-label="Amount" class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

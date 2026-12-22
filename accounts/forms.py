@@ -15,19 +15,11 @@ from django.utils.functional import cached_property
 from ajax_select.fields import AutoCompleteSelectField
 
 from data.forms import FieldAccessForm, FieldAccessLevel, LinesModelFormSet, Section
+from helpers.moves import TickedMoveForm
 from meetings.models import MeetingType
 from . import graph, radios
-from .models import Officer, ProfilePhoto, Radio, RadioMove, event_fields, mdc_key, UserPreferences
-from .ldap import get_student_id
-
-
-def members_by_mdc():
-    """The names of the members who send each MDC, by the part of it the radios use."""
-    found = {}
-    for first, last, mdc in get_user_model().objects.exclude(mdc__isnull=True).exclude(mdc='').values_list(
-            'first_name', 'last_name', 'mdc'):
-        found.setdefault(mdc_key(mdc), []).append(first + " " + last)  # as User.name
-    return found
+from .mdc import members_by_mdc
+from .models import Officer, ProfilePhoto, Radio, event_fields, mdc_key, UserPreferences
 
 
 class RadioForm(forms.ModelForm):
@@ -99,27 +91,17 @@ class RadioFormSet(LinesModelFormSet):
         return super().save(commit)
 
 
-class RadioMoveForm(forms.Form):
+class RadioMoveForm(TickedMoveForm):
     """Checking a radio out or in, with the other radios in the charger, which start unticked so each is looked for;
     or handing it off, to whom."""
-    to = AutoCompleteSelectField('Members', label="Hand it to")
     in_charger = forms.ModelMultipleChoiceField(
         Radio.objects.none(), required=False, widget=forms.CheckboxSelectMultiple,
         label="Tick each radio you can see in the charger",
         help_text="Any not ticked show as missing until a later check finds them.")
-    shown = forms.CharField(required=False, widget=forms.HiddenInput)  # the radios the page asks about
+    ticks = 'in_charger'
 
     def __init__(self, radio, kind, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['in_charger'].queryset = radios.expected_in_charger(radio)
-        self.fields['shown'].initial = ' '.join(str(other.pk) for other in self.fields['in_charger'].queryset)
-        if kind != RadioMove.HAND_OFF:
-            del self.fields['to']
-        if kind == RadioMove.HAND_OFF or not self.fields['in_charger'].queryset.exists():
-            del self.fields['in_charger']  # a hand-off happens away from the charger; with every other radio out, none to tick
-        self.helper = FormHelper()
-        self.helper.layout = Layout(*(Field(name, wrapper_class='lnl-tick-tiles') if name == 'in_charger' else name
-                                      for name in self.fields), FormActions(Submit('save', radios.VERBS[kind])))
+        super().__init__(radios.expected_in_charger(radio), kind, *args, **kwargs)
 
     def clean_to(self):
         to = self.cleaned_data['to']
@@ -128,9 +110,9 @@ class RadioMoveForm(forms.Form):
                                         "guidelines can be handed a radio.")
         return to
 
-    def clean_shown(self):
-        """The radios the page asked about, or None when it didn't say."""
-        return self.cleaned_data['shown'].split() if self.add_prefix('shown') in self.data else None
+
+#: A section heading inside a form of the new member wizard.
+SECTION_HEADING = '<h2 class="h5 border-bottom pb-1 mt-4 mb-3">%s</h2>'
 
 
 class RepeaterAgreementForm(forms.Form):
@@ -150,7 +132,7 @@ class RepeaterAgreementForm(forms.Form):
             'Guidelines</a>.</p><p>By agreeing, I acknowledge that I have read, fully understood, and will abide by the '
             'LNL Repeater Guidelines. I understand that my LNL repeater access can be revoked under the guidelines or '
             'at the discretion of the LNL Executive Board at any time.</p>' % (
-                '<h2 class="h5 border-bottom pb-1 mt-4 mb-3">Radios</h2>' if onboarding else '',
+                SECTION_HEADING % 'Radios' if onboarding else '',
                 settings.REPEATER_GUIDELINES_URL))
         self.helper.layout = Layout(text, 'answer', *([] if onboarding else [FormActions(Submit('save', 'Save'))]))
 
@@ -201,7 +183,7 @@ class RadioTransferForm(RadioNoteForm):
     def __init__(self, radio, *args, **kwargs):
         super().__init__(*args, button='Ask to transfer', **kwargs)
         self.radio = radio
-        self.helper.layout = Layout('to', 'note', FormActions(Submit('save', 'Ask to transfer')))
+        self.helper.layout.insert(0, 'to')
 
     def clean_to(self):
         to = self.cleaned_data['to']
@@ -269,12 +251,7 @@ class UserEditForm(FieldAccessForm):
     def clean_student_id(self):
         """One ID, one account. A member who leaves it blank gets their ID from WPI's servers, when ``SYNC_STUDENT_ID``
         is on."""
-        student_id = graph.typed_wpi_id(self.instance, self.cleaned_data.get('student_id'))
-        if not student_id and self.instance.is_lnl and settings.SYNC_STUDENT_ID:
-            uid = graph.wpi_id(get_student_id(self.instance.username))
-            if uid and not graph.taken(self.instance, uid):
-                return uid
-        return student_id
+        return graph.wpi_id_for_form(self.instance, self.cleaned_data.get('student_id'), lookup=self.instance.is_lnl)
 
     def save(self, commit=True):
         if 'repeater_agreement' in self.changed_data:
@@ -283,18 +260,11 @@ class UserEditForm(FieldAccessForm):
         super().save(commit)
 
         if 'title' in self.changed_data:
-            officer_info = Officer.objects.filter(user=self.instance).first()
-            if officer_info:
-                officer_info.user = None
-                officer_info.img = None
-                officer_info.save()
-
+            held = Officer.objects.filter(user=self.instance).first()
+            if held:
+                held.vacate()
             if self.cleaned_data['title']:
-                officer_info = Officer.objects.get(pk=self.cleaned_data['title'].pk)
-                officer_info.user = self.instance
-                profile_photo = ProfilePhoto.objects.filter(officer=self.instance).first()
-                officer_info.img = profile_photo
-                officer_info.save()
+                Officer.objects.get(pk=self.cleaned_data['title'].pk).give_to(self.instance)
         return self.instance
 
     class Meta:
@@ -310,9 +280,6 @@ class UserEditForm(FieldAccessForm):
         widgets = {'groups': forms.CheckboxSelectMultiple}
 
     class FieldAccess:
-        def __init__(self):
-            pass
-
         thisisme = FieldAccessLevel(
             lambda user, instance: (user == instance) and not user.locked,
             enable=('email', 'first_name', 'last_name', 'addr', 'wpibox', 'phone', 'class_year', 'nickname',

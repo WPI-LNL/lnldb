@@ -69,8 +69,12 @@ DEBUG = env.bool("DEBUG", default=True)
 
 SAML2_ENABLED = env.bool('SAML2_ENABLED', default=False)
 
+# The Webmaster's address: error emails, the API's contact, and every "write to our Webmaster" on a page
+# ({% webmaster_email %}). Only 500.html, which is drawn without tags or context, writes it out again.
+WEBMASTER_EMAIL = 'lnl-w@wpi.edu'
+
 ADMINS = (
-    ('LNL Webmaster', 'lnl-w@wpi.edu'),
+    ('LNL Webmaster', WEBMASTER_EMAIL),
 )
 
 MANAGERS = ADMINS
@@ -474,7 +478,7 @@ SPECTACULAR_SETTINGS = {
     'VERSION': '1.0.0',
     'CONTACT': {
         'name': 'LNL Webmaster',
-        'email': 'lnl-w@wpi.edu'
+        'email': WEBMASTER_EMAIL
     },
     'SERVE_PUBLIC': False,
     'SERVE_PERMISSIONS': ['rest_framework.permissions.IsAuthenticated'],
@@ -495,7 +499,7 @@ EMAIL_TARGET_VP = "lnl-vp@wpi.edu"
 EMAIL_TARGET_VP_DB = "gr-lnl-vp-db@wpi.edu"
 EMAIL_TARGET_S = "lnl-s@wpi.edu"
 EMAIL_TARGET_T = "lnl-t@wpi.edu"
-EMAIL_TARGET_W = "lnl-w@wpi.edu"
+EMAIL_TARGET_W = WEBMASTER_EMAIL
 EMAIL_TARGET_HP = "lnl-hp@wpi.edu"
 
 SEND_EMAIL_ORG_TRANSFER = True

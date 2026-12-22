@@ -5,17 +5,18 @@ import datetime
 from ajax_select.fields import AutoCompleteSelectField
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Field, Layout, Submit
+from crispy_forms.layout import Layout, Submit
 from django import forms
 from django.utils import timezone
 
 from events.crew import chiefs_of
 from events.models import BaseEvent
 from events.states import NOT_OFF
+from helpers.moves import TickedMoveForm
 from helpers.widgets import NativeDateInput
 
-from .lockbox import VERBS, expected_in_box, may_hold
-from .models import (Access, AccessLevel, AccessReason, BoxEvent, KeyRing, TempCard, TempIDRequest, TempIDSettings,
+from .lockbox import expected_in_box, may_hold
+from .models import (Access, AccessLevel, AccessReason, KeyRing, TempCard, TempIDRequest, TempIDSettings,
                      suggest_end)
 from .tempids import may_ask, suggest
 
@@ -271,36 +272,22 @@ class HandOverForm(forms.Form):
         self.helper.layout = Layout('card', FormActions(Submit('save', 'Hand over')))
 
 
-class MoveForm(forms.Form):
+class MoveForm(TickedMoveForm):
     """Checking a key ring out or in, with the other rings in the box, which start unticked so each is looked for; or
     handing it off, to whom."""
-    to = AutoCompleteSelectField('Members', label="Hand it to")
     in_box = forms.ModelMultipleChoiceField(
         KeyRing.objects.none(), required=False, widget=forms.CheckboxSelectMultiple,
         label="Tick each ring you can see in the box", help_text="Exec are told of any that aren't there.")
-    shown = forms.CharField(required=False, widget=forms.HiddenInput)  # the rings the page asks about
+    ticks = 'in_box'
 
     def __init__(self, ring, kind, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['in_box'].queryset = expected_in_box(ring)
-        self.fields['shown'].initial = ' '.join(str(other.pk) for other in self.fields['in_box'].queryset)
-        if kind != BoxEvent.HAND_OFF:
-            del self.fields['to']
-        if kind == BoxEvent.HAND_OFF or not self.fields['in_box'].queryset.exists():
-            del self.fields['in_box']  # A hand-off happens away from the box; with every other ring out, none to tick.
-        self.helper = FormHelper()
-        self.helper.layout = Layout(*(Field(name, wrapper_class='lnl-tick-tiles') if name == 'in_box' else name
-                                      for name in self.fields), FormActions(Submit('save', VERBS[kind])))
+        super().__init__(expected_in_box(ring), kind, *args, **kwargs)
 
     def clean_to(self):
         to = self.cleaned_data['to']
         if not may_hold(to):
             raise forms.ValidationError("Only an Active member, officer or alum can be handed a ring.")
         return to
-
-    def clean_shown(self):
-        """The rings the page asked about, or None when it didn't say."""
-        return self.cleaned_data['shown'].split() if self.add_prefix('shown') in self.data else None
 
 
 class RemindForm(forms.ModelForm):

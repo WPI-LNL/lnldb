@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from data.dates import day_end, midnight
-from events.models import BaseEvent
+from events.models import BaseEvent, EventGroup, Rental
 from events.visibility import visible_to
 from events.workflow import is_billed
 
@@ -38,6 +38,9 @@ SIBLING_DAYS = 14
 PLACEHOLDER_DAYS = 14
 #: The longest an event's name can be.
 EVENT_NAME_MAX = BaseEvent._meta.get_field('event_name').max_length
+#: The longest the name of an event's group, and of a rental on its bill, can be.
+GROUP_NAME_MAX = EventGroup._meta.get_field('name').max_length
+RENTAL_NAME_MAX = Rental._meta.get_field('name').max_length
 
 
 def read_name(name):
@@ -212,7 +215,7 @@ def night_name(film_showing, n=None):
 
 def rights_name(film_showing):
     """What the rights to show a film are called on the client's bill."""
-    return ('Showing rights: %s' % film_showing)[:64]
+    return ('Showing rights: %s' % film_showing)[:RENTAL_NAME_MAX]
 
 
 def next_number(film_showing):
@@ -243,8 +246,9 @@ def rename_nights(film_showing, before):
             continue
         # A batch not on the films page has its series before the title in its group's name too
         series = before.presents and event.group.name.startswith(before.presents + ': ')
-        was = (series_name(before.presents, before.title)[:128], before.title[:128], old_title[:128])
-        now = (series_name(film_showing.presents, film_showing.title) if series else film_showing.title)[:128]
+        was = (series_name(before.presents, before.title)[:GROUP_NAME_MAX], before.title[:GROUP_NAME_MAX],
+               old_title[:GROUP_NAME_MAX])
+        now = (series_name(film_showing.presents, film_showing.title) if series else film_showing.title)[:GROUP_NAME_MAX]
         if event.group.name in was and event.group.name != now:
             event.group.name = now
             event.group.save(update_fields=['name'])
@@ -308,9 +312,11 @@ def attach(film_showing, events):
                 event.save(update_fields=['event_name'])
                 group = event.group
                 if group is not None and (group.name in TBD_NAMES or series_placeholder(group.name) is not None):
-                    group.name = (series_name(series, film_showing.title) if series else film_showing.title)[:128]
+                    group.name = (series_name(series, film_showing.title) if series
+                                  else film_showing.title)[:GROUP_NAME_MAX]
                     group.save(update_fields=['name'])
-                event.rentals.filter(name__in=[rights_name(n) for n in TBD_NAMES]).update(name=rights_name(film_showing))
+                event.rentals.filter(name__in=[rights_name(name) for name in TBD_NAMES]).update(
+                    name=rights_name(film_showing))
             Night.objects.create(event=event, film_showing=film_showing)
             book_format(film_showing, [event])
         elif night.film_showing_id != film_showing.pk:

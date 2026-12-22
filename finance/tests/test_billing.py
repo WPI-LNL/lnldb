@@ -41,7 +41,7 @@ from finance.calculators import event_financials, revenue_by_client
 from finance.models import Billing, MultiBilling, MultiBillingCharge, money
 from finance.tests.test_event_costs import cost
 from finance.tests.test_revenue_sources import event_income
-from finance.views import billing as billing_views
+from finance import multibill_invoice
 
 
 class BillingViewTests(ViewTestCase):
@@ -468,7 +468,7 @@ class BillingViewTests(ViewTestCase):
             "save": "Send Email"
         }
 
-        with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page), \
+        with mock.patch('finance.multibill_invoice.write_weasyprint_pdf', blank_page), \
                 self.captureOnCommitCallbacks(execute=True):
             self.assertRedirects(self.client.post(reverse("finance:multibill-email", args=[b.pk]), valid_data),
                                  reverse("finance:multibill-detail", args=[b.pk]))
@@ -489,7 +489,7 @@ class BillingViewTests(ViewTestCase):
         group = EventGroup.objects.create(name="Dune", payer=self.org)
         self.e.group = group
         self.e.save()
-        with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page), \
+        with mock.patch('finance.multibill_invoice.write_weasyprint_pdf', blank_page), \
                 self.captureOnCommitCallbacks(execute=True):
             self.client.post(reverse("finance:multibill-email", args=[b.pk]), valid_data)
         document = Document.objects.get()
@@ -513,7 +513,7 @@ class MultiBillInvoiceTests(TestCase):
         self.multibilling.events.add(self.e2)
 
     def test_get_multibill_data(self):
-        response = billing_views.get_multibill_data(self.multibilling)
+        response = multibill_invoice.get_multibill_data(self.multibilling)
         self.assertEqual(response['billing_org'], self.organization)
         self.assertEqual(list(response['events']), [self.e, self.e2])
         self.assertEqual(response['multibilling'], self.multibilling)
@@ -521,15 +521,15 @@ class MultiBillInvoiceTests(TestCase):
         self.assertEqual(response['total_cost'], self.e.cost_total + self.e2.cost_total)
 
     def test_pdf_multibill(self):
-        with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page):
+        with mock.patch('finance.multibill_invoice.write_weasyprint_pdf', blank_page):
             response = self.client.get(reverse('finance:multibill-pdf', args=[self.multibilling.pk]))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Content-Type'], 'application/pdf')
 
     def test_multibill_invoice_pdf(self):
         # Test that a file is successfully returned
-        with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page):
-            self.assertTrue(billing_views.multibill_invoice_pdf(self.multibilling).startswith(b'%PDF'))
+        with mock.patch('finance.multibill_invoice.write_weasyprint_pdf', blank_page):
+            self.assertTrue(multibill_invoice.multibill_invoice_pdf(self.multibilling).startswith(b'%PDF'))
 
     def test_the_events_own_invoices_are_loaded_together(self):
         """ Attaching each event's invoice costs the same few queries for five events as for two. """
@@ -543,9 +543,9 @@ class MultiBillInvoiceTests(TestCase):
                 event.org.add(self.organization)
                 bill.events.add(event)
             with CaptureQueriesContext(connection) as queries, \
-                    mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page), \
+                    mock.patch('finance.multibill_invoice.write_weasyprint_pdf', blank_page), \
                     mock.patch('pdfs.views.write_weasyprint_pdf', blank_page):
-                billing_views.multibill_invoice_pdf(bill)
+                multibill_invoice.multibill_invoice_pdf(bill)
             return len(queries)
         count(2, True)  # the first look fills Django's own caches
         self.assertEqual(count(5, True) - count(5, False), count(2, True) - count(2, False))
@@ -718,6 +718,16 @@ class MultiBillFormTests(TestCase):
         form = self.form([priced_event('A', '10.00')])
         self.assertFalse(form.is_valid())
         self.assertIn('org', form.errors)
+
+    def test_each_box_says_which_kinds_of_charge_show_it(self):
+        form = MultiBillChargeForm(instance=MultiBillingCharge(multibilling=multibill(priced_event('A', '10.00'),
+                                                                                       org=self.lnl)))
+        shown = {name: form.fields[name].widget.attrs.get('data-shown-for')
+                 for name in ('description', 'quantity', 'unit_price', 'add_rental_fee', 'percent')}
+        self.assertEqual(shown, {'description': None, 'quantity': 'kind:oneoff,rental',
+                                 'unit_price': 'kind:oneoff,rental', 'add_rental_fee': 'kind:rental',
+                                 'percent': 'kind:percent'})
+        self.assertIn('data-shown-for="kind:rental"', str(form['add_rental_fee']))
 
     def test_a_percentage_needs_a_percentage_and_nothing_else(self):
         bill = multibill(priced_event('A', '10.00'), org=self.lnl)
@@ -894,7 +904,7 @@ class MultiBillInvoiceDrawingTests(ViewTestCase):
         return self.client.get(reverse('finance:multibill-pdf', args=(self.bill.pk,)), {'raw': 'true'})
 
     def pdf(self):
-        with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page):
+        with mock.patch('finance.multibill_invoice.write_weasyprint_pdf', blank_page):
             return self.client.get(reverse('finance:multibill-pdf', args=(self.bill.pk,)))
 
     def test_it_is_drawn_like_the_single_event_invoice(self):
@@ -967,7 +977,7 @@ class MultiBillInvoiceDrawingTests(ViewTestCase):
     def test_the_file_is_named_after_the_bill(self):
         self.assertEqual(self.pdf()['Content-Disposition'], 'inline; filename="fall-films-bill.pdf"')
         self.bill.name = ''
-        self.assertEqual(billing_views.multibill_invoice_name(self.bill), '2-events-for-soccomm-bill.pdf')
+        self.assertEqual(multibill_invoice.multibill_invoice_name(self.bill), '2-events-for-soccomm-bill.pdf')
 
     def test_the_choice_is_made_when_creating_or_changing_the_bill(self):
         form = MultiBillForm({'events': [str(self.first.pk), str(self.second.pk)], 'date_billed': '2026-03-01',

@@ -4,6 +4,8 @@ Nothing here touches the database: the events, people and meetings are stand-ins
 A new email template gets a sample here, or ``emails.tests`` fails."""
 import datetime
 import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
 from decimal import Decimal
 from types import SimpleNamespace as NS
 
@@ -66,53 +68,67 @@ def _digest():
     }
 
 
-#: (key, what it is, template without its extension, subject, context). ``build`` fills each context fresh.
-SAMPLES = [
-    ('welcome', 'Welcome to a new member', 'emails/email_letter', 'Welcome to LNL!', dict),
-    ('crew-chief', 'Crew chief added, first time', 'emails/email_ccadd', "You're a crew chief",
-     lambda: {'event': _event(), 'is_new_cc': True,
-              'position': NS(is_chief=True, departments='Lighting', job='Crew chief', call_time='5:00 PM')}),
-    ('crew', 'Crew member added', 'emails/email_ccadd', "You're on the crew: Stagehand",
-     lambda: {'event': _event(), 'is_new_cc': False,
-              'position': NS(is_chief=False, departments='Sound', job='Stagehand', call_time=None)}),
-    ('report-reminder', 'Crew chief report reminder', 'emails/email_reportreminder', 'Crew chief report reminder',
-     lambda: {'event': _event(), 'about': _event().event_name, 'report': True, 'hours': True,
-              'write_url': '/my/events/1234/report/'}),
-    ('survey', 'Post-event survey', 'emails/email_survey', 'Post-event survey for your recent event',
-     lambda: {'event': _event(), 'survey_key': 'preview'}),
-    ('bill', 'Bill', 'emails/email_billing', "Invoice for LNL Services for Spring Fling & Battle of the Bands",
-     lambda: {'event': _event()}),
-    ('multibill', 'Bill for several events', 'emails/email_generic', 'Invoice for LNL Services: SAB spring', dict),
-    ('event-notice', 'A notice about an event (edited, attachments, Workday)', 'emails/email_event',
-     'Event edited: Spring Fling & Battle of the Bands',
-     lambda: {'event': _event(), 'body': 'Riley Moss edited this event.'}),
-    ('generic', 'Any other message (status notices, crew and exec, PITs, invites)', 'emails/email_generic',
-     "We can't do your event",
-     lambda: {'body': "Hi,\n\nWe're sorry, but we can't do Spring Fling & Battle of the Bands.\n\n"
-                      "See it at https://lnl.wpi.edu/db/events/view/1234/"}),
-    ('meeting-notice', 'Meeting notice', 'emails/email_notice', 'Meeting notice',
-     lambda: {'object': _notice()}),
-    ('crew-list', 'Crew chief meeting crew list', 'emails/email_notice_cc', 'Crew list',
-     lambda: {'object': _notice()}),
-    ('transfer', 'Client handed over', 'emails/email_transfer', 'Client handover: SAB',
-     lambda: {'object': NS(initiator=_member(), org=NS(name="Students' Activities Board"),
-                           old_user_in_charge=_member(), new_user_in_charge=Person(first_name='Sam', last_name='Diaz'),
-                           uuid=uuid.UUID(int=2))}),
-    ('self-service', 'Self-service client request', 'emails/email_selfservice', 'Client request',
-     lambda: {'user': _member(), 'submitted_ip': '192.0.2.1', 'client_name': 'Chess & Go Club',
-              'email': 'chess@example.com', 'address': '100 Example Road', 'phone': '555-0100'}),
-    ('billing-digest', "The Treasurer's billing digest", 'finance/emails/billing_digest', 'Billing digest: 3 to look at',
-     _digest),
-]
+@dataclass(frozen=True)
+class Sample:
+    """One email of the preview page. ``build`` fills its context fresh each time."""
+    key: str
+    label: str  #: what the email is, as the preview page lists it
+    template: str  #: without its extension
+    subject: str
+    context: Callable[[], dict] = dict
+
+
+def _letter(key):
+    """A letter's label, for a sample that goes by the same name."""
+    return letters.KINDS[key].label
+
+
+SAMPLES = {sample.key: sample for sample in (
+    Sample('welcome', _letter('welcome'), 'emails/email_letter', 'Welcome to LNL!'),
+    Sample('crew-chief', _letter('crew-chief'), 'emails/email_ccadd', "You're a crew chief",
+           lambda: {'event': _event(), 'is_new_cc': True,
+                    'position': NS(is_chief=True, departments='Lighting', job='Crew chief', call_time='5:00 PM')}),
+    Sample('crew', 'Crew member added', 'emails/email_ccadd', "You're on the crew: Stagehand",
+           lambda: {'event': _event(), 'is_new_cc': False,
+                    'position': NS(is_chief=False, departments='Sound', job='Stagehand', call_time=None)}),
+    Sample('report-reminder', _letter('report-reminder'), 'emails/email_reportreminder', 'Crew chief report reminder',
+           lambda: {'event': _event(), 'about': _event().event_name, 'report': True, 'hours': True,
+                    'write_url': '/my/events/1234/report/'}),
+    Sample('survey', _letter('survey'), 'emails/email_survey', 'Post-event survey for your recent event',
+           lambda: {'event': _event(), 'survey_key': 'preview'}),
+    Sample('bill', _letter('bill'), 'emails/email_billing',
+           "Invoice for LNL Services for Spring Fling & Battle of the Bands", lambda: {'event': _event()}),
+    Sample('multibill', _letter('multibill'), 'emails/email_generic', 'Invoice for LNL Services: SAB spring'),
+    Sample('event-notice', 'A notice about an event (edited, attachments, Workday)', 'emails/email_event',
+           'Event edited: Spring Fling & Battle of the Bands',
+           lambda: {'event': _event(), 'body': 'Riley Moss edited this event.'}),
+    Sample('generic', 'Any other message (status notices, crew and exec, PITs, invites)', 'emails/email_generic',
+           "We can't do your event",
+           lambda: {'body': "Hi,\n\nWe're sorry, but we can't do Spring Fling & Battle of the Bands.\n\n"
+                            "See it at https://lnl.wpi.edu/db/events/view/1234/"}),
+    Sample('meeting-notice', 'Meeting notice', 'emails/email_notice', 'Meeting notice',
+           lambda: {'object': _notice()}),
+    Sample('crew-list', 'Crew chief meeting crew list', 'emails/email_notice_cc', 'Crew list',
+           lambda: {'object': _notice()}),
+    Sample('transfer', 'Client handed over', 'emails/email_transfer', 'Client handover: SAB',
+           lambda: {'object': NS(initiator=_member(), org=NS(name="Students' Activities Board"),
+                                 old_user_in_charge=_member(),
+                                 new_user_in_charge=Person(first_name='Sam', last_name='Diaz'), uuid=uuid.UUID(int=2))}),
+    Sample('self-service', 'Self-service client request', 'emails/email_selfservice', 'Client request',
+           lambda: {'user': _member(), 'submitted_ip': '192.0.2.1', 'client_name': 'Chess & Go Club',
+                    'email': 'chess@example.com', 'address': '100 Example Road', 'phone': '555-0100'}),
+    Sample('billing-digest', "The Treasurer's billing digest", 'finance/emails/billing_digest',
+           'Billing digest: 3 to look at', _digest),
+)}
 
 
 def build(key, words=None):
-    """One sample's subject, HTML and text, as ``(subject, html, text)``. StopIteration if there is no such sample.
+    """One sample's subject, HTML and text, as ``(subject, html, text)``. KeyError if there is no such sample.
 
     A letter (``emails/letters.py``) is drawn with ``words``, its ``(subject, body)``, or the wording it starts with,
     and its placeholders filled with invented values."""
-    _, _, template, subject, context = next(sample for sample in SAMPLES if sample[0] == key)
-    context = context()
+    sample = SAMPLES[key]
+    template, subject, context = sample.template, sample.subject, sample.context()
     kind = letters.KINDS.get(key)
     if kind:
         saved_subject, body = words or (kind.subject, kind.body)

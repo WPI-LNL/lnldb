@@ -423,7 +423,7 @@ services, their order and extras takes ``adjust_event_charges``, the notes and a
 only the second sees the rest as text. Changing a service to another moves the answers, as they are on the page, into
 its notes. A service booked since the page was opened keeps its notes and answers. An extra an old event holds on two
 rows shows their sum, and becomes one row when its number is changed. Saving applies the automatic discounts again and
-tells people as an edit does (``mkedrm.tell_of_edit``, with "services" as the field, which crew chiefs can subscribe to
+tells people as an edit does (``edits.tell_of_edit``, with "services" as the field, which crew chiefs can subscribe to
 in Preferences). The old extras and What's-needed addresses redirect to it; a 2012 event keeps its own extras page.
 
 **Who sets the price.** Services, extras, rentals, one-offs and the prices of gear rented out take
@@ -432,7 +432,7 @@ in Preferences). The old extras and What's-needed addresses redirect to it; a 20
 so being the event's own client or crew chief isn't enough. So are the requester and the clients
 (``events.adjust_event_owner``, site-wide only): a client's owner can't move an event to another client, whose members
 would see it and might be billed. Changing the services, extras, one-offs, sub-rentals or priced gear of an event
-already reviewed for billing emails the Treasurer (``mkedrm.tell_of_edit``).
+already reviewed for billing emails the Treasurer (``edits.tell_of_charges``).
 
 **Renting LNL's gear out** (``docs/plans/equipment-rentals.md``). A kind with *Rents out LNL's gear* ticked
 (``EventKind.priced_by_gear``; the seeded Rental kind, by migration 0086) has no services: it is quoted and billed for
@@ -946,6 +946,9 @@ Workflow
 .. automodule:: events.notices
     :members:
 
+.. automodule:: events.edits
+    :members:
+
 .. automodule:: events.tell
     :members:
 
@@ -1013,6 +1016,9 @@ Clients and the survey
 
 Views
 -----
+.. automodule:: events.views.access
+    :members:
+
 .. automodule:: events.views.steps
     :members:
     :undoc-members:

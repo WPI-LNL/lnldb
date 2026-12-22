@@ -18,13 +18,5 @@
 <body class="lnl-centered min-vh-100 bg-body"{% if inverted %} data-bs-theme="dark"{% endif %}>
     {% block content %}
     {% endblock %}
-    <script>
-        function nextPage() {
-            document.getElementById('page').classList.add('lnl-leaving');
-            setTimeout(function () {
-                window.location.href = '{{ next_href|escapejs }}';
-            }, 1000);
-        }
-    </script>
 </body>
 </html>

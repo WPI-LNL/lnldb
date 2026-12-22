@@ -1,17 +1,15 @@
 """Mixins for class-based views: who may open the page, and what the form and template get."""
-from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.utils.decorators import method_decorator
 
 
 class LoginRequiredMixin:
-    """Logged-in people only; a deactivated account is logged out."""
+    """Logged-in people only. A deactivated account is already logged out by the time a view runs: Django's
+    ``ModelBackend`` stops loading it from the session."""
 
     @method_decorator(login_required)
     def dispatch(self, request, *args, **kwargs):
-        if not request.user.is_active:
-            logout(request)
         return super().dispatch(request, *args, **kwargs)
 
 
@@ -26,8 +24,6 @@ class HasPermMixin:
 
     @method_decorator(login_required)
     def dispatch(self, request, *args, **kwargs):
-        if not request.user.is_active:
-            logout(request)
         if not self.may_open(request, *args, **kwargs):
             raise PermissionDenied
         return super().dispatch(request, *args, **kwargs)

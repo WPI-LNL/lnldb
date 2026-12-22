@@ -119,7 +119,9 @@ Two more pieces build on this:
   view's own test, usually an object permission, or else the global permission).
 
 An address the browser sent, such as ``?next=``, is followed only through ``helpers.util.own_page``, which allows pages
-of this site. A log that is only read in the admin uses ``helpers.admin.ReadOnlyAdmin``.
+of this site. A log that is only read in the admin uses ``helpers.admin.ReadOnlyAdmin``. Checking a thing out of a
+box and back, with the box ticked each time (the lockbox's key rings and the charger's radios), shares
+``helpers/moves.py``.
 
 Who someone is
 ==============

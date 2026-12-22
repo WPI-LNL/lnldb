@@ -354,6 +354,23 @@ def fr_request_mismatch(line, chosen):
                                    "budget" if chosen.is_budget else "request"))
 
 
+def cross_year_problem(line, entry_year):
+    """
+    The sentence saying ``line`` belongs to another fiscal year than
+    ``entry_year``, the year of the spending charged to it, or ``''``.
+
+    Crossing years is legal but has to be ticked, and is recorded as a
+    ``cross-year`` override. The entry forms and the queue's bulk bar both
+    ask here, and each adds the name of its own tick box.
+    """
+    request = line.funding_request
+    if request.fiscal_year == entry_year:
+        return ''
+    return ("This is FY%s spending but %s is an FY%s %s."
+            % (str(entry_year)[-2:], request.name, str(request.fiscal_year)[-2:],
+               "budget" if request.is_budget else "request"))
+
+
 class RefundTargetChoiceField(forms.ModelChoiceField):
     """
     The "Refund of" picker.
@@ -1302,11 +1319,8 @@ class BaseAllocationForm(forms.ModelForm):
         # By the date being saved, where the form has one, not the date it had.
         dated = cleaned.get('effective_date')
         entry_year = fiscal_year_for(dated) if dated else self._entry_fiscal_year()
-        request_year = line.funding_request.fiscal_year
-        if request_year != entry_year:
-            said = ("This is FY%s spending but %s is an FY%s %s."
-                    % (str(entry_year)[-2:], line.funding_request.name, str(request_year)[-2:],
-                       "budget" if line.funding_request.is_budget else "request"))
+        said = cross_year_problem(line, entry_year)
+        if said:
             if cleaned.get('allow_cross_year_fr'):
                 note_override(self.instance, 'cross-year', said, fingerprint=line.pk,
                               reason="Ticked “Charge a different fiscal year”")

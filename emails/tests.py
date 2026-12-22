@@ -93,10 +93,10 @@ class EmailLookTests(SimpleTestCase):
         found = {p.relative_to(root).with_suffix('').as_posix() for p in root.glob('emails/email_*.html')}
         found |= {'finance/emails/billing_digest'}
         found -= {'emails/email_base'}
-        self.assertEqual(found - {s[2] for s in previews.SAMPLES}, set())
+        self.assertEqual(found - {sample.template for sample in previews.SAMPLES.values()}, set())
 
     def test_every_email_renders(self):
-        for key, *_ in previews.SAMPLES:
+        for key in previews.SAMPLES:
             with self.subTest(key):
                 subject, html, text = previews.build(key)
                 self.assertIn('WPI Lens and Lights', html)
@@ -104,7 +104,7 @@ class EmailLookTests(SimpleTestCase):
                 self.assertTrue(text.strip())
 
     def test_the_text_part_is_text(self):
-        for key, *_ in previews.SAMPLES:
+        for key in previews.SAMPLES:
             with self.subTest(key):
                 _, _, text = previews.build(key)
                 self.assertNotRegex(text, r'&(amp|#\d+|#x[0-9a-f]+|quot|lt|gt);')
@@ -113,7 +113,7 @@ class EmailLookTests(SimpleTestCase):
         self.assertIn('Spring Fling & Battle of the Bands', previews.build('crew')[2])
 
     def test_nothing_is_loaded_from_elsewhere(self):
-        for key, *_ in previews.SAMPLES:
+        for key in previews.SAMPLES:
             with self.subTest(key):
                 _, html, _ = previews.build(key)
                 self.assertNotIn('<img', html)
@@ -123,7 +123,7 @@ class EmailLookTests(SimpleTestCase):
 
     def test_nothing_is_wider_than_a_phone(self):
         """#605: only Outlook's own table, inside its conditional comment, has a fixed width."""
-        for key, *_ in previews.SAMPLES:
+        for key in previews.SAMPLES:
             with self.subTest(key):
                 _, html, _ = previews.build(key)
                 html = re.sub(r'<!--\[if mso\]>.*?<!\[endif\]-->', '', html, flags=re.S)
@@ -136,7 +136,7 @@ class EmailLookTests(SimpleTestCase):
         _, html, text = previews.build('meeting-notice')
         self.assertIn('href="https://lnl.wpi.edu/legal/opt-out"', html)
         self.assertIn('https://lnl.wpi.edu/legal/opt-out\n', text)
-        for key, *_ in previews.SAMPLES:
+        for key in previews.SAMPLES:
             self.assertNotIn('opt-out/', ''.join(previews.build(key)[1:]))
 
     def test_a_message_cannot_write_html(self):
@@ -217,7 +217,7 @@ class EmailPreviewPageTests(ViewTestCase):
         self.user.groups.add(Group.objects.get_or_create(name='Officer')[0])
         response = self.client.get(reverse('emails:preview-list'))
         self.assertEqual(response.status_code, 200)
-        for key, *_ in previews.SAMPLES:
+        for key in previews.SAMPLES:
             self.assertOk(self.client.get(reverse('emails:preview', args=[key])))
             response = self.client.get(reverse('emails:preview-html', args=[key]) + '?nostyle=1')
             self.assertOk(response)
@@ -365,8 +365,8 @@ class PartLettersTests(ViewTestCase):
         self.letter = Letter.objects
 
     def render(self, key):
-        _, _, template, _, context = next(sample for sample in previews.SAMPLES if sample[0] == key)
-        context = dict(context(), subject='x')
+        template = previews.SAMPLES[key].template
+        context = dict(previews.SAMPLES[key].context(), subject='x')
         return render_to_string(template + '.html', context), render_to_string(template + '.txt', context)
 
     def test_the_saved_words_are_what_is_sent(self):
@@ -407,6 +407,5 @@ class PartLettersTests(ViewTestCase):
         self.assertEqual(self.letter.get(key='crew-chief').body, 'New help list')
 
     def test_every_letter_has_a_preview_and_is_seeded(self):
-        keys = {sample[0] for sample in previews.SAMPLES}
-        self.assertEqual(set(letters.KINDS) - keys, set())
+        self.assertEqual(set(letters.KINDS) - set(previews.SAMPLES), set())
         self.assertEqual(set(self.letter.values_list('key', flat=True)), set(letters.KINDS))

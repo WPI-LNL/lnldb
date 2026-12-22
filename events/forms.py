@@ -704,6 +704,25 @@ class KindAccess:
                                        exclude=('visibility',))
 
 
+class EventAccess(KindAccess):
+    """The field rules the 2012 and the 2019 event form share. Each form's ``FieldAccess`` adds the ones that name its
+    own fields."""
+    internal_notes_write = FieldAccessLevel(
+        lambda user, instance: user.has_perm("events.event_view_sensitive", instance),
+        enable=('internal_notes',)
+    )
+    move_end = FieldAccessLevel(may_move, enable=('datetime_end',))
+    billing_edit = FieldAccessLevel(
+        # Who is billed is for officers, like the price: the site-wide permission, not the event's own people.
+        lambda user, instance: user.has_perm('events.edit_event_fund'),
+        enable=('billing_org', 'billed_in_bulk')
+    )
+    change_lnl_contact = FieldAccessLevel(
+        lambda user, instance: user.has_perm('events.edit_event_lnl_contact', instance),
+        enable=('lnl_contact',)
+    )
+
+
 class InternalEventForm(KindAndVisibility, FieldAccessForm):
     """The edit form for a 2012 event. Which fields a person can change depends on their permissions on the event
     (``FieldAccess``)."""
@@ -780,12 +799,7 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
         self.helper.include_media = False
         self.helper.layout = Layout(*tabs)
 
-    class FieldAccess(KindAccess):
-        internal_notes_write = FieldAccessLevel(
-            lambda user, instance: user.has_perm("events.event_view_sensitive", instance),
-            enable=('internal_notes',)
-        )
-
+    class FieldAccess(EventAccess):
         hide_internal_notes = FieldAccessLevel(
             lambda user, instance: not user.has_perm("events.event_view_sensitive", instance),
             exclude=('internal_notes',)
@@ -797,7 +811,6 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
         )
         move_start = FieldAccessLevel(lambda user, instance: may_move(user, instance, start=True),
                                       enable=('datetime_start',))
-        move_end = FieldAccessLevel(may_move, enable=('datetime_end',))
 
         edit_descriptions = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.edit_event_text', instance),
@@ -815,20 +828,9 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
             enable=('lighting', 'sound', 'projection', 'otherservices')
         )
 
-        billing_edit = FieldAccessLevel(
-            # Who is billed is for officers, like the price: the site-wide permission, not the event's own people.
-            lambda user, instance: user.has_perm('events.edit_event_fund'),
-            enable=('billing_org', 'billed_in_bulk')
-        )
-
         billing_view = FieldAccessLevel(
             lambda user, instance: not user.has_perm('events.view_event_billing', instance),
             exclude=('billing_org', 'billed_in_bulk')
-        )
-
-        change_lnl_contact = FieldAccessLevel(
-            lambda user, instance: user.has_perm('events.edit_event_lnl_contact', instance),
-            enable=('lnl_contact',)
         )
 
     class Meta:
@@ -936,12 +938,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         if self.instance.pk is None and self.cleaned_data.get('starts_as'):
             self.instance.state = self.cleaned_data['starts_as']
 
-    class FieldAccess(KindAccess):
-        internal_notes_write = FieldAccessLevel(
-            lambda user, instance: user.has_perm("events.event_view_sensitive", instance),
-            enable=('internal_notes',)
-        )
-
+    class FieldAccess(EventAccess):
         hide_internal_notes = FieldAccessLevel(
             lambda user, instance: not user.has_perm("events.event_view_sensitive", instance),
             exclude=('internal_notes', 'cancelled_reason')
@@ -953,23 +950,15 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         )
         move_start = FieldAccessLevel(lambda user, instance: may_move(user, instance, start=True),
                                       enable=('datetime_start', 'time_unknown'))  # ticking it moves the start too
-        move_end = FieldAccessLevel(may_move, enable=('datetime_end',))
 
         edit_descriptions = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.edit_event_text', instance),
-            enable=('event_name', 'location', 'description',
-                    'lighting_reqs', 'sound_reqs', 'proj_reqs', 'otherservice_reqs')
+            enable=('event_name', 'location', 'description')
         )
 
         change_owner = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.adjust_event_owner', instance),
             enable=('contact', 'org', 'reference_code')
-        )
-
-        billing_edit = FieldAccessLevel(
-            # Who is billed is for officers, like the price: the site-wide permission, not the event's own people.
-            lambda user, instance: user.has_perm('events.edit_event_fund'),
-            enable=('billing_org', 'billed_in_bulk')
         )
 
         # These decide what the client pays, so like the kind they take the site-wide permission. Being the event's own
@@ -982,11 +971,6 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         billing_view = FieldAccessLevel(
             lambda user, instance: not user.has_perm('events.view_event_billing', instance),
             exclude=('billing_org', 'billed_in_bulk', 'entered_into_workday', 'pricelist', 'applied_fees', 'applied_discounts', 'is_sga_funded')
-        )
-
-        change_lnl_contact = FieldAccessLevel(
-            lambda user, instance: user.has_perm('events.edit_event_lnl_contact', instance),
-            enable=('lnl_contact',)
         )
 
         group_edit = FieldAccessLevel(lambda user, instance: user.has_perm('events.edit_event_groups'),

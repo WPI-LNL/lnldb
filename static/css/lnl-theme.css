@@ -105,11 +105,8 @@
     --lnl-chart-quiet: var(--lnl-muted);
     --lnl-ok-strong: #59a14f;
     --lnl-alert-strong: #e15759;
-    --lnl-warn-strong: #d9a441;
 
     --lnl-highlight-bg: #fff3b0;      /* a row linked to with #id, a found search term */
-    --lnl-warning-row-bg: #f2dede;    /* e.g. a delinquent client */
-    --lnl-strike-color: #6c757d;
 }
 [data-bs-theme="dark"] {
     --lnl-text: #dde3e9;
@@ -170,16 +167,12 @@
     --lnl-tab-line: var(--lnl-yellow);
 
     --lnl-highlight-bg: #5c4f12;
-    --lnl-warning-row-bg: #4a2427;
-    --lnl-strike-color: #8f979e;
 }
 
 /* The two sides of the club's work, everywhere on the site: Event Production is blue, Projection is purple. Event
    Production's blue is the site's accent under its own name, so use this name when the color means the side. */
 :root, [data-bs-theme] {
     --lnl-production: var(--lnl-accent);
-    --lnl-production-bg: var(--lnl-accent-soft);
-    --lnl-production-border: var(--lnl-accent-border);
 }
 
 /* Bootstrap's own variables, pointed at the tokens, so every component Bootstrap draws
@@ -378,6 +371,13 @@ code {
 .alert-info { --bs-alert-color: var(--lnl-accent); --bs-alert-bg: var(--lnl-accent-soft); --bs-alert-border-color: var(--lnl-accent-border); --bs-alert-link-color: var(--lnl-accent-dark); }
 .alert-warning { --bs-alert-color: var(--lnl-warn); --bs-alert-bg: var(--lnl-warn-bg); --bs-alert-border-color: var(--lnl-warn-border); --bs-alert-link-color: var(--lnl-warn); }
 .alert-danger, .alert-error { --bs-alert-color: var(--lnl-alert); --bs-alert-bg: var(--lnl-alert-bg); --bs-alert-border-color: var(--lnl-alert-border); --bs-alert-link-color: var(--lnl-alert); }
+/* Django's messages framework tags errors "error" and Bootstrap calls the style "danger", so both names are above.
+   A "debug" message is gray. */
+.alert-debug {
+    --bs-alert-color: var(--lnl-text-soft);
+    --bs-alert-bg: var(--lnl-surface-tint);
+    --bs-alert-border-color: var(--lnl-border);
+}
 .alert .alert-link, .alert a:not(.btn) { font-weight: 600; }
 
 /* ---- Tables -------------------------------------------------------------------
@@ -969,6 +969,7 @@ nav.lnl-pager {
     gap: .5rem 1rem;
     margin: 1rem 0;
     padding: 0;
+    width: 100%;
 }
 nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
 .lnl-pager-jump { display: flex; align-items: center; gap: .4rem; color: var(--bs-secondary-color); font-size: var(--lnl-fs-body); }
@@ -1110,16 +1111,6 @@ tr.lnl-row-projection > *::after {
 }
 .lnl-footer p { margin: 0; }
 
-
-/* ---- Messages ---------------------------------------------------------------
-   Django's messages framework tags errors "error"; Bootstrap calls the style "danger". It is drawn with .alert-danger,
-   above. */
-.alert-debug {
-    --bs-alert-color: var(--lnl-text-soft);
-    --bs-alert-bg: var(--lnl-surface-tint);
-    --bs-alert-border-color: var(--lnl-border);
-}
-
 /* ---- Icons -------------------------------------------------------------------
    Bootstrap Icons sit a little low next to 14px text; this lines them up with it. */
 .bi { vertical-align: -0.1em; }
@@ -1169,15 +1160,6 @@ label, .form-label { font-weight: 700; }
     .lnl-form-inline .form-label { margin-bottom: 0; vertical-align: middle; }
     .lnl-form-inline .form-check { display: inline-block; margin-bottom: 0; vertical-align: middle; }
 }
-
-/* ---- The pager's row (partials/_pager.html). The rules for a list's items below are unused. ---- */
-.lnl-pager { display: flex; justify-content: space-between; align-items: center; list-style: none;
-             padding: 0; margin: 1.43rem 0; width: 100%; }
-.lnl-pager > li > a { display: inline-block; padding: .3rem .9rem; border: var(--bs-border-width) solid var(--bs-border-color);
-                      border-radius: 1rem; background-color: var(--bs-body-bg); text-decoration: none; }
-.lnl-pager > li > a:hover { background-color: var(--bs-tertiary-bg); }
-.lnl-pager > li.current > a { border-color: transparent; background: none; color: var(--bs-body-color); pointer-events: none; }
-.lnl-pager > li.disabled > a { color: var(--bs-secondary-color); pointer-events: none; }
 
 /* ---- A checkbox inside its label ------------------------------------------------------ */
 .lnl-check { display: block; margin: .7rem 0; }

@@ -32,10 +32,10 @@ from events.visibility import visible_to
 from events.cal import generate_ics, EventAttendee
 from accounts.models import UserPreferences
 
-from .forms import (AnnounceCCSendForm, AnnounceSendForm, MeetingAdditionForm,
+from .forms import (REPEAT_LIMIT, AnnounceCCSendForm, AnnounceSendForm, MeetingAdditionForm,
                     MtgAttachmentEditForm, meeting_defaults)
 from . import notices
-from .models import CCNoticeSend, Meeting, MeetingAnnounce, MtgAttachment, _clock, notice_events
+from .models import CCNoticeSend, Meeting, MeetingAnnounce, MtgAttachment, clock, day_words, notice_events
 
 logger = logging.getLogger(__name__)
 
@@ -247,6 +247,7 @@ def newattendance(request):
     context['form'] = form
     context['msg'] = "New meeting"
     context['defaults'] = meeting_defaults()
+    context['repeat_most'] = REPEAT_LIMIT - 1  # the dates the page's script lists after the first
     context['back_url'] = reverse('meetings:list')
     return render(request, 'meeting_form.html', context)
 
@@ -349,7 +350,7 @@ def _notice_page(request, mtg_id, notice_id, model, form_class, send, title):
             when = notice.send_at or timezone.now()
             if notice.send_at:
                 local = timezone.localtime(when)
-                messages.success(request, "Scheduled for %s at %s." % (date_format(local, 'l, F j'), _clock(local)))
+                messages.success(request, "Scheduled for %s at %s." % (day_words(local), clock(local)))
             else:
                 _send_now(request, notice, send, when)
             if notices.is_late(meeting, when):

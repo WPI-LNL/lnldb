@@ -21,7 +21,7 @@ from meetings.models import (CCNoticeSend, Meeting, MeetingAnnounce, MeetingType
                              get_default_email)
 
 
-#: The most meetings one "repeat" may make after the first, so a wrong "until" date cannot fill a year.
+#: The most meetings one New may make, the first included, so a wrong "until" date cannot fill a year.
 REPEAT_LIMIT = 30
 REPEAT_CHOICES = (('', 'Does not repeat'), ('1', 'Every week'), ('2', 'Every 2 weeks'))
 
@@ -102,9 +102,6 @@ class MeetingAdditionForm(FieldAccessForm):
         fields = ('meeting_type', 'location', 'attendance', 'agenda', 'minutes', 'minutes_private')
 
     class FieldAccess:
-        def __init__(self):
-            pass
-
         hasperm = FieldAccessLevel(
             lambda user, instance: user.has_perm('meetings.edit_mtg', instance) or
                                    user.has_perm('meetings.create_mtg', instance),
@@ -176,9 +173,10 @@ class MeetingAdditionForm(FieldAccessForm):
 
     @staticmethod
     def repeat_dates(first, weeks, until):
-        """ Every ``weeks`` weeks after ``first``, up to and including ``until`` (not ``first`` itself). """
+        """Every ``weeks`` weeks after ``first``, up to and including ``until`` (not ``first`` itself). It stops at
+        ``REPEAT_LIMIT`` dates, one more than may be made, which is all ``clean`` needs to refuse them."""
         out, day = [], first + datetime.timedelta(weeks=weeks)
-        while day <= until and len(out) <= REPEAT_LIMIT:
+        while day <= until and len(out) < REPEAT_LIMIT:
             out.append(day)
             day += datetime.timedelta(weeks=weeks)
         return out

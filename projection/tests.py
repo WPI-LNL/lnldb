@@ -81,6 +81,17 @@ class ProjViewTest(ViewTestCase):
         # with people
         self.assertOk(self.client.get(reverse("projection:list")))
 
+    def test_a_lapsed_license_is_marked_unless_they_have_retired(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        models.Projectionist.objects.create(user=self.user, license_expiry=datetime.date(2020, 1, 1))
+        page = self.client.get(reverse("projection:list"))
+        self.assertContains(page, 'table-danger')
+        self.assertContains(page, 'Expired')
+        self.user.groups.add(Group.objects.get_or_create(name='Alumni')[0])
+        page = self.client.get(reverse("projection:list"))
+        self.assertNotContains(page, 'table-danger')
+        self.assertNotContains(page, 'Expired')
+
     def test_plist_detail(self):
         # make sure normies can't see this
         self.assertOk(self.client.get(reverse("projection:grid")), 403)

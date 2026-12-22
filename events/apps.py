@@ -19,7 +19,8 @@ class EventsConfig(AppConfig):
         CCReport = self.get_model('CCReport')
         Organization = self.get_model('Organization')
 
-        search.register(Event.objects.filter(visibility__in=('public', 'members')),
+        from .visibility import LISTED
+        search.register(Event.objects.filter(visibility__in=LISTED),
             store=('id',
                    'datetime_nice',
                    'description',

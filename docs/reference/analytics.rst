@@ -70,7 +70,9 @@ A chart is one function and one row in ``analytics.charts.CHARTS``. It needs no 
 3. Write one test for its sums in ``analytics/tests/test_charts.py``. The tests that loop over ``CHARTS`` already
    check it on an empty database, on invented events and for the number of queries.
 
-A comparison or a breakdown for the first chart is a row in ``COUNTS``, ``SPLITS`` or ``PER`` in the same file. A chart
+A comparison or a breakdown for the first chart is a row in ``COUNTS``, ``SPLITS`` or ``PER`` in the same file. A split
+that reads a show's priced lines says ``priced=True``, so the shows older than last fiscal year are loaded with their
+prices for it; a count in ``MONEY`` gets them without being told. A chart
 that offers a choice of its own gives ``Chart`` a ``selects`` function, and reads the choice from the ``Ask``.
 
 ``static/js/analytics.js`` draws any answer with Chart.js, in the site's colors in both modes. A series names its

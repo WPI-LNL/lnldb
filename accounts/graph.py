@@ -17,6 +17,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from .ldap import get_student_id
+
 
 logger = logging.getLogger(__name__)
 
@@ -33,22 +35,20 @@ def _app():
 
 def acquire_graph_access_token():
     """A Microsoft Graph token for the LNLDB itself (not for a person), from the cache or a new one. None if
-    Microsoft refuses; the reason is printed."""
+    Microsoft refuses; the reason is logged."""
     # account=None: the token is for the app, not for a signed-in person.
     app = _app()
     result = app.acquire_token_silent([settings.GRAPH_API_SCOPE], account=None)
 
     if not result:
-        print("No suitable token exists in cache. Let's get a new one from AAD.")
         result = app.acquire_token_for_client(scopes=[settings.GRAPH_API_SCOPE])
 
     if "access_token" in result:
         return result['access_token']
-    else:
-        print(result.get("error"))
-        print(result.get("error_description"))
-        print(result.get("correlation_id"))  # Microsoft asks for this in bug reports
-        return None
+    # Microsoft asks for the correlation id in bug reports.
+    logger.error("Microsoft refused a Graph token: %s: %s (correlation id %s)", result.get("error"),
+                 result.get("error_description"), result.get("correlation_id"))
+    return None
 
 
 def search_users(q):
@@ -139,6 +139,17 @@ def typed_wpi_id(user, typed):
         raise ValidationError("A WPI ID is nine digits.")
     if number != user.student_id and taken(user, number):
         raise ValidationError("That WPI ID is already on another account. Ask an officer to correct it.")
+    return number
+
+
+def wpi_id_for_form(user, typed, lookup=True):
+    """``typed_wpi_id``, and when it is left blank the ID WPI's servers have for them, if ``SYNC_STUDENT_ID`` is on,
+    ``lookup`` allows it and no other account has that ID. The profile form and the new member wizard both ask this."""
+    number = typed_wpi_id(user, typed)
+    if not number and lookup and settings.SYNC_STUDENT_ID:
+        found = wpi_id(get_student_id(user.username))
+        if found and not taken(user, found):
+            return found
     return number
 
 

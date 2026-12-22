@@ -125,10 +125,19 @@ def term_for(day):
     """The ``Period`` a day counts in, or None when no term row covers it. A ``datetime`` counts by its local date."""
     if isinstance(day, datetime.datetime):
         day = timezone.localtime(day).date()
-    for period in periods():
-        if period.first <= day <= period.last:
-            return period
-    return None
+    return finder()(day)
+
+
+def finder():
+    """A function giving the ``Period`` a date counts in, or None, for placing many days at once: it works the terms
+    out once and each day once."""
+    terms, found = periods(), {}
+
+    def find(day):
+        if day not in found:
+            found[day] = next((period for period in terms if period.first <= day <= period.last), None)
+        return found[day]
+    return find
 
 
 #: The terms with classes through the academic year: office hours and the weekly meetings are kept for these, not

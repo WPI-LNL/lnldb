@@ -20,7 +20,7 @@ from events import clients, pricing, workflow
 from events.forms import CancelForm, EventApprovalForm, EventDenialForm, EventReviewForm, ReopenForm, StepForm
 from events.models import BaseEvent, Event2019, StatusChange
 from events.reports import WHO_OWES, with_departments
-from events.states import NOT_OFF, SETTLED, UNDECIDED, State
+from events.states import NOT_OFF, REVIEWABLE, SETTLED, UNDECIDED, State
 from events.visibility import can_view, is_hidden
 from helpers.revision import set_revision_comment
 
@@ -96,7 +96,7 @@ def buttons(user, event):
         answers.append(button('Accept', to_state(State.ACCEPTED), 'btn-outline-primary'))
     if state == State.REQUESTED and State.DECLINED in can:
         answers.append(button('Decline', page('deny'), 'btn-outline-danger'))
-    if state in (State.CONFIRMED, State.HAPPENED) and State.REVIEWED in can:
+    if state in REVIEWABLE and State.REVIEWED in can:
         if state == State.HAPPENED or over:
             main.append(button('Review for billing', page('review'), 'btn-primary'))
         else:
@@ -107,6 +107,12 @@ def buttons(user, event):
     if state == State.REVIEWED:
         if State.CLOSED in can:
             main.append(button('Close event', to_state(State.CLOSED)))
+        # The site-wide permission, which the bill pages check: a client's billing contacts hold it for their own
+        # events only. An event on a multi-bill is billed there.
+        if (event.kind.billable and not event.group_id and user.has_perm('events.bill_event')
+                and not event.multibillings.exists()):
+            main.append(button('Create bill', reverse('finance:bill-new', args=[event.pk]),
+                               'btn-outline-secondary' if event.billings.exists() else 'btn-primary'))
         before = can - {State.CLOSED}
         if before:
             more.append(button('Undo the review', to_state(before.pop())))

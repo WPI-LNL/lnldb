@@ -6,28 +6,15 @@
 
 {% block page %}
 <form class="lnl-filters d-print-none" method="get" action="">
-    {% for name, value in kept %}{% if name != years.name %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
-    <div class="lnl-filter">
-        <label for="f-{{ years.name }}">{{ years.label }}</label>
-        <select id="f-{{ years.name }}" class="form-select" name="{{ years.name }}">
-            {% for value, label in years.options %}<option value="{{ value }}"{% if value == years.chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-    </div>
+    {% for name, value in kept %}{% if name not in page_names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+    {% include 'analytics/_select.html' with select=years %}
     <button class="btn btn-outline-secondary" type="submit">Show</button>
     <div class="lnl-filter ms-md-auto">
         {% include 'partials/_projection_filter.html' %}
     </div>
 </form>
 
-<div class="lnl-stats">
-    {% for stat in tiles %}
-        <div class="lnl-stat">
-            <div class="lnl-stat-label">{{ stat.label }}</div>
-            <div class="lnl-stat-value">{% if stat.kind == 'money' %}{{ stat.value|money }}{% else %}{{ stat.value }}{% endif %}</div>
-            <div class="lnl-stat-sub">{{ stat.sub }}</div>
-        </div>
-    {% endfor %}
-</div>
+{% include 'partials/_stats.html' with stats=tiles %}
 
 <div class="row g-3">
 {% for card in cards %}
@@ -39,14 +26,7 @@
                 {# The address it sends ends at this card, so the chart that was changed is the one in view. #}
                 <form class="lnl-filters d-print-none" method="get" action="#chart-{{ card.chart.key }}">
                     {% for name, value in kept %}{% if name not in card.names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
-                    {% for select in card.selects %}
-                        <div class="lnl-filter">
-                            <label for="f-{{ select.name }}">{{ select.label }}</label>
-                            <select id="f-{{ select.name }}" class="form-select" name="{{ select.name }}">
-                                {% for value, label in select.options %}<option value="{{ value }}"{% if value == select.chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
-                            </select>
-                        </div>
-                    {% endfor %}
+                    {% for select in card.selects %}{% include 'analytics/_select.html' %}{% endfor %}
                     <button class="btn btn-outline-secondary" type="submit">Show</button>
                 </form>
             {% endif %}

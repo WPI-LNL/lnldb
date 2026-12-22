@@ -16,7 +16,6 @@ from data.tests.util import ViewTestCase
 from events import checkin, crew, groups, jobs, workflow
 from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, EventGroup, EventKind,
                            Hours)
-from events.progress import chiefs_missing
 from events.states import State
 from events.lists import needs_chief
 from events.notices import tell_crew
@@ -103,7 +102,7 @@ class PositionTests(Categories, TestCase):
 
     def test_needs_a_chief_in_every_booked_department(self):
         def short():
-            return needs_chief(BaseEvent.objects.all()).filter(pk=self.event.pk).exists(), chiefs_missing(self.event)
+            return needs_chief(BaseEvent.objects.all()).filter(pk=self.event.pk).exists(), crew.chief_gaps(self.event)
         for category in (self.lighting, self.sound):
             self.book(self.event, category)
         self.assertEqual(short(), (True, ['no crew chief']))

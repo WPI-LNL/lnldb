@@ -1,0 +1,28 @@
+{% comment %}
+    The entries charged to one line of a funding request or a budget
+    (``entries``), as a table. The page wraps it as it needs.
+{% endcomment %}
+{% load finance_extras %}
+<table class="table table-hover lnl-table lnl-stack-table fin-title-first">
+    <thead>
+        <tr>
+            <th>Date</th><th>Description</th><th>Payee</th>
+            <th class="lnl-num">Amount</th><th>Project</th><th>Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for entry in entries %}
+            <tr>
+                <td data-label="Date" class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
+                <td data-col="title">
+                    <a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:"(untitled)" }}</a>
+                    {% if entry.refund_of_id %}<span class="lnl-tag lnl-tag-info">Refund</span>{% endif %}
+                </td>
+                <td data-label="Payee">{% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}{% else %}<span class="text-body-secondary">encumbrance</span>{% endif %}</td>
+                <td data-label="Amount" class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
+                <td data-label="Project">{% if entry.project_tag %}{{ entry.project_tag.name }}{% else %}<span class="lnl-na">—</span>{% endif %}</td>
+                <td data-label="Status">{{ entry|status_badge }}</td>
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>

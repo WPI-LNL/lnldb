@@ -1,10 +1,9 @@
 {% load static %}
 {% load hijack %}
+{% load lnldb_tags %}
 <!DOCTYPE html>
 <html lang="en">
     <head>
-        {% block head %}
-        {% endblock %}
         <meta charset="utf-8">
         <title>
             {% block title %}
@@ -12,8 +11,6 @@
             {% endblock title %}
         </title>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <meta name="description" content="">
-        <meta name="author" content="">
 
         {% include 'partials/_vendor_assets.html' %}
         <link href='{% static 'ajax_select/css/ajax_select.css' %}' rel="stylesheet" type="text/css">
@@ -25,9 +22,6 @@
         {% endif %}
 
         <link href="{% static 'css/local_styles.css' %}" rel="stylesheet">
-
-        {% block overrides %}
-        {% endblock %}
 
         {% if GA_ID %}
         <!-- Google Analytics -->
@@ -62,19 +56,15 @@
         {% endif %}
 
         {% if request.user.is_authenticated and not request.user.is_complete %}
-            {% if request.user.is_lnl and not request.user.onboarded %}
-                <div class="alert alert-warning alert-dismissible fade show" role="alert">
-                    <strong>It seems you haven't finished your profile.
-                        <a href="{% url 'accounts:onboarding-wizard' %}">Get Started.</a></strong>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            {% else %}
-                <div class="alert alert-warning alert-dismissible fade show" role="alert">
-                    <strong>It seems you haven't finished your profile.
-                        <a href="{% url 'accounts:update' request.user.pk %}">Enter contact info.</a></strong>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            {% endif %}
+            <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                <strong>It seems you haven't finished your profile.
+                    {% if request.user.is_lnl and not request.user.onboarded %}
+                        <a href="{% url 'accounts:onboarding-wizard' %}">Get Started.</a>
+                    {% else %}
+                        <a href="{% url 'accounts:update' request.user.pk %}">Enter contact info.</a>
+                    {% endif %}</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
         {% endif %}
 
         <div class="container-fluid">
@@ -84,8 +74,8 @@
 
       {% if not NO_FOOT %}
       <footer class="lnl-footer d-print-none">
-          <p>&copy; WPI Lens and Lights &middot; <a href="https://lnldb.readthedocs.io/en/latest/{% if HELP_PATH %}{{ HELP_PATH }}{% endif %}">Help</a>
-             &middot; <a href="mailto:lnl-w@wpi.edu">Report a problem</a></p>
+          <p>&copy; WPI Lens and Lights &middot; <a href="https://lnldb.readthedocs.io/en/latest/">Help</a>
+             &middot; <a href="mailto:{% webmaster_email %}">Report a problem</a></p>
           <p>Version {{ GIT_RELEASE }} &middot; generated {% now "DATETIME_FORMAT" %}</p>
       </footer>
       {% endif %}

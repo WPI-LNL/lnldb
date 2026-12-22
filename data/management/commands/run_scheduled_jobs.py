@@ -9,7 +9,7 @@ By hand::
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from data.jobs import OneAtATime, all_jobs, run_due
+from data.jobs import NOTHING_TO_DO, OneAtATime, all_jobs, run_due
 from data.models import JobRun
 
 
@@ -37,7 +37,7 @@ class Command(BaseCommand):
                 return
             ran = run_due(only=options['only'])
         for record in ran:
-            if record.failed or record.message != 'Nothing to do.' or options['only']:
+            if record.failed or record.message != NOTHING_TO_DO or options['only']:
                 self.stdout.write('%s: %s' % (record.name, record.message))
         if any(record.failed for record in ran):
             raise CommandError('A job failed.')

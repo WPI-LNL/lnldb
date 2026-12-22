@@ -23,12 +23,18 @@
 
     /* A line's points have a shape of their own, so a series is never told from another by its color alone. */
     var SHAPES = ['circle', 'triangle', 'rect', 'rectRot', 'star', 'cross', 'crossRot'];
-    var GRAY = '--lnl-chart-quiet';
+    /* A line's points, and their size under the pointer. */
+    var POINT = 4;
+    var POINT_HOVER = 6;
+    /* A horizontal bar's name is cut to this many letters: fewer on a canvas narrower than NARROW (a phone). */
+    var NARROW = 480;
+    var SHORT_LABEL = 14;
+    var LONG_LABEL = 24;
 
-    /* A series in its color. The labels the answer calls muted (a day no term covers) are gray: gray bars, and for
-       lines the gray points of the series' second dataset (apart). */
+    /* A series in its color. The labels the answer calls muted (a day no term covers) are gray, the token the answer
+       names as quiet: gray bars, and for lines the gray points of the series' second dataset (apart). */
     function paint(dataset, series, answer) {
-        var color = token(dataset.apart ? GRAY : series.color);
+        var color = token(dataset.apart ? answer.quiet : series.color);
         if (answer.shape === 'lines') {
             dataset.borderColor = color;
             dataset.backgroundColor = color;
@@ -36,7 +42,7 @@
             dataset.pointBorderColor = color;
             return;
         }
-        var gray = token(GRAY);
+        var gray = token(answer.quiet);
         dataset.backgroundColor = answer.labels.map(function (label, index) {
             return answer.muted.indexOf(index) === -1 ? color : gray;
         });
@@ -56,8 +62,8 @@
                            })};
             if (lines) {
                 dataset.pointStyle = SHAPES[place % SHAPES.length];
-                dataset.pointRadius = 4;
-                dataset.pointHoverRadius = 6;
+                dataset.pointRadius = POINT;
+                dataset.pointHoverRadius = POINT_HOVER;
             }
             paint(dataset, series, answer);
             return dataset;
@@ -114,7 +120,7 @@
                     /* A long name would be cut off at the canvas's edge, and on a phone would leave the bars little
                        room. The table under the chart has it whole. */
                     yAxes: [{stacked: stacked, ticks: across ? {callback: function (label) {
-                        var most = canvas.clientWidth < 480 ? 14 : 24;
+                        var most = canvas.clientWidth < NARROW ? SHORT_LABEL : LONG_LABEL;
                         return String(label).length > most ? String(label).slice(0, most - 1) + '\u2026' : label;
                     }} : figures}]
                 }

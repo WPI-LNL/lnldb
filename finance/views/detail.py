@@ -27,8 +27,8 @@ from django.utils.formats import date_format
 from reversion.errors import RevertError
 from reversion.models import Version
 
-from finance.billing import bill_closed, bills_paid_from, mark_paid_from_payments, payment_offer, unpay_uncovered
-from finance.calculators import bill_payments, multibill_income, split_by_price
+from finance.billing import bill_closed, bills_paid_from, mark_paid_on_settling, payment_offer, unpay_uncovered
+from finance.calculators import multibill_income, split_by_price
 from finance.filters import filter_context
 from finance.checks import (OverrideForm, acknowledge, note_override, overrides_for, record_overrides,
                             saved_past, stopped_page, take_formset_checks, unique_checks)
@@ -400,15 +400,8 @@ def _mark_paid_on_split(request, txn):
     if bill is None or bill.date_paid or bill_closed(bill):
         return ''
     shows = [event.pk for event in bill.events.all()]
-    if not txn.slices.filter(Q(linked_event_id__in=shows) | Q(linked_multibill=bill)).exists():
-        return ("%s was not marked paid, because none of this line was linked to it or its events."
-                % bill.display_name)
-    paid_on = mark_paid_from_payments(bill)
-    if paid_on is None:
-        received, _ = bill_payments(bill)
-        return ("%s was not marked paid: %s of its %s has been received."
-                % (bill.display_name, dollars(received), dollars(bill.amount)))
-    return "Marked %s paid on %s." % (bill.display_name, date_format(paid_on, 'M j, Y'))
+    linked = txn.slices.filter(Q(linked_event_id__in=shows) | Q(linked_multibill=bill)).exists()
+    return mark_paid_on_settling(bill, linked, "none of this line was linked to it or its events")
 
 
 def _multibill_to_split(request, txn):

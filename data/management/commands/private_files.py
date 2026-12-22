@@ -15,7 +15,7 @@ import shutil
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from data.storage import private_fields, private_storage
+from data.storage import inside_public, private_fields, private_storage
 
 #: The folders private files are stored under. Nothing public is ever saved in them.
 FOLDERS = ('eventuploads', 'eventdocuments', 'meeting_uploads', 'access-requests', 'finance')
@@ -50,8 +50,8 @@ class Command(BaseCommand):
         root = options['to'] or settings.PRIVATE_MEDIA_ROOT
         if not root:
             raise CommandError('Set PRIVATE_MEDIA_ROOT, or name the folder with --to.')
-        root, public = os.path.realpath(root), os.path.realpath(settings.MEDIA_ROOT)
-        if root == public or root.startswith(public + os.sep):
+        root = os.path.realpath(root)
+        if inside_public(root):
             raise CommandError('%s is inside the public folder.' % root)
         return root
 

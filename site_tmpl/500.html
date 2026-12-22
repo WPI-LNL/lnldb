@@ -3,7 +3,8 @@
     Shown when the site itself has failed. Django renders it with no context, so it uses no variables, no context
     processors and no base template, only static files. It copies base_error.html's look (LNL's mark, the message
     centered, the status under it) through the site's own stylesheets. With no script it can't read the reader's
-    color mode, so it is always light.
+    color mode, so it is always light. For the same reason it is the one page that writes the Webmaster's address out
+    (settings.WEBMASTER_EMAIL everywhere else).
 {% endcomment %}
 <html lang="en">
 <head>

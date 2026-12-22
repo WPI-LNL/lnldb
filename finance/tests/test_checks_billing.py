@@ -217,7 +217,7 @@ class MultiBillChecksTests(SaveAnywayMixin, FinanceViewTestCase):
         self.grant('view_event_billing')
         self.assertContains(self.client.get(reverse('finance:multibill-pdf', args=[self.bill.pk]) + '?raw=true'),
                             'Make good')
-        with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page):
+        with mock.patch('finance.multibill_invoice.write_weasyprint_pdf', blank_page):
             pdf = self.client.get(reverse('finance:multibill-pdf', args=[self.bill.pk]))
         self.assertEqual(pdf.status_code, 200)
 
