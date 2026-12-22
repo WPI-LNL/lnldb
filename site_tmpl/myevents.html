@@ -2,14 +2,14 @@
 {% load lnldb_tags projection_marks status_marks %}
 {% comment %}
     Everything you have done with LNL events: what you chiefed, the hours you
-    worked, what you submitted, and your organizations' events. A chiefed event
+    worked, what you asked for or entered, and your organizations' events. A chiefed event
     shows its one next job as the main button (the crew chief report and crew
     hours, while they can still be written, the same rule as Home); everything
     else about it is in its More menu.
 {% endcomment %}
 {% block title %}My events | Lens and Lights at WPI{% endblock %}
 {% block page_title %}My events{% endblock %}
-{% block page_sub %}{% if totalhours %}{{ totalhours|floatformat:"-1" }} hours worked in all{% endif %}{% endblock %}
+{% block page_sub %}{% if totalhours %}{{ totalhours|floatformat:"-2" }} hours worked in all{% endif %}{% endblock %}
 
 {% block page %}
     {# What is owed comes first, each with its one blue button; the rest is a quiet list, a page at a time. #}
@@ -65,33 +65,18 @@
                             </tr>
                         {% endfor %}
                     </tbody>
-                    <tfoot><tr><th colspan="3">Total</th><th class="lnl-num">{{ totalhours|floatformat:"-1" }}</th></tr></tfoot>
+                    <tfoot><tr><th colspan="3">Total</th><th class="lnl-num">{{ totalhours|floatformat:"-2" }}</th></tr></tfoot>
                 </table>
             </div>
         </section>
     {% endif %}
 
     <section class="lnl-section" aria-labelledby="submitted">
-        <h2 class="lnl-section-title" id="submitted">Events you submitted</h2>
+        <h2 class="lnl-section-title" id="submitted">Events you requested or entered</h2>
         {% if submitted_events %}
-            <div class="table-responsive">
-                <table class="table table-sm table-hover align-middle lnl-table lnl-stack-table">
-                    <thead><tr><th>Event</th><th>Date</th><th>Location</th><th>Status</th></tr></thead>
-                    <tbody>
-                        {% projection_rows submitted_events as films %}
-                        {% for event in submitted_events %}
-                            <tr class="{{ event|projection_class:films }}">
-                                <td data-col="title"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}</td>
-                                <td class="text-nowrap" data-label="Date">{{ event.datetime_start|day }}</td>
-                                <td data-label="Location">{{ event.location }}</td>
-                                <td data-label="Status">{{ event|off_mark }}{{ event.status }}</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+            {% include 'partials/_my_event_table.html' with events=submitted_events %}
         {% else %}
-            <p class="lnl-empty">You haven&rsquo;t asked for any events.</p>
+            <p class="lnl-empty">None yet.</p>
         {% endif %}
     </section>
 
@@ -102,22 +87,7 @@
                 <h3 class="lnl-subsection-title"><a href="{% url 'orgs:detail' org.pk %}">{{ org }}</a></h3>
                 {% with events=org.events.all %}
                     {% if events %}
-                        <div class="table-responsive">
-                            <table class="table table-sm table-hover align-middle lnl-table lnl-stack-table">
-                                <thead><tr><th>Event</th><th>Date</th><th>Location</th><th>Status</th></tr></thead>
-                                <tbody>
-                                    {% projection_rows events as films %}
-                                    {% for event in events %}
-                                        <tr class="{{ event|projection_class:films }}">
-                                            <td data-col="title"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}</td>
-                                            <td class="text-nowrap" data-label="Date">{{ event.datetime_start|day }}</td>
-                                            <td data-label="Location">{{ event.location }}</td>
-                                            <td data-label="Status">{{ event|off_mark }}{{ event.status }}</td>
-                                        </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
+                        {% include 'partials/_my_event_table.html' with events=events %}
                     {% else %}
                         <p class="lnl-empty">{{ org }} hasn&rsquo;t asked for any events.</p>
                     {% endif %}

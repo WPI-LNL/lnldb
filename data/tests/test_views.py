@@ -17,6 +17,16 @@ class DataViewsTestCase(ViewTestCase):
     def test_maintenance(self):
         self.assertOk(self.client.get(reverse("maintenance")))
 
+    def test_the_footer_names_the_version_only_to_someone_signed_in(self):
+        for url in (reverse('cal:list'), '/films/'):
+            self.assertContains(self.client.get(url), 'Version %s' % settings.GIT_RELEASE[:7])
+        self.client.logout()
+        for url in (reverse('cal:list'), '/films/'):
+            response = self.client.get(url)
+            self.assertContains(response, 'Report a problem')
+            self.assertNotContains(response, 'Version')
+            self.assertNotContains(response, settings.GIT_RELEASE[:7])
+
     def test_search(self):
         self.assertOk(self.client.get(reverse("search")))
 

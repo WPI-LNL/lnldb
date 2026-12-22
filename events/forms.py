@@ -28,6 +28,7 @@ from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from easymde.widgets import EasyMDEEditor
 
+from accounts.lookups import load_picked
 from data.forms import (DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, SavedLinesFirst, Section,
                         SplitDateTimeField, form_footer)
 from events.fields import GroupedModelChoiceField
@@ -186,6 +187,8 @@ class IOrgForm(FieldAccessForm):
                         css_class='lnl-form-actions lnl-form-actions-sticky'),
         )
         super().__init__(request_user, *args, **kwargs)
+        # The box prints each person's groups, which is a query a person unless they are fetched together.
+        prefetch_related_objects(list(self.initial.get('associated_users') or []), 'groups')
         if read_only == 'r':
             for name in {'name', 'user_in_charge'} & set(self.fields):
                 self.fields[name].disabled = True  # for everyone, until it is unlocked in the admin
@@ -701,6 +704,25 @@ class KindAccess:
                                        exclude=('visibility',))
 
 
+class EventAccess(KindAccess):
+    """The field rules the 2012 and the 2019 event form share. Each form's ``FieldAccess`` adds the ones that name its
+    own fields."""
+    internal_notes_write = FieldAccessLevel(
+        lambda user, instance: user.has_perm("events.event_view_sensitive", instance),
+        enable=('internal_notes',)
+    )
+    move_end = FieldAccessLevel(may_move, enable=('datetime_end',))
+    billing_edit = FieldAccessLevel(
+        # Who is billed is for officers, like the price: the site-wide permission, not the event's own people.
+        lambda user, instance: user.has_perm('events.edit_event_fund'),
+        enable=('billing_org', 'billed_in_bulk')
+    )
+    change_lnl_contact = FieldAccessLevel(
+        lambda user, instance: user.has_perm('events.edit_event_lnl_contact', instance),
+        enable=('lnl_contact',)
+    )
+
+
 class InternalEventForm(KindAndVisibility, FieldAccessForm):
     """The edit form for a 2012 event. Which fields a person can change depends on their permissions on the event
     (``FieldAccess``)."""
@@ -777,12 +799,7 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
         self.helper.include_media = False
         self.helper.layout = Layout(*tabs)
 
-    class FieldAccess(KindAccess):
-        internal_notes_write = FieldAccessLevel(
-            lambda user, instance: user.has_perm("events.event_view_sensitive", instance),
-            enable=('internal_notes',)
-        )
-
+    class FieldAccess(EventAccess):
         hide_internal_notes = FieldAccessLevel(
             lambda user, instance: not user.has_perm("events.event_view_sensitive", instance),
             exclude=('internal_notes',)
@@ -794,7 +811,6 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
         )
         move_start = FieldAccessLevel(lambda user, instance: may_move(user, instance, start=True),
                                       enable=('datetime_start',))
-        move_end = FieldAccessLevel(may_move, enable=('datetime_end',))
 
         edit_descriptions = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.edit_event_text', instance),
@@ -812,20 +828,9 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
             enable=('lighting', 'sound', 'projection', 'otherservices')
         )
 
-        billing_edit = FieldAccessLevel(
-            # Who is billed is for officers, like the price: the site-wide permission, not the event's own people.
-            lambda user, instance: user.has_perm('events.edit_event_fund'),
-            enable=('billing_org', 'billed_in_bulk')
-        )
-
         billing_view = FieldAccessLevel(
             lambda user, instance: not user.has_perm('events.view_event_billing', instance),
             exclude=('billing_org', 'billed_in_bulk')
-        )
-
-        change_lnl_contact = FieldAccessLevel(
-            lambda user, instance: user.has_perm('events.edit_event_lnl_contact', instance),
-            enable=('lnl_contact',)
         )
 
     class Meta:
@@ -933,12 +938,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         if self.instance.pk is None and self.cleaned_data.get('starts_as'):
             self.instance.state = self.cleaned_data['starts_as']
 
-    class FieldAccess(KindAccess):
-        internal_notes_write = FieldAccessLevel(
-            lambda user, instance: user.has_perm("events.event_view_sensitive", instance),
-            enable=('internal_notes',)
-        )
-
+    class FieldAccess(EventAccess):
         hide_internal_notes = FieldAccessLevel(
             lambda user, instance: not user.has_perm("events.event_view_sensitive", instance),
             exclude=('internal_notes', 'cancelled_reason')
@@ -950,23 +950,15 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         )
         move_start = FieldAccessLevel(lambda user, instance: may_move(user, instance, start=True),
                                       enable=('datetime_start', 'time_unknown'))  # ticking it moves the start too
-        move_end = FieldAccessLevel(may_move, enable=('datetime_end',))
 
         edit_descriptions = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.edit_event_text', instance),
-            enable=('event_name', 'location', 'description',
-                    'lighting_reqs', 'sound_reqs', 'proj_reqs', 'otherservice_reqs')
+            enable=('event_name', 'location', 'description')
         )
 
         change_owner = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.adjust_event_owner', instance),
             enable=('contact', 'org', 'reference_code')
-        )
-
-        billing_edit = FieldAccessLevel(
-            # Who is billed is for officers, like the price: the site-wide permission, not the event's own people.
-            lambda user, instance: user.has_perm('events.edit_event_fund'),
-            enable=('billing_org', 'billed_in_bulk')
         )
 
         # These decide what the client pays, so like the kind they take the site-wide permission. Being the event's own
@@ -979,11 +971,6 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         billing_view = FieldAccessLevel(
             lambda user, instance: not user.has_perm('events.view_event_billing', instance),
             exclude=('billing_org', 'billed_in_bulk', 'entered_into_workday', 'pricelist', 'applied_fees', 'applied_discounts', 'is_sga_funded')
-        )
-
-        change_lnl_contact = FieldAccessLevel(
-            lambda user, instance: user.has_perm('events.edit_event_lnl_contact', instance),
-            enable=('lnl_contact',)
         )
 
         group_edit = FieldAccessLevel(lambda user, instance: user.has_perm('events.edit_event_groups'),
@@ -1042,7 +1029,8 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         }
         help_texts = {
             'pricelist': "The prices this event is charged at.",
-            'is_sga_funded': "SGA pays for all of it, so the client is charged $0.",
+            'is_sga_funded': "SGA pays for LNL's services and gear. The client still pays sub-rentals, without the fee, and one-off "
+                             "charges.",
             'billed_in_bulk': "Held back to go on one bill with other events, instead of a bill of its own.",
             'entered_into_workday': "The Treasurer has made this event's Internal Service Delivery in Workday.",
             'send_survey': "Email the requester the client survey after the event.",
@@ -1224,6 +1212,7 @@ class ExternalOrgUpdateForm(forms.ModelForm):
             )
         )
         super().__init__(*args, **kwargs)
+        prefetch_related_objects(list(self.initial.get('associated_users') or []), 'groups')  # as in IOrgForm
 
     associated_users = AutoCompleteSelectMultipleField('Users', required=True)
     worktag = forms.CharField(required=False, help_text='Ends in two letters, such as -AG, -CC, -GF, -GR or -DE')
@@ -1289,7 +1278,7 @@ class SelfServiceOrgRequestForm(forms.Form):
             'address',
             Field('phone', data_lnl_phone="true"),
             FormActions(
-                Submit('save', 'Submit request'),
+                Submit('save', 'Send request'),
             )
         )
         super().__init__(*args, **kwargs)
@@ -1297,7 +1286,7 @@ class SelfServiceOrgRequestForm(forms.Form):
     client_name = forms.CharField(max_length=128, label="Client name", help_text='Such as Lens & Lights.')
     email = forms.EmailField(help_text='Your exec board alias, such as lnl@wpi.edu.')
     address = forms.CharField(widget=forms.Textarea, help_text='Such as Campus Center 339.')
-    phone = forms.CharField(max_length=15, help_text='Such as (508) 867-5309.')
+    phone = forms.CharField(max_length=15, help_text='Such as (508) 555-0100.')
 
 
 class WorkdayForm(forms.ModelForm):
@@ -1400,6 +1389,11 @@ class MKHoursForm(forms.ModelForm):
 class HoursFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
     """Hours rows for one event. Refuses two rows for the same person and category sent together. Django refuses two for
     the same service itself, from the database's unique rule, which a row with no service is not covered by."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            load_picked(self.forms, 'user')
 
     def full_clean(self):
         # Before the rows are checked, so one being removed doesn't refuse the one that takes its place
@@ -1537,6 +1531,11 @@ class PositionForm(forms.ModelForm):
 
 class CrewFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
     """The crew of an event or a group. A person is in each department once; someone in two departments has two rows."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            load_picked(self.forms, 'person')
 
     def clean(self):
         seen = set()
@@ -2305,7 +2304,7 @@ class BulkCheckinForm(forms.Form):
     """The ID swipe box for checking crew in and out at the door, with the result of the last swipe above it. The
     box is a password field so the ID number isn't shown on screen."""
     secure_widget = forms.PasswordInput(attrs={'autofocus': 'autofocus'})
-    id = forms.IntegerField(required=True, label="Scan / swipe student ID", widget=secure_widget)
+    id = forms.IntegerField(required=True, label="Scan or swipe WPI ID", widget=secure_widget)
 
     #: What to say after a swipe: the alert's color and its words.
     RESULTS = {

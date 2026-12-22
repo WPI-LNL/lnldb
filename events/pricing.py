@@ -84,7 +84,9 @@ def price_after_repricing(event):
     disagree."""
     with transaction.atomic():
         reprice(event)
-        total = Event2019.objects.get(pk=event.pk).cost_total
+        repriced = Event2019.objects.get(pk=event.pk)
+        load([repriced])
+        total = repriced.cost_total
         transaction.set_rollback(True)
     event.refresh_from_db(fields=['frozen_rental_fee_percent', 'prices_frozen_on'])
     return total

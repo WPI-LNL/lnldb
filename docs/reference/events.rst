@@ -292,7 +292,7 @@ else's name. Each report has one Edit beside it.
 Anyone who was on the crew can leave a note for next time. It is never owed.
 
 A scheduled job reminds whoever owes a report, or whose event has no hours, the day after the event and then weekly for
-three weeks (``events/reminders.py``), by email or Slack as their preferences say. Officers can send one by hand.
+three weeks (``events/reminders.py``), by email or Slack as their preferences say. Officers can send one by hand. The page then says how many went, and which could not be sent, so one chief who can't be reached doesn't stop the rest.
 
 The **Hall of Shame** (``accounts.views.shame``) lists active members by how many of their reports are missing, the most first, and then by
 the share. It counts events that are over, leaves out canceled ones, and counts a group once.
@@ -423,16 +423,17 @@ services, their order and extras takes ``adjust_event_charges``, the notes and a
 only the second sees the rest as text. Changing a service to another moves the answers, as they are on the page, into
 its notes. A service booked since the page was opened keeps its notes and answers. An extra an old event holds on two
 rows shows their sum, and becomes one row when its number is changed. Saving applies the automatic discounts again and
-tells people as an edit does (``mkedrm.tell_of_edit``, with "services" as the field, which crew chiefs can subscribe to
+tells people as an edit does (``edits.tell_of_edit``, with "services" as the field, which crew chiefs can subscribe to
 in Preferences). The old extras and What's-needed addresses redirect to it; a 2012 event keeps its own extras page.
 
-**Who sets the price.** Services, extras, rentals, one-offs and the prices of gear rented out take
+**Who sets the price.** Services, extras, sub-rentals, one-offs and the prices of gear rented out take
 ``events.adjust_event_charges`` on the event, which officers and its crew chiefs have. The price list, fees, discounts,
 *SGA-funded*, the payer and *billed in bulk* are for officers: they take ``events.edit_event_fund`` for the whole site,
 so being the event's own client or crew chief isn't enough. So are the requester and the clients
 (``events.adjust_event_owner``, site-wide only): a client's owner can't move an event to another client, whose members
 would see it and might be billed. Changing the services, extras, one-offs, sub-rentals or priced gear of an event
-already reviewed for billing emails the Treasurer (``mkedrm.tell_of_edit``).
+already reviewed for billing emails the Treasurer (``edits.tell_of_charges``). So does copying another event's pull list
+onto a rental, and repricing.
 
 **Renting LNL's gear out** (``docs/plans/equipment-rentals.md``). A kind with *Rents out LNL's gear* ticked
 (``EventKind.priced_by_gear``; the seeded Rental kind, by migration 0086) has no services: it is quoted and billed for
@@ -449,7 +450,8 @@ has a Gear tab instead of Services, the services page sends people to the pull l
 goes on to it rather than to services, and Confirm lists the gear. The price breakdown, quotes, estimates (a *Gear*
 section in ``documents.snapshot``) and the 2025 bill list each priced line. The page shows only Detail, Schedule, Gear,
 Billing and History: no Crew, Reports, Resources or Survey tab, the pull list is on the Gear tab, and no post-event
-survey is sent (``surveys.due``). On these kinds the pull list's tick means a line went out, and a second box, *Back*
+survey is sent (``surveys.due``). The Gear tab's prices are for whoever has ``events.view_event_billing`` on the event
+or keeps its pull list; everyone else who can open the event sees the pull list with no prices. On these kinds the pull list's tick means a line went out, and a second box, *Back*
 (``PullItem.returned``), is ticked when it returns, so what went out is kept (``files.mark_pulled`` takes either). Once
 the event's end has passed, a line out and not back puts "N not back" on the Gear tab (``progress.tab_flags``, from
 ``crew.still_out``) and a warning above its lines, until it is closed. Any kind can carry terms printed under the total
@@ -496,13 +498,13 @@ interactive quote, may come later.
 
 ``Quote`` rows are the HTML of quotes and bills from before this. They can still be opened, and nothing makes new ones.
 
-Services, rentals and costs
----------------------------
+Services, sub-rentals and costs
+-------------------------------
 
 Services are dragged into order on the services page; quotes, bills and workorders follow it. A service can have
 questions for the client (``ServicePrompt``, edited on the service in the admin), answered on the services page with a
 box for notes. The notes are drawn with the ``notes`` markdown style (``MARKDOWN_DEUX_STYLES`` in settings), where a new
-line is kept and a bare link is clickable, on the event page and the workorder. Rentals (gear LNL hires in) don't record
+line is kept and a bare link is clickable, on the event page and the workorder. Sub-rentals (gear LNL hires in) don't record
 which company they come from: the vendor list was removed (migration 0084).
 
 Officers who can see billing but not the subledger see *Costs from finance* on the event's and its group's page: what has
@@ -647,13 +649,14 @@ manage.py load_terms`` adds what a database doesn't have, keeps a term typed in 
 to the file's), and has ``--dry-run``. A new year is new rows in the files and the command run again, not a migration;
 it can also still be typed into the admin. ``events/terms.py`` says which term any day counts in: a break stays with the
 term that just ended, except that the weeks before A are A from the day after E-Term 2 ends (orientation) and C counts
-from January 1, so December is B. ``counts_from`` moves that cut for one year. A day no row covers has no term: nothing
+from January 1, so December is B. ``counts_from`` moves that cut for one year, but never into the classes of the term before: the form refuses that, and ``periods`` starts the term the day after those classes end. A day no row covers has no term: nothing
 is guessed, so a term whose next term isn't typed in yet ends on its last day of classes. ``BaseEvent.term`` is the term
 of its start, shown as a tag on the event page and as a column on the event lists, which filter by term with
 ``?term=B26``. Every calendar and feed draws each term's first and last day and the breaks between them, from the rows.
-Home's "This term", finance's *Event activity* report and finance's memo matching read them too. ``terms.year_before``
+Home's "This term", finance's *Event activity* report, finance's memo matching and the analytics charts read them too. ``terms.year_before``
 gives the same term a year earlier and ``terms.same_point`` the day as far into another term, for comparing a term still
-running. ``terms.term_now`` is the A to D-Term whose classes are on, or between terms the next to start: office hours
+running. ``terms.week_of`` gives the week of its term a day is in, for the analytics charts: weeks run Monday to Sunday,
+the week classes start in is week 1, and the days before and after the weeks of classes are one step each. ``terms.term_now`` is the A to D-Term whose classes are on, or between terms the next to start: office hours
 and each term's meetings (:doc:`meetings`) are shown for it. The Secretary page shows an academic year's terms
 (``terms_of_year``, A and B of one year and C to E-Term 2 of the next) and edits their days of classes and adds a new
 year's (:doc:`accounts`). That page, ``load_terms`` and the admin are the three ways to put a term in.
@@ -817,7 +820,7 @@ Once an event has happened, a scheduled job emails its requester the post-event 
 box is off, its kind isn't client facing or is priced from its pull list, it is LNL's own or it ended more than 30 days
 ago. ``events/surveys.py`` has the rules: the requester, the client's people and anyone with the emailed link can
 answer, signed in, once each, for 60 days, whether the event is closed or not. Each answer is emailed to the VP's list,
-with a link to the event's Survey tab. A page that comes back because a question was missed keeps the ratings already
+with a link to the event's Survey tab. The Surveys page's response rate is out of the past year's events whose requester is asked (``surveys.asked``: the box on, a requester with an email address, not canceled with its costs billed), plus any other that was answered anyway. A page that comes back because a question was missed keeps the ratings already
 picked.
 
 The questions are rows (``SurveyQuestion``), edited in the admin. A question can be for events with one kind of service
@@ -868,7 +871,7 @@ and exec (the undecided and hidden events too). Office hours are apart, because 
 
 The feed, ``/list/feed.ics``, is the one address for a calendar app, as on production (``docs/plans/calendar-feed.md``).
 Each entry's description ends with the link to its page, as an invite's does (``cal.described``), since most calendar
-apps hide the URL field. An app can't sign in, so it has no login: the confirmed events members can see, not tests,
+apps hide the URL field. A term, a break or a calendar note has no page of its own, so it gets no link. An app can't sign in, so it has no login: the confirmed events members can see, not tests,
 their occurrences shown on calendars, and every meeting, all a year back (``entries.for_feed``). It keeps an event once
 it has closed, since one that costs nothing closes minutes after it is reviewed, and drops one that was canceled or
 declined. Office hours, WPI's terms and breaks, and calendar notes stay off it. An event whose times aren't known yet is
@@ -945,6 +948,9 @@ Workflow
 .. automodule:: events.notices
     :members:
 
+.. automodule:: events.edits
+    :members:
+
 .. automodule:: events.tell
     :members:
 
@@ -1012,6 +1018,9 @@ Clients and the survey
 
 Views
 -----
+.. automodule:: events.views.access
+    :members:
+
 .. automodule:: events.views.steps
     :members:
     :undoc-members:

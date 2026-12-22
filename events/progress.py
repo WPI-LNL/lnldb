@@ -6,22 +6,13 @@ from django.utils import timezone
 from django.utils.timesince import timesince, timeuntil
 
 from events.checkin import closes_at
-from events.crew import still_out
-from events.states import State
+from events.crew import chief_gaps, still_out
+from events.states import REVIEWABLE, State
 
 
 def plural(n, word):
     """How many of something, in words: ``1 event``, ``3 events``. The scheduled jobs count with it too."""
     return '%d %s%s' % (n, word, '' if n == 1 else 's')
-
-
-def chiefs_missing(event):
-    """
-    Why the event still needs a crew chief, as short sentences, by the Needs a chief list's rule
-    (``events.crew.chief_gaps``): none at all, a booked department no chief covers, or one still wanted.
-    """
-    from events.crew import chief_gaps
-    return chief_gaps(event)
 
 
 def tab_flags(event, now=None):
@@ -37,10 +28,10 @@ def tab_flags(event, now=None):
         out = sum(row.quantity for row in still_out(event))
         if out:
             return {'gear': '%d not back' % out}
-    if event.state not in (State.CONFIRMED, State.HAPPENED):
+    if event.state not in REVIEWABLE:
         return {}
     if event.datetime_end > now:
-        missing = chiefs_missing(event)
+        missing = chief_gaps(event)
         return {'crew': 'chief needed'} if missing else {}
     missing = event.num_crew_needing_reports
     return {'reports': '%d due' % missing} if missing else {}
@@ -67,12 +58,12 @@ def next_step(event, now=None):
     if event.state == State.CONFIRMED and event.datetime_end > now:
         sentence = ('Confirmed. On now.' if event.datetime_start <= now
                     else 'Confirmed. Starts in %s.' % timeuntil(event.datetime_start, now))
-        missing = chiefs_missing(event)
+        missing = chief_gaps(event)
         if missing:
             sentence += ' Needs a CC: %s.' % '; '.join(missing)
             return 'attention', sentence
         return 'waiting', sentence
-    if event.state in (State.CONFIRMED, State.HAPPENED):
+    if event.state in REVIEWABLE:
         missing = event.num_crew_needing_reports
         sentence = ('Ended %s ago. Needs billing review.' % timesince(event.datetime_end, now)
                     if event.datetime_end < now else 'Over. Needs billing review.')

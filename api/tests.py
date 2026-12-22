@@ -9,7 +9,7 @@ from django.contrib.sites.shortcuts import get_current_site
 from django.utils import timezone
 import datetime
 import re
-from .templatetags import path_safe
+
 from accounts.models import Officer
 from events.tests.generators import UserFactory, Event2019Factory, term_around
 from events.models import OfficeHour, Building, Location, Term
@@ -22,10 +22,6 @@ logging.disable(logging.WARNING)
 
 
 class APIViewTest(ViewTestCase):
-    def test_path_safe(self):
-        string = "Home/LNL/Directory"
-        output = "Home-LNL-Directory"
-        self.assertEqual(path_safe.path_safe(string), output)
 
     def test_officer_endpoint(self):
         # Test that we get 404 when there are no officers
@@ -237,6 +233,11 @@ class APIViewTest(ViewTestCase):
 
         self.assertEqual(self.client.get("/api/v1/events", {"location": "dunkin"}).content.decode('utf-8'),
                          location_response)
+        # A word in the building's name finds every place in it, past events too, in one query however many places
+        with CaptureQueriesContext(connection) as queries:
+            found = self.client.get("/api/v1/events", {"location": "campus"}).json()
+        self.assertEqual(([event['id'] for event in found], len(queries)), ([1, 2, 3], 1))
+        self.assertOk(self.client.get("/api/v1/events", {"location": "nowhere"}), 204)
 
         # Test filter by start or end time (match)
         start = now.strftime("%Y-%m-%dT%H:%M:%SZ")

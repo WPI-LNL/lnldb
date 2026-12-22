@@ -128,12 +128,20 @@ class AnswerTests(ViewTestCase):
         self.assertEqual(page.content.decode().count(' checked'), len(ratings) - 1)
 
     def test_an_answer_is_told_to_the_vp(self):
-        """#630"""
+        """The VP's list is emailed each answer, with a link to the event's Survey tab (#630)."""
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(self.url, self.answers())
         self.assertEqual([(m.subject, m.to) for m in mail.outbox],
                          [('Survey answered: %s' % self.event.event_name, ['gr-lnl-vp-db@wpi.edu'])])
         self.assertIn('/db/events/view/%d/#survey' % self.event.pk, mail.outbox[0].body)
+
+    def test_an_answer_on_a_test_event_is_not_told_to_the_vp(self):
+        self.event.kind = EventKind.for_purpose(EventKind.Purpose.TEST)
+        self.event.save()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(self.url, self.answers()), reverse('my:survey-success'))
+        self.assertEqual(SurveyResponse.objects.get().event, self.event)
+        self.assertEqual(mail.outbox, [])
 
     def test_a_question_left_out_says_so_and_keeps_the_rest(self):
         left_out, answered = question('services_quality'), question('customer_would_return')
@@ -206,6 +214,21 @@ class ResultTests(ViewTestCase):
         self.assertEqual(written['work_order_method'], ['Emailed lnl@wpi.edu'])
         self.assertEqual(len(results['people']), 2)
 
+    def test_more_written_questions_ask_the_database_no_more(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        def asked():
+            with CaptureQueriesContext(connection) as queries:
+                surveys.results(self.event)
+            return len(queries)
+        before = asked()
+        written = next(q for q in SurveyQuestion.objects.all() if not q.is_rating)
+        for number in range(3):
+            written.pk, written.old_field, written.text = None, '', 'Anything else? (%d)' % number
+            written.save()
+        self.assertEqual(asked(), before)
+
     def test_nobody_has_answered(self):
         self.assertIsNone(surveys.results(past_event()))
 
@@ -218,12 +241,15 @@ class ResultTests(ViewTestCase):
 
     def test_dashboard(self):
         past_event()
+        # Never asked, so not in the response rate: the box is off, nobody to ask, canceled with its costs billed
+        past_event(send_survey=False), past_event(contact=None), past_event(state=State.REVIEWED, costs_billed=True)
         hidden = past_event(event_name='Secret Show', visibility='officers')
         old_answers(hidden, hidden.contact, services_quality=0)
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_posteventsurveyresults', 'view_events')))
         page = self.client.get(reverse('survey-dashboard'))
         self.assertOk(page)
         self.assertEqual((page.context['num_eligible_events'], page.context['num_events']), (2, 1))
+        self.assertEqual(page.context['response_rate'], 50)
         self.assertEqual([area['average'] for area in page.context['areas']], [None, 2.5, None, 1])
         self.assertNotContains(page, 'Secret Show')
         self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))

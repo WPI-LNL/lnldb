@@ -109,7 +109,8 @@ def film_showing_edit(request, pk):
     if request.method == 'POST' and form.is_valid():
         form.save()
         if film_showing.format != old:  # the showings that can still change swap to the new format
-            film_showings.book_format(film_showing, [night.event for night in film_showings.nights_of(film_showing)], old=old)
+            film_showings.book_format(film_showing, [night.event for night in film_showings.nights_of(film_showing)], old=old,
+                                      editor=request.user)
         renamed = film_showings.rename_nights(film_showing, before) if form.cleaned_data.get('rename') else 0
         messages.success(request, "Film showing saved." + (" %d night%s renamed." % (renamed, '' if renamed == 1 else 's')
                                                    if renamed else ''))
@@ -128,7 +129,7 @@ def film_showing_attach(request, pk):
         ids = row_ids(request.POST.getlist('event'))
         # Soonest first, the order any named from the film showing are numbered in
         n = film_showings.attach(film_showing, visible_to(request.user, BaseEvent.objects.filter(pk__in=ids))
-                                 .order_by('datetime_start'))
+                                 .order_by('datetime_start'), request.user)
         messages.success(request, "%d night%s attached." % (n, '' if n == 1 else 's'))
         return HttpResponseRedirect(film_showing.get_absolute_url())
     suggested = []
@@ -156,7 +157,7 @@ def event_film_showing(request, pk):
     form = EventFilmShowingForm(request.POST or None, initial={'film_showing': current.film_showing_id if current else None})
     if request.method == 'POST' and form.is_valid():
         film_showing = form.cleaned_data['film_showing']
-        film_showings.attach(film_showing, [event])
+        film_showings.attach(film_showing, [event], request.user)
         messages.success(request, "%s is a night of %s." % (BaseEvent.objects.get(pk=event.pk).event_name, film_showing))
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
     # shortcut: a plain list of every film; swap for a search box if the list grows past a few hundred.
@@ -219,7 +220,7 @@ def fill_in(request):
                 continue
             try:
                 with transaction.atomic():
-                    film_showings.fill_in(events, title)
+                    film_showings.fill_in(events, title, request.user)
             except ValidationError as error:
                 errors[events[0].pk] = error.messages[0]
                 continue

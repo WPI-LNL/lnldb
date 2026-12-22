@@ -1,6 +1,9 @@
 """Student IDs, from the server's own accounts when it is tied into the WPI network. (Looking people up is ``graph.py``,
 through the Microsoft directory.)"""
+import logging
 import subprocess
+
+logger = logging.getLogger(__name__)
 
 
 def get_student_id(username):
@@ -11,5 +14,5 @@ def get_student_id(username):
         if uid:
             return uid
     except (OSError, ValueError):  # no id command, or a name it can't be given
-        print('Unable to obtain id for ' + username)
+        logger.warning('Unable to obtain id for %s', username)
     return None

@@ -10,11 +10,14 @@ from unittest import mock
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 
+from data.images import compress
 from data.tests.util import ViewTestCase
 from events.models import BaseEvent, Category, EventKind, Organization, Service
 from events.states import State
@@ -176,7 +179,6 @@ class FilmPageTests(ViewTestCase):
     def test_a_poster_is_shrunk_to_webp(self):
         # A large picture comes back as WebP inside the 1100x1700 box, its shape kept; unreadable bytes are kept as
         # they came.
-        from data.images import compress
         data = compress(self.poster(size=(2200, 3400)).read(), (1100, 1700))
         self.assertEqual(Image.open(io.BytesIO(data)).format, 'WEBP')
         self.assertEqual(Image.open(io.BytesIO(data)).size, (1100, 1700))
@@ -204,6 +206,26 @@ class FilmPageTests(ViewTestCase):
         self.assertRedirects(self.client.post(url, dict(data, poster=self.poster())), self.film_showing.get_absolute_url())
         self.assertTrue(FilmShowing.objects.get(pk=self.film_showing.pk).poster.name.startswith('films/'))
         self.assertContains(self.client.get(self.film_showing.get_absolute_url()), 'Poster for Die Hard')
+
+    def test_the_poster_must_be_a_kind_of_picture_the_site_keeps(self):
+        self.grant('change_filmshowing', 'view_filmshowing')
+        url = reverse('projection:film-showing-edit', args=[self.film_showing.pk])
+        data = {'title': 'Die Hard', 'presents': 'LNL Presents'}
+        eps = b'%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n%%EndComments\nshowpage\n%%EOF\n'
+        with mock.patch('PIL.EpsImagePlugin.Ghostscript') as ghostscript:
+            for name in ('poster.eps', 'poster.ps', 'poster.png'):
+                upload = SimpleUploadedFile(name, eps, content_type='application/postscript')
+                response = self.client.post(url, dict(data, poster=upload))
+                self.assertIn('JPEG, PNG, WebP or GIF', str(response.context['form'].errors['poster']))
+            self.assertIsNone(compress(eps, (1100, 1700)))
+        ghostscript.assert_not_called()
+        self.assertFalse(FilmShowing.objects.get(pk=self.film_showing.pk).poster)
+        for kind in ('JPEG', 'PNG', 'WEBP', 'GIF'):
+            out = io.BytesIO()
+            Image.new('RGB', (20, 30), 'black').save(out, kind)
+            upload = SimpleUploadedFile('poster.' + kind.lower(), out.getvalue())
+            self.assertRedirects(self.client.post(url, dict(data, poster=upload)), self.film_showing.get_absolute_url())
+            self.assertTrue(FilmShowing.objects.get(pk=self.film_showing.pk).poster.name.endswith('.webp'))
 
     def test_the_search_says_when_it_stopped_short(self):
         self.grant('change_filmshowing', 'view_filmshowing')
@@ -309,7 +331,7 @@ class FilmsPageTests(TestCase):
         self.night(sooner, -400)  # an old run of an upcoming film isn't listed with it
         self.night(old, -20)
         self.night(older, -60)
-        entries = films.film_showings_on_show()
+        entries = films.on_show(films.film_showings_on_show())
         self.assertEqual([e.film_showing.title for e in entries], ['Sooner', 'Later', 'Old', 'Older'])
         self.assertEqual(len(entries[0].nights), 1)
         self.assertEqual(entries[0].heading, 'Coming up')
@@ -320,6 +342,21 @@ class FilmsPageTests(TestCase):
         response = self.client.get(reverse('films'))
         self.assertContains(response, 'Past Film')
         self.assertNotContains(response, 'Check in on MyWPI')
+
+    @override_settings(PERMISSION_CHECK_PERMISSION_PRESENCE=False)  # a look-up only DEBUG makes
+    def test_a_page_loads_only_its_own_films(self):
+        """ More films than a page holds cost a visitor nothing more: only the page's showings are read. """
+        def count():
+            for _ in range(films.PER_PAGE + 2):
+                film_showing = FilmShowing.objects.create(title='Film')
+                self.night(film_showing, -30)
+                self.night(film_showing, -29)
+            with CaptureQueriesContext(connection) as queries:
+                page = self.client.get(reverse('films')).context
+            return len(queries), sum(len(entry.nights) for section in page['sections'] for entry in section['entries'])
+        count()
+        # how many films, this page's films, and their showings
+        self.assertEqual((count(), count()), ((3, 2 * films.PER_PAGE), (3, 2 * films.PER_PAGE)))
 
     def test_the_pager(self):
         for i in range(films.PER_PAGE + 1):
@@ -505,6 +542,33 @@ class BulkFilmTests(ViewTestCase):
         hidden = Event2019Factory(event_name='Secret', visibility=Visibility.OFFICERS)
         self.assertOk(self.client.get(reverse('projection:event-film-showing', args=[hidden.pk])), 404)
 
+    def test_the_treasurer_hears_when_a_film_changes_a_reviewed_events_services(self):
+        from django.conf import settings
+        from django.core import mail
+        film_showing = FilmShowing.objects.create(title='Jaws', format=fmt('35mm'))
+        for codename in ('change_filmshowing', 'view_filmshowing'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename, content_type__app_label='projection'))
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        reviewed = Event2019Factory(event_name='Film on the Quad', visibility=Visibility.PUBLIC, approved=True,
+                                    reviewed=True)
+        new = Event2019Factory(event_name='Film in the Hall', visibility=Visibility.PUBLIC)
+        for event in (new, reviewed):
+            mail.outbox = []
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(reverse('projection:event-film-showing', args=[event.pk]),
+                                 {'film_showing': film_showing.pk})
+            self.assertEqual(event.serviceinstance_set.get().service, fmt('35mm'))
+            told = [m for m in mail.outbox if settings.EMAIL_TARGET_T in m.bcc]
+            self.assertEqual(len(told), 1 if event == reviewed else 0)
+        self.assertIn('Reviewed event edited', told[0].subject)
+        # A new format on the film's edit page tells of the reviewed night too
+        mail.outbox = []
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('projection:film-showing-edit', args=[film_showing.pk]),
+                             {'title': 'Jaws', 'format': fmt('70mm').pk, 'presents': 'LNL Presents', 'advertised': 'on'})
+        self.assertEqual(reviewed.serviceinstance_set.get().service, fmt('70mm'))
+        self.assertEqual(len([m for m in mail.outbox if settings.EMAIL_TARGET_T in m.bcc]), 1)
+
     def test_the_bulk_page_shows_a_weeks_film_error(self):
         from events.tests.generators import LocationFactory
         self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
@@ -569,8 +633,8 @@ class BulkFilmTests(ViewTestCase):
             Term.objects.create(term=term, year=year, classes_start=datetime.date(year, *start),
                                 classes_end=datetime.date(year, *end))
         html = term_buttons(today)
-        self.assertIn('data-fill-dates="id_date_first id_date_second 2030-11-02 2030-12-14">B30<', html)  # from today to the last week's Saturday
-        self.assertIn('2031-01-14 2031-03-08">C31<', html)
+        self.assertIn('data-fill-dates="id_date_first id_date_second 2030-11-02 2030-12-15">B30<', html)  # from today to the last week's Sunday
+        self.assertIn('2031-01-14 2031-03-09">C31<', html)
         self.assertNotIn('A30', html)  # over
         self.assertNotIn('E1-31', html)  # films run in A to D
         self.assertEqual(term_buttons(datetime.date(2040, 1, 1)), '')

@@ -1,6 +1,7 @@
-/* Site-wide behavior shared by every page. Each part has a heading below: color mode and printing, tabs kept across
-   reloads, tooltips, the find box, search's drop-down, the Columns menu, pickers, dates and times, the confirmation
-   dialog, a form sent once, forms in parts, and the smaller helpers. */
+/* Site-wide behavior shared by every page. Each part has a heading below: color mode, chart colors, printing, tabs kept
+   across reloads, the find box, search's drop-down, the Columns menu, Markdown boxes, Cancel beside Save, phone
+   numbers, pickers, dates and times, the confirmation dialog, a form sent once, forms in parts, an email's preview,
+   a row of tabs that scrolls sideways and a document just made. "On load" at the end starts them, and tooltips. */
 (function () {
     'use strict';
 
@@ -65,6 +66,7 @@
         var text = cssVar('--bs-secondary-color');
         var grid = cssVar('--bs-border-color-translucent');
         Chart.defaults.global.defaultFontColor = text;
+        Chart.defaults.global.defaultFontFamily = getComputedStyle(document.body).fontFamily;
         if (Chart.defaults.scale && Chart.defaults.scale.gridLines) {
             Chart.defaults.scale.gridLines.color = grid;
         }
@@ -159,8 +161,8 @@
        opens the highlighted one (or, with none highlighted, the full results),
        Escape closes it. "/" or Ctrl+K puts you in the box from anywhere. Without
        JavaScript the box is a plain form that opens the results page. */
-    var KIND_ICON = {event: 'calendar-event', person: 'person', client: 'building', meeting: 'people',
-                     page: 'arrow-return-right'};
+    /* A record's icon comes with it, from its kind in data/search.py. */
+    var PAGE_ICON = 'arrow-return-right';
 
     function quickSearch(form) {
         var input = form.querySelector('input[name=q]');
@@ -213,24 +215,37 @@
             return a;
         }
 
+        /* A listbox may hold only options, so a heading is for the eye: each option's own words say where it leads. */
+        function head(text) {
+            var h = el('div', 'lnl-quick-head', text);
+            h.setAttribute('role', 'presentation');
+            h.setAttribute('aria-hidden', 'true');
+            return h;
+        }
+
         function draw(data) {
             list.textContent = '';
             active = -1;
             var n = 0;
             if (data.pages.length) {
-                list.appendChild(el('div', 'lnl-quick-head', 'Go to'));
+                list.appendChild(head('Go to'));
                 data.pages.forEach(function (p) {
-                    list.appendChild(item(n++, p.url, KIND_ICON.page, p.label, p.where));
+                    list.appendChild(item(n++, p.url, PAGE_ICON, p.label, p.where));
                 });
             }
             if (data.records.length) {
-                list.appendChild(el('div', 'lnl-quick-head', 'Found'));
+                list.appendChild(head('Found'));
                 data.records.forEach(function (r) {
                     var meta = (r.close ? 'close match · ' : '') + r.meta;
-                    list.appendChild(item(n++, r.url, KIND_ICON[r.kind] || 'dot', r.label, meta));
+                    list.appendChild(item(n++, r.url, r.icon || 'dot', r.label, meta));
                 });
             }
-            if (!n) { list.appendChild(el('div', 'lnl-quick-none', 'Nothing matches yet.')); }
+            if (!n) {
+                var none = el('div', 'lnl-quick-none', 'Nothing matches yet.');
+                none.setAttribute('role', 'option');
+                none.setAttribute('aria-disabled', 'true');
+                list.appendChild(none);
+            }
             var all = item(n, data.all_url, 'search', 'See all results for “' + data.q + '”', '');
             all.classList.add('lnl-quick-all');
             list.appendChild(all);
@@ -278,7 +293,8 @@
     }
     document.addEventListener('keydown', function (e) {
         var box = document.querySelector('.lnl-search input[name=q]') || document.getElementById('search-q');
-        if (!box) { return; }
+        // A browser filling in a form sends a keydown with no key.
+        if (!box || !e.key) { return; }
         if ((e.key === '/' && !typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) ||
                 (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
             e.preventDefault();
@@ -299,7 +315,10 @@
        lists the table's columns (th[data-col]) as checkboxes. What you untick is
        hidden by a style rule and remembered in this browser under the key, so each
        list keeps its own choice; columns named in data-lnl-columns-hidden start
-       hidden until you choose otherwise. Without JavaScript every column shows. */
+       hidden until you choose otherwise. Without JavaScript every column shows.
+       A heading that holds more than its name (a sort arrow) gives the name in
+       data-col-name, and each line of the menu carries its column in
+       data-lnl-column, so a page can leave one out. */
     function columnsMenu(box) {
         var table = document.querySelector(box.getAttribute('data-lnl-columns'));
         var menu = box.querySelector('.lnl-columns-menu');
@@ -324,6 +343,7 @@
             var col = th.getAttribute('data-col');
             var label = document.createElement('label');
             label.className = 'dropdown-item lnl-columns-item';
+            label.setAttribute('data-lnl-column', col);
             var check = document.createElement('input');
             check.type = 'checkbox';
             check.className = 'form-check-input me-2';
@@ -337,7 +357,8 @@
                 apply();
             });
             label.appendChild(check);
-            label.appendChild(document.createTextNode(th.textContent.replace(/\s+/g, ' ').trim()));
+            label.appendChild(document.createTextNode(
+                th.getAttribute('data-col-name') || th.textContent.replace(/\s+/g, ' ').trim()));
             menu.appendChild(label);
         });
         var reset = document.createElement('button');
@@ -650,15 +671,19 @@
     });
 
     // A box needed only for some choices: data-shown-for="<name>:<value>" shows its field while that radio choice is
-    // picked, "<name>" while that tick box is ticked, and several, space-separated, while all of them hold. The server
-    // ignores or refuses it otherwise on its own.
+    // picked or that dropdown holds it ("<name>:<value>,<value>" for any of several values), "<name>" while that tick
+    // box is ticked, and several, space-separated, while all of them hold. The server ignores or refuses it otherwise
+    // on its own.
     function shownFor(box) {
         var rules = box.getAttribute('data-shown-for').split(' ').map(function (rule) { return rule.split(':'); });
         var field = box.closest('[id^="div_id_"]') || box.parentElement;
-        var inputs = function (rule) { return document.querySelectorAll('input[name="' + rule[0] + '"]'); };
+        var inputs = function (rule) {
+            return document.querySelectorAll('input[name="' + rule[0] + '"], select[name="' + rule[0] + '"]');
+        };
         var holds = function (rule) {
+            var values = rule.length < 2 ? null : rule[1].split(',');
             return Array.prototype.some.call(inputs(rule), function (input) {
-                return input.checked && (rule.length < 2 || input.value === rule[1]);
+                return (input.checked || input.tagName === 'SELECT') && (!values || values.indexOf(input.value) !== -1);
             });
         };
         var follow = function () { field.hidden = !rules.every(holds); };

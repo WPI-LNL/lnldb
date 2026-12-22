@@ -15,6 +15,7 @@ import tempfile
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
+from django.db.models import Count
 from django.http import FileResponse
 from django.template.response import TemplateResponse
 from django.urls import path
@@ -54,13 +55,28 @@ class VocabularyAdmin(admin.ModelAdmin):
     prepopulated_fields = {'slug': ('name',)}
     usage_related_name = 'entries'
 
+    def get_queryset(self, request):
+        """ The list counts what uses every term in its one query. """
+        return self.with_count(super().get_queryset(request), self.usage_related_name)
+
+    @staticmethod
+    def with_count(queryset, name):
+        """ ``queryset`` with how many rows point at each of its terms through ``name``, for :meth:`counted`. """
+        return queryset.annotate(**{name + '__count': Count(name, distinct=True)})
+
+    @staticmethod
+    def counted(obj, name):
+        """ How many rows point at this term through ``name``: from the list's query, or asked for one row. """
+        count = getattr(obj, name + '__count', None)
+        return getattr(obj, name).count() if count is None else count
+
     @admin.display(description="Records using it")
     def in_use(self, obj):
         """ How many ledger rows currently point at this term. """
-        return getattr(obj, self.usage_related_name).count()
+        return self.counted(obj, self.usage_related_name)
 
     def has_delete_permission(self, request, obj=None):
-        """ Refuse to delete a term that real money is still filed under. """
+        """ Refuse to delete a term that real money is still charged to. """
         # A category still attached to real money must be retired with the
         # "active" flag rather than deleted; the FK is PROTECT, so a delete
         # would fail anyway: better to not offer it.
@@ -80,7 +96,7 @@ class SuggestionRuleInline(admin.TabularInline):
 @admin.register(SpendCategory)
 class SpendCategoryAdmin(VocabularyAdmin):
     """
-    LNL's own spending buckets, each with the color it charts in.
+    LNL's own spend categories, each with the color it charts in.
 
     ``is_event_passthrough`` marks the category that naming an event fills in,
     and that the queue's *Which event?* tag watches for. It is on the list view
@@ -100,16 +116,20 @@ class SpendCategoryAdmin(VocabularyAdmin):
             'border:1px solid rgba(0,0,0,.2);background:{}"></span> <code>{}</code>',
             obj.color, obj.color)
 
+    def get_queryset(self, request):
+        """ The rules are counted with the list too. """
+        return self.with_count(super().get_queryset(request), 'suggestion_rules')
+
     @admin.display(description="Auto-suggest rules")
     def rule_count(self, obj):
         """ How many suggestion rules point at this category. """
-        return obj.suggestion_rules.count()
+        return self.counted(obj, 'suggestion_rules')
 
 
 @admin.register(FundSource)
 class FundSourceAdmin(VocabularyAdmin):
     """
-    Which pot of money paid, and the Workday values that identify it.
+    Which fund paid, and the Workday values that identify it.
 
     Two settings with teeth. ``draws_on`` is what makes the allocation form
     insist on a funding request line, or a budget line. ``is_default`` is what the
@@ -150,7 +170,7 @@ class RevenueSourceAdmin(VocabularyAdmin):
 @admin.register(SuggestionRule)
 class SuggestionRuleAdmin(admin.ModelAdmin):
     """
-    The pattern table behind the queue's reconciliation suggestions.
+    The pattern table behind the queue's suggestions.
 
     Rules are data rather than code precisely so a Treasurer can teach the
     queue about a new vendor or account without a deploy. Editing ``priority``
@@ -256,13 +276,23 @@ class FRLineItemInline(admin.TabularInline):
     fields = ('category', 'number', 'name', 'description', 'amount_requested', 'amount_awarded',
               'is_projection', 'lnl_spend_category', 'undergraduates', 'sort_order')
 
+    def get_queryset(self, request):
+        """ Each line is named after its request, so the request comes with the lines. """
+        return super().get_queryset(request).select_related('funding_request')
+
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        """ Offer only the categories of the budget being edited. """
+        """
+        Offer only the categories of the budget being edited, and read each dropdown once for the page: left as a
+        queryset, every line would ask for its own copy.
+        """
         if db_field.name == 'category':
             parent = getattr(request, '_finance_admin_parent', None)
             kwargs['queryset'] = (BudgetCategory.objects.filter(funding_request=parent)
                                   if parent is not None else BudgetCategory.objects.none())
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+        field = super().formfield_for_foreignkey(db_field, request, **kwargs)
+        if field is not None:
+            field.choices = list(field.choices)
+        return field
 
 
 class BudgetCategoryInline(admin.TabularInline):
@@ -319,8 +349,8 @@ class ParsedTransactionAdmin(BooksAdmin):
     """
     Raw access to ledger entries, for repairs the finance pages will not do.
 
-    ``raw_id_fields`` rather than dropdowns on four of the FKs: each points at a
-    table that only grows (bank lines, events, multi-bills, entries) and a
+    ``raw_id_fields`` rather than dropdowns on five of the FKs: each points at a
+    table that only grows (bank lines, events, multi-bills, entries, people) and a
     ``<select>`` over all of them would make the page slow to the point of
     timing out.
     """
@@ -329,7 +359,7 @@ class ParsedTransactionAdmin(BooksAdmin):
     list_filter = ('status', 'is_projection', 'fund_source', 'lnl_spend_category')
     search_fields = ('description', 'audit_explanation',
                      'parent_transaction__operational_transaction')
-    raw_id_fields = ('parent_transaction', 'linked_event', 'linked_multibill', 'refund_of')
+    raw_id_fields = ('parent_transaction', 'linked_event', 'linked_multibill', 'refund_of', 'created_by')
     list_select_related = ('lnl_spend_category', 'project_tag')
     date_hierarchy = 'effective_date'
 
@@ -475,8 +505,9 @@ class FiscalYearCloseAdmin(BooksAdmin):
 # lists its bills too.
 @admin.register(Billing)
 class BillingAdmin(BooksAdmin):
-    """ Bills for one event. """
+    """ Bills for one event. The event is typed as a number, since a dropdown would list every event there is. """
     list_select_related = ('event',)
+    raw_id_fields = ('event',)
 
 
 @admin.register(RuleOverride)

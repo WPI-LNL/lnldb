@@ -100,7 +100,7 @@ def project_explorer(request, pk=None):
 
         qs = selected.rollup_transactions(include_descendants=include_children)
         qs = state.apply(qs).select_related(
-            'parent_transaction', 'project_tag', 'linked_event',
+            'parent_transaction', 'project_tag', 'linked_event', 'lnl_spend_category', 'fund_source',
             'fr_line_target__funding_request').order_by('-effective_date', '-pk')
         entries = list(qs)
         total = -money(qs.aggregate(t=Sum('amount'))['t'])
@@ -179,13 +179,9 @@ def budget_rows(state):
         budgets = budgets.filter(fiscal_year=state.fiscal_year)
     rows = []
     for budget in budgets:
-        lines = list(budget.line_items.all())
-        if state.projection_flag is not None:
-            side = [line for line in lines if line.is_projection == state.projection_flag]
-            if lines and not side:
-                continue
-            lines = side
-        rows.append({'budget': budget, 'totals': LineTotals(lines)})
+        totals = LineTotals.for_side(list(budget.line_items.all()), state.projection_flag)
+        if totals is not None:
+            rows.append({'budget': budget, 'totals': totals})
     return rows
 
 

@@ -1,3 +1,4 @@
+"""Tests that the old addresses people may have bookmarked still lead to today's pages."""
 from django.urls import reverse
 from django.test import TestCase
 

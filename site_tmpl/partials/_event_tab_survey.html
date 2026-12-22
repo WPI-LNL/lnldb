@@ -16,7 +16,7 @@
             <div class="lnl-stat"><div class="lnl-stat-label">LNL</div><div class="lnl-stat-value {{ survey.composites.overall|gpa_scale_class }}">{{ survey.composites.overall|gpa_scale_clean }}</div></div>
         </div>
         <h3 class="lnl-subsection-title">People who have taken the survey</h3>
-        <p>{% for person in survey.people %}<a href="{% url 'accounts:detail' person.id %}">{{ person }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+        <p>{% for person in survey.people %}{% person_link person %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
         <h3 class="lnl-subsection-title">Rating questions</h3>
         <table class="table">
             <thead><tr>

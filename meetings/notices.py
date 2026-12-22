@@ -61,7 +61,7 @@ def nudge_again(meeting):
 
 def is_late(meeting, when):
     """Whether a notice going out at ``when`` misses the 24 hours the bylaws ask for, for a type of meeting that needs
-    them (General and Exec)."""
+    them (seeded for General and Exec, a tick on the type in the admin)."""
     return meeting.meeting_type.notice_required and meeting.datetime - when < BYLAWS_NOTICE
 
 

@@ -17,6 +17,9 @@ if not is_scratch(_database['ENGINE'], _database['NAME'], _folder):
                      'sets DATABASES, let it keep the one from DATABASE_URL.' % _database['NAME'])
 
 DEBUG = True
+# With DEBUG on, django-permission looks each permission's name up in the database at every refusal, which production
+# never does. Off here, so a page checked on a copy asks what it asks in production.
+PERMISSION_CHECK_PERMISSION_PRESENCE = False
 MEDIA_ROOT = os.path.join(_folder, 'media')
 PRIVATE_MEDIA_ROOT = os.path.join(_folder, 'private')
 EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'

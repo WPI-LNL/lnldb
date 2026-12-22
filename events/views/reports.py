@@ -1,5 +1,7 @@
 """Crew chief reports and crew notes: writing, reading, deleting, and reminding whoever owes one. The rules are in
 ``events/reports.py``."""
+import logging
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -17,6 +19,8 @@ from events.reminders import remind
 from events.visibility import can_view
 from helpers.mixins import HasPermOrTestMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.util import own_page
+
+logger = logging.getLogger(__name__)
 
 
 # --- Writing and changing them -------------------------------------------------------------------------------------
@@ -172,6 +176,26 @@ def crew_note(request, id, note_id=None):
 
 # --- Reminders ------------------------------------------------------------------------------------------------------
 
+def _remind(request, people, event):
+    """Remind some crew chiefs by hand, and say what happened: one who can't be reached doesn't stop the rest."""
+    sent = skipped = failed = 0
+    for person in people:
+        try:
+            if remind(person, event=event, by=request.user):
+                sent += 1
+            else:
+                skipped += 1
+        except Exception:
+            logger.exception('Could not remind %s about event %s', person.pk, event.pk)
+            failed += 1
+    if sent:
+        messages.info(request, 'Reminder sent.' if sent == 1 else '%d reminders sent.' % sent)
+    if skipped:
+        messages.info(request, "You weren't reminded: you turned off messages about what you do yourself.")
+    if failed:
+        messages.error(request, '%s could not be sent. Try again.' % ('1 reminder' if failed == 1 else '%d reminders' % failed))
+
+
 def _reminding(request, id):
     """The event to send reminders about, or the page to go back to."""
     event = get_object_or_404(BaseEvent, pk=id)
@@ -194,8 +218,7 @@ def reviewremind(request, id, uid):
     if chief is None:
         messages.error(request, "They aren't a crew chief of this event.")
     else:
-        remind(chief.person, event=event, by=request.user)
-        messages.info(request, 'Reminder sent.')
+        _remind(request, [chief.person], event)
     # The button is on the review page, which opens only until the event is reviewed
     if event.reviewed or event.closed:
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#reports')
@@ -210,9 +233,8 @@ def remindall(request, id):
     if away:
         return away
     owing = {chief.person for chief in event.crew_needing_reports}
-    for person in owing:
-        remind(person, event=event, by=request.user)
-    messages.info(request, 'Reminders sent to everyone who still owes a report.' if owing else
-                  'All crew chiefs have submitted their reports.')
+    _remind(request, owing, event)
+    if not owing:
+        messages.info(request, 'All crew chiefs have submitted their reports.')
     return HttpResponseRedirect(own_page(request, request.GET.get('next'),
                                          reverse('events:detail', args=[event.pk]) + '#reports'))

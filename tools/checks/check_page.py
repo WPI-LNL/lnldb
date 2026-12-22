@@ -69,6 +69,20 @@ def clean_path(path):
     return '/' + path.lstrip('/')
 
 
+def arrival_problems(path, landed, status):
+    """What is wrong with where a page landed and the status it gave.
+
+    An error preview (/__errors__/404/) is meant to give its own status, and a page that only adds a query to its own
+    address (the public calendar adds its date and view) has not sent anyone away."""
+    problems = []
+    if urlsplit(landed).path != urlsplit(path).path:
+        problems.append('Redirected to %s' % landed.split('#')[0])
+    preview = re.match(r'^/__errors__/(\d{3})/$', urlsplit(path).path)
+    if status >= 400 and not (preview and int(preview.group(1)) == status):
+        problems.append('Status %s' % status)
+    return problems
+
+
 def picture_name(path, size, theme):
     """A file name for one picture of one page."""
     return '%s.%s.%s.png' % (re.sub(r'[^A-Za-z0-9]+', '-', path).strip('-') or 'home', size, theme)
@@ -147,11 +161,7 @@ def check_one(context, address, path, picture):
     try:
         response = page.goto(address + path, wait_until='load', timeout=60000)
         page.wait_for_timeout(1200)  # charts draw themselves in over about a second
-        if response and response.status >= 400:
-            problems.insert(0, 'Status %s' % response.status)
-        landed = page.url.replace(address, '').split('#')[0]
-        if landed != path.split('#')[0]:
-            problems.insert(0, 'Redirected to %s' % landed)
+        problems[:0] = arrival_problems(path, page.url.replace(address, ''), response.status if response else 200)
         sticking_out = page.evaluate(FIND_OVERFLOW)
         if sticking_out:
             problems.append('Scrolls sideways: ' + ', '.join(sticking_out))

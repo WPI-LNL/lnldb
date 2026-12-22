@@ -1,0 +1,101 @@
+Analytics
+=========
+
+One page of charts that shows officers how LNL is doing: how many events, when, who for and what they used, this term
+against the same term last year. The plan, its decisions and the charts still to come are in
+``docs/plans/event-analytics.md``.
+
+How it works
+------------
+
+- *Analytics* (``/db/analytics/``) is its own area in the top bar, opened with ``analytics.view_analytics`` ("See
+  analytics"), which the Officer group has. The permission sits on a model with no table
+  (``analytics.models.Analytics``), so the app keeps nothing in the database.
+- The page reads events and their prices and nothing else. It never reads the Workday ledger. Every figure comes from
+  the place the rest of the site takes it: prices and client types from ``finance/activity.py``, fiscal years from
+  finance, terms from ``events/terms.py``, and which events are films from ``events.models``. Nothing imports
+  ``analytics``.
+- The view (``analytics.views.page``) loads every show once with ``analytics.charts.load``, which calls
+  ``finance.activity.load_work`` without their bills, hired gear or one-off charges, and hands the same list to every
+  chart.
+- It loads only the days a chart reads (``charts.stretches``): last fiscal year and this one, the older years asked
+  for, and the two terms of the second chart where those are older still. Shows older than last fiscal year are loaded
+  without their prices (their ``lines`` is ``None``) unless the first chart counts service value or is split by
+  service. The Projection switch is a filter on the load. A chart's CSV loads the older years only for a chart marked
+  ``all_years`` in ``CHARTS``, so mark a new chart that reads ``ask.years``.
+- Tests, called-off events and events still to come are left out, as in finance's reports. An event later today is still to come.
+- Every choice is in the address (``years``, ``projection``, ``count``, ``split``, ``per``, ``term``), so a view of the
+  page can be bookmarked or sent. A choice the address gets wrong falls back to what the page opens on.
+
+The page
+--------
+
+- **The header** has how many fiscal years the first chart covers and the Event Production and Projection switch,
+  which opens on both. *Projection* keeps the films and *Event Production* everything else.
+- **Three tiles:** events, service value and clients this fiscal year so far, each with the same dates of last year
+  under it. *Clients* counts clients other than LNL itself, so LNL's own events and events with no client are in the
+  first two tiles and not in the third.
+- **Events by term.** It opens as events, by kind, per term. *Count* is events or service value, *Split by* is the
+  kind of event, the client type or the service, and *Per* is the term or the fiscal year. A term is whole and in the
+  fiscal year its classes start in (``finance.activity.terms_in``), so it agrees with finance's *Event activity*
+  report. An event on a day no term is typed in for goes in a gray *No term* column.
+- **This term against last year.** Events held, added up week by week. Weeks run Monday to Sunday and the week classes
+  start in is week 1 (``events.terms.week_of``). The days before it are one step, *Before classes*, and the days after
+  the week classes end in are one step, *After classes*. This year's line stops at today.
+- **What people book.** The events that booked each service this fiscal year, beside the same dates of last year.
+- **Who we work for.** The ten clients with the most events this fiscal year. LNL's own events are left out.
+
+Rules every chart keeps
+-----------------------
+
+- A chart has at most six series. The smallest are added up as *Other*.
+- Purple is for films and nothing else. What can't be placed (*Not classified*, *No term*, *Nothing booked*) is gray. *Nothing booked* is left out when value is counted, since it would always be zero.
+- Groups that overlap are drawn as lines, never stacked: an event that books lighting and sound is under both, so a
+  stack would add up to more events than there were. Service value by service does add up, so it is stacked.
+- A figure for part of a term or a year says so (*B26 so far*). The tiles and *What people book* compare it with the
+  same dates of last year. The first two charts show it beside whole terms, which is why it is labeled.
+- No chart names an event. The totals count every event. The chart that names clients counts only the events the
+  reader may see (``events.visibility.visible_to``) and says how many it left out.
+- Under each chart, *Show figures* opens a table of the same numbers and a link to them as a CSV file. A chart on a
+  canvas can't be read aloud or copied, so the table is how a screen reader or a spreadsheet gets them.
+
+Adding a chart
+--------------
+
+A chart is one function and one row in ``analytics.charts.CHARTS``. It needs no view, template or script.
+
+1. Write a function in ``analytics/charts.py`` that takes the loaded shows (``finance.activity.Work`` rows) and the
+   ``Ask`` (today, the years, the choices, the term) and returns an ``Answer``: the labels, a ``Series`` for each line
+   or set of bars, the unit (``COUNT`` or ``MONEY``), the shape (``STACKED``, ``LINES`` or ``BARS``) and ``covers``, the
+   few words under the chart that say what it counts.
+2. Add ``Chart('its-key', 'Its title', the_function)`` to ``CHARTS``. ``wide=True`` gives it the page's whole width.
+3. Write one test for its sums in ``analytics/tests/test_charts.py``. The tests that loop over ``CHARTS`` already
+   check it on an empty database, on invented events and for the number of queries.
+
+A comparison or a breakdown for the first chart is a row in ``COUNTS``, ``SPLITS`` or ``PER`` in the same file. A split
+that reads a show's priced lines says ``priced=True``, so the shows older than last fiscal year are loaded with their
+prices for it; a count in ``MONEY`` gets them without being told. A chart
+that offers a choice of its own gives ``Chart`` a ``selects`` function, and reads the choice from the ``Ask``.
+
+``static/js/analytics.js`` draws any answer with Chart.js, in the site's colors in both modes. A series names its
+color as one of the site's tokens (``COLORS``, ``PURPLE``, ``GRAY``), never a written color. ``GRAY`` is
+``--lnl-chart-quiet``, which is darker on a dark page so that last year's bars stay behind this year's. In a chart of
+lines each series also has its own shape of point, in the drawing and in the legend, so no series is told apart by
+color alone, and the points of a gray column (*No term*) stand apart in gray with no line running to them.
+
+Each chart's card has the id ``chart-<key>``, and a chart's own form sends its choices to that id, so the page comes
+back at the chart that was changed and not at its top.
+
+Charts
+------
+.. automodule:: analytics.charts
+    :members:
+    :undoc-members:
+
+-----
+
+Views
+-----
+.. automodule:: analytics.views
+    :members:
+    :undoc-members:

@@ -30,7 +30,7 @@ from django.db import models, transaction
 from django.db.models import Count, Q, prefetch_related_objects
 from django.urls.base import reverse
 from django.utils import timezone
-from django.utils.formats import time_format
+from django.utils.formats import date_format, time_format
 from polymorphic.models import PolymorphicManager, PolymorphicModel
 import reversion
 
@@ -80,8 +80,14 @@ def get_host():
 def rows_of(relation, *related):
     """A relation's rows, such as ``event.positions``: those the page loaded with it (a prefetch), else one query that
     loads ``related`` too. For a property read both on one event and on a page of them."""
-    rows = relation.all()
-    return rows if rows._result_cache is not None else rows.select_related(*related)
+    return relation.all() if loaded(relation) is not None else relation.select_related(*related)
+
+
+def loaded(relation):
+    """The rows of a relation, such as ``event.positions``, that the page loaded with it (a prefetch), as a list. None
+    when it didn't, so the caller can ask the database for just what it needs."""
+    # Django keeps a prefetch here and offers no public way to ask, so this line is the only one that reads it
+    return relation.all()._result_cache
 
 
 class OptimizedEventManager(PolymorphicManager):
@@ -237,6 +243,13 @@ class Term(models.Model):
             raise ValidationError({'year': "Its classes start in %d." % self.classes_start.year})
         if self.counts_from and self.classes_start and self.counts_from > self.classes_start:
             raise ValidationError({'counts_from': "It has to count from its first day of classes or earlier."})
+        if self.counts_from and self.classes_start:
+            # A day counts in one term only, and a day of classes is its own term's (events/terms.py).
+            before = Term.objects.filter(classes_start__lt=self.classes_start).exclude(pk=self.pk) \
+                .order_by('-classes_start').first()
+            if before is not None and self.counts_from <= before.classes_end:
+                raise ValidationError({'counts_from': "%s has classes until %s, so it has to count from a later day."
+                                       % (before.code, date_format(before.classes_end, 'F j, Y'))})
 
 
 @reversion.register()
@@ -762,11 +775,13 @@ BOOKS_PROJECTION = Q(serviceinstance__service__category__is_projection=True) | Q
 def projection_filter(events, choice):
     """The partition switch on event lists and calendars: ``only`` (Projection) keeps the films and ``hide`` (Event
     Production) everything else, so every event is on one side. Anything else keeps all."""
-    if choice == 'only':
-        return events.filter(HAS_PROJECTION)
-    if choice == 'hide':
-        return events.exclude(HAS_PROJECTION)
-    return events
+    side = projection_q(choice)
+    return events if side is None else events.filter(side)
+
+
+def projection_q(choice):
+    """The side of the partition a choice of the switch keeps, as a filter on events, or None when it keeps all."""
+    return {'only': HAS_PROJECTION, 'hide': ~HAS_PROJECTION}.get(choice)
 
 
 def with_bills(events):
@@ -1079,7 +1094,8 @@ class Event2019(BaseEvent):
                                                     editable=False)
 
     is_sga_funded = models.BooleanField(default=False, verbose_name="Is SGA-funded",
-            help_text='Fully funded by SGA, so the client is charged $0.')
+            help_text="SGA pays for LNL's services and gear. The client still pays sub-rentals, without the fee, "
+                      "and one-off charges.")
 
     # The price below is worked out from these rows. A page that shows it calls ``pricing.load`` first, which loads them
     # and the price list once, or each part asks for its own again.
@@ -1387,9 +1403,9 @@ def _on_list(event, prices, **item):
     (field, pk), = item.items()
     if not isinstance(event, Event2019) or event.pricelist is None:
         return None
-    rows = getattr(event.pricelist, prices).all()
-    if rows._result_cache is None:
-        return rows.filter(**item).first()
+    rows = loaded(getattr(event.pricelist, prices))
+    if rows is None:
+        return getattr(event.pricelist, prices).filter(**item).first()
     return next((row for row in rows if getattr(row, field) == pk), None)
 
 
@@ -1870,9 +1886,12 @@ class CCReport(models.Model):
     @property
     def departments(self):
         """What its author was crew chief of on the event, as words ("Lighting, Sound"), so a reader knows which
-        service a report is about. Empty for a group's report, and for an author who is no longer a crew chief on it."""
+        service a report is about. Empty for a group's report, and for an author who is no longer a crew chief on it.
+        A page that prints several reports loads them all at once with ``events.reports.with_departments``."""
         if self.event_id is None:
             return ''
+        if hasattr(self, 'loaded_departments'):
+            return self.loaded_departments
         return ', '.join(dict.fromkeys(
             str(area.category) for area in PositionArea.objects.filter(
                 position__event=self.event_id, position__person=self.crew_chief_id, position__tier='chief'
@@ -1998,7 +2017,8 @@ class Organization(models.Model):
 
 class OrganizationTransfer(models.Model):
     """A request to hand a client to a new owner. The link (``uuid``) is emailed to the current owner and the client's exec
-    address, and whoever opens it before ``expiry`` completes the transfer (``views.orgs.org_acceptxfer``)."""
+    address. Until ``expiry`` the page it opens has an Accept button that completes the transfer, for whoever may
+    (``views.orgs.org_acceptxfer``)."""
     initiator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="xfer_initiated")
     new_user_in_charge = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="xfer_new")
     old_user_in_charge = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="xfer_old")

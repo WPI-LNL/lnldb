@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, render
 from events import copying, groups
 from events.forms import CopyForm
 from events.models import BaseEvent, Event2019, EventGroup
-from events.views.flow import check_can_view
+from events.views.access import check_can_view
 from helpers.revision import set_revision_comment
 
 

@@ -23,8 +23,9 @@ from events.visibility import visible_to
 def admin(request, msg=None):
     """Home, the first page after login.
 
-    A new LNL member who hasn't been onboarded is sent to the new-member welcome page, on their first visit only. It
-    leads to the profile wizard (``accounts/onboarding.py``).
+    A new LNL member who hasn't been onboarded is sent to the new-member welcome page on the first visit after each
+    login, until they finish. The minute test below stops it repeating within one session. The page leads to the
+    profile wizard (``accounts/onboarding.py``).
     """
     context = {'msg': msg}
     prefetch_related_objects([request.user], 'groups')  # asked about below, and by the menus, again and again
@@ -33,8 +34,8 @@ def admin(request, msg=None):
         request.user.last_login = timezone.now()
         request.user.save()
     if request.user.is_lnl and not request.user.onboarded and \
-            request.user.last_login > timezone.now() + timezone.timedelta(minutes=-1):
-        request.user.last_login = timezone.now() + timezone.timedelta(minutes=-1)
+            request.user.last_login > timezone.now() + datetime.timedelta(minutes=-1):
+        request.user.last_login = timezone.now() + datetime.timedelta(minutes=-1)
         request.user.save()
         return HttpResponseRedirect(reverse("accounts:new-member"))
 
@@ -67,7 +68,8 @@ def survey_dashboard(request):
     events = list(eligible.filter(Q(surveys__isnull=False) | Q(survey_responses__isnull=False)).distinct())
     answers = surveys.ratings(events)
     scores = [(event, surveys.composites(answers[event.pk])) for event in events]
-    asked = eligible.count()
+    # The rate is out of the events whose client is asked (surveys.asked), and any other that was answered anyway
+    asked = surveys.asked(eligible).exclude(pk__in=[event.pk for event in events]).count() + len(events)
     return render(request, 'survey_dashboard.html', {
         'num_eligible_events': asked, 'num_events': len(events),
         'response_rate': len(events) / asked * 100 if asked else 0, 'survey_composites': scores, 'events': events,

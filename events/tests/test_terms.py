@@ -3,6 +3,7 @@ import datetime
 import json
 
 from django.contrib.auth.models import Permission
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
@@ -68,11 +69,45 @@ class TermTests(ViewTestCase):
         self.assertEqual(terms.same_point(a26, D(2026, 8, 1), a25), a25.first)
         self.assertEqual(terms.same_point(a26, D(2026, 12, 1), a25), a25.last)
 
+    def test_the_week_of_a_term_at_both_ends(self):
+        # B26's classes run Monday October 19 to Friday December 11, and it counts until C starts on January 1.
+        b26 = terms.term_for(D(2026, 11, 2))
+        self.assertEqual(terms.weeks_in(b26), 8)
+        self.assertEqual(terms.week_of(b26, D(2026, 10, 19)), 1)
+        self.assertEqual(terms.week_of(b26, D(2026, 10, 25)), 1)  # Sunday ends the week
+        self.assertEqual(terms.week_of(b26, D(2026, 10, 26)), 2)
+        self.assertEqual(terms.week_of(b26, D(2026, 12, 13)), 8)  # the Sunday after the last class
+        self.assertEqual(terms.week_of(b26, D(2026, 12, 14)), 9)  # after classes
+        self.assertEqual(terms.week_of(b26, D(2026, 12, 31)), 9)  # still one step, weeks later
+        # C27's classes start on Wednesday January 13, so week 1 is from Monday the 11th, and it counts from January 1.
+        c27 = terms.term_for(D(2027, 1, 20))
+        self.assertEqual(terms.week_of(c27, D(2027, 1, 1)), 0)  # before classes
+        self.assertEqual(terms.week_of(c27, D(2027, 1, 10)), 0)
+        self.assertEqual(terms.week_of(c27, D(2027, 1, 11)), 1)
+
     def test_counts_from_moves_a_cut(self):
         Term.objects.filter(term='B', year=2026).update(counts_from=D(2026, 10, 12))
         terms.forget()
         self.assertEqual(self.code(D(2026, 10, 12)), 'B26')
         self.assertEqual(self.code(D(2026, 10, 11)), 'A26')
+
+    def test_every_day_counts_in_one_term_whatever_counts_from_says(self):
+        # B26 asked to count from inside A26's classes, which end on October 9: classes win.
+        b26 = Term.objects.get(term='B', year=2026)
+        b26.counts_from = D(2026, 9, 29)
+        with self.assertRaises(ValidationError) as refused:
+            b26.full_clean()
+        self.assertIn('counts_from', refused.exception.message_dict)
+        b26.save()
+        found = terms.periods()
+        day = found[0].first
+        while day <= found[-1].last:
+            self.assertEqual(sum(period.first <= day <= period.last for period in found), 1, day)
+            day += terms.DAY
+        self.assertEqual((self.code(D(2026, 10, 9)), self.code(D(2026, 10, 10))), ('A26', 'B26'))
+        # The day after the classes before end is the earliest it can count from.
+        b26.counts_from = D(2026, 10, 10)
+        b26.full_clean()
 
     def test_saving_a_term_is_seen_at_once(self):
         self.assertEqual(self.code(D(2026, 10, 14)), 'A26')

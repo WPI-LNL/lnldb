@@ -11,7 +11,7 @@ from django.urls import resolve, reverse
 from django.utils.http import urlencode
 from urllib.parse import parse_qsl
 
-from data.navigation import AREAS, build_shell, find_area, find_tab
+from data.navigation import AREAS, build_shell, destinations, find_area, find_tab
 
 #: Every link the drop-down menus offered before the shell replaced them
 #: (site_tmpl/admin.nav.html at fedbfff), as URL names, less the equipment, MDM, Messages, Slack reports and Workshops
@@ -78,6 +78,21 @@ class ShellTests(TestCase):
                 missing.append(name)
         self.assertEqual(missing, [], 'Pages the old menus linked to that the shell no longer reaches')
 
+    def test_the_account_menu_and_search_offer_the_same_pages(self):
+        """ The menu under the person's name is drawn from the same list search's Go to reads. """
+        for user, labels in ((self.crew, ['Profile', 'Preferences']),
+                             (self.admin, ['Profile', 'Preferences', 'Office hours', 'Admin site'])):
+            menu = _shell_for(user, reverse('home'))['account']
+            self.assertEqual([a.label for a in menu], labels)
+            self.assertEqual([(d.label, d.url) for d in destinations(user) if d.area == 'Account'],
+                             [(a.label, a.url) for a in menu])
+            self.client.force_login(user)
+            page = self.client.get(reverse('accounts:preferences')).content.decode()
+            for a in menu:
+                self.assertIn('<a class="dropdown-item" href="%s">%s</a>' % (a.url, a.label), page)
+            if 'Admin site' not in labels:
+                self.assertNotIn('>Admin site<', page)
+
     def test_member_without_permissions_sees_only_home(self):
         shell = _shell_for(self.crew, reverse('home'))
         self.assertEqual([a.label for a in shell['areas']], ['Home'])
@@ -99,6 +114,12 @@ class ShellTests(TestCase):
         self.assertIn('People', [a.label for a in shell['areas']])
         self.assertEqual(sum('"accounts_user_groups"."user_id"' in q['sql'].replace('`', '"') and
                              'auth_permission' not in q['sql'] for q in queries), 1)
+
+    def test_the_menus_never_ask_for_a_persons_officer_position(self):
+        # Nothing in the shell depends on it, and it was one more question on every members' page.
+        with CaptureQueriesContext(connection) as queries:
+            _shell_for(self.crew, reverse('home'))
+        self.assertEqual([q['sql'] for q in queries if 'accounts_officer' in q['sql']], [])
 
     def test_area_without_access_draws_no_tab_row(self):
         shell = _shell_for(self.crew, reverse('finance:dashboard'))
@@ -155,7 +176,7 @@ class ShellTests(TestCase):
             shell = _shell_for(self.admin, reverse('projection:' + name))
             self.assertEqual(shell['area'].key, 'projection', name)
             self.assertEqual([t.label for t in shell['tabs'] if t.active], [tab], name)
-        self.assertEqual([a.label for a in shell['areas']][-2:], ['Projection', 'Finance'])
+        self.assertEqual([a.label for a in shell['areas']][-3:], ['Projection', 'Finance', 'Analytics'])
 
     def test_film_showings_are_a_view_of_the_films_tab(self):
         shell = _shell_for(self.admin, reverse('projection:film-showings'))

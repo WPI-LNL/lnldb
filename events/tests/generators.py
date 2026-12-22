@@ -1,3 +1,6 @@
+"""Factories and helpers the tests of every app use to make events and what hangs off them: users, places, categories and
+services, 2012 and 2019 events (``mark`` and ``MarkedFactory`` take the old true-or-false flags and set the state they
+stood for), booked services, crew chiefs and crew rows, crew chief reports, clients, and WPI terms."""
 from datetime import timedelta
 
 from django.conf import settings

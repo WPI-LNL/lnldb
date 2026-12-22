@@ -65,7 +65,7 @@ class User(AbstractUser):
     wpibox = IntegerField(null=True, blank=True, verbose_name="WPI Box Number")
     phone = CharField(max_length=24, null=True, blank=True, verbose_name="Phone Number")
     carrier = CharField(choices=carrier_choices, max_length=25, verbose_name="Cellular Carrier",
-                        help_text="Only used to text you a code that checks this number.",
+                        help_text="Unused: nothing sends texts any more.",
                         null=True, blank=True, default='')
     addr = TextField(null=True, blank=True, verbose_name="Address / Office Location")
     mdc = CharField(max_length=32, null=True, blank=True, verbose_name="MDC")
@@ -173,12 +173,12 @@ class User(AbstractUser):
 
     @property
     def owns(self):
-        """Organizations the user owns"""
+        """Organizations the user owns. Unused: only the watson registration (``apps.py``) reads it."""
         return ', '.join(map(str, self.orgowner.all()))
 
     @property
     def orgs(self):
-        """Organizations the user belongs to"""
+        """Organizations the user belongs to. Unused: only the watson registration (``apps.py``) reads it."""
         return ', '.join(map(str, self.orgusers.all()))
 
     @property
@@ -264,7 +264,7 @@ class Radio(Model):
     """A radio on LNL's repeater: LNL's own, with no owner, or a member's (``docs/plans/radios.md``, R14).
 
     LNL's radios, such as spares or the shop's, send their own ID (MDC). They go on the Radio IDs page and in both radio
-    files after the members (``accounts/views.py``), and are edited on *Edit radios* with ``accounts.edit_mdc``. No two
+    files after the members (``accounts/mdc.py``), and are edited on *Edit radios* with ``accounts.edit_mdc``. No two
     radios, or a radio and a member, should share an MDC: the form refuses one and the Radio IDs page warns of any. One
     ticked *Can be checked out* is taken from the charger and brought back on the Checkout page
     (``accounts/radios.py``); nobody holding it means it is in the charger.
@@ -353,6 +353,11 @@ class RadioMove(Model):
         verbose_name = 'radio log entry'
         verbose_name_plural = 'radio log'
 
+    @property
+    def item(self):
+        """The radio, by the name the log table reads (``partials/_move_log.html``, shared with the lockbox log)."""
+        return self.radio
+
 
 class Officer(Model):
     """An officer position, such as Treasurer, and who holds it. The club's website reads these through the API."""
@@ -373,6 +378,16 @@ class Officer(Model):
         """Who does this job now: the first person standing in for it, or whoever holds it. None if nobody does."""
         stand_in = self.stand_ins.filter(user__isnull=False).order_by('order', 'pk').first()
         return stand_in.user if stand_in else self.user
+
+    def vacate(self):
+        """Nobody holds the position now, and it shows no photo."""
+        self.user = self.img = None
+        self.save()
+
+    def give_to(self, user):
+        """``user`` holds the position now, and it shows their photo if they have one."""
+        self.user, self.img = user, ProfilePhoto.objects.filter(officer=user).first()
+        self.save()
 
 
 event_fields = [
@@ -419,7 +434,7 @@ class UserPreferences(Model):
     )
 
     ignore_user_action = BooleanField(
-        default=False, help_text='Untick to skip notices about changes you make yourself.'
+        default=False, help_text='Tick to skip notices about changes you make yourself.'
     )
 
     meeting_invites = BooleanField(

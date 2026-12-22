@@ -31,6 +31,10 @@ OVER = (State.HAPPENED, State.REVIEWED, State.CLOSED)
 LOCKED = (State.CLOSED, State.DECLINED)
 #: Nothing about it changes any more: closed, or called off. What a group's events share isn't copied onto one of these.
 SETTLED = (State.CLOSED, *OFF)
+#: Both sides are committed and it isn't reviewed for billing yet: what a review takes, and what the crew are going to.
+REVIEWABLE = (State.CONFIRMED, State.HAPPENED)
+#: Not over or called off yet, going by its status: its rain plan can still be called, and stagehands can sign up.
+TO_COME = (*UNDECIDED, State.CONFIRMED)
 #: Not reviewed for billing yet, and not called off.
 BEFORE_REVIEW = (*UNDECIDED, State.CONFIRMED, State.HAPPENED)
 

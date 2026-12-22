@@ -1,0 +1,195 @@
+"""The analytics page: who may open it, what each choice changes, the figures under a chart and its CSV."""
+import csv
+import io
+import json
+from unittest import mock
+
+from django.contrib.auth.models import Permission
+from django.urls import reverse
+
+from analytics.tests.test_charts import Shows
+from data.tests.util import ViewTestCase
+from events.tests.generators import OrgFactory
+from finance.reports import activity_trends
+from finance.tests.test_activity import TODAY, show, when
+
+
+class PermissionTests(ViewTestCase):
+    def test_the_page_refuses_someone_without_the_permission(self):
+        self.assertEqual(self.client.get(reverse('analytics:charts')).status_code, 403)
+
+    def test_the_page_opens_with_the_permission_and_nothing_to_draw(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_analytics'))
+        response = self.client.get(reverse('analytics:charts'))
+        self.assertOk(response)
+        self.assertContains(response, 'No events')
+        self.assertNotContains(response, '<canvas')
+
+    def test_the_permission_has_no_table_behind_it(self):
+        permission = Permission.objects.get(codename='view_analytics')
+        self.assertEqual((permission.content_type.app_label, permission.name), ('analytics', 'See analytics'))
+        # Nothing but the one permission: no add, change or delete.
+        self.assertEqual(Permission.objects.filter(content_type__app_label='analytics').count(), 1)
+
+    def test_an_earlier_branchs_permission_of_the_same_name_is_removed(self):
+        """Migration 0002: a database that ran the old analytics branch has ``view_analytics`` on another model too,
+        and a lookup by app and codename that finds two is an error page for everyone but a superuser."""
+        from importlib import import_module
+        from django.apps import apps
+        from django.contrib.auth.models import Group
+        from django.contrib.contenttypes.models import ContentType
+        from permission.utils.permissions import perm_to_permission
+        old = Permission.objects.create(content_type=ContentType.objects.create(app_label='analytics', model='access'),
+                                        codename='view_analytics', name='See event analytics')
+        readers = Group.objects.create(name='Example readers')
+        readers.permissions.add(old)
+        with self.assertRaises(Permission.MultipleObjectsReturned):
+            perm_to_permission('analytics.view_analytics')
+        import_module('analytics.migrations.0002_drop_old_branch_permissions').drop_old(apps, None)
+        self.assertEqual(perm_to_permission('analytics.view_analytics').name, 'See analytics')
+        self.assertFalse(readers.permissions.exists())
+
+
+class PageTests(Shows, ViewTestCase):
+    """The invented shows of ``analytics.tests.test_charts``, with today held at October 2, 2026."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(Permission.objects.get(codename='view_analytics'))
+        patcher = mock.patch('analytics.views.timezone.localdate', return_value=TODAY)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def get(self, **params):
+        response = self.client.get(reverse('analytics:charts'), params)
+        self.assertOk(response)
+        return response
+
+    def drawn(self, **params):
+        return self.get(**params).context['payload']
+
+    def total(self, answer, index=-1):
+        return sum(series['data'][index] for series in answer['series'])
+
+    def test_it_draws_every_chart_with_its_figures_folded_under_it(self):
+        response = self.get()
+        self.assertEqual(list(response.context['payload']), ['over-time', 'term', 'services', 'clients'])
+        self.assertContains(response, '<canvas', count=4)
+        self.assertContains(response, '<details class="lnl-figures">', count=4)
+        self.assertNotContains(response, '<details class="lnl-figures" open')
+        self.assertContains(response, 'A26 against last year')
+        self.assertContains(response, 'Events, FY27 to date')
+        # Each chart is a heading, and a chart's own form comes back to it and not to the top of the page.
+        for key in ('over-time', 'term'):
+            self.assertContains(response, '<form class="lnl-filters d-print-none" method="get" action="#chart-%s">' % key)
+        for key in response.context['payload']:
+            self.assertContains(response, 'id="chart-%s"' % key, count=1)
+        self.assertContains(response, '<h2 class="card-title">', count=4)
+        # On a phone a wide table of figures keeps each row's name in view while the figures scroll.
+        self.assertContains(response, '<table class="table lnl-table lnl-pin-first">', count=4)
+        # The page loads Chart.js itself, after the page is read.
+        self.assertContains(response, '<script defer src="/static/js/Chart.bundle.min.js">')
+
+    def test_each_choice_changes_the_figures_and_is_kept_in_the_address(self):
+        opened = self.drawn()['over-time']
+        self.assertEqual(self.total(opened), 4)
+        self.assertEqual(self.drawn(count='value')['over-time']['unit'], 'money')
+        self.assertEqual(self.drawn(split='service')['over-time']['shape'], 'lines')
+        self.assertEqual(self.drawn(per='year')['over-time']['labels'], ['FY25', 'FY26', 'FY27 so far'])
+        self.assertEqual(len(self.drawn(per='year', years='5')['over-time']['labels']), 5)
+        self.assertEqual(self.total(self.drawn(projection='hide')['over-time']), 3)
+        self.assertEqual(self.total(self.drawn(projection='only')['over-time']), 1)
+        self.assertEqual(self.drawn(term='A25')['term']['series'][0]['label'], 'A25')
+        # A form that changes one choice carries the others, and the partition switch does too.
+        response = self.get(split='client', years='5', term='A25')
+        self.assertContains(response, '<input type="hidden" name="split" value="client">')
+        self.assertContains(response, '<input type="hidden" name="term" value="A25">')
+        self.assertContains(response, 'split=client')
+
+    def test_a_choice_asked_for_wrongly_falls_back_to_what_the_page_opens_on(self):
+        self.assertEqual(self.drawn(count='x', split='y', per='z', years='99', term='Q1', projection='w'),
+                         self.drawn())
+
+    def test_a_hidden_event_is_in_the_totals_and_not_in_the_chart_that_names_clients(self):
+        response = self.get()
+        clients = response.context['payload']['clients']
+        self.assertEqual(dict(zip(clients['labels'], clients['series'][0]['data'])), {'Masque': 2})
+        self.assertContains(response, 'can&#x27;t see is left out')
+        self.assertEqual(response.context['tiles'][0].value, 4)
+        self.assertNotContains(response, 'Quiet Dinner')
+
+        self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
+        clients = self.drawn()['clients']
+        self.assertEqual(dict(zip(clients['labels'], clients['series'][0]['data'])),
+                         {'Masque': 2, 'Music Department': 1})
+
+    def test_no_chart_names_an_event(self):
+        response = self.get()
+        for name in ('Fall Show', 'A Film', 'Club Picnic', 'Concert'):
+            self.assertNotContains(response, name)
+
+    def test_the_csv_is_the_chart_s_figures(self):
+        response = self.client.get(reverse('analytics:charts'), {'csv': 'over-time', 'count': 'value'})
+        self.assertEqual(response['Content-Type'], 'text/csv; charset=utf-8')
+        self.assertIn('lnl-analytics-over-time.csv', response['Content-Disposition'])
+        rows = list(csv.reader(io.StringIO(response.content.decode('utf-8-sig'))))
+        drawn = self.drawn(count='value')['over-time']
+        self.assertEqual(rows[0], ['Term'] + [series['label'] for series in drawn['series']])
+        self.assertEqual([row[0] for row in rows[1:]], drawn['labels'])
+        self.assertEqual([float(cell) for cell in rows[-1][1:]], [series['data'][-1] for series in drawn['series']])
+        # A line that hasn't reached a week yet leaves the cell empty.
+        rows = list(csv.reader(io.StringIO(self.client.get(reverse('analytics:charts'), {'csv': 'term'})
+                                           .content.decode('utf-8-sig'))))
+        self.assertEqual(rows[-1], ['After classes', '', '1'])
+        self.assertEqual(self.client.get(reverse('analytics:charts'), {'csv': 'nope'}).status_code, 404)
+
+    def test_a_client_s_name_cant_run_as_a_formula_in_the_csv(self):
+        self.book(show('Thing', when(2026, 9, 3), OrgFactory.create(name='=HYPERLINK("x")', workday_fund=810)),
+                  self.l2)
+        rows = list(csv.reader(io.StringIO(self.client.get(reverse('analytics:charts'), {'csv': 'clients'})
+                                           .content.decode('utf-8-sig'))))
+        self.assertIn('\'=HYPERLINK("x")', [row[0] for row in rows])
+
+    def test_the_first_chart_agrees_with_finances_event_activity_report(self):
+        report = activity_trends(2027, 'term', 'events', TODAY)
+        row = report.sections[0].total
+        finance = {column.label.replace(' to date', ' so far'): row.cells[column.key]
+                   for column in report.columns if column.key.startswith('p')}
+        chart = self.drawn()['over-time']
+        ours = {label: self.total(chart, index) for index, label in enumerate(chart['labels'])}
+        self.assertEqual(ours, finance)
+
+    def test_the_page_asks_no_more_as_events_are_added(self):
+        def add(count):
+            for number in range(count):
+                self.book(show('More', when(2026, 9, 4), OrgFactory.create(), sensitive=True), self.l2, self.s2)
+        self.assertQueriesHold(reverse('analytics:charts'), add)
+
+    def test_the_longest_view_asks_no_more_as_old_and_new_events_are_added(self):
+        def add(count):
+            for number in range(count):
+                self.book(show('More', when(2026, 9, 4), OrgFactory.create(), sensitive=True), self.l2, self.s2)
+                self.book(show('Older', when(2019 + number, 9, 4), OrgFactory.create()), self.l2, self.s2)
+        self.assertQueriesHold(reverse('analytics:charts') + '?years=10', add)
+
+    def test_one_charts_csv_loads_the_older_years_only_for_the_chart_that_reads_them(self):
+        self.book(show('Long Ago', when(2020, 9, 10), self.student), self.l2)
+        from analytics import charts
+        loaded, real = [], charts.load
+
+        def load(*args):
+            work = real(*args)
+            loaded.append([item.event.event_name for item in work])
+            return work
+        with mock.patch('analytics.views.charts.load', side_effect=load):
+            for key in ('services', 'clients', 'term', 'over-time'):
+                response = self.client.get(reverse('analytics:charts'), {'csv': key, 'years': '10'})
+                self.assertEqual(response.status_code, 200)
+        self.assertEqual(['Long Ago' in names for names in loaded], [False, False, False, True])
+        # The file is the same with any number of years asked for.
+        for key in ('services', 'clients', 'term'):
+            self.assertEqual(self.client.get(reverse('analytics:charts'), {'csv': key, 'years': '10'}).content,
+                             self.client.get(reverse('analytics:charts'), {'csv': key}).content)
+
+    def test_the_payload_is_plain_json(self):
+        json.dumps(self.drawn(count='value', split='service'))

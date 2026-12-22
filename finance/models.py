@@ -835,12 +835,12 @@ class SpendCategory(Vocabulary):
 
 
 class FundSource(Vocabulary):
-    """ Which pot of money paid for something. """
+    """ Which fund paid for something. """
     description = models.TextField(blank=True)
     workday_fund_codes = models.CharField(
         max_length=192, blank=True, verbose_name="Workday fund codes",
-        help_text="Comma-separated Fund codes from the export that mean this bucket and "
-                  "only this bucket. A line whose Fund matches is filled in automatically, "
+        help_text="Comma-separated Fund codes from the export that mean this fund and "
+                  "only this fund. A line whose Fund matches is filled in automatically, "
                   "so only list a code that names this fund alone. 810-FD is "
                   "on all of LNL's spending and says nothing about whose money it was. "
                   "Leave blank and this fund is never chosen for you.")
@@ -1212,8 +1212,7 @@ class ColumnAlias(models.Model):
     """
     canonical = models.CharField(
         max_length=64, verbose_name="Importer field",
-        help_text="The name the importer knows the column by, e.g. student_organization. "
-                  "Pick from the list on the Workday transaction admin if unsure.")
+        help_text="The name the importer knows the column by. Pick one.")
     alias = models.CharField(
         max_length=128, unique=True, verbose_name="Header in the export",
         help_text="The column heading as Workday now writes it. Case, punctuation and "
@@ -1500,7 +1499,7 @@ def project_tag_costs(fiscal_year=None):
     direct = {pk: -money(total) for pk, total in raw.items()}
 
     # The whole forest, including archived nodes: an archived child's spending
-    # still counted towards its parent under total_cost(), and a rollup that
+    # still counted toward its parent under total_cost(), and a rollup that
     # quietly stopped counting it would report a lower cost for the project
     # than the project actually incurred.
     nodes = list(ProjectTag.objects.values_list('pk', 'tree_id', 'lft', 'rght'))
@@ -1786,7 +1785,8 @@ class FundingRequest(models.Model):
     date_approved = models.DateField(null=True, blank=True)
     is_projection = models.BooleanField(default=False, verbose_name="Projection request")
     closed = models.BooleanField(
-        default=False, help_text="Closed requests are hidden from the dashboard burndown")
+        default=False,
+        help_text="A closed request leaves the dashboard burndown and is no longer offered for new spending.")
     notes = models.TextField(blank=True)
     owed_at_books_start = models.DecimalField(
         max_digits=10, decimal_places=2, default=Decimal('0.00'),
@@ -2498,6 +2498,21 @@ class LineTotals:
                                   if line.amount_awarded is not None), ZERO)
         self.total_spent = sum((line.spent for line in self.lines), ZERO)
 
+    @classmethod
+    def for_side(cls, lines, projection):
+        """
+        The figures of the ``lines`` on one side: Projection's (``True``),
+        Event Production's (``False``) or all of them (``None``, the filter
+        bar's Both). ``None`` when there are lines but none on that side, so
+        a budget with nothing there is left off the list.
+        """
+        if projection is None:
+            return cls(lines)
+        side = [line for line in lines if line.is_projection == projection]
+        if lines and not side:
+            return None
+        return cls(side)
+
     approved_known = FundingRequest.approved_known
     total_remaining = FundingRequest.total_remaining
     requested_known = FundingRequest.requested_known
@@ -3133,9 +3148,36 @@ class ReceiptFieldFile(PrivateFieldFile):
         return reverse('finance:receipt', args=[self.instance.receipt_kind, self.instance.pk])
 
 
+#: The largest receipt taken. A scan of a long invoice is a few megabytes.
+RECEIPT_MAX_BYTES = 25 * 1024 * 1024
+#: Web pages and scripts, which a browser runs where it finds them. A receipt that is one is saved as a PDF first.
+RECEIPT_REFUSED_EXTENSIONS = ('.html', '.htm', '.xhtml', '.shtml', '.svg', '.svgz', '.xml', '.js', '.mjs')
+
+
+def check_receipt_upload(receipt):
+    """
+    What a receipt or quote being uploaded may be: any document or picture up
+    to ``RECEIPT_MAX_BYTES``, and never a web page. A file already kept is left
+    as it is, so an old entry can still be saved.
+    """
+    if getattr(receipt, '_committed', True):
+        return
+    if receipt.name.lower().endswith(RECEIPT_REFUSED_EXTENSIONS):
+        raise ValidationError("A web page can't be kept as a receipt. Save it as a PDF and attach that.")
+    if receipt.size > RECEIPT_MAX_BYTES:
+        raise ValidationError("This file is larger than %s MB. Attach a smaller scan."
+                              % (RECEIPT_MAX_BYTES // (1024 * 1024)))
+
+
 class ReceiptFileField(PrivateFileField):
-    """ A private file field whose links go to the receipt page; see :class:`ReceiptFieldFile`. """
+    """
+    A private file field whose links go to the receipt page; see
+    :class:`ReceiptFieldFile`. Every form that takes a receipt checks the
+    upload with :func:`check_receipt_upload`.
+    """
     attr_class = ReceiptFieldFile
+    # Not passed as ``validators=``, which would need a migration for a rule the database never sees.
+    default_validators = [check_receipt_upload]
 
 
 # ---------------------------------------------------------------------------
@@ -3245,6 +3287,14 @@ class ParsedTransactionQuerySet(models.QuerySet):
         """
         return self.expenses().filter(parent_transaction__isnull=False)
 
+    def taken_back_by_sga(self):
+        """
+        The part of :meth:`spending` that is SGA's reclaiming what it paid
+        for a request or a budget. It undoes income, so the dashboard and the
+        reports take it off money in and leave it out of money out.
+        """
+        return self.spending().filter(funding_request__isnull=False)
+
     def of_type(self, entry_type):
         """
         The entries whose Type column reads ``entry_type``: exactly one of
@@ -3282,7 +3332,7 @@ class ParsedTransaction(models.Model):
 
     parent_transaction = models.ForeignKey(
         WorkdayTransaction, on_delete=models.CASCADE, null=True, blank=True, related_name='slices',
-        help_text="The bank line this slice belongs to. Blank while this is a pending encumbrance.")
+        help_text="The Workday line this entry belongs to. Blank while this is a pending encumbrance.")
 
     amount = models.DecimalField(
         max_digits=12, decimal_places=2,
@@ -3330,7 +3380,7 @@ class ParsedTransaction(models.Model):
     # leaves a fund and money arrives in one. See SHARED_FIELDS below.
     fund_source = models.ForeignKey(
         FundSource, on_delete=models.PROTECT, null=True, blank=True, related_name='entries',
-        help_text="The pot this money came out of, or, for money coming in, the pot it adds to.")
+        help_text="The fund this money came out of, or, for money coming in, the fund it adds to.")
     lnl_spend_category = models.ForeignKey(
         SpendCategory, on_delete=models.PROTECT, null=True, blank=True,
         related_name='entries', verbose_name="LNL spend category")
@@ -3390,7 +3440,7 @@ class ParsedTransaction(models.Model):
 
     objects = ParsedTransactionQuerySet.as_manager()
 
-    # Field groups reused by the forms, the ledger column picker and the tests.
+    # Field groups reused by the forms and the tests.
     #
     # linked_event belongs to neither side. On revenue it means "this is what
     # the event earned"; on an expense it means "this cost was incurred for
@@ -3810,7 +3860,7 @@ class ParsedTransaction(models.Model):
             if self.linked_multibill is not None and self.linked_event is not None:
                 errors['linked_multibill'] = (
                     "Pick either a linked Event or a multi-bill, not both. A multi-bill's "
-                    "payment counts towards each of its events already.")
+                    "payment counts toward each of its events already.")
             elif self.linked_multibill is not None and self.non_event_revenue_type is not None:
                 errors['non_event_revenue_type'] = (
                     "Pick either a multi-bill or a non-event revenue type, not both.")
@@ -4419,7 +4469,7 @@ def default_rental_fee_percent():
 
 def _cents_down(value):
     """
-    Rounded down to the cent, towards zero.
+    Rounded down to the cent, toward zero.
 
     The events app rounds an event's own fees, discounts and rental fee this
     way, so a fee on a multi-bill comes out the same as that fee on one event.

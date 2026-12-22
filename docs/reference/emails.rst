@@ -88,3 +88,19 @@ Generators
 .. automodule:: emails.generators
     :members:
     :undoc-members:
+
+-----
+
+Letters
+-------
+.. automodule:: emails.letters
+    :members:
+    :undoc-members:
+
+-----
+
+Previews
+--------
+.. automodule:: emails.previews
+    :members:
+    :undoc-members:

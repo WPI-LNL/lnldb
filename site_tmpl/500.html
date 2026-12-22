@@ -1,9 +1,10 @@
 {% load static %}<!DOCTYPE html>
 {% comment %}
-    Shown when the site itself has failed. Django renders it with no context, so it uses no variables, no context
-    processors and no base template, only static files. It copies base_error.html's look (LNL's mark, the message
+    Shown when the site itself has failed (data.views.err500). Whatever failed may fail again while this page is
+    drawn, so it uses no variables and no base template, only static files. It copies base_error.html's look (LNL's mark, the message
     centered, the status under it) through the site's own stylesheets. With no script it can't read the reader's
-    color mode, so it is always light.
+    color mode, so it is always light. For the same reason it is the one page that writes the Webmaster's address out
+    (settings.WEBMASTER_EMAIL everywhere else).
 {% endcomment %}
 <html lang="en">
 <head>
@@ -21,8 +22,8 @@
         <div class="lnl-centered-box-inner text-center">
             <img class="lnl-centered-mark" src="{% static 'img/lnl-mark.svg' %}" alt="Lens and Lights" draggable="false">
             <h1 class="h3">I don't know what went wrong!</h1>
-            <p>Our web code has goofed. Rest assured, our Webmaster has been informed. In the meantime, some of your
-                data may have gotten through, so please go back and check again. If the problem persists, please write to
+            <p>Our web code has goofed. Rest assured, our Webmaster has been informed. Nothing you entered on
+                that page was saved, so please go back and try again. If the problem persists, please write to
                 our <a href="mailto:lnl-w@wpi.edu">Webmaster</a>.</p>
             <a class="btn btn-primary" href="javascript:window.history.back();">Back</a>
             <p class="small text-body-secondary mt-4 mb-0">500 &middot; Server Error</p>

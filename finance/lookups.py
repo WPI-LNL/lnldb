@@ -52,7 +52,7 @@ class EventLookup(LookupChannel):
         qs = BaseEvent.objects.filter(
             Q(event_name__icontains=q) | Q(org__name__icontains=q) |
             Q(org__shortname__icontains=q) | Q(billing_org__name__icontains=q)
-        ).filter(kind__counts_in_stats=True).select_related('billing_org').distinct()
+        ).filter(kind__counts_in_stats=True).select_related('billing_org').prefetch_related('org').distinct()
         # Most recent first: the Treasurer is nearly always reconciling this term.
         return qs.order_by('-datetime_start')[:25]
 
@@ -75,7 +75,7 @@ class EventLookup(LookupChannel):
 
 
 class ProjectTagLookup(LookupChannel):
-    """ Powers the project tag picker on allocation and reconcile forms. """
+    """ Powers the project tag picker on the forms that settle a line. """
     model = ProjectTag
 
     def check_auth(self, request):

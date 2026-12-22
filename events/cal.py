@@ -35,8 +35,8 @@ from django_ical.views import ICalFeed
 
 from events import entries, terms
 from events.lists import needs_chief
-from events.models import BaseEvent, CalendarNote, EventGroup, EventOccurrence, events_with_projection
-from events.states import LOCKED, OFF, UNDECIDED as UNDECIDED_STATES, State
+from events.models import BaseEvent, CalendarNote, EventGroup, EventOccurrence, events_with_projection, get_host
+from events.states import LOCKED, UNDECIDED as UNDECIDED_STATES, State
 from events.visibility import Visibility, public
 from helpers.mixins import LoginRequiredMixin
 
@@ -87,7 +87,7 @@ def stage_of(event):
         return 'other'
     if event.state in UNDECIDED_STATES:
         return UNDECIDED
-    if event.state in OFF:
+    if event.cancelled:  # one canceled with its costs billed too, which is reviewed or closed
         return 'off'
     return {State.CONFIRMED: 'confirmed', State.HAPPENED: 'review'}.get(event.state, 'done')
 
@@ -131,11 +131,11 @@ def offered(user, which):
     return found
 
 
-def shown(request, which):
+def shown(request, which, offer=None):
     """What a calendar's feed and its page take as chosen: those in ``?show=`` (none when it is empty), or else the
     calendar's first choice with the Calendar page's old ``?hours=1`` and ``?undecided=1``. Never one this reader isn't
     offered. The old word ``undecided`` in ``?show=`` is the stage still being decided."""
-    offer = {choice: on for choice, _, on in offered(request.user, which)}
+    offer = {choice: on for choice, _, on in (offered(request.user, which) if offer is None else offer)}
     if 'show' in request.GET:
         asked = set(request.GET['show'].split(','))
     else:
@@ -169,8 +169,8 @@ def chips(request, which):
     ticked as the page's address asks, the same way the feed reads it. Events and the other kinds are chips; the stages,
     occurrences and *Only ones that need a chief* go in the Events chip's menu, and the meeting types in the Meetings
     chip's."""
-    show = shown(request, which)
     offer = offered(request.user, which)
+    show = shown(request, which, offer)
     menu = any(kind.startswith('meeting-') for kind, _, _ in offer)
     return [Chip(kind, words, kind in show, 'stage' if kind in STAGES else 'more' if kind in ('part', NEEDS_CHIEF)
                  else 'meeting' if kind.startswith('meeting-') else 'split' if kind == 'meeting' and menu else 'top')
@@ -179,9 +179,10 @@ def chips(request, which):
 
 def described(item):
     """An entry's description with the link to its page at the end. Most calendars hide the URL field, so the feed and
-    the invites both carry the link here (#602)."""
+    the invites both carry the link here (#602). A term, a break or a calendar note has no page, only the site's home
+    address, and that is left out."""
     description, link = item.cal_desc() or '', item.cal_link()
-    if link and link not in description:
+    if link and link not in description and link.rstrip('/') != get_host().rstrip('/'):
         description = (description.rstrip() + "\n\n" if description.strip() else "") + link
     return description
 
@@ -431,6 +432,8 @@ def moment_from(text):
             seconds = float(text) / (1000 if len(text) == 13 else 1)
             return datetime.datetime.fromtimestamp(seconds, datetime.timezone.utc)
         moment = datetime.datetime.fromisoformat(text) if text else None
+        if moment and not 1900 <= moment.year <= 9000:
+            return None  # no calendar goes there, and the sums on a range would run off the end of the dates
         return timezone.make_aware(moment) if moment and timezone.is_naive(moment) else moment
     except (ValueError, OverflowError, OSError):
         return None

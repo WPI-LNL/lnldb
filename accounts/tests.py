@@ -228,7 +228,7 @@ class AccountsTestCase(ViewTestCase):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("change_user", "view_user")))
         member = UserFactory.create(is_superuser=False, student_id=444444444)
         self.assertContains(self.edit(member, student_id='111111111'), 'already on another account')
-        self.assertContains(self.edit(member, student_id='1234567890'), 'nine digits')
+        self.assertContains(self.edit(member, student_id='1234567890'), 'nine at most')
         self.edit(member, student_id='555555555')
         self.assertEqual(member.student_id, 555555555)
         # Two accounts that already share one can still have the rest of their profile saved
@@ -456,6 +456,14 @@ class AccountsTestCase(ViewTestCase):
                 data.update({'radios-%d-%s' % (number, name): value for name, value in row.items()})
             return self.client.post(url, data)
 
+        # Checking the MDCs against the members' reads the members once, however many radios the table has
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as asked:
+            save(*({'name': 'Spare %d' % number, 'mdc': 'AB12', 'notes': ''} for number in range(4)))
+        self.assertEqual(len([query for query in asked if '"mdc" IS NULL' in query['sql']]), 1)
+        self.assertEqual(forms.RadioForm({'name': 'Spare 1', 'mdc': 'ab12x', 'notes': ''}).errors['mdc'],
+                         ["Sam Member already has AB12. Change theirs first if it is moving to this radio."])
         # An MDC a member already sends is refused, by its first four characters and in any case
         page = save({'name': 'Spare 1', 'mdc': 'AB12', 'notes': ''})
         self.assertContains(page, "Sam Member already has AB12")
@@ -837,6 +845,21 @@ class AccountsTestCase(ViewTestCase):
         self.assertCountEqual(context['members_to_deactivate'], [idle, some])
         self.assertCountEqual(context['members_to_associate'], [worked, came])
 
+    def test_every_away_member_is_listed_with_or_without_an_end_date(self):
+        self.setup()
+        self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
+        self.assertContains(self.client.get(reverse("accounts:secretary_dashboard")), 'Nobody is away.')
+        away = Group.objects.get_or_create(name='Away')[0]
+        dated, open_ended = UserFactory.create(away_exp=datetime.date(2030, 5, 1)), UserFactory.create()
+        away.user_set.add(dated, open_ended)
+        self.active.user_set.add(open_ended)  # Away keeps them off the list to deactivate, so this is their only list
+        page = self.client.get(reverse("accounts:secretary_dashboard"))
+        self.assertCountEqual(page.context['members_on_away'], [dated, open_ended])
+        self.assertNotIn(open_ended, page.context['members_to_deactivate'])
+        self.assertContains(page, 'until May 1, 2030')
+        self.assertContains(page, 'no end date')
+        self.assertNotContains(page, 'Nobody is away.')
+
     def test_shame(self):
         self.setup()
 
@@ -862,6 +885,13 @@ class AccountsTestCase(ViewTestCase):
         self.client.post(form, {'new_password1': 'Slow-river-88', 'new_password2': 'Slow-river-88'})
         person.refresh_from_db()
         self.assertTrue(person.check_password('Slow-river-88'))
+
+    def test_the_password_page_sends_someone_signed_out_to_log_in(self):
+        self.client.logout()
+        url = reverse("accounts:password", args=[self.user.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('?next=' + url, response.url)
 
     def test_password_set_view(self):
         self.setup()
@@ -950,6 +980,19 @@ class AccountsTestCase(ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename="edit_mdc"))
         manager = models.User.objects.get(pk=self.user.pk)
         self.assertIn('repeater_agreement', forms.UserEditForm(request_user=manager, instance=self.user2).fields)
+
+    def test_every_kind_of_meeting_stays_ticked_when_the_page_offers_no_kinds(self):
+        """The page draws no "every kind" box then, so saving it must not read the missing box as unticked."""
+        from meetings.models import MeetingType
+        MeetingType.objects.update(public_calendar=False)
+        MeetingType.objects.create(name='Example Board', public_calendar=False)
+        prefs = models.UserPreferences.objects.get_or_create(user=self.user)[0]
+        prefs.meeting_invites, prefs.meeting_invites_all = True, True
+        prefs.save()
+        self.assertRedirects(self.client.post(reverse("accounts:preferences"), {
+            'cc_report_email': 'on', 'event_edit_email': 'on'}), reverse("accounts:preferences"))
+        prefs.refresh_from_db()
+        self.assertEqual((prefs.meeting_invites_all, prefs.meeting_invites), (True, True))
 
     def test_user_preferences(self):
         self.setup()
@@ -1151,6 +1194,43 @@ class LookupEndpointPermissionTests(test.TestCase):
     def get(self, channel):
         return self.client.get('/db/lookups/ajax_lookup/%s' % channel, {'term': 'Zelda'})
 
+    def test_a_picker_waits_for_two_letters_and_answers_with_thirty_people_at_most(self):
+        self.member.groups.add(self.officer)
+        for number in range(lookups.LIMIT + 5):
+            UserFactory.create(first_name='Zane', last_name='Example%02d' % number).groups.add(self.officer)
+        self.client.force_login(self.member)
+        for channel in self.PEOPLE_CHANNELS:
+            with self.subTest(channel=channel):
+                address = '/db/lookups/ajax_lookup/%s' % channel
+                self.assertEqual(self.client.get(address, {'term': 'z'}).json(), [])
+                self.assertEqual(len(self.client.get(address, {'term': 'za'}).json()), lookups.LIMIT)
+                found = self.client.get(address, {'term': 'zane example07'}).json()
+                self.assertEqual([person['value'] for person in found], ['Zane Example07'])
+        box = forms.RadioMoveForm.base_fields['to'].widget.render('to', None)
+        self.assertIn('&quot;minLength&quot;: 2', box)  # the browser doesn't ask sooner either
+
+    def test_the_directory_is_asked_only_about_three_letters_or_more(self):
+        request = RequestFactory().get('/', HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        with mock.patch('accounts.lookups.graph.search_or_create_users', return_value=[]) as asked:
+            for channel in (lookups.UserLookup(), lookups.AttendeeLookup()):
+                self.assertEqual(list(channel.get_query('qx', request)), [])
+                asked.assert_not_called()
+                self.assertEqual(list(channel.get_query('qxj', request)), [])
+                asked.assert_called_once_with('qxj')
+                asked.reset_mock()
+
+    def test_the_directory_is_asked_only_by_a_pickers_box(self):
+        self.client.force_login(self.member)
+        with mock.patch('accounts.lookups.graph.search_or_create_users', return_value=[]) as asked:
+            for channel in ('Users', 'Attendees'):
+                address = '/db/lookups/ajax_lookup/%s' % channel
+                self.assertEqual(self.client.get(address, {'term': 'qxj'}).json(), [])
+                asked.assert_not_called()
+                self.assertEqual(self.client.get(address, {'term': 'zelda'}).json()[0]['pk'], str(self.target.pk))
+                self.assertEqual(self.client.get(address, {'term': 'qxj'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest').json(), [])
+                asked.assert_called_once_with('qxj')
+                asked.reset_mock()
+
     def test_anyone_signed_out_is_refused(self):
         for channel in self.PEOPLE_CHANNELS:
             with self.subTest(channel=channel):
@@ -1271,6 +1351,12 @@ class UserTestCase(test.TestCase):
 class DirectoryTests(test.TestCase):
     """ Finding people in WPI's directory, with Microsoft's answers made up. """
 
+    def setUp(self):
+        # A search that found nobody is remembered, and every test here searches for the same words.
+        from django.core.cache import cache
+        cache.clear()
+        self.addCleanup(cache.clear)
+
     def search(self, **answer):
         response = mock.Mock(**{'raise_for_status.side_effect': None, 'json.return_value': answer})
         with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
@@ -1278,6 +1364,22 @@ class DirectoryTests(test.TestCase):
             found = graph.search_or_create_users('pat "example')
         self.assertIsNotNone(asked.call_args.kwargs.get('timeout'))
         return found
+
+    def test_a_miss_is_remembered_but_a_failure_is_not(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.addCleanup(cache.clear)
+        with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
+                mock.patch('accounts.graph.requests.get', side_effect=OSError('unreachable')) as asked, \
+                self.assertLogs('accounts.graph', 'ERROR'):
+            self.assertEqual(graph.search_or_create_users('Nobody Here'), [])
+        self.assertEqual(self.search(value=[]), [])  # another name: asked
+        nobody = mock.Mock(**{'raise_for_status.side_effect': None, 'json.return_value': {'value': []}})
+        with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
+                mock.patch('accounts.graph.requests.get', return_value=nobody) as asked:
+            self.assertEqual(graph.search_or_create_users('Nobody Here'), [])  # the failure wasn't remembered
+            self.assertEqual(graph.search_or_create_users(' nobody here'), [])
+        self.assertEqual(asked.call_count, 1)
 
     def test_someone_with_no_address_on_file_gets_their_own(self):
         person, = self.search(value=[{'givenName': 'Pat', 'surname': 'Example', 'mail': None, 'onPremisesSamAccountName': 'pexample'}])
@@ -1581,6 +1683,29 @@ class HelpersTestCase(ViewTestCase):
         self.assertTrue(is_officer(self.user))
 
 class AdminTestCase(ViewTestCase):
+    def test_an_officer_position_doesnt_list_everyone(self):
+        self.user.is_superuser = True
+        self.user.save()
+        holder = UserFactory.create(first_name='Pat', last_name='Holder')
+        models.ProfilePhoto.objects.create(officer=holder, img='officers/pholder.jpg')
+        position = models.Officer.objects.create(title='Treasurer', user=holder)
+        url = reverse('admin:accounts_officer_change', args=[position.pk])
+
+        def add(n):
+            for _ in range(n):
+                person = UserFactory.create(first_name='Extra', last_name='Person')
+                models.ProfilePhoto.objects.create(officer=person, img='officers/%s.jpg' % person.username)
+        self.assertQueriesHold(url, add)
+        page = self.client.get(url)
+        self.assertNotContains(page, '<select name="user"')  # typed as an id, where it listed everyone
+        self.assertContains(page, 'name="user" value="%d"' % holder.pk)
+        self.assertContains(page, '<option value="%d">Extra Person</option>' % models.ProfilePhoto.objects.last().pk)
+        self.assertQueriesHold(reverse('admin:accounts_officer_changelist'), lambda n: [
+            models.Officer.objects.create(title='Position', user=UserFactory.create()) for _ in range(n)])
+        self.client.post(url, {'title': 'Treasurer', 'user': self.user.pk, 'order': 100})
+        position.refresh_from_db()
+        self.assertEqual(position.user, self.user)
+
     def test_only_a_superuser_sets_a_superusers_password(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "change_user")))
         boss, member = UserFactory.create(password='x'), UserFactory.create(password='x', is_superuser=False)
@@ -1807,11 +1932,23 @@ class OnboardingTestCase(ViewTestCase):
         # Repeating this should now redirect to the actual home page (this should only be displayed once upon login)
         self.assertOk(self.client.get(reverse("home")))
 
+    def test_the_wizard_is_for_members(self):
+        """A client is sent Home and nothing is saved: class year, WPI ID and the guidelines are a member's."""
+        self.assertRedirects(self.client.get(reverse("accounts:new-member")), reverse("home"))
+        self.assertRedirects(self.client.get(reverse("accounts:onboarding-wizard")), reverse("home"))
+        self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), {
+            'onboarding_wizard-current_step': '0', '0-first_name': 'New', '0-last_name': 'Name',
+            '0-email': 'new@example.com', '0-class_year': '2030', '0-student_id': '123456789'}), reverse("home"))
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.first_name, self.user.class_year, self.user.student_id, self.user.onboarded),
+                         ('', None, None, False))
+
     def test_onboarding_forms(self):
         # Someone signed out is sent to log in, not shown an error
         self.client.logout()
         self.assertEqual(self.client.get(reverse("accounts:onboarding-wizard")).status_code, 302)
         self.client.force_login(self.user)
+        Group.objects.create(name="Associate").user_set.add(self.user)
 
         # Check that forms in wizard handle data properly
         self.assertOk(self.client.get(reverse("accounts:onboarding-wizard")))
@@ -1867,6 +2004,7 @@ class OnboardingTestCase(ViewTestCase):
         self.assertEqual(self.user.student_id, 222222222)
 
     def test_onboarding_flow(self):
+        Group.objects.create(name="Associate").user_set.add(self.user)
         step1 = {
             'onboarding_wizard-current_step': ['0'],
             '0-first_name': ['Sally'],
@@ -1915,3 +2053,134 @@ class OnboardingTestCase(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), step2), reverse("home"))
         self.user.refresh_from_db()
         self.assertEqual((self.user.phone, self.user.addr), ('(555) 555-5555', '123 Main St, Apt 1\nWorcester, MA'))
+
+    def test_a_building_typed_alone_is_kept(self):
+        Group.objects.create(name="Associate").user_set.add(self.user)
+        self.user.repeater_agreement = self.user.AGREED  # so the wizard ends at the contact step
+        self.user.save()
+        url = reverse("accounts:onboarding-wizard")
+        self.client.post(url, {'onboarding_wizard-current_step': '0', '0-first_name': 'Pat', '0-last_name': 'Example',
+                               '0-email': 'pat@example.com'})
+        self.assertRedirects(self.client.post(url, {'onboarding_wizard-current_step': '1', '1-line_2': 'Apt 2'}),
+                             reverse("home"))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.addr, 'Apt 2')
+
+
+class WordsAndPiecesTests(ViewTestCase):
+    """One name for a thing on every page, and the shared pieces where a page needs them."""
+
+    def test_the_wpi_id_and_the_lnldb_password_have_one_name_each(self):
+        Group.objects.create(name="Active").user_set.add(self.user)
+        self.user.is_superuser = True
+        self.user.save()
+        page = self.client.get(reverse("accounts:update", args=[self.user.pk]))
+        self.assertEqual(page.context['form'].fields['student_id'].label, "WPI ID")
+        self.assertContains(page, "Set an LNLDB password")
+        self.assertNotContains(page, "A user will get all permissions")
+        self.assertContains(page, "are memberships")
+        self.assertContains(self.client.get(reverse("accounts:password", args=[self.user.pk])), "Set an LNLDB password")
+        self.user.student_id = 123456789
+        self.user.save()
+        profile = self.client.get(reverse("accounts:detail", args=[self.user.pk]))
+        self.assertContains(profile, "<th>WPI ID</th>", html=True)
+        self.assertNotContains(profile, "Student ID")
+
+    def test_every_box_of_the_wizard_has_a_label_of_its_own(self):
+        self.user.onboarded = False
+        self.user.save()
+        Group.objects.get_or_create(name="Associate")[0].user_set.add(self.user)  # the wizard is a member's
+        info = onboarding.OnboardingUserInfoForm(instance=self.user)
+        contact = onboarding.OnboardingContactInfoForm(False)
+        for form in (info, contact):
+            self.assertEqual([name for name, field in form.fields.items() if not field.label and field.label is not None],
+                             [])
+        self.assertEqual((info.fields['student_id'].label, info.fields['wpibox'].label), ("WPI ID", "WPI box number"))
+        page = self.client.get(reverse("accounts:onboarding-wizard"))
+        self.assertContains(page, "First name")
+        self.assertNotContains(page, '<label class="form-label">Name')
+
+    def test_a_member_list_keeps_its_names_on_screen_on_a_phone(self):
+        Group.objects.create(name="Active").user_set.add(self.user)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_member"))
+        self.assertContains(self.client.get(reverse("accounts:active")), "lnl-pin-first")
+
+    def test_the_radio_queue_has_one_main_button(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="edit_mdc"))
+        radio = models.Radio.objects.create(owner=self.user, manufacturer="Motorola", radio_model="XPR 7550",
+                                            status=models.Radio.ASKED)
+        page = self.client.get(reverse("accounts:radio-requests"))
+        self.assertContains(page, '<a href="%s" class="btn btn-primary">Approve</a>'
+                            % reverse("accounts:radio-decide", args=[radio.pk, 'approve']), html=True)
+
+    def test_the_secretary_is_told_what_puts_someone_on_each_list(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
+        page = self.client.get(reverse("accounts:secretary_dashboard"))
+        self.assertContains(page, "fewer than 4 hour entries and fewer than 4 General meetings in the last 8 weeks")
+        self.assertContains(page, "In no group, with hours or a meeting in the last 8 weeks.")
+
+
+class SharedPieceTests(ViewTestCase):
+    """Pieces several pages share: the profile's folded lists, the radio log, the WPI ID a form takes, and an officer
+    position changing hands."""
+
+    def test_a_profile_shows_ten_of_a_long_list_and_folds_the_rest(self):
+        from meetings.models import Meeting, MeetingType
+        general = MeetingType.objects.create(name="General")
+        for days in range(12):
+            Meeting.objects.create(datetime=timezone.now() - timezone.timedelta(days=days + 1),
+                                   meeting_type=general).attendance.add(self.user)
+        page = self.client.get(reverse("accounts:detail", args=[self.user.pk]))
+        self.assertContains(page, "<summary>All 12 meetings</summary>", html=True)
+        shown, folded = page.content.decode().split('<details class="lnl-more">')
+        self.assertEqual((shown.count("General meeting</a>"), folded.count("General meeting</a>")), (10, 2))
+
+    def test_the_radio_log_names_each_move_and_what_the_check_found(self):
+        Group.objects.get_or_create(name="Active")[0].user_set.add(self.user)
+        self.user.user_permissions.add(Permission.objects.get(codename="use_radio"))
+        self.user.repeater_agreement = 'agreed'
+        self.user.save()
+        one = models.Radio.objects.create(name="Spare 1", mdc="0101", checkout=True)
+        models.Radio.objects.create(name="Spare 2", mdc="0102", checkout=True)
+        radios.move(one, 'out', self.user, [])
+        url = reverse("accounts:radio-checkout")
+        page = self.client.get(url)
+        self.assertContains(page, '<h2 class="lnl-section-title" id="log">Radio log</h2>', html=True)
+        self.assertContains(page, '<th>Charger check</th>', html=True)
+        self.assertContains(page, '<td data-label="Radio"><a href="?radio=%d#log">Spare 1</a></td>' % one.pk, html=True)
+        self.assertContains(page, '<a href="?person=%d#log">%s</a>' % (self.user.pk, self.user), html=True)
+        self.assertContains(page, 'Spare 2 missing')
+        self.assertNotContains(page, 'Show all')
+        page = self.client.get(url, {'radio': one.pk})
+        self.assertContains(page, '<a href="%s#log" class="lnl-section-more fw-normal">Show all</a>' % url, html=True)
+        for name in ('radio', 'person'):  # a number longer than any id is no id
+            self.assertNotContains(self.client.get(url, {name: '9' * 30}), 'Show all')
+        self.assertEqual(list(forms.RadioMoveForm(one, 'in').fields), ['in_charger', 'shown'])
+        self.assertEqual(list(forms.RadioMoveForm(one, 'hand-off').fields), ['to', 'shown'])
+
+    def test_a_blank_wpi_id_is_looked_up_only_when_asked_and_no_one_else_has_it(self):
+        with mock.patch('accounts.graph.get_student_id', return_value='123456789'):
+            with self.settings(SYNC_STUDENT_ID=False):
+                self.assertIsNone(graph.wpi_id_for_form(self.user, ''))
+            with self.settings(SYNC_STUDENT_ID=True):
+                self.assertEqual(graph.wpi_id_for_form(self.user, ''), 123456789)
+                self.assertIsNone(graph.wpi_id_for_form(self.user, '', lookup=False))
+                self.assertEqual(graph.wpi_id_for_form(self.user, '987654321'), 987654321)
+                UserFactory.create(student_id=123456789)
+                self.assertIsNone(graph.wpi_id_for_form(self.user, ''))
+
+    def test_a_refused_graph_token_goes_to_the_error_log(self):
+        refused = {'error': 'invalid_client', 'error_description': 'An example refusal', 'correlation_id': 'abc-123'}
+        app = mock.Mock(**{'acquire_token_silent.return_value': None, 'acquire_token_for_client.return_value': refused})
+        with mock.patch('accounts.graph._app', return_value=app), self.assertLogs('accounts.graph', 'ERROR') as logs:
+            self.assertIsNone(graph.acquire_graph_access_token())
+        self.assertIn('invalid_client: An example refusal (correlation id abc-123)', logs.output[0])
+
+    def test_a_position_is_given_and_vacated_in_one_step(self):
+        position = models.Officer.objects.create(title="Example Officer")
+        position.give_to(self.user)
+        position.refresh_from_db()
+        self.assertEqual((position.user, position.img), (self.user, None))
+        position.vacate()
+        position.refresh_from_db()
+        self.assertEqual((position.user, position.img), (None, None))

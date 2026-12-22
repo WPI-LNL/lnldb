@@ -1,7 +1,10 @@
 """Talking to Slack: posting messages, looking people and channels up, inviting and removing people, and the
-endpoint Slack calls when something happens in the workspace (``handle_event``). Uses ``SLACK_TOKEN``."""
+endpoint Slack calls when something happens in the workspace (``handle_event``). Uses ``SLACK_TOKEN``.
+
+``slack.views`` imports this module, never the other way at the top: see ``handle_event``."""
 import json
 import logging
+from html import escape
 
 from django.conf import settings
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
@@ -10,8 +13,6 @@ from django.views.decorators.csrf import csrf_exempt
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
 from slack_sdk.signature import SignatureVerifier
-
-from . import views
 
 
 logger = logging.getLogger(__name__)
@@ -24,6 +25,12 @@ def _unreachable():
     """What a call answers when Slack can't be reached or takes too long. No page depends on Slack, so it is logged."""
     logger.warning("Slack could not be reached", exc_info=True)
     return {'ok': False, 'error': 'unreachable'}
+
+
+def typed(text):
+    """What someone typed (an event's name, a place), for a message to show as it reads: Slack takes ``<`` and ``>`` for
+    links and mentions, and asks for these three characters to be escaped."""
+    return escape(str(text), quote=False)
 
 
 # Calls to Slack.
@@ -66,7 +73,7 @@ def slack_post(channel, thread=None, text=None, content=None, username=None, ico
     '/media/slack/example.pdf'}``. Returns Slack's response.
     """
     if text:
-        text = views.typed(text)
+        text = typed(text)
     if attachment:
         filename = attachment['filepath'].split('/')[-1]
         return upload(attachment['filepath'], filename, attachment['name'], text, channel)
@@ -85,10 +92,6 @@ def user_kick(channel, user):
     """Remove a user from a Slack channel the bot is in. Returns Slack's response."""
     return _call('conversations_kick', channel=channel, user=user)
 
-
-def user_profile(user_id):
-    """Slack's response with a user's basic profile, by their ID (such as U123456789)."""
-    return _call('users_info', user=user_id)
 
 
 def find_user(email):
@@ -131,9 +134,14 @@ def handle_event(request):
     if payload['type'] == "url_verification":
         return JsonResponse({"challenge": payload['challenge']})
     elif payload['type'] == "event_callback":
+        # Slack sends an event again when we take over 3 seconds to answer, and our own call to Slack may take longer.
+        # The first try is still being handled, so this one is only answered. A retry after an error is handled.
+        if request.headers.get('X-Slack-Retry-Reason') == 'http_timeout':
+            return HttpResponse()
         event = payload['event']
         if event['type'] == "team_join":
-            slack_post(event['user']['id'], text="Welcome to LNL!", content=views.welcome_message())
+            from .views import welcome_message  # here, because slack.views imports this module
+            slack_post(event['user']['id'], text="Welcome to LNL!", content=welcome_message())
         elif event['type'] == "channel_created" and settings.SLACK_AUTO_JOIN:
             join_channel(event['channel']['id'])
         return HttpResponse()

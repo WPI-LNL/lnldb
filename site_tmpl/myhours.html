@@ -11,10 +11,11 @@
         <tr>
         <th>Member</th>
         <th>Hours</th>
-        <th>Service</th>
+        <th>Category</th>
         <th><span class="visually-hidden">Actions</span></th>
         </tr>
         </thead>
+        <tbody>
     {% for hour in hours %}
         <tr>
             <td>{{ hour.user }}</td>
@@ -23,6 +24,7 @@
             <td><a href="{% url "my:hours-edit" event.id hour.user.id %}?row={{ hour.id }}">Change<span class="visually-hidden"> {{ hour.user }}</span></a></td>
         </tr>
     {% endfor %}
+        </tbody>
     </table>
     {% else %}
         <p class="lnl-empty mb-3">No hours yet.</p>

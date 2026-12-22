@@ -10,7 +10,7 @@ Navigating the Site
 ===================
 
 The bar across the top of every page lists the parts of the LNLDB you can use: `Home`, `Events`, `People`,
-`Meetings`, `Equipment`, `Projection` and `Finance`, each shown only if you have access to it. Under it, the part you
+`Meetings`, `Equipment`, `Projection`, `Finance` and `Analytics`, each shown only if you have access to it. Under it, the part you
 are in has a row of tabs, and its main action (such as `Add event`) on the right. On a phone, the parts are behind the menu button.
 
 `Home` shows your own work: the events you are crewing next, the crew chief reports and hours you still owe, your
@@ -42,7 +42,8 @@ Where to Find Help
 ==================
 
 If you're struggling to find a particular page or would like to learn more about a particular feature, be sure to check
-out our :doc:`User Guides <user-guides>`. The `Help` link at the foot of every page opens these guides.
+out our :doc:`User Guides <user-guides>`. The `Help` link at the foot of every page opens this
+documentation, with the user guides under *Help* on its front page.
 
 .. seealso::
     Something not working correctly? Let us know by :doc:`submitting a bug report <report-bugs>`.

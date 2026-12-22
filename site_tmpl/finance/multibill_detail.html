@@ -13,6 +13,14 @@
 {% endblock %}
 {% block page_sub %}{{ bill.events.all|length }} event{{ bill.events.all|length|pluralize }}{% endblock %}
 {% block page_actions %}
+    {# What comes next for this bill first: its ISD once the worktag is charged, then its payment. #}
+    {% if can_change and bill.worktag_charged and not bill.isd_number %}
+        <a href="{% url 'finance:multibill-isd' bill.pk %}" class="btn btn-primary">Record ISD</a>
+    {% endif %}
+    {% if not has_closed_events and not bill.date_paid %}
+        {# Blue only when Record ISD beside it isn't. #}
+        <a href="{% url 'finance:multibill-paid' bill.pk %}" class="btn {% if can_change and bill.worktag_charged and not bill.isd_number %}btn-outline-secondary{% else %}btn-primary{% endif %}">Mark paid…</a>
+    {% endif %}
     {% if can_change %}
         <a href="{% url 'finance:multibill-edit' bill.pk %}" class="btn btn-outline-secondary"><span class="bi bi-pencil"></span> Edit</a>
         <a href="{% url 'finance:multibill-charge-new' bill.pk %}" class="btn btn-outline-secondary"><span class="bi bi-plus-lg"></span> Add a charge</a>
@@ -21,22 +29,15 @@
     {% if can_change %}
         {% if bill.isd_number %}
             <a href="{% url 'finance:multibill-isd' bill.pk %}" class="btn btn-outline-secondary">Change ISD</a>
-        {% elif bill.worktag_charged %}
-            <a href="{% url 'finance:multibill-isd' bill.pk %}" class="btn btn-primary">Record ISD</a>
-        {% else %}
+        {% elif not bill.worktag_charged %}
             <a href="{% url 'finance:multibill-worktag' bill.pk %}" class="btn btn-outline-secondary">Enter worktag</a>
         {% endif %}
     {% endif %}
-    {% if not has_closed_events %}
-        {% if bill.date_paid %}
-            <form class="d-inline" method="post" action="{% url 'finance:multibill-unpaid' bill.pk %}">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-outline-secondary">Mark unpaid</button>
-            </form>
-        {% else %}
-            {# Blue only when Record ISD beside it isn't. #}
-            <a href="{% url 'finance:multibill-paid' bill.pk %}" class="btn {% if can_change and bill.worktag_charged and not bill.isd_number %}btn-outline-secondary{% else %}btn-primary{% endif %}">Mark paid…</a>
-        {% endif %}
+    {% if not has_closed_events and bill.date_paid %}
+        <form class="d-inline" method="post" action="{% url 'finance:multibill-unpaid' bill.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-secondary">Mark unpaid</button>
+        </form>
     {% endif %}
     <a href="{% url 'finance:multibill-pdf' bill.pk %}" class="btn btn-outline-secondary"><span class="bi bi-file-earmark"></span> Invoice PDF</a>
     {% if can_change %}

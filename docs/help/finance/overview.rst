@@ -154,7 +154,7 @@ Tab            Use it to
 Dashboard      See the year at a glance: money in and out, spending by category, what each fund holds, what is owed,
                and the events that lost money.
 Ledger         Find any entry. Filter, sort, change many at once, or download as a spreadsheet.
-Queue          Import Workday exports and settle each new line. Also where you add an encumbrance.
+Queue          Import Workday exports and settle each new line.
 Events         See what each show made or lost, and mark a bill paid.
 Billing        See every bill at the step it is waiting on, and do that step.
 Balances       See what each fund holds; record Workday balances, move money between funds, and close a year.
@@ -202,4 +202,4 @@ bill paid once the payment arrives. See :doc:`events`.
     New to the role? Read this page, then :doc:`import-and-settle`. Most of the job is the monthly import, and the queue
     fills in most of each line for you.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 22, 2026`

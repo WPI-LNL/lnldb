@@ -6,6 +6,7 @@ this module; to point a command elsewhere, pass ``--settings=<module>``.
 """
 
 import atexit
+import hashlib
 import importlib.util
 import logging
 import os
@@ -69,8 +70,12 @@ DEBUG = env.bool("DEBUG", default=True)
 
 SAML2_ENABLED = env.bool('SAML2_ENABLED', default=False)
 
+# The Webmaster's address: error emails, the API's contact, and every "write to our Webmaster" on a page
+# ({% webmaster_email %}). Only 500.html, which is drawn without tags or context, writes it out again.
+WEBMASTER_EMAIL = 'lnl-w@wpi.edu'
+
 ADMINS = (
-    ('LNL Webmaster', 'lnl-w@wpi.edu'),
+    ('LNL Webmaster', WEBMASTER_EMAIL),
 )
 
 MANAGERS = ADMINS
@@ -118,6 +123,8 @@ if TESTING and '--keepdb' in sys.argv and DATABASES['default']['ENGINE'] == 'dja
 TEST_RUNNER = 'data.test_runner.TestRunner'
 # The default is for development only: at the end of this file, a site with DEBUG off refuses to start with it.
 SECRET_KEY = env.str("SECRET_KEY", "I am insecure.")
+# Where the scheduled jobs keep their lock file (data/jobs.py). Only the site's own account should be able to write here.
+JOBS_LOCK_DIR = env.str("JOBS_LOCK_DIR", from_runtime())
 
 GRAPH_API_AUTHORITY = env.str('GRAPH_API_AUTHORITY', '')
 GRAPH_API_CLIENT_ID = env.str('GRAPH_API_CLIENT_ID', '')
@@ -353,6 +360,7 @@ INSTALLED_APPS = (
     'data',
     'projection',
     'finance',
+    'analytics',
     'pages',
     'meetings',
     'emails',
@@ -473,7 +481,7 @@ SPECTACULAR_SETTINGS = {
     'VERSION': '1.0.0',
     'CONTACT': {
         'name': 'LNL Webmaster',
-        'email': 'lnl-w@wpi.edu'
+        'email': WEBMASTER_EMAIL
     },
     'SERVE_PUBLIC': False,
     'SERVE_PERMISSIONS': ['rest_framework.permissions.IsAuthenticated'],
@@ -494,7 +502,7 @@ EMAIL_TARGET_VP = "lnl-vp@wpi.edu"
 EMAIL_TARGET_VP_DB = "gr-lnl-vp-db@wpi.edu"
 EMAIL_TARGET_S = "lnl-s@wpi.edu"
 EMAIL_TARGET_T = "lnl-t@wpi.edu"
-EMAIL_TARGET_W = "lnl-w@wpi.edu"
+EMAIL_TARGET_W = WEBMASTER_EMAIL
 EMAIL_TARGET_HP = "lnl-hp@wpi.edu"
 
 SEND_EMAIL_ORG_TRANSFER = True
@@ -606,7 +614,12 @@ try:
 except OSError:
     pass
 
-if not DEBUG and not TESTING and SECRET_KEY == "I am insecure.":
+# SHA-256 of each SECRET_KEY this public repository has ever held: the default above and the one before it.
+PUBLIC_SECRET_KEYS = {
+    '96cac79f1a5960eb707b0879c7e715ea904bcd281c509c5ae889529a93e9b9ab',
+    'd0320edda349b4a61cc98c1eb27ae76adfca567de26364a22018146ac871d798',
+}
+if not DEBUG and not TESTING and hashlib.sha256(SECRET_KEY.encode()).hexdigest() in PUBLIC_SECRET_KEYS:
     raise ImproperlyConfigured("DEBUG is off, so this site needs a SECRET_KEY of its own: a long random value, set in .env. "
                                "See docs/develop/deploy.rst.")
 # Microsoft's answer is always signed, whatever .env or a SAML2_AUTH in local_settings.py says.

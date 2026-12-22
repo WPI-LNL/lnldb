@@ -56,7 +56,7 @@ URGENT_HORIZON = datetime.timedelta(days=7)
 MEETING_HORIZON = datetime.timedelta(days=14)
 #: Meetings attended this far back tell which kinds of meeting someone goes to.
 MEETING_HISTORY = datetime.timedelta(days=180)
-#: The meeting type that counts toward staying active (accounts.views.secretary_dashboard).
+#: The meeting type that counts toward staying active (accounts.membership.membership_changes).
 GENERAL_MEETING = 'General'
 
 
@@ -521,10 +521,12 @@ def _for_running_events(user, now, allowed):
 def _for_treasurer(user, now, allowed):
     if not user.has_perm('finance.view_subledger') or not (allowed('unpaid') or allowed('year')):
         return
-    from finance.calculators import billing_receivables, event_pnl_rows
+    from finance.activity import Prices
+    from finance.calculators import billing_receivables, billing_totals
     from finance.models import current_fiscal_year, dollars
+    prices = Prices()  # one set of prices for both sections
     if allowed('unpaid'):
-        rows = billing_receivables()
+        rows = billing_receivables(prices=prices)
         owed = sum((row['owed'] for row in rows), 0)
         yield Section('unpaid', 'Unpaid bills', **_top(rows),
                       note='%s owed, longest first' % dollars(owed) if rows else None,
@@ -534,9 +536,8 @@ def _for_treasurer(user, now, allowed):
         # Each event counts in the year it ran in, multi-bill shares included (finance.calculators). Received is
         # what came in against the bills, so the three add up: money beyond a bill is on the finance pages.
         year = current_fiscal_year()
-        rows = event_pnl_rows(year, include_unlinked=True)
-        billed = sum((row['billed'] or 0 for row in rows), 0)
-        owed = sum((row['owed'] or 0 for row in rows), 0)
+        totals = billing_totals(year, prices=prices)  # the sums alone, without loading a year of events
+        billed, owed = totals['billed'], totals['owed']
         url = reverse('finance:events') + '?fy=%d' % year
         yield Section('year', 'This fiscal year', note='FY%s so far' % str(year)[-2:], money=True, counts=[
             ('Billed', billed, url), ('Received against bills', billed - owed, url), ('Still owed', owed, url)])
@@ -575,7 +576,7 @@ def _for_secretary(user, now, allowed):
             yield Section('minutes', 'Minutes to write', no_minutes, more_url=reverse('meetings:list'),
                           more_label='Meetings', empty='Every meeting in the last 30 days has its minutes.')
     if allowed('membership') and user.has_perm('accounts.change_membership'):
-        from accounts.views import membership_changes
+        from accounts.membership import membership_changes
         changes = membership_changes()
         url = reverse('accounts:secretary_dashboard')
         yield Section('membership', 'Active status changes', note='Suggested on the Secretary dashboard', counts=[
@@ -603,7 +604,7 @@ def _for_other_officers(user, now, allowed):
     if allowed('radios') and user.has_perm('accounts.edit_mdc'):
         from accounts import radios
         from accounts.models import Radio
-        from accounts.views import not_agreed, shared_mdcs, waiting_for_mdc
+        from accounts.mdc import not_agreed, shared_mdcs, waiting_for_mdc
         checkout, ids = reverse('accounts:radio-checkout'), reverse('accounts:mdc')
         yield Section('radios', 'Radios', counts=[
             ("Members' radios to approve", radios.waiting().count(), reverse('accounts:radio-requests')),
@@ -631,7 +632,7 @@ def _for_billing(user, now, allowed):
         # Closing paid events is tidying up, not a task waiting on someone, and
         # years of it make a number that means nothing at a glance. It stays on
         # the Billing page's Paid tab.
-    if user.has_perm('finance.edit_subledger'):
+    if user.has_perms(('finance.view_subledger', 'finance.edit_subledger')):     # what the queue asks
         from finance.models import WorkdayTransaction
         counts.append(('Workday lines to settle', WorkdayTransaction.objects.unreconciled().count(),
                        reverse('finance:queue')))

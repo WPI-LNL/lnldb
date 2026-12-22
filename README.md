@@ -13,6 +13,7 @@ Each area of the site is its own Django app:
 |---|---|
 | `events` | Events, clients, services and prices, crew, hours, check-in, crew chief reports, surveys, calendars and Home |
 | `finance` | The Treasurer's books: bills, the Workday import, funds, SGA funding requests and budgets, encumbrances, balances and reports |
+| `analytics` | One page of charts for officers, read from events and finance; it keeps nothing in the database |
 | `accounts` | People, Preferences, officer positions, member lists, radios and login |
 | `members` | Trainings only (see the note below the table) |
 | `access` | Card access: who holds which level and until when, temp IDs and cards, and the lockbox's key rings |
@@ -168,7 +169,7 @@ Large changes get a plan in `docs/plans/` first (see `docs/plans/README.md`).
 
 ### Working with an AI agent
 
-`CLAUDE.md` holds the instructions for any AI agent, and `AGENTS.md` points other agents to it. The areas with their own rules (`events/`, `finance/`, `accounts/`, `members/`, `meetings/` and `data/`) have their own `CLAUDE.md`. Claude Code also gets skills from `.claude/skills/`: `check-page`, `check-migration`, `ui-pass` and `next-phase`.
+`CLAUDE.md` holds the instructions for any AI agent, and `AGENTS.md` points other agents to it. The areas with their own rules (`events/`, `finance/`, `analytics/`, `accounts/`, `members/`, `meetings/` and `data/`) have their own `CLAUDE.md`. Claude Code also gets skills from `.claude/skills/`: `check-page`, `check-migration`, `ui-pass` and `next-phase`.
 
 ## On the server
 

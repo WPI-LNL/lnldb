@@ -1,9 +1,12 @@
 """Search (``data/search.py``): how names are matched, what each person may find, and the results page and drop-down."""
 import datetime
 import json
+from unittest import mock
 
 from django.contrib.auth.models import Group, Permission
-from django.test import SimpleTestCase
+from django.db import connection
+from django.test import Client, SimpleTestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -128,6 +131,14 @@ class SearchEngineTests(ViewTestCase):
         self.assertEqual(self.keys('fling', 'events', {'location': 'alden'})['events'], [self.event.pk])  # 744
         self.assertEqual(self.keys('fling', 'events', {'location': 'harrington'}), {})
 
+    def test_a_kind_names_every_filter_it_reads_so_the_results_page_keeps_them(self):
+        asked = {'from': '2026-01-01', 'to': '2026-02-01', 'when': 'past', 'service': 'Lighting', 'location': 'alden',
+                 'group': 'none', 'student': '1'}
+        for kind in engine.KINDS:
+            self.assertEqual(set(kind.filters_from(asked)), set(kind.filter_names), kind.key)
+        response = self.client.get(reverse('search'), {'q': 'fling', 'in': 'events', 'location': 'alden'})
+        self.assertEqual(response.context['filter_params'], {'location': 'alden'})
+
     def test_people_need_permission_and_filter_by_group_and_class(self):
         self.assertNotIn('people', self.keys('priya'))
         perms(self.user, 'view_member', 'view_user')
@@ -166,7 +177,7 @@ class SearchEngineTests(ViewTestCase):
         m = self.meeting(minutes='We agreed to buy a **hazer** for the spring show.')
         section = engine.run(self.user, 'hazer')[0]
         self.assertEqual([h.pk for h in section.hits], [m.pk])
-        section.kind.load(section.hits)
+        section.kind.load(section.hits, self.user)
         hit = section.hits[0]
         self.assertEqual((hit.where, hit.anchor), ('Minutes', '#minutes'))
         self.assertIn(('hazer', True), hit.excerpt)
@@ -194,7 +205,7 @@ class SearchEngineTests(ViewTestCase):
         self.user = type(self.user).objects.get(pk=self.user.pk)
         section = engine.run(self.user, 'fog machine')[0]
         self.assertEqual([h.pk for h in section.hits], [m.pk])
-        section.kind.load(section.hits)
+        section.kind.load(section.hits, self.user)
         self.assertEqual((section.hits[0].where, section.hits[0].anchor), ('Closed minutes', '#closed'))
 
     def test_meeting_attachments_by_name_and_closed_ones_need_permission(self):
@@ -215,7 +226,7 @@ class SearchEngineTests(ViewTestCase):
         self.assertEqual(self.keys('truss motor')['reports'], [report.pk])
         self.assertEqual(self.keys('raman')['reports'], [report.pk])
         section = next(s for s in engine.run(self.user, 'raman') if s.key == 'reports')
-        section.kind.load(section.hits)
+        section.kind.load(section.hits, self.user)
         self.assertEqual(section.hits[0].anchor, '#reports')     # an excerpt even when found by name
         self.assertTrue(section.hits[0].excerpt)
         # Not on events this person may not see.
@@ -249,7 +260,7 @@ class SearchEngineTests(ViewTestCase):
         self.user = type(self.user).objects.get(pk=self.user.pk)
         pages = engine.run(self.user, 'bills')[0]
         self.assertEqual(pages.key, 'pages')
-        pages.kind.load(pages.hits)
+        pages.kind.load(pages.hits, self.user)
         self.assertEqual(pages.hits[0].obj.label, 'Billing')
         self.assertEqual(pages.hits[0].obj.url, reverse('finance:billing'))
 
@@ -262,8 +273,8 @@ class SearchEngineTests(ViewTestCase):
         other = UserFactory.create(username='other', password='x', is_superuser=False)
         mine = engine.run(self.user, 'profile')[0]
         theirs = engine.run(other, 'profile')[0]
-        mine.kind.load(mine.hits)
-        theirs.kind.load(theirs.hits)
+        mine.kind.load(mine.hits, self.user)
+        theirs.kind.load(theirs.hits, other)
         self.assertEqual(mine.hits[0].obj.url, reverse('accounts:detail', args=[self.user.pk]))
         self.assertEqual(theirs.hits[0].obj.url, reverse('accounts:detail', args=[other.pk]))
 
@@ -338,7 +349,88 @@ class SearchPageTests(ViewTestCase):
         def clients(n):
             for _ in range(n):
                 OrgFactory.create(name='Zebra Club %d' % Organization.objects.count()).events.add(self.event)
-        self.assertQueriesHold(reverse('search') + '?q=zebra', clients)
+        # Counted with nothing kept between searches, so each count reads every name.
+        with mock.patch.object(engine, 'KEEP_SECONDS', -1):
+            self.assertQueriesHold(reverse('search') + '?q=zebra', clients)
+            self.assertQueriesHold(reverse('search') + '?q=zebra&in=clients', clients)
+            self.assertQueriesHold(reverse('search') + '?q=fling&in=events&when=upcoming', clients)
+
+    def test_names_are_read_once_for_a_burst_of_searches(self):
+        def count(q):
+            with CaptureQueriesContext(connection) as queries:
+                self.assertContains(self.client.get(reverse('search-quick'), {'q': q}), 'Spring Fling')
+            return len(queries)
+        first = count('spr')
+        self.assertLess(count('spring'), first)  # the next letters typed only score the names kept
+        # A filtered search of one kind reads that kind's names once, for the counts on the chips and for the list.
+        with CaptureQueriesContext(connection) as queries:
+            self.assertOk(self.client.get(reverse('search'), {'q': 'fling', 'in': 'events', 'when': 'upcoming'}))
+        reads = [q for q in queries if 'FROM "events_location"' in q['sql'] and 'WHERE' not in q['sql']]
+        self.assertEqual(len(reads), 1)
+
+    def test_kept_names_are_one_persons_and_go_when_a_record_is_saved(self):
+        secret = Event2019Factory.create(event_name='Secret Fling', sensitive=True)
+        officer = UserFactory.create(password='x')
+        perms(officer, 'view_events', 'view_hidden_event')
+        found = [h.pk for s in engine.run(officer, 'secret') for h in s.hits if s.key == 'events']
+        self.assertEqual(found, [secret.pk])
+        self.assertEqual(engine.run(self.user, 'secret'), [])  # not what the officer's search kept
+        self.assertEqual(engine.run(self.user, 'gala'), [])
+        Event2019Factory.create(event_name='Winter Gala')
+        self.assertEqual([s.key for s in engine.run(self.user, 'gala')], ['events'])  # found at once, not in 30 seconds
+        # What a save doesn't announce waits for the names to be read again.
+        type(secret).objects.filter(event_name='Winter Gala').update(event_name='Winter Ball')
+        self.assertEqual([s.key for s in engine.run(self.user, 'gala')], ['events'])
+        with mock.patch.object(engine, 'KEEP_SECONDS', -1):
+            self.assertEqual(engine.run(self.user, 'gala'), [])
+
+    def test_what_is_shown_is_what_the_person_may_see_now(self):
+        """ The names kept between searches may be behind; the results shown are asked of the database each time. """
+        perms(self.user, 'view_event_reports', 'view_member')
+        officer = UserFactory.create(password='x', is_superuser=False)
+        perms(officer, 'view_events', 'view_hidden_event', 'view_event_reports')
+        person = UserFactory.create(password='x', first_name='Fling', last_name='Okafor')
+        person.groups.add(Group.objects.get_or_create(name='Active')[0])
+        CCReport.objects.create(event=self.event, crew_chief=officer, report='One dead cable.')
+
+        guests = Group.objects.create(name='Guests')
+        theirs = Client()
+        theirs.force_login(officer)
+
+        def labels(client):
+            page = client.get(reverse('search'), {'q': 'fling'})
+            quick = client.get(reverse('search-quick'), {'q': 'fling'}).json()['records']
+            scoped = client.get(reverse('search'), {'q': 'fling', 'in': 'events'})
+            return page, scoped, sorted((hit['kind'], hit['label']) for hit in quick)
+
+        page, scoped, quick = labels(self.client)
+        self.assertContains(page, 'Spring Fling')
+        self.assertContains(scoped, 'Spring Fling')
+        self.assertEqual(quick, [('CC report', 'Spring Fling'), ('client', 'Fling Society'), ('event', 'Spring Fling'),
+                                 ('person', str(person))])
+        labels(theirs)
+        # Changes no save announces, as one made in another process is not.
+        type(self.event).objects.filter(pk=self.event.pk).update(event_name='Autumn Fling', visibility='officers')
+        person.groups.through.objects.filter(user=person).update(group=guests)
+        page, scoped, quick = labels(self.client)
+        self.assertNotContains(page, 'Fling</a>')
+        self.assertNotContains(page, 'Okafor')
+        self.assertNotContains(scoped, 'Fling</a>')
+        self.assertEqual(quick, [('client', 'Fling Society')])
+        page, scoped, quick = labels(theirs)
+        self.assertContains(page, 'Autumn Fling')
+        self.assertContains(scoped, 'Autumn Fling')
+        self.assertEqual(quick, [('CC report', 'Autumn Fling'), ('event', 'Autumn Fling')])
+
+    def test_large_counts_are_grouped(self):
+        Organization.objects.bulk_create(
+            Organization(name='Quokka Club %d' % n, user_in_charge=self.user) for n in range(1001))
+        response = self.client.get(reverse('search'), {'q': 'quokka'})
+        self.assertContains(response, '1,001 found')
+        self.assertContains(response, '<span class="lnl-count">1,001</span>')
+        self.assertContains(response, 'All 1,001 ')
+        self.assertContains(response, '">1,001</span>', count=3)    # and on the Everything and Clients scopes
+        self.assertNotContains(response, '1001')
 
     def test_nothing_found(self):
         response = self.client.get(reverse('search'), {'q': 'qwzx'})
@@ -372,6 +464,7 @@ class QuickSearchTests(ViewTestCase):
         self.assertEqual(data['records'][0]['label'], 'Spring Fling')
         self.assertEqual(data['records'][0]['url'], reverse('events:detail', args=[event.pk]))
         self.assertEqual(data['records'][0]['kind'], 'event')
+        self.assertEqual(data['records'][0]['icon'], 'calendar-event')
 
         data = json.loads(self.client.get(reverse('search-quick'), {'q': 'meetngs'}).content)
         self.assertIn(reverse('meetings:list'), [p['url'] for p in data['pages']])

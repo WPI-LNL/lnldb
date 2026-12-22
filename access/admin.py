@@ -43,7 +43,7 @@ class AccessRequestAdmin(VersionAdmin):
 
 @admin.register(TempIDSettings)
 class TempIDSettingsAdmin(VersionAdmin):
-    """The one row of temp ID settings: the level, the reason, and the positions told."""
+    """The one row of temp ID settings (``TempIDSettings`` says what each is for)."""
     filter_horizontal = ('told_of_requests', 'told_to_put_in', 'covering')
 
     def has_add_permission(self, request):

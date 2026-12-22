@@ -69,11 +69,16 @@ def due():
     """The events whose survey should go out now. Only an event that has just happened: an old one whose box was never
     unticked would only puzzle its client. A rental of LNL's gear (a kind priced item by item) gets none: there was no
     crew or show to rate."""
-    return Event2019.objects.filter(
-        state__in=OVER, survey_sent=False, send_survey=True, lnl_own=False, kind__client_facing=True,
-        kind__priced_by_gear=False,
-        costs_billed=False, contact__isnull=False, datetime_end__gte=timezone.now() - SEND_WITHIN,
-        datetime_end__lt=timezone.now()).exclude(contact__email='').select_related('contact')
+    return asked(Event2019.objects.filter(
+        state__in=OVER, survey_sent=False, lnl_own=False, kind__client_facing=True, kind__priced_by_gear=False,
+        datetime_end__gte=timezone.now() - SEND_WITHIN, datetime_end__lt=timezone.now())).select_related('contact')
+
+
+def asked(events):
+    """Those of some events whose requester is asked: the Send survey box is on, there is a requester with an email
+    address, and it wasn't canceled with its costs billed. ``due`` and the Surveys page's response rate both ask this."""
+    return events.filter(pk__in=Event2019.objects.filter(
+        send_survey=True, costs_billed=False, contact__isnull=False).exclude(contact__email=''))
 
 
 def ratings(events):
@@ -129,12 +134,14 @@ def results(event):
 
 def _written(event, old, questions):
     """``(question, what people wrote)`` for each question that isn't a rating, the ``old`` survey's answers included."""
-    found = []
+    found, typed = [], defaultdict(list)
+    for question_id, text in SurveyAnswer.objects.filter(response__event=event).exclude(text='').values_list(
+            'question', 'text'):
+        typed[question_id].append(text)
     for question in questions:
         if question.is_rating:
             continue
-        words = list(SurveyAnswer.objects.filter(response__event=event, question=question).exclude(text='')
-                     .values_list('text', flat=True))
+        words = typed[question.pk]
         if question.old_field:
             field = PostEventSurvey._meta.get_field(question.old_field)
             for row in old:

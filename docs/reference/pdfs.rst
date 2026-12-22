@@ -15,6 +15,8 @@ How it works
 - **Looking keeps nothing.** A quote or estimate is kept only when an officer makes one (``events/documents.py``, which
   draws it with ``draw_document``), and a bill only when it is sent. ``view_quote`` shows the ones saved as HTML before
   that.
+- **Only a quote or estimate expires.** The 2025 template prints *Expires on* (seven days from the day it is drawn)
+  until the event is reviewed. An invoice has no such line.
 - **What a quote says about itself.** The 2025 template prints the requester (*Contact*), the event's worktag once it
   has one, and beside the date the officer who made it. A client reading their own quote is never named as its maker.
 - **Checking a layout.** Add ``?raw=1`` to the address of a workorder, an event's bill or a multi-bill to get the HTML

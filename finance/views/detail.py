@@ -19,26 +19,27 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.serializers.base import DeserializationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import FileField, Q
 from django.http import FileResponse, Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils.formats import date_format
+from django.views.decorators.cache import never_cache
 from reversion.errors import RevertError
 from reversion.models import Version
 
-from finance.billing import bill_closed, bills_paid_from, mark_paid_from_payments, payment_offer, unpay_uncovered
-from finance.calculators import bill_payments, multibill_income, split_by_price
+from finance.billing import bill_closed, bills_paid_from, mark_paid_on_settling, payment_offer, unpay_uncovered
+from finance.calculators import multibill_income, split_by_price
 from finance.filters import filter_context
 from finance.checks import (OverrideForm, acknowledge, note_override, overrides_for, record_overrides,
                             saved_past, stopped_page, take_formset_checks, unique_checks)
 from finance.encumbrances import guarding_match, withdraw_entry
-from finance.forms import AllocationForm, SplitFormSet, rows_and_blank
+from finance.forms import AllocationForm, SplitFormSet, rows_and_blank, unname_receipt
 from finance.locks import locks_books
 from finance.models import (ZERO, Encumbrance, MultiBilling, ParsedTransaction, TransactionStatus,
                             WorkdayTransaction, dollars, money, own_fund_for_account)
 from finance.purchase_orders import move_refunded_money
-from finance.views.shared import name_a_few
+from finance.views.shared import EDIT_BOOKS, name_a_few
 
 
 #: The models that hold a receipt, by the name the receipt page's address gives them (their ``receipt_kind``).
@@ -49,6 +50,7 @@ SHOWN_INLINE = ('application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'imag
 
 @login_required
 @permission_required('finance.view_subledger_receipts', raise_exception=True)
+@never_cache
 def receipt(request, kind, pk):
     """
     An entry's or an encumbrance's receipt, for whoever may view uploaded
@@ -87,13 +89,15 @@ def _snapshot(version):
         return None
 
 
-def _audit_trail(instance, limit=50):
+def _audit_trail(instance, name_files=False, limit=50):
     """
     Human-readable change history from django-reversion.
 
     Reversion stores a full field snapshot per revision, so the trail is built
     by diffing consecutive versions and reporting only what actually moved.
-    A link is named rather than given as the row's number.
+    A link is named rather than given as the row's number. A file is "a file"
+    unless ``name_files``, which is for whoever may view receipts, and never
+    its folder.
     """
     versions = list(Version.objects.get_for_object(instance).select_related('revision__user')[:limit])
     entries = []
@@ -108,6 +112,7 @@ def _audit_trail(instance, limit=50):
         field_labels[field.name] = label.title()
         field_labels[getattr(field, 'attname', field.name)] = label.title()
     links = {field.attname: field.related_model for field in instance._meta.concrete_fields if field.many_to_one}
+    files = {field.attname for field in instance._meta.concrete_fields if isinstance(field, FileField)}
     linked = {}
 
     for index, version in enumerate(versions):
@@ -121,6 +126,10 @@ def _audit_trail(instance, limit=50):
                     continue
                 old_value = previous_data.get(key)
                 if old_value != new_value:
+                    if key in files:
+                        old_value, new_value = [
+                            (os.path.basename(str(value)) if name_files else 'a file') if value else None
+                            for value in (old_value, new_value)]
                     changes.append({
                         'key': key,
                         'field': field_labels.get(key, key.replace('_', ' ').title()),
@@ -389,8 +398,8 @@ def _mark_paid_on_split(request, txn):
     Mark the multi-bill paid when the split page's box was ticked, and say
     what happened, as a sentence or ``''``.
 
-    Only when the split filed money against the bill's events and what has
-    been filed against them now covers it, dated the day the last of the
+    Only when the split linked money to the bill's events and what has
+    been received against them now covers it, dated the day the last of the
     money arrived: the rules the *Mark paid* form and the queue follow.
     """
     ticked = request.POST.get('mark_bill_paid', '')
@@ -400,15 +409,8 @@ def _mark_paid_on_split(request, txn):
     if bill is None or bill.date_paid or bill_closed(bill):
         return ''
     shows = [event.pk for event in bill.events.all()]
-    if not txn.slices.filter(Q(linked_event_id__in=shows) | Q(linked_multibill=bill)).exists():
-        return ("%s was not marked paid, because none of this line was linked to it or its events."
-                % bill.display_name)
-    paid_on = mark_paid_from_payments(bill)
-    if paid_on is None:
-        received, _ = bill_payments(bill)
-        return ("%s was not marked paid: %s of its %s has been received."
-                % (bill.display_name, dollars(received), dollars(bill.amount)))
-    return "Marked %s paid on %s." % (bill.display_name, date_format(paid_on, 'M j, Y'))
+    linked = txn.slices.filter(Q(linked_event_id__in=shows) | Q(linked_multibill=bill)).exists()
+    return mark_paid_on_settling(bill, linked, "none of this line was linked to it or its events")
 
 
 def _multibill_to_split(request, txn):
@@ -495,15 +497,18 @@ def entry_detail(request, pk):
         override, fixes_needed = stopped_page(posted, form)
     else:
         form = AllocationForm(instance=entry, parent_transaction=entry.parent_transaction)
+    can_view_receipts = request.user.has_perm('finance.view_subledger_receipts')
+    if not can_view_receipts:
+        unname_receipt(form)
 
     context = {
         'h2': "Entry #%s" % entry.pk,
         'entry': entry,
         'txn': entry.parent_transaction,
         'form': form,
-        'audit_trail': _audit_trail(entry),
+        'audit_trail': _audit_trail(entry, name_files=can_view_receipts),
         'can_edit': can_edit,
-        'can_view_receipts': request.user.has_perm('finance.view_subledger_receipts'),
+        'can_view_receipts': can_view_receipts,
         'worktags': _worktags(entry.parent_transaction),
         'multibill_shares': _multibill_shares_of(entry),
         'override': override,
@@ -540,7 +545,7 @@ def _why_not_removable(request, entry):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @locks_books
 def entry_delete(request, pk):
     """
@@ -566,7 +571,7 @@ def entry_delete(request, pk):
     Two things happen besides. An entry matched from an encumbrance goes
     back on it, as Undo puts it back, rather than taking the encumbered money
     with it. And a bill marked paid from this payment is marked unpaid again
-    when what is left filed no longer covers it.
+    when what is still received no longer covers it.
 
     A line of an encumbrance still waiting for its Workday charge has no bank
     line to go back to: removing it cancels that much of the encumbrance, so a

@@ -12,7 +12,8 @@ term hasn't been typed in yet ends on its last day of classes until it is, and A
 from its first day of classes unless ``counts_from`` says otherwise.
 
 Finance's Event activity report reads its terms from here, and finance's memo matching reads a term code's days from
-here where that term is typed in.
+here where that term is typed in. The analytics charts place every event by these terms too, and count the weeks of
+one with ``weeks_in`` and ``week_of``.
 """
 import datetime
 import re
@@ -112,12 +113,16 @@ def periods():
     hasn't been typed in, to its own last day of classes."""
     rows = _rows()
     starts = [row[4] or _usual_start(row, rows[i - 1] if i else None) for i, row in enumerate(rows)]
+    for i in range(1, len(rows)):
+        # Classes win: a term never counts from inside the classes of the one before, whatever its counts_from says,
+        # so no day is in two terms.
+        starts[i] = max(starts[i], rows[i - 1][3] + DAY)
     found = []
     for i, (row, first) in enumerate(zip(rows, starts)):
         term, year, start, end, _ = row
         after = rows[i + 1] if i + 1 < len(rows) else None
         last = starts[i + 1] - DAY if _follows(row, after) else end
-        found.append(Period(term, year, first, max(last, end), start, end))
+        found.append(Period(term, year, first, last, start, end))
     return found
 
 
@@ -125,10 +130,19 @@ def term_for(day):
     """The ``Period`` a day counts in, or None when no term row covers it. A ``datetime`` counts by its local date."""
     if isinstance(day, datetime.datetime):
         day = timezone.localtime(day).date()
-    for period in periods():
-        if period.first <= day <= period.last:
-            return period
-    return None
+    return finder()(day)
+
+
+def finder():
+    """A function giving the ``Period`` a date counts in, or None, for placing many days at once: it works the terms
+    out once and each day once."""
+    terms, found = periods(), {}
+
+    def find(day):
+        if day not in found:
+            found[day] = next((period for period in terms if period.first <= day <= period.last), None)
+        return found[day]
+    return find
 
 
 #: The terms with classes through the academic year: office hours and the weekly meetings are kept for these, not
@@ -189,6 +203,24 @@ def same_point(period, day, other):
     within ``other``'s days."""
     moved = other.classes_start + (day - period.classes_start)
     return min(max(moved, other.first), other.last)
+
+
+def _monday(day):
+    return day - datetime.timedelta(days=day.weekday())
+
+
+def weeks_in(period):
+    """How many weeks a term's classes run over, Monday to Sunday, the week they start in and the week they end in
+    both counted."""
+    return (_monday(period.classes_end) - _monday(period.classes_start)).days // 7 + 1
+
+
+def week_of(period, day):
+    """The week of its term a day is in. Weeks run Monday to Sunday, and the week classes start in is week 1. Every day
+    before that week is 0 ("before classes"), and every day after the week classes end in is one more than
+    ``weeks_in`` ("after classes"), so orientation or a winter break is one step, however long it runs."""
+    week = (day - _monday(period.classes_start)).days // 7 + 1
+    return min(max(week, 0), weeks_in(period) + 1)
 
 
 def all_terms():

@@ -1,6 +1,10 @@
 {% extends 'base_admin.html' %}
 {% load permissionif %}
 {% load lnldb_tags %}
+{% comment %}
+    One training session and everyone trained in it (members.views.session_detail). Edit and Delete show only
+    to whoever has the permission each needs.
+{% endcomment %}
 {% block title %}{{ training }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'members:training:sessions' %}">&larr; Training sessions</a>{% endblock %}
 {% block page_title %}{{ training.training_type }}{% endblock %}

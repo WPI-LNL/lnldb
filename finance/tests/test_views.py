@@ -550,7 +550,7 @@ class IngestionTests(FinanceViewTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(WorkdayTransaction.objects.filter(operational_transaction='OT-9001').exists())
 
-    def test_cancelling_imports_nothing(self):
+    def test_canceling_imports_nothing(self):
         self._upload()
         response = self._confirm(cancel='1')
         self.assertContains(response, "Import canceled")

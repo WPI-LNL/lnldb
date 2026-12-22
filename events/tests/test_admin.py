@@ -1,3 +1,5 @@
+"""Tests of the events pages in the Django admin: an event's history, the visibility column, its bills, the price list an
+event was billed at, and how clients sort."""
 import datetime
 from types import SimpleNamespace
 from unittest import mock

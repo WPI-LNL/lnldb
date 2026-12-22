@@ -17,7 +17,7 @@
         {% if group %}<h2 class="lnl-section-title mt-4">{{ each.event_name }} <span class="text-body-secondary fw-normal">{{ each.datetime_nice }}</span></h2>{% endif %}
         {% include 'price_breakdown.html' with event=each condensed=True only %}
     {% endfor %}
-    {% if group %}<p class="fs-5">Together they come to <strong>{{ total|money }}</strong>.</p>{% endif %}
+    {% if group %}<p>Together they come to <strong>{{ total|money }}</strong>.</p>{% endif %}
     {% if kind == 'quote' %}
         <p>Making a quote fixes these prices, so the bill matches what the client accepts. A later change to the price list won't move them.</p>
     {% endif %}

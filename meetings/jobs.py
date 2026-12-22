@@ -3,14 +3,13 @@ nudged when a meeting has no notice 48 hours before it."""
 from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.formats import date_format
 
 from data.jobs import each, every
 from emails.generators import DefaultLNLEmailGenerator
 from events.models import get_host
 
 from . import notices
-from .models import CCNoticeSend, Meeting, MeetingAnnounce, _clock
+from .models import CCNoticeSend, Meeting, MeetingAnnounce, clock, day_words
 
 
 def _claim(model, notice):
@@ -60,7 +59,7 @@ def send_meeting_notices():
 @every('nudge-meeting-notices', minutes=15)
 def nudge_meeting_notices():
     """The Secretary is emailed about a meeting 48 hours away with no notice written or scheduled, once per meeting.
-    Only meetings of a type that needs 24 hours' notice (General and Exec), as the bylaws ask."""
+    Only meetings of a type that needs 24 hours' notice (seeded for General and Exec), as the bylaws ask."""
     now = timezone.now()
     due = Meeting.objects.filter(datetime__gt=now, datetime__lte=now + notices.NUDGE_BEFORE, notice_nudged=False,
                                  meetingannounce__isnull=True, meeting_type__notice_required=True)
@@ -70,7 +69,7 @@ def nudge_meeting_notices():
             return False
         try:
             local = timezone.localtime(meeting.datetime)
-            when = '%s at %s' % (date_format(local, 'l, F j'), _clock(local))
+            when = '%s at %s' % (day_words(local), clock(local))
             link = get_host() + reverse('meetings:email', args=[meeting.pk])
             DefaultLNLEmailGenerator(
                 subject='No notice yet for %s' % meeting.name, to_emails=[settings.EMAIL_TARGET_S],

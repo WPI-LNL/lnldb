@@ -63,3 +63,13 @@ class CheckPageTests(SimpleTestCase):
         for given in ('db/finance/?fy=26', '/db/finance/?fy=26', 'C:/Program Files/Git/db/finance/?fy=26',
                       'http://127.0.0.1:8000/db/finance/?fy=26'):
             self.assertEqual(check_page.clean_path(given), '/db/finance/?fy=26')
+
+    def test_an_error_preview_and_a_page_that_adds_its_own_query_are_clean(self):
+        clean = check_page.arrival_problems
+        self.assertEqual(clean('/__errors__/404/', '/__errors__/404/', 404), [])
+        self.assertEqual(clean('/list/', '/list/?date=2030-01-01&calview=month', 200), [])
+        self.assertEqual(clean('/db/events/#crew', '/db/events/', 200), [])
+        self.assertEqual(clean('/__errors__/404/', '/__errors__/404/', 500), ['Status 500'])
+        self.assertEqual(clean('/db/nothing/', '/db/nothing/', 404), ['Status 404'])
+        self.assertEqual(clean('/db/finance/', '/accounts/login/?next=/db/finance/', 200),
+                         ['Redirected to /accounts/login/?next=/db/finance/'])

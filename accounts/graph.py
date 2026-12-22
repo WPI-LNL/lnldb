@@ -2,6 +2,7 @@
 ``accounts.lookups.UserLookup`` when nobody in the LNLDB matches, and for each person's WPI ID, which the directory
 keeps as ``employeeId`` (``fill_wpi_id``, run when a WPI login makes a new account)."""
 import functools
+import hashlib
 import logging
 import re
 
@@ -11,9 +12,12 @@ import msal
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.conf import settings
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
+
+from .ldap import get_student_id
 
 
 logger = logging.getLogger(__name__)
@@ -31,22 +35,20 @@ def _app():
 
 def acquire_graph_access_token():
     """A Microsoft Graph token for the LNLDB itself (not for a person), from the cache or a new one. None if
-    Microsoft refuses; the reason is printed."""
+    Microsoft refuses; the reason is logged."""
     # account=None: the token is for the app, not for a signed-in person.
     app = _app()
     result = app.acquire_token_silent([settings.GRAPH_API_SCOPE], account=None)
 
     if not result:
-        print("No suitable token exists in cache. Let's get a new one from AAD.")
         result = app.acquire_token_for_client(scopes=[settings.GRAPH_API_SCOPE])
 
     if "access_token" in result:
         return result['access_token']
-    else:
-        print(result.get("error"))
-        print(result.get("error_description"))
-        print(result.get("correlation_id"))  # Microsoft asks for this in bug reports
-        return None
+    # Microsoft asks for the correlation id in bug reports.
+    logger.error("Microsoft refused a Graph token: %s: %s (correlation id %s)", result.get("error"),
+                 result.get("error_description"), result.get("correlation_id"))
+    return None
 
 
 def search_users(q):
@@ -71,8 +73,12 @@ def search_or_create_users(q):
     """Search WPI's directory and make an account for each person found who doesn't have one yet, so they can be
     picked (as a client contact or a meeting attendee) before they ever log in. The account's username is the
     directory's ``onPremisesSamAccountName``, as a WPI login's is, so their first login finds it; someone without one
-    can't log in through WPI and is left out. Finds nobody, and logs why, when the directory can't be asked."""
+    can't log in through WPI and is left out. Finds nobody, and logs why, when the directory can't be asked. A search
+    that found nobody is remembered for five minutes, so the same miss doesn't make the next request wait again."""
     objs = []
+    missed = 'graph-miss-' + hashlib.sha1(q.strip().lower().encode()).hexdigest()
+    if cache.get(missed):
+        return objs
     try:
         answer = search_users(q)
         answer.raise_for_status()
@@ -106,6 +112,8 @@ def search_or_create_users(q):
             if created:  # an existing account with this username may not be this person
                 _keep_wpi_id(u, wpi_id(graph_u.get('employeeId')))
             objs.append(u)
+    if not objs:
+        cache.add(missed, 1, 300)
     return objs
 
 
@@ -128,9 +136,20 @@ def typed_wpi_id(user, typed):
         return None
     number = wpi_id(typed)
     if number is None:
-        raise ValidationError("A WPI ID is nine digits.")
+        raise ValidationError("A WPI ID is digits only, nine at most.")
     if number != user.student_id and taken(user, number):
         raise ValidationError("That WPI ID is already on another account. Ask an officer to correct it.")
+    return number
+
+
+def wpi_id_for_form(user, typed, lookup=True):
+    """``typed_wpi_id``, and when it is left blank the ID WPI's servers have for them, if ``SYNC_STUDENT_ID`` is on,
+    ``lookup`` allows it and no other account has that ID. The profile form and the new member wizard both ask this."""
+    number = typed_wpi_id(user, typed)
+    if not number and lookup and settings.SYNC_STUDENT_ID:
+        found = wpi_id(get_student_id(user.username))
+        if found and not taken(user, found):
+            return found
     return number
 
 

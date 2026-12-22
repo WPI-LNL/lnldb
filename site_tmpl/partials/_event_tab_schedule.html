@@ -1,4 +1,4 @@
-{% load lnldb_tags %}
+{% load lnldb_tags static %}
 {% load permissionif %}
 {% comment %}
     The event page's Schedule tab: its times and parts, the other places it uses and the rain plan. Drawn by
@@ -25,11 +25,13 @@
     </table>
     {% comment %}
         Hour by hour on a screen wide enough (event-schedule.js draws the grid from flow.schedule_by_day),
-        and day by day on a phone and on paper, where seven columns can't fit.
+        and day by day on a phone and on paper, where seven columns can't fit. The calendar's two scripts are named
+        here and fetched by event-schedule.js only when the grid is first shown, so the other tabs and a phone
+        never download them.
     {% endcomment %}
     {% if not schedule_days %}<p class="text-body-secondary">No parts of its own yet: it runs from its start to its end. Setup, each show and strike can each have their times on Edit schedule.</p>{% endif %}
     {% if schedule_grid %}
-        <div class="lnl-schedule-grid" id="schedule-grid" data-lnl-schedule="schedule-grid-data"></div>
+        <div class="lnl-schedule-grid" id="schedule-grid" data-lnl-schedule="schedule-grid-data" data-lnl-scripts="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %} {% static 'js/lnl-calendar.js' %}"></div>
         {{ schedule_grid|json_script:"schedule-grid-data" }}
         {% if schedule_days %}<p class="lnl-schedule-key">The shading behind the parts is the event itself, from its start to its end.</p>{% endif %}
     {% endif %}

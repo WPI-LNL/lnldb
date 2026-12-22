@@ -17,7 +17,7 @@
             {{ form.body|as_crispy_field }}
             {% if show_anyway %}{{ form.anyway|as_crispy_field }}{% endif %}
             <div class="d-flex gap-2">
-                <button class="btn btn-primary" type="submit" name="save">Save</button>
+                <button class="btn btn-primary" type="submit" name="save">Save changes</button>
                 <button class="btn btn-outline-secondary" type="submit" name="test">Send me a test</button>
                 <a class="btn btn-outline-secondary" href="{% url 'emails:preview' kind.key %}">Cancel</a>
             </div>

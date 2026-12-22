@@ -29,7 +29,9 @@ Folder                         What it is for
 ``site_tmpl/partials/_vendor_assets.html`` loads all of them but FullCalendar, and every base template includes it:
 ``base.html`` (the members' app) and ``base_centered.html`` (the full-screen pages: the new member welcome and
 wizard, maintenance, the error pages through ``base_error.html``, and the signed-out pages through
-``base_account.html``). Both take the site's own icon (the browser tab's) from ``partials/_icons.html``.
+``base_account.html``). The full-screen pages include it ``with no_pickers=True``, which leaves out jQuery UI, flatpickr
+and ``formset_rows.js``: they have no people picker, date box or table of lines, so don't put one on them without
+taking that flag away. Both take the site's own icon (the browser tab's) from ``partials/_icons.html``.
 ``base_account.html`` is a card with LNL's mark, a title, a line under it and the form, for logging in, logging out, the
 password reset steps and Microsoft SSO's signed-out and refused pages; give a new signed-out page its blocks rather than
 a layout of its own. A page never loads its own copy of a library; ``data/tests/test_front_end.py`` fails if one does,
@@ -54,13 +56,13 @@ nothing else, makes a picture from another site a link to it, and shows a text t
 was typed. Never mark Markdown's HTML safe another way. A new extra in ``MARKDOWN_DEUX_STYLES`` that makes other HTML
 needs its elements added to that list.
 
-``500.html`` is the one exception: Django renders it with no context while the site is failing, so it stands alone and
+``500.html`` is the one exception: it is drawn while the site is failing, so it uses no variables, stands alone and
 loads only static files: ``bootstrap.min.css``, ``lnl-theme.css`` and ``centered.css``. It uses the other error pages'
 classes (``lnl-centered-box``: LNL's mark, the message centered, the status under it), and stays light in dark mode
 because it runs no script.
 
-Chart.js 2.4 (``static/js/Chart.bundle.min.js``) is loaded only by the pages with charts: the finance dashboard and the
-survey dashboard.
+Chart.js 2.4 (``static/js/Chart.bundle.min.js``) is loaded only by the pages with charts: the finance dashboard, the
+survey dashboard and Analytics.
 
 
 Light on slow wifi
@@ -123,11 +125,18 @@ Our own styles and scripts
     Generated, never edited by hand: the small icon font (``tools/icon_font.py``, "Light on slow wifi") and the printed
     layout (``tools/print_layout.py``, "Printing").
 
+``static/js/analytics.js``
+    Draws every chart on the Analytics page from its answer (:doc:`../reference/analytics`). The page loads Chart.js
+    itself. A chart's box is ``lnl-chart``, the line under it ``lnl-chart-covers`` and its folded table ``lnl-figures``.
+    Series take the ``--lnl-chart-*`` tokens and never ``--lnl-chart-5``, which reads as purple. ``--lnl-chart-quiet``
+    is the gray for last year and for what can't be placed (``DESIGN.md``, "The two sides").
+
 ``static/js/lnl.js``
     What every page's script does, a part per heading: the color-mode switch and ``lnlThemeCharts()``, which gives
     Chart.js the mode's colors; printing; keeping the open tab in the URL; the find box; the search drop-down; the
     Columns menu; the Markdown editor; Cancel beside Save; phone numbers; pickers; dates and times; the confirmation
-    dialog; a form sent once; a form's list of parts; tooltips and popovers. The sections below say what a page has to
+    dialog; a form sent once; a form's list of parts; an email preview's height; scrolling a row of tabs to the open
+    one; fetching a document just made; tooltips and popovers. The sections below say what a page has to
     write to use each.
 
 
@@ -185,6 +194,9 @@ One way of writing each, everywhere but emails and client PDFs:
   pages, client documents, the authorized list WPI dispatch reads and names copied out to Workday use
   ``get_full_name`` (``First Last``), so a nickname stays in the club. Never build ``Last, First`` or ``first last``
   in a template.
+- A person's name on a page a client can open: ``{% person_link person %}`` (``lnldb_tags``). It links to their
+  profile only for someone the profile opens for, and prints the plain name otherwise. A page only officers reach
+  can write the link itself.
 - Nothing there: ``{{ value|or_dash }}`` gives the gray dash (``.lnl-na``).
   Only ``None`` and an empty string count; ``0`` is a value. Never print ``None``, ``N/A``, ``True`` or ``False``: a
   yes/no is ``|yesno:"Yes,No"``. A list with nothing in it says so in a plain line ("No files yet.").
@@ -215,8 +227,9 @@ while empty its calendar opens on the first one's month. A button with ``data-fi
 date> <last date>"`` (ISO dates) fills both, as the bulk film form's term buttons do.
 
 A box needed only for some choices takes ``data-shown-for``: ``"<radio name>:<value>"`` shows its field only while that
-radio choice is picked, ``"<tick box name>"`` only while that box is ticked, and several, space-separated, only while
-all of them hold (``"showing:client gets_rights"``). The server still has to ignore or refuse it for the other choices,
+radio choice is picked, the same with a dropdown's name while the dropdown holds that value (``"kind:oneoff,rental"``
+for either of two values, as a multi-bill's charge form does), ``"<tick box name>"`` only while that box is ticked, and
+several, space-separated, only while all of them hold (``"showing:client gets_rights"``). The server still has to ignore or refuse it for the other choices,
 as the bulk film form's name for its showings does.
 
 **Dropdowns** are Django's own select, drawn by ``site_tmpl/django/forms/widgets/select.html``: the same markup as
@@ -233,7 +246,12 @@ widget templates (``lnl-picker-one`` and ``lnl-picker-many``, the chips before t
 "Pickers" part of ``lnl-theme.css`` draws them, and the "Pickers" part of ``lnl.js`` turns the library's trash can
 into an × a keyboard can press and a screen reader names. Keep the ids in those templates as they are:
 ``ajax_select.js`` finds the text box, the hidden value and the list of chosen names by id. ``data.views.lookup`` answers
-the box: nothing for an empty search, and otherwise whatever the lookup channel finds. The box's words ("Type to
+the box: nothing for an empty search, and otherwise whatever the lookup channel finds. The people pickers
+(``accounts/lookups.py``) wait for two letters and answer with the first 30 people, Active members first, since one
+letter matches most of the club; typing more of the name narrows it. The client pickers (``events/lookups.py``) do the
+same, with the first 30 clients by name. A picker reads only ids from what a form sent
+(``helpers.widgets.pickers_take_only_row_ids``, set for every picker when the site starts): anything else, which takes
+a hand-altered post, counts as nothing picked. The box's words ("Type to
 search", "Type to add one or more", "Add another") stand in for the library's "Enter text to search."; give a picker
 its own ``help_text`` only when it says more than that, with ``show_help_text=False`` so crispy prints it once
 (``data/tests/test_pickers.py`` fails on a picker without it). The
@@ -246,7 +264,7 @@ The app shell
 =============
 
 Every members' page has the same frame: a bar of **areas** (Home, Events, People, Meetings, Equipment, Projection,
-Finance), the open area's **tabs**, and, for a family of lists, a row of **views** (Upcoming, Needs a chief, Closed...).
+Finance, Analytics), the open area's **tabs**, and, for a family of lists, a row of **views** (Upcoming, Needs a chief, Closed...).
 All of it comes from one map, ``data/navigation.py``, read by the ``data.navigation.shell`` context processor and drawn
 by ``site_tmpl/admin.nav.html``. To add a page to the menus, add it to the map; nothing in a template decides who sees
 what.
@@ -382,8 +400,10 @@ something a class can say; the exceptions are a table column's width and what a 
   (finance's ``fin-topbar`` in ``page_bar`` too); anywhere else they are a plain row.
 - **An event's schedule:** ``events.views.flow.schedule_by_day`` gives the event page its parts day by day (the list a
   phone and a printout show) and the blocks, days and hours of its hour-by-hour grid, which
-  ``static/js/event-schedule.js`` draws with FullCalendar in the Schedule tab the first time it is shown. Times go to
-  FullCalendar as local times with no zone, as the calendar feeds send them.
+  ``static/js/event-schedule.js`` draws with FullCalendar in the Schedule tab the first time it is shown. It fetches
+  FullCalendar and ``lnl-calendar.js`` then too (their addresses are in the grid's ``data-lnl-scripts``), so the event
+  page's other tabs and a phone, which shows the list, never download them. Times go to FullCalendar as local times
+  with no zone, as the calendar feeds send them.
 - **Asking first:** ``data-confirm="Delete this note?"`` on a button, a link or a form opens the one confirmation dialog
   (``lnl.js``), never the browser's ``confirm()``, which ``data/tests/test_front_end.py`` refuses. Its button names the
   action, from ``data-confirm-button`` or the words on what was pressed (*Remove* for a row's ×), and is red with
@@ -457,7 +477,9 @@ The event list
 
 The table sorts by clicking a column name (again to reverse). Its Columns menu (``data-lnl-columns`` in
 ``static/js/lnl.js``) hides columns per list, remembered in the browser; a view lists the columns that start hidden in
-``context['hidden_cols']``.
+``context['hidden_cols']``. A heading that holds more than its name (the ledger's sort arrow) gives the name in
+``data-col-name``, and each line of the menu carries its column in ``data-lnl-column``, so a page can leave one out
+(the ledger hides Payee on a phone, in the table and in the menu).
 
 Tables on a phone
 -----------------
@@ -576,7 +598,12 @@ Search
 ``data.views.search_quick`` answers the top bar's drop-down as JSON. Each kind of record (pages, events, people,
 clients, meetings, CC reports) is a ``Kind`` with its own permission check, the words it is found by, its long text and
 its filters. Names and titles are matched word by word in memory with RapidFuzz, allowing one typo from four letters and
-two from seven (numbers and short words must be exact). Only the first ten different words typed count, and only the
+two from seven (numbers and short words must be exact). Reading and splitting every name is most of a search's time,
+so each kind's names are kept in the process for 30 seconds for the person searching (``kept_rows``), and the top bar's
+next searches while they type only score them. A save or delete in the same process empties the store; a change made
+by another process or by ``update`` shows up in the names when they are next read. The results about to be shown are read from the database each time
+(``Kind.load``), through the kind's ``visible(user)``, so a new kind with records only some people may see gives its
+``objects(pks, user)`` the same rule. Only the first ten different words typed count, and only the
 part of an email address before its @. Long text is matched exactly by the database, and a record is found when each word
 is in its names or its text: each kind lists it in ``text_fields(user)`` as ``(lookup, label, tab)``, and leaves out what
 that person's page would hide (closed minutes need ``meetings.view_mtg_closed``, an event's internal notes and reason
@@ -594,8 +621,9 @@ Upgrading a library
 1. Download the release and put it in a new folder under ``static/vendor/``, named with the new version, with its
    license file.
 2. Change the paths in ``site_tmpl/partials/_vendor_assets.html`` (and, for Bootstrap, in ``500.html``; for
-   FullCalendar, in ``partials/_calendar.html`` and ``uglydetail.html``), and any version named in
-   ``data/tests/test_front_end.py``.
+   FullCalendar, in ``partials/_calendar.html`` and ``partials/_event_tab_schedule.html``, the grid's
+   ``data-lnl-scripts``), and any version named in ``data/tests/test_front_end.py`` and
+   ``data/tests/test_schedule.py``.
 3. Read the library's migration notes. For Bootstrap, check ``lnl-theme.css`` against any renamed CSS variables and run
    ``python tools/print_layout.py``. For Bootstrap Icons, run ``tools/icon_font.py`` as in "Light on slow wifi".
 4. Run the full test suite, then open the pages that use the library in both color modes.

@@ -1,0 +1,8 @@
+{% comment %}
+    One row of a list on someone's profile (partials/_first_ten.html), by kind: an event they chiefed, an Hours entry
+    on an event they worked, or a meeting they attended.
+{% endcomment %}
+{% if kind == 'meeting' %}
+    <li><a href="{% url "meetings:detail" row.pk %}">{{ row.meeting_type }} meeting</a> <span class="text-body-secondary">{{ row.datetime|date:'M j, Y' }}</span></li>
+{% elif kind == 'worked' %}{% include 'partials/_profile_event.html' with event=row.event worked=row %}
+{% else %}{% include 'partials/_profile_event.html' with event=row %}{% endif %}

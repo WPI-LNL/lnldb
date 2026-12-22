@@ -1,3 +1,4 @@
+"""Projectionists and their licenses, PIT requests, the bulk film form, the films list and the admin pages."""
 from django.http import HttpResponse
 from django.test import TestCase
 from django.urls import reverse
@@ -81,6 +82,17 @@ class ProjViewTest(ViewTestCase):
         # with people
         self.assertOk(self.client.get(reverse("projection:list")))
 
+    def test_a_lapsed_license_is_marked_unless_they_have_retired(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        models.Projectionist.objects.create(user=self.user, license_expiry=datetime.date(2020, 1, 1))
+        page = self.client.get(reverse("projection:list"))
+        self.assertContains(page, 'table-danger')
+        self.assertContains(page, 'Expired')
+        self.user.groups.add(Group.objects.get_or_create(name='Alumni')[0])
+        page = self.client.get(reverse("projection:list"))
+        self.assertNotContains(page, 'table-danger')
+        self.assertNotContains(page, 'Expired')
+
     def test_plist_detail(self):
         # make sure normies can't see this
         self.assertOk(self.client.get(reverse("projection:grid")), 403)
@@ -95,6 +107,7 @@ class ProjViewTest(ViewTestCase):
 
         # with people. An expired license is in words, not only the row's color
         self.assertNotContains(self.client.get(reverse("projection:grid")), 'Expired')
+        self.assertNotContains(self.client.get(reverse("projection:grid")), 'Alumni projectionists')  # no heading over nothing
         level = models.PITLevel.objects.create(name_long="PIT 1", name_short="P1")
         models.PitInstance.objects.create(projectionist=proj, pit_level=level, created_on=timezone.now())
         proj.license_expiry = timezone.localdate()
@@ -138,8 +151,15 @@ class ProjViewTest(ViewTestCase):
         proj.save()
 
         # with people
-        self.assertOk(self.client.get(reverse("projection:pdf")+"?raw=true"))
+        self.assertNotContains(self.client.get(reverse("projection:pdf")+"?raw=true"), 'license expired')
         self.assertOk(self.client.get(reverse("projection:pdf")), binary=True)
+
+        # An expired license is in words: paper has no red row
+        level = models.PITLevel.objects.create(name_long="PIT 1", name_short="P1")
+        models.PitInstance.objects.create(projectionist=proj, pit_level=level, created_on=timezone.now())
+        proj.license_expiry = timezone.localdate()
+        proj.save()
+        self.assertContains(self.client.get(reverse("projection:pdf")+"?raw=true"), '(license expired)')
 
     def test_create(self):
         valid_form_data = {
@@ -304,7 +324,7 @@ class ProjViewTest(ViewTestCase):
 
         permission = Permission.objects.get(codename='add_bulk_events')
         self.user.user_permissions.add(permission)
-        self.assertOk(self.client.get(reverse("projection:add-films")))
+        self.assertContains(self.client.get(reverse("projection:add-films")), 'Bulk add films')  # the name its button has
 
         invalid_details = {
             'contact': '',
@@ -345,7 +365,8 @@ class ProjViewTest(ViewTestCase):
             'submit': 'Save Changes'
         }
         # Should present errors on invalid data
-        self.assertOk(self.client.get(reverse("projection:add-films"), invalid_details))
+        again = self.client.get(reverse("projection:add-films"), invalid_details)
+        self.assertEqual(again.context['msg'], 'Bulk add films')  # the fields show the errors, not the title
 
         first_form = forms.BulkCreateForm(data=invalid_details)
         self.assertFalse(first_form.is_valid())
@@ -515,7 +536,7 @@ class ProjViewTest(ViewTestCase):
         data.update({'form-0-%s' % k: v for k, v in dict(week, date='2030-01-05').items()})
         data.update({'form-1-%s' % k: v for k, v in dict(week, name='Jaws', DELETE='on').items()})  # its date is off
         page = self.client.get(reverse('projection:add-films') + query)
-        self.assertContains(page, 'lnl-row-drop', count=2)
+        self.assertContains(page, 'lnl-row-drop', count=3)  # the last date, a Monday, is in a third week
         self.assertNotContains(page, '>Delete<')
         self.client.post(reverse('projection:add-films') + query, data)
         self.assertEqual(sorted(Event2019.objects.values_list('event_name', flat=True)),
@@ -543,6 +564,27 @@ class ProjViewTest(ViewTestCase):
         friday.is_sga_funded = True
         self.assertEqual(friday.cost_total, 450)  # SGA covers the showing, never the rights
         self.assertEqual(pricing.problems(friday), [])
+
+    def test_every_day_in_the_dates_has_a_box_and_only_those_start_ticked(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
+        query = '?showing=lnl&contact=%s&location=%s&time=20:00&days=monday&days=friday&days=sunday' % (
+            self.user.pk, LocationFactory().pk)
+
+        def weeks(first, last):
+            page = self.client.get('%s%s&date_first=%s&date_second=%s' % (
+                reverse('projection:add-films'), query, first, last))
+            return [(str(form.initial['date']), [name for name in ('monday', 'friday', 'sunday') if form.initial[name]])
+                    for form in page.context['form'].forms]
+        # Friday to Friday: the last Friday has a row, and the Monday before the first starts unticked
+        self.assertEqual(weeks('2027-01-15', '2027-01-29'), [
+            ('2027-01-16', ['friday', 'sunday']), ('2027-01-23', ['monday', 'friday', 'sunday']),
+            ('2027-01-30', ['monday', 'friday'])])
+        # Sunday to Sunday: the first Sunday has a row
+        self.assertEqual(weeks('2027-01-17', '2027-01-31'), [
+            ('2027-01-16', ['sunday']), ('2027-01-23', ['monday', 'friday', 'sunday']),
+            ('2027-01-30', ['monday', 'friday', 'sunday'])])
+        # Dates with no Saturday in them still have their week
+        self.assertEqual(weeks('2027-01-11', '2027-01-15'), [('2027-01-16', ['monday', 'friday'])])
 
     def test_get_saturdays_for_range(self):
         # Test no Saturday in range
@@ -590,7 +632,11 @@ class ProjViewTest(ViewTestCase):
         permission = Permission.objects.get(codename='edit_pits')
         self.user.user_permissions.add(permission)
 
-        self.assertOk(self.client.get(reverse("projection:pit-schedule")), 200)
+        # No heading over nothing: an empty list is a line of words, not a table
+        page = self.client.get(reverse("projection:pit-schedule"))
+        self.assertContains(page, 'No PITs scheduled.')
+        self.assertContains(page, 'No requests to review.')
+        self.assertNotContains(page, '<table')
 
     def test_pit_request_management(self):
         proj = models.Projectionist.objects.create(user=self.user)
@@ -681,6 +727,33 @@ class ProjViewTest(ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
         self.assertOk(self.client.get(reverse('projection:edit-request', args=[theirs.pk])))
 
+    def test_an_approved_request_changed_by_its_person_waits_for_approval_again(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        first = models.PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=1)
+        last = models.PITLevel.objects.create(name_short="L", name_long="License", ordering=2)
+        when = timezone.now().replace(microsecond=0) + timezone.timedelta(days=3)
+        local = timezone.localtime(when)
+        mine = models.PitRequest.objects.create(projectionist=models.Projectionist.objects.create(user=self.user),
+                                                level=first, scheduled_for=when, approved=True)
+        url = reverse('projection:edit-request', args=[mine.pk])
+        same = {'main-level': first.pk, 'main-scheduled_for_0': local.strftime('%Y-%m-%d'),
+                'main-scheduled_for_1': local.strftime('%H:%M:%S')}
+        # Saved as it was, it stays approved
+        self.client.post(url, same)
+        mine.refresh_from_db()
+        self.assertTrue(mine.approved)
+        for change in ({'main-level': last.pk}, {'main-scheduled_for_0': '', 'main-scheduled_for_1': ''}):
+            models.PitRequest.objects.filter(pk=mine.pk).update(level=first, scheduled_for=when, approved=True)
+            self.client.post(url, {**same, **change})
+            mine.refresh_from_db()
+            self.assertFalse(mine.approved)
+        # Whoever manages PITs changes one without undoing the approval
+        models.PitRequest.objects.filter(pk=mine.pk).update(level=first, scheduled_for=when, approved=True)
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
+        self.client.post(url, {**same, 'main-level': last.pk})
+        mine.refresh_from_db()
+        self.assertEqual((mine.level, mine.approved), (last, True))
+
     def test_cancel_pit_request(self):
         projectionist = models.Projectionist(user=self.user)
         projectionist.save()
@@ -728,6 +801,7 @@ class ProjViewTest(ViewTestCase):
         with mock.patch('pdfs.views.generate_pdf', side_effect=lambda data, *args: HttpResponse()) as drawn:
             self.client.get(reverse('projection:pdf'))
         self.assertEqual(list(drawn.call_args.args[0]['alumni_users']), [twice])
+        self.assertContains(self.client.get(reverse('projection:grid')), 'Alumni projectionists')
         alumni.user_set.clear()
         self.assertEqual(list(self.client.get(reverse('projection:grid')).context['licensed_users']), [twice])
         # Bulk entry gives it back on the row they have, and makes no second one
@@ -859,3 +933,19 @@ class FilmsTests(ViewTestCase):
         response = self.client.get(self.url)
         self.assertContains(response, str(self.user))
         self.assertNotContains(response, 'None yet')
+
+
+class AdminTests(ViewTestCase):
+    """ The admin's pages ask no more as there are more projectionists. """
+
+    def test_lists_and_forms_hold(self):
+        type(self.user).objects.filter(pk=self.user.pk).update(is_superuser=True)
+        level = models.PITLevel.objects.create(name_short='P1', name_long='PIT 1', ordering=1)
+
+        def add(n):
+            for _ in range(n):
+                person = models.Projectionist.objects.create(user=UserFactory.create())
+                models.PitRequest.objects.create(projectionist=person, level=level)
+        for name in ('projectionist_changelist', 'projectionist_add', 'pitrequest_changelist', 'pitrequest_add',
+                     'pitinstance_add'):
+            self.assertQueriesHold(reverse('admin:projection_' + name), add)

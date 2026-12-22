@@ -91,6 +91,14 @@ class CheckoutTests(ViewTestCase):
         self.record.refresh_from_db()
         self.assertEqual(self.record.checkin, self.start)
 
+    def test_an_event_deleted_since_checks_out_with_no_hours(self):
+        CrewAttendanceRecord.objects.update(event=None)  # what deleting the event leaves
+        self.assertContains(self.client.get(self.url), 'That event no longer exists')
+        self.record.refresh_from_db()
+        self.assertFalse(self.record.active)
+        self.assertIsNotNone(self.record.checkout)
+        self.assertFalse(Hours.objects.exists())
+
     def test_work_over_before_check_in_opened_is_refused(self):
         page = self.client.post(self.url, self.times(self.start - timedelta(hours=3), self.start - timedelta(hours=2)))
         self.assertContains(page, 'ask an officer to add it to the schedule')

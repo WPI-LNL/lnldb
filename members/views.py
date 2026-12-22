@@ -1,7 +1,5 @@
 """Training pages: sessions, recording and editing them, one person's record, revoke and restore, and the CPD
 authorization list. ``docs/reference/members.rst`` says who can do what."""
-from datetime import date, timedelta
-
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, permission_required
@@ -10,13 +8,18 @@ from django.db.models import Count, Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
-from django.utils import dateformat, timezone
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from helpers.util import own_page
 
 from .forms import AddPeopleForm, ReasonForm, TraineeForm, TrainingEditForm, TrainingForm
 from .models import TrainingType, Training, Trainee, current_standing
+
+#: Part of the name of the groups the CPD authorization page lists as callers, beside the officers. Whoever is in a
+#: group whose name holds the first is called a Facilities Liaison there.
+FACILITIES_LIAISON = "Facilities Liaison"
+AUTHORIZED_CALLER = "Authorized Caller"
 
 
 @login_required
@@ -110,7 +113,7 @@ def session_detail(request, pk):
     trainees = training.trainees.select_related('person', 'revoked_by').order_by('person__last_name',
                                                                                  'person__first_name')
     return render(request, 'training_session.html', {'training': training, 'trainees': trainees,
-                                                     'today': date.today()})
+                                                     'today': timezone.localdate()})
 
 
 @login_required
@@ -194,8 +197,7 @@ def trainee_expire(request, pk):
     if trainee.is_expired():
         messages.error(request, 'That training has already expired.')
     else:
-        trainee.expiration_date = date.today() - timedelta(days=1)
-        trainee.save()
+        trainee.expire_now()
         messages.success(request, '{}\'s {} has expired.'.format(trainee.person, trainee.training.training_type))
     return HttpResponseRedirect(_next_or(request, _session_url(trainee.training)))
 
@@ -228,11 +230,7 @@ def revoke_training(request, pk):
     if request.method == 'POST':
         form = ReasonForm(request.POST, **form_kwargs)
         if form.is_valid():
-            trainee.revoked = True
-            trainee.revoked_by = request.user
-            trainee.revoked_on = timezone.now()
-            trainee.revoked_reason = form.cleaned_data['reason']
-            trainee.save()
+            trainee.revoke(request.user, form.cleaned_data['reason'])
             messages.success(request, 'Training revoked.')
             return HttpResponseRedirect(back)
     else:
@@ -255,17 +253,7 @@ def restore_training(request, pk):
     if request.method == 'POST':
         form = ReasonForm(request.POST, **form_kwargs)
         if form.is_valid():
-            revoked_on = timezone.localtime(trainee.revoked_on).date() if trainee.revoked_on else None
-            line = 'Revoked {} by {}: {}. Restored {} by {}: {}.'.format(
-                dateformat.format(revoked_on, 'M j, Y') if revoked_on else 'on an unknown date',
-                trainee.revoked_by or 'unknown', trainee.revoked_reason or 'no reason given',
-                dateformat.format(timezone.localdate(), 'M j, Y'), request.user, form.cleaned_data['reason'])
-            trainee.notes = (trainee.notes.rstrip() + '\n' + line).strip()
-            trainee.revoked = False
-            trainee.revoked_by = None
-            trainee.revoked_on = None
-            trainee.revoked_reason = ''
-            trainee.save()
+            trainee.restore(request.user, form.cleaned_data['reason'])
             messages.success(request, 'Training restored.')
             return HttpResponseRedirect(back)
     else:
@@ -297,7 +285,7 @@ def authorization(request):
     return render(request, 'traininglist_authorization.html', {
         'batten_users': sorted(authorized.values(),
                                key=lambda t: (t.person.last_name.lower(), t.person.first_name.lower())),
-        'callers': active.filter(Q(groups__name="Officer") | Q(groups__name__contains="Facilities Liaison")
-                                 | Q(groups__name__contains="Authorized Caller"))
+        'callers': active.filter(Q(groups__name="Officer") | Q(groups__name__contains=FACILITIES_LIAISON)
+                                 | Q(groups__name__contains=AUTHORIZED_CALLER))
         .select_related('exec_position').distinct(),
-        'fl': active.filter(groups__name__contains="Facilities Liaison").distinct()})
+        'fl': active.filter(groups__name__contains=FACILITIES_LIAISON).distinct()})

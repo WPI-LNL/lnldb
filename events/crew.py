@@ -23,7 +23,7 @@ from django.utils import timezone
 from events import checkin
 from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, Event2019, Hours, Position,
                            PositionArea, ServiceInstance, get_host, rows_of)
-from events.states import SETTLED, UNDECIDED, State
+from events.states import REVIEWABLE, SETTLED, TO_COME
 from events.tell import tell
 from events.visibility import Visibility, can_view
 from events.workflow import Refused
@@ -68,7 +68,7 @@ def calls_of(user, since):
     """Where a person is expected, soonest first, on events that are going ahead and end after ``since``, their last part
     (a strike) included: their positions, and what they signed up for where they have no position. ``My calls`` and their
     calendar feed both show these."""
-    going = Q(person=user, event__state__in=(State.CONFIRMED, State.HAPPENED)) & (
+    going = Q(person=user, event__state__in=REVIEWABLE) & (
         Q(event__datetime_end__gte=since) | Q(event__occurrences__end__gte=since))
     held = Position.objects.filter(going).distinct().select_related('event__location')
     coming = CrewSignup.objects.filter(going).distinct().exclude(event__in=held.values('event')) \
@@ -471,7 +471,7 @@ def finish(record, left_at, split, by=None):
         record.checkout, record.active = left_at, False
         record.save()
         for category, hours in split.items():
-            if hours:
+            if hours and record.event_id:  # an event deleted since they checked in takes no hours
                 file_hours(record.event, record.user, category, hours, position=record.position,
                            typed_by=by if by != record.user else None)
 
@@ -552,5 +552,5 @@ def outside_the_event(event, moment, parts=()):
 def can_sign_up(user, event):
     """Signing up as a stagehand says who to expect. It holds nobody to anything, and nobody needs it to turn up. It opens
     as soon as the person can see the event, and closes once it is over or called off."""
-    return (event.state in (*UNDECIDED, State.CONFIRMED) and event.kind.checkin_allowed
+    return (event.state in TO_COME and event.kind.checkin_allowed
             and checkin.last_end(event) > timezone.now() and may_check_in(user, event))

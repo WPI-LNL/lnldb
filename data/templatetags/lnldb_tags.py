@@ -1,14 +1,18 @@
-"""Template tags used across the site: dates and date ranges, the pager, button colors, the current tab, and
-small formatting helpers. Load with ``{% load lnldb_tags %}``."""
+"""Template tags used across the site: dates and date ranges, the gray dash, a person's name as a link, the
+pager, tables of lines (``formset_table``), a form's sections and its way back, and small formatting helpers. Load with ``{% load lnldb_tags %}``."""
 import datetime
 import os
 import re
 
 from django import template
+from django.urls import NoReverseMatch, reverse
 from django.utils.formats import date_format, time_format
+from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.timezone import is_aware, localtime
 from django.conf import settings
+
+from helpers.challenges import MEMBER_GROUPS
 
 register = template.Library()
 
@@ -101,6 +105,42 @@ def or_dash(value):
     return value
 
 
+def _opens_profile(request, person):
+    """ Whether the profile of ``person`` opens for whoever is signed in (``accounts.perms.may_open_profile``, the
+    profile page's own rule). Who is a member is asked once for the page and each answer is kept, so a long crew list
+    asks the database no more than a short one. """
+    from accounts.perms import may_open_profile
+    viewer = getattr(request, 'user', None)
+    if viewer is None or not viewer.is_authenticated:
+        return False
+    if viewer == person or viewer.has_perm('accounts.view_user'):
+        return True  # answered before asking who is a member
+    if not hasattr(request, '_lnl_profiles'):
+        members = set(type(person).objects.filter(groups__name__in=MEMBER_GROUPS).values_list('pk', flat=True))
+        request._lnl_profiles = (members, {})
+    members, answers = request._lnl_profiles
+    if person.pk not in answers:
+        answers[person.pk] = may_open_profile(viewer, person, is_member=person.pk in members)
+    return answers[person.pk]
+
+
+@register.simple_tag(takes_context=True)
+def person_link(context, person):
+    """ A person's name, linked to their profile only for someone the profile opens for, and plain otherwise, so
+    nobody is shown a link that refuses them. """
+    if not person:
+        return or_dash(None)
+    if not _opens_profile(context.get('request'), person):
+        return format_html('{}', person)
+    return format_html('<a href="{}">{}</a>', reverse('accounts:detail', args=[person.pk]), person)
+
+
+@register.simple_tag
+def webmaster_email():
+    """The Webmaster's address (``settings.WEBMASTER_EMAIL``), for a page or an email that says who to write to."""
+    return settings.WEBMASTER_EMAIL
+
+
 @register.simple_tag(takes_context=True)
 def get_base_url(context):
     """The site's address, from the request, or from settings when there is none (in emails)."""
@@ -171,7 +211,6 @@ def line_cell(bound, label):
     """
     from django import forms
     from django.forms.boundfield import BoundWidget
-    from django.utils.html import format_html, format_html_join
     widget = bound.field.widget
     if isinstance(widget, forms.RadioSelect):  # and CheckboxSelectMultiple: Django puts the class on its wrapper too
         kind = ''
@@ -303,7 +342,6 @@ def record_url(obj):
     """ The page of a saved record, when it has one. Events and people have pages but no get_absolute_url. """
     if obj is None or not getattr(obj, 'pk', None):
         return None
-    from django.urls import NoReverseMatch, reverse
     from django.contrib.auth import get_user_model
     from events.models import BaseEvent
     if isinstance(obj, BaseEvent):
@@ -322,8 +360,9 @@ def record_url(obj):
 def form_back(context, form=None):
     """
     Where "Cancel" on a form page goes (#329): the ``back_url`` the view gave, else
-    the page of the record being edited, else nowhere (a new record has no page
-    yet, and guessing from the browser's history sends people round in circles).
+    the page of the record being edited, else the list the open tab shows (a new
+    record has no page yet, and guessing from the browser's history sends people
+    round in circles). Empty only on a page with no tab.
     """
     if context.get('back_url'):
         return context['back_url']

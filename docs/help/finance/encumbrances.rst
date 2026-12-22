@@ -12,7 +12,8 @@ booked for a show, an invoice on its way.
 .. caution::
     **Permission Required:** Edit subledger
 
-    Officers can add encumbrances. If you do not see `Add encumbrance` on the `Queue` tab, your role does not allow it.
+    Officers can add encumbrances. If you do not see `Add encumbrance` at the right of the Finance tabs, your role
+    does not allow it.
     Encumbering from Workday's purchase order report also needs permission to import Workday transactions, which
     Officers have too.
 
@@ -21,7 +22,7 @@ booked for a show, an invoice on its way.
 Add an Encumbrance
 ------------------
 
-#. On the `Queue` tab click `Add encumbrance`, or click `Add encumbrance` at the right of the Finance tabs.
+#. Click `Add encumbrance` at the right of the Finance tabs.
 #. Fill in the top of the form:
 
    - **Description**: what the purchase is. Nobody else will know later.
@@ -259,4 +260,4 @@ purchase order's line the day the order was raised, so undoing a match never mov
 of a purchase order line that comes back on its own is still that order's line, and the next report upload treats it
 as one.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 22, 2026`

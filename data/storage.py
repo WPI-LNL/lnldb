@@ -61,6 +61,12 @@ class PrivateStorage(FileSystemStorage):
         return os.path.abspath(self.base_location)
 
 
+def inside_public(folder):
+    """Whether a folder is the public one or sits inside it, where the web server would hand its files to anyone."""
+    folder, public = os.path.realpath(folder), os.path.realpath(settings.MEDIA_ROOT)
+    return folder == public or folder.startswith(public + os.sep)
+
+
 def private_storage():
     """The store for private files: ``PrivateStorage`` on a server's own disk, or the S3 bucket."""
     return storages['private']

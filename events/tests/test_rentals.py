@@ -4,7 +4,9 @@ import datetime
 from decimal import Decimal
 from types import SimpleNamespace
 
+from django.conf import settings
 from django.contrib.auth.models import Permission
+from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 
@@ -14,7 +16,7 @@ from events.models import Event2019, EventArbitrary, EventKind, PullItem
 from events.states import State
 from events.views.mkedrm import _onward
 
-from .generators import Event2019Factory, LeadFactory
+from .generators import Event2019Factory, LeadFactory, mark
 
 
 class RentalTests(ViewTestCase):
@@ -159,6 +161,45 @@ class RentalTests(ViewTestCase):
         self.assertNotContains(page, 'href="#services"')
         self.assertRedirects(self.client.get(reverse('events:services', args=[self.event.pk])),
                              reverse('events:pull-list', args=[self.event.pk]), fetch_redirect_response=False)
+
+    def test_what_gear_costs_is_for_billing_and_whoever_keeps_the_pull_list(self):
+        self.line(quantity=4, unit_price=Decimal('12.25'))
+        url = reverse('events:detail', args=[self.event.pk])
+        self.allow('view_events')
+        page = self.client.get(url)
+        self.assertContains(page, 'Uplight')  # the pull list itself is every member's
+        self.assertNotContains(page, '12.25')
+        self.assertNotContains(page, 'Gear total')
+        for codename in ('view_event_billing', 'adjust_event_charges'):
+            self.user.user_permissions.set(Permission.objects.filter(codename__in=['view_events', codename]))
+            self.assertContains(self.client.get(url), '$12.25 each a week, 2 weeks')
+
+    def told(self, page, data):
+        """Whether the Treasurer was on each message that posting to one of the event's pages sent."""
+        mail.outbox = []
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.client.post(reverse(page, args=[self.event.pk]), data).status_code, 302)
+        return [(message.subject, settings.EMAIL_TARGET_T in message.bcc) for message in mail.outbox]
+
+    def test_the_treasurer_hears_of_gear_copied_onto_a_reviewed_rental(self):
+        self.allow('view_events', 'adjust_event_charges')
+        source = Event2019Factory.create(event_name='Formal before', kind=self.kind)
+        PullItem.objects.create(event=source, item='Speaker', unit_price=Decimal('10.00'))
+        self.assertEqual(self.told('events:pull-list-copy', {'source': source.pk}), [])
+        mark(self.event, approved=True, reviewed=True)
+        self.event.save()
+        self.assertEqual(self.told('events:pull-list-copy', {'source': source.pk}), [('Reviewed event edited', True)])
+        self.assertEqual(self.event.pull_list.count(), 2)
+
+    def test_the_treasurer_hears_of_a_reviewed_event_priced_again(self):
+        self.allow('view_events', 'adjust_event_charges')
+        self.line(unit_price=Decimal('10.00'))
+        pricing.freeze(self.event)
+        self.assertEqual(self.told('events:reprice', {'reason': 'Kept longer'}), [])
+        pricing.freeze(self.event)
+        mark(self.event, approved=True, reviewed=True)
+        self.event.save()
+        self.assertEqual(self.told('events:reprice', {'reason': 'Kept longer'}), [('Reviewed event edited', True)])
 
     def test_a_rental_has_no_crew_reports_resources_or_survey_tabs(self):
         self.allow('view_events', 'adjust_event_charges', 'view_event_reports', 'view_posteventsurveyresults')

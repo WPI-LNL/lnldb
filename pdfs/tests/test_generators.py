@@ -1,3 +1,4 @@
+"""The PDFs made outside a request (``generate_pdfs_standalone``)."""
 from django.test import TestCase
 
 from events.tests.generators import EventFactory, UserFactory, Event2019Factory

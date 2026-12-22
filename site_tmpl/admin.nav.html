@@ -40,14 +40,9 @@
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
                             <li><h6 class="dropdown-header">{{ request.user.get_full_name|default:request.user.username }}</h6></li>
-                            <li><a class="dropdown-item" href="{% url "accounts:detail" request.user.pk %}">Profile</a></li>
-                            <li><a class="dropdown-item" href="{% url "accounts:preferences" %}">Preferences</a></li>
-                            {% if perms.events.manage_hours %}
-                                <li><a class="dropdown-item" href="{% url "my:office-hours" %}">Office hours</a></li>
-                            {% endif %}
-                            {% if request.user.is_staff %}
-                                <li><a class="dropdown-item" href="{% url "admin:index" %}">Admin site</a></li>
-                            {% endif %}
+                            {% for a in shell.account %}
+                                <li><a class="dropdown-item" href="{{ a.url }}">{{ a.label }}</a></li>
+                            {% endfor %}
                             <li><hr class="dropdown-divider"></li>
                             <li>
                                 {# A form, not a link: Django 5 only logs out on a POST. #}

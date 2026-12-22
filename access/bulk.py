@@ -128,11 +128,11 @@ def settle(line, outcome, note='', again=True):
         what = ("to remove it" if line.removal else "a new end date of %s" % (line.ends or "never") if access.in_wpi
                 else "it")
         said = "WPI refused %s%s%s" % (what, ": %s" % note if note else "", "" if again else "; dropped")
-        access.note = ('%s\n%s' % (access.note, said)).strip() if access.note else said
+        access.add_note(said)
         if again:
             access.status = Access.TO_REMOVE if line.removal else Access.TO_REQUEST
         elif access.in_wpi:
-            access.status, access.ends = Access.ACTIVE, access.wpi_ends
+            access.back_to_wpi()
         else:
             access.status = Access.REMOVED
     access.save(update_fields=['status', 'ends', 'in_wpi', 'wpi_ends', 'note', 'changed'])

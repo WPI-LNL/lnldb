@@ -28,21 +28,22 @@
     font-weight: 700;
 }
 
-/* The welcome screen's title, subtitle and buttons fade in one after another. */
+/* The welcome screen's title, subtitle and buttons fade in one after another, all there within a second: the screen
+   comes back at every login until the wizard is done, and a button that can't be seen can still be pressed. */
 .lnl-centered .lnl-centered-page h1 {
     opacity: 0;
-    animation: lnl-fadein 2s ease 0.5s forwards;
+    animation: lnl-fadein 0.4s ease forwards;
 }
 
 .lnl-centered #subtitle {
     opacity: 0;
-    animation: lnl-fadein 2s ease 2.5s forwards;
+    animation: lnl-fadein 0.4s ease 0.3s forwards;
 }
 
 .lnl-centered #start,
 .lnl-centered #skip {
     opacity: 0;
-    animation: lnl-fadein 1s ease 4s forwards;
+    animation: lnl-fadein 0.4s ease 0.6s forwards;
 }
 
 .lnl-centered input:read-only {

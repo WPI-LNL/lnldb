@@ -10,6 +10,18 @@ from permission.logics import PermissionLogic
 from events.perms import AssocUsersCustomPermissionLogic
 
 
+def may_open_profile(viewer, person, is_member=None):
+    """Whether the profile of ``person`` opens for ``viewer``: yourself, anyone for someone with ``accounts.view_user``,
+    a member for someone with ``accounts.view_member``, and anyone else for someone with ``accounts.view_user`` on them.
+    The profile page and every link to it ask here. ``is_member`` is for a caller that already knows whether the person
+    is a member. ``data.search.People.visible`` keeps the same rule as a queryset."""
+    if viewer == person or viewer.has_perm('accounts.view_user'):
+        return True
+    if person.is_lnl if is_member is None else is_member:
+        return viewer.has_perm('accounts.view_member')
+    return viewer.has_perm('accounts.view_user', person)
+
+
 class EventUserPermLogic(PermissionLogic):
     """People tied to the same event: whoever submitted it, is its contact or leads it, or is its LNL contact, sees the
     others but the LNL contact, and a 2012 event's crew."""

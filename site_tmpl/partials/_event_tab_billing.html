@@ -107,22 +107,13 @@
                     <td data-label="Amount">{{ billing.amount|money }}</td>
                     {% permission request.user has 'events.bill_event' of event %}
                         <td data-label="Email sent">
-                            {% for email in billing.billingemail_set.all %}
-                                {% if email.sent_at %}
-                                    {{ email.sent_at }}<br>
-                                {% else %}
-                                    <span class="bi bi-exclamation-circle" title="There is no record of it being sent"></span> Never<br>
-                                {% endif %}
-                            {% endfor %}
-                            {% if billing.sent_on %}
-                                {{ billing.sent_on }}, not by email{% if billing.sent_note %}: {{ billing.sent_note }}{% endif %}<br>
-                            {% elif not billing.billingemail_set.all %}{{ None|or_dash }}
-                            {% endif %}
+                            {% include 'partials/_bill_emails.html' with bill=billing emails=billing.billingemail_set.all %}
                         </td>
                         <td data-col="actions">
                             {% comment %}
                                 The site-wide permission, which the bill
-                                pages check, as for Create bill above.
+                                pages check, as the Create bill button in
+                                the page header does (steps.buttons).
                             {% endcomment %}
                             {% permission request.user has 'events.bill_event' %}
                             {% if not event.closed and not billing.date_paid %}
@@ -150,17 +141,7 @@
                     </td>
                     {% permission request.user has 'events.bill_event' of event %}
                         <td data-label="Email sent">
-                            {% for email in multibilling.multibillingemail_set.all %}
-                                {% if email.sent_at %}
-                                    {{ email.sent_at }}<br>
-                                {% else %}
-                                    <span class="bi bi-exclamation-circle" title="There is no record of it being sent"></span> Never<br>
-                                {% endif %}
-                            {% endfor %}
-                            {% if multibilling.sent_on %}
-                                {{ multibilling.sent_on }}, not by email{% if multibilling.sent_note %}: {{ multibilling.sent_note }}{% endif %}<br>
-                            {% elif not multibilling.multibillingemail_set.all %}{{ None|or_dash }}
-                            {% endif %}
+                            {% include 'partials/_bill_emails.html' with bill=multibilling emails=multibilling.multibillingemail_set.all %}
                         </td>
                         <td data-col="actions"><span class="lnl-tag">Multi-bill</span></td>
                     {% endpermission %}

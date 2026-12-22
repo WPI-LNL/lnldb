@@ -30,6 +30,11 @@ class LaptopForm(forms.ModelForm):
 class LaptopAdmin(admin.ModelAdmin):
     form = LaptopForm
 
+    def has_delete_permission(self, request, obj=None):
+        """A laptop whose passwords were looked up can't be deleted, since the log of who looked would go with it.
+        Retire it instead."""
+        return super().has_delete_permission(request, obj) and (obj is None or not obj.password_retrievals.exists())
+
     def get_exclude(self, request, obj=None):
         """Read-only fields print their value, so someone who may only look gets no password fields."""
         return () if obj is None or self.has_change_permission(request, obj) else PASSWORDS

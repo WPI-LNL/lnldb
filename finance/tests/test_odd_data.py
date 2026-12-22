@@ -199,7 +199,7 @@ class OddDataPagesTests(OddWorld, FinanceViewTestCase):
                 self.opens(reverse('finance:' + name, args=[made.pk]))
             for charge in made.charges.all():
                 self.opens(reverse('finance:multibill-charge-edit', args=[made.pk, charge.pk]))
-            with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page):
+            with mock.patch('finance.multibill_invoice.write_weasyprint_pdf', blank_page):
                 self.opens(reverse('finance:multibill-pdf', args=[made.pk]), status=(200,))
             self.opens(reverse('finance:multibill-pdf', args=[made.pk]) + '?raw=true', status=(200,))
         for made in (self.gala_bill, self.odd_isd_bill):

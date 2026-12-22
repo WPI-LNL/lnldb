@@ -92,7 +92,7 @@ Refused                                                 What to do instead
 ======================================================  ===============================================================
 Entries that don't add up to their Workday line         Put the difference on an entry of its own, such as Adjustments.
 A refund bigger than what was spent                     Record the rest as income on an entry of its own.
-An entry linked to an event and a multi-bill            Pick one: a multi-bill's payment already counts towards each
+An entry linked to an event and a multi-bill            Pick one: a multi-bill's payment already counts toward each
                                                         of its events.
 SGA's payment named on an encumbrance                   Name it on the entry once the Workday line is imported.
 A request's type once money is on it                    Move the entries to the other fund first.
@@ -133,7 +133,7 @@ wrong file, a line read with its columns shifted, or one imported twice. To take
 
 The page lists what goes with it:
 
-- Its entries are removed, the way `Remove entry` removes one.
+- Its entries are removed, the way `Remove` on an entry's page removes one.
 - An entry matched from an encumbrance goes back on that encumbrance.
 - A bill marked paid from this payment is marked unpaid again if what is left no longer covers it.
 - If the line is in a closed year, the page warns that the year's figures will no longer match what was closed.
@@ -158,5 +158,5 @@ each line has its own side: open the line on the budget's page and click `Move t
 The page says how many entries move with it. If some are in a closed year, it warns that the year's figures will no
 longer match what was closed. If some will then count on the other side from the account they were paid from, which
 needs a reason (315-AG money counted as Event Production) your reason below becomes theirs. Say why, and click
-`Move`. The request and all its entries move together, and the move is on the request's page and on the Overrides
-report.
+`Move to Projection` (or `Move to Event Production`). The request and all its entries move together, and the move is
+on the request's page and on the Overrides report.

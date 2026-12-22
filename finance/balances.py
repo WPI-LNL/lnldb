@@ -11,13 +11,13 @@ to Workday's figure. The arithmetic, for one account on one day:
   asked about. The earliest checkpoint is the anchor; every later one is a
   test of the arithmetic, and a difference means lines are missing.
 
-* **A fund's balance** is what was filed to it since the books started
+* **A fund's balance** is what was charged to it since the books started
   (money in, less money out) plus or minus any transfers between funds. The
   account's own fund (the carry-forward fund held in it: Legacy in 226-AG)
   also holds whatever the account had the night before the books started,
   because that is what an account's money is when nobody has said otherwise.
 
-* **Unfiled** is whatever part of the account's lines has not been allocated
+* **Unsettled** is whatever part of the account's lines has no entry
   yet. It is a row of its own so the funds plus it always equal the cash: a
   queue left half-done makes the split vague, not wrong.
 
@@ -50,12 +50,14 @@ import datetime
 from collections import defaultdict, namedtuple
 
 from django.db.models import Prefetch, Q
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from finance.models import (ZERO, BalanceCheckpoint, FiscalYearClose, FundBehaviour, local_day, started_between,
                             FundSource, FundTransfer, MultiBilling, NoBillNeeded, ParsedTransaction, PartitionCode,
                             TransactionStatus, WorkdayTransaction, account_own_funds, books_start_date,
-                            fiscal_year_bounds, money, org_code_matches, partition_codes, worktag_value)
+                            dollars, fiscal_year_bounds, money, org_code_matches, partition_codes, worktag_value)
 from events.states import LOCKED, OFF, State
 
 ONE_DAY = datetime.timedelta(days=1)
@@ -216,6 +218,24 @@ class Books:
             self.checkpoints[checkpoint.account.code].append(checkpoint)
 
         self.latest_line_date = max((date for date, _, _ in self.lines.values()), default=None)
+
+    def opening_split(self, account, own):
+        """
+        ``{fund id: amount}``: what each fund but ``own``, the account's own
+        fund, held of ``account`` when the books started. Read back from the
+        opening transfers, which each move money between the own fund and
+        one other. Below zero when the fund started overdrawn.
+        """
+        held = {}
+        for transfer in self.transfers:
+            if transfer.kind != FundTransfer.OPENING or transfer.account_id != account.pk:
+                continue
+            amount = money(transfer.amount)
+            if transfer.to_fund_id != own.pk:
+                held[transfer.to_fund_id] = held.get(transfer.to_fund_id, ZERO) + amount
+            if transfer.from_fund_id != own.pk:
+                held[transfer.from_fund_id] = held.get(transfer.from_fund_id, ZERO) - amount
+        return held
 
     def waits_for_event(self, fund):
         """
@@ -434,7 +454,7 @@ class Books:
         # One price for each event, however many bills share out by them.
         cache, out = {'prices': Prices() if self.prices is None else self.prices}, []
         price_multibilled(events, cache['prices'])
-        # A multi-bill's payment counts towards each event by its share.
+        # A multi-bill's payment counts toward each event by its share.
         for entry, event, share in multibill_income(
                 settled.filter(linked_multibill__events__in=ids).distinct(), cache['prices']):
             payments[event.pk].append((entry.effective_date, share))
@@ -1071,6 +1091,62 @@ def year_end_proposals(year):
                 proposals.append({'account': account, 'row': row, 'kind': 'write_off',
                                   'amount': -row.closing})
     return proposals
+
+
+def year_checklist(year):
+    """
+    What is still open in a year, as ``[(ok, text, link)]``.
+
+    None of it blocks the close (Workday posts into a year for weeks after it
+    ends, and the Treasurer may close knowing that) but each is something a
+    closing balance would be wrong about. Shown on the close page, above
+    :func:`year_end_proposals`. A link is the address of the queue or the
+    ledger, narrowed to what the line counts.
+    """
+    first, last = fiscal_year_bounds(year.fiscal_year)
+    lines = WorkdayTransaction.objects.filter(accounting_date__range=(first, last))
+    unreconciled = lines.unreconciled().count()
+    # One left from an earlier year counts too: it is in this year's figures.
+    still_open = ParsedTransaction.objects.filter(
+        parent_transaction__isnull=True, status=TransactionStatus.PENDING, effective_date__lte=last)
+    pending_encumbrances = still_open.count()
+    older = still_open.filter(effective_date__lt=first).exists()
+    queue = '%s?fy=%s' % (reverse('finance:queue'), year.fiscal_year)
+    ledger = '%s?fy=%s&kind=encumbrance' % (reverse('finance:ledger'), 'all' if older else year.fiscal_year)
+
+    out = [
+        (unreconciled == 0,
+         "Every line in FY%s is settled" % str(year.fiscal_year)[-2:]
+         if not unreconciled else
+         "%s line%s still in the queue. Unsettled money shows as its own row and belongs to "
+         "no fund." % (unreconciled, '' if unreconciled == 1 else 's'),
+         None if not unreconciled else queue),
+        (pending_encumbrances == 0,
+         "No encumbrances left open" if not pending_encumbrances else
+         "%s encumbrance%s still open. They carry into next year as "
+         "encumbrances." % (pending_encumbrances, '' if pending_encumbrances == 1 else 's'),
+         None if not pending_encumbrances else ledger),
+    ]
+    for account in year.accounts:
+        at_end = [row for row in account.checkpoints if row.checkpoint.as_of == last]
+        if not account.cash_known:
+            out.append((False, "No Workday balance for %s yet, so its own money cannot be "
+                               "worked out. Enter its %s balance below."
+                        % (account.code, date_format(last, 'F j')), None))
+        elif not at_end:
+            out.append((False, "No Workday balance for %s on %s to check the ledger against. "
+                               "Enter it below." % (account.code, date_format(last, 'M j, Y')),
+                        None))
+        elif at_end[0].difference:
+            out.append((False, "%s: Workday and the ledger differ by %s on %s. Lines are "
+                               "missing or a balance was copied wrong."
+                        % (account.code, dollars(abs(at_end[0].difference)),
+                           date_format(last, 'M j, Y')),
+                        None))
+        else:
+            out.append((True, "%s agrees with Workday on %s" % (
+                account.code, date_format(last, 'M j, Y')), None))
+    return out
 
 
 def closed_years():

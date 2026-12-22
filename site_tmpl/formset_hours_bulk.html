@@ -3,8 +3,8 @@
 
 {% block list_table %}
     {% if oldevent %}
-        {% formset_table formset add_label="Add a person" user="User" hours="Hours" service="Service" %}
+        {% formset_table formset add_label="Add a person" user="Member" hours="Hours" service="Service" %}
     {% else %}
-        {% formset_table formset add_label="Add a person" user="User" hours="Hours" category="Category" %}
+        {% formset_table formset add_label="Add a person" user="Member" hours="Hours" category="Category" %}
     {% endif %}
 {% endblock %}

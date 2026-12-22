@@ -8,13 +8,14 @@ from django.conf import settings
 from django.db import models
 from django.urls.base import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 import reversion
 from django.core.exceptions import ValidationError
 from django_extensions.db.models import TimeStampedModel
 
 from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
-from events.models import DAYS_OF_WEEK, BaseEvent, get_host
+from events.models import DAYS_OF_WEEK, BaseEvent, get_host, with_2012
 from events.visibility import public
 
 
@@ -175,8 +176,8 @@ class MeetingAnnounce(models.Model):
         """The events this notice lists, soonest first: only those ``notice_events`` lets through (#732), even on
         notices saved before the pickers left the rest out, since a notice goes to a mailing list and has a public
         web version."""
-        return notice_events(self.events).select_related('location').prefetch_related(
-            'serviceinstance_set__service__category')
+        return with_2012(notice_events(self.events).select_related('location').prefetch_related(
+            'serviceinstance_set__service__category'))
 
 
 class TargetEmailList(models.Model):
@@ -258,7 +259,7 @@ class TermMeeting(models.Model):
     @property
     def when(self):
         """Its day and times as people say them: "Wednesdays, 5 to 6 PM", "Mondays, 11:30 AM to 12:30 PM"."""
-        start, end = _clock(self.start), _clock(self.end)
+        start, end = clock(self.start), clock(self.end)
         if start[-2:] == end[-2:]:
             start = start[:-3]
         return '%ss, %s to %s' % (self.get_day_display(), start, end)
@@ -269,10 +270,15 @@ class TermMeeting(models.Model):
         return str(self.location) if self.location_id else ''
 
 
-def _clock(moment):
+def clock(moment):
     """A time as people say it: 5 PM, 5:30 PM."""
     hour = moment.hour % 12 or 12
     return '%d%s %s' % (hour, ':%02d' % moment.minute if moment.minute else '', 'AM' if moment.hour < 12 else 'PM')
+
+
+def day_words(moment):
+    """A day as people say it: Wednesday, January 14. Give it a local time."""
+    return date_format(moment, 'l, F j')
 
 
 class CCNoticeSend(models.Model):
@@ -294,12 +300,12 @@ class CCNoticeSend(models.Model):
     @property
     def subject(self):
         """The crew list email's subject."""
-        return "Lens and Lights Crew List for %s" % timezone.localtime(self.meeting.datetime).date()
+        return "Lens and Lights Crew List for %s" % day_words(timezone.localtime(self.meeting.datetime))
 
     @property
     def reverse_ordered_events(self):
         """The events this notice lists, soonest first: only those ``notice_events`` lets through (#732), even on
         notices saved before the pickers left the rest out, since a notice goes to a mailing list and has a public
         web version."""
-        return notice_events(self.events).select_related('location').prefetch_related(
-            'occurrences', 'positions__person', 'positions__areas__category')
+        return with_2012(notice_events(self.events).select_related('location').prefetch_related(
+            'occurrences', 'positions__person', 'positions__areas__category'))

@@ -1,11 +1,11 @@
-==================================
-Creating Projection Events in Bulk
-==================================
+===========================
+Add a Term's Films at Once
+===========================
 
 The bulk film form adds a term's weekly films in one go.
 
 .. caution::
-    **Permission Required:** Create projection events in bulk
+    **Permission Required:** Create a semester's worth of films
 
     If you don't see `Bulk add films` under `Projection` > `Films`, you don't have this permission. Ask an
     officer.
@@ -48,19 +48,17 @@ Step one has three parts: the showings, who and billing, and when and where.
 - **Service:** The projection service each film will be billed for, at today's price list, when another organization is
   showing them. It starts empty: leave it empty if it isn't known yet, and add services on each event later.
 - **Fill the dates with a term:** A button for the term on now and each of the next two (such as *C27*) fills both
-  dates with that term's days of classes, from today for the term under way, to the Saturday of its last week. The
+  dates with that term's days of classes, from today for the term under way, to the Sunday of its last week. The
   buttons come from the terms in the admin, so a term nobody has added yet has none.
 - **Date of first film** and **Date of last film:** The first and last dates of the series. Type a date (such as
   8/13/2026) or pick it from the calendar. The last date's calendar opens on the first date's month, and can't be
   before it.
 - **Days:** The days of the week the films are shown, ticked on every week to start: Friday, Saturday and Sunday,
-  or Tuesday for the CS film. You can still change a week on the next page.
+  or Tuesday for the CS film. A day before the first date or after the last starts unticked. You can still change a
+  week on the next page.
 - **Time:** When every showing starts, such as 7:00 PM. Change a showing at another time on its event page
   afterwards.
 - **Confirm them now:** If you can confirm events, the films are made Confirmed and go straight on the calendar.
-
-.. hint::
-    The dates must include at least one Saturday: the form makes a week for each Saturday in them.
 
 Once you have filled out the form, click `Continue`.
 
@@ -111,4 +109,4 @@ others empty.
 
 A showing renamed by hand is no longer listed here.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 22, 2026`

@@ -13,6 +13,5 @@ def analytics(request):
 
 
 def revision(request):
-    """The running release's git commit, short and full, for the page footer."""
-    return {'GIT_RELEASE': settings.GIT_RELEASE[:7],
-            'GIT_RELEASE_FULL': settings.GIT_RELEASE}
+    """The running release's git commit, shortened, for the page footer."""
+    return {'GIT_RELEASE': settings.GIT_RELEASE[:7]}

@@ -29,15 +29,6 @@
     {% for step in steps.main %}
         <a class="btn {{ step.style }}" href="{{ step.url }}">{{ step.label }}</a>
     {% endfor %}
-    {% if event.state == 'reviewed' and event.kind.billable and not event.group and not event.multibillings.exists %}
-        {% comment %}
-            The site-wide permission, which the bill pages check: a client's billing contacts hold it for their own
-            events only. An event on a multi-bill is billed there.
-        {% endcomment %}
-        {% permission request.user has 'events.bill_event' %}
-            <a class="btn {% if event.billings.exists %}btn-outline-secondary{% else %}btn-primary{% endif %}" href="{% url "finance:bill-new" event.id %}">Create bill</a>
-        {% endpermission %}
-    {% endif %}
     {% if not event.closed %}
         {% permission request.user has 'events.edit_event_text' of event or request.user has 'events.edit_event_times' of event %}
             <a class="btn btn-outline-primary" href="{% url "events:edit" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
@@ -63,7 +54,7 @@
     </div>
 {% endblock %}
 
-{% block extras %}{{ block.super }}{% if schedule_grid %}<script defer src="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %}"></script><script defer src="{% static 'js/lnl-calendar.js' %}"></script><script defer src="{% static 'js/event-schedule.js' %}"></script>{% endif %}{% if on_crew or pull_places %}<script defer src="{% static 'js/pull-list.js' %}"></script>{% endif %}{% endblock %}
+{% block extras %}{{ block.super }}{% if schedule_grid %}<script defer src="{% static 'js/event-schedule.js' %}"></script>{% endif %}{% if on_crew or pull_places %}<script defer src="{% static 'js/pull-list.js' %}"></script>{% endif %}{% endblock %}
 
 {% block page %}
     {% comment %}

@@ -3,19 +3,22 @@ and saved as WebP. Used for film posters and officer photos, which are shown on 
 import os
 from io import BytesIO
 
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import models
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 #: WebP quality, near Squoosh's default: no visible loss at the sizes these pictures are shown.
 WEBP_QUALITY = 80
+#: The only kinds of picture kept or decoded here. A form's own image check still reads the header of any kind first.
+FORMATS = ('JPEG', 'PNG', 'WEBP', 'GIF')
 
 
 def compress(data, max_size):
-    """The picture in ``data`` as WebP bytes, no larger than ``max_size`` (width, height), or None if Pillow can't
-    read it."""
+    """The picture in ``data`` as WebP bytes, no larger than ``max_size`` (width, height), or None if it is not
+    one of ``FORMATS``."""
     try:
-        image = Image.open(BytesIO(data))
+        image = Image.open(BytesIO(data), formats=FORMATS)
         image = ImageOps.exif_transpose(image)
     except (UnidentifiedImageError, OSError):
         return None
@@ -27,9 +30,22 @@ def compress(data, max_size):
     return out.getvalue()
 
 
+def a_picture_we_keep(upload):
+    """Refuse a new upload that is not one of ``FORMATS``. A file already stored is not read again."""
+    if upload and not upload._committed:
+        upload.open('rb')
+        try:
+            Image.open(BytesIO(upload.read()), formats=FORMATS).close()
+        except (UnidentifiedImageError, OSError):
+            raise ValidationError("Use a JPEG, PNG, WebP or GIF picture.")
+        finally:
+            upload.seek(0)
+
+
 class CompressedImageField(models.ImageField):
-    """An image field that compresses each new upload with ``compress`` before it is stored. A file Pillow can't read
-    is stored as it came, so nothing uploaded is lost."""
+    """An image field that compresses each new upload with ``compress`` before it is stored. Only ``FORMATS`` are
+    read: a form refuses anything else, and a save from code stores it as it came."""
+    default_validators = [a_picture_we_keep]
 
     def __init__(self, *args, max_size=(1600, 1600), **kwargs):
         self.max_size = max_size

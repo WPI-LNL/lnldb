@@ -21,8 +21,20 @@ Alden Hall wants it, not every Allen.
 Names and titles (event name, location, client, crew chiefs; a person's names,
 username and email; a client's names; a meeting's type, date and attachment
 names; a report's crew chief and event) are scored word by word with RapidFuzz
-in memory. LNL's tables are small (thousands of rows), so this takes
-milliseconds and works the same on SQLite and MySQL.
+in memory, which works the same on SQLite and MySQL. LNL's tables are small
+(thousands of rows), but reading and splitting every name is still most of a
+search's time: about 0.2 seconds for all the kinds on a copy of the real data.
+
+The top bar searches again at each pause in typing, so each kind's names, once
+read and split for a person, are kept in the process for ``KEEP_SECONDS`` and
+the next few searches only score them (about 0.05 seconds). They are kept per
+person, since who is searching decides which records are read. Saving or
+deleting an event, meeting, person or group in the same process empties the
+store. A change made in another process, or without a save (``update``,
+``bulk_create``), is not found by name, or is still found, by that person for
+up to those seconds. The long text is always asked of the database, and so are
+the hits about to be shown: one this person may no longer see, or that is gone,
+is left out, so only the count beside a kind can be behind.
 
 Long text is matched exactly, by the database, since a typo-tolerant pass over
 paragraphs finds nonsense. Each kind lists its long text in ``text_fields``,
@@ -48,10 +60,12 @@ allowed to see them. Pages are offered only if the menus would offer them.
 import datetime
 import functools
 import re
+import time
 import unicodedata
 
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.db.models.signals import m2m_changed, post_delete, post_save
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
@@ -125,7 +139,7 @@ def word_scores(word, vocabulary):
     """
     ``{token: score}`` for every word of the vocabulary this typed word is found
     in. Scored once per search over the distinct words of a kind of record,
-    rather than once per record, which keeps a search to milliseconds.
+    rather than once per record, which keeps the scoring to a few milliseconds.
     """
     found = {}
     for t in vocabulary:
@@ -311,6 +325,38 @@ def _rank(query_words, rows, text_ids=()):
     return hits
 
 
+# -- Names kept between searches -------------------------------------------------
+
+#: How long a kind's names are kept for one person, and how many sets of them at most (five kinds a person).
+KEEP_SECONDS = 30
+KEEP_MOST = 40
+#: The apps whose records are searched, or decide who sees which (groups and permissions).
+_SEARCHED_APPS = {'events', 'meetings', 'accounts', 'auth'}
+_kept = {}
+
+
+def kept_rows(kind, user, filters, build):
+    """ The rows ``build()`` returns, read again only when this person's last ones are older than ``KEEP_SECONDS``.
+    Rows are shared by the searches that follow, so nothing may change them. """
+    key = (kind.key, user.pk, tuple(sorted(filters.items())))
+    now = time.monotonic()
+    kept = _kept.get(key)
+    if kept is None or now - kept[0] > KEEP_SECONDS:
+        if len(_kept) >= KEEP_MOST:
+            _kept.clear()
+        kept = _kept[key] = (now, build())
+    return kept[1]
+
+
+def _forget(sender, **kwargs):
+    if sender._meta.app_label in _SEARCHED_APPS:
+        _kept.clear()
+
+
+for _signal in (post_save, post_delete, m2m_changed):
+    _signal.connect(_forget, dispatch_uid='data.search.forget')
+
+
 # -- Kinds of record -----------------------------------------------------------
 
 class Kind:
@@ -327,6 +373,14 @@ class Kind:
 
     #: Show an excerpt for every hit, not only those found in their long text.
     always_excerpt = False
+    #: The names ``filters_from`` reads from the address, which the results page keeps in its links.
+    filter_names = ()
+    #: The Bootstrap icon beside a hit of this kind in the top bar's drop-down.
+    icon = 'dot'
+
+    def quick_row(self, obj):
+        """ Label, detail line and address of one record in the top bar's drop-down. """
+        return {'label': str(obj), 'meta': '', 'url': '#'}
 
     def allowed(self, user):
         """ Whether this person may open the kind's pages, and so search it. """
@@ -366,12 +420,15 @@ class Kind:
             h.fields = fields
         return hits
 
-    def load(self, hits):
-        """ Fill in ``hit.obj`` for the hits about to be shown, and where each was found. """
-        objs = self.objects([h.pk for h in hits])
+    def load(self, hits, user):
+        """ Fill in ``hit.obj`` for the hits about to be shown, and where each was found. Returns the hits to show:
+        those whose record this person may see now, whatever the kept names said. """
+        objs = self.objects([h.pk for h in hits], user)
+        hits = [h for h in hits if h.pk in objs]
         for h in hits:
-            h.obj = objs.get(h.pk)
+            h.obj = objs[h.pk]
         self.add_excerpts([h for h in hits if h.fields and (self.always_excerpt or h.text_only)])
+        return hits
 
     def add_excerpts(self, hits):
         """ For each hit, the piece of its long text holding the most typed words, and a stretch of it. """
@@ -397,8 +454,8 @@ class Kind:
                 h.excerpt = excerpt(best[0], h.words)
                 h.where, h.anchor = best[1], best[2]
 
-    def objects(self, pks):
-        """ ``{pk: record}``, with what the results page shows of each. """
+    def objects(self, pks, user):
+        """ ``{pk: record}`` of those this person may see, with what the results page shows of each. """
         raise NotImplementedError
 
     def filters_from(self, params):
@@ -417,6 +474,14 @@ def _month_words(month):
     return first.strftime('%B').lower(), first.strftime('%b').lower()
 
 
+def _short_date(dt):
+    """ "Mar 4, 2024", for a drop-down's detail line. """
+    if not dt:
+        return ''
+    local = timezone.localtime(dt)
+    return '%s %d, %d' % (local.strftime('%b'), local.day, local.year)
+
+
 def _years_and_months(dt):
     """ Words that let "gbm march 2024" find a meeting by its date. """
     if not dt:
@@ -426,7 +491,7 @@ def _years_and_months(dt):
 
 
 class Events(Kind):
-    key, title, noun = 'events', 'Events', 'event'
+    key, title, noun, icon = 'events', 'Events', 'event', 'calendar-event'
 
     #: Service filter: category name -> the old (pre-2019) event's field for it.
     OLD_SERVICE_FIELD = {'Lighting': 'Event___lighting', 'Sound': 'Event___sound',
@@ -455,6 +520,8 @@ class Events(Kind):
         from events.models import BaseEvent
         from events.visibility import visible_to
         return visible_to(user, BaseEvent.objects.all())
+
+    filter_names = ('from', 'to', 'when', 'service', 'location')
 
     def filters_from(self, params):
         f = {}
@@ -496,8 +563,13 @@ class Events(Kind):
         return qs
 
     def search(self, user, query_words, filters):
-        from events.models import BaseEvent, Location, Organization, Position
         qs = self.apply_filters(self.visible(user), filters)
+        return self.ranked(user, query_words, kept_rows(self, user, filters, lambda: self.rows(qs)), qs)
+
+    @staticmethod
+    def rows(qs):
+        """ ``(pk, words, start, name)`` of each of these events: its name, place, clients and crew chiefs. """
+        from events.models import BaseEvent, Location, Organization, Position
         # Places, clients and people are on many events each, so their names are read and split once, not per event.
         places = _words_by_pk(Location.objects.all(), 'name', 'building__name')
         clients = _words_by_pk(Organization.objects.all(), 'name', 'shortname')
@@ -513,16 +585,21 @@ class Events(Kind):
         for pk, chief in chief_rows.values_list('event', 'person'):
             if pk in rows:
                 rows[pk][0].extend(people.get(chief, []))
-        return self.ranked(user, query_words, [(pk, r[0], r[1], r[2]) for pk, r in rows.items()], qs)
+        return [(pk, r[0], r[1], r[2]) for pk, r in rows.items()]
 
-    def objects(self, pks):
-        from events.models import BaseEvent, with_bills
-        qs = with_bills(BaseEvent.objects.filter(pk__in=pks)).select_related('location__building').prefetch_related('org')
+    def quick_row(self, obj):
+        when = _short_date(obj.datetime_start)
+        return {'label': obj.event_name, 'meta': ' · '.join(x for x in (when, str(obj.location or '')) if x),
+                'url': reverse('events:detail', args=[obj.pk])}
+
+    def objects(self, pks, user):
+        from events.models import with_bills
+        qs = with_bills(self.visible(user).filter(pk__in=pks)).select_related('location__building').prefetch_related('org')
         return {e.pk: e for e in qs}
 
 
 class People(Kind):
-    key, title, noun = 'people', 'People', 'person'
+    key, title, noun, icon = 'people', 'People', 'person', 'person'
 
     GROUPS = ('Active', 'Officer', 'Associate', 'Away', 'Inactive', 'Alumni')
 
@@ -530,6 +607,7 @@ class People(Kind):
         return user.has_perm('accounts.view_member') or user.has_perm('accounts.view_user')
 
     def visible(self, user):
+        # The list form of accounts.perms.may_open_profile, without its rule for one person: keep the two in step.
         qs = get_user_model().objects.all()
         members = Q(groups__name__in=MEMBER_GROUPS)
         if not user.has_perm('accounts.view_user'):
@@ -538,6 +616,8 @@ class People(Kind):
         elif not user.has_perm('accounts.view_member'):
             qs = qs.exclude(pk__in=get_user_model().objects.filter(members).values('pk'))
         return qs
+
+    filter_names = ('group', 'student')
 
     def filters_from(self, params):
         f = {}
@@ -568,21 +648,25 @@ class People(Kind):
 
     def search(self, user, query_words, filters):
         qs = self.apply_filters(self.visible(user), filters).distinct()
-        rows = []
-        for pk, first, last, nick, username, email in qs.values_list(
-                'pk', 'first_name', 'last_name', 'nickname', 'username', 'email'):
-            local = (email or '').split('@')[0]
-            rows.append((pk, words_of(first, last, nick, username, local), None,
-                         '%s %s' % (last or '', first or '')))
-        return _rank(query_words, rows)
 
-    def objects(self, pks):
-        qs = get_user_model().objects.filter(pk__in=pks).prefetch_related('groups')
+        def rows():
+            return [(pk, words_of(first, last, nick, username, (email or '').split('@')[0]), None,
+                     '%s %s' % (last or '', first or ''))
+                    for pk, first, last, nick, username, email in qs.values_list(
+                        'pk', 'first_name', 'last_name', 'nickname', 'username', 'email')]
+        return _rank(query_words, kept_rows(self, user, filters, rows))
+
+    def quick_row(self, obj):
+        return {'label': str(obj), 'meta': obj.group_str.strip() or obj.username,
+                'url': reverse('accounts:detail', args=[obj.pk])}
+
+    def objects(self, pks, user):
+        qs = self.visible(user).filter(pk__in=pks).prefetch_related('groups')
         return {u.pk: u for u in qs}
 
 
 class Clients(Kind):
-    key, title, noun = 'clients', 'Clients', 'client'
+    key, title, noun, icon = 'clients', 'Clients', 'client', 'building'
 
     def allowed(self, user):
         return user.has_perm('events.view_org')
@@ -600,21 +684,25 @@ class Clients(Kind):
     def search(self, user, query_words, filters):
         from events.models import Organization
         qs = Organization.objects.all()
-        rows = []
-        for pk, name, short, email, archived in qs.values_list(
-                'pk', 'name', 'shortname', 'exec_email', 'archived'):
-            # Archived clients still turn up, after the current ones.
-            rows.append((pk, words_of(name, short, (email or '').split('@')[0]), None,
-                         ('~' if archived else '') + (name or '')))
-        return self.ranked(user, query_words, rows, qs)
 
-    def objects(self, pks):
+        def rows():
+            # Archived clients still turn up, after the current ones.
+            return [(pk, words_of(name, short, (email or '').split('@')[0]), None, ('~' if archived else '') + (name or ''))
+                    for pk, name, short, email, archived in qs.values_list(
+                        'pk', 'name', 'shortname', 'exec_email', 'archived')]
+        return self.ranked(user, query_words, kept_rows(self, user, filters, rows), qs)
+
+    def quick_row(self, obj):
+        return {'label': obj.name, 'meta': 'Archived client' if obj.archived else 'Client',
+                'url': reverse('orgs:detail', args=[obj.pk])}
+
+    def objects(self, pks, user):
         from events.models import Organization
         return {o.pk: o for o in Organization.objects.filter(pk__in=pks)}
 
 
 class Meetings(Kind):
-    key, title, noun = 'meetings', 'Meetings', 'meeting'
+    key, title, noun, icon = 'meetings', 'Meetings', 'meeting', 'people'
 
     def allowed(self, user):
         return user.has_perm('meetings.view_mtg_attendance')
@@ -638,8 +726,13 @@ class Meetings(Kind):
         return fields
 
     def search(self, user, query_words, filters):
-        from meetings.models import Meeting, MtgAttachment
+        from meetings.models import Meeting
         qs = Meeting.objects.all()
+        return self.ranked(user, query_words, kept_rows(self, user, filters, lambda: self.rows(qs, user)), qs)
+
+    def rows(self, qs, user):
+        """ ``(pk, words, when, type)`` of each meeting: its type, place, date and the names of its attachments. """
+        from meetings.models import MtgAttachment
         rows = {}
         for pk, kind, when, loc in qs.values_list('pk', 'meeting_type__name', 'datetime', 'location__name'):
             rows[pk] = (pk, words_of(kind, loc, 'meeting') + _years_and_months(when), when, kind or '')
@@ -650,9 +743,13 @@ class Meetings(Kind):
         for pk, name in files.values_list('meeting_id', 'name'):
             if pk in rows:
                 rows[pk][1].extend(words_of(name))
-        return self.ranked(user, query_words, list(rows.values()), qs)
+        return list(rows.values())
 
-    def objects(self, pks):
+    def quick_row(self, obj):
+        return {'label': '%s meeting' % obj.meeting_type, 'meta': _short_date(obj.datetime),
+                'url': reverse('meetings:detail', args=[obj.pk])}
+
+    def objects(self, pks, user):
         from meetings.models import Meeting
         qs = Meeting.objects.filter(pk__in=pks).select_related('meeting_type', 'location')
         return {m.pk: m for m in qs}
@@ -673,23 +770,33 @@ class Reports(Kind):
     def text_fields(self, user):
         return [('report', 'Report', '#reports')]
 
-    def search(self, user, query_words, filters):
+    def visible(self, user):
+        """ Finished reports on an event this person may see, or on a group holding one. """
         from events.models import CCReport
         events = Events().visible(user)
-        qs = CCReport.objects.filter(
+        return CCReport.objects.filter(
             Q(event__in=events.values('pk')) | Q(group__in=events.filter(group__isnull=False).values('group')),
             draft=False)
-        rows = []
-        for pk, event, group, start, written, first, last, nick in qs.values_list(
-                'pk', 'event__event_name', 'group__name', 'event__datetime_start', 'created_on',
-                'crew_chief__first_name', 'crew_chief__last_name', 'crew_chief__nickname'):
-            about = event or group or ''
-            rows.append((pk, words_of(about, first, last, nick, 'report'), start or written, about))
-        return self.ranked(user, query_words, rows, qs)
 
-    def objects(self, pks):
-        from events.models import CCReport
-        qs = CCReport.objects.filter(pk__in=pks).select_related('event', 'group', 'crew_chief')
+    def search(self, user, query_words, filters):
+        qs = self.visible(user)
+
+        def rows():
+            found = []
+            for pk, event, group, start, written, first, last, nick in qs.values_list(
+                    'pk', 'event__event_name', 'group__name', 'event__datetime_start', 'created_on',
+                    'crew_chief__first_name', 'crew_chief__last_name', 'crew_chief__nickname'):
+                about = event or group or ''
+                found.append((pk, words_of(about, first, last, nick, 'report'), start or written, about))
+            return found
+        return self.ranked(user, query_words, kept_rows(self, user, filters, rows), qs)
+
+    def quick_row(self, obj):
+        return {'label': str(obj.event.event_name if obj.event_id else obj.group), 'meta': 'Report by %s' % obj.crew_chief,
+                'url': reverse('events:detail', args=[obj.event_id]) if obj.event_id else obj.group.get_absolute_url()}
+
+    def objects(self, pks, user):
+        qs = self.visible(user).filter(pk__in=pks).select_related('event', 'group', 'crew_chief')
         return {r.pk: r for r in qs}
 
 
@@ -715,8 +822,9 @@ class Pages(Kind):
             h.obj = found[h.pk]
         return hits
 
-    def load(self, hits):
+    def load(self, hits, user):
         """ Nothing to load: :meth:`search` filled each hit in. """
+        return hits
 
 
 KINDS = [Pages(), Events(), People(), Clients(), Meetings(), Reports()]

@@ -1,60 +1,7 @@
-/* Spreadsheet ledger: column visibility, multi-select, bulk action bar.
+/* Spreadsheet ledger: multi-select and the bulk action bar. Which columns show is the site's Columns menu (lnl.js).
    jQuery and Bootstrap 5; written in ES5, like the rest of lnldb's scripts. */
 (function ($) {
     'use strict';
-
-    var STORAGE_KEY = 'lnl.finance.ledger.columns';
-
-    /* ---- Column visibility ------------------------------------------------ */
-    function applyColumns(hidden) {
-        $('#fin-ledger-table [data-col]').each(function () {
-            var col = $(this).data('col');
-            $(this).toggle($.inArray(col, hidden) === -1);
-        });
-        $('.fin-col-check').each(function () {
-            var col = $(this).data('col');
-            $(this).prop('checked', $.inArray(col, hidden) === -1);
-        });
-    }
-
-    function loadHidden() {
-        try {
-            var raw = window.localStorage.getItem(STORAGE_KEY);
-            if (raw) { return JSON.parse(raw); }
-        } catch (e) { /* localStorage unavailable; fall through to defaults */ }
-        // Default: hide everything not marked default in LEDGER_COLUMNS.
-        var hidden = [];
-        $('.fin-col-check').each(function () {
-            if (!$(this).is(':checked')) { hidden.push($(this).data('col')); }
-        });
-        return hidden;
-    }
-
-    function saveHidden(hidden) {
-        try {
-            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(hidden));
-        } catch (e) { /* non-fatal */ }
-    }
-
-    var hiddenCols = loadHidden();
-    applyColumns(hiddenCols);
-
-    $('#fin-column-picker').on('click', '.fin-col-toggle', function (e) {
-        e.preventDefault();
-        e.stopPropagation();  // keep the dropdown open while toggling
-        var col = $(this).data('col');
-        var index = $.inArray(col, hiddenCols);
-        if (index === -1) { hiddenCols.push(col); } else { hiddenCols.splice(index, 1); }
-        saveHidden(hiddenCols);
-        applyColumns(hiddenCols);
-    });
-
-    $('#fin-col-reset').on('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        try { window.localStorage.removeItem(STORAGE_KEY); } catch (err) { /* non-fatal */ }
-        window.location.reload();
-    });
 
     /* ---- Multi-select ----------------------------------------------------- */
     var $bar = $('#fin-bulk-bar');

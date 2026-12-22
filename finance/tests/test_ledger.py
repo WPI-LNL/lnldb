@@ -18,6 +18,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from events.tests.generators import Event2019Factory, OrgFactory
 from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, ProjectTag,
                             RuleOverride, TransactionStatus, reset_finance_cache)
 from finance.tests.test_views import FinanceViewTestCase
@@ -344,6 +345,28 @@ class BulkActionGuardTests(FinanceViewTestCase):
                 description='Gaff tape', fund_source=fund('legacy'), lnl_spend_category=category('consumables'))
         self.assertLessEqual(count(), few)
 
+    def test_entries_linked_to_events_take_no_more_queries(self):
+        """ The Client type column reads each event's client, which has to come with the entries. """
+        def add(count):
+            for _ in range(count):
+                line = self.make_txn(op='OT-E%d' % ParsedTransaction.objects.count(), amount='50.00')
+                ParsedTransaction.objects.create(
+                    parent_transaction=line, amount=Decimal('50.00'), effective_date=line.accounting_date,
+                    description='Show payment', linked_event=Event2019Factory(billing_org=OrgFactory()))
+        self.assertQueriesHold(reverse('finance:ledger') + '?fy=2026', add)
+
+    def test_a_projects_entries_take_no_more_queries(self):
+        """ A project's page prints the category and the fund of every entry it lists. """
+        def add(count):
+            for _ in range(count):
+                line = self.make_txn(op='OT-P%d' % ParsedTransaction.objects.count(), amount='-10.00')
+                ParsedTransaction.objects.create(
+                    parent_transaction=line, amount=Decimal('-10.00'), effective_date=line.accounting_date,
+                    description='Gaff tape', fund_source=fund('legacy'), lnl_spend_category=category('consumables'),
+                    project_tag=tag)
+        tag = ProjectTag.objects.create(name='Fog machines')
+        self.assertQueriesHold(reverse('finance:projects-detail', args=[tag.pk]) + '?fy=2026', add)
+
     def test_an_entry_charged_to_a_funding_request_keeps_its_fund(self):
         """
         The fund and the FR line are a pair. Changing one in bulk without the
@@ -489,6 +512,10 @@ class LedgerReceiptTests(FinanceViewTestCase):
 
     def _ledger(self):
         return self.client.get(reverse('finance:ledger'), {'fy': 'all'})
+
+    def test_the_columns_menu_is_told_which_columns_start_hidden(self):
+        self.assertContains(self._ledger(), 'data-lnl-columns-hidden="partition,client_type,services,fr_line,'
+                                            'workday_ref,ledger_account,receipt"')
 
     def test_the_receipt_is_not_in_the_page_without_the_permission(self):
         response = self._ledger()

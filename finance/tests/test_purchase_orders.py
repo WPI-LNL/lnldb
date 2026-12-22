@@ -523,7 +523,7 @@ class ReviewPageTests(PurchaseOrderTestCase, FinanceViewTestCase):
         self.assertContains(page, 'budget.csv is neither a journal export nor a purchase order report.')
         self.assertNotContains(page, 'two journal exports')
 
-    def test_cancelling_writes_nothing(self):
+    def test_canceling_writes_nothing(self):
         self.upload(self.report_file())
         response = self.client.post(reverse('finance:po-review'), {'cancel': '1'}, follow=True)
         self.assertContains(response, 'Nothing was encumbered')

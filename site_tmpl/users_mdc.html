@@ -79,7 +79,7 @@
         </section>
         <section class="lnl-section mt-4" aria-labelledby="not-agreed">
             <h2 class="lnl-section-title" id="not-agreed">Haven&rsquo;t agreed to the guidelines <span class="lnl-count">{{ not_agreed|length }}</span></h2>
-            <p class="lnl-empty mb-2">Active members and officers who haven&rsquo;t answered. Those who chose Not now aren&rsquo;t listed.</p>
+            <p class="lnl-empty mb-2">Officers, Active and Away members who haven&rsquo;t answered. Those who chose Not now aren&rsquo;t listed.</p>
             <ul class="lnl-links">
                 {% for user in not_agreed %}
                     <li><a href="{% url 'accounts:detail' user.pk %}">{{ user }}</a></li>

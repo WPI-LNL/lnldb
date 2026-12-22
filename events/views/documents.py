@@ -9,6 +9,7 @@ from django.urls.base import reverse
 
 from data.views import serve_file
 from events import documents, groups, pricing
+from events.edits import tell_of_charges
 from events.forms import AcceptQuoteForm, MakeDocumentForm, RepriceForm
 from events.models import BaseEvent, Document, Event2019, EventGroup
 from events.visibility import can_view
@@ -119,16 +120,17 @@ def reprice(request, id):
     if event.closed or event.prices_frozen_on is None:
         messages.error(request, 'Event is closed.' if event.closed else "This event's prices aren't fixed.")
         return HttpResponseRedirect(back)
-    was = event.cost_total
     form = RepriceForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         set_revision_comment('Repriced from the price list. %s' % form.cleaned_data['reason'], None)
         pricing.reprice(event)
         event.save()  # saving the event gives the change a revision in its history
+        tell_of_charges(event, request.user, 'Prices (priced from the price list again)')
         messages.success(request, "Priced from %s again. A new quote or bill fixes the prices." % (
             event.pricelist or 'the base prices'))
         return HttpResponseRedirect(back)
+    pricing.load([event])  # only to show: nothing was repriced on the way here
     return render(request, 'event_reprice.html', {
-        'event': event, 'form': form, 'was': was, 'now': pricing.price_after_repricing(event),
+        'event': event, 'form': form, 'was': event.cost_total, 'now': pricing.price_after_repricing(event),
         'quote': next((document for document in documents.history(event)
                        if document.kind == Document.Kind.QUOTE and document.counts), None)})

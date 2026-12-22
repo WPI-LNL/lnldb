@@ -9,6 +9,7 @@ from django.core import mail
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import UserPreferences
 from data.tests.util import ViewTestCase
@@ -16,7 +17,8 @@ from events.models import BaseEvent
 from events.states import State
 from events.tests.generators import Event2019Factory, LeadFactory, UserFactory
 
-from . import bulk, lockbox, reminders, tempids
+from . import bulk, lockbox, reminders, removal, tempids
+from .forms import MoveForm
 from .models import (Access, AccessLevel, AccessReason, AccessRequest, BoxEvent, KeyRing, RequestLine,
                      TempCard, TempIDRequest, TempIDSettings, suggest_end)
 
@@ -131,11 +133,25 @@ class AccessPageTests(ViewTestCase):
         self.add(**{'take_%d' % self.office.pk: 'on', 'reasons_%d' % self.office.pk: [self.former.pk],
                     'ends_%d' % self.office.pk: ''})
         self.assertEqual({(a.level, a.ends) for a in Access.objects.all()},
-                         {(self.board, suggest_end([self.current], self.person, datetime.date.today())),
+                         {(self.board, suggest_end([self.current], self.person, timezone.localdate())),
                           (self.office, datetime.date(2032, 5, 31))})
         page = self.client.get(reverse('access:new'), {'person': self.person.pk})
         self.assertEqual(page.context['form'].rows, [])
         self.assertContains(page, 'Already on')
+
+    def test_more_levels_ask_the_database_no_more(self):
+        self.grant('view_access', 'add_access')
+
+        def add(n):
+            for _ in range(n):
+                number = AccessLevel.objects.count()
+                AccessLevel.objects.create(name='Student Org - Example - Room %d' % number, short_name='Room %d' % number)
+        self.assertQueriesHold('%s?person=%d' % (reverse('access:new'), self.person.pk), add)
+        page = self.client.get(reverse('access:new'), {'person': self.person.pk})
+        self.assertEqual(len(page.context['form'].rows), 7)
+        for row in page.context['form'].rows:  # every level still offers every reason
+            self.assertEqual([choice.choice_label for choice in row['reasons']],
+                             ['Advisor', 'Current Exec', 'Former Exec', 'Interim'])
 
     def test_the_temp_id_level_is_only_given_through_temp_ids(self):
         self.grant('view_access', 'add_access')
@@ -153,6 +169,18 @@ class AccessPageTests(ViewTestCase):
         self.assertContains(self.add(**{'take_%d' % self.board.pk: '', 'reasons_%d' % self.board.pk: []}),
                             'Tick a level to add.')
         self.assertContains(self.add(**{'reasons_%d' % self.board.pk: []}), 'Tick at least one reason.')
+
+    def test_every_status_add_access_offers_can_reach_active_from_the_pages(self):
+        """Requested isn't offered: a row added that way is on no request, so nothing could mark it done or refused."""
+        from .forms import AddAccessForm
+        self.assertEqual([status for status, _ in AddAccessForm.LEVEL_STATUSES], [Access.TO_REQUEST, Access.ACTIVE])
+        self.grant('view_access', 'add_access')
+        self.assertOk(self.add(status=Access.REQUESTED))  # refused: the page comes back
+        self.assertFalse(Access.objects.exists())
+        self.add(status=Access.TO_REQUEST)
+        access = Access.objects.get()
+        self.assertIn(access, bulk.waiting())  # so the next request takes it, and marking that done makes it active
+        self.assertTrue(removal.removable(access))
 
     def test_changing_keeps_the_person_level_and_status(self):
         access = Access.objects.create(person=self.person, level=self.office, ends=TODAY, status=Access.TO_REQUEST)
@@ -249,8 +277,8 @@ class AccessPageTests(ViewTestCase):
         self.assertEqual(waiting.status, Access.ACTIVE)
 
     def test_ending_soon_and_ended(self):
-        soon = datetime.date.today() + datetime.timedelta(days=10)
-        past = datetime.date.today() - datetime.timedelta(days=1)
+        soon = timezone.localdate() + datetime.timedelta(days=10)
+        past = timezone.localdate() - datetime.timedelta(days=1)
         Access.objects.create(person=self.person, level=self.office, ends=soon, status=Access.ACTIVE)
         Access.objects.create(person=UserFactory.create(is_superuser=False, first_name='Lee', last_name='Later'),
                               level=self.office, ends=soon + datetime.timedelta(days=200), status=Access.ACTIVE)
@@ -268,7 +296,7 @@ class AccessPageTests(ViewTestCase):
         self.assertContains(self.client.get(reverse('access:list') + '?show=ended'), 'Ed Ended')
 
     def test_removed_early_is_ended_too(self):
-        Access.objects.create(person=self.person, level=self.office, ends=datetime.date.today() + datetime.timedelta(
+        Access.objects.create(person=self.person, level=self.office, ends=timezone.localdate() + datetime.timedelta(
             days=300), status=Access.REMOVED)
         self.grant('view_access')
         self.assertNotContains(self.client.get(reverse('access:list')), 'Pat Example')
@@ -353,7 +381,7 @@ class BulkRequestTests(ViewTestCase):
         self.assertEqual(bulk.red_stars('Building *')[1].font.color.rgb, 'FFFF0000')
         sam_row = next(n for n, row in enumerate(rows, 1) if row[1] == 'Sam')
         self.assertEqual(sheet.cell(row=sam_row, column=14).value, bulk.REMOVE)
-        self.assertEqual(sheet.cell(row=sam_row, column=4).value.date(), datetime.date.today())  # ends the day it's made
+        self.assertEqual(sheet.cell(row=sam_row, column=4).value.date(), timezone.localdate())  # ends the day it's made
         self.assertEqual(sheet.cell(row=sam_row, column=14).font.color.rgb, 'FFFF0000')
 
     def test_a_name_is_written_as_text_never_a_formula(self):
@@ -560,16 +588,16 @@ class TempIDTests(ViewTestCase):
 
     def test_put_in_extends_held_access_and_never_shortens_it(self):
         held = Access.objects.create(person=self.user, level=self.loaner, status=Access.ACTIVE,
-                                     ends=datetime.date.today() + datetime.timedelta(days=3))
+                                     ends=timezone.localdate() + datetime.timedelta(days=3))
         made = self.approved()
-        made.ends = datetime.date.today() + datetime.timedelta(days=30)
+        made.ends = timezone.localdate() + datetime.timedelta(days=30)
         made.save()
         self.assertEqual(tempids.what_it_does(made, self.loaner), ('extend', held.ends))
         self.put_in(made)
         held.refresh_from_db()
         self.assertEqual(held.ends, made.ends)
         shorter = self.approved()
-        shorter.ends = datetime.date.today() + datetime.timedelta(days=5)
+        shorter.ends = timezone.localdate() + datetime.timedelta(days=5)
         shorter.save()
         self.assertEqual(tempids.what_it_does(shorter, self.loaner)[0], 'covered')
         self.put_in(shorter)
@@ -637,7 +665,6 @@ class ReminderTests(ViewTestCase):
 
     def setUp(self):
         super().setUp()
-        from django.utils import timezone
         self.loaner = AccessLevel.objects.create(name='Student Org - Example - Loaner', short_name='Event Card')
         self.board = AccessLevel.objects.create(name='Student Org - Example - Board', short_name='Exec Board')
         self.office = AccessLevel.objects.create(name='Student Org - Example - Office', short_name='Office Group')
@@ -672,8 +699,24 @@ class ReminderTests(ViewTestCase):
 
     def test_an_extension_is_said(self):
         Access.objects.create(person=self.chief, level=self.loaner, status=Access.ACTIVE,
-                              ends=datetime.date.today() + datetime.timedelta(days=2))
+                              ends=timezone.localdate() + datetime.timedelta(days=2))
         self.assertIn('extend', self.make_chief()[0].body)
+
+    def test_a_temp_id_whose_access_was_taken_away_early_covers_nothing(self):
+        access = Access.objects.create(person=self.chief, level=self.loaner, status=Access.ACTIVE,
+                                       ends=self.day + datetime.timedelta(1))
+        TempIDRequest.objects.create(person=self.chief, asked_by=self.chief, starts=self.day - datetime.timedelta(1),
+                                     ends=self.day + datetime.timedelta(1), status=TempIDRequest.DONE, access=access)
+        settings, days = TempIDSettings.load(), (self.day, self.day)
+        self.assertTrue(reminders.covered(self.chief, days, settings))
+        removal.remove(access, 'Left the crew')
+        self.assertFalse(reminders.covered(self.chief, days, settings))
+        self.assertEqual([m.to for m in self.make_chief()], [['cam@example.com']])
+        self.assertEqual([position.person for position, _ in reminders.uncovered()], [self.chief])
+        # A physical card has no access row, so handing one over still covers
+        TempIDRequest.objects.create(person=self.chief, asked_by=self.chief, starts=self.day, ends=self.day,
+                                     status=TempIDRequest.DONE, physical=True)
+        self.assertTrue(reminders.covered(self.chief, days, settings))
 
     def test_covered_chiefs_are_not_reminded(self):
         board = Access.objects.create(person=self.chief, level=self.board, status=Access.REQUESTED, ends=None)
@@ -709,6 +752,27 @@ class ReminderTests(ViewTestCase):
         self.assertContains(page, reminders.ask_url(self.show, self.chief).replace('&', '&amp;'))
         TempIDRequest.objects.create(person=self.chief, asked_by=self.user, starts=self.day, ends=self.day)
         self.assertEqual(self.client.get(reverse('access:temp-ids')).context['no_cover'], [])
+
+    def test_more_chiefs_and_requests_ask_the_database_no_more(self):
+        Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('approve_tempidrequest', 'put_in_tempidrequest')))
+
+        def add(n):
+            for number in range(n):
+                chief = UserFactory.create(is_superuser=False)
+                show = Event2019Factory.create(datetime_start=self.show.datetime_start,
+                                               datetime_end=self.show.datetime_end)
+                LeadFactory.create(event=show, crew_chief=chief)
+                if number % 2:  # some hold the office level, some have a temp ID waiting to be put in for other days
+                    Access.objects.create(person=chief, level=self.office, status=Access.ACTIVE)
+                TempIDRequest.objects.create(person=chief, asked_by=chief, status=TempIDRequest.APPROVED,
+                                             starts=self.day + datetime.timedelta(20),
+                                             ends=self.day + datetime.timedelta(21))
+        self.assertQueriesHold(reverse('access:temp-ids'), add)
+        page = self.client.get(reverse('access:temp-ids'))
+        self.assertEqual([office for _, office, _ in page.context['no_cover']], [False, True, False, True, False])
+        self.assertEqual(len(page.context['to_put_in']), 5)
 
     def test_asking_for_them_offers_their_event(self):
         self.make_chief()
@@ -782,6 +846,24 @@ class TempCardTests(ViewTestCase):
         self.assertEqual(self.card.state, TempCard.STORED)
         self.assertEqual([entry.state for entry in self.card.log.all()], ['stored', 'lost', 'out'])
         self.assertContains(self.client.get(reverse('access:temp-cards')), 'Card 1')
+
+    def test_more_cards_out_ask_the_database_no_more(self):
+        loans = []
+
+        def add(n):
+            for _ in range(n):
+                card = TempCard.objects.create(label='Card %d' % (TempCard.objects.count() + 1))
+                self.approved(status=TempIDRequest.DONE, card=card, put_in_on=local(2020, 4, 1, 12))  # an older loan
+                loans.append(self.approved())
+                tempids.hand_over(loans[-1], card, self.user)
+        self.assertQueriesHold(reverse('access:temp-cards'), add)
+        page = self.client.get(reverse('access:temp-cards'))
+        self.assertEqual([loan for _, loan in page.context['cards']], [None] + loans)  # Card 1 is stored
+
+    def test_what_is_hard_to_take_back_asks_first(self):
+        made = self.approved(asked_by=self.user)
+        self.assertContains(self.client.get(made.get_absolute_url()), 'data-confirm="Withdraw this request?"')
+        self.assertContains(self.client.get(reverse('access:temp-cards')), 'data-confirm="Mark Card 1 lost?"')
 
     def test_cards_need_the_permission(self):
         self.user.user_permissions.clear()
@@ -868,7 +950,7 @@ class LockboxTests(ViewTestCase):
     def test_checking_out_logs_the_box_and_tells_the_owner_and_exec(self):
         self.move('out', in_box=[self.other.pk])
         self.ring.refresh_from_db()
-        self.assertEqual((self.ring.holder, self.ring.since), (self.user, datetime.date.today()))
+        self.assertEqual((self.ring.holder, self.ring.since), (self.user, timezone.localdate()))
         event = BoxEvent.objects.get()
         self.assertEqual((list(event.in_box.all()), list(event.missing.all())), ([self.other], [self.third]))
         self.assertEqual(sorted(m.to[0] for m in mail.outbox), sorted(['officer@example.com', 'gr-lnl-vp-db@wpi.edu']))
@@ -1005,9 +1087,98 @@ class LockboxTests(ViewTestCase):
         self.assertTrue({'use_keyring', 'change_keyring'} <= set(
             officer.permissions.values_list('codename', flat=True)))
 
+    def test_the_log_names_each_move_and_what_the_check_found(self):
+        self.move('out', in_box=[self.other.pk])
+        url = reverse('access:keys')
+        page = self.client.get(url)
+        self.assertContains(page, '<h2 class="lnl-section-title" id="log">Lockbox log</h2>', html=True)
+        self.assertContains(page, '<th>Box check</th>', html=True)
+        self.assertContains(page, '<td data-label="Ring"><a href="?ring=%d#log">Ring A</a></td>' % self.ring.pk,
+                            html=True)
+        self.assertContains(page, '<a href="?person=%d#log">%s</a>' % (self.user.pk, self.user), html=True)
+        self.assertContains(page, 'Ring C missing')
+        self.assertNotContains(page, 'Show all')
+        page = self.client.get(url, {'ring': self.ring.pk})
+        self.assertContains(page, '<a href="%s#log" class="lnl-section-more fw-normal">Show all</a>' % url, html=True)
+        for name in ('ring', 'person'):  # a number longer than any id is no id
+            self.assertNotContains(self.client.get(url, {name: '9' * 30}), 'Show all')
+
+    def test_the_form_asks_for_the_same_boxes_in_the_same_order(self):
+        self.assertEqual(list(MoveForm(self.ring, 'out').fields), ['in_box', 'shown'])
+        self.assertEqual(list(MoveForm(self.ring, 'hand-off').fields), ['to', 'shown'])
+
     def test_rings_are_listed_in_their_set_order(self):
         KeyRing.objects.filter(pk=self.third.pk).update(order=1)
         page = self.client.get(reverse('access:keys'))
         self.assertEqual([ring for ring, _, _ in page.context['rings']], [self.third, self.ring, self.other])
         form = self.client.get(reverse('access:key-move', args=[self.ring.pk, 'out'])).context['form']
         self.assertEqual(list(form.fields['in_box'].queryset), [self.third, self.other])
+
+
+class SharedRuleTests(ViewTestCase):
+    """Rules several pages ask: what is held today, taking access away and keeping it, and who may take each step on
+    a temp ID."""
+
+    def setUp(self):
+        super().setUp()
+        self.level = AccessLevel.objects.create(name='Student Org - Example - Office', short_name='Office Group')
+
+    def test_held_says_the_same_for_a_list_and_for_one_row(self):
+        today = timezone.localdate()
+        for status, _ in Access.STATUSES:
+            for ends in (None, today, today - datetime.timedelta(days=1)):
+                Access.objects.create(person=UserFactory.create(), level=self.level, status=status, ends=ends)
+        held = set(Access.objects.held())
+        self.assertEqual(len(held), 2 * len(Access.HOLDING))
+        self.assertEqual(held, {access for access in Access.objects.all() if access.held})
+        self.assertEqual(set(Access.objects.not_held()), set(Access.objects.all()) - held)
+
+    def test_removing_and_keeping_follow_what_wpi_has(self):
+        never_sent = Access.objects.create(person=UserFactory.create(), level=self.level, note='Asked in March')
+        self.assertTrue(removal.removable(never_sent))
+        removal.remove(never_sent, 'Removed early: left')
+        self.assertEqual((never_sent.status, never_sent.note), (Access.REMOVED, 'Asked in March\nRemoved early: left'))
+        self.assertFalse(removal.keep(never_sent))
+        end = timezone.localdate() + datetime.timedelta(days=30)
+        active = Access.objects.create(person=UserFactory.create(), level=self.level, status=Access.ACTIVE, ends=end)
+        removal.remove(active, 'Removed early: left')
+        self.assertEqual((active.status, active.note), (Access.TO_REMOVE, 'Removed early: left'))
+        self.assertFalse(removal.removable(active))
+        active.ends = None
+        self.assertTrue(removal.keep(active))
+        active.refresh_from_db()
+        self.assertEqual((active.status, active.ends), (Access.ACTIVE, end))
+
+    def test_each_temp_id_step_follows_one_status_and_belongs_to_someone(self):
+        def steps(user, made):
+            user = type(user).objects.get(pk=user.pk)  # permissions are read once for each copy of a person
+            return [step for step in ('approve', 'decline', 'put-in', 'hand-over', 'withdraw', 'other')
+                    if tempids.may(user, made, step)]
+
+        approver, puts_in = (UserFactory.create(is_superuser=False) for _ in range(2))
+        approver.user_permissions.add(Permission.objects.get(codename='approve_tempidrequest'))
+        puts_in.user_permissions.add(Permission.objects.get(codename='put_in_tempidrequest'))
+        today = timezone.localdate()
+        made = TempIDRequest.objects.create(person=self.user, asked_by=self.user, starts=today, ends=today)
+        self.assertEqual([steps(who, made) for who in (self.user, approver, puts_in)],
+                         [['withdraw'], ['approve', 'decline'], []])
+        made.status = TempIDRequest.APPROVED
+        self.assertEqual([steps(who, made) for who in (self.user, approver, puts_in)], [['withdraw'], [], ['put-in']])
+        made.physical = True
+        self.assertEqual([steps(who, made) for who in (self.user, approver, puts_in)],
+                         [['withdraw'], ['hand-over'], []])
+        tempids.withdraw(made)
+        made.refresh_from_db()
+        self.assertEqual(made.status, TempIDRequest.WITHDRAWN)
+        self.assertEqual([steps(who, made) for who in (self.user, approver, puts_in)], [[], [], []])
+
+    def test_put_in_has_no_button_until_the_level_is_set(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='put_in_tempidrequest'))
+        today = timezone.localdate()
+        made = TempIDRequest.objects.create(person=self.user, asked_by=self.user, starts=today, ends=today,
+                                            status=TempIDRequest.APPROVED)
+        self.assertFalse(self.client.get(made.get_absolute_url()).context['may_put_in'])
+        settings = TempIDSettings.load()
+        settings.level = self.level
+        settings.save()
+        self.assertTrue(self.client.get(made.get_absolute_url()).context['may_put_in'])

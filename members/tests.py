@@ -2,9 +2,12 @@
 and restoring, and the CPD authorization page."""
 import logging
 from datetime import date, datetime, timedelta, timezone as dt_timezone
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from data.tests.util import ViewTestCase
+from accounts.models import Officer
 from events.tests.generators import UserFactory
 from django.urls.base import reverse
 from django.utils.dateformat import format
@@ -21,30 +24,55 @@ class TrainingTests(ViewTestCase):
         self.user2 = UserFactory.create(password="123")
         self.training_type = models.TrainingType.objects.create(name="Truss Training", description="It's in the name")
         self.training = models.Training.objects.create(
-            training_type=self.training_type, date=date.today(), trainer=self.user, recorded_by=self.user
+            training_type=self.training_type, date=timezone.localdate(), trainer=self.user, recorded_by=self.user
         )
         self.trainee = models.Trainee.objects.create(training=self.training, person=self.user2)
+
+    def test_the_admin_doesnt_list_everyone_for_each_trainee(self):
+        self.user.is_superuser = True
+        self.user.save()
+        url = reverse('admin:members_training_change', args=[self.training.pk])
+
+        def add(n):
+            for _ in range(n):
+                models.Trainee.objects.create(training=self.training, person=UserFactory.create(last_name='Extra'))
+
+        def asked():
+            with CaptureQueriesContext(connection) as queries:
+                self.assertOk(self.client.get(url))
+            return len(queries)
+        add(2)
+        asked()  # the first look fills Django's own caches
+        two = asked()
+        add(3)
+        self.assertEqual(asked() - two, 3)  # one more for each trainee, the name beside their id box, and no more
+        page = self.client.get(url)
+        self.assertNotContains(page, '<option')  # the type can't change, and people are typed by id
+        self.assertContains(page, 'name="trainer" value="%d"' % self.user.pk)
+        self.assertQueriesHold(reverse('admin:members_training_changelist'), lambda n: [
+            models.Training.objects.create(training_type=self.training_type, date=timezone.localdate(), trainer=self.user,
+                                           recorded_by=self.user) for _ in range(n)])
 
     def test_trainee_is_expired(self):
         # No expiry
         self.assertFalse(self.trainee.is_expired())
 
         # Expiry in the future, and expiry today, still count
-        self.trainee.expiration_date = date.today() + timedelta(days=1)
+        self.trainee.expiration_date = timezone.localdate() + timedelta(days=1)
         self.assertFalse(self.trainee.is_expired())
-        self.trainee.expiration_date = date.today()
+        self.trainee.expiration_date = timezone.localdate()
         self.assertFalse(self.trainee.is_expired())
 
         # Expiry in the past
-        self.trainee.expiration_date = date.today() + timedelta(days=-1)
+        self.trainee.expiration_date = timezone.localdate() + timedelta(days=-1)
         self.assertTrue(self.trainee.is_expired())
 
     def test_expiry_is_per_person(self):
         # Expiring one person leaves the others in the same session valid, and the session's default is ignored
         other = models.Trainee.objects.create(training=self.training, person=self.user)
-        self.trainee.expiration_date = date.today() + timedelta(days=-1)
+        self.trainee.expiration_date = timezone.localdate() + timedelta(days=-1)
         self.trainee.save()
-        self.training.expiration_date = date.today() + timedelta(days=-30)
+        self.training.expiration_date = timezone.localdate() + timedelta(days=-30)
         self.training.save()
         self.assertFalse(self.trainee.is_valid())
         other.refresh_from_db()
@@ -54,12 +82,12 @@ class TrainingTests(ViewTestCase):
         # Training should be valid if it hasn't been revoked and has not expired
         self.assertTrue(self.trainee.is_valid())
 
-        self.trainee.expiration_date = date.today() + timedelta(days=-1)
+        self.trainee.expiration_date = timezone.localdate() + timedelta(days=-1)
         self.trainee.save()
 
         self.assertFalse(self.trainee.is_valid())
 
-        self.trainee.expiration_date = date.today()
+        self.trainee.expiration_date = timezone.localdate()
         self.trainee.save()
         self.trainee.revoked = True
         self.trainee.save()
@@ -68,7 +96,7 @@ class TrainingTests(ViewTestCase):
 
     def test_trainee_was_valid_on(self):
         # Try date before training
-        now = date.today()
+        now = timezone.localdate()
         days_past_2 = now + timedelta(days=-2)
         days_future_2 = now + timedelta(days=2)
         self.assertFalse(self.trainee.was_valid_on(days_past_2))
@@ -77,10 +105,10 @@ class TrainingTests(ViewTestCase):
         self.trainee.expiration_date = days_future_2
         self.trainee.save()
 
-        self.assertTrue(self.trainee.was_valid_on(date.today()))
+        self.assertTrue(self.trainee.was_valid_on(timezone.localdate()))
 
         # Try date after expiration
-        self.assertFalse(self.trainee.was_valid_on(date.today() + timedelta(days=3)))
+        self.assertFalse(self.trainee.was_valid_on(timezone.localdate() + timedelta(days=3)))
 
         # Check that if it was revoked it was valid on date before revocation
         self.trainee.revoked = True
@@ -101,7 +129,7 @@ class TrainingTests(ViewTestCase):
         # Create some extra data
         training_type2 = models.TrainingType.objects.create(name="Lift Training", description="Lifts!!!")
         training2 = models.Training.objects.create(
-            training_type=training_type2, date=date.today() + timedelta(days=-1), trainer=self.user,
+            training_type=training_type2, date=timezone.localdate() + timedelta(days=-1), trainer=self.user,
             recorded_by=self.user
         )
         models.Trainee.objects.create(training=training2, person=self.user)
@@ -120,7 +148,7 @@ class TrainingTests(ViewTestCase):
 
         # Active members by default; ?who=all for everyone. Each cell shows the person's own expiry.
         from django.contrib.auth.models import Group
-        self.trainee.expiration_date = date.today() + timedelta(days=200)
+        self.trainee.expiration_date = timezone.localdate() + timedelta(days=200)
         self.trainee.save()
         url = reverse("members:training:list")
         self.assertNotContains(self.client.get(url), str(self.user2))
@@ -152,7 +180,7 @@ class TrainingTests(ViewTestCase):
         self.assertOk(self.client.get(url))
 
         def data(**changes):
-            base = {'training_type': str(self.training_type.pk), 'date': date.today(), 'trainer': str(self.user.pk),
+            base = {'training_type': str(self.training_type.pk), 'date': timezone.localdate(), 'trainer': str(self.user.pk),
                     'trainees': [str(self.user2.pk)], 'expiration_date': '', 'notes': '', 'save': 'Save'}
             base.update(changes)
             return base
@@ -169,25 +197,25 @@ class TrainingTests(ViewTestCase):
 
         # The trainer must have held the training on the day; "Record anyway" is only offered once that fails
         self.assertNotContains(self.client.get(url), 'Record anyway')
-        resp = self.client.post(url, data(expiration_date=date.today() + timedelta(days=365)))
+        resp = self.client.post(url, data(expiration_date=timezone.localdate() + timedelta(days=365)))
         self.assertContains(resp, 'has no Truss Training on record')
         self.assertContains(resp, 'Record anyway')
         before = models.Training.objects.count()
-        resp = self.client.post(url, data(expiration_date=date.today() + timedelta(days=365), record_anyway='on'))
+        resp = self.client.post(url, data(expiration_date=timezone.localdate() + timedelta(days=365), record_anyway='on'))
         self.assertEqual(models.Training.objects.count(), before + 1)
 
         # With a record of their own it goes through without the box; the expiry is copied onto each person
         models.Trainee.objects.create(training=self.training, person=self.user)
-        resp = self.client.post(url, data(expiration_date=date.today() + timedelta(days=365)))
+        resp = self.client.post(url, data(expiration_date=timezone.localdate() + timedelta(days=365)))
         session = self.latest_session()
         self.assertRedirects(resp, reverse("members:training:session", args=[session.pk]))
         recorded = session.trainees.get()
         self.assertEqual(recorded.person, self.user2)
-        self.assertEqual(recorded.expiration_date, date.today() + timedelta(days=365))
+        self.assertEqual(recorded.expiration_date, timezone.localdate() + timedelta(days=365))
 
         # Nobody trains themselves, and a session can't be in the future
         self.assertContains(self.client.post(url, data(trainees=[str(self.user.pk)])), 'cannot also be trained')
-        self.assertContains(self.client.post(url, data(date=date.today() + timedelta(days=1))), 'must not be in the future')
+        self.assertContains(self.client.post(url, data(date=timezone.localdate() + timedelta(days=1))), 'must not be in the future')
 
     def test_session_pages(self):
         for name in ("members:training:sessions",):
@@ -195,7 +223,7 @@ class TrainingTests(ViewTestCase):
         self.assertOk(self.client.get(reverse("members:training:session", args=[self.training.pk])), 403)
         self.grant('view_training')
         older = models.Training.objects.create(training_type=self.training_type, recorded_by=self.user,
-                                               date=date.today() - timedelta(days=30))
+                                               date=timezone.localdate() - timedelta(days=30))
         resp = self.client.get(reverse("members:training:sessions"))
         self.assertContains(resp, reverse("members:training:session", args=[self.training.pk]))
         # Newest first, even though the list counts people (an aggregate drops Meta.ordering)
@@ -223,7 +251,7 @@ class TrainingTests(ViewTestCase):
         self.assertOk(self.client.get(url))
 
         # Three people shared the old default; one had been changed on their own and keeps theirs
-        old = date.today() + timedelta(days=30)
+        old = timezone.localdate() + timedelta(days=30)
         self.training.expiration_date = old
         self.training.save()
         self.trainee.expiration_date = old
@@ -233,10 +261,10 @@ class TrainingTests(ViewTestCase):
         own = models.Trainee.objects.create(training=self.training, person=fourth,
                                             expiration_date=old + timedelta(days=5))
         models.Trainee.objects.create(training=models.Training.objects.create(
-            training_type=self.training_type, date=date.today() - timedelta(days=10), recorded_by=self.user),
+            training_type=self.training_type, date=timezone.localdate() - timedelta(days=10), recorded_by=self.user),
             person=self.user)
 
-        new = date.today() + timedelta(days=400)
+        new = timezone.localdate() + timedelta(days=400)
         resp = self.client.post(url, {'training_type': self.training_type.pk, 'date': self.training.date,
                                       'trainer': str(self.user.pk), 'expiration_date': new, 'notes': 'Moved',
                                       'apply_expiry': 'on', 'save': 'Save'})
@@ -258,11 +286,25 @@ class TrainingTests(ViewTestCase):
                                       'trainer': str(self.user2.pk), 'record_anyway': 'on', 'save': 'Save'})
         self.assertContains(resp, 'cannot also be its trainer')
 
+    def test_a_picker_value_that_is_no_number_is_refused_not_an_error_page(self):
+        """Only a hand-altered post sends one: the form comes back and nothing is recorded."""
+        self.grant('add_training', 'change_training', 'view_training')
+        before = models.Trainee.objects.count()
+        add = reverse("members:training:session-add", args=[self.training.pk])
+        self.assertOk(self.client.post(add, {'people': '|x|', 'save': 'Add'}))
+        entry = {'training_type': str(self.training_type.pk), 'date': timezone.localdate(), 'save': 'Save'}
+        url = reverse("members:training:entry")
+        self.assertOk(self.client.post(url, dict(entry, trainer=str(self.user.pk), trainees='|x|')))
+        self.assertOk(self.client.post(url, dict(entry, trainer='abc', trainees='|%d|' % self.user2.pk)))
+        edit = reverse("members:training:session-edit", args=[self.training.pk])
+        self.assertOk(self.client.post(edit, dict(entry, trainer='abc')))
+        self.assertEqual(models.Trainee.objects.count(), before)
+
     def test_session_add_people(self):
         url = reverse("members:training:session-add", args=[self.training.pk])
         self.assertOk(self.client.get(url), 403)
         self.grant('change_training', 'view_training')
-        self.training.expiration_date = date.today() + timedelta(days=60)
+        self.training.expiration_date = timezone.localdate() + timedelta(days=60)
         self.training.save()
         self.assertOk(self.client.get(url))
 
@@ -325,18 +367,18 @@ class TrainingTests(ViewTestCase):
         self.assertContains(resp, 'id_notes')
         self.assertNotContains(resp, 'id_expiration_date')
         # Notes can be edited on an expired record too
-        self.trainee.expiration_date = date.today() - timedelta(days=1)
+        self.trainee.expiration_date = timezone.localdate() - timedelta(days=1)
         self.trainee.save()
         resp = self.client.post(url, {'notes': 'Crashed the lift into a wall', 'save': 'Save'})
         self.assertRedirects(resp, reverse("members:training:session", args=[self.training.pk]))
         self.trainee.refresh_from_db()
         self.assertEqual(self.trainee.notes, 'Crashed the lift into a wall')
-        self.assertEqual(self.trainee.expiration_date, date.today() - timedelta(days=1))
+        self.assertEqual(self.trainee.expiration_date, timezone.localdate() - timedelta(days=1))
 
         # With change_trainee, the expiry too, for this person only
         self.grant('change_trainee')
         other = models.Trainee.objects.create(training=self.training, person=self.user)
-        new = date.today() + timedelta(days=90)
+        new = timezone.localdate() + timedelta(days=90)
         self.client.post(url, {'notes': 'Retrained', 'expiration_date': new, 'save': 'Save'})
         self.trainee.refresh_from_db()
         other.refresh_from_db()
@@ -383,7 +425,7 @@ class TrainingTests(ViewTestCase):
         self.assertIn('Retrained and checked', self.trainee.notes)
 
         # An expired record can't be revoked
-        self.trainee.expiration_date = date.today() - timedelta(days=1)
+        self.trainee.expiration_date = timezone.localdate() - timedelta(days=1)
         self.trainee.save()
         self.assertContains(self.client.get(revoke, follow=True), 'not currently valid')
 
@@ -416,10 +458,10 @@ class TrainingTests(ViewTestCase):
         old_type = self.training_type
         def record(days_ago, expires_in=None, revoked=False):
             session = models.Training.objects.create(
-                training_type=old_type, date=date.today() - timedelta(days=days_ago), recorded_by=self.user)
+                training_type=old_type, date=timezone.localdate() - timedelta(days=days_ago), recorded_by=self.user)
             return models.Trainee.objects.create(
                 training=session, person=self.user, revoked=revoked,
-                expiration_date=None if expires_in is None else date.today() + timedelta(days=expires_in))
+                expiration_date=None if expires_in is None else timezone.localdate() + timedelta(days=expires_in))
 
         def counts():
             standing = models.current_standing(
@@ -462,12 +504,39 @@ class TrainingTests(ViewTestCase):
 
         # Listed once even with two valid records
         second = models.Training.objects.create(
-            training_type=self.training_type, date=date.today(), recorded_by=self.user)
+            training_type=self.training_type, date=timezone.localdate(), recorded_by=self.user)
         models.Trainee.objects.create(training=second, person=self.user2)
         resp = self.client.get(reverse("members:authorization"))
         self.assertContains(resp, self.user2.email, count=1)
 
         # Not once their own record has expired
-        models.Trainee.objects.filter(person=self.user2).update(expiration_date=date.today() - timedelta(days=1))
+        models.Trainee.objects.filter(person=self.user2).update(expiration_date=timezone.localdate() - timedelta(days=1))
         resp = self.client.get(reverse("members:authorization"))
         self.assertNotContains(resp, self.user2.email)
+
+
+class AuthorizationPageTests(ViewTestCase):
+    """The page Campus Police read (``views.authorization``)."""
+
+    def test_an_empty_list_says_so_with_no_heading_over_nothing(self):
+        page = self.client.get(reverse("members:authorization"))
+        self.assertContains(page, "No authorized callers on record.")
+        self.assertContains(page, "No one is trained and authorized on record.")
+        self.assertNotContains(page, "<thead")
+
+    def test_a_name_links_to_the_profile_only_for_who_may_open_one(self):
+        officer = UserFactory.create(first_name="Olive", last_name="Example", is_superuser=False)
+        caller = UserFactory.create(first_name="Cal", last_name="Example", is_superuser=False)
+        Group.objects.get_or_create(name="Officer")[0].user_set.add(officer)
+        Group.objects.get_or_create(name="Authorized Caller")[0].user_set.add(caller)
+        Group.objects.get_or_create(name="Facilities Liaison")[0].user_set.add(officer)
+        Officer.objects.create(title="Example Officer", user=officer)
+        url = reverse("accounts:detail", args=[officer.pk])
+        page = self.client.get(reverse("members:authorization"))
+        self.assertContains(page, officer.name)
+        self.assertNotContains(page, url)
+        self.assertContains(page, "Facilities Liaison and Example Officer")
+        self.assertContains(page, "Active Member and Authorized Caller", count=1)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_member"))
+        page = self.client.get(reverse("members:authorization"))
+        self.assertContains(page, '<a href="%s">%s</a>' % (url, officer.name), html=True)

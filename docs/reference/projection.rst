@@ -16,21 +16,24 @@ How it works
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``
   takes it away, and nobody then lists them as having it. Bulk entry gives a level back on the row someone has already,
   with its first date. The levels ``PP`` (past practical) and ``L`` (licensed) are looked up by short name for the list
-  by PIT and the PDF.
+  by PIT and the PDF: the names are ``NOT_COLUMNS`` and ``LICENSE`` in ``projection/models.py``, beside the querysets
+  both pages share (``grid_levels``, ``holding``, ``ALUMNI``), so renaming either level in the admin takes a change there.
 - **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it. Only
-  the person who asked, and whoever has ``projection.edit_pits``, can change or cancel a request.
+  the person who asked, and whoever has ``projection.edit_pits``, can change or cancel a request. When the person who
+  asked changes the level or the time of an approved request, it goes back to waiting for approval.
 - **Bulk showings** (``views.bulk_projection``): step one, in three parts (``data.forms.Section``), says whether the
   showings are on the films page (``listing``: films) or not (film showings not advertised, presented by their
   ``series`` name, which is then required and otherwise dropped; ``data-shown-for`` shows the box only for that choice),
   who is showing the films, the requester, the place, a date range, the days of the week (Friday to Sunday to start) and
   the time (the Film kind's usual start to start). Step one's term buttons (``forms.term_buttons``) fill the first and
-  last dates with a term's days of classes, to the Saturday of its last week (a week has a row only when its
-  Saturday is in the dates), for the term on now (from today) and the next two, A to D, from the ``Term``
+  last dates with a term's days of classes, to the Sunday of its last week (so that weekend starts ticked like the
+  rest), for the term on now (from today) and the next two, A to D, from the ``Term``
   rows. Step two's heading, words and column (*Film* or *Title*) follow the choice. The payer, SGA-funded, the rights
   and the service show only for another organization's films, the rights estimate only with *LNL gets the rights*
   ticked, and the form drops them (and any error in them) otherwise, so nothing typed before switching reaches the
-  events. Step two has a row for each week (by its Saturday) with the film and a tick for each day, Monday to Sunday,
-  ticked as step one said. Every showing is at step one's time, as long as the Film kind's usual start to end (three
+  events. Step two has a row for each week with a day in the dates (by its Saturday; a Sunday belongs to the
+  Saturday before it) with the film and a tick for each day, Monday to Sunday, ticked as step one said when the day is
+  within the dates. Every showing is at step one's time, as long as the Film kind's usual start to end (three
   hours if it has none). A week removed with its × (the formset's ``DELETE``), or with no day ticked, makes nothing. The
   service is optional, and none is booked when it is left empty. Saving goes on to the list of what was made
   (``?made=1``, from the session), so reloading it makes nothing again.
@@ -102,7 +105,7 @@ How it works
   checks) under 25 MB (``POSTER_MAX_BYTES``). They are drawn at 11x17 (``aspect-ratio`` with ``object-fit: cover`` on
   ``.lnl-film-showing-poster`` and ``.lnl-film-showing-thumb``), so another shape is trimmed, not stretched. Each
   upload is shrunk to fit 1100x1700 and saved as WebP (``data.images.CompressedImageField``, which officer photos use
-  too, at 1000x1000); a file Pillow can't read is kept as it came. Production's web server serves them; with ``DEBUG``
+  too, at 1000x1000); the forms take only JPEG, PNG, WebP and GIF. Production's web server serves them; with ``DEBUG``
   on, ``lnldb/urls.py`` serves ``films/`` and ``officers/`` only, so private files left in ``MEDIA_ROOT`` stay
   unserved.
 - **The public films page** (``/films/``, ``films.py``, no login): the advertised films and, of their showings, only

@@ -400,7 +400,7 @@
                                         {% if item.bill.paid_note %}<br><small class="text-body-secondary">{{ item.bill.paid_note }}</small>{% endif %}
                                         {% if item.owed %}
                                             {% comment %}
-                                                Marked paid, but the payments filed from Workday come to
+                                                Marked paid, but the payments received through Workday come to
                                                 less than the bill: money still owed, as the Owed to LNL
                                                 report counts it, so it is not closed from here.
                                             {% endcomment %}
@@ -506,29 +506,5 @@
 
 {% block finalsay %}
     {{ block.super }}
-    {% comment %}
-        Copy buttons for the Create ISD tab, so each value goes into Workday
-        exactly as lnldb has it. Without a clipboard the value is still on
-        screen to copy by hand.
-    {% endcomment %}
-    <script>
-        (function () {
-            // "Tick every" on the Paid and No bill needed tabs, leaving rows that cannot be closed here alone.
-            document.addEventListener('change', function (event) {
-                var all = event.target;
-                if (!all.classList || !all.classList.contains('fin-close-all')) { return; }
-                var boxes = document.querySelectorAll('input[name="close"]');
-                for (var i = 0; i < boxes.length; i++) { boxes[i].checked = all.checked; }
-            });
-            document.addEventListener('click', function (event) {
-                var button = event.target.closest ? event.target.closest('.fin-copy') : null;
-                if (!button || !navigator.clipboard) { return; }
-                navigator.clipboard.writeText(button.getAttribute('data-copy')).then(function () {
-                    var label = button.textContent;
-                    button.textContent = 'Copied';
-                    setTimeout(function () { button.textContent = label; }, 1200);
-                });
-            });
-        })();
-    </script>
+    <script defer src="{% asset 'js/billing.js' %}"></script>
 {% endblock %}

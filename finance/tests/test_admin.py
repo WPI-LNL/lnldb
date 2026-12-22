@@ -13,12 +13,14 @@ from decimal import Decimal
 
 from django.contrib.admin.sites import site
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from finance.admin import ColumnAliasAdmin, VocabularyAdmin
 from finance.importers import COLUMN_ALIASES
-from finance.models import (ColumnAlias, FinanceSettings, ParsedTransaction, PartitionCode,
+from finance.models import (ColumnAlias, FinanceSettings, FRLineItem, FundingRequest, ParsedTransaction, PartitionCode,
                             RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayTransaction)
 from finance.tests.util import category, fund
 
@@ -50,6 +52,58 @@ class AdminSmokeTests(TestCase):
         for model in (SpendCategory, SuggestionRule, PartitionCode, ColumnAlias, ServiceColor):
             url = reverse('admin:%s_%s_add' % (model._meta.app_label, model._meta.model_name))
             self.assertEqual(self.client.get(url).status_code, 200, model.__name__)
+
+    def queries(self, url):
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(self.client.get(url).status_code, 200)
+        return len(queries)
+
+    def test_more_categories_take_no_more_queries(self):
+        url = reverse('admin:finance_spendcategory_changelist')
+        self.queries(url)  # the first look fills Django's own caches
+        few = self.queries(url)
+        for number in range(3):
+            SpendCategory.objects.create(name='Rigging %d' % number, slug='rigging-%d' % number)
+        self.assertEqual(self.queries(url), few)
+
+    def test_the_list_counts_entries_and_rules_apart(self):
+        """ Both are counted in the list's one query, and neither may multiply the other. """
+        line = WorkdayTransaction.objects.create(
+            operational_transaction='OT-A2', accounting_date=datetime.date(2025, 9, 15), net_amount=Decimal('-40.00'))
+        for _ in range(2):
+            ParsedTransaction.objects.create(
+                parent_transaction=line, amount=Decimal('-20.00'), effective_date=line.accounting_date,
+                fund_source=fund('legacy'), lnl_spend_category=category('consumables'))
+        rules = category('consumables').suggestion_rules.count()
+        for pattern in ('gaff', 'velcro', 'tieline'):
+            SuggestionRule.objects.create(match_field='memo', match_mode='word', pattern=pattern,
+                                          spend_category=category('consumables'))
+        model_admin = site._registry[SpendCategory]
+        request = self.client.get(reverse('admin:finance_spendcategory_changelist')).wsgi_request
+        listed = model_admin.get_queryset(request).get(slug='consumables')
+        with self.assertNumQueries(0):
+            self.assertEqual(model_admin.in_use(listed), 2)
+            self.assertEqual(model_admin.rule_count(listed), rules + 3)
+
+    def test_more_lines_on_a_request_take_no_more_queries(self):
+        request = FundingRequest.objects.create(name='A Term Films', reference='F.26.6', fiscal_year=2026)
+
+        def add(count):
+            for _ in range(count):
+                FRLineItem.objects.create(funding_request=request, name='Film Rights', amount_awarded=Decimal('50.00'),
+                                          lnl_spend_category=category('consumables'))
+        url = reverse('admin:finance_fundingrequest_change', args=[request.pk])
+        add(2)
+        self.queries(url)
+        few = self.queries(url)
+        add(3)
+        self.assertEqual(self.queries(url), few)
+
+    def test_no_dropdown_lists_every_event_or_person(self):
+        """ These tables only grow, so the key is typed as a number. """
+        self.assertNotContains(self.client.get(reverse('admin:finance_billing_add')), '<select name="event"')
+        self.assertNotContains(self.client.get(reverse('admin:finance_parsedtransaction_add')),
+                               '<select name="created_by"')
 
 
 class VocabularyGuardTests(TestCase):

@@ -12,8 +12,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from events import checkin
-from events.models import BaseEvent, EventKind, StatusChange
+from events.models import BaseEvent, EventKind, StatusChange, loaded
 from events.states import OFF, PATH, UNDECIDED, State
+from events.visibility import Visibility
 
 APPROVE, ACCEPT, DECLINE = 'events.approve_event', 'events.accept_event', 'events.decline_event'
 CANCEL, REVIEW, CLOSE = 'events.cancel_event', 'events.review_event', 'events.close_event'
@@ -148,10 +149,16 @@ def _before_review(event):
     missing = 0 if cancelled else event.num_crew_needing_reports
     if missing:
         found.append(Caution('%d CC report%s missing.' % (missing, '' if missing == 1 else 's'), False))
-    if event.kind.needs_crew and not cancelled and not event.hours.filter(hours__gt=0).exists():
+    # A page of events (a group's review) loads both of these for all of them; one event asks for just what it needs.
+    hours = loaded(event.hours)
+    worked = (any(row.hours and row.hours > 0 for row in hours) if hours is not None
+              else event.hours.filter(hours__gt=0).exists())
+    if event.kind.needs_crew and not cancelled and not worked:
         found.append(Caution('No hours entered.', False))
     if hasattr(event, 'crew_attendance'):
-        forgot = event.crew_attendance.filter(checkout__isnull=True).count()
+        records = loaded(event.crew_attendance)
+        forgot = (sum(record.checkout is None for record in records) if records is not None
+                  else event.crew_attendance.filter(checkout__isnull=True).count())
         if forgot:
             found.append(Caution('%d %s never checked out, so their hours are missing.' % (
                 forgot, 'person' if forgot == 1 else 'people'), False))
@@ -206,8 +213,8 @@ def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, qui
         if to in OFF and before != State.REVIEWED:
             event.cancelled_reason = note or event.cancelled_reason
         if to == State.CONFIRMED and keep_hidden:
-            event.set_visibility('officers')
-        elif to == State.CONFIRMED and (before in UNDECIDED or event.visibility == 'officers'):
+            event.set_visibility(Visibility.OFFICERS)
+        elif to == State.CONFIRMED and (before in UNDECIDED or event.visibility == Visibility.OFFICERS):
             event.publish()
 
         reopened = before in OFF and to not in OFF and event.group_id is not None

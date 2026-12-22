@@ -1,5 +1,5 @@
-"""Site-wide views: search (the top bar's box and its results page), file downloads, the maintenance page and
-the error pages. What search finds is decided in ``data/search.py``."""
+"""Site-wide views: search (the top bar's box and its results page), the people and client pickers'
+answers (``lookup``), file downloads, the maintenance page and the error pages. What search finds is decided in ``data/search.py``."""
 import os
 
 from ajax_select import registry
@@ -8,7 +8,6 @@ from django.contrib.auth.decorators import login_required
 from django.http import FileResponse, Http404, HttpResponseNotModified, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.http import http_date
 from django.views.static import was_modified_since
 
@@ -38,6 +37,8 @@ SEARCH_PER_PAGE = 25
 #: Records in the top bar's drop-down, and pages in it.
 QUICK_RECORDS = 7
 QUICK_PAGES = 3
+#: The best this many of each kind come first in the drop-down, so one kind cannot crowd out the rest.
+QUICK_FIRST_OF_EACH = 2
 
 
 def _search_scope(request, scopes):
@@ -67,8 +68,7 @@ def search(request):
     if kind is not None:
         context['filters'] = kind.filters_from(request.GET)
         context['filter_choices'] = kind.filter_choices()
-        filter_keys = ('from', 'to', 'when', 'service', 'location', 'group', 'student')
-        context['filter_params'] = {k: request.GET.get(k) for k in filter_keys if request.GET.get(k)}
+        context['filter_params'] = {k: request.GET.get(k) for k in kind.filter_names if request.GET.get(k)}
 
     sections = engine.run(request.user, q, 'all') if q else []
     counts = {s.key: s.count for s in sections}
@@ -85,8 +85,7 @@ def search(request):
     if kind is None:
         for s in sections:
             show = SEARCH_PAGES_PREVIEW if s.key == 'pages' else SEARCH_PREVIEW
-            s.shown = s.hits[:show]
-            s.kind.load(s.shown)
+            s.shown = s.kind.load(s.hits[:show], request.user)
             s.more_url = engine.url(q, s.key) if s.count > show else None
         context['sections'] = sections
         context['found'] = sum(s.count for s in sections)
@@ -94,7 +93,7 @@ def search(request):
         section = next((s for s in sections if s.key == scope), None)
         hits = section.hits if section else []
         page = Paginator(hits, SEARCH_PER_PAGE).get_page(request.GET.get('page'))
-        kind.load(page.object_list)
+        page.object_list = kind.load(page.object_list, request.user)
         if section:
             section.shown = page.object_list
         context['sections'] = [section] if section else []
@@ -112,7 +111,6 @@ def search_quick(request):
     What the top bar's search box offers while you type, as JSON: a few pages to
     go to, then the best records of every kind, each with where it goes.
     """
-    from django.http import JsonResponse
     from data import search as engine
 
     q = (request.GET.get('q') or '').strip()
@@ -123,56 +121,27 @@ def search_quick(request):
     hits = []
     for s in sections:
         if s.key == 'pages':
-            shown = s.hits[:QUICK_PAGES]
-            s.kind.load(shown)
+            shown = s.kind.load(s.hits[:QUICK_PAGES], request.user)
             out['pages'] = [{'label': h.obj.label, 'where': h.obj.where, 'url': h.obj.url} for h in shown]
         else:
-            # The best two of each kind first, so one kind cannot crowd out the rest.
             hits += [(s, h) for h in s.hits[:QUICK_RECORDS]]
-    hits.sort(key=lambda sh: (sh[0].hits.index(sh[1]) >= 2, sh[1].sort_key()))
+    hits.sort(key=lambda sh: (sh[0].hits.index(sh[1]) >= QUICK_FIRST_OF_EACH, sh[1].sort_key()))
     hits = hits[:QUICK_RECORDS]
     for s in sections:
         mine = [h for sec, h in hits if sec is s]
         if mine:
-            s.kind.load(mine)
+            s.kind.load(mine, request.user)
     for s, h in hits:
-        row = _quick_row(s.key, h.obj)
+        if h.obj is None:  # no longer this person's to see, or gone
+            continue
+        row = s.kind.quick_row(h.obj)
         if h.anchor:
             row['url'] += h.anchor
         if h.where and s.key != 'reports':
             # Found in its long text, not by name: say where ("in closed minutes").
             row['meta'] = ' · '.join(x for x in (row['meta'], 'in ' + h.where.lower()) if x)
-        out['records'].append(dict(row, kind=s.kind.noun, close=h.close))
+        out['records'].append(dict(row, kind=s.kind.noun, icon=s.kind.icon, close=h.close))
     return JsonResponse(out)
-
-
-def _short_date(dt):
-    if not dt:
-        return ''
-    local = timezone.localtime(dt)
-    return '%s %d, %d' % (local.strftime('%b'), local.day, local.year)
-
-
-def _quick_row(key, obj):
-    """ Label, detail line and address of one record in the drop-down. """
-    if key == 'events':
-        when = _short_date(obj.datetime_start)
-        return {'label': obj.event_name, 'meta': ' · '.join(x for x in (when, str(obj.location or '')) if x),
-                'url': reverse('events:detail', args=[obj.pk])}
-    if key == 'people':
-        return {'label': str(obj), 'meta': obj.group_str.strip() or obj.username,
-                'url': reverse('accounts:detail', args=[obj.pk])}
-    if key == 'clients':
-        return {'label': obj.name, 'meta': 'Archived client' if obj.archived else 'Client',
-                'url': reverse('orgs:detail', args=[obj.pk])}
-    if key == 'meetings':
-        when = _short_date(obj.datetime)
-        return {'label': '%s meeting' % obj.meeting_type, 'meta': when,
-                'url': reverse('meetings:detail', args=[obj.pk])}
-    if key == 'reports':
-        return {'label': str(obj.event.event_name if obj.event_id else obj.group), 'meta': 'Report by %s' % obj.crew_chief,
-                'url': reverse('events:detail', args=[obj.event_id]) if obj.event_id else obj.group.get_absolute_url()}
-    return {'label': str(obj), 'meta': '', 'url': '#'}
 
 
 def serve_file(request, att_file, forced_name=None):
@@ -202,6 +171,12 @@ def err404(request, *args, **kwargs):
     return render(request, '404.html', context, status=404)
 
 
+def err405(request, *args, **kwargs):
+    """The site's 405 page, for a page that only takes POST opened with GET."""
+    context = {'status': '405', 'error_message': 'Method Not Allowed (GET)'}
+    return render(request, '405.html', context, status=405)
+
+
 def err500(request, *args, **kwargs):
     """The site's 500 page."""
     context = {}
@@ -211,7 +186,4 @@ def err500(request, *args, **kwargs):
 def error_preview(request, code):
     """One of the error pages on purpose, with its real status, so it can be looked at in development, where Django
     shows its own debug pages for 404 and 500 instead. Only mounted while DEBUG is on (``lnldb/urls.py``)."""
-    if code == '405':
-        context = {'status': '405', 'error_message': 'Method Not Allowed (GET)'}
-        return render(request, '405.html', context, status=405)
-    return {'403': err403, '404': err404, '500': err500}[code](request)
+    return {'403': err403, '404': err404, '405': err405, '500': err500}[code](request)

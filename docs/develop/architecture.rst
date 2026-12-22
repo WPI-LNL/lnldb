@@ -22,6 +22,10 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
    * - ``finance``
      - The Treasurer's books: bills and multi-bills, the Workday import queue, funds, SGA funding requests and
        budgets, encumbrances, balances and reports. See :doc:`../reference/finance` and ``finance/CLAUDE.md``.
+   * - ``analytics``
+     - One page of charts for officers: how many events, when, who for and what they booked. It reads events and their
+       prices through finance and keeps nothing in the database. See :doc:`../reference/analytics` and
+       ``analytics/CLAUDE.md``.
    * - ``accounts``
      - People (the ``User`` model), Preferences, officer positions, member lists, radio IDs, LNL's own radios and
        their checkout, members' own radios, the Secretary's pages, the new member wizard, login. See
@@ -67,7 +71,7 @@ From address to page
 
 ``lnldb/urls.py`` mounts each app's URLs:
 
-- ``/db/...`` is the members' side: ``/db/events/``, ``/db/clients/``, ``/db/meetings/``, ``/db/finance/``,
+- ``/db/...`` is the members' side: ``/db/events/``, ``/db/clients/``, ``/db/meetings/``, ``/db/finance/``, ``/db/analytics/``,
   ``/db/members/`` and so on. ``/db/`` itself is Home.
 - ``/my/...`` is a person's own pages (their events, workorders, Preferences).
 - ``/list/`` is the calendars, ``/films/`` the public films page, ``/api/`` the public API, ``/admin/`` Django's admin.
@@ -115,7 +119,9 @@ Two more pieces build on this:
   view's own test, usually an object permission, or else the global permission).
 
 An address the browser sent, such as ``?next=``, is followed only through ``helpers.util.own_page``, which allows pages
-of this site. A log that is only read in the admin uses ``helpers.admin.ReadOnlyAdmin``.
+of this site. A log that is only read in the admin uses ``helpers.admin.ReadOnlyAdmin``. Checking a thing out of a
+box and back, with the box ticked each time (the lockbox's key rings and the charger's radios), shares
+``helpers/moves.py``.
 
 Who someone is
 ==============
@@ -148,6 +154,9 @@ How the apps depend on each other
 - **Finance owns billing.** Bills and multi-bills are ``finance.models.Billing`` and ``MultiBilling``, pointing at
   ``events.BaseEvent``. Once an event is reviewed, its billing is finance's. Before changing the events models, read
   ``docs/plans/events-overhaul-dependencies.md``.
+- **Analytics reads events and finance, and nothing reads analytics.** Its charts take prices and client types from
+  ``finance/activity.py``, terms from ``events/terms.py`` and fiscal years from finance, so a figure has one answer
+  everywhere. It never reads the Workday ledger.
 - **Meetings** list events in notices and use ``events.cal`` for invites.
 - **Accounts** imports ``events.Organization`` and ``meetings.MeetingType`` for preferences and profiles.
 - **data** is imported by everything for navigation, template tags and forms, and imports from other apps only

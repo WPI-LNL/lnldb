@@ -9,8 +9,10 @@ Slack, and receives Slack's event callbacks.
 Slack signs every event callback with the app's signing secret. ``slack.api.handle_event`` checks that signature and
 its timestamp (five minutes at most) and refuses anything that doesn't verify. While ``SLACK_SIGNING_SECRET`` is not
 set it refuses every callback, so new members get no welcome until the server has it (see :doc:`../develop/deploy`).
+An event Slack sends again because our answer took over three seconds (``X-Slack-Retry-Reason: http_timeout``) is only
+answered, so nobody is welcomed twice; one sent again after an error is handled.
 
-What people type (an event's name, a place) is shown in a message as it was typed. ``slack.views.typed`` escapes it for a
+What people type (an event's name, a place) is shown in a message as it was typed. ``slack.api.typed`` escapes it for a
 block, and ``slack_post`` does it for a plain ``text``, so only blocks can hold a named link or a mention.
 
 API Methods

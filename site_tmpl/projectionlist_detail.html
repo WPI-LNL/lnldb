@@ -15,9 +15,9 @@
 <div class="table-responsive">
 <table class="table table-sm table-hover align-middle lnl-table lnl-pin-first" id="projectionist-table">
     <thead><tr> 
-        <th>Name</th>
+        <th scope="col">Name</th>
         {% for level in levels %}
-        <th class="text-center"> {{ level }} </th>
+        <th scope="col" class="text-center">{{ level }}</th>
         {% endfor %}
     </tr></thead>
     <tbody>
@@ -57,7 +57,7 @@
 </table>
 </div>
 
-
+{% if alumni_users %}
 <section class="lnl-section">
 <h2 class="lnl-section-title">Alumni projectionists</h2>
 <ul class="lnl-tap-list">
@@ -74,13 +74,10 @@
             <span class="lnl-tag">Expired</span>
         {% elif user.expiring %}
             <span class="lnl-tag">Expiring soon</span>
-        {% else %}
         {% endif %}
-
-    
-    
     </li>
 {% endfor %}
 </ul>
 </section>
+{% endif %}
 {% endblock %}

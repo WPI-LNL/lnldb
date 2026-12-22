@@ -100,4 +100,4 @@ LNL's Own Events
 Tick `LNL's own event` when LNL is putting something on itself, such as a weekend film. Nobody is billed, whatever
 client the event is on. It can't be ticked once the event has a bill.
 
-`Last Modified: December 15, 2026`
+`Last Modified: December 21, 2026`

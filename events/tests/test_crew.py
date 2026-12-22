@@ -16,7 +16,6 @@ from data.tests.util import ViewTestCase
 from events import checkin, crew, groups, jobs, workflow
 from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, EventGroup, EventKind,
                            Hours)
-from events.progress import chiefs_missing
 from events.states import State
 from events.lists import needs_chief
 from events.notices import tell_crew
@@ -56,6 +55,18 @@ class PositionTests(Categories, TestCase):
         super().setUp()
         self.event = on_now()
 
+    def test_the_workorder_is_made_once_for_everyone_put_on_in_one_save(self):
+        people = [person(), person()]
+        for someone in people:
+            UserPreferences.objects.update_or_create(user=someone, defaults={'cc_add_subscriptions': ['email']})
+        with mock.patch('events.signals.generate_pdfs_standalone', return_value=b'%PDF') as made, \
+                self.captureOnCommitCallbacks(execute=True):
+            for someone in people:
+                crew_row(event=self.event, person=someone)
+        made.assert_called_once_with([self.event.pk])
+        self.assertEqual(sorted(message.to[0] for message in mail.outbox), sorted(p.email for p in people))
+        self.assertTrue(all(message.attachments[0][1] == b'%PDF' for message in mail.outbox))
+
     def test_the_events_chiefs(self):
         first, second = person(), person()
         position = crew_row(event=self.event, tier='chief', departments=[self.lighting])
@@ -91,7 +102,7 @@ class PositionTests(Categories, TestCase):
 
     def test_needs_a_chief_in_every_booked_department(self):
         def short():
-            return needs_chief(BaseEvent.objects.all()).filter(pk=self.event.pk).exists(), chiefs_missing(self.event)
+            return needs_chief(BaseEvent.objects.all()).filter(pk=self.event.pk).exists(), crew.chief_gaps(self.event)
         for category in (self.lighting, self.sound):
             self.book(self.event, category)
         self.assertEqual(short(), (True, ['no crew chief']))
@@ -170,13 +181,13 @@ class PositionTests(Categories, TestCase):
         self.assertEqual(len(mail.outbox), 1)
 
     def test_everyone_expected_hears_the_event_is_off(self):
-        crew_row(event=self.event, tier='chief', person=person(email='Cr@x.com'))
-        crew_row(event=self.event, roles=['A1'], person=person(email='A1@x.com'))
-        CrewSignup.objects.create(event=self.event, person=person(email='helper@x.com'))
+        crew_row(event=self.event, tier='chief', person=person(email='Cr@example.com'))
+        crew_row(event=self.event, roles=['A1'], person=person(email='A1@example.com'))
+        CrewSignup.objects.create(event=self.event, person=person(email='helper@example.com'))
         mail.outbox = []
         with self.captureOnCommitCallbacks(execute=True):
             tell_crew(self.event, 'Off', 'It is off.')
-        self.assertEqual(mail.outbox[0].bcc, ['A1@x.com', 'Cr@x.com', 'helper@x.com'])
+        self.assertEqual(mail.outbox[0].bcc, ['A1@example.com', 'Cr@example.com', 'helper@example.com'])
 
     def test_who_came(self):
         chief, engineer, helper, stranger, absent = person(), person(), person(), person(), person()
@@ -738,6 +749,21 @@ class ForgottenTests(Categories, ViewTestCase):
 
 
 class TypedHoursTests(Categories, ViewTestCase):
+    def test_the_crew_and_hours_forms_ask_the_database_no_more_as_the_rows_grow(self):
+        event = on_now()
+        active = Group.objects.get_or_create(name='Active')[0]
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('view_events', 'edit_event_hours', 'assign_positions')))
+
+        def add(n):
+            for _ in range(n):
+                helper = person()
+                helper.groups.add(active)
+                crew_row(event=event, person=helper, departments=[self.sound])
+                Hours.objects.create(event=event, user=helper, category=self.sound, hours=2)
+        self.assertQueriesHold(reverse('events:add-bulk-crew', args=[event.pk]), add)
+        self.assertQueriesHold(reverse('events:chiefs', args=[event.pk]), add)
+
     def test_say_who_typed_them_and_replace_an_empty_row(self):
         event = on_now()
         helper = person()
@@ -875,7 +901,7 @@ class CheckOutStepsTests(Categories, ViewTestCase):
             with self.assertRaises(Refused):
                 crew.check_in(UserFactory.create(), event)
             page = self.client.get(reverse('events:crew-bulk'), {'id': event.pk})
-            self.assertNotContains(page, 'swipe student ID')
+            self.assertNotContains(page, 'swipe WPI ID')
 
 
 class ShareHoursTests(Categories, ViewTestCase):

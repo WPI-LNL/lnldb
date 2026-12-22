@@ -31,9 +31,11 @@ from django.db.models import Prefetch, Q
 from django.utils import timezone
 from django.utils.functional import cached_property
 
+from events import terms
 from events.states import WENT_AHEAD
 
-from finance.models import ZERO, ClientType, client_of, client_type_for, money, started_between
+from finance.models import (ZERO, ClientType, client_of, client_type_for, fiscal_year_for, money,
+                            started_between)
 
 #: Who a show was for, as the reports group them. A client on the student
 #: organization Workday fund (810, set in the Finance Configuration) is a
@@ -99,26 +101,34 @@ def _as_lists(*names):
     return [Prefetch(name, to_attr='priced_%s' % name) for name in names]
 
 
-def priced_shows(*filters, related=()):
+def priced_shows(*filters, related=(), priced=True, costs=True):
     """
     Every show matching ``filters``, 2019 events and then 2012 ones, each with
     what its price is worked out from loaded, and ``related`` besides: what
     :func:`event_price` and :class:`Work` read.
+
+    ``priced=False`` leaves out the services, extras, discounts and fees, and
+    ``costs=False`` the hired gear, one-off charges and pull list, for a
+    reader that never asks for those figures. Each is several queries and most
+    of the time a long list takes.
     """
     from events.models import Event, Event2019
 
-    yield from (Event2019.objects.filter(*filters).select_related('pricelist')
-                .prefetch_related(*related, *_as_lists('serviceinstance_set', 'extrainstance_set', 'discount_rows',
-                                                       'fee_rows', 'rentals', 'arbitraryfees', 'pull_list'),
-                                  'priced_serviceinstance_set__service__category',
-                                  'priced_extrainstance_set__extra__category',
-                                  'priced_discount_rows__discount__categories',
-                                  'priced_fee_rows__fee__categories'))
-    yield from (Event.objects.filter(*filters)
-                .select_related('lighting__category', 'sound__category', 'projection__category')
-                .prefetch_related(*related, *_as_lists('otherservices', 'extrainstance_set', 'rentals',
-                                                       'arbitraryfees'),
-                                  'priced_otherservices__category', 'priced_extrainstance_set__extra__category'))
+    new, old = Event2019.objects.filter(*filters), Event.objects.filter(*filters)
+    new_loads, old_loads = list(related), list(related)
+    if priced:
+        new = new.select_related('pricelist')
+        old = old.select_related('lighting__category', 'sound__category', 'projection__category')
+        new_loads += [*_as_lists('serviceinstance_set', 'extrainstance_set', 'discount_rows', 'fee_rows'),
+                      'priced_serviceinstance_set__service__category', 'priced_extrainstance_set__extra__category',
+                      'priced_discount_rows__discount__categories', 'priced_fee_rows__fee__categories']
+        old_loads += [*_as_lists('otherservices', 'extrainstance_set'),
+                      'priced_otherservices__category', 'priced_extrainstance_set__extra__category']
+    if costs:
+        new_loads += _as_lists('rentals', 'arbitraryfees', 'pull_list')
+        old_loads += _as_lists('rentals', 'arbitraryfees')
+    yield from new.prefetch_related(*new_loads)
+    yield from old.prefetch_related(*old_loads)
 
 
 class Line:
@@ -300,7 +310,15 @@ def event_price(event, book):
 # ---------------------------------------------------------------------------
 
 class Work:
-    """ One show: who it was for, what LNL brought to it, and what that was worth. """
+    """
+    One show: who it was for, what LNL brought to it, and what that was worth.
+
+    ``lines`` is ``None`` for a show loaded without its prices, which can be
+    counted and placed but has no value. Its hired gear, one-off charges and
+    own gear are added up when first asked for, so a show loaded without them
+    (:func:`load_work` with ``costs=False``) fails loudly there instead of
+    reading as $0.
+    """
 
     def __init__(self, event, lines, billed):
         self.event = event
@@ -309,13 +327,27 @@ class Work:
         self.day = timezone.localtime(event.datetime_start).date()
         self.client = client_of(event)
         self.client_type = client_type_for(event)
-        rentals = event.priced_rentals
-        self.rental_items = sum((rental.quantity for rental in rentals), 0)
-        self.rental_cost = sum((money(rental.totalcost) for rental in rentals), ZERO)
-        self.rental_fee = _rental_fee(event, rentals)
-        self.oneoff_cost = sum((money(fee.totalcost) for fee in event.priced_arbitraryfees), ZERO)
-        self.gear_cost = money(_gear(event))
         self.is_sga_funded = getattr(event, 'is_sga_funded', False)
+
+    @cached_property
+    def rental_items(self):
+        return sum((rental.quantity for rental in self.event.priced_rentals), 0)
+
+    @cached_property
+    def rental_cost(self):
+        return sum((money(rental.totalcost) for rental in self.event.priced_rentals), ZERO)
+
+    @cached_property
+    def rental_fee(self):
+        return _rental_fee(self.event, self.event.priced_rentals)
+
+    @cached_property
+    def oneoff_cost(self):
+        return sum((money(fee.totalcost) for fee in self.event.priced_arbitraryfees), ZERO)
+
+    @cached_property
+    def gear_cost(self):
+        return money(_gear(self.event))
 
     @property
     def value(self):
@@ -347,10 +379,6 @@ class Work:
         return sum((line.net for line in self.lines if line.category_name == category_name),
                    ZERO)
 
-    def uses(self, category_name):
-        """ Whether LNL brought anything in that category. """
-        return any(line.category_name == category_name for line in self.lines)
-
 
 def _gear(event):
     """
@@ -376,12 +404,24 @@ def _rental_fee(event, rentals):
     return (applicable * decimal.Decimal(percent) / 100).quantize(CENT, rounding=decimal.ROUND_DOWN)
 
 
-def load_work(first=None, last=None, today=None):
+def load_work(first=None, last=None, today=None, billed=True, related=(), priced=True, costs=True, filters=()):
     """
-    Every approved show that ran between ``first`` and ``last`` (and no later
-    than today, since a show still to come is a booking, not work done)
+    Every approved show that ran between ``first`` and ``last`` (and has
+    started by now, since a show still to come is a booking, not work done)
     priced. Either end may be ``None`` for no limit. Canceled and test events
     are left out.
+
+    ``billed=False`` skips working out what each show was billed, for a reader
+    that only wants the work and its prices (the analytics charts): its bills
+    are not loaded and ``Work.billed`` is ``None``. ``related`` is anything
+    else to load with every show, and ``filters`` any more filters to narrow
+    the shows by.
+
+    Such a reader can load less still (see :func:`priced_shows`).
+    ``costs=False`` leaves out the hired gear, one-off charges and pull list,
+    when only the service lines and their value are read. ``priced=False``
+    leaves the prices out as well, for shows that are only counted: their
+    ``Work.lines`` is ``None``. What was billed needs both.
     """
     from events.models import Event2019
 
@@ -389,24 +429,43 @@ def load_work(first=None, last=None, today=None):
 
     today = today or timezone.localdate()
     last = min(last, today) if last is not None else today
+    if today == timezone.localdate():
+        # A show later today is still to come. A day in the past, as a report or a test passes, is whole.
+        filters = (*filters, Q(datetime_start__lte=timezone.now()))
 
-    shows = list(priced_shows(started_between(first, last), WENT_AHEAD, Q(kind__counts_in_stats=True),
-                              related=('billing_org', 'org', 'billings', 'multibillings__events')))
+    bills = ('billings', 'multibillings__events') if billed else ()
+    shows = list(priced_shows(started_between(first, last), WENT_AHEAD, Q(kind__counts_in_stats=True), *filters,
+                              related=('billing_org', 'org', *bills, *related), priced=priced, costs=costs))
     prices = Prices()
-    price_multibilled(shows, prices, loaded=shows)
+    if billed:
+        price_multibilled(shows, prices, loaded=shows)
     cache = {'prices': prices}
-    out = [Work(event, _lines_2019(event, prices.book) if isinstance(event, Event2019) else _lines_legacy(event),
-                event_billed(event, cache)[0])
-           for event in shows]
+    def lines(event):
+        if not priced:
+            return None
+        return _lines_2019(event, prices.book) if isinstance(event, Event2019) else _lines_legacy(event)
+
+    out = [Work(event, lines(event), event_billed(event, cache)[0] if billed else None) for event in shows]
     out.sort(key=lambda work: (work.event.datetime_start, work.event.pk))
     return out
 
 
+def terms_in(fiscal_years):
+    """
+    The typed-in terms (:mod:`events.terms`) of these fiscal years, in order.
+    Each is whole and in the fiscal year its classes start in, so a year reads
+    E2, A, B, C, D, E1 and no term is split, though E-Term 1 counts a few days
+    into the next year. The Event activity report and the analytics charts
+    both ask here, so they put every term in the same year.
+    """
+    return [term for term in terms.periods() if fiscal_year_for(term.classes_start) in fiscal_years]
+
+
 def category_names():
-    """ The events app's service categories, in its own order. """
+    """ The events app's service categories, in its own order (the one set in the admin). """
     from events.models import Category
 
-    return list(Category.objects.order_by('pk').values_list('name', flat=True))
+    return list(Category.objects.values_list('name', flat=True))
 
 
 def earliest_event_date():

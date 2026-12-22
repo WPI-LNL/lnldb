@@ -9,7 +9,6 @@ import re
 from dataclasses import dataclass, field
 
 from django.utils import timezone
-from django.utils.formats import date_format
 
 from data.markdown import render
 
@@ -242,9 +241,9 @@ def welcome_values(person, meetings):
 
 def notice_values(meeting):
     """The meeting notice's placeholders for ``meeting``."""
-    from meetings.models import _clock
+    from meetings.models import clock, day_words
     start = timezone.localtime(meeting.datetime)
-    return {'meeting_type': meeting.meeting_type.name, 'date': date_format(start, 'l, F j'), 'time': _clock(start),
+    return {'meeting_type': meeting.meeting_type.name, 'date': day_words(start), 'time': clock(start),
             'place': str(meeting.location) if meeting.location_id else 'a room to be announced'}
 
 
@@ -257,6 +256,7 @@ def email(key, values, to_emails, **kwargs):
 
 
 def context(body, values):
-    """What ``emails/email_letter`` needs to draw a body."""
-    filled = fill(body, values)
-    return {'letter_html': to_html(filled), 'letter_text': to_text(filled)}
+    """What ``emails/email_letter`` needs to draw a body. A value that is text shows as typed in the HTML, as the
+    ``{% letter %}`` tag does it; a list is our own lines and keeps its Markdown."""
+    typed = {name: escape_markdown(value) if isinstance(value, str) else value for name, value in values.items()}
+    return {'letter_html': to_html(fill(body, typed)), 'letter_text': to_text(fill(body, values))}

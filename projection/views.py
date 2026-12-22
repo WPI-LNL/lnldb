@@ -7,7 +7,6 @@ from django.contrib import messages
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
 from django.conf import settings
 from django.forms.formsets import formset_factory
 from django.http import HttpResponseRedirect
@@ -20,7 +19,7 @@ from django.utils.formats import date_format
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBase, ProjectionistForm,
                               ProjectionistUpdateForm, PITRequestForm, PITRequestAdminForm, PITFormset)
-from projection.models import PITLevel, Projectionist, PitRequest, PitInstance
+from projection.models import ALUMNI, LICENSE, Projectionist, PitRequest, grid_levels, holding
 from emails.generators import DefaultLNLEmailGenerator
 from events.models import BaseEvent, HAS_PROJECTION, Program
 from events.tell import later
@@ -68,25 +67,13 @@ def plist(request):
 @permission_required('projection.view_pits', raise_exception=True)
 def plist_detail(request):
     """ Grid view of projectionists and their completed PITs """
-    context = {}
-    levels = PITLevel.objects.exclude(name_short__in=['PP', 'L']) \
-        .order_by('ordering')
-
-    users = Projectionist.objects \
-        .select_related('user')
-
-    licensed = Q(pitinstances__pit_level__name_short='L', pitinstances__valid=True)
-    alumni = Q(user__groups__name="Alumni")
-    valid_pits = Q(pitinstances__valid=True)
-
-    context['current_users'] = users.exclude(alumni).filter(valid_pits).distinct() \
-        .prefetch_related('pitinstances__pit_level')
-    context['licensed_users'] = users.filter(licensed).exclude(alumni).distinct()
-    context['alumni_users'] = users.filter(licensed).filter(alumni).distinct()
-    context['levels'] = levels
-    context['h2'] = "Projectionists by PIT"
-
-    return render(request, 'projectionlist_detail.html', context)
+    users = Projectionist.objects.select_related('user')
+    licensed = holding(users, LICENSE)
+    return render(request, 'projectionlist_detail.html', {
+        'current_users': users.exclude(ALUMNI).filter(pitinstances__valid=True).distinct().prefetch_related(
+            'pitinstances__pit_level'),
+        'licensed_users': licensed.exclude(ALUMNI), 'alumni_users': licensed.filter(ALUMNI),
+        'levels': grid_levels(), 'h2': "Projectionists by PIT"})
 
 
 @login_required
@@ -168,8 +155,8 @@ def bulk_projection(request):
     Add a term's film showings at once.
 
     Step one (GET, no query) asks who is showing them, the requester, payer, place, service, rights and dates. Step two
-    shows one row per week (by its Saturday) with a box for each day, Monday to Sunday; saving makes an event for each
-    ticked day, confirmed if asked. Then it goes to the list of what it made (``?made=1``, kept in the session), so
+    shows one row per week with a day in those dates (by its Saturday) with a box for each day, Monday to Sunday, the
+    chosen days within the dates ticked; saving makes an event for each ticked day, confirmed if asked. Then it goes to the list of what it made (``?made=1``, kept in the session), so
     reloading that page doesn't make them again.
     """
     context = {}
@@ -181,23 +168,26 @@ def bulk_projection(request):
     if not request.GET:  # step one
         return render(request, "form_crispy.html", {
             'form': BulkCreateForm(user=request.user),
-            'msg': "Bulk film addition"
+            'msg': "Bulk add films"
         })
 
     basicinfoform = BulkCreateForm(request.GET, user=request.user)
     if not basicinfoform.is_valid():  # step one again, with its errors
         return render(request, "form_crispy.html", {
             'form': basicinfoform,
-            'msg': "Bulk film addition (errors)"
+            'msg': "Bulk add films"
         })
 
     # Step two: one form per week in the range.
     date_start = basicinfoform.cleaned_data.get('date_first')
     date_end = basicinfoform.cleaned_data.get('date_second')
 
-    days = basicinfoform.cleaned_data['days']
-    weeks = [dict({"date": date}, **{name: name in days for name in DateEntryFormSetBase.days})
-             for date in get_saturdays_for_range(date_start, date_end)]
+    # Every week with a day in the dates gets a row: a Sunday belongs to the Saturday before it, Monday to Friday to
+    # the one after. A day starts ticked only when it is one of step one's days and within the dates.
+    days, day = basicinfoform.cleaned_data['days'], datetime.timedelta(days=1)
+    weeks = [dict({"date": date}, **{name: name in days and date_start <= date + offset * day <= date_end
+                                     for name, offset in DateEntryFormSetBase.days.items()})
+             for date in get_saturdays_for_range(date_start - day, date_end + 5 * day)]
     formset = formset_factory(DateEntryFormSetBase, extra=0, can_delete=True)  # the X removes a week
 
     if request.POST:
@@ -226,7 +216,7 @@ def bulk_projection(request):
         context['sub'] = ("Not on the films page. Type the titles you know; the rest stay %s: TBD until filled in "
                           "under Film showings. Skip a week with its ×. Every showing is at %s." % (series, at))
     else:
-        context['msg'] = "Bulk film addition: the weeks"
+        context['msg'] = "Bulk add films: the weeks"
         context['sub'] = ("On the films page. Type the films you know, such as Jaws in 35mm; fill in the rest later "
                           "under Film showings. Skip a week with its ×. Every showing is at %s." % at)
     context['helper'] = DateEntryFormSetBase().helper
@@ -291,10 +281,7 @@ def pit_complete(request, id):
     """ Mark a PIT as complete """
     pit = get_object_or_404(PitRequest, pk=id)
 
-    # Add the PIT to the user's record automatically. One taken away before counts again, and bulk entry can have made two
-    if not PitInstance.objects.filter(projectionist=pit.projectionist, pit_level=pit.level).update(valid=True):
-        PitInstance.objects.create(projectionist=pit.projectionist, pit_level=pit.level,
-                                   created_on=pit.scheduled_for or timezone.now())
+    pit.projectionist.grant(pit.level, pit.scheduled_for or timezone.now())
 
     pit.delete()
     messages.success(request, 'PIT saved.')
@@ -345,6 +332,10 @@ def pit_request_update(request, id):
     if request.method == "POST":
         form = PITRequestForm(request.POST, instance=pit_request, prefix="main")
         if form.is_valid():
+            # What was approved was that level at that time: a change by the trainee is for the HP to approve again
+            if pit_request.approved and form.changed_data and not request.user.has_perm('projection.edit_pits'):
+                form.instance.approved = False
+                messages.info(request, 'Changed. The Head Projectionist will approve it again.')
             form.save()
             send_request_notification(form, True)
             return HttpResponseRedirect(back['back_url'])

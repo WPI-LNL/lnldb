@@ -5,14 +5,12 @@ from django.db import transaction
 from django.utils import timezone
 
 from events.tell import tell_always as tell, tell_exec
+from helpers.moves import missing_from
 
 from .models import BoxEvent, KeyRing
 
 #: The groups whose members may take a ring or be handed one (``access.use_keyring`` is granted to the same ones).
 GROUPS = ('Active', 'Officer', 'Alumni')
-
-#: The button and page title for each move.
-VERBS = {BoxEvent.OUT: "Check out", BoxEvent.IN: "Check in", BoxEvent.HAND_OFF: "Hand off"}
 
 
 def may_set_reminder(user, ring):
@@ -50,7 +48,7 @@ def move(ring, kind, by, in_box, to=None, shown=None):
     if kind == BoxEvent.HAND_OFF:
         in_box, missing = [], set()
     else:
-        missing = {other for other in expected_in_box(ring) if shown is None or str(other.pk) in shown} - set(in_box)
+        missing = missing_from(expected_in_box(ring), in_box, shown)
     to = by if kind == BoxEvent.OUT else None if kind == BoxEvent.IN else to
     event = BoxEvent.objects.create(kind=kind, ring=ring, by=by, to=to)
     event.in_box.set(in_box)

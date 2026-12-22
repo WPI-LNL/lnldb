@@ -278,7 +278,7 @@ class StagedImportTests(FinanceViewTestCase):
         self.assertFalse(private_storage().exists(token))
         self.assertIsNone(self._staged_token())
 
-    def test_cancelling_deletes_it(self):
+    def test_canceling_deletes_it(self):
         from data.storage import private_storage
         self._choose()
         token = self._staged_token()
@@ -1399,7 +1399,7 @@ class EncumbranceDrawdownTests(FinanceViewTestCase):
     The ordinary shape of a big purchase: somebody encumbers what the whole job
     will cost, and Workday delivers it as ten invoice lines weeks apart. The
     encumbrance is the row that persists: it keeps its primary key, its author
-    and its history across every line it pays for and reads down towards zero,
+    and its history across every line it pays for and reads down toward zero,
     so it is still recognizably the same thing in the picker on the tenth match
     as it was on the first.
     """

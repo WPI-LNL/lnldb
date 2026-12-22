@@ -3,6 +3,8 @@ posts."""
 import hashlib
 import hmac
 import json
+import subprocess
+import sys
 import time
 import zoneinfo
 import logging
@@ -25,13 +27,13 @@ logging.disable(logging.WARNING)
 SECRET = 'test-signing-secret'
 
 
-def signed_post(client, payload, secret=SECRET, timestamp=None):
+def signed_post(client, payload, secret=SECRET, timestamp=None, **headers):
     """ POST ``payload`` to the event endpoint signed as Slack signs it (v0 HMAC-SHA256 of the timestamp and body). """
     body = json.dumps(payload)
     timestamp = str(int(time.time()) if timestamp is None else timestamp)
     signature = 'v0=' + hmac.new(secret.encode(), ('v0:%s:%s' % (timestamp, body)).encode(), hashlib.sha256).hexdigest()
     return client.post(reverse("slack:event-endpoint"), body, content_type="application/json",
-                       HTTP_X_SLACK_REQUEST_TIMESTAMP=timestamp, HTTP_X_SLACK_SIGNATURE=signature)
+                       HTTP_X_SLACK_REQUEST_TIMESTAMP=timestamp, HTTP_X_SLACK_SIGNATURE=signature, **headers)
 
 
 @override_settings(SLACK_SIGNING_SECRET=SECRET)
@@ -69,6 +71,17 @@ class SlackAPITests(ViewTestCase):
 
         self.assertOk(signed_post(self.client, event_info))
 
+    def test_an_event_sent_again_after_a_slow_answer_is_not_handled_twice(self):
+        event_info = {"type": "event_callback", "event": {"type": "team_join", "user": {"id": "UABCD1234"}}}
+        with mock.patch('slack.api.slack_post') as post:
+            self.assertOk(signed_post(self.client, event_info, HTTP_X_SLACK_RETRY_NUM='1',
+                                      HTTP_X_SLACK_RETRY_REASON='http_timeout'))
+            post.assert_not_called()
+            # Sent again because the first try failed, it is handled
+            self.assertOk(signed_post(self.client, event_info, HTTP_X_SLACK_RETRY_NUM='1',
+                                      HTTP_X_SLACK_RETRY_REASON='http_error'))
+            post.assert_called_once()
+
     def test_unsigned_or_wrongly_signed_requests_are_refused(self):
         # Anyone can reach this address; only Slack has the secret.
         event_info = {"type": "event_callback", "event": {"type": "team_join", "user": {"id": "UABCD1234"}}}
@@ -84,13 +97,21 @@ class SlackAPITests(ViewTestCase):
         self.assertOk(signed_post(self.client, validation_info, secret='anything'), 403)
 
 
+class ImportTests(TestCase):
+    def test_either_module_loads_first(self):
+        """``slack.api`` and ``slack.views`` once imported each other, and the site started only when views came first."""
+        for first in ('slack.api', 'slack.views'):
+            run = subprocess.run([sys.executable, '-c', 'import %s' % first], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+
+
 class UnreachableTests(ViewTestCase):
     @override_settings(SLACK_TOKEN='token')
     def test_pages_do_without_slack(self):
         with mock.patch('slack_sdk.WebClient.api_call', side_effect=TimeoutError('timed out')):
             self.assertIsNone(api.lookup_user('pat@example.test'))
             self.assertIsNone(api.check_presence('U1'))
-            for answer in (api.user_profile('U1'), api.user_add('C1', ['U1']), api.user_kick('C1', 'U1'),
+            for answer in (api.user_add('C1', ['U1']), api.user_kick('C1', 'U1'),
                            api.slack_post('U1', text='Hello')):
                 self.assertFalse(answer['ok'])
             self.assertOk(self.client.get(reverse('accounts:detail', args=[self.user.pk])))
@@ -145,6 +166,24 @@ class SlackViews(ViewTestCase):
         ServiceInstance.objects.create(event=self.event, service=service)
         self.cci = LeadFactory.create(event=self.event, crew_chief=self.user, call_time=setup_start)
 
+    def test_an_edit_looks_the_editor_up_once(self):
+        """ Three chiefs who follow an event on Slack cost a look-up and a post each, and one look-up of the editor. """
+        from accounts.models import UserPreferences
+        from events.tests.generators import UserFactory
+        from events.edits import tell_of_edit
+        for chief in (self.user, *(LeadFactory.create(event=self.event, crew_chief=UserFactory.create()).person
+                                   for _ in range(2))):
+            UserPreferences.objects.update_or_create(user=chief, defaults={
+                'event_edited_field_subscriptions': ['location'], 'event_edited_notification_methods': 'slack'})
+        asked = []
+
+        def call(method, **arguments):
+            asked.append(method)
+            return {'ok': True, 'user': {'id': 'U1', 'name': 'someone'}}
+        with mock.patch('slack.api._call', call), self.captureOnCommitCallbacks(execute=True):
+            tell_of_edit(self.event, UserFactory.create(), ['location'], False, ['Location'])
+        self.assertEqual(sorted(asked), ['chat_postMessage'] * 3 + ['users_lookupByEmail'] * 4)
+
     def test_what_people_typed_is_shown_as_typed(self):
         name = '<https://a.example/|Show> & <!here>'
         shown = '&lt;https://a.example/|Show&gt; &amp; &lt;!here&gt;'
@@ -176,7 +215,7 @@ class SlackViews(ViewTestCase):
                         "type": "button",
                         "text": {
                             "type": "plain_text",
-                            "text": "Event Details",
+                            "text": "Event details",
                             "emoji": False
                         },
                         "style": "primary",
@@ -197,7 +236,7 @@ class SlackViews(ViewTestCase):
                         "type": "button",
                         "text": {
                             "type": "plain_text",
-                            "text": ":page_facing_up:  Submit CC Report",
+                            "text": ":page_facing_up:  Write report",
                             "emoji": True
                         },
                         "url": "https://lnl.wpi.edu" + reverse("my:report", args=[self.event.pk]),
@@ -215,7 +254,7 @@ class SlackViews(ViewTestCase):
                 "type": "header",
                 "text": {
                     "type": "plain_text",
-                    "text": "CC Report Reminder",
+                    "text": "CC report reminder",
                     "emoji": False
                 }
             },
@@ -276,7 +315,7 @@ class SlackViews(ViewTestCase):
                         "type": "button",
                         "text": {
                             "type": "plain_text",
-                            "text": "View Event",
+                            "text": "View event",
                             "emoji": False
                         },
                         "style": "primary",

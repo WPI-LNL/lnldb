@@ -354,6 +354,23 @@ def fr_request_mismatch(line, chosen):
                                    "budget" if chosen.is_budget else "request"))
 
 
+def cross_year_problem(line, entry_year):
+    """
+    The sentence saying ``line`` belongs to another fiscal year than
+    ``entry_year``, the year of the spending charged to it, or ``''``.
+
+    Crossing years is legal but has to be ticked, and is recorded as a
+    ``cross-year`` override. The entry forms and the queue's bulk bar both
+    ask here, and each adds the name of its own tick box.
+    """
+    request = line.funding_request
+    if request.fiscal_year == entry_year:
+        return ''
+    return ("This is FY%s spending but %s is an FY%s %s."
+            % (str(entry_year)[-2:], request.name, str(request.fiscal_year)[-2:],
+               "budget" if request.is_budget else "request"))
+
+
 class RefundTargetChoiceField(forms.ModelChoiceField):
     """
     The "Refund of" picker.
@@ -1127,8 +1144,8 @@ class BaseAllocationForm(forms.ModelForm):
         own = own_fund_for_account(getattr(self.parent_transaction, 'partition_code_label', ''))
         tail = (format_html(" Everything else on {} is {}.", self.parent_transaction.partition_code_label, own)
                 if own is not None else "")
-        return format_html("The pot this money adds to. An SGA reimbursement goes to the fund that "
-                           "spent it, which brings that fund back towards zero.{}", tail)
+        return format_html("The fund this money adds to. An SGA reimbursement goes to the fund that "
+                           "spent it, which brings that fund back toward zero.{}", tail)
 
     def _apply_partition_default(self):
         """
@@ -1302,11 +1319,8 @@ class BaseAllocationForm(forms.ModelForm):
         # By the date being saved, where the form has one, not the date it had.
         dated = cleaned.get('effective_date')
         entry_year = fiscal_year_for(dated) if dated else self._entry_fiscal_year()
-        request_year = line.funding_request.fiscal_year
-        if request_year != entry_year:
-            said = ("This is FY%s spending but %s is an FY%s %s."
-                    % (str(entry_year)[-2:], line.funding_request.name, str(request_year)[-2:],
-                       "budget" if line.funding_request.is_budget else "request"))
+        said = cross_year_problem(line, entry_year)
+        if said:
             if cleaned.get('allow_cross_year_fr'):
                 note_override(self.instance, 'cross-year', said, fingerprint=line.pk,
                               reason="Ticked “Charge a different fiscal year”")
@@ -1570,6 +1584,15 @@ class ReconcileForm(BaseAllocationForm):
         return instance
 
 
+def unname_receipt(form):
+    """
+    The receipt box for someone who may not view receipts: the plain upload
+    box, without the "Currently" line that names the file kept. A new upload
+    still replaces it; taking it off is left to someone who can see what it is.
+    """
+    form.fields['receipt_file'].widget = forms.FileInput()
+
+
 class EncumbranceForm(forms.ModelForm):
     """
     What an encumbrance's lines share: what the purchase is and the quote. The
@@ -1756,9 +1779,9 @@ EncumbranceLineFormSet = inlineformset_factory(
 
 class SplitLineForm(BaseAllocationForm):
     """
-    One slice inside the split modal.
+    One entry on the split form.
 
-    The modal has no date column (a slice happened when the purchase did)
+    The form has no date column (an entry happened when the purchase did)
     so, like :class:`ReconcileForm`, the date is inherited from the bank line
     rather than typed.
     """
@@ -2412,6 +2435,8 @@ class FRLineItemForm(forms.ModelForm):
             # dropdown's prompt. Blank is pending SGA approval, which the tag
             # under the box says (approval_state), so it is never read as $0.
             'amount_requested': forms.NumberInput(attrs={'title': 'Amount asked of SGA, in dollars'}),
+            # The site's dropdown, with its arrow, like Fiscal year above the table.
+            'lnl_spend_category': forms.Select(attrs={'class': 'form-select'}),
             'amount_awarded': forms.NumberInput(attrs={
                 'title': 'Amount SGA approved, in dollars. Leave blank while pending SGA approval; '
                          'enter 0 if SGA denied it.'}),

@@ -7,7 +7,7 @@ group's page.
 
 1. Set the name and the day it starts. The date begins at the same weekday next year, and everything moves by the same
    number of days. A 7 PM show stays at 7 PM.
-2. Pick what comes along. `What's booked` takes the services, extras, rentals and charges, at today's price list,
+2. Pick what comes along. `What's booked` takes the services, extras, sub-rentals and charges, at today's price list,
    and the gear on a rental.
 3. `Crew` can be copied as wanted rows, or with the people in them. Anyone whose account is off, and a crew chief who is
    no longer an Active member, officer or alum, is left out, and the job stays wanted. The others get one message about

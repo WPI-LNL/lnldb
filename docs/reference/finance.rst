@@ -178,7 +178,10 @@ Every page is under ``/db/finance/``. Looking needs ``view_subledger`` (the
 *SGA Funding* tab needs ``view_fundingrequest``, which is granted with it); the last
 column is what changing anything there needs. Every page is a tab across the
 top of the others, and the site's *Finance* menu lists the same pages in the
-same order, to the same people. Under them are *Import Workday export*, for
+same order, to the same people. The *Queue* tab is the exception: the page
+opens for anyone who can look, but the tab is shown only to those who can
+edit, and someone who may import but not edit reaches it through *Import
+Workday export*. Under the tabs are *Import Workday export*, for
 whoever can import, which opens the queue with its import panel unfolded
 (``?import=1``), and *Add encumbrance*, for whoever can edit the subledger.
 
@@ -188,8 +191,8 @@ Tab          URL             What it is for                                   To
 Dashboard    (the root)      The year at a glance; see *Dashboard metrics*
 Ledger       ``ledger/``     Every entry: filtered, sorted, edited in bulk,   ``edit_subledger``
                              downloaded as CSV
-Queue        ``queue/``      Importing exports, settling each new line,       ``edit_subledger``;
-                             logging a purchase before it happens             importing needs
+Queue        ``queue/``      Importing exports and settling each new line     ``edit_subledger``;
+                                                                              importing needs
                                                                               ``import_workdaytransaction``
 Events       ``events/``     What each show made or lost, and *Mark paid*     ``events.bill_event``, for
                              for a bill paid in full                          *Mark paid*
@@ -275,6 +278,8 @@ Where                                        What it holds
                                              receipt behind each, and the PDF for SGA
 :mod:`finance.brf`                           The Budget Report Form: each budget line's payment request,
                                              one PDF a line and a zip of them all
+:mod:`finance.multibill_invoice`             A multi-bill's invoice: what it draws, what it comes to,
+                                             and the PDF
 :mod:`finance.activity`                      What LNL's work was worth, priced from the events app
 :mod:`finance.filters`                       The filter bar: fiscal year and partition
 :mod:`finance.locks`                         One change to the books at a time; see *Two people at once*
@@ -292,7 +297,8 @@ Where                                        What it holds
 ``site_tmpl/finance/``                       The templates, whose comments explain the layout choices
 ``static/js/``, ``static/css/finance.css``   ``queue.js``, ``routing.js``, ``split.js``,
                                              ``encumbrance.js``, ``fr_lines.js``, ``budget.js``,
-                                             ``ledger.js``, ``charts.js``, ``po_review.js``
+                                             ``ledger.js``, ``charts.js``, ``po_review.js``,
+                                             ``billing.js``
 ``fixtures/groups.json``                     Who holds the finance permissions
 ===========================================  ===========================================================
 
@@ -431,6 +437,9 @@ Migration                                   What it does
                                             no change to the tables
 ``0022_help_text_wording_4``                Help texts of the billing digest, funds and revenue
                                             sources brought up to date; no change to the tables
+``0023_help_text_wording_5``                Help texts of the column alias, a request's *Closed*
+                                            box, and the fund and line of an entry corrected; no
+                                            change to the tables
 ==========================================  ======================================================
 
 Tables and seed rows are kept in separate files because production runs on
@@ -664,7 +673,7 @@ Two had none, and now do:
 
 * *Remove this line* on a Workday line's page (``LineRemoval``,
   ``remove_workday_line``; ``finance:txn-remove``). Each entry is withdrawn as
-  *Remove entry* withdraws one (back onto its encumbrance
+  *Remove* on an entry's page withdraws one (back onto its encumbrance
   (``put_back_on_encumbrance``), a credit's give-back taken off
   (``take_back_from_encumbrance``), bills paid from it unpaid when no longer
   covered (``unpay_uncovered``)) refunds before their purchases, then the
@@ -1429,7 +1438,7 @@ matched or open, the encumbrance is deleted with it, so none is ever left with
 no lines: the encumbrance's own form refuses that too.
 
 **A bill paid from what is taken back.** A bill marked paid with no
-``paid_note`` was paid through Workday: the payments filed against it covered
+``paid_note`` was paid through Workday: the payments received against it covered
 it. Undo, *Remove*, the split page and the entry page (relinking a payment to
 another event) read the bills the change could uncover before making it
 (:func:`~finance.billing.bills_paid_from`), and afterwards take the paid date off
@@ -1592,7 +1601,7 @@ and its whole revision history across every line it pays for, and only the line
 that finishes it off takes the row itself. That is what lets ten Workday lines
 map to one encumbrance without the encumbrance's identity churning underneath
 the Treasurer: it is the same row in the picker on the tenth match as on the
-first, reading down towards zero. ``created_by`` on each drawn slice is the
+first, reading down toward zero. ``created_by`` on each drawn slice is the
 person settling, while the encumbrance keeps whoever wrote it: two different
 facts, and the ledger has room for both.
 
@@ -1755,7 +1764,7 @@ the ledger shows the encumbrance short.
   the obligation less the ledger's charges, with nothing for it waiting in the
   queue; a credit settled without going back on the encumbrance leaves that.
   Ticked. A line split between funds is changed in proportion
-  (:func:`~finance.purchase_orders._spread`, the last line taking the rounding
+  (:func:`~finance.purchase_orders._spread`, adding up to the new figure to the
   cent), with the usual over-the-SGA-line warning on any increase.
 * *Finished: release what's left*: the PO is Closed or Canceled, a Workday
   cut leaves nothing, or the ledger has charged the line in full or past it.
@@ -2263,7 +2272,7 @@ Money coming in names a fund
 queue, the split page and the entry page, required on all three. A balance
 cannot be worked out without both directions. The SGA budget's deposit is what
 the year's budget spending draws down, and a reimbursement lands in the
-funding-request fund and brings it back towards zero. The queue fills it in:
+funding-request fund and brings it back toward zero. The queue fills it in:
 
 1. a request number in SGA's journal entry means the funding-request fund (a
    reimbursement quotes the request it repays; a supplier's credit quoting one
@@ -2590,7 +2599,7 @@ multi-bill sent in the previous year has that amount, it is a chip.
 The entry stays one entry, and
 :func:`~finance.calculators.multibill_income` shares it across the bill's
 events by price (:func:`~finance.calculators.split_by_price`, the share the
-event P&L bills each show), the last show taking the rounding. Every
+event P&L bills each show), to the cent, a free show getting nothing. Every
 per-event figure reads those shares: ``received_by_event`` and so
 ``bill_payments``, ``payment_offer`` and ``mark_paid_from_payments``; the
 event P&L, in the year each show ran; ``revenue_rows`` and the revenue charts;
@@ -2642,7 +2651,7 @@ Bills made before totals were worked out kept the figure typed for them, and
 are flagged the same way if it differs.
 
 **What the invoice says it comes to** follows the same rule
-(:func:`finance.views.billing.invoice_total`). Until the bill is sent it is what
+(:func:`finance.multibill_invoice.invoice_total`). Until the bill is sent it is what
 the prices come to, and the first email saves that figure. Once it is sent or
 paid it is the saved total, however often the invoice is drawn again. If the
 prices have moved since, an *Adjustment to the amount billed* row makes the
@@ -2657,7 +2666,7 @@ priced as the same charge on one event would be:
   the pricelist does not reprice a bill already sent.
 * A percentage is of the events' total.
 
-Fees, discounts and rental fees round down to the cent, towards zero, as the
+Fees, discounts and rental fees round down to the cent, toward zero, as the
 events app rounds an event's own. A database constraint refuses a charge
 priced both ways (a price and a percentage), and the form clears whichever
 does not apply to the kind chosen. A percentage beyond -100% to 100%, and a
@@ -2678,7 +2687,7 @@ documents.
 
 **The invoice** is ``site_tmpl/finance/multibill_invoice.html``, drawn by
 WeasyPrint in the style of the 2025 single-event invoice.
-``get_multibill_data`` in ``finance/views/billing.py`` groups the bill's
+``get_multibill_data`` in ``finance/multibill_invoice.py`` groups the bill's
 charges the way that invoice groups an event's: percentage fees and discounts
 under the events, rentals with LNL's fee, and one-offs as additional fees.
 ``multibill_invoice_pdf`` makes the PDF for the download and the email alike.
@@ -3071,6 +3080,10 @@ client and is excluded rather than lumped in as "Unknown".
 (``ParsedTransaction.objects.spending()``), so an open encumbrance is on neither
 until its charge is matched, as on the *Income and Spending* report. The ledger
 still lists it (``expenses()``), and the dashboard's banner counts them.
+Money SGA took back (``taken_back_by_sga()``) undoes income, so it comes off
+both the Revenue and the Expenses tile, and off both bars of the month it left
+in, which keeps the tiles equal to that report's Money in and Money out. The
+net is the same either way.
 
 **Revenue by source** is event billing against each kind of non-event income.
 Money that went back to SGA is netted off the income it undoes, with a note
@@ -3196,10 +3209,12 @@ opening, closing and available with no Workday balance; *Owed to LNL* for a debt
 whose start, and so whose age, is not known.
 
 **The period.** The filter bar's fiscal year, cut off at today while it is still
-running, which the report calls "FY27 to date". The two reports that can cover
-any dates take ``?from=`` and ``?to=`` (``YYYY-MM-DD``); dates given wrongly fall
-back to the year and say so. The Event Production / Projection switch applies
-to every report except *Fund balances*, for the reason the balance page gives.
+running, which the report calls "FY27 to date". The three reports that can cover
+any dates (*Income and spending*, *Events*, *Student organizations and
+departments*) take ``?from=`` and ``?to=`` (``YYYY-MM-DD``); dates given wrongly
+fall back to the year and say so. The Event Production / Projection switch
+narrows *Income and spending*, *Events* and *Owed to LNL*. The other reports
+show both sides, and their printed header says nothing about a side.
 
 **Year over year.** *Income and spending* sets each line beside the same dates a
 year earlier, and the change. While a year is still running it adds the whole
@@ -3351,7 +3366,8 @@ first day of classes until the next begins, so a break goes with the term
 before it, A counts from the day after E-Term 2 ends (orientation) and C from
 January 1. *Event activity* shows every term whose classes start in the chosen
 fiscal year or the year before, or the chosen year and the four before it.
-Columns from before the first event on file are dropped. Events on days no term
+Which terms a fiscal year holds is one function, ``finance.activity.terms_in``, which the analytics charts ask too
+(:doc:`analytics`). Columns from before the first event on file are dropped. Events on days no term
 is typed in for are counted under *No term*, so none goes missing. The last
 column is the change from the same term a year earlier (``terms.year_before``),
 and while a term is still running, only up to the same point in it, counted
@@ -3443,7 +3459,7 @@ What stays in code, and why:
     so changing it would orphan every fingerprint on file and make the next
     import look like a ledger full of new transactions. This is the clearest
     case of something that looks like data but is not.
-``LEDGER_COLUMNS``, ``SORTABLE``, the partition filter tokens
+``LEDGER_HIDDEN_AT_FIRST``, ``SORTABLE``, the partition filter tokens
     Each entry is bound to template markup, an ORM path or a URL. A row here
     without the code beside it would render nothing.
 ``MEMO_SEPARATOR``, the date formats, the structural column lists
@@ -3453,7 +3469,10 @@ Permissions
 -----------
 
 ``view_subledger``
-    Read-only access to every page, including every report.
+    Read-only access to every page, including every report. The pages that
+    change the books ask for it as well as their own permission
+    (``views.shared.EDIT_BOOKS`` and ``SETTLE_BOOKS``), so ``edit_subledger``
+    or ``settle_subledger`` held without it opens nothing.
 ``view_fundingrequest``
     Read-only access to the funding request list and detail pages. Django
     creates this one automatically.
@@ -3470,9 +3489,17 @@ Permissions
     (``finance:receipt``, ``/db/finance/receipts/<entry|encumbrance>/<pk>/``),
     which checks this permission and then sends the file: the receipt fields
     are ``models.ReceiptFileField``, whose ``url`` is that page. PDFs and
-    pictures open in the browser; any other file type downloads. The files
+    pictures open in the browser; any other file type downloads. Nothing
+    finance sends as a file (a receipt, a report's PDF, zip or CSV) may be kept
+    by the browser. Without the permission the file is not named either: an
+    entry's history says "a file", and the upload box has no *Currently* line
+    (a new upload still replaces the file; taking it off needs the permission).
+
+    An upload may be any document or picture up to 25 MB, but not a web page
+    or script (``models.check_receipt_upload``, which every form that takes a
+    receipt runs). A file kept from before is left alone. The files
     themselves stay in ``finance/receipts/`` under the media folder, so the web
-    server must not serve that folder itself (see *Receipt files* in
+    server must not serve that folder itself (see *Private folders* in
     ``docs/develop/deploy.rst``).
 ``edit_subledger``
     Create and edit entries, run bulk actions and log encumbrances. Marking a bill
@@ -3864,8 +3891,8 @@ the details. The server runs the first weekly; the others are for moving the
 books and for development.
 
 ``billing_digest``
-    Emails the Treasurer the bills that have waited too long and the events
-    ready to close. ``--to`` sends it somewhere else; ``--dry-run`` prints it.
+    Emails the Treasurer the events ready to bill, the bills that have waited
+    too long and the events ready to close. ``--to`` sends it somewhere else; ``--dry-run`` prints it.
     See *The weekly billing digest*.
 
 ``finance_books export``, ``check``, ``import``
@@ -3905,7 +3932,7 @@ locally::
 Tests
 -----
 
-``python manage.py test finance`` runs about 2,300 tests across 44 modules (December 2026). The
+``python manage.py test finance`` runs about 2,400 tests across 45 modules (December 2026). The
 module map, and what each one is responsible for, is the docstring of
 :mod:`finance.tests`; the notes here are the things that are not obvious from
 reading it.
@@ -4053,6 +4080,14 @@ Funding Request Report Form
 Budget Report Form
 ~~~~~~~~~~~~~~~~~~
 .. automodule:: finance.brf
+    :members:
+    :undoc-members:
+
+-----
+
+Multi-bill invoice
+~~~~~~~~~~~~~~~~~~
+.. automodule:: finance.multibill_invoice
     :members:
     :undoc-members:
 

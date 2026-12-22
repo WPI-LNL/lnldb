@@ -29,6 +29,7 @@ import reversion
 from django.db import transaction
 from django.utils import timezone
 
+from finance.activity import _allocate
 from finance.checks import inherit_overrides, record_overrides
 from finance.importers import (PURCHASE_ORDERS, _clean_header, _is_filled, _text,
                                normalize_header, parse_date, parse_decimal, read_table)
@@ -882,20 +883,13 @@ def _spread(entries, total):
     """
     ``[Adjustment]`` giving ``entries`` (one PO line's open encumbrance
     lines) ``total`` between them, each in proportion to what it holds now,
-    so a line split two thirds SGA stays two thirds SGA. The last takes the
-    rounding cent.
+    so a line split two thirds SGA stays two thirds SGA. The shares add up
+    to ``total`` exactly. When none holds anything, the last takes it all.
     """
     held = [abs(money(entry.amount)) for entry in entries]
-    whole = sum(held, ZERO)
-    out, left = [], money(total)
-    for index, (entry, old) in enumerate(zip(entries, held)):
-        if index == len(entries) - 1:
-            share = left
-        else:
-            share = money(old * money(total) / whole) if whole else ZERO
-            left -= share
-        out.append(Adjustment(entry, old, max(share, ZERO)))
-    return out
+    weights = held if any(held) else [ZERO] * (len(held) - 1) + [Decimal(1)]
+    return [Adjustment(entry, old, share)
+            for entry, old, share in zip(entries, held, _allocate(money(total), weights))]
 
 
 def _step_group(kind, key, line, adjustments, ticked=True):

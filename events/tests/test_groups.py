@@ -206,7 +206,8 @@ class GroupPageTests(ViewTestCase):
         url = reverse('events:group', args=[self.group.pk])
         self.put(show('Secret Session', visibility='officers', visibility_by_hand=True))
         self.assertEqual(self.client.get(url).status_code, 403)
-        self.assertNotContains(self.client.get(reverse('events:programs')), 'NSO')
+        # As a word: the three letters can turn up inside the page's random CSRF token
+        self.assertNotRegex(self.client.get(reverse('events:programs')).content.decode(), r'\bNSO\b')
         self.put(show('Open Session'))
         for page in (url, reverse('events:program', args=[self.program.pk])):
             self.assertContains(self.client.get(page), 'Open Session')
@@ -314,6 +315,14 @@ class GroupPageTests(ViewTestCase):
         self.client.post(url, {'note': 'One bill for both'})
         self.assertEqual(set(self.group.events.values_list('state', flat=True)), {State.REVIEWED})
         self.assertContains(self.client.get(reverse('events:group', args=[self.group.pk])), 'Create group bill')
+
+    def test_the_review_page_takes_no_more_queries_for_more_events(self):
+        self.allow('review_event', 'view_event_billing', 'bill_event')
+
+        def add(count):
+            for _ in range(count):
+                self.put(show())
+        self.assertQueriesHold(reverse('events:group-review', args=[self.group.pk]), add)
 
     def test_more_reviewed_events_take_no_more_queries(self):
         """Each row says where its event's bill is."""

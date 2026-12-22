@@ -71,8 +71,8 @@ Mark a Bill as Paid
 Most bills are marked paid in the finance queue, as the payment from Workday that covers them is settled. See
 :doc:`/help/finance/billing`.
 
-Otherwise, click `Mark paid…` beside the bill on the `Billing` tab. The button also appears on event lists
-such as `Events` > `All`. It opens a form asking the day the bill was paid. If no
+Otherwise, click `Mark paid…` beside the bill on the `Billing` tab. The button is also in the Tasks column of
+`Events` > `Open`. It opens a form asking the day the bill was paid. If no
 payment received in Workday covers the bill, it also asks how it was paid, such as a check or cash.
 
-`Last Modified: November 1, 2026`
+`Last Modified: December 22, 2026`

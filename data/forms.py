@@ -163,14 +163,9 @@ class DynamicFieldContainer(LayoutObject):
         self.fields = fields
 
     def render(self, form, context, template_pack=TEMPLATE_PACK):
-        fields = ''
-        for field in self.fields:
-            try:
-                fields += render_field(field, form, context, template_pack=template_pack)
-            except Exception:
-                # The field was removed for this person: draw nothing.
-                continue
-        return fields
+        # A field removed for this person is skipped by name. Any other trouble is a bug and has to reach the error page.
+        return ''.join(render_field(field, form, context, template_pack=template_pack) for field in self.fields
+                       if not isinstance(field, str) or field in form.fields)
 
 
 class Section(LayoutObject):

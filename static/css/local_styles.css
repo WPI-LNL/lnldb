@@ -174,7 +174,7 @@ body>.djhj>.djhj-notification>.djhj-actions>.djhj-button {
 .lnl-price .lnl-price-total > td { font-weight: 700; border-top: 2px solid var(--lnl-border-strong); background: var(--lnl-surface-soft); }
 
 /* A password shown once (laptops): large and in a fixed-width face, so 0 and O, 1 and l can be told apart. */
-.lnl-secret { display: inline-block; max-width: 100%; font-family: Consolas, "Courier New", monospace; font-size: 1.75rem; }
+.lnl-secret { display: inline-block; max-width: 100%; overflow-wrap: anywhere; font-family: Consolas, "Courier New", monospace; font-size: 1.75rem; }
 
 /* Preferences (preferences.html): one table of notifications with an Email and a Slack column, then grids of tick boxes. */
 .lnl-prefs { max-width: 52rem; }
@@ -233,3 +233,12 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
 }
 .lnl-bulk-result { font-size: var(--lnl-fs-title); font-weight: 600; }
 .lnl-bulk-checkin .form-control { min-height: 3.5rem; font-size: var(--lnl-fs-title); letter-spacing: .2em; }
+
+/* Analytics: the box a chart is drawn in, the line under it saying what it counts, and the figures folded under that. */
+.lnl-chart { position: relative; height: 20rem; }
+.lnl-chart-covers { margin: .5rem 0; font-size: var(--lnl-fs-caption); color: var(--bs-secondary-color); }
+.lnl-figures > summary { cursor: pointer; color: var(--bs-link-color); }
+.lnl-figures[open] > summary { margin-bottom: .5rem; }
+.lnl-figures > .lnl-table-wrap { margin-bottom: .5rem; }
+/* A series' name can be long (FY26, same dates), so the headings wrap before the table has to scroll. */
+.lnl-figures .lnl-table > thead th { white-space: normal; }

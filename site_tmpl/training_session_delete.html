@@ -1,4 +1,7 @@
 {% extends 'base_admin.html' %}
+{% comment %}
+    Asks before deleting a training session and everyone's record in it (members.views.session_delete).
+{% endcomment %}
 {% block title %}Delete {{ training }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'members:training:session' training.pk %}">&larr; {{ training }}</a>{% endblock %}
 {% block page_title %}Delete this training session?{% endblock %}

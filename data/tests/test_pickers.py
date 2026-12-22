@@ -56,6 +56,24 @@ class LookupTests(ViewTestCase):
         self.assertEqual(form.changed_data, ['description'])
 
 
+class NoNumberTests(TestCase):
+    """A picker's hidden value that isn't a number, which only a hand-altered post sends, is an error on the form."""
+
+    def test_it_is_read_as_nothing_picked_and_the_form_draws_again(self):
+        class Form(PickerForm):
+            needed = AutoCompleteSelectField('Users')
+
+        person = get_user_model().objects.create(username='pat')
+        for wrong in ('abc', '\u00b2', '1 OR 1'):
+            form = Form({'requester': wrong, 'needed': wrong, 'crew': '|%s|%d|' % (wrong, person.pk)})
+            self.assertEqual(list(form.errors), ['needed'], wrong)
+            self.assertEqual((form.cleaned_data['requester'], form.cleaned_data['crew']), (None, [str(person.pk)]))
+            self.assertIn('pat', form.as_p())  # drawn again, with the one real person still in the box
+        form = Form({'requester': person.pk, 'needed': str(person.pk), 'crew': '|%d|' % person.pk})
+        self.assertTrue(form.is_valid())
+        self.assertEqual((form.cleaned_data['requester'], form.cleaned_data['crew']), (person, [str(person.pk)]))
+
+
 class PickerTests(TestCase):
 
     def draw(self, form):

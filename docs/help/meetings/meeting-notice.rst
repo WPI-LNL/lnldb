@@ -8,7 +8,7 @@ club. The Secretary usually does.
 .. caution::
     **Permission Required:** Send meeting notices manually
 
-    No `Send meeting email` button on the meeting's `Emails` tab? Your role doesn't let you send notices.
+    No `Write meeting notice` button on the meeting's `Emails` tab? Your role doesn't let you send notices.
 
 
 **To send a meeting notice:**
@@ -20,7 +20,7 @@ club. The Secretary usually does.
 .. image:: ../../_static/img/meetings/email-list.png
     :align: center
 
-4. Click `Send meeting email` and fill in the form. The subject and message start from the club's usual words,
+4. Click `Write meeting notice` and fill in the form. The subject and message start from the club's usual words,
    with this meeting's day, time and room filled in; change them as you like. The Secretary changes the usual words
    under `People`, `Emails` (see :doc:`/help/accounts/edit-emails`).
 
@@ -43,7 +43,7 @@ club. The Secretary usually does.
     notice 48 hours before, the Secretary's list gets an email reminder. A notice that goes out later than 24 hours
     before still sends, with a warning.
 
-The crew list can be scheduled the same way. Its button, `Send crew email`, shows on the `Emails` tab once the meeting
+The crew list can be scheduled the same way. Its button, `Write crew list`, shows on the `Emails` tab once the meeting
 has an email, sent or scheduled.
 
 .. tip::

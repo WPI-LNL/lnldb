@@ -10,6 +10,7 @@ called off keeps what it had.
 from collections import Counter
 
 from django.db import transaction
+from django.db.models import prefetch_related_objects
 from django.urls import reverse
 from django.utils import timezone
 
@@ -17,7 +18,7 @@ from events import pricing
 from events.crew import join_group
 from events.models import BaseEvent, LocationRole, with_bills
 from events.reports import WHO_OWES
-from events.states import OFF, SETTLED, State
+from events.states import OFF, REVIEWABLE, SETTLED, State
 from events.visibility import can_view, visible_to
 from events.workflow import Caution, Refused, is_billed, move, warnings_for
 
@@ -125,10 +126,11 @@ def total(events):
 def to_review(group):
     """``(event, cautions)`` for each event a Group's review would review, and the ones it can't as plain cautions."""
     found, waiting = [], []
-    events = list(group.events.select_related('kind').prefetch_related(*WHO_OWES).order_by('datetime_start'))
+    events = list(group.events.select_related('kind').prefetch_related(*WHO_OWES, 'hours').order_by('datetime_start'))
     pricing.load(events)  # the warnings read the prices, and a review changes none
+    prefetch_related_objects([event for event in events if hasattr(event, 'crew_attendance')], 'crew_attendance')
     for event in events:
-        if event.state in (State.CONFIRMED, State.HAPPENED):
+        if event.state in REVIEWABLE:
             found.append((event, warnings_for(event, State.REVIEWED)))
         elif event.state not in (State.REVIEWED, State.CLOSED, *OFF) and not event.not_ours:
             waiting.append(Caution("%s is only %s, so it can't be reviewed. Confirm, decline or cancel it first." % (

@@ -1,8 +1,9 @@
 """
 The members' app shell: which areas exist, which tabs each has, and who sees them.
 
-Everything that draws navigation reads this one map (the top bar, the tab row
-under it and the row of views a list family offers) so a page cannot be in a
+Everything that draws navigation reads this one map (the top bar, the account
+menu under the person's name, the tab row under the bar, the row of views a list
+family offers, page actions and search's "Go to") so a page cannot be in a
 menu but missing from its tabs, or the other way round. A link is shown when the
 user holds its permission.
 
@@ -149,10 +150,6 @@ def _asks_temp_ids(user):
     """ Who may ask for a temp ID (access.tempids.may_ask). """
     from access.tempids import may_ask
     return may_ask(user)
-
-
-def _is_officer(user):
-    return getattr(user, 'exec_position', None) is not None
 
 
 def _load_groups(user):
@@ -340,8 +337,22 @@ AREAS = [
         Link('Import Workday export', 'finance:queue',
              all_of('finance.import_workdaytransaction', 'finance.view_subledger'), query={'import': '1'},
              icon='upload'),
-        Link('Add encumbrance', 'finance:encumbrance-new', 'finance.edit_subledger', icon='plus-lg'),
+        Link('Add encumbrance', 'finance:encumbrance-new',
+             all_of('finance.edit_subledger', 'finance.view_subledger'), icon='plus-lg'),
     ]),
+    # Its own area, not a finance tab, so someone can be given the charts without being given the books.
+    Area('analytics', 'Analytics', paths=('/db/analytics/',), tabs=[
+        Tab('Charts', 'analytics:charts', 'analytics.view_analytics'),
+    ]),
+]
+
+
+#: The menu under the person's name, which search's "Go to" offers too: label, address for this person, who sees it.
+ACCOUNT = [
+    ('Profile', lambda user: reverse('accounts:detail', args=[user.pk]), None),
+    ('Preferences', lambda user: reverse('accounts:preferences'), None),
+    ('Office hours', lambda user: reverse('my:office-hours'), 'events.manage_hours'),
+    ('Admin site', lambda user: reverse('admin:index'), lambda user: user.is_staff),
 ]
 
 
@@ -388,6 +399,11 @@ def find_tab(area, path, view_name):
         if s > score:
             best, score = tab, s
     return best
+
+
+def account_links(user):
+    """ The account menu's links this person sees. """
+    return [_Item(label, url(user)) for label, url, perm in ACCOUNT if _allowed(user, perm)]
 
 
 def _with(request, keep, **changes):
@@ -478,7 +494,7 @@ def build_shell(request):
         'tabs': tabs,
         'views': views,
         'actions': actions,
-        'is_officer': _is_officer(user) if user.is_authenticated else False,
+        'account': account_links(user),
     }
 
 
@@ -555,18 +571,14 @@ def destinations(user):
             where = a.label if t.label == a.label else '%s › %s' % (a.label, t.label)
             add(t.label, t.url_for(user), a.label, where, a.icon)
             for v in t.visible_views(user):
+                # A view called All or Active says nothing alone, so search shows "Members: All".
                 label = v.label if v.label not in ('All', 'Active') else '%s: %s' % (t.label, v.label)
                 add(label, v.url(), a.label, where)
             for act in (t.actions or ()):
                 if _allowed(user, act.perm):
                     add(act.label, act.url(), a.label, where, act.icon)
-    if user.is_authenticated:
-        add('Profile', reverse('accounts:detail', args=[user.pk]), 'Account', 'Account')
-        add('Preferences', reverse('accounts:preferences'), 'Account', 'Account')
-        if user.has_perm('events.manage_hours'):
-            add('Office hours', reverse('my:office-hours'), 'Account', 'Account')
-        if user.is_staff:
-            add('Admin site', reverse('admin:index'), 'Account', 'Account')
+    for link in account_links(user):
+        add(link.label, link.url, 'Account', 'Account')
     return out
 
 

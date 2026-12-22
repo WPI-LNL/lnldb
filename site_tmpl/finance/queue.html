@@ -1,4 +1,4 @@
-{# Page 3; ingestion queue: upload, reconcile one line, or reconcile a batch. #}
+{# The Queue tab: import an export, then settle one line or a batch. #}
 {% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load static %}
@@ -51,7 +51,7 @@
     </div>
 
     {% comment %}
-        Collapsed by default. Importing happens once a month; reconciling is
+        Collapsed by default. Importing happens once a month; settling is
         what this page is for, and a drop zone the height of three rows sitting
         above the work is not a fair trade for one button. ?import=1, the Finance
         menu's Import Workday Export, opens it: decided here rather than in
@@ -173,7 +173,7 @@
                 <div class="fin-queue-tags">
                     {% comment %}
                         Which account the money left, not which side it will be
-                        filed under: a 226-AG purchase can be Projection
+                        counted on: a 226-AG purchase can be Projection
                         spending. See finance.models.PartitionCode.
                     {% endcomment %}
                     {% if row.txn.default_partition %}
@@ -257,7 +257,7 @@
                     {% endif %}
 
                     {% comment %}
-                        Reconciling this line the ordinary way while an
+                        Settling this line the ordinary way while an
                         encumbrance for it is open charges the budget twice, so
                         the possibility is stated on the row itself and not only
                         in the picker further down.
@@ -275,9 +275,9 @@
                     {% endif %}
 
                     {% comment %}
-                        Filed as passed through to a show, without saying which
+                        Settled as passed through to a show, without saying which
                         show. The event is the only thing that makes this line
-                        count towards that show's costs on the event P&L, so
+                        count toward that show's costs on the event P&L, so
                         the row says it is missing rather than leaving it to be
                         noticed there.
                     {% endcomment %}
@@ -304,7 +304,7 @@
                         in below would charge the budget line a second time.
 
                         Its own <form> rather than a control inside the
-                        reconcile one: nested forms are invalid, and these two
+                        settle one: nested forms are invalid, and these two
                         post to different places and mean opposite things.
                     {% endcomment %}
                     {% if row.encumbrances %}
@@ -380,13 +380,13 @@
                                     the bill paid (dated the day the last of its
                                     money arrived) is offered, ticked. Untick it to
                                     leave the bill unpaid. It is checked again when
-                                    the row is filed: only the bill for the event the
-                                    money is filed against, and only once covered.
+                                    the row is settled: only the bill for the event the
+                                    money is linked to, and only once covered.
                                 {% endcomment %}
                                 {% if row.bill_offer %}
                                     <div class="mb-3 fin-field fin-field-check fin-mark-paid">
                                         <input type="hidden" name="bill_offered" value="{{ row.bill_offer.bill.pk }}">
-                                        <label title="The payments received for the {% if row.bill_offer.is_multibill %}multi-bill's events{% else %}event{% endif %}, this one included, add up to its bill of {{ row.bill_offer.owed|money }}.">Bill</label>
+                                        <span class="fin-field-label" tabindex="0" data-bs-toggle="tooltip" title="The payments received for the {% if row.bill_offer.is_multibill %}multi-bill's events{% else %}event{% endif %}, this one included, add up to its bill of {{ row.bill_offer.owed|money }}.">Bill</span>
                                         <label class="fin-inline-check">
                                             <input type="checkbox" name="{% if row.bill_offer.is_multibill %}mark_multibill_paid{% else %}mark_bill_paid{% endif %}" value="{{ row.bill_offer.bill.pk }}" checked>
                                             Mark {% if row.bill_offer.is_multibill %}multi-bill{% else %}bill{% endif %} paid on {{ row.bill_offer.paid_on|date:"M j, Y" }}
@@ -425,7 +425,7 @@
                             {% endcomment %}
                             {% if row.guarded %}
                                 <div class="mb-3 fin-field fin-field-check fin-settle-anyway">
-                                    <label title="{{ row.po_match.guard_message }}">Encumbered</label>
+                                    <span class="fin-field-label" tabindex="0" data-bs-toggle="tooltip" title="{{ row.po_match.guard_message }}">Encumbered</span>
                                     <label class="fin-inline-check">
                                         <input type="checkbox" name="txn{{ row.txn.pk }}-settle_anyway" value="1">
                                         Settle anyway
@@ -484,7 +484,7 @@
 
                             {% if not row.is_revenue %}
                                 <div class="mb-3 fin-field fin-field-check fin-cross-year">
-                                    <label title="{{ row.form.allow_cross_year_fr.help_text }}">Fiscal year</label>
+                                    <span class="fin-field-label" tabindex="0" data-bs-toggle="tooltip" title="{{ row.form.allow_cross_year_fr.help_text }}">Fiscal year</span>
                                     <label class="fin-inline-check">
                                         {{ row.form.allow_cross_year_fr }} Charge another year
                                     </label>
@@ -492,7 +492,7 @@
                             {% endif %}
 
                             <div class="mb-3 fin-field fin-field-check">
-                                <label title="{{ row.form.is_projection.help_text }}">Partition</label>
+                                <span class="fin-field-label"{% if row.form.is_projection.help_text %} tabindex="0" data-bs-toggle="tooltip" title="{{ row.form.is_projection.help_text }}"{% endif %}>Partition</span>
                                 <label class="fin-inline-check">
                                     {{ row.form.is_projection }} Projection
                                 </label>

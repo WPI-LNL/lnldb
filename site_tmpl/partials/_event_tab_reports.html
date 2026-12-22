@@ -1,3 +1,4 @@
+{% load lnldb_tags %}
 {% load permissionif %}
 {% comment %}
     The event page's Reports tab: the crew chief reports, who still owes one, and everyone's hours. Drawn by
@@ -20,9 +21,9 @@
                 <form class="lnl-form-inline" action="{% url 'events:remindall' id=event.id %}" method="post">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit">Remind all</button></form>
             {% endpermission %}
         </div>
-        <ul>
+        <ul class="lnl-tap-list">
         {% for crew in event.crew_needing_reports %}
-            <li><a href="{% url "accounts:detail" crew.person.id %}">{{ crew.person }}</a></li>
+            <li>{% person_link crew.person %}</li>
         {% endfor %}
         </ul>
     {% endif %}
@@ -42,7 +43,7 @@
         </thead>
         {% for hour in hours %}
             <tr>
-                <td><a href="{% url "accounts:detail" hour.user.id %}">{{ hour.user }}</a>
+                <td>{% person_link hour.user %}
                 </td>
                 <td>
                         {% if hour.hours is None %}

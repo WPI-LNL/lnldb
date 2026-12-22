@@ -50,7 +50,7 @@
             <ul class="list-unstyled">
                 {% for record in checked_in %}
                     <li class="mb-2">{{ record.user }} <span class="text-body-secondary">since {{ record.checkin|when }}</span>
-                        <form class="d-inline" method="post" action="{% url 'events:remove-checkin' record.pk %}">{% csrf_token %}<button class="btn btn-link" type="submit" data-confirm="Remove this check-in? They get no hours from it." data-confirm-danger>Remove</button></form></li>
+                        <form class="d-inline" method="post" action="{% url 'events:remove-checkin' record.pk %}">{% csrf_token %}<button class="btn btn-link text-danger" type="submit" data-confirm="Remove this check-in? They get no hours from it." data-confirm-danger>Remove</button></form></li>
                 {% endfor %}
             </ul>
         {% endif %}

@@ -1,21 +1,20 @@
 """The card access forms: adding and changing someone's access, asking for a temp ID and answering it, handing a
 card over, moving a key ring and setting its reminder."""
-import datetime
-
 from ajax_select.fields import AutoCompleteSelectField
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Field, Layout, Submit
+from crispy_forms.layout import Layout, Submit
 from django import forms
 from django.utils import timezone
 
 from events.crew import chiefs_of
 from events.models import BaseEvent
 from events.states import NOT_OFF
+from helpers.moves import TickedMoveForm
 from helpers.widgets import NativeDateInput
 
-from .lockbox import VERBS, expected_in_box, may_hold
-from .models import (Access, AccessLevel, AccessReason, BoxEvent, KeyRing, TempCard, TempIDRequest, TempIDSettings,
+from .lockbox import expected_in_box, may_hold
+from .models import (Access, AccessLevel, AccessReason, KeyRing, TempCard, TempIDRequest, TempIDSettings,
                      suggest_end)
 from .tempids import may_ask, suggest
 
@@ -23,7 +22,7 @@ from .tempids import may_ask, suggest
 def end_date(typed, reasons, person):
     """The end date typed, or else the one the reasons suggest: None only when one of them never ends. A
     ValidationError when they can't suggest one."""
-    date = typed or suggest_end(reasons, person, datetime.date.today())
+    date = typed or suggest_end(reasons, person, timezone.localdate())
     if date is None and not any(reason.ends == AccessReason.NEVER for reason in reasons):
         raise forms.ValidationError("Type an end date: these reasons can't suggest one%s." % (
             '' if person.class_year else ", and %s has no class year" % person))
@@ -109,10 +108,12 @@ class AddAccessForm(forms.Form):
     only the Temp IDs page gives), a tick, its reasons and its end date, with a status and note for them all. A blank
     date is worked out from the reasons (``suggest_end``); it stays blank only when one never ends. ``rows`` is what the
     page lays out, and ``quick`` the dates the reasons suggest for this person, for the buttons under each date."""
-    LEVEL_STATUSES = Access.STATUSES[:3]
+    #: To request or active. Requested is left out: a row added that way is on no request, so no page could move it on.
+    LEVEL_STATUSES = tuple(choice for choice in Access.STATUSES if choice[0] in (Access.TO_REQUEST, Access.ACTIVE))
 
     status = forms.ChoiceField(choices=LEVEL_STATUSES, initial=Access.TO_REQUEST,
-                               help_text="Active, for access already in WPI's system.")
+                               help_text="Active, for access already in WPI's system. Access asked for by email is added as "
+                                         "active once WPI has put it in.")
     note = forms.CharField(required=False, widget=forms.Textarea(attrs={'rows': 2, 'class': 'form-control'}))
 
     def __init__(self, person, *args, tick=None, **kwargs):
@@ -124,6 +125,7 @@ class AddAccessForm(forms.Form):
         temp_level = TempIDSettings.load().level_id
         self.levels = list(AccessLevel.objects.exclude(pk__in=has.values('level')).exclude(pk=temp_level))
         self.has = list(has)
+        reasons = list(AccessReason.objects.all())
         for level in self.levels:
             pk = level.pk
             self.fields['take_%d' % pk] = forms.BooleanField(
@@ -132,10 +134,12 @@ class AddAccessForm(forms.Form):
             self.fields['reasons_%d' % pk] = forms.ModelMultipleChoiceField(
                 AccessReason.objects.all(), required=False, label="Reasons",
                 widget=forms.CheckboxSelectMultiple(attrs={'class': 'form-check-input'}))
+            # The boxes are drawn from the list read once; left alone, every level reads the reasons again.
+            self.fields['reasons_%d' % pk].choices = [(each.pk, str(each)) for each in reasons]
             self.fields['ends_%d' % pk] = forms.DateField(
                 required=False, label="End date", widget=NativeDateInput(attrs={'class': 'form-control'}))
-        today = datetime.date.today()
-        self.quick = [(reason, date) for reason in AccessReason.objects.all()
+        today = timezone.localdate()
+        self.quick = [(reason, date) for reason in reasons
                       for date in [reason.suggest_end(person, today)] if date]
         self.rows = [{'level': level, 'take': self['take_%d' % level.pk], 'reasons': self['reasons_%d' % level.pk],
                       'ends': self['ends_%d' % level.pk]} for level in self.levels]
@@ -268,36 +272,22 @@ class HandOverForm(forms.Form):
         self.helper.layout = Layout('card', FormActions(Submit('save', 'Hand over')))
 
 
-class MoveForm(forms.Form):
+class MoveForm(TickedMoveForm):
     """Checking a key ring out or in, with the other rings in the box, which start unticked so each is looked for; or
     handing it off, to whom."""
-    to = AutoCompleteSelectField('Members', label="Hand it to")
     in_box = forms.ModelMultipleChoiceField(
         KeyRing.objects.none(), required=False, widget=forms.CheckboxSelectMultiple,
         label="Tick each ring you can see in the box", help_text="Exec are told of any that aren't there.")
-    shown = forms.CharField(required=False, widget=forms.HiddenInput)  # the rings the page asks about
+    ticks = 'in_box'
 
     def __init__(self, ring, kind, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['in_box'].queryset = expected_in_box(ring)
-        self.fields['shown'].initial = ' '.join(str(other.pk) for other in self.fields['in_box'].queryset)
-        if kind != BoxEvent.HAND_OFF:
-            del self.fields['to']
-        if kind == BoxEvent.HAND_OFF or not self.fields['in_box'].queryset.exists():
-            del self.fields['in_box']  # A hand-off happens away from the box; with every other ring out, none to tick.
-        self.helper = FormHelper()
-        self.helper.layout = Layout(*(Field(name, wrapper_class='lnl-tick-tiles') if name == 'in_box' else name
-                                      for name in self.fields), FormActions(Submit('save', VERBS[kind])))
+        super().__init__(expected_in_box(ring), kind, *args, **kwargs)
 
     def clean_to(self):
         to = self.cleaned_data['to']
         if not may_hold(to):
             raise forms.ValidationError("Only an Active member, officer or alum can be handed a ring.")
         return to
-
-    def clean_shown(self):
-        """The rings the page asked about, or None when it didn't say."""
-        return self.cleaned_data['shown'].split() if self.add_prefix('shown') in self.data else None
 
 
 class RemindForm(forms.ModelForm):

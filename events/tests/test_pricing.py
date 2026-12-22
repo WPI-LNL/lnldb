@@ -432,6 +432,16 @@ class DocumentTests(Priced, ViewTestCase):
         self.client.post(url, {'reason': 'Moved to next year'})
         self.assertEqual(self.fresh().cost_total, self.TOTAL + 90)
 
+    def test_the_repricing_page_asks_no_more_for_more_services(self):
+        pricing.freeze(self.event)
+
+        def add(n):
+            for _ in range(n):
+                service = ServiceFactory.create(category=self.sound)
+                ServicePrice.objects.create(pricelist=self.list, service=service, cost=20)
+                ServiceInstance.objects.create(event=self.event, service=service)
+        self.assertQueriesHold(reverse('events:reprice', args=[self.event.pk]), add)
+
 
 class SnapshotTests(Priced, ViewTestCase):
     """ The lines kept with each estimate and quote, as it was made. """

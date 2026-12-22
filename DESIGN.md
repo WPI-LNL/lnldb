@@ -154,6 +154,8 @@ What counts as Projection depends on the record:
 
 On a calendar the fill is the event's status, so projection is the same purple bar on the left of the event, named by the partition switch in the Events menu, and in the key under the public calendar.
 
+The Analytics charts take their series colors from the `--lnl-chart-*` tokens in a fixed order (`analytics.charts.COLORS`). `--lnl-chart-5` is never one of them, because it reads as purple beside a film's series, which is `--lnl-projection`. Gray (`--lnl-chart-quiet`, darker on a dark page) means last year, or something that can't be placed: *Not classified*, *No term*, *Nothing booked*.
+
 Two places keep other colors on purpose. The service mix chart uses chart colors that officers set in the admin. A card in finance's queue has a green or red left edge for money in or out, so its account tag shows the side instead.
 
 ### Other colors

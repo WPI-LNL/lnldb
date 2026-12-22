@@ -1,3 +1,5 @@
+"""Tests of the event pages: making, editing and moving one event through its steps, the event lists and their feeds, Home,
+the template tags, the lookups and the event form's fields."""
 import logging
 from unittest import mock
 
@@ -525,6 +527,36 @@ class EventBasicViewTest(ViewTestCase):
         # Supply next URL
         self.assertRedirects(self.client.post(reverse("events:remindall", args=[self.e.pk]) + '?next=' + reverse("home")),
                              reverse("home"))
+
+    def test_a_reminder_says_whether_it_was_sent(self):
+        from unittest import mock
+        from accounts.models import UserPreferences
+        self.setup()
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('review_event', 'view_events')))
+        mark(self.e, approved=True)
+        mark(self.e, reviewed=False)
+        self.e.save()
+        other = UserFactory.create()
+        LeadFactory.create(crew_chief=self.user, event=self.e)
+        LeadFactory.create(crew_chief=other, event=self.e)
+        UserPreferences.objects.update_or_create(user=self.user, defaults={'ignore_user_action': True})
+
+        def said(url):
+            return [str(message) for message in self.client.post(url, follow=True).context['messages']]
+
+        # Their own reminder is off, and the other chief's goes
+        self.assertEqual(said(reverse("events:remind", args=[self.e.pk, self.user.pk])),
+                         ["You weren't reminded: you turned off messages about what you do yourself."])
+        models.ReportReminder.objects.all().delete()
+        self.assertEqual(sorted(said(reverse("events:remindall", args=[self.e.pk]))),
+                         ['Reminder sent.', "You weren't reminded: you turned off messages about what you do yourself."])
+        # With the mail server down nothing is claimed, and the page still comes back
+        models.ReportReminder.objects.all().delete()
+        with mock.patch('events.reminders._send', side_effect=OSError('mail is down')), self.assertLogs('events.views.reports'):
+            self.assertEqual(said(reverse("events:remind", args=[self.e.pk, other.pk])),
+                             ['1 reminder could not be sent. Try again.'])
+            self.assertIn('1 reminder could not be sent. Try again.', said(reverse("events:remindall", args=[self.e.pk])))
+        self.assertFalse(models.ReportReminder.objects.exists())
 
     def test_an_address_that_isnt_an_events_number_is_not_found(self):
         self.user.is_superuser = True
@@ -1659,6 +1691,19 @@ class LookupTests(ViewTestCase):
         # Test format_match with default user
         self.assertEqual(lookup.format_match(org), "&nbsp;<strong>Lens &amp; Lights</strong>")
         self.assertEqual(lookup_limited.format_match(org), "&nbsp;<strong>Lens &amp; Lights</strong>")
+
+    def test_a_client_picker_waits_for_two_letters_and_answers_with_thirty_clients_at_most(self):
+        for number in range(lookups.LIMIT + 5):
+            OrgFactory.create(name='Quokka Society %02d' % number, user_in_charge=self.user)
+        for channel in ('Orgs', 'UserLimitedOrgs'):
+            with self.subTest(channel=channel):
+                address = '/db/lookups/ajax_lookup/%s' % channel
+                self.assertEqual(self.client.get(address, {'term': 'q'}).json(), [])
+                found = self.client.get(address, {'term': 'qu'}).json()
+                self.assertEqual(len(found), lookups.LIMIT)
+                self.assertEqual(found[0]['value'], 'Quokka Society 00')  # by name, so the cut is the same each time
+                found = self.client.get(address, {'term': 'quokka society 33'}).json()
+                self.assertEqual([org['value'] for org in found], ['Quokka Society 33'])
 
     def test_client_lookups_refuse_anyone_signed_out(self):
         # Over HTTP, because ajax_select discards check_auth's return value: only a raise refuses.

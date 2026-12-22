@@ -31,4 +31,4 @@ officer.
 .. caution::
     If you get a transfer request you didn't expect, write to our `Webmaster <mailto:lnl-w@wpi.edu>`_.
 
-`Last Modified: May 5, 2021`
+`Last Modified: December 21, 2026`

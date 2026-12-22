@@ -21,9 +21,10 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from events import terms
-from events.models import (Discount, DiscountPrice, Event, EventArbitrary, Extra,
+from events.models import (Category, Discount, DiscountPrice, Event, EventArbitrary, Extra,
                            ExtraInstance, ExtraPrice, Fee, FeePrice, Lighting, Pricelist, PullItem, Rental,
                            Service, ServiceInstance, ServicePrice, Sound, Term)
 from events.tests.generators import CategoryFactory, Event2019Factory, EventFactory, OrgFactory
@@ -330,6 +331,18 @@ class LoadWorkTests(Catalog, TestCase):
         show('Still to come', when(2026, 11, 1))
         self.assertEqual(self.names(), ['Ran'])
 
+    def test_a_show_later_today_is_still_to_come(self):
+        now = timezone.now()
+        show('Just started', now - datetime.timedelta(minutes=1))
+        show('Tonight', now + datetime.timedelta(minutes=1))
+        names = [work.event.event_name for work in load_work()]
+        self.assertIn('Just started', names)
+        self.assertNotIn('Tonight', names)
+
+    def test_categories_come_in_the_order_set_in_the_admin(self):
+        Category.objects.filter(pk=self.sound.pk).update(order=1)
+        self.assertEqual(activity.category_names()[0], 'Sound')
+
     def test_between_dates(self):
         show('Earlier', when(2025, 9, 1))
         self.assertEqual(self.names(first=datetime.date(2026, 1, 1)), ['Ran'])
@@ -464,6 +477,12 @@ class ActivityTrendTests(Catalog, TestCase):
         self.assertEqual([c.label for c in report.columns],
                          ['Line', 'A25', 'B25', 'C26', 'D26', 'E1-26', 'E2-26', 'A26 to date',
                           'Change from A25, same point'])
+
+    def test_a_fiscal_year_holds_whole_terms_by_when_classes_start(self):
+        # E2-26's classes start in July, so it opens FY27, and E1-27 closes it though it counts into July.
+        self.assertEqual([term.code for term in activity.terms_in((2027,))],
+                         ['E2-26', 'A26', 'B26', 'C27', 'D27', 'E1-27'])
+        self.assertEqual([term.code for term in activity.terms_in((2026,))], ['A25', 'B25', 'C26', 'D26', 'E1-26'])
 
     def test_who_it_was_for_by_term(self):
         report = activity_trends(2027, 'term', 'events', TODAY)

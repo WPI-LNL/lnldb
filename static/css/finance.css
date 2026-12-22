@@ -17,6 +17,7 @@
 .fin-panel-fold > summary,
 .lnl-table > tbody > tr.fin-fold-row > td,
 .fin-field > label:not(.fin-inline-check),
+.fin-field > .fin-field-label,
 .fin-brf-facts dt {
     font-size: var(--lnl-fs-label);
     font-weight: 600;
@@ -474,6 +475,7 @@ body:has(.fin-bulk-bar.is-visible) { padding-bottom: 8rem; }
 .fin-dropzone.is-dragover { border-color: var(--lnl-accent); background: var(--lnl-accent-soft); color: var(--lnl-accent); }
 .fin-dropzone .bi { font-size: 1.7143rem; display: block; margin-bottom: 6px; }
 .fin-dropzone-hint { font-size: var(--lnl-fs-caption); margin-top: 3px; }
+.fin-dropzone-hint a { color: var(--lnl-edit); }  /* the usual link blue is under 4.5:1 on this gray */
 .fin-dropzone-file { margin-top: 8px; font-weight: 600; color: var(--lnl-text); }
 /* Named with its element: Bootstrap shows every input[type="file"], and that
    selector outranks a bare class. */
@@ -521,6 +523,17 @@ input.hidden-file-input { display: none; }
     cursor: pointer;
 }
 .fin-queue-select.is-empty { cursor: default; }
+/* The ledger's tick boxes: a label around each, so a finger has more than the box to press. */
+.fin-row-select { display: flex; align-items: center; justify-content: center; margin: 0; cursor: pointer; }
+.fin-row-select input { margin: 0; cursor: pointer; }
+/* On a phone the payee is left to the entry's own page, so the amount is on screen beside the description. The
+   Columns menu leaves its line out there too, as ticking it would do nothing. */
+@media screen and (max-width: 767.98px) {
+    #fin-ledger-table [data-col="payee"], #fin-ledger-columns [data-lnl-column="payee"] { display: none; }
+    /* The room the site keeps for a scrolling table's first column goes to the description, not the tick box. */
+    #fin-ledger-table > :is(thead, tbody) > tr > :first-child:has(.fin-row-select) { min-width: 0; }
+    #fin-ledger-table [data-col="description"] { min-width: 9rem; }
+}
 .fin-queue-select input { margin: 0; cursor: pointer; }
 .fin-queue-selected { background: var(--lnl-accent-soft); }
 
@@ -660,11 +673,14 @@ input.hidden-file-input { display: none; }
 .fin-field-lg { flex: 0 0 260px; }
 .fin-field-check { flex: 0 0 auto; }
 
-.fin-field > label:not(.fin-inline-check) {
+/* fin-field-label is the same word over a tick box, which has its label beside it: a tap or Tab on it opens its help. */
+.fin-field > label:not(.fin-inline-check),
+.fin-field > .fin-field-label {
     display: block;
     margin-bottom: 4px;
     white-space: nowrap;
 }
+.fin-field > .fin-field-label[tabindex] { width: fit-content; cursor: help; }
 
 /* Every control the same height and type size, whether Django, crispy or
    django-ajax-selects rendered it. The funding form's table of lines draws its
@@ -689,7 +705,8 @@ input.hidden-file-input { display: none; }
 }
 
 /* Bootstrap 5 draws a select's arrow as a background on the right; leave it room. */
-.fin-field .form-select { padding-right: 28px; background-position: right 8px center; }
+.fin-field .form-select,
+#fin-fr-lines .form-select { padding-right: 28px; background-position: right 8px center; }
 
 .fin-field textarea,
 #fin-fr-lines textarea { height: 30px; resize: vertical; min-height: 30px; }
@@ -840,6 +857,7 @@ input.hidden-file-input { display: none; }
 }
 /* One step darker on this gray, so they clear 4.5:1. */
 .fin-immutable .text-danger { color: var(--lnl-alert) !important; }
+.fin-immutable .text-success { color: var(--lnl-ok) !important; }
 .fin-immutable a { color: var(--lnl-edit); }
 .fin-immutable code { color: inherit; }
 
@@ -1277,12 +1295,16 @@ input.hidden-file-input { display: none; }
     body:has(.fin-bulk-bar.is-visible) { padding-bottom: 24rem; }  /* the larger boxes make the bar taller */
 
     .fin-inline-check, .fin-bulk-check, .fin-po-tick, .lnl-check > label { display: flex; align-items: center; min-height: 2.75rem; height: auto; white-space: normal; }
-    :is(.fin-inline-check, .fin-bulk-check, .fin-po-tick, .lnl-check, .fin-queue-select, .fin-col-toggle) input[type="checkbox"] { flex: none; width: 1.5rem; height: 1.5rem; }
+    :is(.fin-inline-check, .fin-bulk-check, .fin-po-tick, .lnl-check, .fin-queue-select, .fin-row-select) input[type="checkbox"] { flex: none; width: 1.5rem; height: 1.5rem; }
+    .fin-row-select { min-width: 2.75rem; min-height: 2.75rem; margin: -6px; }
     .fin-queue-select:not(.is-empty) { align-self: stretch; flex-basis: 2.75rem; min-height: 2.75rem; margin: -9px 0 -9px -14px; }
 
     .fin-queue-open, .fin-more-toggle, .fin-suggest, .fin-queue-undo { min-height: 2.75rem; }
     .fin-queue-open { display: inline-flex; align-items: center; }
-    .fin-col-toggle { display: flex; align-items: center; gap: .5rem; }
+    #fin-browse { display: inline-block; padding: .75rem 0; }
+    /* The lines that fold open, and the word that opens a box's help. */
+    .fin-howto > summary, .fin-panel-fold > summary { min-height: 2.75rem; padding-top: .75rem; padding-bottom: .75rem; }
+    .fin-field > .fin-field-label[tabindex] { padding: .75rem 0; margin: -.75rem 0 calc(4px - .75rem); }
     .fin-queue-tags a.lnl-tag { padding: .6rem .75rem; }
     .fin-fr-count, .fin-fr-meta a, .fin-jump a, .fin-legend-row a, .fin-rank-head a, .lnl-stat-value a { padding-top: .75rem; padding-bottom: .75rem; }
     .fin-legend-row:has(a) { min-height: 2.75rem; }

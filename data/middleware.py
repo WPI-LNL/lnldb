@@ -1,7 +1,6 @@
 """Site-wide middleware: compressed pages, one transaction for each change (undone when it ends in an error page), old
 addresses that redirect, and a friendly page for the wrong request method."""
 from django.contrib.sites.shortcuts import get_current_site
-from django.template import loader
 from django.http import HttpResponseGone, HttpResponseRedirect, HttpResponseNotAllowed
 from django.middleware.gzip import GZipMiddleware
 from django.utils.deprecation import MiddlewareMixin
@@ -76,6 +75,6 @@ class HttpResponseNotAllowedMiddleware(MiddlewareMixin):
 
     def process_response(self, request, response):
         if isinstance(response, HttpResponseNotAllowed) and request.method == "GET":
-            context = {'status': '405', 'error_message': 'Method Not Allowed (GET)'}
-            response.content = loader.render_to_string("405.html", context=context, request=request)
+            from data.views import err405
+            response.content = err405(request).content
         return response

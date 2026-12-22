@@ -5,5 +5,5 @@
 {% get_base_url as base %}{% url "my:org-accept" object.uuid.hex as accept %}
 <p style="margin:0 0 16px;">{{ object.initiator }} has asked to hand {{ object.org.name }} over from {{ object.old_user_in_charge }} to {{ object.new_user_in_charge }}. Follow the link to finish the transfer.</p>
 {% include "emails/parts/button.html" with href=base|add:accept label="Accept the transfer" %}
-<p style="margin:0 0 16px;">If you didn't expect this, write to our webmaster at <a href="mailto:lnl-w@wpi.edu">lnl-w@wpi.edu</a>.</p>
+<p style="margin:0 0 16px;">If you didn't expect this, write to our webmaster at <a href="mailto:{% webmaster_email %}">{% webmaster_email %}</a>.</p>
 {% endblock %}

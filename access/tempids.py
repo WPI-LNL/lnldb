@@ -55,18 +55,24 @@ def suggest(events, settings=None):
             days[1] + datetime.timedelta(days=settings.days_after))
 
 
+def held_by(people, level):
+    """The access on ``level`` that each of ``people`` holds now (not removed, not past its end date), by person, in
+    one query. Someone who holds none is left out."""
+    return {access.person_id: access for access in Access.objects.held().filter(person__in=people, level=level)}
+
+
 def held(person, level):
-    """The person's access on ``level`` that is held now (not removed, not past its end date), or None."""
-    today = datetime.date.today()
-    access = Access.objects.filter(person=person, level=level, status__in=Access.HOLDING).first()
-    if access and (access.ends is None or access.ends >= today):
-        return access
-    return None
+    """The person's access on ``level`` that is held now, or None."""
+    return held_by([person], level).get(person.pk)
 
 
-def what_it_does(request, level):
-    """('new', None), ('extend', the end date now) or ('covered', the end date now): what putting it in means."""
-    access = held(request.person, level) if level else None
+def what_it_does(request, level, known=None):
+    """('new', None), ('extend', the end date now) or ('covered', the end date now): what putting it in means.
+    ``known`` is ``held_by`` read already, for a list of requests."""
+    if known is not None:
+        access = known.get(request.person_id)
+    else:
+        access = held(request.person, level) if level else None
     if access is None:
         return 'new', None
     if access.ends is not None and access.ends < request.ends:
@@ -83,6 +89,29 @@ def _describe(request):
     return '%s, %s to %s%s.\n%s' % (
         request.person, request.starts, request.ends,
         (' Why: %s' % request.why) if request.why else '', link_to(request))
+
+
+def may(user, request, step):
+    """Whether ``user`` may take ``step`` on ``request`` now: 'approve', 'decline', 'put-in', 'hand-over' or 'withdraw'.
+    Each follows one status, and belongs to whoever approves, whoever puts temp IDs in, or the person asking. The
+    request's page shows a button for each step this allows, and each press asks it again."""
+    approves = user.has_perm('access.approve_tempidrequest')
+    if step in ('approve', 'decline'):
+        return request.status == TempIDRequest.ASKED and approves
+    if step == 'put-in':
+        return request.status == TempIDRequest.APPROVED and not request.physical and \
+            user.has_perm('access.put_in_tempidrequest')
+    if step == 'hand-over':
+        return request.status == TempIDRequest.APPROVED and request.physical and approves
+    if step == 'withdraw':
+        return request.status in TempIDRequest.OPEN and user in (request.person, request.asked_by)
+    return False
+
+
+def withdraw(request):
+    """The person, or whoever asked for them, takes an open request back. Nobody is told."""
+    request.status = TempIDRequest.WITHDRAWN
+    request.save()
 
 
 def asked(request):
@@ -128,7 +157,7 @@ def put_in(request, user):
         person=request.person, level=settings.level,
         defaults={'status': Access.ACTIVE, 'ends': request.ends})
     if not made:
-        still = access.status in Access.HOLDING and (access.ends is None or access.ends >= datetime.date.today())
+        still = access.held
         access.ends = max(access.ends, request.ends) if still and access.ends else (None if still else request.ends)
         access.status = Access.ACTIVE
         access.save()

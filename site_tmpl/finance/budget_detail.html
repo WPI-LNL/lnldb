@@ -141,30 +141,7 @@
             </div>
         </div>
         {% if payments %}
-            <div class="lnl-table-wrap">
-                <table class="table table-hover lnl-table lnl-stack-table fin-title-first">
-                    <thead>
-                        <tr><th>Date</th><th>Description</th><th>Workday</th><th class="lnl-num">Amount</th></tr>
-                    </thead>
-                    <tbody>
-                        {% for entry in payments %}
-                            <tr>
-                                <td data-label="Date" class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
-                                <td data-col="title">
-                                    <a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:"(untitled)" }}</a>
-                                    {% if entry.amount < 0 %}<span class="lnl-tag">Returned to SGA</span>{% endif %}
-                                </td>
-                                <td {% if entry.parent_transaction %}data-label="Workday"{% else %}data-col="spacer"{% endif %}>
-                                    {% if entry.parent_transaction %}
-                                        <a href="{% url 'finance:txn-detail' entry.parent_transaction.pk %}">{{ entry.parent_transaction.reference }}</a>
-                                    {% endif %}
-                                </td>
-                                <td data-label="Amount" class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+            {% include 'finance/partials/_sga_payments.html' with budget=True %}
         {% else %}
             <div class="card-body pt-0">
                 <span class="text-body-secondary">SGA hasn't deposited anything for this budget yet.</span>
@@ -228,29 +205,7 @@
                                 <tr class="fin-budget-entries lnl-row-apart is-folded" data-line="{{ line.pk }}">
                                     <td colspan="7">
                                         {% if line.entries %}
-                                            <table class="table table-hover lnl-table lnl-stack-table fin-title-first">
-                                                <thead>
-                                                    <tr>
-                                                        <th>Date</th><th>Description</th><th>Payee</th>
-                                                        <th class="lnl-num">Amount</th><th>Project</th><th>Status</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {% for entry in line.entries %}
-                                                        <tr>
-                                                            <td data-label="Date" class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
-                                                            <td data-col="title">
-                                                                <a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:"(untitled)" }}</a>
-                                                                {% if entry.refund_of_id %}<span class="lnl-tag lnl-tag-info">Refund</span>{% endif %}
-                                                            </td>
-                                                            <td data-label="Payee">{% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}{% else %}<span class="text-body-secondary">encumbrance</span>{% endif %}</td>
-                                                            <td data-label="Amount" class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
-                                                            <td data-label="Project">{% if entry.project_tag %}{{ entry.project_tag.name }}{% else %}<span class="lnl-na">—</span>{% endif %}</td>
-                                                            <td data-label="Status">{{ entry|status_badge }}</td>
-                                                        </tr>
-                                                    {% endfor %}
-                                                </tbody>
-                                            </table>
+                                            {% include 'finance/partials/_line_entries.html' with entries=line.entries %}
                                             {% if can_move %}
                                                 <p class="small mb-0">
                                                     <a href="{% url 'finance:fr-line-move-side' fr.pk line.pk %}">Move this line to {% if line.is_projection %}Event Production{% else %}Projection{% endif %} with its money&hellip;</a>

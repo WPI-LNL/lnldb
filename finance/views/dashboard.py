@@ -40,6 +40,48 @@ def _doughnut(rows, label_key='label'):
     }
 
 
+def _funding_burndowns(state):
+    """
+    The open funding requests and budgets in the filter, each with its lines
+    and the figures its burndown bar shows, budgets after the requests.
+
+    A request is on one side whole. A budget's lines are each on a side of
+    their own, so the side filter narrows a budget to that side's lines
+    rather than keeping or dropping it whole.
+    """
+    # with_totals() puts the request's own figures in SQL; with_lines() does
+    # the same for each line's spend. Both are aggregating properties, so a
+    # plain prefetch of the allocations would not have been read by either.
+    fr_qs = (FundingRequest.objects.filter(closed=False).with_totals().with_lines()
+             .order_by('-kind', '-fiscal_year', 'name'))
+    if state.projection_flag is not None:
+        fr_qs = fr_qs.exclude(kind=FundingKind.REQUEST, is_projection=not state.projection_flag)
+    if state.fiscal_year:
+        fr_qs = fr_qs.filter(fiscal_year=state.fiscal_year)
+
+    rows = []
+    for fr in fr_qs:
+        lines = list(fr.line_items.all())
+        figures = fr
+        if fr.is_budget and state.projection_flag is not None:
+            figures = LineTotals.for_side(lines, state.projection_flag)
+            if figures is None:
+                continue
+            lines = figures.lines
+        rows.append({
+            'obj': fr,
+            'lines': lines,
+            # None is ?: every line is pending SGA approval, which isn't $0.
+            'awarded': figures.total_awarded if figures.approved_known else None,
+            'spent': figures.total_spent,
+            'remaining': figures.total_remaining,
+            'percent': figures.percent_spent,
+            'overspent': figures.is_overspent,
+            'approved_known': figures.approved_known,
+        })
+    return rows
+
+
 @login_required
 @permission_required('finance.view_subledger', raise_exception=True)
 def dashboard(request):
@@ -57,8 +99,10 @@ def dashboard(request):
 
     # -- headline numbers ----------------------------------------------------
     entries = state.apply(ParsedTransaction.objects.all())
-    revenue = money(entries.revenue().aggregate(t=Sum('amount'))['t'])
-    expense = -money(entries.spending().aggregate(t=Sum('amount'))['t'])
+    # What SGA took back undoes income: off both, as on the Income and Spending report.
+    taken_back = -money(entries.taken_back_by_sga().aggregate(t=Sum('amount'))['t'])
+    revenue = money(entries.revenue().aggregate(t=Sum('amount'))['t']) - taken_back
+    expense = -money(entries.spending().aggregate(t=Sum('amount'))['t']) - taken_back
 
     # -- what clients owe -----------------------------------------------------
     # First, as it prices the most events, and what follows shares the prices.
@@ -89,41 +133,6 @@ def dashboard(request):
 
     # Already worst-first, so the first five losses are the five biggest.
     event_losses = event_pnl_rows(fiscal_year=fy, is_projection=proj, flag='loss', prices=prices)[:5]
-
-    # -- funding request burndowns ------------------------------------------
-    # with_totals() puts the request's own figures in SQL; with_lines() does
-    # the same for each line's spend. Both are aggregating properties, so a
-    # plain prefetch of the allocations would not have been read by either.
-    # Budgets are in it too, after the requests. A budget's lines are each on
-    # a side of their own, so the side filter narrows a budget to that side's
-    # lines rather than keeping or dropping it whole.
-    fr_qs = (FundingRequest.objects.filter(closed=False).with_totals().with_lines()
-             .order_by('-kind', '-fiscal_year', 'name'))
-    if projection_flag is not None:
-        fr_qs = fr_qs.exclude(kind=FundingKind.REQUEST, is_projection=not projection_flag)
-    if state.fiscal_year:
-        fr_qs = fr_qs.filter(fiscal_year=state.fiscal_year)
-
-    funding_requests = []
-    for fr in fr_qs:
-        lines = list(fr.line_items.all())
-        figures = fr
-        if fr.is_budget and projection_flag is not None:
-            side = [line for line in lines if line.is_projection == projection_flag]
-            if lines and not side:
-                continue
-            lines, figures = side, LineTotals(side)
-        funding_requests.append({
-            'obj': fr,
-            'lines': lines,
-            # None is ?: every line is pending SGA approval, which isn't $0.
-            'awarded': figures.total_awarded if figures.approved_known else None,
-            'spent': figures.total_spent,
-            'remaining': figures.total_remaining,
-            'percent': figures.percent_spent,
-            'overspent': figures.is_overspent,
-            'approved_known': figures.approved_known,
-        })
 
     context = {
         'h2': "Dashboard",
@@ -179,7 +188,7 @@ def dashboard(request):
             },
         },
 
-        'funding_requests': funding_requests,
+        'funding_requests': _funding_burndowns(state),
         'can_edit': request.user.has_perm('finance.edit_subledger'),
         'can_import': request.user.has_perm('finance.import_workdaytransaction'),
     }

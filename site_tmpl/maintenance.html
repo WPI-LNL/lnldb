@@ -1,5 +1,5 @@
 {% extends 'base_centered.html' %}
-{% load static %}
+{% load static lnldb_tags %}
 {% comment %}
     Shown while the site is down for maintenance (data.views.maintenance): two gears turning slowly, the small one the
     other way, and still for anyone who asks for less motion.
@@ -17,7 +17,7 @@
                 <span class="bi bi-gear-fill lnl-icon-2x lnl-spin lnl-spin-back"></span>
             </div>
             <p>Sorry for the trouble. We hope to be back up and running soon!</p>
-            <p class="mb-0">Need help? Write to <a href="mailto:lnl-w@wpi.edu">lnl-w@wpi.edu</a>.</p>
+            <p class="mb-0">Need help? Write to <a href="mailto:{% webmaster_email %}">{% webmaster_email %}</a>.</p>
         </div>
     </main>
 {% endblock %}

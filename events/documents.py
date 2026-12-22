@@ -75,23 +75,26 @@ def accepted_quote(about):
                  and document.accepted_on), None)
 
 
-def revised_quote(event):
+def revised_quote(event, sent=None):
     """An event's latest quote, while it waits for an answer and the client had accepted an earlier one. A change after they
     said yes is normal and undoes nothing, but someone should know they haven't agreed to it. None otherwise, and once the
-    event is reviewed, when the bill is what counts."""
+    event is reviewed, when the bill is what counts. ``sent`` is its ``history``, from a page that has read it already."""
     if event.state not in BEFORE_REVIEW:
         return None
-    quotes = [document for document in history(event) if document.kind == Document.Kind.QUOTE]
+    quotes = [document for document in (history(event) if sent is None else sent)
+              if document.kind == Document.Kind.QUOTE]
     accepted = {(document.event_id, document.group_id) for document in quotes if document.accepted_on}
     return next((document for document in quotes if document.counts and not document.accepted_on
                  and (document.event_id, document.group_id) in accepted), None)
 
 
-def stale_quote(about):
+def stale_quote(about, sent=None):
     """The latest quote for an event (or its group's) or a group, when what it comes to now differs from what the quote
     said, so the client hasn't seen the price: ``(quote, total now)``. None when there is no quote, the prices still
-    match, or it can't be quoted any more (reviewed, canceled, LNL's own). Estimates aren't checked: they are rough."""
-    quotes = [document for document in history(about) if document.kind == Document.Kind.QUOTE and document.counts]
+    match, or it can't be quoted any more (reviewed, canceled, LNL's own). Estimates aren't checked: they are rough.
+    ``sent`` is its ``history``, from a page that has read it already."""
+    quotes = [document for document in (history(about) if sent is None else sent)
+              if document.kind == Document.Kind.QUOTE and document.counts]
     if not quotes:
         return None
     latest = max(quotes, key=lambda document: document.sent_on)

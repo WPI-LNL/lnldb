@@ -9,7 +9,6 @@ film), the Treasurer once the event is reviewed, and each crew chief subscribed 
 test event. Duplicating is in ``copies.py``.
 """
 from ajax_select import registry
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -17,18 +16,16 @@ from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 
-from emails.generators import EventEmailGenerator
 from events import clients
+from events.edits import tell_of_edit
 from events.forms import AddToClientsForm, InternalEventForm, InternalEventForm2019
 from events.groups import join
 from events.making import default_pricelist, prepare, settle
 from events.models import BaseEvent, Discount, Event2019, EventGroup, EventKind, Fee, Pricelist, Program
-from events.tell import following, later, slack
-from events.views.flow import check_can_view
+from events.views.access import check_can_view, closed
 from finance.billing import sync_lnl_own
 from helpers.revision import changed_labels, set_revision_comment
 from helpers.util import row_id
-from slack.views import event_edited_notification
 
 
 @login_required
@@ -59,9 +56,9 @@ def _new(request):
 
 def _edit(request, event):
     check_can_view(request.user, event)
-    if event.closed:
-        messages.error(request, 'Event is closed.')
-        return HttpResponseRedirect(event.get_absolute_url())
+    refused = closed(request, event)
+    if refused:
+        return refused
     is_event2019 = isinstance(event, Event2019)
     form_class = InternalEventForm2019 if is_event2019 else InternalEventForm
     if request.method != 'POST':
@@ -189,33 +186,6 @@ def _onward(request, event, then):
           or request.user.has_perm('events.edit_event_text', event)):
         return reverse('events:services', args=[event.pk])
     return event.get_absolute_url()
-
-
-def tell_of_edit(event, editor, changed, had_projection, labels):
-    """After an edit (here, or the services page with ``changed`` of ``['services']``): email the VP, the Head
-    Projectionist if it is or was a film, the Treasurer once it is reviewed, and tell each crew chief who asked to hear
-    about one of the fields that changed, by email, Slack or both. ``labels`` is what the message calls those fields."""
-    bcc = [settings.EMAIL_TARGET_VP_DB]
-    if had_projection or event.has_projection:
-        bcc.append(settings.EMAIL_TARGET_HP)
-    for lead in {lead.person for lead in event.chiefs}:
-        methods = following(lead, editor, changed)
-        if lead.email and 'email' in methods:
-            bcc.append(lead.email)
-        if 'slack' in methods:
-            later(lambda lead=lead: slack(lead, "%s was just edited" % event.event_name,
-                                          content=event_edited_notification(event, editor, labels)))
-    subject, when = "Event edited", ""
-    if event.reviewed:
-        subject, when = "Reviewed event edited", " after the event was reviewed for billing"
-        bcc.append(settings.EMAIL_TARGET_T)
-    elif event.approved:
-        subject, when = "Confirmed event edited", " after the event was confirmed"
-    body = "%s edited this event%s." % (editor.get_full_name(), when)
-    if labels:
-        body += "\nFields changed: " + ", ".join(labels)
-    to = [editor.email] if editor.email and 'email' in following(editor, editor, changed) else []
-    later(lambda: EventEmailGenerator(event=event, subject=subject, to_emails=to, body=body, bcc=bcc).send())
 
 
 @login_required

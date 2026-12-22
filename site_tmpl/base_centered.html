@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}{{ title|default_if_none:'WPI Lens and Lights' }}{% endblock %}</title>
-    {% include "partials/_vendor_assets.html" %}
+    {% include "partials/_vendor_assets.html" with no_pickers=True %}
     <link rel="stylesheet" href="{% static 'css/centered.css' %}">
     {% include "partials/_icons.html" %}
     {% if noindex %}<meta name="robots" content="noindex">{% endif %}
@@ -18,13 +18,5 @@
 <body class="lnl-centered min-vh-100 bg-body"{% if inverted %} data-bs-theme="dark"{% endif %}>
     {% block content %}
     {% endblock %}
-    <script>
-        function nextPage() {
-            document.getElementById('page').classList.add('lnl-leaving');
-            setTimeout(function () {
-                window.location.href = '{{ next_href|escapejs }}';
-            }, 1000);
-        }
-    </script>
 </body>
 </html>

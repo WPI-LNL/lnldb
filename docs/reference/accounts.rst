@@ -14,12 +14,18 @@ share an event or a client with them (``accounts/perms.py``). ``accounts.view_us
 and events leave out those hidden from whoever is looking, unless the profile is their own, while its totals count
 them all.
 
-*Edit profile* (``accounts.views.UserUpdateView``) opens for the person themselves and for ``accounts.change_user``.
-``accounts.change_membership`` and ``accounts.edit_mdc`` each let someone change fields on it, but don't open someone
-else's. Which fields each may change is in ``accounts.forms.UserEditForm``; the rest are shown read-only. Making
+*Edit profile* (``accounts.views.UserUpdateView``) opens for the person themselves and for whoever holds
+``accounts.change_user``, ``accounts.change_membership`` or ``accounts.edit_mdc``. The last two open someone else's
+with only their own fields to change. Which fields each may change is in ``accounts.forms.UserEditForm``; the rest are
+shown read-only. Making
 someone with no group an associate member sends them the welcome email (:doc:`emails`). Taking someone out of Officer
 empties the position they held, and exec's Slack channel follows who is put in or taken out. *Update officer photo*
 (``accounts.views.officer_photos``, ``accounts.change_membership``) sets the headshot the club's website shows.
+
+The member lists (``accounts.views.BaseUserList`` and a class for each group, template ``users.html``,
+``accounts.view_member``) are one page each, by surname, with a find box. The Associate list has a *Still a student*
+box (``student_filter``, ``?student=1``), which keeps those whose class year hasn't passed and anyone with none, the
+same rule as the people search (``data.search.People.still_students``).
 
 Logging in
 ----------
@@ -27,8 +33,8 @@ Logging in
 ``/login/`` (``accounts.views.smart_login``) offers *Sign in with Microsoft* when ``SAML2_ENABLED`` is on, and an
 LNLDB password. Someone who ticked *Always send me to Microsoft from now on* (the ``prefer_saml`` cookie) goes
 straight there. ``/local/login/`` is the same page, but never sends anyone straight to Microsoft. *Forgot password?*
-emails a link to set a new one. *Set a password for non-SSO login*, on the edit form, is for the person themselves, or
-a superuser for anyone (``PasswordSetView``).
+emails a link to set a new one. *Set an LNLDB password*, on the edit form, is for the person themselves, or
+a superuser for anyone (``PasswordSetView``); someone signed out is sent to log in first.
 
 Preferences
 -----------
@@ -49,9 +55,10 @@ Preferences
   kind ticked and locked (``static/js/meeting-invites.js``), and the form keeps the kinds already saved, so unticking it
   brings back the person's own picks. ``meetings.views.send_invite`` sends to anyone with ``meeting_invites_all``, or
   with ``meeting_invites`` and the meeting's kind ticked. Someone who may not see meetings (``meetings.view_mtg``)
-  is offered, and sent, only the kinds on the public calendar.
+  is offered, and sent, only the kinds on the public calendar. When the page has no kinds to offer it draws no
+  *Every kind* box either, so saving it keeps ``meeting_invites_all`` as it was.
 
-Crew chief requests, LNL News and account notices are shown as fixed ticks: they are not stored here. ``theme`` is
+*Crew chiefs needed*, LNL News and account notices are shown as fixed ticks: they are not stored here. ``theme`` is
 no longer on the page (light and dark mode are the top bar's switch, kept in the browser); the column stays.
 Saving returns to the same page.
 
@@ -94,16 +101,16 @@ shows the ones the person may open.
 
 ``/db/members/mdc/`` (``accounts.views.mdc``, template ``users_mdc.html``) lists every member's radio ID (MDC) and
 the name a radio shows for it. *Members* keeps the list to *Active and officers* or to *Alumni* (``?who=active`` or
-``alumni``, ``views.MDC_WHO``), and a file downloaded then holds the same people; LNL's own radios are in every one. Its
+``alumni``, ``mdc.MDC_WHO``), and a file downloaded then holds the same people; LNL's own radios are in every one. Its
 *Download for radios* menu has two files, both needing ``accounts.view_member``:
 
 - *Motorola XTS/APX call list* (``mdc_raw``, template ``users_mdc_raw.csv``): one call list named ``LNL``, each
   entry the first four characters of the MDC and ``User.mdc_name`` (12 upper-case characters).
 - *Motorola XPR contacts for CPS2* (``mdc_xpr_raw``): CPS2's contact import, written with ``csv`` so a comma in a
   name stays in its cell. Each member is an MDC private call: the full name cut to 16 characters, the call ID
-  ``0x`` plus the first four characters of the MDC, and the MDC system ``LNL MDC 1200`` (``XPR_MDC_SYSTEM``), which
+  ``0x`` plus the first four characters of the MDC, and the MDC system ``LNL MDC 1200`` (``mdc.XPR_MDC_SYSTEM``), which
   must match the system's name in the XPR codeplug. CPS2 needs both header rows and every column, empty or not
-  (``XPR_CONTACT_COLUMNS``).
+  (``mdc.XPR_CONTACT_COLUMNS``). The lists and the file format are ``accounts/mdc.py``.
 
 Members without an MDC are left out of both. LNL's own radios (``Radio``), such as spares that aren't any one
 member's, follow the members in the table and in both files: the radio name is the radio's name in capitals, cut to 12
@@ -131,10 +138,11 @@ on paper. ``User.repeater_ok`` is true for either kind of agreed.
   now*, until they answer (``events.views.indices.admin``, R17). That covers people already here with no MDC, and new
   members who left onboarding before its last step.
 - One agreement lasts: nothing asks again when the guidelines change. Someone with ``accounts.edit_mdc`` can change
-  anyone's answer, and their MDC, on *Edit profile*, which needs ``accounts.change_user`` too. Officers have both;
-  ``fixtures/groups.json`` and migration ``accounts`` 0028 give the Repeater Manager group only the first.
+  anyone's answer, and their MDC, on *Edit profile*. The Repeater Manager group has that permission and not
+  ``accounts.change_user`` (``fixtures/groups.json`` and migration ``accounts`` 0028), so its members change only those
+  two fields there.
 - Radio IDs lists, for whoever has ``accounts.edit_mdc``, the Officers, Active and Away members who agreed and have no
-  MDC (``views.waiting_for_mdc``), and those never asked (``views.not_agreed``; *Not now* isn't listed). Home counts
+  MDC (``mdc.waiting_for_mdc``), and those never asked (``mdc.not_agreed``; *Not now* isn't listed). Home counts
   both for the Repeater Manager.
 
 Members' radios
@@ -166,7 +174,9 @@ Radio checkout
 
 LNL's radios ticked *Can be checked out* (``Radio.checkout``) are taken from the multi unit charger and brought back on
 *Checkout* (``/db/members/mdc/checkout/``, ``accounts.views.radio_checkout``), as key rings are in the lockbox
-(:doc:`access`). The plan is ``docs/plans/radios.md``. ``accounts/radios.py`` holds the rules:
+(:doc:`access`). The plan is ``docs/plans/radios.md``. ``accounts/radios.py`` holds the rules; the form that ticks the
+charger, what a check found missing and the log's table are shared with the lockbox (``helpers/moves.py``,
+``partials/_move_log.html``):
 
 - Anyone with ``accounts.use_radio`` may check a radio in or hand it off. Active, Officer, Alumni and Repeater
   Manager have it (migration ``accounts`` 0028 and ``fixtures/groups.json``). Only a member of Active, Officer or
@@ -193,7 +203,9 @@ Home (``events.views.indices.admin``) sends an LNL member who hasn't been onboar
 minute of it, until they finish. It leads to the profile wizard (``/onboarding/wizard/``, ``OnboardingWizard``), which
 asks for their details, their contact information, and then whether they agree to the LNL Repeater Guidelines (above),
 a step left out for someone who already has. The phone number isn't checked. Finishing sets ``User.onboarded``.
-Someone whose profile is locked is sent back to Home instead.
+Someone whose profile is locked is sent back to Home instead, and so is anyone who isn't an LNL member: class year,
+WPI box, WPI ID and the guidelines are a member's, as on the profile form. An address is saved from whichever of its
+four boxes are filled.
 
 Anyone whose profile has no first name, last name or email (``User.is_complete``) sees a banner on every page saying
 they haven't finished it. It links to the wizard for a member who hasn't been onboarded, and to *Edit profile* for
@@ -202,7 +214,7 @@ everyone else.
 WPI IDs
 -------
 
-A person's WPI ID (``User.student_id``, shown as *Student ID*) is how a card swipe at check-in finds them
+A person's WPI ID (``User.student_id``, *Student ID* in the admin) is how a card swipe at check-in finds them
 (``events.views.crew``), and it goes on the card access request sheets. WPI's Microsoft directory keeps it as
 ``employeeId``, and ``accounts/graph.py`` fills it in from there:
 
@@ -214,6 +226,9 @@ A person's WPI ID (``User.student_id``, shown as *Student ID*) is how a card swi
   The account's username is the person's ``onPremisesSamAccountName``, as a login's is, so their first login finds the
   account the picker made (ignoring case) instead of making a second; someone without one can't log in through WPI and
   isn't offered. An account that already had the username is left alone, since it may be someone else's.
+  The picker asks the directory only when nobody here matches, three letters or more were typed and the request is
+  the box's own (jQuery's ``X-Requested-With`` header; the address opened any other way searches accounts only), and a search
+  that found nobody is remembered for five minutes, because the page waits while the directory answers.
 - **Once, for accounts made before:** ``python manage.py import_wpi_ids``, run on the server, which has the Graph
   app's secret. It reads the whole directory (``graph.everyone``) and gives an account its ID only when the match is
   plain: its username is the person's ``onPremisesSamAccountName`` and its email isn't another person's ``mail``, or,
@@ -239,7 +254,7 @@ The Secretary page
 The Secretary tab (the ``change_membership`` permission) has two views. *Membership* (``/db/members/secretary/``,
 ``accounts.views.secretary_dashboard``) has the numbers a vote needs and who may be due a change of membership, under a
 line naming any term whose meeting rooms still need booking. Who may be due a change comes from
-``accounts.views.membership_changes``, which the Secretary's *Active status changes* on Home counts too:
+``accounts.membership.membership_changes``, which the Secretary's *Active status changes* on Home counts too:
 
 - **To activate:** associates who in the last 17 weeks worked 5 different events, at least one in each category ticked
   *Required for activation* in the admin, and came to 3 meetings, and who hold PIT 1 or higher. Those missing only the
@@ -247,7 +262,7 @@ line naming any term whose meeting rooms still need booking. Who may be due a ch
 - **To deactivate:** Active members not on Away who in the last 8 weeks have fewer than 4 entries of hours and came to
   fewer than 4 General meetings. Either one is enough to stay off the list.
 - **To make associate:** people in no group with any hours or meeting in the last 8 weeks.
-- **On away status:** Away members with an end date. Nothing ends it for them.
+- **On away status:** every Away member, with the end date or *no end date*. Nothing ends it for them.
 
 These are suggestions: nobody's group changes until someone changes it on their profile.
 
@@ -256,7 +271,8 @@ These are suggestions: nobody's group changes until someone changes it on their 
 (``meetings.TermMeeting``, see :doc:`meetings`) and the calendar notes in the days it counts, and above them *Rooms to
 book*. Its pages change a term's days of classes, a term's meetings, and add a new year's terms. Each needs
 ``events.change_term`` as well as ``change_membership``, and adding a year needs ``events.add_term`` too; events
-migration 0079 gave the Officer group both terms permissions. The edit buttons show only to someone who has them.
+migration 0079 gave the Officer group both terms permissions. Making a weekly meeting's meetings for the term needs
+``meetings.create_mtg`` as well, and moving them after a change ``meetings.edit_mtg`` (:doc:`meetings`). The edit buttons show only to someone who has them.
 Notes are added and changed on the Calendar page's own pages, which come back here.
 
 The Hall of Shame (``/db/members/shame/``, ``accounts.view_member``) lists active members who owe crew chief reports. No
@@ -289,5 +305,61 @@ Forms
 Onboarding
 ----------
 .. automodule:: accounts.onboarding
+    :members:
+    :undoc-members:
+
+-----
+
+Membership suggestions
+----------------------
+.. automodule:: accounts.membership
+    :members:
+    :undoc-members:
+
+-----
+
+Radio IDs and files
+-------------------
+.. automodule:: accounts.mdc
+    :members:
+    :undoc-members:
+
+-----
+
+Radios
+------
+.. automodule:: accounts.radios
+    :members:
+    :undoc-members:
+
+-----
+
+Terms and meetings
+------------------
+.. automodule:: accounts.secretary
+    :members:
+    :undoc-members:
+
+-----
+
+WPI directory
+-------------
+.. automodule:: accounts.graph
+    :members:
+    :undoc-members:
+
+-----
+
+Object permissions
+------------------
+.. automodule:: accounts.perms
+    :members:
+    :undoc-members:
+
+-----
+
+Lookups
+-------
+.. automodule:: accounts.lookups
     :members:
     :undoc-members:

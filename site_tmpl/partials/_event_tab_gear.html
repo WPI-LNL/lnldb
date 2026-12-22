@@ -19,7 +19,12 @@
             {% for row in still_out %}{{ row.quantity }} &times; {{ row.item }}{% if not forloop.last %}, {% endif %}{% endfor %}.
         </div>
     {% endif %}
-    {% include 'partials/_gear_lines.html' with event=event only %}
+    {# What each line costs is for whoever sees the event's billing or keeps its pull list. The pull list under it has no prices. #}
+    {% if sees_prices %}
+        {% include 'partials/_gear_lines.html' with event=event only %}
+    {% elif not pull_places %}
+        <p class="lnl-empty">No gear yet.</p>
+    {% endif %}
     {% if on_crew or pull_places %}
         {% include 'partials/_pull_list.html' with places=pull_places %}
     {% endif %}

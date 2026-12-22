@@ -44,7 +44,7 @@ from finance.calculators import (percent, billing_receivables, event_pnl_rows,
 from finance.filters import plausible_year
 from finance.models import (ZERO, ClientType, FiscalYearClose, FundBehaviour, ParsedTransaction,
                             RevenueSource, SpendCategory, WorkdayTransaction, books_start_date,
-                            client_type_for, current_fiscal_year, dollars, fiscal_year_bounds, fiscal_year_for, money,
+                            client_type_for, current_fiscal_year, dollars, fiscal_year_bounds, money,
                             source_given_back)
 
 
@@ -272,7 +272,7 @@ def as_csv(report):
 # The stretch of time a report covers
 # ---------------------------------------------------------------------------
 
-def _short(fiscal_year):
+def short_year(fiscal_year):
     """ ``2027`` as ``FY27``. """
     return 'FY%02d' % (fiscal_year % 100)
 
@@ -326,8 +326,8 @@ class Period:
         if self.name:
             return self.name
         if self.fiscal_year:
-            return '%s to date' % _short(self.fiscal_year) if self.to_date \
-                else _short(self.fiscal_year)
+            return '%s to date' % short_year(self.fiscal_year) if self.to_date \
+                else short_year(self.fiscal_year)
         if not self.is_bounded:
             return 'All years'
         return self.dates
@@ -343,7 +343,7 @@ class Period:
     def file_part(self):
         """ The period as it goes into a file name. """
         if self.fiscal_year and not self.name:
-            return _short(self.fiscal_year).lower() + ('-to-date' if self.to_date else '')
+            return short_year(self.fiscal_year).lower() + ('-to-date' if self.to_date else '')
         if not self.is_bounded:
             return 'all-years'
         return '%s-to-%s' % (self.first.isoformat(), self.last.isoformat())
@@ -360,7 +360,7 @@ class Period:
             return Period(first, last, self.fiscal_year - 1)
         if self.fiscal_year:
             return Period(first, last, self.fiscal_year - 1,
-                          name='%s, same dates' % _short(self.fiscal_year - 1))
+                          name='%s, same dates' % short_year(self.fiscal_year - 1))
         return Period(first, last)
 
     def previous_full_year(self):
@@ -369,7 +369,7 @@ class Period:
             return None
         first, last = fiscal_year_bounds(self.fiscal_year - 1)
         return Period(first, last, self.fiscal_year - 1,
-                      name='%s in full' % _short(self.fiscal_year - 1))
+                      name='%s in full' % short_year(self.fiscal_year - 1))
 
 
 def parse_period(fiscal_year, raw_from='', raw_to='', today=None):
@@ -849,10 +849,10 @@ def fund_balances(fiscal_year, today=None):
     close = FiscalYearClose.objects.filter(fiscal_year=fiscal_year).first()
     if close is not None:
         changes = balances.drift(close, year)
-        notes.append("%s was closed on %s." % (_short(fiscal_year), _day(close.closed_on)))
+        notes.append("%s was closed on %s." % (short_year(fiscal_year), _day(close.closed_on)))
         for code, what, then, now in changes:
             warnings.append("Changed since %s was closed: %s %s was %s, now %s."
-                            % (_short(fiscal_year), code, what, _dollars(then), _dollars(now)))
+                            % (short_year(fiscal_year), code, what, _dollars(then), _dollars(now)))
 
     return Report('fund-balances', 'Fund balances', period.label, period.dates,
                   period.file_part, columns, sections, stats, notes, warnings)
@@ -1055,7 +1055,7 @@ def owed_to_lnl(is_projection=None, today=None):
             'paid': request.total_received, 'owed': item['awaiting'],
             'days': known(item['days']), 'age': known(age_band(item['days'])),
         }, url=reverse('finance:fr-detail', args=[request.pk]), link='what',
-            note=_short(request.fiscal_year) + (' (closed)' if request.closed else '')))
+            note=short_year(request.fiscal_year) + (' (closed)' if request.closed else '')))
     sga_rows.sort(key=lambda r: -(r.cells['days'] if r.cells['days'] is not UNKNOWN else 0))
 
     client_rows = []
@@ -1321,17 +1321,16 @@ def _trend_periods(fiscal_year, by, today):
     The columns: the selected fiscal year and the four before it, or every term
     of the selected year and the one before, never past today.
 
-    Terms are the ones typed in (:mod:`events.terms`), each whole, in the
-    fiscal year its classes start in.
+    Terms are the ones typed in, each whole, in the fiscal year its classes
+    start in (:func:`finance.activity.terms_in`).
     """
     if by == 'year':
         return [Period.for_fiscal_year(year, today)
                 for year in range(fiscal_year - 4, fiscal_year + 1)
                 if fiscal_year_bounds(year)[0] <= today]
-    years = (fiscal_year - 1, fiscal_year)
     periods = []
-    for term in terms.periods():
-        if term.first > today or fiscal_year_for(term.classes_start) not in years:
+    for term in activity.terms_in((fiscal_year - 1, fiscal_year)):
+        if term.first > today:
             continue
         partial = term.last > today
         periods.append(Period(term.first, min(term.last, today), to_date=partial,
@@ -1347,7 +1346,7 @@ def _comparison(latest, by):
     """
     if by == 'year':
         first, last = _year_back(latest.first), _year_back(latest.last)
-        return Period(first, last, name=_short(latest.fiscal_year - 1)
+        return Period(first, last, name=short_year(latest.fiscal_year - 1)
                       + (', same dates' if latest.to_date else ''))
     term = terms.term_for(latest.first)
     before = terms.year_before(term) if term is not None else None
@@ -1558,7 +1557,7 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None):
         notes.append("The change compares %s with %s." % (latest.label, compared.label))
     return Report('activity', 'Event activity', TREND_GROUPINGS.get(by, ''),
                   '%s to %s' % (periods[0].label, periods[-1].label) if periods else '',
-                  '%s-%s-%s' % (by, 'count' if counting else 'value', _short(fiscal_year).lower()),
+                  '%s-%s-%s' % (by, 'count' if counting else 'value', short_year(fiscal_year).lower()),
                   columns, trends.sections(),
                   _trend_stats(latest, compared, during(latest), before or []) if latest is not None else [],
                   notes)

@@ -8,6 +8,8 @@ from . import models
 class MAAdmin(VersionAdmin):
     """Meeting notices."""
     list_display = ('added', 'uuid', 'email_to')
+    list_select_related = ('email_to',)
+    raw_id_fields = ('meeting', 'events')  # a list of every meeting and event makes the page slow
 
 
 class MeetingTypeAdmin(admin.ModelAdmin):
@@ -26,10 +28,12 @@ class TermMeetingAdmin(VersionAdmin):
 class CCAdmin(admin.ModelAdmin):
     """Crew list notices."""
     list_display = ('uuid',)
+    raw_id_fields = ('meeting', 'events')
 
 
 class MeetingAdmin(admin.ModelAdmin):
     """Meetings. Closed minutes are left out for whoever may not see them."""
+    raw_id_fields = ('attendance',)  # a list of every account makes the page slow
 
     def get_exclude(self, request, obj=None):
         return () if request.user.has_perm('meetings.view_mtg_closed') else ('minutes_private',)

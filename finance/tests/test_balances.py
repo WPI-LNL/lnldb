@@ -754,6 +754,20 @@ class UnknownCashTests(TestCase):
                          Decimal('-100.00'))
         self.assertFalse(self.year.account('226-AG').cash_known)
 
+    def test_the_close_checklist_asks_for_the_balance_on_the_years_last_day(self):
+        asked = [text for _, text, _ in balances.year_checklist(self.year) if '226-AG' in text]
+        self.assertIn("Enter its June 30 balance below.", asked[0])
+
+    def test_the_last_day_follows_the_month_the_year_starts(self):
+        from finance.models import FinanceSettings, reset_finance_cache
+        # A rollback does not fire the signals that clear the cache.
+        self.addCleanup(reset_finance_cache)
+        config = FinanceSettings.load()
+        config.fiscal_year_start_month = 10
+        config.save()
+        asked = [text for _, text, _ in balances.year_checklist(balances.statement(FY26)) if '226-AG' in text]
+        self.assertIn("Enter its September 30 balance below.", asked[0])
+
 
 class YearEndProposalTests(LedgerFixture, TestCase):
 

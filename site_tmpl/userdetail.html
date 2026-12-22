@@ -1,5 +1,10 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags permissionif projection_marks %}
+{% comment %}
+    A person's profile (accounts.views.UserDetailView). Phone, address and WPI box show on the person's own profile,
+    on a member's, and to accounts.view_user; the WPI ID only to accounts.change_user. Edit profile shows to whoever
+    may open that form: the person, or change_user, change_membership or edit_mdc.
+{% endcomment %}
 {% block title %}{{u}} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% back_to_tab %}{% endblock %}
 {% block page_title %}{{ u }}{% if active == False %} <span class="lnl-status lnl-status-done">Account disabled</span>{% endif %}{% endblock %}
@@ -114,13 +119,23 @@
                 {% if projectionist %}
                     <tr>
                         <th>Projectionist</th>
-                        <td>{% with top=projectionist.level %}{% if top %}{{ top.pit_level }}{% else %}No valid PITs{% endif %}{% endwith %}{% if projectionist.license_number %} · license {{ projectionist.license_number }}{% if projectionist.expired %} <span class="lnl-tag{% if 'Alum' not in u.group_str %} lnl-tag-danger{% endif %}">Expired</span>{% elif projectionist.expiring %} <span class="lnl-tag{% if 'Alum' not in u.group_str %} lnl-tag-warn{% endif %}">Expires {{ projectionist.license_expiry|date:"M j, Y" }}</span>{% endif %}{% endif %}</td>
+                        <td>
+                            {% with top=projectionist.level %}{% if top %}{{ top.pit_level }}{% else %}No valid PITs{% endif %}{% endwith %}
+                            {% if projectionist.license_number %}
+                                · license {{ projectionist.license_number }}
+                                {% if projectionist.expired %}
+                                    <span class="lnl-tag{% if 'Alum' not in u.group_str %} lnl-tag-danger{% endif %}">Expired</span>
+                                {% elif projectionist.expiring %}
+                                    <span class="lnl-tag{% if 'Alum' not in u.group_str %} lnl-tag-warn{% endif %}">Expires {{ projectionist.license_expiry|date:"M j, Y" }}</span>
+                                {% endif %}
+                            {% endif %}
+                        </td>
                     </tr>
                 {% endif %}
                 {% permission request.user has 'accounts.change_user' of u %}
                     {% if u.student_id %}
                     <tr>
-                        <th>Student ID</th>
+                        <th>WPI ID</th>
                         <td>{{ u.student_id }}</td>
                     </tr>
                     {% endif %}
@@ -153,16 +168,7 @@
         <div class="col-md-4">
             <h2 class="lnl-section-title">Events chiefed</h2>
             {% projection_rows chiefed as films %}
-            <ul class="lnl-links mb-3">
-                {% for event in chiefed|slice:":10" %}{% include 'partials/_profile_event.html' %}{% endfor %}
-            </ul>
-            {% if chiefed|length > 10 %}
-                <details class="lnl-more"><summary>All {{ chiefed|length }} events</summary>
-                    <ul class="lnl-links">
-                        {% for event in chiefed|slice:"10:" %}{% include 'partials/_profile_event.html' %}{% endfor %}
-                    </ul>
-                </details>
-            {% endif %}
+            {% include 'partials/_first_ten.html' with rows=chiefed kind='event' noun='events' %}
             {% if pending_reports and request.user == u %}
             <h3 class="lnl-subsection-title">Reports to write</h3>
             <ul class="lnl-links mb-3">
@@ -177,35 +183,15 @@
         <div class="col-md-4">
             <h2 class="lnl-section-title">Events worked</h2>
             {% projection_rows hours as films %}
-            <ul class="lnl-links mb-3">
-                {% for worked in hours|dictsortreversed:"event.datetime_start"|slice:":10" %}{% include 'partials/_profile_event.html' with event=worked.event %}{% endfor %}
-            </ul>
-            {% if hours|length > 10 %}
-                <details class="lnl-more"><summary>All {{ hours|length }} entries</summary>
-                    <ul class="lnl-links">
-                        {% for worked in hours|dictsortreversed:"event.datetime_start"|slice:"10:" %}{% include 'partials/_profile_event.html' with event=worked.event %}{% endfor %}
-                    </ul>
-                </details>
-            {% endif %}
+            {% with sorted=hours|dictsortreversed:"event.datetime_start" %}
+                {% include 'partials/_first_ten.html' with rows=sorted kind='worked' noun='entries' %}
+            {% endwith %}
         </div>
         {% endif %}
         {% if meetings %}
         <div class="col-md-4">
             <h2 class="lnl-section-title">Meetings attended</h2>
-            <ul class="lnl-links mb-3">
-                {% for m in meetings|slice:":10" %}
-                    <li><a href="{% url "meetings:detail" m.pk %}">{{ m.meeting_type }} meeting</a> <span class="text-body-secondary">{{ m.datetime|date:'M j, Y' }}</span></li>
-                {% endfor %}
-            </ul>
-            {% if meetings|length > 10 %}
-                <details class="lnl-more"><summary>All {{ meetings|length }} meetings</summary>
-                    <ul class="lnl-links">
-                        {% for m in meetings|slice:"10:" %}
-                            <li><a href="{% url "meetings:detail" m.pk %}">{{ m.meeting_type }} meeting</a> <span class="text-body-secondary">{{ m.datetime|date:'M j, Y' }}</span></li>
-                        {% endfor %}
-                    </ul>
-                </details>
-            {% endif %}
+            {% include 'partials/_first_ten.html' with rows=meetings kind='meeting' noun='meetings' %}
         </div>
         {% endif %}
         {% with owned=u.orgowner.all joined=u.orgusers.all %}

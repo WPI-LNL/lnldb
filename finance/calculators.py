@@ -141,7 +141,7 @@ def cash_flow_by_month(fiscal_year=None, is_projection=None, months=12):
     if fiscal_year:
         start, end = fiscal_year_bounds(fiscal_year)
     else:
-        end = datetime.date.today()
+        end = timezone.localdate()
         # Step back whole months rather than approximating with 31-day jumps,
         # which overshoots and yields months + 1 buckets.
         ordinal = end.year * 12 + (end.month - 1) - (months - 1)
@@ -157,6 +157,12 @@ def cash_flow_by_month(fiscal_year=None, is_projection=None, months=12):
 
     revenue_by = {r['month']: money(r['total']) for r in revenue_agg}
     expense_by = {r['month']: -money(r['total']) for r in expense_agg}
+    # What SGA took back undoes income, so it comes off both in the month it left.
+    for row in (qs.taken_back_by_sga().annotate(month=TruncMonth('effective_date'))
+                  .values('month').annotate(total=Sum('amount'))):
+        taken = -money(row['total'])
+        revenue_by[row['month']] = revenue_by.get(row['month'], ZERO) - taken
+        expense_by[row['month']] = expense_by.get(row['month'], ZERO) - taken
 
     buckets = OrderedDict()
     cursor = datetime.date(start.year, start.month, 1)
@@ -535,25 +541,21 @@ def split_by_price(multibilling, amount, prices=None):
     the way :func:`multibill_shares` shares out the bill. ``prices`` is an
     :func:`event_prices` dict to read the events' prices from and add to.
     """
+    from finance.activity import _allocate
+
     events = sorted(multibilling.events.all(), key=lambda e: e.pk)
     if not events:
         return {}
     prices = event_prices([event.pk for event in events], prices)
     weights = [max(prices.get(event.pk, ZERO), ZERO) for event in events]
-    total = sum(weights, ZERO)
+    if not any(weights):
+        # No event has a price: shared evenly.
+        weights = [Decimal(1) for _ in events]
     amount = money(amount)
-
-    shares, allotted = {}, ZERO
-    for index, event in enumerate(events):
-        if index == len(events) - 1:
-            share = amount - allotted
-        elif total > 0:
-            share = money(amount * weights[index] / total)
-        else:
-            share = money(amount / len(events))
-        shares[event.pk] = share
-        allotted += share
-    return shares
+    # The cents go by largest remainder, so a free event gets exactly nothing.
+    sign = -1 if amount < 0 else 1
+    return {event.pk: sign * share
+            for event, share in zip(events, _allocate(abs(amount), weights))}
 
 
 #: A payment linked to a multi-bill or to one event: what makes income event billing.
@@ -676,10 +678,10 @@ def payer_of(event):
 
 def received_by_event(event_ids, prices=None, day=None):
     """
-    ``{event pk: (received, last_day)}`` of the payments filed against each of
+    ``{event pk: (received, last_day)}`` of the payments received against each of
     these events, in one query. ``last_day`` is when the last of the money
     reached Workday. An event with nothing filed is left out. A payment linked
-    to a multi-bill counts towards each event on it by its share (see
+    to a multi-bill counts toward each event on it by its share (see
     :func:`multibill_income`, which ``prices`` is for). ``day`` counts only
     what had arrived by then.
     """
@@ -701,7 +703,7 @@ def received_by_event(event_ids, prices=None, day=None):
 
 def bill_payments(bill):
     """
-    ``(received, last_day)`` of the payments filed against what a bill covers.
+    ``(received, last_day)`` of the payments received against what a bill covers.
 
     A multi-bill counts every event on it, because one payment settles all of
     them. ``last_day`` is when the last of it reached Workday, or ``None``
@@ -757,7 +759,7 @@ def days_owed(bill, owed, today=None):
     """
     if owed <= 0 or bill is None or not bill.date_billed:
         return None
-    return ((today or datetime.date.today()) - bill.date_billed).days
+    return ((today or timezone.localdate()) - bill.date_billed).days
 
 
 def _share_of_bill_rentals(event, multibill, cache):
@@ -1280,7 +1282,7 @@ def sga_receivables(today=None, statement_=None):
     from finance.balances import statement
     from finance.models import current_fiscal_year
 
-    today = today or datetime.date.today()
+    today = today or timezone.localdate()
     books_start = books_start_date()
     rows = []
     # Budgets are deposited, not paid back, so SGA never owes on one.

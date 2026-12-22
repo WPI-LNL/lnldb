@@ -36,6 +36,8 @@ import logging
 from django.core.exceptions import PermissionDenied
 from permission.logics import PermissionLogic
 
+from events.models import Position, loaded
+
 logger = logging.getLogger(__name__)
 
 
@@ -48,10 +50,10 @@ def _leads_to(obj, path, user):
     found = getattr(obj, name, None)
     if not hasattr(found, 'all'):
         return bool(rest) and _leads_to(found, rest, user)
-    rows = found.all()
+    rows = loaded(found)
     if not rest:
-        return rows.filter(pk=user.pk).exists() if rows._result_cache is None else user in rows
-    rows = list(rows)
+        return found.filter(pk=user.pk).exists() if rows is None else user in rows
+    rows = list(found.all()) if rows is None else rows
     # A third step (the people of a client's associated clients) has always been taken only from a lone row.
     if '__' in rest and len(rows) != 1:
         return False
@@ -100,16 +102,16 @@ class _PositionPermLogic(PermissionLogic):
     def has_perm(self, user_obj, perm, obj=None):
         if perm not in self.perms or obj is None or not user_obj.is_authenticated or not user_obj.is_active:
             return False
-        rows = obj.positions.all()
-        if rows._result_cache is None:
-            return rows.filter(person=user_obj, **self.which).exists()
+        rows = loaded(obj.positions)
+        if rows is None:
+            return obj.positions.filter(person=user_obj, **self.which).exists()
         return any(row.person_id == user_obj.pk and all(getattr(row, name) == value for name, value in self.which.items())
                    for row in rows)
 
 
 class CrewChiefPermLogic(_PositionPermLogic):
     """The event's crew chiefs."""
-    which = {'tier': 'chief'}
+    which = {'tier': Position.CHIEF}
     perms = ('events.view_events', 'events.event_images',
              'events.event_attachments', 'events.edit_event_times',
              'events.add_event_report', 'events.edit_event_text',

@@ -1,12 +1,13 @@
 """
 The *Ledger* tab: every entry, as a spreadsheet.
 
-:data:`LEDGER_COLUMNS` lists every column the page can show and whether it is
-shown by default; the column picker is built from it. The header and the
-cells are written out in ``site_tmpl/finance/ledger.html``, keyed by the same
-names (``data-col``), and ``SORTABLE`` says which columns sort. So adding
-a column means an entry here, a ``<th>`` and a ``<td>`` in the template, an
-entry in ``SORTABLE`` if it sorts, and a line in
+The header and the cells are written out in
+``site_tmpl/finance/ledger.html``, each keyed by a name (``data-col``), and
+the Columns menu lists the columns from those headers.
+:data:`LEDGER_HIDDEN_AT_FIRST` names the ones that start hidden, and
+``SORTABLE`` says which sort. So adding a column means a ``<th>`` and a
+``<td>`` in the template, its name in :data:`LEDGER_HIDDEN_AT_FIRST` if it
+starts hidden, an entry in ``SORTABLE`` if it sorts, and a line in
 :data:`LEDGER_CSV_COLUMNS` for the download. The bulk-action endpoint lives
 here too, since it operates on exactly the rows the ledger's checkboxes select.
 
@@ -36,30 +37,16 @@ from finance.models import (FundSource, MultiBilling, ParsedTransaction, Project
                             TransactionStatus, money)
 from finance.reports import Period, csv_cell
 from finance.views.reports import csv_response
-from finance.views.shared import say_form_errors, say_refused
+from finance.views.shared import EDIT_BOOKS, say_form_errors, say_refused
 
-# Every column the spreadsheet can show: ``(key, label, shown by default)``.
-# The key matches ``data-col`` in the template. ledger.js remembers each
-# viewer's own choice of columns in localStorage.
-LEDGER_COLUMNS = (
-    ('date', 'Date', True),
-    ('description', 'Description', True),
-    ('payee', 'Payee', True),
-    ('amount', 'Amount', True),
-    ('type', 'Type', True),
-    ('status', 'Status', True),
-    ('partition', 'Partition', False),
-    ('event', 'Event', True),
-    ('client_type', 'Client type', False),
-    ('services', 'Services', False),
-    ('fund_source', 'Fund', True),
-    ('spend_category', 'Spend category', True),
-    ('fr_line', 'SGA line', False),
-    ('project', 'Project', True),
-    ('workday_ref', 'Workday ref', False),
-    ('ledger_account', 'Ledger acct', False),
-    ('receipt', 'Receipt', False),
-)
+#: The columns that start hidden, by their ``data-col`` in the template. The
+#: site's Columns menu (lnl.js) lists the columns from the table's own
+#: headers and remembers each viewer's own choice in localStorage.
+LEDGER_HIDDEN_AT_FIRST = ('partition', 'client_type', 'services', 'fr_line', 'workday_ref', 'ledger_account',
+                          'receipt')
+
+#: Entries on one page of the ledger.
+LEDGER_PAGE = 100
 
 
 def _request_label(entry):
@@ -212,7 +199,7 @@ def ledger(request):
 
     base = (ParsedTransaction.objects.select_related(
                 'parent_transaction', 'project_tag', 'fr_line_target__funding_request',
-                'funding_request', 'linked_event', 'linked_multibill__org',
+                'funding_request', 'linked_event__billing_org', 'linked_multibill__org',
                 'po_line__purchase_order', 'fund_source', 'lnl_spend_category', 'non_event_revenue_type')
             .prefetch_related('linked_event__serviceinstance_set__service__category', 'linked_event__org',
                               'linked_multibill__events__serviceinstance_set__service__category'))
@@ -296,7 +283,7 @@ def ledger(request):
     revenue_total = money(qs.revenue().aggregate(t=Sum('amount'))['t'])
     expense_total = -money(qs.expenses().aggregate(t=Sum('amount'))['t'])
 
-    paginator = Paginator(qs, 100)
+    paginator = Paginator(qs, LEDGER_PAGE)
     page = paginator.get_page(request.GET.get('page'))
 
     # Preserve every filter except page when building pagination links.
@@ -312,11 +299,9 @@ def ledger(request):
         'h2': "Ledger",
         'fin_page': 'ledger',
         'page_obj': page,
-        # A receipt is only for those allowed to see receipts, so its column
-        # isn't offered to anyone else.
-        'columns': [column for column in LEDGER_COLUMNS
-                    if column[0] != 'receipt'
-                    or request.user.has_perm('finance.view_subledger_receipts')],
+        # The columns that start hidden, for the Columns menu. The template
+        # leaves the receipt column out for those who may not see receipts.
+        'hidden_cols': LEDGER_HIDDEN_AT_FIRST,
         'result_count': paginator.count,
         'net_total': net_total,
         'revenue_total': revenue_total,
@@ -374,7 +359,7 @@ def _without(params, key):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @require_POST
 @locks_books
 def bulk_action(request):

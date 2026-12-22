@@ -1,6 +1,6 @@
 # Analytics
 
-Status: **plan only for the app. Two pieces of Phase 1 are built and merged (finance's *Event activity* report on the database's terms, and the past terms, loaded by `load_terms`). The `analytics` app itself does not exist on `claudes-plan`.** Brought up to date on 2026-12-21: this file now holds everything from the three earlier plans (see "Where this plan came from"), checked against the code that day, so an agent can build from this file alone.
+Status: **Phase 1 is built (2026-12-21, on the branch `analytics`), has been through the second deep review (`deep-review-2026-12-21-2.md`) and waits for the maintainer's review. Phases 2 to 11 are not built, and none is until the maintainer asks for it.** This file holds everything from the three earlier plans (see "Where this plan came from"), so an agent can build a later phase from this file alone.
 
 The real figures, events and clients behind this are in a private addendum, `docs/plans/event-analytics-private.md`, kept out of git through `.git/info/exclude`. The repository is public: nothing from the addendum goes into this file, a migration, a fixture, a test, a commit message or a pull request. A worktree doesn't contain it, so read the main clone's copy. Its phase numbers and decision numbers are those of the earlier versions. Only Phases 4, 8 and 9 below need it.
 
@@ -31,14 +31,14 @@ The old branch was never merged and never will be (D4). It is a parts bin: see "
 | # | Decision | |
 |---|---|---|
 | D1 | **Start simple.** One page and four charts, then add comparisons, breakdowns and charts as they are asked for. No later phase is built until the maintainer asks for it. | Decided 2026-12-16 |
-| D2 | **Charts first.** The chart is the page. The figures behind it are one click away under *Show figures*, closed at first, because a chart on a canvas can't be read by a screen reader or copied into a spreadsheet. | Decided 2026-12-16 (the fold is proposed) |
+| D2 | **Charts first.** The chart is the page. The figures behind it are one click away under *Show figures*, closed at first, because a chart on a canvas can't be read by a screen reader or copied into a spreadsheet. | Decided 2026-12-16; the fold decided 2026-12-21 |
 | D3 | **Terms come from the database.** Analytics asks `events/terms.py` which term a day is in and never holds dates of its own. | Decided 2026-12-16 |
-| D4 | **Take parts from the old branch, don't merge it.** | Proposed |
+| D4 | **Take parts from the old branch, don't merge it.** | Decided 2026-12-21 |
 | D5 | **A new app, `analytics`,** at `/db/analytics/`, with its own area in the top bar. It isn't part of finance, so someone can be given it without being given the books. | Decided 2026-12-11 (A1) |
 | D6 | **Never the Workday ledger.** Analytics reads events, prices and bills. Margin, payments and funding requests stay finance's. No forecasting (`finance/CLAUDE.md`). | Decided 2026-12-11 (C5) |
 | D7 | **One answer for each figure.** Prices come from `finance/activity.py`, client types from `finance.models.client_type_for`, fiscal years from finance's helpers, projection from `events.models`, terms from `events/terms.py`. Analytics may import events and finance. Nothing imports analytics. Where a rule exists, analytics calls it or links to its page: activation is the Secretary dashboard's, whose report is owed is `events/reports.py`'s, who is crew is `events/crew.py`'s. | Decided 2026-12-11 (A3, A8, C6) |
 | D8 | **Finance keeps its two reports about events** (*Student organizations and departments*, *Event activity*). *Event activity* reads the database's terms, so it and the charts put every event in the same term. Whether the charts replace it one day is asked once they cover it. | Decided 2026-12-16, built. Changes A2 |
-| D9 | **The Event Production and Projection switch is on the page.** Films are a large share of all events, so without the switch they hide what the event side is doing. | Proposed |
+| D9 | **The Event Production and Projection switch is on the page,** opening on both sides as it does everywhere else. Films are a large share of all events, so without the switch they hide what the event side is doing. | Decided 2026-12-21 |
 | D10 | **Real term dates** from WPI's published calendars. Events on a day no term covers have no term, and are still counted by year. | Decided 2026-12-16; loaded back to fall 2016 (`terms.md`) |
 | D11 | **The first four charts:** events by term, this term against last year, what people book, who we work for. | Decided 2026-12-16 |
 
@@ -62,29 +62,29 @@ The old branch was never merged and never will be (D4). It is a parts bin: see "
 
 ## What the code gives you today
 
-Checked on `claudes-plan` (cbe011dd) on 2026-12-21, before `deep-review` was merged into it the same day. Where that renamed something, both names are given: **use `deep-review`'s, and check a name before relying on it.**
+Checked on 2026-12-21, and again on 2026-12-22 after the second deep review. **Check a name before relying on it.**
 
 | What | Where | Note |
 |---|---|---|
-| The app | Nowhere | No `analytics/` in git. A clone that once had the old branch checked out can hold a leftover `analytics/` folder of `__pycache__` files only: delete it first |
-| Terms | `events/terms.py`: `term_for(day)`, `periods()`, `all_terms()`, `year_before(period)`, `same_point(period, day, other)`, `days_of(code)` | A `Period` has `first` and `last` (the days it counts), `classes_start`, `classes_end`, `code`, `term`, `year`. Still to write: the week of the term a day is in |
-| Terms of a fiscal year | Inside `finance.reports._trend_periods` | Each term whole, in the fiscal year its classes start in. Lift that rule into one function both call. Don't write it twice |
-| Every event that ran, priced | `finance.activity.load_work(first, last, today)` returns `Work` rows: `event`, `day`, `client`, `client_type`, `lines`, `value`, `full_price`, `charged`, `uses(category)`, `value_in(category)` | Leaves out tests, called-off events and anything still to come. It also works out what each event was billed, which the charts don't need. On `deep-review` it is built on `priced_shows` and `Prices` |
+| The app | `analytics/`, since Phase 1 | `charts.py` holds `CHARTS`, `views.py` the one page. `docs/reference/analytics.rst` says how to add a chart |
+| Terms | `events/terms.py`: `term_for(day)`, `periods()`, `all_terms()`, `year_before(period)`, `same_point(period, day, other)`, `days_of(code)`, `finder()` | A `Period` has `first` and `last` (the days it counts), `classes_start`, `classes_end`, `code`, `term`, `year`. `weeks_in(period)` and `week_of(period, day)` give the week of the term. `finder()` places many days with the terms worked out once |
+| Terms of a fiscal year | `finance.activity.terms_in(fiscal_years)` | Each term whole, in the fiscal year its classes start in. Finance's report and the charts both call it |
+| Every event that ran, priced | `finance.activity.load_work(first, last, today)` returns `Work` rows: `event`, `day`, `client`, `client_type`, `lines`, `value`, `full_price`, `charged`, `value_in(category)` | Leaves out tests, called-off events and anything still to come. `billed=False` skips working out what each event was billed, which the charts don't need, `costs=False` the hired gear and one-off charges, `priced=False` the prices too (for shows that are only counted), `filters=` narrows the shows and `related=` loads more with each show. It is built on `priced_shows` and `Prices` |
 | Client type | `finance.models.client_type_for(event)` and the enum `finance.models.ClientType` | LNL's own tick, then the event's Workday fund, then the client's. Nothing can be set by hand yet (Phase 4) |
 | Fiscal years | `finance.models.fiscal_year_for`, `fiscal_year_bounds`, `started_between` | The start month is a setting the Treasurer edits |
-| Projection | `events.models.HAS_PROJECTION`, `projection_filter`, `events_with_projection(ids)` | An event is Projection's when its kind is a film, never by a booked service (`docs/plans/projection-by-kind.md`) |
+| Projection | `events.models.HAS_PROJECTION`, `projection_q(choice)`, `projection_filter`, `events_with_projection(ids)` | An event is Projection's when its kind is a film, never by a booked service (`docs/plans/projection-by-kind.md`) |
 | Who may see an event | `events.visibility.visible_to(user, events)` | Never read the visibility fields yourself |
 | Which events count | `EventKind.counts_in_stats`; `events.states.WENT_AHEAD`, `NOT_OFF` | |
 | Gear rented out | `EventKind.priced_by_gear`, `Event2019.gear_total`, already in `Work.full_price` | Old years have one-off charges instead |
 | Crew | `Position` (one row per person and department, `tier`), `Hours`, check-ins, `events/crew.py` | Read the tier and the department, never the free-text role |
 | Vendors | Gone (events 0084) | Analytics has no vendor |
 | Report tables and CSV | `finance.reports`: `Column`, `Row`, `Section`, `Stat`, `Report`, `as_csv`, `csv_cell`; drawn by `site_tmpl/finance/report.html` | The table is not a partial yet |
-| Charts | Chart.js 2.4, `static/js/Chart.bundle.min.js`; `lnlThemeCharts()` in `lnl.js`; `--lnl-chart-1` to `-8` in `lnl-theme.css`; `static/js/charts.js` is finance's dashboard | On `claudes-plan`, `base.html` loads Chart.js on every page. On `deep-review` the page that draws loads it, with `defer` |
+| Charts | Chart.js 2.4, `static/js/Chart.bundle.min.js`; `lnlThemeCharts()` in `lnl.js`; `--lnl-chart-1` to `-8` and `--lnl-chart-quiet` in `lnl-theme.css`; `static/js/charts.js` is finance's dashboard | The page that draws loads Chart.js itself, with `defer` |
 | A permission with no table | `data.models.GlobalPerms` | The pattern for `view_analytics` |
 | Giving a permission to a group | `accounts/migrations/0028_radio_permissions.py`, and `fixtures/groups.json` for a new install | Permissions go on the Officer group (`deploy.md`). The migrations are collapsed before the deploy, so follow the pattern in use and don't invent one |
 | Menus | `Area(...)` in `data/navigation.py` | The navigation tests open every link with exactly its permission |
 | A list of things as rows of data | `events/lists.py`, `LISTS` | The model for `CHARTS` |
-| Query count test | `assertQueriesHold` in `data/tests/util.py` | On `claudes-plan` since `deep-review` was merged |
+| Query count test | `assertQueriesHold` in `data/tests/util.py` | |
 
 ## Rules for the app
 
@@ -124,7 +124,7 @@ An event can use several services, so counting events by service counts some of 
 - At most six series. The rest are *Other*.
 - Colors are `--lnl-chart-*`. Purple is Projection and films only (`DESIGN.md`, "The Purple Is Taken Rule"). *Not classified* and *No term* are gray. The legend and the table name everything, so color is never alone.
 - Chart.js 2.4 draws them. No library is added.
-- A figure that covers part of a term or a year says so ("B26 so far"), and is only compared with the same part of the other.
+- A figure that covers part of a term or a year says so ("B26 so far"). The tiles and *What people book* compare it with the same dates of last year. The first two charts show it beside whole terms, which is why it is labeled.
 - Money follows the site's rule: below zero in parentheses, `$0` for zero, `?` for not known, a gray dash for doesn't apply.
 - No chart names an event.
 
@@ -136,7 +136,7 @@ An event on a day no term covers goes in a gray *No term* bar. Nothing is guesse
 
 ## Phase 1: one page, four charts
 
-Read `PRODUCT.md`, `DESIGN.md`, `docs/develop/front-end.rst`, `finance/CLAUDE.md`, `events/CLAUDE.md` and `data/CLAUDE.md` first. Branch from `claudes-plan` (or `dev` once it exists).
+Read `PRODUCT.md`, `DESIGN.md`, `docs/develop/front-end.rst`, `finance/CLAUDE.md`, `events/CLAUDE.md` and `data/CLAUDE.md` first. It was built on the branch `analytics`, off `claudes-plan` after `deep-review` was merged into it (decided 2026-12-21).
 
 ### Already built (2026-12-16)
 
@@ -145,7 +145,7 @@ Read `PRODUCT.md`, `DESIGN.md`, `docs/develop/front-end.rst`, `finance/CLAUDE.md
 
 ### 1. The terms' last helper
 
-`events/terms.py` gains the week of the term a day is in, with tests. Weeks run Monday to Sunday, and the week classes start in is week 1. Proposed: the days a term counts before week 1 are one step, *Before classes*, and the days after the week classes end in are one step, *After classes*, so orientation and a winter break each show as a step and not as a run of empty weeks.
+`events/terms.py` gains the week of the term a day is in, with tests. Weeks run Monday to Sunday, and the week classes start in is week 1. The days a term counts before week 1 are one step, *Before classes*, and the days after the week classes end in are one step, *After classes* (decided 2026-12-21), so orientation and a winter break each show as a step and not as a run of empty weeks.
 
 Lift "the terms of a fiscal year" out of `finance.reports._trend_periods` into one function that finance's report and the charts both call.
 
@@ -161,7 +161,7 @@ Lift "the terms of a fiscal year" out of `finance.reports._trend_periods` into o
 Use `finance.activity.load_work`. Give it a way to skip working out what each event was billed (the charts don't use `Work.billed`), and leave finance's own callers as they are. Load the events once for the page and pass the same list to every chart.
 
 - The kind of each event has to come with the load, not a query per event.
-- The partition switch filters the loaded events with one call to `events_with_projection`.
+- The partition switch filters the loaded events with one call to `events_with_projection`. (Since the second deep review it is a filter on the load itself, `HAS_PROJECTION`, so the other side's shows are never loaded.)
 - The client chart keeps only events `visible_to` returns, found with one query over the loaded ids.
 
 ### 4. The page
@@ -268,6 +268,15 @@ By far the largest piece. Needs the addendum.
 - **Adds:** `analytics.Milestone` (a day, a label, notes), edited in the admin, registered with reversion, starting empty (C2).
 - **Port from:** `analytics/migrations/0005_milestones.py`, the plugin in `static/js/analytics.js`.
 
+### Phase 11: filters on every chart
+
+Asked back into the plan on 2026-12-21.
+
+- **Shows:** every chart cut down to one building, or to SGA-funded events or the rest, beside the years and the partition switch. Each choice is kept in the address like the others.
+- **Needs:** nothing new for building and SGA-funded. A filter by program waits until events are in programs (see below).
+- **Learned:** building names are as recorded, misspellings included. A filter cuts the loaded events once, before any chart sees them, so no chart knows about it.
+- **Port from:** the filter bar of `analytics/reports.py` and its tests.
+
 ### Waiting on data that doesn't exist yet
 
 Programs and groups year on year (no event is in a program yet), rain plans used, film attendance and cost per head, a quote against its invoice, a list of reasons for calling off (C4).
@@ -277,7 +286,6 @@ Programs and groups year on year (no event is in a program yet), rain plans used
 Ask for these. They were built on the old branch and left out of the restart.
 
 - A table of people by name (hours, events, times as chief). Decided on 2026-12-14 to be open to everyone with `view_analytics`, then left out on 2026-12-16.
-- Filters by building, SGA-funded and program on every page.
 - A page of every event and a page of every charge.
 - Moving finance's two event reports into analytics (D8 replaced A2).
 
@@ -315,12 +323,9 @@ To repair one, work on a backup first, and check that nobody typed anything into
 
 ## Open questions
 
-None that stop Phase 1. Proposed and easiest to judge on the page itself:
+None for Phase 1. The maintainer answered these on 2026-12-21: the figures fold under each chart, closed (D2); the partition switch is on the page and opens on both (D9); *Before classes* and *After classes* are one step each; the old branch gives parts and is never merged (D4); filters come back as Phase 11 and the rest of "Not planned" stays out; Phase 1's figures are checked against finance's *Event activity* report, and the addendum's figures are left for Phase 9.
 
-- D2: the figures folded under each chart.
-- D9: the partition switch on the page.
-- The *Before classes* and *After classes* steps on the second chart.
-- D4, and the "Not planned" list: say if any of it should come back.
+Still proposed, each decided when its phase is asked for: A6, C3, C7 and C8.
 
 ## Progress
 
@@ -331,3 +336,23 @@ None that stop Phase 1. Proposed and easiest to judge on the page itself:
 - 2026-12-16: **finance's part of Phase 1 built.** *Event activity* by term reads `events/terms.py` (each term whole, in the fiscal year its classes start in; *No term* for days no term covers; the change from the same term a year before, up to the same point in it). `finance/activity.py`'s fixed term dates are gone. Memo matching reads a term code's days from the typed-in terms, with its months kept for years not typed in. `events/terms.py` gained `year_before` and `same_point`.
 - 2026-12-16: **the past terms are in** (`events/data/wpi_terms.csv`, A16 to E2-28, loaded by `manage.py load_terms`; see `terms.md`).
 - 2026-12-21: the three plans made one, at the maintainer's request, and checked against the code. What changed: the later phases carry what the old plans and the old build learned, so the old branch's plans are no longer needed to build them; the permission goes to the Officer group by name (`deploy.md`; on real rows it is the same group as before); Chart.js is loaded by the page once `deep-review` merges; `assertQueriesHold` is the query test once it does; projection is by kind; no vendor. Nothing built.
+- 2026-12-21: the maintainer answered the open questions (see "Open questions"), and Phase 1 was started on the branch `analytics`.
+- 2026-12-21: **Phase 1 built**, in four stages with a commit each, on `analytics`.
+  - Stage 1: `events.terms.weeks_in` and `week_of`; `finance.activity.terms_in`, which finance's *Event activity* report now calls. Its figures did not move.
+  - Stage 2: the app, `analytics.view_analytics` on a model with no table, the migration that gives it to the Officer group, `fixtures/groups.json`, and the *Analytics* area in the top bar.
+  - Stage 3: `analytics/charts.py` with `CHARTS` and the four charts; `load_work(billed=False, related=...)`.
+  - Stage 4: the page, `static/js/analytics.js`, *Show figures* and the CSV.
+  - Decided while building: the *Years* choice is how many fiscal years the first chart covers (3, 5 or 10), since the other three charts are this year against last by definition. The term picker offers every term that has begun, and a term with none typed in a year before draws one line and says so. *Who we work for* asks which events the reader may see only for this fiscal year's events, in one query. The series of a split are colored in order of size, so a kind's color can change when the choices do; the legend and the table name each one. Last year's line and last year's bars are gray, so this year's stands out.
+  - Checked: the app's tests (31) and the site's shared tests; the page in light and dark mode at desktop and phone width on a copy of the maintainer's database; the migration forward, back and forward again on an empty database, a copy with rows and MariaDB. The migration checker warns that 0001 holds a model and a data step together: the model has no table, so there is no table change for MySQL to be unable to undo. Rolling back leaves the grant in place on purpose, as `accounts` 0028 does.
+  - Reviewed by five readers, each finding checked by a second, and six fixed: a followed term older than the years shown was not loaded; *Other* counted an event once for each small service it booked; the client chart said only *No events* when every event was hidden from the reader; a long client name ran off the chart; a legend swatch went gray when its first bar was a *No term* one; and the note under a chart by term now says a few days of July count in the E-Term before. Left as designed at the time: one load for the whole page, so following an old term loaded back to it. The second deep review changed that (see below).
+  - To do on a database that predates this: run `manage.py migrate`, and `manage.py load_terms` if the past terms aren't in it, or every past event lands in *No term*.
+  - Follow-ups, not built: a client named for LNL itself whose events aren't ticked *LNL's own* shows in *Who we work for* (data to tidy, or Phase 4). A long client name is cut short on a phone's chart; the table under it has it whole.
+- 2026-12-22: **Phase 1 went through the second deep review** (`deep-review-2026-12-21-2.md`, on the branch of that name, off `analytics`). What it changed here:
+  - Migration `0002_drop_old_branch_permissions` removes the permissions the old branch left in a development database that ran it. Its `view_analytics` sat on another model, so 0001 made a second one and the page failed for everyone but a superuser there. The old grants go with them and are not moved (D5). A database that never ran the old branch has nothing to remove.
+  - The page loads only the days a chart reads (`charts.stretches`): last fiscal year and this one, the older years asked for, and the two terms of the second chart where those are older still. Following an old term no longer loads every year since.
+  - Shows older than last fiscal year are loaded without their prices (`load_work(priced=False)`, `Work.lines` is None) unless the first chart counts service value or is split by service. A `Split` says `priced`. Hired gear and one-off charges are never loaded (`costs=False`), and the Projection switch is a filter on the load.
+  - One chart's CSV loads the older years only for a chart marked `all_years` in `CHARTS`.
+  - In a chart of lines each series has its own shape of point, and the *No term* column stands apart in gray. Gray is its own token, `--lnl-chart-quiet`, darker on a dark page. `COLORS` was put in a new order, with the four that stand out most on white first.
+  - Each chart's card has the id `chart-<key>`, and its own form comes back to it.
+  - The app's tests are 45.
+  - Docs: the help page explains *so far*, *Other*, *Nothing booked*, *Before classes* and *After classes* and why the *Clients* tile is smaller than it looks; `DESIGN.md` has the chart colors; "No kind" is gone, since every event has a kind.

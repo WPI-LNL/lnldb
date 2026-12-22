@@ -15,7 +15,8 @@ The arrow beside `Events` opens one list of tick boxes for events:
 - Where they stand, each in its color, so the list is also the key to the colors: `Not confirmed yet` (only for officers
   who decide events; the public calendar's key shows only the colors its events can have), `Confirmed`, `Waiting for
   billing review`, `Billed, paid or closed`, `Canceled or declined` and `Not LNL's`. Untick the ones you don't want, for
-  example everything but `Confirmed` to see only what is happening.
+  example everything but `Confirmed` to see only what is happening. A request LNL declined is on no calendar: find
+  it under `Events` > `Called off`.
 - `Occurrences`: each event's load in, rehearsals and the like, at their own times.
 - `Only ones that need a chief`: the events still missing a crew chief, as on the event list's `Needs a chief`.
 - `Partition`: only Event Production or only Projection, as on the event list.

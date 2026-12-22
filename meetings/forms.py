@@ -21,7 +21,7 @@ from meetings.models import (CCNoticeSend, Meeting, MeetingAnnounce, MeetingType
                              get_default_email)
 
 
-#: The most meetings one "repeat" may make after the first, so a wrong "until" date cannot fill a year.
+#: The most meetings one New may make, the first included, so a wrong "until" date cannot fill a year.
 REPEAT_LIMIT = 30
 REPEAT_CHOICES = (('', 'Does not repeat'), ('1', 'Every week'), ('2', 'Every 2 weeks'))
 
@@ -33,7 +33,8 @@ def meeting_defaults():
     room of its most recent meeting, and ``terms``, its weekly meeting in each term
     from the last one on (``TermMeeting``: the term's days of classes, weekday,
     start, length and room). The form uses the term the date falls in, if the type
-    has one there, and the last meeting otherwise.
+    has one there, or between terms the next term, which moves the date to that
+    term's first meeting day. With neither it uses the last meeting.
     """
     out = {}
     since = timezone.localdate() - datetime.timedelta(days=120)
@@ -102,9 +103,6 @@ class MeetingAdditionForm(FieldAccessForm):
         fields = ('meeting_type', 'location', 'attendance', 'agenda', 'minutes', 'minutes_private')
 
     class FieldAccess:
-        def __init__(self):
-            pass
-
         hasperm = FieldAccessLevel(
             lambda user, instance: user.has_perm('meetings.edit_mtg', instance) or
                                    user.has_perm('meetings.create_mtg', instance),
@@ -176,9 +174,10 @@ class MeetingAdditionForm(FieldAccessForm):
 
     @staticmethod
     def repeat_dates(first, weeks, until):
-        """ Every ``weeks`` weeks after ``first``, up to and including ``until`` (not ``first`` itself). """
+        """Every ``weeks`` weeks after ``first``, up to and including ``until`` (not ``first`` itself). It stops at
+        ``REPEAT_LIMIT`` dates, one more than may be made, which is all ``clean`` needs to refuse them."""
         out, day = [], first + datetime.timedelta(weeks=weeks)
-        while day <= until and len(out) <= REPEAT_LIMIT:
+        while day <= until and len(out) < REPEAT_LIMIT:
             out.append(day)
             day += datetime.timedelta(weeks=weeks)
         return out
@@ -233,9 +232,7 @@ class _SentNowOrLater(forms.ModelForm):
     """What both notices share: the events offered, and *Send now* or *Schedule* for a time (E15 in
     ``docs/plans/emails.md``). A new one's time is 32 hours before the meeting."""
     days_after = None
-    send_at = SplitDateTimeField(
-        required=False, label="Send at",
-        help_text="For Schedule. General and Exec meetings need their notice at least 24 hours before.")
+    send_at = SplitDateTimeField(required=False, label="Send at", help_text="For Schedule.")
 
     def __init__(self, meeting, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -244,6 +241,8 @@ class _SentNowOrLater(forms.ModelForm):
         if not self.fields['events'].queryset.exists():
             self.fields['events'].help_text = "None around this meeting."  # not a heading over nothing
         self.fields['send_at'].initial = self.instance.send_at or notices.default_send_at(meeting)
+        if meeting.meeting_type.notice_required:  # a tick on the type in the admin, so not named here
+            self.fields['send_at'].help_text += " This meeting needs its notice at least 24 hours before."
         if not self.instance.pk:
             self.fields['email_to'].initial = get_default_email()
             # The Secretary rarely lists events from before the meeting, so only those from it on start ticked.

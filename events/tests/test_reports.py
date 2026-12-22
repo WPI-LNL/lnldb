@@ -154,6 +154,31 @@ class WritingTests(ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename='view_event_reports'))
         self.assertContains(self.client.get(reverse('events:detail', args=[self.event.pk])), '(Lighting, Sound)')
 
+    def test_the_reports_of_an_event_ask_once_what_their_authors_were_chief_of(self):
+        from events.models import Category
+        from events.reports import with_departments
+        sound = Category.objects.create(name='Sound')
+
+        def add(count):
+            for _ in range(count):
+                chief = person()
+                lead(chief, event=self.event, departments=[sound])
+                CCReport.objects.create(event=self.event, crew_chief=chief, report=WORDS, draft=False)
+        add(2)
+        gone = CCReport.objects.create(event=self.event, crew_chief=person(), report=WORDS, draft=False)
+        with self.assertNumQueries(2):
+            found = with_departments(self.event.submitted_reports)
+            self.assertEqual([report.departments for report in found], ['Sound', 'Sound', ''])
+        # The same words as asking each report by itself.
+        self.assertEqual([CCReport.objects.get(pk=report.pk).departments for report in found], ['Sound', 'Sound', ''])
+        gone.delete()
+        self.user.is_superuser = True
+        self.user.save()
+        self.assertContains(self.client.get(reverse('events:detail', args=[self.event.pk])), '(Sound)', count=2)
+        self.assertContains(self.client.get(reverse('events:review', args=[self.event.pk])), '(Sound)', count=2)
+        self.assertQueriesHold(reverse('events:detail', args=[self.event.pk]), add)
+        self.assertQueriesHold(reverse('events:review', args=[self.event.pk]), add)
+
     def test_the_button_on_the_event_goes_once_the_report_is_in(self):
         lead(self.user, event=self.event)
         self.user.user_permissions.add(Permission.objects.get(codename='view_event_reports'))

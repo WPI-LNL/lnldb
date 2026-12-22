@@ -58,7 +58,8 @@ Below the reports, the tab also links to the **Ledger** download.
 Choosing What a Report Covers
 -----------------------------
 
-Most reports use the **fiscal year** and the **side** (Event Production, Projection or both) chosen in the filter bar.
+Reports use the **fiscal year** chosen in the filter bar. The **side** (Event Production, Projection or both) narrows
+*Income and spending*, *Events* and *Owed to LNL*; the other reports always show both sides.
 While a year is still running, the report covers it up to today and calls it, for example, "FY27 to date".
 On the *Events* and *Owed to LNL* reports, `Projection` shows the films and `Event Production` every other event, each
 with all its payments and costs, whichever account they went through.
@@ -167,4 +168,4 @@ Reading a Report
 - **Fund balances adds up across.** As on the *Balances* tab, *Money out* and *Encumbrances* are in parentheses, so
   Opening + Money in + Money out + Transfers is the Closing, and Closing + Encumbrances is what is Available.
 
-`Last Modified: November 5, 2026`
+`Last Modified: December 22, 2026`

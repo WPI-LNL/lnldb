@@ -1,8 +1,9 @@
 {% extends 'base_error.html' %}
+{% load lnldb_tags %}
 
 {% block error %}
     <h1 class="h3">What are you looking for?</h1>
     <p>There's no page here. If you typed the address or used a bookmark, start again from LNLDB home; otherwise go back
-        and try again. If you think that's a mistake, tell our <a href="mailto:lnl-w@wpi.edu">Webmaster</a>.</p>
+        and try again. If you think that's a mistake, tell our <a href="mailto:{% webmaster_email %}">Webmaster</a>.</p>
     <a class="btn btn-primary" href="{% url "home" %}">LNLDB home</a>
 {% endblock %}

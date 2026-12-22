@@ -34,7 +34,7 @@
                     <form method="post" action="{% url 'access:temp-card-change' card.pk 'returned' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Mark returned</button></form>
                 {% endif %}
                 {% if card.state != 'lost' %}
-                    <form method="post" action="{% url 'access:temp-card-change' card.pk 'lost' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-outline-danger">Mark lost</button></form>
+                    <form method="post" action="{% url 'access:temp-card-change' card.pk 'lost' %}" class="d-inline" data-confirm="Mark {{ card.label }} lost?" data-confirm-button="Mark lost" data-confirm-danger>{% csrf_token %}<button type="submit" class="btn btn-outline-danger">Mark lost</button></form>
                 {% else %}
                     <form method="post" action="{% url 'access:temp-card-change' card.pk 'found' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Mark found</button></form>
                 {% endif %}

@@ -15,6 +15,7 @@ from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_POST
 
 from finance import brf, frrf, reports
@@ -83,17 +84,80 @@ def report_form_budget(request, fiscal_year):
 
 
 def file_response(data, content_type, filename, disposition='inline'):
-    """ Bytes as a download called ``filename``. """
+    """ Bytes as a download called ``filename``, which no browser keeps a copy of: these are the books. """
     response = HttpResponse(data, content_type=content_type)
     response['Content-Disposition'] = '%s; filename="%s"' % (disposition, filename)
+    add_never_cache_headers(response)
     return response
 
 
 def csv_response(text, filename):
     """ ``text`` as a CSV download called ``filename``. """
-    response = HttpResponse(text, content_type='text/csv; charset=utf-8')
-    response['Content-Disposition'] = 'attachment; filename="%s"' % filename
-    return response
+    return file_response(text, 'text/csv; charset=utf-8', filename, 'attachment')
+
+
+def _without(slug, title, heading, warning):
+    """ The report shown when there is no request or budget to report on. """
+    return reports.Report(slug, title, heading, '', 'none', [], [], warnings=[warning])
+
+
+def _fr_report_form(request, state, slug, title):
+    """
+    The Funding Request Report Form as ``(report or response, context)``.
+
+    It is one request, whenever its spending was, so neither the year nor the
+    side narrows it; the year only decides which requests are offered. The
+    response is the PDF SGA asks for, receipts and all, which takes
+    permission to view receipts.
+    """
+    fr_choices, fr = report_form_request(request, state.fiscal_year)
+    extra = {'fr': fr, 'fr_choices': fr_choices}
+    if fr is None:
+        return _without(slug, title, 'No funding request', "There are no funding requests for %s." % (
+            reports.short_year(state.fiscal_year) if state.fiscal_year else 'any year')), extra
+    if request.GET.get('format') == 'pdf':
+        if not request.user.has_perm('finance.view_subledger_receipts'):
+            raise PermissionDenied
+        form = frrf.gather(fr)
+        return file_response(frrf.report_form_pdf(form, request), 'application/pdf', form.filename), extra
+    pdf_params = request.GET.copy()
+    pdf_params['request'] = fr.pk
+    pdf_params['format'] = 'pdf'
+    extra['pdf_url'] = '?' + pdf_params.urlencode()
+    return reports.fr_report_form(fr), extra
+
+
+def _budget_report_form(request, state, slug, title):
+    """
+    The Budget Report Form as ``(report or response, context)``. The response
+    is one line item's PDF, or every line's in a zip, which take permission
+    to view receipts.
+    """
+    budget_choices, budget = report_form_budget(request, state.fiscal_year)
+    extra = {'budget': budget, 'budget_choices': budget_choices}
+    if budget is None:
+        return _without(slug, title, 'No budget',
+                        "No budget yet. Enter one on the SGA Funding tab."), extra
+    budget_form = brf.gather(budget)
+    wanted = request.GET.get('format')
+    if wanted in ('pdf', 'zip'):
+        if not request.user.has_perm('finance.view_subledger_receipts'):
+            raise PermissionDenied
+        if wanted == 'zip':
+            return file_response(brf.all_pdfs(budget_form, request), 'application/zip',
+                                 budget_form.zip_filename, 'attachment'), extra
+        raw = (request.GET.get('line') or '').strip()
+        item = budget_form.line(int(raw)) if raw.isdecimal() else None
+        if item is None:
+            raise Http404
+        return file_response(brf.line_pdf(budget_form, item, request), 'application/pdf', item.filename), extra
+    # The page's own address without the format and line, for its PDF links.
+    budget_params = request.GET.copy()
+    budget_params['budget'] = budget.pk
+    budget_params.pop('format', None)
+    budget_params.pop('line', None)
+    extra.update(budget_form=budget_form, budget_query=budget_params.urlencode())
+    return reports.budget_report_form(budget, budget_form), extra
 
 
 @login_required
@@ -106,8 +170,14 @@ def report(request, slug):
     that can; ``?fund=<slug>`` narrows income and spending to one fund;
     ``?by=term|year`` and ``?measure=events|value`` cut and count event
     activity; ``?request=<pk>`` picks the funding request for its report
-    form; and ``?format=csv`` downloads it. ``?format=pdf`` is the report
-    form's PDF, receipts and all, which takes permission to view receipts.
+    form, and ``?budget=<pk>`` the budget for its own; and ``?format=csv``
+    downloads it. ``?format=pdf`` is a report form's PDF, receipts and all,
+    which takes permission to view receipts. The budget's form makes one PDF
+    a line: ``?format=pdf&line=<pk>`` is one of them and ``?format=zip`` all.
+
+    Each branch below builds one report. Only income and spending, events and
+    Owed to LNL are narrowed to a side, so the rest clear ``projection`` and
+    the printed header says nothing about it.
     """
     if slug not in reports.REPORTS:
         raise Http404
@@ -115,10 +185,9 @@ def report(request, slug):
     state = get_filter_state(request)
     today = timezone.localdate()
     projection = state.projection_flag
-    period_error = ''
-    fund = None
-    fr_choices, fr = None, None
-    budget_choices, budget, budget_form = None, None, None
+    period, period_error = None, ''
+    # What only one report puts on the page: the fund, or a report form's pickers and links.
+    extra = {}
     by = request.GET.get('by') if request.GET.get('by') in reports.TREND_GROUPINGS else 'term'
     measure = (request.GET.get('measure') if request.GET.get('measure') in reports.TREND_MEASURES
                else 'events')
@@ -129,87 +198,35 @@ def report(request, slug):
     if slug == 'income-and-spending':
         fund_slug = (request.GET.get('fund') or '').strip()
         fund = FundSource.objects.filter(slug=fund_slug).first() if fund_slug else None
+        extra = {'fund': fund, 'fund_choices': FundSource.objects.active()}
         built = reports.income_and_spending(period, projection, fund)
-    elif slug == 'fund-balances':
-        # A balance is always a balance on some day, so "All years" means now.
-        projection = None
-        built = reports.fund_balances(state.fiscal_year or current_fiscal_year(), today)
     elif slug == 'events':
         built = reports.event_report(period, projection, today)
-    elif slug == 'work-split':
-        # The events app's work, not the ledger's entries: no side applies.
-        projection = None
-        built = reports.work_split(period, today)
-    elif slug == 'activity':
-        projection = None
-        built = reports.activity_trends(state.fiscal_year or current_fiscal_year(), by, measure,
-                                        today)
-    elif slug == 'fr-report-form':
-        # One request, whenever its spending was, so neither the year nor the
-        # side narrows it; the year only decides which requests are offered.
-        projection = None
-        fr_choices, fr = report_form_request(request, state.fiscal_year)
-        if fr is None:
-            built = reports.Report(slug, title, 'No funding request', '', 'none', [], [],
-                                   warnings=["There are no funding requests for %s."
-                                             % ('FY%02d' % (state.fiscal_year % 100)
-                                                if state.fiscal_year else 'any year')])
-        elif request.GET.get('format') == 'pdf':
-            if not request.user.has_perm('finance.view_subledger_receipts'):
-                raise PermissionDenied
-            form = frrf.gather(fr)
-            response = HttpResponse(frrf.report_form_pdf(form, request),
-                                    content_type='application/pdf')
-            response['Content-Disposition'] = 'inline; filename="%s"' % form.filename
-            return response
-        else:
-            built = reports.fr_report_form(fr)
-    elif slug == 'budget-report-form':
-        projection = None
-        budget_choices, budget = report_form_budget(request, state.fiscal_year)
-        if budget is None:
-            built = reports.Report(slug, title, 'No budget', '', 'none', [], [],
-                                   warnings=["No budget yet. Enter one on the SGA Funding tab."])
-        else:
-            budget_form = brf.gather(budget)
-            wanted = request.GET.get('format')
-            if wanted in ('pdf', 'zip'):
-                if not request.user.has_perm('finance.view_subledger_receipts'):
-                    raise PermissionDenied
-                if wanted == 'zip':
-                    return file_response(brf.all_pdfs(budget_form, request), 'application/zip',
-                                         budget_form.zip_filename, 'attachment')
-                raw = (request.GET.get('line') or '').strip()
-                item = budget_form.line(int(raw)) if raw.isdecimal() else None
-                if item is None:
-                    raise Http404
-                return file_response(brf.line_pdf(budget_form, item, request),
-                                     'application/pdf', item.filename)
-            built = reports.budget_report_form(budget, budget_form)
-    elif slug == 'overrides':
-        projection = None
-        built = reports.overrides_report()
-    else:
+    elif slug == 'owed-to-lnl':
         built = reports.owed_to_lnl(projection, today)
+    else:
+        projection = None
+        if slug == 'fund-balances':
+            # A balance is always a balance on some day, so "All years" means now.
+            built = reports.fund_balances(state.fiscal_year or current_fiscal_year(), today)
+        elif slug == 'work-split':
+            built = reports.work_split(period, today)
+        elif slug == 'activity':
+            built = reports.activity_trends(state.fiscal_year or current_fiscal_year(), by, measure, today)
+        elif slug == 'fr-report-form':
+            built, extra = _fr_report_form(request, state, slug, title)
+        elif slug == 'budget-report-form':
+            built, extra = _budget_report_form(request, state, slug, title)
+        else:
+            built = reports.overrides_report()
+    if isinstance(built, HttpResponse):
+        return built
 
     if request.GET.get('format') == 'csv':
         return csv_response(reports.as_csv(built), built.filename)
 
     params = request.GET.copy()
     params['format'] = 'csv'
-    pdf_url = ''
-    if fr is not None:
-        pdf_params = request.GET.copy()
-        pdf_params['request'] = fr.pk
-        pdf_params['format'] = 'pdf'
-        pdf_url = '?' + pdf_params.urlencode()
-    budget_query = ''
-    if budget is not None:
-        budget_params = request.GET.copy()
-        budget_params['budget'] = budget.pk
-        budget_params.pop('format', None)
-        budget_params.pop('line', None)
-        budget_query = budget_params.urlencode()
     context = {
         'h2': title,
         'fin_page': 'reports',
@@ -218,26 +235,26 @@ def report(request, slug):
         'period_error': period_error,
         'range_from': (request.GET.get('from') or '').strip(),
         'range_to': (request.GET.get('to') or '').strip(),
-        'fund': fund,
-        'fund_choices': (FundSource.objects.active() if slug == 'income-and-spending'
-                         else None),
+        'fund': None,
+        'fund_choices': None,
         'partition_words': PARTITION_WORDS.get(projection, ''),
         'trend_by': by,
         'trend_measure': measure,
         'trend_groupings': reports.TREND_GROUPINGS.items(),
         'trend_measures': reports.TREND_MEASURES.items(),
         'csv_url': '?' + params.urlencode(),
-        'fr': fr,
-        'fr_choices': fr_choices,
-        'pdf_url': pdf_url,
-        'budget': budget,
-        'budget_choices': budget_choices,
-        'budget_form': budget_form,
-        'budget_query': budget_query,
+        'fr': None,
+        'fr_choices': None,
+        'pdf_url': '',
+        'budget': None,
+        'budget_choices': None,
+        'budget_form': None,
+        'budget_query': '',
         'can_edit_lines': request.user.has_perm('finance.manage_fundingrequest'),
         'can_view_receipts': request.user.has_perm('finance.view_subledger_receipts'),
         'printed_on': timezone.localtime(),
     }
+    context.update(extra)
     context.update(filter_context(request))
     return render(request, 'finance/report.html', context)
 

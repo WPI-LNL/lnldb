@@ -27,7 +27,7 @@ other emails can be looked at but not changed here.
 #. Change the subject and the body. The preview beside them shows the email as it would be sent, with invented names,
    and changes a moment after you stop typing.
 #. Click `Send me a test` to get it in your own inbox, with invented names. Nothing is saved.
-#. Click `Save`. Every email sent from then on uses the new words.
+#. Click `Save changes`. Every email sent from then on uses the new words.
 
 **Placeholders** are words in braces, such as ``{first_name}``, that are filled in for each email. The page lists the
 ones the letter has. One that fills a list, such as ``{meetings}``, goes on a line of its own. A placeholder the letter

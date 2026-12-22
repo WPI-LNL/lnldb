@@ -1,6 +1,4 @@
 """Training forms: record a session, edit one, add people, and change, revoke or restore one person's record."""
-from datetime import date
-
 from ajax_select.fields import AutoCompleteSelectField, AutoCompleteSelectMultipleField
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
@@ -8,7 +6,7 @@ from crispy_forms.layout import Layout, Submit
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.utils import dateformat
+from django.utils import dateformat, timezone
 
 from .models import TrainingType, Training, Trainee
 
@@ -54,7 +52,7 @@ class TrainerCheckMixin(forms.Form):
 
     def clean_date(self):
         """A session can't be in the future."""
-        if self.cleaned_data['date'] > date.today():
+        if self.cleaned_data['date'] > timezone.localdate():
             raise ValidationError('This date must not be in the future.')
         return self.cleaned_data['date']
 

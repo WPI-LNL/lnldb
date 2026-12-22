@@ -96,7 +96,7 @@
                     {% if files %}
                     <ul class="lnl-tap-list">
                         {% for a in files %}
-                            <li>{% if may_open %}<a href="{% url 'meetings:att-dl' m.pk a.pk %}">{{ a.name }}</a>{% else %}{{ a.name }}{% endif %}
+                            <li>{% if may_open %}<a href="{% url 'meetings:att-dl' m.pk a.pk %}">{{ a.name }}</a>{% else %}{{ a.name }}{% endif %}{% if a.private %} <span class="lnl-tag">Closed</span>{% endif %}
                                 {% permission request.user has 'meetings.edit_mtg' of m %}
                                     <a class="px-2" href="{% url 'meetings:att-edit' m.pk a.pk %}">Edit</a>
                                 {% endpermission %}
@@ -110,16 +110,17 @@
 
                 <div class="tab-pane" id="emails">
                     <h2 class="lnl-section-title">Emails</h2>
-                    {% if m.meetingannounce_set.exists or m.meetingccnotices.exists %}
+                    {% if notices or crew_lists %}
 
                         <div class="lnl-accordion" id="accordion0">
 
-                            {% for announce in m.meetingannounce_set.all %}
+                            {% for announce in notices %}{% with sent=announce.last_send %}
                             <div class="card">
                                 <div class="card-header position-relative">
                                     <a class="accordion-toggle stretched-link" role="button" aria-expanded="false" data-bs-toggle="collapse" href="#collapsea{{ forloop.counter0 }}">
-                                        {% if announce.send_at %}<span class="lnl-tag lnl-tag-warn ms-0">Scheduled</span> {{ announce.send_at }}{% else %}{% with sent=announce.announcesend_set.last %}{% if sent and not sent.sent_success %}<span class="lnl-tag lnl-tag-danger ms-0">Not sent</span> {% endif %}({{ sent.sent_at|default:announce.added }}){% endwith %}{% endif %}
+                                        Meeting notice · {{ announce.subject }}{% if announce.send_at %} <span class="lnl-tag lnl-tag-warn">Scheduled</span>{% elif sent and not sent.sent_success %} <span class="lnl-tag lnl-tag-danger">Not sent</span>{% endif %}
                                     </a>
+                                    <span class="lnl-card-note">{% if announce.send_at %}{{ announce.send_at }}{% else %}{{ sent.sent_at|default:announce.added }}{% endif %}</span>
                                 </div>
                                 <div id="collapsea{{ forloop.counter0 }}" class="collapse" data-bs-parent="#accordion0">
                                     <div class="card-body">
@@ -128,25 +129,26 @@
 
                                         {{ announce.message | markdown }}
 
-                                        {% with notice_events=announce.reverse_ordered_events %}{% if notice_events %}
+                                        {% if announce.event_names %}
                                             <p><b>Events:</b>
-                                            {% for event in notice_events %}
-                                                <br/>{{ event.event_name }}
+                                            {% for name in announce.event_names %}
+                                                <br/>{{ name }}
                                             {% endfor %}</p>
-                                        {% endif %}{% endwith %}
+                                        {% endif %}
 
                                         <a href="{% url "emails:pre-meeting" announce.uuid %}" class="cm-webversion">View online</a>
                                         {% if announce.send_at %}{% include "partials/_scheduled_notice_actions.html" with kind="notice" edit="meetings:email-edit" %}{% endif %}
                                     </div>
                                 </div>
                             </div>
-                            {% endfor %}
-                            {% for announce in m.meetingccnotices.all %}
+                            {% endwith %}{% endfor %}
+                            {% for announce in crew_lists %}
                             <div class="card">
                                 <div class="card-header position-relative">
                                     <a class="accordion-toggle stretched-link" role="button" aria-expanded="false" data-bs-toggle="collapse" href="#collapseb{{ forloop.counter0 }}">
-                                        CC {% if announce.send_at %}<span class="lnl-tag lnl-tag-warn">Scheduled</span> {{ announce.send_at }}{% else %}{% if not announce.sent_success %}<span class="lnl-tag lnl-tag-danger">Not sent</span> {% endif %}({{ announce.sent_at }}){% endif %}
+                                        Crew list{% if announce.send_at %} <span class="lnl-tag lnl-tag-warn">Scheduled</span>{% elif not announce.sent_success %} <span class="lnl-tag lnl-tag-danger">Not sent</span>{% endif %}
                                     </a>
+                                    <span class="lnl-card-note">{{ announce.send_at|default:announce.sent_at }}</span>
                                 </div>
                                 <div id="collapseb{{ forloop.counter0 }}" class="collapse" data-bs-parent="#accordion0">
                                     <div class="card-body">
@@ -155,12 +157,12 @@
 
                                         {{ announce.addtl_message | markdown }}
 
-                                        {% with notice_events=announce.reverse_ordered_events %}{% if notice_events %}
+                                        {% if announce.event_names %}
                                             <p><b>Events:</b>
-                                            {% for event in notice_events %}
-                                                <br/>{{ event.event_name }}
+                                            {% for name in announce.event_names %}
+                                                <br/>{{ name }}
                                             {% endfor %}</p>
-                                        {% endif %}{% endwith %}
+                                        {% endif %}
 
                                     <a href="{% url "emails:post-meeting" announce.uuid %}" class="cm-webversion">View online</a>
                                     {% if announce.send_at %}{% include "partials/_scheduled_notice_actions.html" with kind="crew-list" edit="meetings:cc-email-edit" %}{% endif %}
@@ -171,13 +173,13 @@
                             </div>
 
                     {% permission user has 'meetings.send_mtg_notice' of m %}
-                    <a class="btn btn-outline-secondary" href="{% url "meetings:email" m.id %}">Send meeting email</a>
-                    <a class="btn btn-primary" href="{% url "meetings:cc-email" m.id %}">Send crew email</a>
+                    <a class="btn btn-outline-secondary" href="{% url "meetings:email" m.id %}">Write meeting notice</a>
+                    <a class="btn btn-primary" href="{% url "meetings:cc-email" m.id %}">Write crew list</a>
                     {% endpermission %}
                     {% else %}
                     <p class="lnl-empty mb-2">No emails yet.</p>
                     {% permission user has 'meetings.send_mtg_notice' of m %}
-                    <a class="btn btn-primary" href="{% url "meetings:email" m.id %}">Send meeting email</a>
+                    <a class="btn btn-primary" href="{% url "meetings:email" m.id %}">Write meeting notice</a>
                     {% endpermission %}
                     {% endif %}
                 </div>

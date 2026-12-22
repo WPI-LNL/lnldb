@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data.tests.util import ViewTestCase
-from events import cal, entries
+from events import cal, entries, terms
 from accounts.models import Officer
 from events.models import BaseEvent, CalendarNote, EventGroup, EventKind, OfficeHour, Term, with_bills
 from events.lists import LISTS
@@ -137,6 +137,17 @@ class CalendarTests(ViewTestCase):
         for entry in entries_found:
             self.assertIn(str(entry['url']), str(entry['description']), entry['summary'])
 
+    def test_an_entry_with_no_page_of_its_own_gets_no_link(self):
+        """A term, a break and a calendar note only have the site's home address, which says nothing."""
+        term_around(timezone.localdate(), test=self)
+        without = terms.calendar_entries() + [CalendarNote.objects.create(
+            title='Open house', start=timezone.localdate(), end=timezone.localdate(), audience='public')]
+        self.assertGreater(len(without), 2)
+        for entry in without:
+            self.assertNotIn('http', cal.described(entry), entry.cal_name())
+        event = self.show('Concert')
+        self.assertIn(event.cal_link(), cal.described(event))
+
     def test_only_the_calendar_page_offers_the_feed(self):
         self.allow('view_events')
         page = self.client.get(reverse('events:calendar'))
@@ -218,6 +229,8 @@ class CalendarTests(ViewTestCase):
                              (State.REVIEWED, 'done'), (State.CLOSED, 'done'), (State.DECLINED, 'off')):
             self.public.state = state
             self.assertEqual(cal.stage_of(self.public), stage, state)
+        self.public.costs_billed = True  # canceled with its costs billed: titled "Canceled", so off with the rest
+        self.assertEqual(cal.stage_of(self.public), 'off')
         self.public.kind, self.public.state = EventKind.for_purpose(EventKind.Purpose.NOT_OURS), State.REQUESTED
         self.assertEqual(cal.stage_of(self.public), 'other')  # one LNL turned out not to be doing
 
@@ -241,6 +254,12 @@ class CalendarTests(ViewTestCase):
                          {'meeting'})
         self.assertEqual(self.rows('cal:api-everything', show='', **ask), [])
         self.assertIn('No classes', kinds['academic'])  # a note is an academic date
+
+    def test_a_range_no_calendar_reaches_is_no_range(self):
+        self.assertIsNone(cal.moment_from('0001-01-01'))
+        self.assertIsNone(cal.moment_from('9999-12-31'))
+        self.assertEqual(cal.moment_from('2026-03-02').year, 2026)
+        self.assertOk(self.client.get(reverse('cal:api-public'), {'start': '0001-01-01', 'end': '0001-02-01'}))
 
     def test_events_still_being_decided_are_ticked_by_exec_only(self):
         self.allow('view_events')

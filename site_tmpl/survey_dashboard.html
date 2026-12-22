@@ -10,7 +10,7 @@
 {% block page %}
     {# The averages come first and side by side, so all four read together on a computer and lead on a phone. #}
     <h2 class="lnl-section-title">Response rate</h2>
-    <p>Of the {{ num_eligible_events }} events in the past year, {{ num_events }} ({{ response_rate|floatformat }}%) have at least one survey response.</p>
+    <p>Of the {{ num_eligible_events }} events surveyed in the past year, {{ num_events }} ({{ response_rate|floatformat }}%) have at least one survey response.</p>
     {% if num_events %}
         <h2 class="lnl-section-title">Average scores <span class="text-body-secondary fw-normal">(out of 4)</span></h2>
         <div class="lnl-stats">

@@ -64,6 +64,15 @@ class SessionTests(ViewTestCase):
         Session.objects.all().delete()  # as signing out in another server process does
         self.assertEqual(self.client.get(page).status_code, 302)
 
+    def test_a_deactivated_account_is_turned_away_while_still_signed_in(self):
+        """The view mixins (``helpers/mixins.py``) leave this to Django, which stops loading the account."""
+        page = reverse('accounts:detail', args=[self.user.pk])  # a page behind HasPermOrTestMixin
+        self.assertOk(self.client.get(page))
+        type(self.user).objects.filter(pk=self.user.pk).update(is_active=False)
+        response = self.client.get(page)
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith(settings.LOGIN_URL))
+
     def test_headers_every_page_carries(self):
         response = self.client.get(reverse('home'))
         self.assertEqual(response['X-Frame-Options'], 'SAMEORIGIN')

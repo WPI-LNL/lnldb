@@ -11,6 +11,11 @@ from django.utils.html import escape
 
 from events.models import Organization
 
+#: The most clients a picker answers with. Typing more of the name narrows it.
+LIMIT = 30
+#: A picker waits for this many characters, in the browser and here, as the people pickers do (accounts/lookups.py).
+MIN_LENGTH = 2
+
 
 def require_signed_in(request):
     """Refuse (403) a search from someone who isn't signed in."""
@@ -21,13 +26,15 @@ def require_signed_in(request):
 class OrgLookup(LookupChannel):
     """``Orgs``: any client that isn't archived, by name or short name. Logged-in people only."""
     model = Organization
+    min_length = MIN_LENGTH
+    plugin_options = {'minLength': MIN_LENGTH}
 
     def check_auth(self, request):
         require_signed_in(request)
 
     def get_query(self, q, request):
         return Organization.objects.filter(Q(name__icontains=q) | Q(shortname__icontains=q)).filter(archived=False)\
-            .distinct()
+            .distinct()[:LIMIT]
 
     def get_result(self, obj):
         return obj.name
@@ -47,4 +54,4 @@ class UserLimitedOrgLookup(OrgLookup):
         user = request.user
         return Organization.objects.filter(
             Q(user_in_charge=user) | Q(associated_users=user) | Q(associated_orgs__user_in_charge=user)
-            | Q(shortname="nl")).filter(Q(name__icontains=q) | Q(shortname__icontains=q), archived=False).distinct()
+            | Q(shortname="nl")).filter(Q(name__icontains=q) | Q(shortname__icontains=q), archived=False).distinct()[:LIMIT]

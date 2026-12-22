@@ -163,7 +163,7 @@ class ProjectTagRollupTest(TestCase):
             self._spend(root, '-50.00', day)
             day += 1
             for j in range(2):
-                # An archived child still counts towards its parent's cost, so
+                # An archived child still counts toward its parent's cost, so
                 # the batch rollup has to see it too.
                 child = ProjectTag.objects.create(
                     name='Asset %s%s' % (i, j),

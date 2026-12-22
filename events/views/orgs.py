@@ -32,6 +32,11 @@ from helpers.util import row_id, row_ids
 
 logger = logging.getLogger(__name__)
 
+#: How long a transfer's emailed link works. The page that refuses a late one says "a week".
+LINK_LASTS = datetime.timedelta(days=7)
+#: How long only the current owner (or an officer) can accept a transfer. The page that refuses says "24 hours".
+OWNER_ONLY_FOR = datetime.timedelta(days=1)
+
 
 @login_required
 @permission_required('events.view_org', raise_exception=True)
@@ -184,7 +189,7 @@ def org_mkxfer(request, id):
     context.update(msg="Transfer ownership of %s" % org, back_url=reverse("orgs:detail", args=(org.id,)), back_label=org)
     user = request.user
     now = timezone.now()
-    wfn = now + datetime.timedelta(days=7)
+    wfn = now + LINK_LASTS
 
     if request.method == "POST":
         form = OrgXFerForm(org, user, request.POST)
@@ -235,47 +240,15 @@ def org_acceptxfer(request, idstr):
     current owner, the client's exec address and the Webmaster. It stops working early when the client changes
     (``_still_stands``), and a locked client is only for those officers.
     """
-    context = {}
     try:
         transfer = get_object_or_404(OrganizationTransfer, uuid=idstr)
     except ValidationError:  # not an ID at all
         raise Http404
-    officer = request.user.has_perm('events.transfer_org_ownership')
-
-    if transfer.completed:
-        context['msg'] = 'This transfer has been completed'
-        context['status'] = 'Already Completed'
-        context['msgclass'] = "alert-info"
-
-    elif transfer.is_expired:
-        context['msg'] = 'This transfer has expired, please make a new one (you had a week :-\\)'
-        context['status'] = 'Expired'
-        context['msgclass'] = 'alert-warning'
-
-    elif not _still_stands(transfer):
-        context['msg'] = 'The client or its people have changed since this transfer was started, so its link no longer ' \
-                         'works. Start a new one if it is still wanted.'
-        context['status'] = 'No longer valid'
-        context['msgclass'] = 'alert-warning'
-
-    elif transfer.org.locked and not officer:
-        context['msg'] = 'This client is locked, so only LNL can change its owner. Write to lnl-w@wpi.edu.'
-        context['status'] = 'Locked'
-        context['msgclass'] = 'alert-warning'
-
-    elif not officer and request.user != transfer.org.user_in_charge \
-            and timezone.now() < transfer.created + timezone.timedelta(days=1):
-        context['msg'] = 'We\'re sorry! The transfer could not be completed at this time. Since you are not the ' \
-                         'current owner of the organization, this transfer has been placed on a temporary hold. This ' \
-                         'hold may last up to 24 hours and helps us prevent unauthorized transfers. During this time ' \
-                         'only the current owner may approve this request. If the current owner is unreachable, you ' \
-                         'may try this link again once the hold expires.'
-        context['status'] = 'Transfer Blocked'
-        context['msgclass'] = 'alert-warning'
-
+    refusal = _why_not(transfer, request.user)
+    if refusal:
+        status, msg, msgclass = refusal
     elif request.method != 'POST':
-        context['transfer'] = transfer
-
+        return render(request, 'mytransfer.html', {'transfer': transfer})
     else:
         with reversion.create_revision():
             reversion.set_user(transfer.initiator)
@@ -283,14 +256,37 @@ def org_acceptxfer(request, idstr):
                 transfer.org.user_in_charge, transfer.new_user_in_charge), None)
             transfer.org.user_in_charge = transfer.new_user_in_charge
             transfer.org.save()
-        transfer.completed_on = datetime.datetime.now(datetime.timezone.utc)
+        transfer.completed_on = timezone.now()
         transfer.completed = True
         transfer.save()
-        context['msg'] = 'Transfer complete: %s is the new user in charge!' % transfer.new_user_in_charge
-        context['status'] = 'Success'
-        context['msgclass'] = 'alert-success'
+        status, msg, msgclass = ('Success', 'Transfer complete: %s is the new user in charge!'
+                                 % transfer.new_user_in_charge, 'alert-success')
+    return render(request, 'mytransfer.html', {'status': status, 'msg': msg, 'msgclass': msgclass})
 
-    return render(request, 'mytransfer.html', context)
+
+def _why_not(transfer, user):
+    """Why this person can't finish this transfer now, as the page's heading, its sentence and the alert's class. None
+    when they can."""
+    officer = user.has_perm('events.transfer_org_ownership')
+    if transfer.completed:
+        return 'Already Completed', 'This transfer has been completed', 'alert-info'
+    if transfer.is_expired:
+        return ('Expired', 'This transfer has expired, please make a new one (you had a week :-\\)',
+                'alert-warning')
+    if not _still_stands(transfer):
+        return ('No longer valid', 'The client or its people have changed since this transfer was started, so its link '
+                'no longer works. Start a new one if it is still wanted.', 'alert-warning')
+    if transfer.org.locked and not officer:
+        return ('Locked', 'This client is locked, so only LNL can change its owner. Write to %s.'
+                % settings.EMAIL_TARGET_W, 'alert-warning')
+    if not officer and user != transfer.org.user_in_charge and timezone.now() < transfer.created + OWNER_ONLY_FOR:
+        return ('Transfer Blocked',
+                'We\'re sorry! The transfer could not be completed at this time. Since you are not the '
+                'current owner of the organization, this transfer has been placed on a temporary hold. This '
+                'hold may last up to 24 hours and helps us prevent unauthorized transfers. During this time '
+                'only the current owner may approve this request. If the current owner is unreachable, you '
+                'may try this link again once the hold expires.', 'alert-warning')
+    return None
 
 
 class OrgVerificationCreate(SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, CreateView):

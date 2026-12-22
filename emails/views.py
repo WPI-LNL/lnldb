@@ -49,9 +49,9 @@ def preview_list(request):
     _officers_only(request)
     editable = {key for key, kind in letters.KINDS.items() if request.user.has_perm(kind.perm)}
     # A letter's subject as it is saved now, filled in with the invented names; the rest are fixed in code.
-    samples = [(key, label, letters.fill_subject(letters.words(key)[0], letters.KINDS[key].sample)
-                if key in letters.KINDS and letters.KINDS[key].subject is not None else subject)
-               for key, label, _, subject, _ in previews.SAMPLES]
+    samples = [(key, sample.label, letters.fill_subject(letters.words(key)[0], letters.KINDS[key].sample)
+                if key in letters.KINDS and letters.KINDS[key].subject is not None else sample.subject)
+               for key, sample in previews.SAMPLES.items()]
     return render(request, 'emails/preview_list.html', {'samples': samples, 'editable': editable})
 
 
@@ -59,11 +59,10 @@ def preview_list(request):
 def preview(request, key):
     """One email: its subject, the HTML as a mail client shows it, and the plain-text part."""
     _officers_only(request)
-    try:
-        subject, _, text = previews.build(key, _saved(key))
-    except StopIteration:
-        raise Http404 from None
-    label = next(sample[1] for sample in previews.SAMPLES if sample[0] == key)
+    if key not in previews.SAMPLES:
+        raise Http404
+    subject, _, text = previews.build(key, _saved(key))
+    label = previews.SAMPLES[key].label
     kind = letters.KINDS.get(key)
     return render(request, 'emails/preview.html', {'key': key, 'label': label, 'subject': subject, 'text': text,
                                                    'may_edit': kind and request.user.has_perm(kind.perm)})
@@ -74,10 +73,9 @@ def preview_html(request, key):
     """The HTML alone, for the preview's frame. ``?nostyle=1`` drops the <style> block, as some versions of Outlook
     and Gmail do, to show what the inline styles hold up on their own."""
     _officers_only(request)
-    try:
-        _, html, _ = previews.build(key, _saved(key))
-    except StopIteration:
-        raise Http404 from None
+    if key not in previews.SAMPLES:
+        raise Http404
+    _, html, _ = previews.build(key, _saved(key))
     if request.GET.get('nostyle'):
         html = re.sub(r'<style>.*?</style>', '', html, flags=re.S)
     response = HttpResponse(html)
