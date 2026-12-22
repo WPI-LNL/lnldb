@@ -155,7 +155,7 @@ class ShellTests(TestCase):
             shell = _shell_for(self.admin, reverse('projection:' + name))
             self.assertEqual(shell['area'].key, 'projection', name)
             self.assertEqual([t.label for t in shell['tabs'] if t.active], [tab], name)
-        self.assertEqual([a.label for a in shell['areas']][-2:], ['Projection', 'Finance'])
+        self.assertEqual([a.label for a in shell['areas']][-3:], ['Projection', 'Finance', 'Analytics'])
 
     def test_film_showings_are_a_view_of_the_films_tab(self):
         shell = _shell_for(self.admin, reverse('projection:film-showings'))

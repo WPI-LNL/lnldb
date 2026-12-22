@@ -353,6 +353,7 @@ INSTALLED_APPS = (
     'data',
     'projection',
     'finance',
+    'analytics',
     'pages',
     'meetings',
     'emails',
