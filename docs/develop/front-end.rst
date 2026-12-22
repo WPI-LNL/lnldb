@@ -123,6 +123,10 @@ Our own styles and scripts
     Generated, never edited by hand: the small icon font (``tools/icon_font.py``, "Light on slow wifi") and the printed
     layout (``tools/print_layout.py``, "Printing").
 
+``static/js/analytics.js``
+    Draws every chart on the Analytics page from its answer (:doc:`../reference/analytics`). The page loads Chart.js
+    itself. A chart's box is ``lnl-chart``, the line under it ``lnl-chart-covers`` and its folded table ``lnl-figures``.
+
 ``static/js/lnl.js``
     What every page's script does, a part per heading: the color-mode switch and ``lnlThemeCharts()``, which gives
     Chart.js the mode's colors; printing; keeping the open tab in the URL; the find box; the search drop-down; the

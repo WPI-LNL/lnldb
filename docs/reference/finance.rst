@@ -3351,7 +3351,8 @@ first day of classes until the next begins, so a break goes with the term
 before it, A counts from the day after E-Term 2 ends (orientation) and C from
 January 1. *Event activity* shows every term whose classes start in the chosen
 fiscal year or the year before, or the chosen year and the four before it.
-Columns from before the first event on file are dropped. Events on days no term
+Which terms a fiscal year holds is one function, ``finance.activity.terms_in``, which the analytics charts ask too
+(:doc:`analytics`). Columns from before the first event on file are dropped. Events on days no term
 is typed in for are counted under *No term*, so none goes missing. The last
 column is the change from the same term a year earlier (``terms.year_before``),
 and while a term is still running, only up to the same point in it, counted

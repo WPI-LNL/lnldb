@@ -105,6 +105,14 @@ Equipment
 
     equipment/laptop-passwords
 
+Analytics
+^^^^^^^^^
+
+.. toctree::
+    :maxdepth: 1
+
+    analytics/charts
+
 Training
 ^^^^^^^^
 

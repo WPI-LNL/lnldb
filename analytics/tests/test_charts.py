@@ -164,6 +164,16 @@ class OverTimeTests(Shows, TestCase):
         self.assertEqual(answer.series[-1].label, 'Other')
         self.assertEqual(sum(series.data[-1] for series in answer.series), 4 + sum(range(1, 8)))
 
+    def test_an_event_under_two_services_added_up_as_other_is_one_event(self):
+        from events.models import Service
+        from events.tests.generators import CategoryFactory
+        extra = [Service.objects.create(longname='Thing %d' % n, base_cost=10, addtl_cost=0,
+                                        category=CategoryFactory.create(name='Category %d' % n)) for n in range(5)]
+        self.book(show('Everything', when(2026, 2, 11), self.student), *extra)  # C26, the third column
+        answer = self.answer('over-time', split='service')
+        self.assertEqual(answer.series[-1].label, 'Other')
+        self.assertEqual(answer.series[-1].data[2], 1)
+
     def test_the_partition_switch_takes_the_films_out_or_keeps_only_them(self):
         self.assertEqual(sum(self.answer('over-time', 'only').series[0].data), 1)
         self.assertEqual(len(self.answer('over-time', 'only').series), 1)
@@ -181,6 +191,11 @@ class ThisTermTests(Shows, TestCase):
         # film is in week 4 too, and the two after it in week 5.
         self.assertEqual(figures['A26 so far'], [0, 0, 0, 0, 2, 4, 4, 4, None, None])
         self.assertEqual(figures['A25'], [0, 0, 0, 0, 1, 1, 1, 1, 1, 1])
+
+    def test_a_term_older_than_the_years_shown_is_still_loaded(self):
+        self.book(show('Long Ago', when(2025, 9, 3), self.student), self.l2)
+        ask = Ask(TODAY, (2027,), term=[period for period in terms.periods() if period.code == 'A25'][0])
+        self.assertEqual(charts.this_term(charts.load(ask), ask).series[0].data[-1], 2)
 
     def test_a_break_is_one_step(self):
         # B25's classes ended on December 12, and it counts until C starts on January 1.
@@ -220,6 +235,12 @@ class ServicesAndClientsTests(Shows, TestCase):
         self.assertEqual((events.value, events.sub), (4, '1 in FY26, same dates'))
         self.assertEqual((value.value, value.sub), (Decimal('800.00'), '$595.00 in FY26, same dates'))
         self.assertEqual((served.value, served.sub), (2, '1 in FY26, same dates'))
+
+    def test_with_nothing_the_reader_can_see_it_still_says_how_many_were_left_out(self):
+        ask = self.ask(visible=set())
+        answer = charts.clients(charts.load(ask), ask)
+        self.assertTrue(answer.is_empty)
+        self.assertEqual(answer.empty, 'No events you can see. 3 left out.')
 
     def test_only_the_ten_busiest_clients_are_named(self):
         for number in range(12):

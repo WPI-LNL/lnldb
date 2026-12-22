@@ -106,12 +106,12 @@ class Ask:
 
 
 def first_day(ask):
-    """The earliest day any chart on the page reads: the years asked for, last fiscal year, and the term a year before
-    the one being followed."""
+    """The earliest day any chart on the page reads: the years asked for, last fiscal year, the term being followed and
+    the same term a year before."""
     days = [fiscal_year_bounds(min(ask.years + (ask.fiscal_year - 1,)))[0]]
-    before = terms.year_before(ask.term) if ask.term is not None else None
-    if before is not None:
-        days.append(before.first)
+    if ask.term is not None:
+        before = terms.year_before(ask.term)
+        days += [ask.term.first] + ([before.first] if before is not None else [])
     return min(days)
 
 
@@ -245,15 +245,24 @@ def over_time(work, ask):
     kept, rest = (ranked, []) if len(ranked) <= MOST else (ranked[:MOST - 1], ranked[MOST - 1:])
     palette = iter(COLORS)
     series = [Series(label, figures[label], colors[label] or next(palette)) for label in kept]
-    if rest:
+    overlaps = split.overlaps and counting.unit == COUNT
+    if rest and overlaps:
+        # An event under two of the groups being added up is still one event.
+        other = [0] * len(labels)
+        for item in work:
+            index = column(item)
+            if index is not None and index < len(labels) and any(part[0] in rest for part in split.parts(item, counting)):
+                other[index] += 1
+        series.append(Series(OTHER, other, next(palette)))
+    elif rest:
         series.append(Series(OTHER, [sum((figures[label][i] for label in rest), zero) for i in range(len(labels))],
                              next(palette)))
-    overlaps = split.overlaps and counting.unit == COUNT
     notes = ['%s held, by %s.' % (counting.label, split.label.lower())]
     if overlaps:
         notes.append('An event counts under each service it booked.')
     if ask.per == 'term':
-        notes.append('Each term is whole, in the fiscal year its classes start in.')
+        notes.append('Each term is whole, in the fiscal year its classes start in, so a few days of July count in the '
+                     'E-Term before.')
     return Answer(labels, series, PER[ask.per], counting.unit, LINES if overlaps else STACKED, ' '.join(notes),
                   title='%s by %s' % (counting.label, PER[ask.per].lower()), muted=(NO_TERM,))
 
@@ -325,7 +334,7 @@ def clients(work, ask):
     if hidden:
         covers += ' %d %s you can\'t see %s left out.' % (hidden, *(('event', 'is') if hidden == 1 else ('events', 'are')))
     return Answer([names[key] for key in top], [Series('Events', [counts[key] for key in top], COLORS[0])], 'Client',
-                  shape=BARS, covers=covers)
+                  shape=BARS, covers=covers, empty="No events you can see. %d left out." % hidden if hidden else 'No events')
 
 
 @dataclass(frozen=True)

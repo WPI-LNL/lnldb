@@ -58,7 +58,13 @@
             },
             options: {
                 maintainAspectRatio: false,
-                legend: {display: answer.series.length > 1, position: 'bottom'},
+                /* A swatch is its series' own color, also where its first bar is a gray one. */
+                legend: {display: answer.series.length > 1, position: 'bottom', labels: {generateLabels: function (chart) {
+                    return answer.series.map(function (series, index) {
+                        return {text: series.label, fillStyle: token(series.color), strokeStyle: token(series.color),
+                                lineWidth: 0, hidden: !chart.isDatasetVisible(index), datasetIndex: index};
+                    });
+                }}},
                 tooltips: {mode: lines || stacked ? 'index' : 'nearest', intersect: false, callbacks: {
                     label: function (item, data) {
                         return data.datasets[item.datasetIndex].label + ': ' + tick(across ? item.xLabel : item.yLabel);
@@ -66,7 +72,10 @@
                 }},
                 scales: {
                     xAxes: [{stacked: stacked, ticks: across ? figures : {}}],
-                    yAxes: [{stacked: stacked, ticks: across ? {} : figures}]
+                    /* A long name would be cut off at the canvas's edge. The table under the chart has it whole. */
+                    yAxes: [{stacked: stacked, ticks: across ? {callback: function (label) {
+                        return String(label).length > 24 ? String(label).slice(0, 23) + '\u2026' : label;
+                    }} : figures}]
                 }
             }
         });
