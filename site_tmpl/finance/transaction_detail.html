@@ -1,4 +1,4 @@
-{# Page 4: one bank line, its entries, and the modal that splits it. #}
+{# One Workday line, its entries, and the form that splits it. #}
 {% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load permissionif %}
@@ -196,9 +196,9 @@
                         </table>
                     </div>
                     {% comment %}
-                        The whole line at once, rather than deleting slices one
-                        at a time. Noticing a line was filed wrong is one
-                        thought; taking back four slices to act on it is four
+                        The whole line at once, rather than deleting entries one
+                        at a time. Noticing a line was settled wrong is one
+                        thought; taking back four entries to act on it is four
                         confirmations and a chance to stop halfway.
                     {% endcomment %}
                     {% if can_edit %}
@@ -285,7 +285,7 @@
 
                     {% comment %}
                         The split pays a multi-bill, and with it the payments
-                        filed against its events cover the bill, so marking
+                        received against its events cover the bill, so marking
                         it paid is offered, ticked. It is checked again when
                         the split is saved.
                     {% endcomment %}

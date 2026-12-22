@@ -389,8 +389,8 @@ def _mark_paid_on_split(request, txn):
     Mark the multi-bill paid when the split page's box was ticked, and say
     what happened, as a sentence or ``''``.
 
-    Only when the split filed money against the bill's events and what has
-    been filed against them now covers it, dated the day the last of the
+    Only when the split linked money to the bill's events and what has
+    been received against them now covers it, dated the day the last of the
     money arrived: the rules the *Mark paid* form and the queue follow.
     """
     ticked = request.POST.get('mark_bill_paid', '')
@@ -559,7 +559,7 @@ def entry_delete(request, pk):
     Two things happen besides. An entry matched from an encumbrance goes
     back on it, as Undo puts it back, rather than taking the encumbered money
     with it. And a bill marked paid from this payment is marked unpaid again
-    when what is left filed no longer covers it.
+    when what is still received no longer covers it.
 
     A line of an encumbrance still waiting for its Workday charge has no bank
     line to go back to: removing it cancels that much of the encumbrance, so a

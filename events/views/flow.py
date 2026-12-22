@@ -91,7 +91,7 @@ def assigncrew(request, id):
 
     event = get_object_or_404(BaseEvent, pk=id)
 
-    # 2019 events keep crew in Hours and check-in, shown on the event page.
+    # A 2019 event's crew is on its page's Crew tab.
     if isinstance(event, Event2019):
         return HttpResponseRedirect(event.get_absolute_url() + "#crew")
 
@@ -147,8 +147,8 @@ def assignattach(request, id):
 
 @login_required
 def assignattach_external(request, id):
-    """ Update attachments for an event (client-view): only the files that came from clients, from My events and back
-    to it, and nobody is emailed. """
+    """ Update attachments for an event (client-view): only the files that came from clients, from My workorders and
+    back to it, and nobody is emailed. """
     return _edit_files(request, id, as_client=True)
 
 

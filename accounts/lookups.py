@@ -56,7 +56,7 @@ def require_member(request):
 
 class UserLookup(LookupChannel):
     """``Users``: anyone, by username, first name, nickname or last name, Active members first. If nobody matches,
-    it searches WPI's directory and makes accounts for who it finds. Members only."""
+    it searches WPI's directory and makes accounts for who it finds. Members, and whoever is in charge of a client (``check_auth``)."""
     model = get_user_model()
     min_length = MIN_LENGTH
     plugin_options = {'minLength': MIN_LENGTH}
@@ -73,6 +73,8 @@ class UserLookup(LookupChannel):
         require_member(request)
 
     def get_query(self, q, request, search_ldap=True):
+        """Accounts matching every word typed, Active members first. With none, and enough typed, WPI's directory is
+        searched once and the accounts it makes are returned."""
         qs = Q()
         for term in q.split():
             qs &= (Q(username__icontains=term) | Q(first_name__icontains=term) |
@@ -119,6 +121,7 @@ class AttendeeLookup(UserLookup):
         require_member(request)
 
     def get_query(self, q, request, search_ldap=True):
+        """People whose first or last name starts with every word typed. With none, what ``UserLookup`` finds."""
         terms = q.split()
         if not terms:
             return []
@@ -146,6 +149,7 @@ class MemberLookup(LookupChannel):
         require_member(request)
 
     def get_query(self, q, request):
+        """People in this picker's groups matching every word typed. Nothing typed finds nobody."""
         terms = q.split()
         people = get_user_model().objects.filter(groups__name__in=self.groups).distinct()
         for term in terms:

@@ -1,4 +1,4 @@
-{# Page 2: spreadsheet ledger, column picker and bulk action bar. #}
+{# The Ledger tab: every entry, with the bulk action bar. #}
 {% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load permissionif %}
@@ -202,7 +202,7 @@
                                     <span class="lnl-tag lnl-tag-projection">Projection</span>
                                 {% else %}<span class="text-body-secondary">Event</span>{% endif %}
                                 {% comment %}
-                                    Filed on the opposite side from the account that
+                                    Counted on the opposite side from the account that
                                     paid. Legitimate, and the reason the column alone
                                     no longer tells the whole story.
                                 {% endcomment %}

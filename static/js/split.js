@@ -1,4 +1,4 @@
-/* Split-purchase modal: live remainder, and a Save button that stays disabled
+/* The split form: live remainder, and a Save button that stays disabled
    until what is left to settle is exactly $0.00. */
 (function ($) {
     'use strict';

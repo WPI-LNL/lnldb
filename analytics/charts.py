@@ -41,7 +41,7 @@ TOP_CLIENTS = 10
 
 #: The labels for what a chart can't place or name, and the steps either side of a term's weeks.
 NO_TERM, OTHER, NOTHING_BOOKED = 'No term', 'Other', 'Nothing booked'
-NO_KIND, NO_CLIENT = 'No kind', 'No client on file'
+NO_CLIENT = 'No client on file'
 BEFORE_CLASSES, AFTER_CLASSES = 'Before classes', 'After classes'
 
 
@@ -134,9 +134,9 @@ def load(ask, partition='show'):
     """Every show the page's charts read, loaded once, without their bills or anything but their services and extras.
     ``partition`` is the switch: ``only`` keeps the films (Projection) and ``hide`` everything else (Event Production).
 
-    The shows older than last fiscal year are only counted and placed, unless the first chart was asked for something
-    that reads prices: a count in money, or a split whose row says ``priced``. Those are loaded without their prices,
-    which is most of what a long list costs, and their ``lines`` is None."""
+    The shows older than last fiscal year are loaded without their prices (their ``lines`` is None), which is most of
+    what a long list costs, unless the first chart reads prices: a count in money, or a split whose row says
+    ``priced``."""
     side = [q for q in (projection_q(partition),) if q is not None]
 
     def shows(days, priced=True):
@@ -192,9 +192,8 @@ class Split:
 
 
 def _by_kind(item, counting):
-    kind = item.event.kind
-    film = kind is not None and kind.purpose == EventKind.Purpose.FILM
-    return [(kind.name if kind is not None else NO_KIND, counting.of(item), PURPLE if film else None)]
+    kind = item.event.kind  # every event has one
+    return [(kind.name, counting.of(item), PURPLE if kind.purpose == EventKind.Purpose.FILM else None)]
 
 
 def _by_client_type(item, counting):
@@ -311,7 +310,8 @@ def over_time(work, ask):
 
 def this_term(work, ask):
     """This term against last year: events so far, adding up week by week through the term. Last year's line runs its
-    whole term and this year's stops at today. The days before the week classes start in are one step and the days
+    whole term and this year's stops at today, so a term still running is labeled *so far* and is not cut to match.
+    The days before the week classes start in are one step and the days
     after the week they end in another, so a break is a step and not a run of empty weeks."""
     term = ask.term
     if term is None:
@@ -427,7 +427,9 @@ CHARTS = (
 
 def tiles(work, ask):
     """The three figures across the top: events, service value and clients this fiscal year so far, each with the same
-    days of last year under it. They count every event, seen or not, and name none."""
+    days of last year under it. They count every event, seen or not, and name none. The clients tile counts clients
+    other than LNL itself, as *Who we work for* does, so an event with no client or one of LNL's own adds to the first
+    two tiles and not to the third."""
     this = ask.this_year
     last = this.year_earlier()
     now, then = _during(work, this), _during(work, last)

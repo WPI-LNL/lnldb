@@ -14,12 +14,18 @@ share an event or a client with them (``accounts/perms.py``). ``accounts.view_us
 and events leave out those hidden from whoever is looking, unless the profile is their own, while its totals count
 them all.
 
-*Edit profile* (``accounts.views.UserUpdateView``) opens for the person themselves and for ``accounts.change_user``.
-``accounts.change_membership`` and ``accounts.edit_mdc`` each let someone change fields on it, but don't open someone
-else's. Which fields each may change is in ``accounts.forms.UserEditForm``; the rest are shown read-only. Making
+*Edit profile* (``accounts.views.UserUpdateView``) opens for the person themselves and for whoever holds
+``accounts.change_user``, ``accounts.change_membership`` or ``accounts.edit_mdc``. The last two open someone else's
+with only their own fields to change. Which fields each may change is in ``accounts.forms.UserEditForm``; the rest are
+shown read-only. Making
 someone with no group an associate member sends them the welcome email (:doc:`emails`). Taking someone out of Officer
 empties the position they held, and exec's Slack channel follows who is put in or taken out. *Update officer photo*
 (``accounts.views.officer_photos``, ``accounts.change_membership``) sets the headshot the club's website shows.
+
+The member lists (``accounts.views.BaseUserList`` and a class for each group, template ``users.html``,
+``accounts.view_member``) are one page each, by surname, with a find box. The Associate list has a *Still a student*
+box (``student_filter``, ``?student=1``), which keeps those whose class year hasn't passed and anyone with none, the
+same rule as the people search (``data.search.People.still_students``).
 
 Logging in
 ----------
@@ -51,7 +57,7 @@ Preferences
   with ``meeting_invites`` and the meeting's kind ticked. Someone who may not see meetings (``meetings.view_mtg``)
   is offered, and sent, only the kinds on the public calendar.
 
-Crew chief requests, LNL News and account notices are shown as fixed ticks: they are not stored here. ``theme`` is
+*Crew chiefs needed*, LNL News and account notices are shown as fixed ticks: they are not stored here. ``theme`` is
 no longer on the page (light and dark mode are the top bar's switch, kept in the browser); the column stays.
 Saving returns to the same page.
 
@@ -131,8 +137,9 @@ on paper. ``User.repeater_ok`` is true for either kind of agreed.
   now*, until they answer (``events.views.indices.admin``, R17). That covers people already here with no MDC, and new
   members who left onboarding before its last step.
 - One agreement lasts: nothing asks again when the guidelines change. Someone with ``accounts.edit_mdc`` can change
-  anyone's answer, and their MDC, on *Edit profile*, which needs ``accounts.change_user`` too. Officers have both;
-  ``fixtures/groups.json`` and migration ``accounts`` 0028 give the Repeater Manager group only the first.
+  anyone's answer, and their MDC, on *Edit profile*. The Repeater Manager group has that permission and not
+  ``accounts.change_user`` (``fixtures/groups.json`` and migration ``accounts`` 0028), so its members change only those
+  two fields there.
 - Radio IDs lists, for whoever has ``accounts.edit_mdc``, the Officers, Active and Away members who agreed and have no
   MDC (``mdc.waiting_for_mdc``), and those never asked (``mdc.not_agreed``; *Not now* isn't listed). Home counts
   both for the Repeater Manager.
@@ -260,7 +267,8 @@ These are suggestions: nobody's group changes until someone changes it on their 
 (``meetings.TermMeeting``, see :doc:`meetings`) and the calendar notes in the days it counts, and above them *Rooms to
 book*. Its pages change a term's days of classes, a term's meetings, and add a new year's terms. Each needs
 ``events.change_term`` as well as ``change_membership``, and adding a year needs ``events.add_term`` too; events
-migration 0079 gave the Officer group both terms permissions. The edit buttons show only to someone who has them.
+migration 0079 gave the Officer group both terms permissions. Making a weekly meeting's meetings for the term needs
+``meetings.create_mtg`` as well, and moving them after a change ``meetings.edit_mtg`` (:doc:`meetings`). The edit buttons show only to someone who has them.
 Notes are added and changed on the Calendar page's own pages, which come back here.
 
 The Hall of Shame (``/db/members/shame/``, ``accounts.view_member``) lists active members who owe crew chief reports. No
@@ -293,5 +301,61 @@ Forms
 Onboarding
 ----------
 .. automodule:: accounts.onboarding
+    :members:
+    :undoc-members:
+
+-----
+
+Membership suggestions
+----------------------
+.. automodule:: accounts.membership
+    :members:
+    :undoc-members:
+
+-----
+
+Radio IDs and files
+-------------------
+.. automodule:: accounts.mdc
+    :members:
+    :undoc-members:
+
+-----
+
+Radios
+------
+.. automodule:: accounts.radios
+    :members:
+    :undoc-members:
+
+-----
+
+Terms and meetings
+------------------
+.. automodule:: accounts.secretary
+    :members:
+    :undoc-members:
+
+-----
+
+WPI directory
+-------------
+.. automodule:: accounts.graph
+    :members:
+    :undoc-members:
+
+-----
+
+Object permissions
+------------------
+.. automodule:: accounts.perms
+    :members:
+    :undoc-members:
+
+-----
+
+Lookups
+-------
+.. automodule:: accounts.lookups
     :members:
     :undoc-members:

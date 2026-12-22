@@ -135,7 +135,7 @@ def home_of(event):
 
 
 def _copy_lines(event, copy):
-    """What is booked, at today's prices: services with what was asked for, extras, rentals, one-offs, and the fees and
+    """What is booked, at today's prices: services with what was asked for, extras, sub-rentals, one-offs, and the fees and
     discounts someone ticked. The discounts an event earns by what it books are worked out again."""
     for line in event.serviceinstance_set.all():
         new = ServiceInstance.objects.create(event=copy, service=line.service, detail=line.detail, order=line.order)

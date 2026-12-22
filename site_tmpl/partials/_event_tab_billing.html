@@ -112,7 +112,8 @@
                         <td data-col="actions">
                             {% comment %}
                                 The site-wide permission, which the bill
-                                pages check, as for Create bill above.
+                                pages check, as the Create bill button in
+                                the page header does (steps.buttons).
                             {% endcomment %}
                             {% permission request.user has 'events.bill_event' %}
                             {% if not event.closed and not billing.date_paid %}

@@ -33,7 +33,8 @@ The page
 - **The header** has how many fiscal years the first chart covers and the Event Production and Projection switch,
   which opens on both. *Projection* keeps the films and *Event Production* everything else.
 - **Three tiles:** events, service value and clients this fiscal year so far, each with the same dates of last year
-  under it.
+  under it. *Clients* counts clients other than LNL itself, so LNL's own events and events with no client are in the
+  first two tiles and not in the third.
 - **Events by term.** It opens as events, by kind, per term. *Count* is events or service value, *Split by* is the
   kind of event, the client type or the service, and *Per* is the term or the fiscal year. A term is whole and in the
   fiscal year its classes start in (``finance.activity.terms_in``), so it agrees with finance's *Event activity*
@@ -51,7 +52,8 @@ Rules every chart keeps
 - Purple is for films and nothing else. What can't be placed (*Not classified*, *No term*, *Nothing booked*) is gray.
 - Groups that overlap are drawn as lines, never stacked: an event that books lighting and sound is under both, so a
   stack would add up to more events than there were. Service value by service does add up, so it is stacked.
-- A figure for part of a term or a year says so (*B26 so far*), and is compared with the same part of the other.
+- A figure for part of a term or a year says so (*B26 so far*). The tiles and *What people book* compare it with the
+  same dates of last year. The first two charts show it beside whole terms, which is why it is labeled.
 - No chart names an event. The totals count every event. The chart that names clients counts only the events the
   reader may see (``events.visibility.visible_to``) and says how many it left out.
 - Under each chart, *Show figures* opens a table of the same numbers and a link to them as a CSV file. A chart on a

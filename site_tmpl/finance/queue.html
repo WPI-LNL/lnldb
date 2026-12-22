@@ -1,4 +1,4 @@
-{# Page 3; ingestion queue: upload, reconcile one line, or reconcile a batch. #}
+{# The Queue tab: import an export, then settle one line or a batch. #}
 {% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load static %}
@@ -51,7 +51,7 @@
     </div>
 
     {% comment %}
-        Collapsed by default. Importing happens once a month; reconciling is
+        Collapsed by default. Importing happens once a month; settling is
         what this page is for, and a drop zone the height of three rows sitting
         above the work is not a fair trade for one button. ?import=1, the Finance
         menu's Import Workday Export, opens it: decided here rather than in
@@ -173,7 +173,7 @@
                 <div class="fin-queue-tags">
                     {% comment %}
                         Which account the money left, not which side it will be
-                        filed under: a 226-AG purchase can be Projection
+                        counted on: a 226-AG purchase can be Projection
                         spending. See finance.models.PartitionCode.
                     {% endcomment %}
                     {% if row.txn.default_partition %}
@@ -257,7 +257,7 @@
                     {% endif %}
 
                     {% comment %}
-                        Reconciling this line the ordinary way while an
+                        Settling this line the ordinary way while an
                         encumbrance for it is open charges the budget twice, so
                         the possibility is stated on the row itself and not only
                         in the picker further down.
@@ -275,9 +275,9 @@
                     {% endif %}
 
                     {% comment %}
-                        Filed as passed through to a show, without saying which
+                        Settled as passed through to a show, without saying which
                         show. The event is the only thing that makes this line
-                        count towards that show's costs on the event P&L, so
+                        count toward that show's costs on the event P&L, so
                         the row says it is missing rather than leaving it to be
                         noticed there.
                     {% endcomment %}
@@ -304,7 +304,7 @@
                         in below would charge the budget line a second time.
 
                         Its own <form> rather than a control inside the
-                        reconcile one: nested forms are invalid, and these two
+                        settle one: nested forms are invalid, and these two
                         post to different places and mean opposite things.
                     {% endcomment %}
                     {% if row.encumbrances %}
@@ -380,8 +380,8 @@
                                     the bill paid (dated the day the last of its
                                     money arrived) is offered, ticked. Untick it to
                                     leave the bill unpaid. It is checked again when
-                                    the row is filed: only the bill for the event the
-                                    money is filed against, and only once covered.
+                                    the row is settled: only the bill for the event the
+                                    money is linked to, and only once covered.
                                 {% endcomment %}
                                 {% if row.bill_offer %}
                                     <div class="mb-3 fin-field fin-field-check fin-mark-paid">

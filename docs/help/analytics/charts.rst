@@ -12,15 +12,16 @@ What is on the page
 -------------------
 
 - **The three figures at the top** are this fiscal year so far: events, service value and clients. Under each is the
-  same figure for the same dates last year.
+  same figure for the same dates last year. *Clients* leaves out LNL itself.
 - **Events by term** shows each term, or each fiscal year. Use *Count*, *Split by* and *Per* above it, then *Show*.
-- **This term against last year** adds up the events week by week through the term. Pick another term under *Term*.
+- **This term against last year** adds up the events week by week through the term. Pick another term under *Term*, then
+  *Show*.
 - **What people book** shows how many events booked each service this fiscal year, beside the same dates last year.
 - **Who we work for** shows the ten clients with the most events this fiscal year.
 
 .. note::
     *Service value* is what LNL's services and extras come to after discounts and fees. It is what the work was worth,
-    not what was billed or paid. Money is on the *Finance* tab.
+    not what was billed or paid. Money is under *Finance* in the top bar.
 
 
 Narrowing it down
@@ -47,5 +48,15 @@ Things that look odd
 - **Gray *Not classified*** is events whose client has no Workday fund on file, so the site can't tell a student
   organization from a department.
 - **The services add up to more than the events**, because an event that books lighting and sound counts under both.
+- ***So far*** after a term or a year means it is still running. In the first two charts it stands beside whole terms,
+  so expect it to be lower.
+- **This year's line stops** at today in *This term against last year*. Last year's line runs its whole term.
+- ***Before classes* and *After classes*** are one step each, however long the break is.
+- ***Other*** is the smallest groups added up, once there are more than six.
+- **Gray *Nothing booked*** is events with no service on them.
+- **A term and a year don't quite agree.** A term is counted whole, so the few days of July at the end of E-Term 1
+  count in the fiscal year before. By fiscal year they count in the new one.
+- **Fewer clients than you expect** at the top: LNL's own events and events with no client count as events, not as
+  clients. *Who we work for* leaves LNL's own out too, and shows events with no client as *No client on file*.
 - **A client seems to be missing** from *Who we work for* if you can't see its events. The line under the chart says
   how many events were left out.

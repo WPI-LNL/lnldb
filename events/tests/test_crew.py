@@ -181,13 +181,13 @@ class PositionTests(Categories, TestCase):
         self.assertEqual(len(mail.outbox), 1)
 
     def test_everyone_expected_hears_the_event_is_off(self):
-        crew_row(event=self.event, tier='chief', person=person(email='Cr@x.com'))
-        crew_row(event=self.event, roles=['A1'], person=person(email='A1@x.com'))
-        CrewSignup.objects.create(event=self.event, person=person(email='helper@x.com'))
+        crew_row(event=self.event, tier='chief', person=person(email='Cr@example.com'))
+        crew_row(event=self.event, roles=['A1'], person=person(email='A1@example.com'))
+        CrewSignup.objects.create(event=self.event, person=person(email='helper@example.com'))
         mail.outbox = []
         with self.captureOnCommitCallbacks(execute=True):
             tell_crew(self.event, 'Off', 'It is off.')
-        self.assertEqual(mail.outbox[0].bcc, ['A1@x.com', 'Cr@x.com', 'helper@x.com'])
+        self.assertEqual(mail.outbox[0].bcc, ['A1@example.com', 'Cr@example.com', 'helper@example.com'])
 
     def test_who_came(self):
         chief, engineer, helper, stranger, absent = person(), person(), person(), person(), person()
@@ -901,7 +901,7 @@ class CheckOutStepsTests(Categories, ViewTestCase):
             with self.assertRaises(Refused):
                 crew.check_in(UserFactory.create(), event)
             page = self.client.get(reverse('events:crew-bulk'), {'id': event.pk})
-            self.assertNotContains(page, 'swipe student ID')
+            self.assertNotContains(page, 'swipe WPI ID')
 
 
 class ShareHoursTests(Categories, ViewTestCase):

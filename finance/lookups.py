@@ -75,7 +75,7 @@ class EventLookup(LookupChannel):
 
 
 class ProjectTagLookup(LookupChannel):
-    """ Powers the project tag picker on allocation and reconcile forms. """
+    """ Powers the project tag picker on the forms that settle a line. """
     model = ProjectTag
 
     def check_auth(self, request):

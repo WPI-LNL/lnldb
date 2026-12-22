@@ -17,7 +17,7 @@ message. You can still just turn up.
 and you don't need to be a member yet. Your hours are recorded when you check out, so check out. If you forget, the site
 asks when you left.
 
-**See where you're expected** under `My work` > `My calls`. LNL's events and meetings can go in your phone's calendar from
+**See where you're expected** under `Home` > `My calls`. LNL's events and meetings can go in your phone's calendar from
 `Events` > `Calendar` > `Subscribe`.
 
 :doc:`checkin` has the details.
@@ -64,7 +64,7 @@ Do I still react to the message in Slack?
     No. Use `I'm coming` on the event, so the crew chiefs have one list.
 
 My hours are under lighting and I did sound.
-    Go to `My work` > `My events` and click `Change` beside them.
+    Go to `Home` > `My events` and click `Change` beside them.
 
 I don't see an event I know about.
     It probably isn't confirmed yet. Ask the Vice President.

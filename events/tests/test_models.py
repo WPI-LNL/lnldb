@@ -1,3 +1,4 @@
+"""Tests of what an event works out from its rows: its service icons, categories and each part of its price."""
 from django.test import TestCase
 from decimal import Decimal
 

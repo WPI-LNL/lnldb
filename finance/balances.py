@@ -11,13 +11,13 @@ to Workday's figure. The arithmetic, for one account on one day:
   asked about. The earliest checkpoint is the anchor; every later one is a
   test of the arithmetic, and a difference means lines are missing.
 
-* **A fund's balance** is what was filed to it since the books started
+* **A fund's balance** is what was charged to it since the books started
   (money in, less money out) plus or minus any transfers between funds. The
   account's own fund (the carry-forward fund held in it: Legacy in 226-AG)
   also holds whatever the account had the night before the books started,
   because that is what an account's money is when nobody has said otherwise.
 
-* **Unfiled** is whatever part of the account's lines has not been allocated
+* **Unsettled** is whatever part of the account's lines has no entry
   yet. It is a row of its own so the funds plus it always equal the cash: a
   queue left half-done makes the split vague, not wrong.
 
@@ -454,7 +454,7 @@ class Books:
         # One price for each event, however many bills share out by them.
         cache, out = {'prices': Prices() if self.prices is None else self.prices}, []
         price_multibilled(events, cache['prices'])
-        # A multi-bill's payment counts towards each event by its share.
+        # A multi-bill's payment counts toward each event by its share.
         for entry, event, share in multibill_income(
                 settled.filter(linked_multibill__events__in=ids).distinct(), cache['prices']):
             payments[event.pk].append((entry.effective_date, share))

@@ -1,1 +1,1 @@
-# The API has no models of its own.
+"""The API has no models of its own."""

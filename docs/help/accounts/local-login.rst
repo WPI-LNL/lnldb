@@ -20,7 +20,7 @@ numbers, a common password such as "password123", or close to your name, usernam
 Having trouble?
 ---------------
 
-Forgot it? On the login page, click `Forgot password?` under the password form, and we'll email you a link for setting a
+Forgot it? On the login page, click `Log in with an LNLDB password`, then `Forgot password?` under the form, and we'll email you a link for setting a
 new one. After ten wrong passwords in 15 minutes the login page asks you to wait, and so does the password reset page
 after ten emails. Both work again within 15 minutes.
 

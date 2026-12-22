@@ -12,7 +12,8 @@ term hasn't been typed in yet ends on its last day of classes until it is, and A
 from its first day of classes unless ``counts_from`` says otherwise.
 
 Finance's Event activity report reads its terms from here, and finance's memo matching reads a term code's days from
-here where that term is typed in.
+here where that term is typed in. The analytics charts place every event by these terms too, and count the weeks of
+one with ``weeks_in`` and ``week_of``.
 """
 import datetime
 import re

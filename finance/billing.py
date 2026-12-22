@@ -37,7 +37,7 @@ read. A multi-bill is one row for all its events. It has no form for the
 client, so its worktag is always the one the Treasurer records.
 
 A bill is paid when the Treasurer says so, never on its own. The ingestion
-queue offers to mark it paid when the payment being filed covers it, and the
+queue offers to mark it paid when the payment being settled covers it, and the
 *Mark paid* form does it for anything else; see *Payments* below. Then the
 event is closed, from its own page or the Billing page (*Closing*), and the
 weekly digest lists whatever has waited too long (*The weekly digest*).
@@ -303,7 +303,7 @@ class BillItem:
 
     @property
     def covered(self):
-        """ Whether the payments filed against this unpaid bill add up to it. """
+        """ Whether the payments received against this unpaid bill add up to it. """
         return (self.bill is not None and not self.bill.date_paid
                 and bool(self.received) and self.owed == ZERO)
 
@@ -628,10 +628,10 @@ def ready_sections(items):
 # ---------------------------------------------------------------------------
 # Payments
 #
-# The money for a bill arrives in Workday, and is filed against the bill's
+# The money for a bill arrives in Workday, and is linked to the bill's
 # event (or, for a multi-bill, split across its events) from the ingestion
-# queue. What has been filed is what the bill has received. Marking the bill
-# paid stays the Treasurer's: the queue offers to when the payment it files
+# queue. What has been linked is what the bill has received. Marking the bill
+# paid stays the Treasurer's: the queue offers to when the payment it settles
 # covers the bill, dated the day the last of the money arrived, and the *Mark
 # paid* form does it for anything else (cash, a check, a bill from before
 # the books start) and asks how it was paid.
@@ -651,7 +651,7 @@ def payment_offer(bill, amount, arrived):
 
     A dict of ``bill``, ``paid_on`` (the day the last of its money arrived,
     this payment's included), ``received`` (with this payment) and ``owed``,
-    when the payments filed against the bill would then cover it. ``None``
+    when the payments received against the bill would then cover it. ``None``
     when they would not, or the bill is already paid, or an event on it is
     closed.
     """
@@ -669,7 +669,7 @@ def payment_offer(bill, amount, arrived):
 def mark_paid_from_payments(bill):
     """
     Mark ``bill`` paid on the day the last of its money arrived, when the
-    payments filed against it cover it. Returns that day, or ``None`` when the
+    payments received against it cover it. Returns that day, or ``None`` when the
     bill was left as it was: already paid, or not yet covered.
     """
     received, last = bill_payments(bill)
@@ -715,7 +715,7 @@ def mark_paid_on_settling(bill, linked, not_linked):
 # Payments taken back
 #
 # A bill marked paid with no word on how it was paid was paid through Workday:
-# the payments filed against it covered it. When one of those payments is
+# the payments received against it covered it. When one of those payments is
 # taken back (settling undone, the entry removed, or linked to something
 # else) the bill may not be covered any more, and then nothing shows it was
 # paid. These find the bills a change could leave like that, before it is
@@ -723,7 +723,7 @@ def mark_paid_on_settling(bill, linked, not_linked):
 # ---------------------------------------------------------------------------
 
 def bill_covered(bill):
-    """ Whether the payments filed against ``bill`` add up to it. """
+    """ Whether the payments received against ``bill`` add up to it. """
     received, _ = bill_payments(bill)
     owed = money(bill.amount)
     return owed > ZERO and received >= owed
@@ -734,8 +734,8 @@ def bills_paid_from(entries):
     The bills marked paid on the strength of the payments among ``entries``.
 
     Each bill for an event or a multi-bill one of them is linked to (a
-    multi-bill's payment counts towards each of its events' bills too) that
-    is marked paid with no word on how, and that the payments filed against
+    multi-bill's payment counts toward each of its events' bills too) that
+    is marked paid with no word on how, and that the payments received against
     it cover. Read before the payments change, and handed to
     :func:`unpay_uncovered` after.
     """
@@ -762,7 +762,7 @@ def bills_paid_from(entries):
 def unpay_uncovered(bills, user):
     """
     Take the paid date off each of ``bills`` (from :func:`bills_paid_from`) that
-    the payments filed against it no longer cover, and say what happened, as a
+    the payments received against it no longer cover, and say what happened, as a
     list of sentences.
 
     A bill with a closed event is locked, and ``user`` may not be able to bill:
@@ -788,7 +788,7 @@ def unpay_uncovered(bills, user):
         else:
             bill.date_paid = None
             bill.save(update_fields=['date_paid'])
-            notes.append("%s is unpaid again: it was marked paid from the payments filed, and only %s now."
+            notes.append("%s is unpaid again: it was marked paid from the payments received, and only %s now."
                          % (name, figures))
     return notes
 
@@ -831,7 +831,7 @@ def attach_payments(items, today=None, paid=False):
 # events from its Paid and No bill needed tabs, one at a time or ticked
 # together, and does exactly what that button does. Unlike the button, it will
 # not close an event money is still owed on: a bill marked paid that the
-# payments filed from Workday do not cover stays open, because closing it
+# payments received through Workday do not cover stays open, because closing it
 # would hide the debt everywhere but the Owed to LNL report. Nor will it
 # close one that isn't over, such as a showing reviewed early with its group,
 # because nobody can check in to or out of a closed event.
@@ -881,7 +881,7 @@ def money_refusal(item):
     What is wrong with the money on ``item``, as a phrase, or ``None`` when
     it is all settled. The item needs :func:`attach_payments`, with ``paid``.
 
-    Money is still owed when the payments filed against a paid bill come to
+    Money is still owed when the payments received against a paid bill come to
     less than it, counted as the Owed to LNL report counts it. A bill for
     events from before the books start has no payments on file to count, so
     its being marked paid is taken as it stands, as the report takes it.

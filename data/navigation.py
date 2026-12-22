@@ -1,8 +1,9 @@
 """
 The members' app shell: which areas exist, which tabs each has, and who sees them.
 
-Everything that draws navigation reads this one map (the top bar, the tab row
-under it and the row of views a list family offers) so a page cannot be in a
+Everything that draws navigation reads this one map (the top bar, the account
+menu under the person's name, the tab row under the bar, the row of views a list
+family offers, page actions and search's "Go to") so a page cannot be in a
 menu but missing from its tabs, or the other way round. A link is shown when the
 user holds its permission.
 

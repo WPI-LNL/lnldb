@@ -25,4 +25,4 @@ Fill in:
 
 Click `Send request`. It is emailed to LNL, who set the client up.
 
-`Last Modified: April 21, 2021`
+`Last Modified: December 22, 2026`

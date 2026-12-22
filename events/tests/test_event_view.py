@@ -1,3 +1,5 @@
+"""Tests of the event pages: making, editing and moving one event through its steps, the event lists and their feeds, Home,
+the template tags, the lookups and the event form's fields."""
 import logging
 from unittest import mock
 

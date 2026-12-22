@@ -1,3 +1,5 @@
+"""Tests of a person's own pages under ``/my/``: My events, My organizations and the transfer of one, My workorders, and the
+pages a requester has for their event."""
 import datetime
 import logging
 from unittest import mock

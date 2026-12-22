@@ -1,3 +1,5 @@
+"""The PDF pages: workorders, bills, quotes and credits, alone and several in one file, who may open them, which
+files a page may pull in, and how many queries they take."""
 import datetime
 
 from django.conf import settings

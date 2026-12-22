@@ -64,8 +64,8 @@ Physical temp cards
 -------------------
 
 Physical cards are for alumni without WPI IDs, and an alum's request always gets one. Once it's approved,
-the exec member who approved it hands you a card from storage and clicks **Hand over a card**. You're reminded to give
-it back a few days after your dates end.
+the exec member who approved it hands you a card from storage and clicks **Hand over a card**. If the officers have set a reminder, you're
+reminded to give it back some days after your dates end.
 
 Officers keep track of the cards under **People**, **Access**, **Temp cards**: click **Mark returned** when one comes
 back, **Mark lost** if it's gone (then email campus card access to have it deactivated), and **Mark found** if it
@@ -102,3 +102,5 @@ Access ending soon
 
 On **Card access**, **Show**, **Ending soon** lists access that ends in the next two months. After an election, check
 it for who to renew.
+
+`Last Modified: December 22, 2026`

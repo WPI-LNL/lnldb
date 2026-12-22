@@ -178,7 +178,10 @@ Every page is under ``/db/finance/``. Looking needs ``view_subledger`` (the
 *SGA Funding* tab needs ``view_fundingrequest``, which is granted with it); the last
 column is what changing anything there needs. Every page is a tab across the
 top of the others, and the site's *Finance* menu lists the same pages in the
-same order, to the same people. Under them are *Import Workday export*, for
+same order, to the same people. The *Queue* tab is the exception: the page
+opens for anyone who can look, but the tab is shown only to those who can
+edit, and someone who may import but not edit reaches it through *Import
+Workday export*. Under the tabs are *Import Workday export*, for
 whoever can import, which opens the queue with its import panel unfolded
 (``?import=1``), and *Add encumbrance*, for whoever can edit the subledger.
 
@@ -188,8 +191,8 @@ Tab          URL             What it is for                                   To
 Dashboard    (the root)      The year at a glance; see *Dashboard metrics*
 Ledger       ``ledger/``     Every entry: filtered, sorted, edited in bulk,   ``edit_subledger``
                              downloaded as CSV
-Queue        ``queue/``      Importing exports, settling each new line,       ``edit_subledger``;
-                             logging a purchase before it happens             importing needs
+Queue        ``queue/``      Importing exports and settling each new line     ``edit_subledger``;
+                                                                              importing needs
                                                                               ``import_workdaytransaction``
 Events       ``events/``     What each show made or lost, and *Mark paid*     ``events.bill_event``, for
                              for a bill paid in full                          *Mark paid*
@@ -434,6 +437,9 @@ Migration                                   What it does
                                             no change to the tables
 ``0022_help_text_wording_4``                Help texts of the billing digest, funds and revenue
                                             sources brought up to date; no change to the tables
+``0023_help_text_wording_5``                Help texts of the column alias, a request's *Closed*
+                                            box, and the fund and line of an entry corrected; no
+                                            change to the tables
 ==========================================  ======================================================
 
 Tables and seed rows are kept in separate files because production runs on
@@ -667,7 +673,7 @@ Two had none, and now do:
 
 * *Remove this line* on a Workday line's page (``LineRemoval``,
   ``remove_workday_line``; ``finance:txn-remove``). Each entry is withdrawn as
-  *Remove entry* withdraws one (back onto its encumbrance
+  *Remove* on an entry's page withdraws one (back onto its encumbrance
   (``put_back_on_encumbrance``), a credit's give-back taken off
   (``take_back_from_encumbrance``), bills paid from it unpaid when no longer
   covered (``unpay_uncovered``)) refunds before their purchases, then the
@@ -1432,7 +1438,7 @@ matched or open, the encumbrance is deleted with it, so none is ever left with
 no lines: the encumbrance's own form refuses that too.
 
 **A bill paid from what is taken back.** A bill marked paid with no
-``paid_note`` was paid through Workday: the payments filed against it covered
+``paid_note`` was paid through Workday: the payments received against it covered
 it. Undo, *Remove*, the split page and the entry page (relinking a payment to
 another event) read the bills the change could uncover before making it
 (:func:`~finance.billing.bills_paid_from`), and afterwards take the paid date off
@@ -1595,7 +1601,7 @@ and its whole revision history across every line it pays for, and only the line
 that finishes it off takes the row itself. That is what lets ten Workday lines
 map to one encumbrance without the encumbrance's identity churning underneath
 the Treasurer: it is the same row in the picker on the tenth match as on the
-first, reading down towards zero. ``created_by`` on each drawn slice is the
+first, reading down toward zero. ``created_by`` on each drawn slice is the
 person settling, while the encumbrance keeps whoever wrote it: two different
 facts, and the ledger has room for both.
 
@@ -2266,7 +2272,7 @@ Money coming in names a fund
 queue, the split page and the entry page, required on all three. A balance
 cannot be worked out without both directions. The SGA budget's deposit is what
 the year's budget spending draws down, and a reimbursement lands in the
-funding-request fund and brings it back towards zero. The queue fills it in:
+funding-request fund and brings it back toward zero. The queue fills it in:
 
 1. a request number in SGA's journal entry means the funding-request fund (a
    reimbursement quotes the request it repays; a supplier's credit quoting one
@@ -2660,7 +2666,7 @@ priced as the same charge on one event would be:
   the pricelist does not reprice a bill already sent.
 * A percentage is of the events' total.
 
-Fees, discounts and rental fees round down to the cent, towards zero, as the
+Fees, discounts and rental fees round down to the cent, toward zero, as the
 events app rounds an event's own. A database constraint refuses a charge
 priced both ways (a price and a percentage), and the form clears whichever
 does not apply to the kind chosen. A percentage beyond -100% to 100%, and a
@@ -3199,10 +3205,12 @@ opening, closing and available with no Workday balance; *Owed to LNL* for a debt
 whose start, and so whose age, is not known.
 
 **The period.** The filter bar's fiscal year, cut off at today while it is still
-running, which the report calls "FY27 to date". The two reports that can cover
-any dates take ``?from=`` and ``?to=`` (``YYYY-MM-DD``); dates given wrongly fall
-back to the year and say so. The Event Production / Projection switch applies
-to every report except *Fund balances*, for the reason the balance page gives.
+running, which the report calls "FY27 to date". The three reports that can cover
+any dates (*Income and spending*, *Events*, *Student organizations and
+departments*) take ``?from=`` and ``?to=`` (``YYYY-MM-DD``); dates given wrongly
+fall back to the year and say so. The Event Production / Projection switch
+narrows *Income and spending*, *Events* and *Owed to LNL*. The other reports
+show both sides, and their printed header says nothing about a side.
 
 **Year over year.** *Income and spending* sets each line beside the same dates a
 year earlier, and the change. While a year is still running it adds the whole
@@ -3868,8 +3876,8 @@ the details. The server runs the first weekly; the others are for moving the
 books and for development.
 
 ``billing_digest``
-    Emails the Treasurer the bills that have waited too long and the events
-    ready to close. ``--to`` sends it somewhere else; ``--dry-run`` prints it.
+    Emails the Treasurer the events ready to bill, the bills that have waited
+    too long and the events ready to close. ``--to`` sends it somewhere else; ``--dry-run`` prints it.
     See *The weekly billing digest*.
 
 ``finance_books export``, ``check``, ``import``
@@ -3909,7 +3917,7 @@ locally::
 Tests
 -----
 
-``python manage.py test finance`` runs about 2,300 tests across 44 modules (December 2026). The
+``python manage.py test finance`` runs about 2,400 tests across 45 modules (December 2026). The
 module map, and what each one is responsible for, is the docstring of
 :mod:`finance.tests`; the notes here are the things that are not obvious from
 reading it.

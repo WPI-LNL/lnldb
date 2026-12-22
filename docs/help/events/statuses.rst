@@ -79,3 +79,6 @@ closed without going to the Treasurer. Fix the services first if that isn't righ
 
 An event in a group is reviewed with the rest of its group, from the group's page. The event's own review page links
 there.
+
+Each Monday morning the VP's list is emailed the events that are over and still waiting for review, the longest over
+first. Nothing is sent when none are waiting.

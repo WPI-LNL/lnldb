@@ -1,5 +1,5 @@
-"""Template tags used across the site: dates and date ranges, the pager, button colors, the current tab, and
-small formatting helpers. Load with ``{% load lnldb_tags %}``."""
+"""Template tags used across the site: dates and date ranges, the gray dash, a person's name as a link, the
+pager, tables of lines (``formset_table``), a form's sections and its way back, and small formatting helpers. Load with ``{% load lnldb_tags %}``."""
 import datetime
 import os
 import re
@@ -360,8 +360,9 @@ def record_url(obj):
 def form_back(context, form=None):
     """
     Where "Cancel" on a form page goes (#329): the ``back_url`` the view gave, else
-    the page of the record being edited, else nowhere (a new record has no page
-    yet, and guessing from the browser's history sends people round in circles).
+    the page of the record being edited, else the list the open tab shows (a new
+    record has no page yet, and guessing from the browser's history sends people
+    round in circles). Empty only on a page with no tab.
     """
     if context.get('back_url'):
         return context['back_url']

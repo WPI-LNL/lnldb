@@ -39,7 +39,7 @@ def membership_changes():
     An associate is suggested for activation when, in the last 17 weeks, they have crewed at least 5 different
     events (several hour entries on one event count once) and attended at least 3 meetings, and they have a valid
     PIT 1 or any higher PIT. At least one of those events has to be in each category ticked "required for
-    activation" in the admin (lighting, sound and projection). An event counts for a category when they have hours on
+    activation" in the admin (today lighting, sound and projection). An event counts for a category when they have hours on
     it there. Associates who meet the events and meetings but not a category are listed with what is missing, and those
     with everything but PIT 1 as waiting on PIT 1.
 

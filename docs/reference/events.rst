@@ -426,7 +426,7 @@ rows shows their sum, and becomes one row when its number is changed. Saving app
 tells people as an edit does (``edits.tell_of_edit``, with "services" as the field, which crew chiefs can subscribe to
 in Preferences). The old extras and What's-needed addresses redirect to it; a 2012 event keeps its own extras page.
 
-**Who sets the price.** Services, extras, rentals, one-offs and the prices of gear rented out take
+**Who sets the price.** Services, extras, sub-rentals, one-offs and the prices of gear rented out take
 ``events.adjust_event_charges`` on the event, which officers and its crew chiefs have. The price list, fees, discounts,
 *SGA-funded*, the payer and *billed in bulk* are for officers: they take ``events.edit_event_fund`` for the whole site,
 so being the event's own client or crew chief isn't enough. So are the requester and the clients
@@ -496,13 +496,13 @@ interactive quote, may come later.
 
 ``Quote`` rows are the HTML of quotes and bills from before this. They can still be opened, and nothing makes new ones.
 
-Services, rentals and costs
----------------------------
+Services, sub-rentals and costs
+-------------------------------
 
 Services are dragged into order on the services page; quotes, bills and workorders follow it. A service can have
 questions for the client (``ServicePrompt``, edited on the service in the admin), answered on the services page with a
 box for notes. The notes are drawn with the ``notes`` markdown style (``MARKDOWN_DEUX_STYLES`` in settings), where a new
-line is kept and a bare link is clickable, on the event page and the workorder. Rentals (gear LNL hires in) don't record
+line is kept and a bare link is clickable, on the event page and the workorder. Sub-rentals (gear LNL hires in) don't record
 which company they come from: the vendor list was removed (migration 0084).
 
 Officers who can see billing but not the subledger see *Costs from finance* on the event's and its group's page: what has
@@ -651,7 +651,7 @@ from January 1, so December is B. ``counts_from`` moves that cut for one year. A
 is guessed, so a term whose next term isn't typed in yet ends on its last day of classes. ``BaseEvent.term`` is the term
 of its start, shown as a tag on the event page and as a column on the event lists, which filter by term with
 ``?term=B26``. Every calendar and feed draws each term's first and last day and the breaks between them, from the rows.
-Home's "This term", finance's *Event activity* report and finance's memo matching read them too. ``terms.year_before``
+Home's "This term", finance's *Event activity* report, finance's memo matching and the analytics charts read them too. ``terms.year_before``
 gives the same term a year earlier and ``terms.same_point`` the day as far into another term, for comparing a term still
 running. ``terms.week_of`` gives the week of its term a day is in, for the analytics charts: weeks run Monday to Sunday,
 the week classes start in is week 1, and the days before and after the weeks of classes are one step each. ``terms.term_now`` is the A to D-Term whose classes are on, or between terms the next to start: office hours

@@ -37,7 +37,7 @@ def _buttons(*buttons):
 def welcome_message():
     """
     Blocks for the Welcome Message. This message will be displayed to new users joining the Slack workspace.
-    Generated using the Block Kit Builder (https://app.slack.com/block-kit-builder)
+    Check a change in the Block Kit Builder (https://app.slack.com/block-kit-builder).
     """
     return [
         _header("Welcome to the LNL Slack!"),
@@ -57,7 +57,7 @@ def welcome_message():
 def cc_add_notification(position):
     """
     Slack blocks telling someone they are on an event's crew, as a crew chief or assigned crew. ``position`` is their
-    crew row. Made with the Block Kit Builder (https://app.slack.com/block-kit-builder).
+    crew row.
     """
     if position.is_chief:
         text = "You've been added as a crew chief to the event *%s*." % typed(position.event.event_name)
@@ -79,7 +79,7 @@ def cc_add_notification(position):
 def cc_report_reminder(reminder):
     """
     Slack blocks reminding a crew chief of a missing report. ``reminder`` is a ``ReportReminder``, or anything with an
-    ``event``. Made with the Block Kit Builder (https://app.slack.com/block-kit-builder).
+    ``event``.
     """
     event = reminder.event
     return [

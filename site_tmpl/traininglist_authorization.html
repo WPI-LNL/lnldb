@@ -1,5 +1,10 @@
 {% extends 'base_admin.html' %}
 {% load permissionif lnldb_tags %}
+{% comment %}
+    The CPD authorization page (members.views.authorization): authorized callers, and who may work above the
+    stage. Open to any signed-in account on purpose: Campus Police open it with their own WPI accounts, which hold no
+    LNL permissions (members/CLAUDE.md).
+{% endcomment %}
 {% block title %}LNL Authorized Members | Lens and Lights at WPI{% endblock %}
 {% block page_title %}LNL authorized members{% endblock %}
 

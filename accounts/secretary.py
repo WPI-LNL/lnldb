@@ -187,7 +187,7 @@ def make_meetings(request, pk):
 @permission_required(EDIT_TERMS + ('meetings.edit_mtg',), raise_exception=True)
 def move_meetings(request, pk):
     """After a term's meetings were saved with a new day, time or room: the meetings yet to come that were made from
-    them and are still as they were, to move with them, and those that stay (``terms.Moves``). Moving sends
+    them and are still as they were, to move with them, and those that stay (``meetings.terms.Moves``). Moving sends
     each moved meeting's update to its invitees."""
     term = get_object_or_404(Term, pk=pk)
     back = back_to(term)

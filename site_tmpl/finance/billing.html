@@ -400,7 +400,7 @@
                                         {% if item.bill.paid_note %}<br><small class="text-body-secondary">{{ item.bill.paid_note }}</small>{% endif %}
                                         {% if item.owed %}
                                             {% comment %}
-                                                Marked paid, but the payments filed from Workday come to
+                                                Marked paid, but the payments received through Workday come to
                                                 less than the bill: money still owed, as the Owed to LNL
                                                 report counts it, so it is not closed from here.
                                             {% endcomment %}

@@ -1029,7 +1029,8 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         }
         help_texts = {
             'pricelist': "The prices this event is charged at.",
-            'is_sga_funded': "SGA pays for all of it, so the client is charged $0.",
+            'is_sga_funded': "SGA pays for LNL's services and gear. The client still pays sub-rentals, without the fee, and one-off "
+                             "charges.",
             'billed_in_bulk': "Held back to go on one bill with other events, instead of a bill of its own.",
             'entered_into_workday': "The Treasurer has made this event's Internal Service Delivery in Workday.",
             'send_survey': "Email the requester the client survey after the event.",
@@ -1285,7 +1286,7 @@ class SelfServiceOrgRequestForm(forms.Form):
     client_name = forms.CharField(max_length=128, label="Client name", help_text='Such as Lens & Lights.')
     email = forms.EmailField(help_text='Your exec board alias, such as lnl@wpi.edu.')
     address = forms.CharField(widget=forms.Textarea, help_text='Such as Campus Center 339.')
-    phone = forms.CharField(max_length=15, help_text='Such as (508) 867-5309.')
+    phone = forms.CharField(max_length=15, help_text='Such as (508) 555-0100.')
 
 
 class WorkdayForm(forms.ModelForm):
@@ -2303,7 +2304,7 @@ class BulkCheckinForm(forms.Form):
     """The ID swipe box for checking crew in and out at the door, with the result of the last swipe above it. The
     box is a password field so the ID number isn't shown on screen."""
     secure_widget = forms.PasswordInput(attrs={'autofocus': 'autofocus'})
-    id = forms.IntegerField(required=True, label="Scan / swipe student ID", widget=secure_widget)
+    id = forms.IntegerField(required=True, label="Scan or swipe WPI ID", widget=secure_widget)
 
     #: What to say after a swipe: the alert's color and its words.
     RESULTS = {

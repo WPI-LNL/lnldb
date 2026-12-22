@@ -1042,12 +1042,12 @@ def multibill_mark_sent(request, pk):
 # ---------------------------------------------------------------------------
 # Marking a bill paid
 #
-# A bill is marked paid either when the payment filed for it in the ingestion
+# A bill is marked paid either when the payment settled for it in the ingestion
 # queue covers it (the queue offers to, dated the day the money arrived)
 # or here. This form is the only other way, for either kind of bill: it
 # replaced the events app's one-click Mark Paid, which stamped today's date
 # whenever the money had actually arrived, and finance's own Mark bill paid
-# button. When no payment filed from Workday covers the bill it asks how it
+# button. When no payment received through Workday covers the bill it asks how it
 # was paid, so a bill marked paid with nothing behind it always says why.
 # ---------------------------------------------------------------------------
 
@@ -1063,9 +1063,9 @@ def _mark_paid(request, bill):
     When a bill was paid, and how, if not through Workday.
 
     The date starts as the day the last of its payment reached Workday when
-    the payments filed against its events cover it, and today otherwise: a
+    the payments received against its events cover it, and today otherwise: a
     check handed over, or a bill from before the books start, has nothing
-    filed to read a date from, and then how it was paid must be said.
+    received to read a date from, and then how it was paid must be said.
     """
     back = _bill_url(bill)
     refused = _bill_closed(request, bill, bill_events(bill))

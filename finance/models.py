@@ -835,12 +835,12 @@ class SpendCategory(Vocabulary):
 
 
 class FundSource(Vocabulary):
-    """ Which pot of money paid for something. """
+    """ Which fund paid for something. """
     description = models.TextField(blank=True)
     workday_fund_codes = models.CharField(
         max_length=192, blank=True, verbose_name="Workday fund codes",
-        help_text="Comma-separated Fund codes from the export that mean this bucket and "
-                  "only this bucket. A line whose Fund matches is filled in automatically, "
+        help_text="Comma-separated Fund codes from the export that mean this fund and "
+                  "only this fund. A line whose Fund matches is filled in automatically, "
                   "so only list a code that names this fund alone. 810-FD is "
                   "on all of LNL's spending and says nothing about whose money it was. "
                   "Leave blank and this fund is never chosen for you.")
@@ -1212,8 +1212,7 @@ class ColumnAlias(models.Model):
     """
     canonical = models.CharField(
         max_length=64, verbose_name="Importer field",
-        help_text="The name the importer knows the column by, e.g. student_organization. "
-                  "Pick from the list on the Workday transaction admin if unsure.")
+        help_text="The name the importer knows the column by. Pick one.")
     alias = models.CharField(
         max_length=128, unique=True, verbose_name="Header in the export",
         help_text="The column heading as Workday now writes it. Case, punctuation and "
@@ -1500,7 +1499,7 @@ def project_tag_costs(fiscal_year=None):
     direct = {pk: -money(total) for pk, total in raw.items()}
 
     # The whole forest, including archived nodes: an archived child's spending
-    # still counted towards its parent under total_cost(), and a rollup that
+    # still counted toward its parent under total_cost(), and a rollup that
     # quietly stopped counting it would report a lower cost for the project
     # than the project actually incurred.
     nodes = list(ProjectTag.objects.values_list('pk', 'tree_id', 'lft', 'rght'))
@@ -1786,7 +1785,8 @@ class FundingRequest(models.Model):
     date_approved = models.DateField(null=True, blank=True)
     is_projection = models.BooleanField(default=False, verbose_name="Projection request")
     closed = models.BooleanField(
-        default=False, help_text="Closed requests are hidden from the dashboard burndown")
+        default=False,
+        help_text="A closed request leaves the dashboard burndown and is no longer offered for new spending.")
     notes = models.TextField(blank=True)
     owed_at_books_start = models.DecimalField(
         max_digits=10, decimal_places=2, default=Decimal('0.00'),
@@ -3297,7 +3297,7 @@ class ParsedTransaction(models.Model):
 
     parent_transaction = models.ForeignKey(
         WorkdayTransaction, on_delete=models.CASCADE, null=True, blank=True, related_name='slices',
-        help_text="The bank line this slice belongs to. Blank while this is a pending encumbrance.")
+        help_text="The Workday line this entry belongs to. Blank while this is a pending encumbrance.")
 
     amount = models.DecimalField(
         max_digits=12, decimal_places=2,
@@ -3345,7 +3345,7 @@ class ParsedTransaction(models.Model):
     # leaves a fund and money arrives in one. See SHARED_FIELDS below.
     fund_source = models.ForeignKey(
         FundSource, on_delete=models.PROTECT, null=True, blank=True, related_name='entries',
-        help_text="The pot this money came out of, or, for money coming in, the pot it adds to.")
+        help_text="The fund this money came out of, or, for money coming in, the fund it adds to.")
     lnl_spend_category = models.ForeignKey(
         SpendCategory, on_delete=models.PROTECT, null=True, blank=True,
         related_name='entries', verbose_name="LNL spend category")
@@ -3405,7 +3405,7 @@ class ParsedTransaction(models.Model):
 
     objects = ParsedTransactionQuerySet.as_manager()
 
-    # Field groups reused by the forms, the ledger column picker and the tests.
+    # Field groups reused by the forms and the tests.
     #
     # linked_event belongs to neither side. On revenue it means "this is what
     # the event earned"; on an expense it means "this cost was incurred for
@@ -3825,7 +3825,7 @@ class ParsedTransaction(models.Model):
             if self.linked_multibill is not None and self.linked_event is not None:
                 errors['linked_multibill'] = (
                     "Pick either a linked Event or a multi-bill, not both. A multi-bill's "
-                    "payment counts towards each of its events already.")
+                    "payment counts toward each of its events already.")
             elif self.linked_multibill is not None and self.non_event_revenue_type is not None:
                 errors['non_event_revenue_type'] = (
                     "Pick either a multi-bill or a non-event revenue type, not both.")
@@ -4434,7 +4434,7 @@ def default_rental_fee_percent():
 
 def _cents_down(value):
     """
-    Rounded down to the cent, towards zero.
+    Rounded down to the cent, toward zero.
 
     The events app rounds an event's own fees, discounts and rental fee this
     way, so a fee on a multi-bill comes out the same as that fee on one event.

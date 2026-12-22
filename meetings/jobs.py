@@ -59,7 +59,7 @@ def send_meeting_notices():
 @every('nudge-meeting-notices', minutes=15)
 def nudge_meeting_notices():
     """The Secretary is emailed about a meeting 48 hours away with no notice written or scheduled, once per meeting.
-    Only meetings of a type that needs 24 hours' notice (General and Exec), as the bylaws ask."""
+    Only meetings of a type that needs 24 hours' notice (seeded for General and Exec), as the bylaws ask."""
     now = timezone.now()
     due = Meeting.objects.filter(datetime__gt=now, datetime__lte=now + notices.NUDGE_BEFORE, notice_nudged=False,
                                  meetingannounce__isnull=True, meeting_type__notice_required=True)

@@ -1,6 +1,6 @@
 {% load lnldb_tags %}{% comment %}
     A way out of a form without saving (#329): back to the record being edited,
-    or wherever the view says. lnl.js moves it beside the form's Save button;
-    without JavaScript it sits just under the form. Nothing when there is
-    nowhere sensible to go back to (a brand-new record).
+    wherever the view says, or for a new record the list the open tab shows.
+    lnl.js moves it beside the form's Save button; without JavaScript it sits
+    just under the form. Nothing only on a page with no record and no open tab.
 {% endcomment %}{% form_back as back %}{% if back %}<a class="btn btn-outline-secondary lnl-form-cancel" href="{{ back }}">Cancel</a>{% endif %}

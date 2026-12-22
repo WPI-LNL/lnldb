@@ -28,7 +28,7 @@ confirmed. Pick the parts you'll be there for, such as setup or strike, and say 
 late, leaving early, or both, with the time. Leave the crew chiefs a note if you need to. It only tells them who to
 expect, and you can change it any time; your hours still come from checking in and out.
 
-`My work` > `My calls` lists where you're expected: the events you're crew on, with your call time if you were given one,
+`Home` > `My calls` lists where you're expected: the events you're crew on, with your call time if you were given one,
 and the confirmed ones you signed up for.
 
 Check in
@@ -50,7 +50,7 @@ Check out
 If you worked before check-in opened, such as an early load-in that isn't on the schedule, ask an officer to add it. Time
 is rounded down to the quarter hour. If it comes to more than a day, you are asked to tick that it's right.
 
-If you put the hours under the wrong thing, go to `My work` > `My events`, find the event under `Hours you worked` and
+If you put the hours under the wrong thing, go to `Home` > `My events`, find the event under `Hours you worked` and
 click `Change`. You can share them out again, but the total stays the same. Ask a crew chief if that's wrong.
 
 If you forget to check out

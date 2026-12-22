@@ -14,7 +14,7 @@ They look the same apart from the word in the corner.
 Making one
 ----------
 
-1. Check the services, extras, rentals and charges on the event. `Preview` shows the PDF without keeping anything.
+1. Check the services, extras, sub-rentals and charges on the event. `Preview` shows the PDF without keeping anything.
 2. On the `Billing` tab, click `Make a quote` or `Make an estimate`. It's kept on the event as the next version, and the
    PDF downloads.
 3. Attach it to your email to the client, in whatever thread you're talking to them in.
@@ -51,7 +51,7 @@ A quote fixes the prices, and so does a bill. If you add or change a service aft
 `Billing` tab tells you which ones. Make a new quote so the client sees the new total.
 
 Only officers can change an event's price list, fees, discounts or `SGA-funded`. Crew chiefs can change its services,
-extras, rentals and charges.
+extras, sub-rentals and charges.
 
 `Reprice` prices the whole event from its price list again, such as when it moves to another year. It asks why.
 On a rental it also counts the weeks or days from the dates again, even where you typed a number.

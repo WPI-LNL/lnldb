@@ -11,7 +11,8 @@ How it works
   Location, Date, Start and End. The stored ``datetime`` and ``duration`` are worked out from those. Picking a type
   fills the start, room and length (``meetings.forms.meeting_defaults``): from the type's weekly meeting in the term
   the date falls in, if it has one (see below), moving an untouched date to its next weekday and offering the term's
-  last day of classes as *Until*; otherwise from the type's last meeting.
+  last day of classes as *Until*; otherwise from the type's last meeting. Between terms it uses the next term's
+  weekly meeting, which moves an untouched date to that term's first meeting day.
 - **Repeat** (New only) makes a meeting each week or every two weeks until a date. The page lists the dates and any
   can be unticked, and a date someone unticked stays unticked when the form comes back with an error. It makes at most
   ``REPEAT_LIMIT`` (30) meetings, the first included, all in one transaction, each with its own invite. The page's
@@ -102,8 +103,9 @@ still to book (``meetings/terms.py``):
   type's meetings are on the public calendar and in the public ``.ics`` feed (``events.entries.meetings(public=True)``).
   Unticking one keeps it to members.
 - **Who reads them:** ``public_meetings`` is the public types' rows in the term now (``events.terms.term_now``: the
-  term whose classes are on, or between terms the next, so over the summer A-Term's). The welcome email
-  (``emails/email_welcome``, sent when someone is made an Associate) lists them, with "room to be announced" for a room
+  term whose classes are on, or between terms the next, so over the summer A-Term's). The welcome email (the
+  ``welcome`` letter in ``emails/letters.py``, filled by ``letters.welcome_values`` and sent when someone is made an
+  Associate) lists them, with "room to be announced" for a room
   not booked yet, and with none set points to the website's contact page instead of naming an old room. The API's
   ``/api/v1/meetings`` (``api.views.MeetingViewSet``, no login) gives them to the club's website, each with its public
   name, weekday, times, ``when``, room and building (empty until booked) and the term's code and days of classes;
@@ -151,5 +153,29 @@ Views
 Forms
 -----
 .. automodule:: meetings.forms
+    :members:
+    :undoc-members:
+
+-----
+
+Terms
+-----
+.. automodule:: meetings.terms
+    :members:
+    :undoc-members:
+
+-----
+
+Notices
+-------
+.. automodule:: meetings.notices
+    :members:
+    :undoc-members:
+
+-----
+
+Jobs
+----
+.. automodule:: meetings.jobs
     :members:
     :undoc-members:

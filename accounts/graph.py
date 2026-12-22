@@ -136,7 +136,7 @@ def typed_wpi_id(user, typed):
         return None
     number = wpi_id(typed)
     if number is None:
-        raise ValidationError("A WPI ID is nine digits.")
+        raise ValidationError("A WPI ID is digits only, nine at most.")
     if number != user.student_id and taken(user, number):
         raise ValidationError("That WPI ID is already on another account. Ask an officer to correct it.")
     return number

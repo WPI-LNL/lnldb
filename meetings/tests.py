@@ -964,6 +964,12 @@ class ScheduledNoticeTest(ViewTestCase):
         self.assertEqual(AnnounceSendForm(self.meeting).fields['send_at'].initial,
                          self.meeting.datetime - timezone.timedelta(hours=32))
 
+    def test_the_form_asks_for_24_hours_only_of_a_type_that_needs_them(self):
+        from meetings.forms import AnnounceSendForm
+        self.assertIn('24 hours', AnnounceSendForm(self.meeting).fields['send_at'].help_text)
+        self.gbm.notice_required = False
+        self.assertEqual(AnnounceSendForm(self.meeting).fields['send_at'].help_text, 'For Schedule.')
+
     def test_a_scheduled_notice_waits_then_goes_once(self):
         self.post()
         notice = models.MeetingAnnounce.objects.get()

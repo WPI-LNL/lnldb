@@ -294,14 +294,6 @@
         </table>
         {% endif %}
 
-        <!-- {% if event.is_sga_funded %}
-        <div class="sga-funded">
-            <p>
-                Total Saved via SGA-funded Student Organization: ${{ event.lnl_services_subtotal|add:event.rental_fee_total|floatformat:2|intcomma }}
-            </p>
-        </div>
-        {% endif %} -->
-
         <div class="grand-total">
             <span class="left grand-total">Grand Total</span>
             <span class="right grand-total">{{ event.cost_total|invoice_money }}</span>

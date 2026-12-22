@@ -2,9 +2,10 @@
 // Its data are the page's two JSON blocks, meeting-defaults and meeting-ticked.
 // - Picking a type fills its usual start, room and length, unless you already set
 //   them: from its weekly meeting in the term of the date (set on the Secretary's
-//   Terms and meetings), else from its last meeting. With a term's weekly meeting,
-//   an untouched date moves to its next weekday, and Until offers the term's last
-//   day of classes.
+//   Terms and meetings) or, between terms, in the next term, else from its last
+//   meeting. With a term's weekly meeting, an untouched date moves to its next
+//   weekday (between terms, the next term's first meeting day), and Until offers
+//   the term's last day of classes.
 // - Moving the start moves the end with it, keeping the meeting's length.
 // - Repeat lists the dates it will make; untick any to skip them. A date stays
 //   unticked when the list is drawn again, and after a save the form sent back

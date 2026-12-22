@@ -1,5 +1,5 @@
 """Models the whole site shares: Home's quick links and sections, redirects for old addresses, notices for the
-club's website, and site-wide permissions.
+club's website, site-wide permissions and the scheduled jobs' log (``JobRun``). ``StupidCat`` is unused.
 
 ``QuickLink`` and ``HomeSection`` are edited in the admin. ``docs/reference/data.rst`` explains both.
 """

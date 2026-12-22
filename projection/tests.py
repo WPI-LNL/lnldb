@@ -1,3 +1,4 @@
+"""Projectionists and their licenses, PIT requests, the bulk film form, the films list and the admin pages."""
 from django.http import HttpResponse
 from django.test import TestCase
 from django.urls import reverse

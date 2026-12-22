@@ -168,8 +168,10 @@ def report(request, slug):
     that can; ``?fund=<slug>`` narrows income and spending to one fund;
     ``?by=term|year`` and ``?measure=events|value`` cut and count event
     activity; ``?request=<pk>`` picks the funding request for its report
-    form; and ``?format=csv`` downloads it. ``?format=pdf`` is the report
-    form's PDF, receipts and all, which takes permission to view receipts.
+    form, and ``?budget=<pk>`` the budget for its own; and ``?format=csv``
+    downloads it. ``?format=pdf`` is a report form's PDF, receipts and all,
+    which takes permission to view receipts. The budget's form makes one PDF
+    a line: ``?format=pdf&line=<pk>`` is one of them and ``?format=zip`` all.
 
     Each branch below builds one report. Only income and spending, events and
     Owed to LNL are narrowed to a side, so the rest clear ``projection`` and

@@ -1,6 +1,10 @@
 {% extends "base_centered.html" %}
 {% load i18n %}
 {% load crispy_forms_tags %}
+{% comment %}
+    The new member welcome page and each step of the wizard after it (accounts.onboarding: new_member_welcome,
+    OnboardingWizard). The welcome page passes next_href and no wizard.
+{% endcomment %}
 
 {% block content %}
     {% if wizard %}

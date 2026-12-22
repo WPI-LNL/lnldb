@@ -15,8 +15,8 @@ agendas, attendance and files.
 
 #. In the navigation bar, select `Meetings`, then click `New meeting` on the right.
 #. Choose the `Type`. The form fills in the usual start time, room and length: from that meeting's weekly time and
-   room for the term, if the Secretary has set them, with the date moved to its next meeting day; otherwise from the
-   last meeting of that type. Change any of them if this one is different. To make a whole term of weekly meetings at
+   room for the term, if the Secretary has set them, with the date moved to its next meeting day (between terms,
+   the next term's first meeting day); otherwise from the last meeting of that type. Change any of them if this one is different. To make a whole term of weekly meetings at
    once, the Secretary uses `Make this term's meetings` under `Terms and meetings` instead.
 #. Pick the `Date`, then the `Start` and `End` times. Moving the start moves the end with it, so the meeting keeps its
    length. The end has to be after the start on the same day.
@@ -58,4 +58,4 @@ results to add them.
 
 Each person added shows above the box with an × after their name; click the × to take them off the list.
 
-`Last Modified: December 15, 2026`
+`Last Modified: December 22, 2026`

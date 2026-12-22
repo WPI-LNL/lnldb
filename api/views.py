@@ -155,7 +155,7 @@ class HourViewSet(viewsets.ReadOnlyModelViewSet):
         examples=[
             OpenApiExample(
                 'Example with start and end time',
-                [{'officer': 'President', 'day': 4, 'hour_start': '13:30:00', 'hour_end': '15:30:00'}],
+                [{'officer': 'President', 'day': 4, 'location': 'Example Office', 'hour_start': '13:30:00', 'hour_end': '15:30:00'}],
                 description='If both "start" and "end" are included in the request, the response will contain entries '
                             'that overlap with that time span.',
                 summary="/api/v1/office-hours?start=13:00&end=14:00",
@@ -280,7 +280,7 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
             OpenApiExample(
                 'Event',
                 [{"id": 21, "event_name": "Test Event", "description": "A test event", "location": "Library",
-                  "datetime_start": "2021-01-01T04:00:00.000Z", "datetime_end": "2021-01-01T06:00:00.000Z",
+                  "datetime_start": "2021-01-01T04:00:00-0500", "datetime_end": "2021-01-01T06:00:00-0500",
                   "time_unknown": False}],
                 description='If both "start" and "end" are provided, every event that overlaps with that time span is '
                             'returned. With no filter at all, only events that are not over yet are.',

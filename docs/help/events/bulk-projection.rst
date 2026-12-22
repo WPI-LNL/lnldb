@@ -1,11 +1,11 @@
-==================================
-Creating Projection Events in Bulk
-==================================
+===========================
+Add a Term's Films at Once
+===========================
 
 The bulk film form adds a term's weekly films in one go.
 
 .. caution::
-    **Permission Required:** Create projection events in bulk
+    **Permission Required:** Create a semester's worth of films
 
     If you don't see `Bulk add films` under `Projection` > `Films`, you don't have this permission. Ask an
     officer.
@@ -111,4 +111,4 @@ others empty.
 
 A showing renamed by hand is no longer listed here.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 22, 2026`

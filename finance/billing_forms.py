@@ -377,7 +377,7 @@ class BillPaidForm(forms.Form):
     When a bill (or a multi-bill) was paid, and how, when it was not through
     Workday.
 
-    ``covered`` says whether the payments filed against the bill add up to
+    ``covered`` says whether the payments received against the bill add up to
     it. When they do, how it was paid may be left blank. When they do not
     (cash, a check, a bill from before the books start) it must be said, so
     that a bill marked paid with no payment behind it always says why.

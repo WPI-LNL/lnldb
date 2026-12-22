@@ -1,5 +1,10 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags permissionif projection_marks %}
+{% comment %}
+    A person's profile (accounts.views.UserDetailView). Phone, address and WPI box show on the person's own profile,
+    on a member's, and to accounts.view_user; the WPI ID only to accounts.change_user. Edit profile shows to whoever
+    may open that form: the person, or change_user, change_membership or edit_mdc.
+{% endcomment %}
 {% block title %}{{u}} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% back_to_tab %}{% endblock %}
 {% block page_title %}{{ u }}{% if active == False %} <span class="lnl-status lnl-status-done">Account disabled</span>{% endif %}{% endblock %}

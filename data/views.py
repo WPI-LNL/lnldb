@@ -1,5 +1,5 @@
-"""Site-wide views: search (the top bar's box and its results page), file downloads, the maintenance page and
-the error pages. What search finds is decided in ``data/search.py``."""
+"""Site-wide views: search (the top bar's box and its results page), the people and client pickers'
+answers (``lookup``), file downloads, the maintenance page and the error pages. What search finds is decided in ``data/search.py``."""
 import os
 
 from ajax_select import registry

@@ -44,14 +44,14 @@ For the Repeater Manager
 ------------------------
 
 .. caution::
-    **Permission Required:** Change the MDC of a user, and permission to change users to open someone's
-    `Edit profile` form
+    **Permission Required:** Change the MDC of a user
 
 - **Requests** lists the radios and transfers waiting. Click `Approve` or `Turn down`; the note you leave is sent to the
   owner.
 - **Radio IDs** lists every ID, and beside them who is waiting for one and who hasn't answered the guidelines. To give
   someone an ID, open their profile, click `Edit profile` and type it in `MDC`, under `Membership`. `Download for
-  radios` has the files for the programming software.
+  radios` has the files for the programming software. `Members` keeps the list, and the files you download, to `Active
+  and officers` or `Alumni`, once you click `Apply`. LNL's own radios are always in them.
 - **Checkout** has `Edit radios`, for adding LNL's radios and ticking the ones that `Can be checked out`.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 22, 2026`

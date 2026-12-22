@@ -16,4 +16,4 @@ In the `Name and login` part of the form, type them in `Pronouns`, then click `S
 .. hint::
    The pronouns field takes at most 32 characters.
 
-`Last modified: December 10, 2021`
+`Last modified: December 21, 2026`

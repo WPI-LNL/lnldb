@@ -1,5 +1,9 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
+{% comment %}
+    Who holds which training, one row per person and one column per type (members.views.training_list). The
+    Training tab's first view.
+{% endcomment %}
 {% block title %}Training | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Training{% endblock %}
 {% block page_sub %}Who holds each training, and until when{% endblock %}

@@ -128,7 +128,7 @@ class AnswerTests(ViewTestCase):
         self.assertEqual(page.content.decode().count(' checked'), len(ratings) - 1)
 
     def test_an_answer_is_told_to_the_vp(self):
-        """#630"""
+        """The VP's list is emailed each answer, with a link to the event's Survey tab (#630)."""
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(self.url, self.answers())
         self.assertEqual([(m.subject, m.to) for m in mail.outbox],

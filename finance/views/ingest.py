@@ -2,8 +2,8 @@
 The *Queue* tab, where bank lines become ledger entries.
 
 This is the busiest module in the app because it owns the whole intake path:
-uploading a Workday export, confirming it, reconciling a line (singly or in
-bulk), undoing that reconciliation, logging an encumbrance and settling it
+uploading a Workday export, confirming it, settling a line (singly or in
+bulk), undoing that, logging an encumbrance and settling it
 against the line that arrives, and a JSON view of one line's suggestions.
 What settling does to an encumbrance is in :mod:`finance.encumbrances`.
 Uploads are two-step by design: the file is parsed and staged first so the
@@ -664,8 +664,8 @@ def _mark_paid_on_filing(request, entry):
     message, or ``''``.
 
     When the row's *Mark bill paid* box was ticked, the bill it named is
-    marked paid (if the payment was filed against that bill's event and
-    what has been filed now covers it) dated the day the last of the money
+    marked paid (if the payment was linked to that bill's event and
+    what has been received now covers it) dated the day the last of the money
     arrived. When no box was offered (the event was chosen by hand) and the
     payment now covers the bill, it says so, so the bill is not forgotten.
     Unticking an offered box leaves the bill alone, and says nothing. A
@@ -1120,7 +1120,7 @@ def _chosen_encumbrance(raw):
 @require_POST
 @locks_books
 def settle(request, pk):
-    """ Mark every slice of a fully-allocated bank line as Settled. """
+    """ Mark every entry of a Workday line as Settled, once they add up to it. """
     txn = get_object_or_404(WorkdayTransaction, pk=pk)
     try:
         txn.settle()
@@ -1152,7 +1152,7 @@ def unreconcile(request, pk):
     warning that says both things happened.
 
     A bill marked paid from the payment being undone is marked unpaid again
-    when what is left filed no longer covers it
+    when what is still received no longer covers it
     (:func:`finance.billing.unpay_uncovered`), and the warning says so too.
     """
     txn = get_object_or_404(WorkdayTransaction, pk=pk)

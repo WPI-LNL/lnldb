@@ -228,7 +228,7 @@ class AccountsTestCase(ViewTestCase):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("change_user", "view_user")))
         member = UserFactory.create(is_superuser=False, student_id=444444444)
         self.assertContains(self.edit(member, student_id='111111111'), 'already on another account')
-        self.assertContains(self.edit(member, student_id='1234567890'), 'nine digits')
+        self.assertContains(self.edit(member, student_id='1234567890'), 'nine at most')
         self.edit(member, student_id='555555555')
         self.assertEqual(member.student_id, 555555555)
         # Two accounts that already share one can still have the rest of their profile saved

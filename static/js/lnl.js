@@ -1,6 +1,7 @@
-/* Site-wide behavior shared by every page. Each part has a heading below: color mode and printing, tabs kept across
-   reloads, tooltips, the find box, search's drop-down, the Columns menu, pickers, dates and times, the confirmation
-   dialog, a form sent once, forms in parts, and the smaller helpers. */
+/* Site-wide behavior shared by every page. Each part has a heading below: color mode, chart colors, printing, tabs kept
+   across reloads, the find box, search's drop-down, the Columns menu, Markdown boxes, Cancel beside Save, phone
+   numbers, pickers, dates and times, the confirmation dialog, a form sent once, forms in parts, an email's preview,
+   a row of tabs that scrolls sideways and a document just made. "On load" at the end starts them, and tooltips. */
 (function () {
     'use strict';
 

@@ -226,7 +226,7 @@ class FrontEndTests(SimpleTestCase):
         self.assertIn('type="time"', NativeTimeInput().render('at', None))
 
     def test_500_page_stands_alone(self):
-        """ Django renders 500.html with no context when the site has failed: it must need nothing. """
+        """ 500.html is drawn when the site has failed, so it must need nothing: here Django's own view gives it no context. """
         response = server_error(RequestFactory().get('/'))
         self.assertEqual(response.status_code, 500)
         html = response.content.decode()

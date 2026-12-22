@@ -676,10 +676,10 @@ def payer_of(event):
 
 def received_by_event(event_ids, prices=None, day=None):
     """
-    ``{event pk: (received, last_day)}`` of the payments filed against each of
+    ``{event pk: (received, last_day)}`` of the payments received against each of
     these events, in one query. ``last_day`` is when the last of the money
     reached Workday. An event with nothing filed is left out. A payment linked
-    to a multi-bill counts towards each event on it by its share (see
+    to a multi-bill counts toward each event on it by its share (see
     :func:`multibill_income`, which ``prices`` is for). ``day`` counts only
     what had arrived by then.
     """
@@ -701,7 +701,7 @@ def received_by_event(event_ids, prices=None, day=None):
 
 def bill_payments(bill):
     """
-    ``(received, last_day)`` of the payments filed against what a bill covers.
+    ``(received, last_day)`` of the payments received against what a bill covers.
 
     A multi-bill counts every event on it, because one payment settles all of
     them. ``last_day`` is when the last of it reached Workday, or ``None``

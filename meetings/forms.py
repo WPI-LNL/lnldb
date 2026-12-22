@@ -33,7 +33,8 @@ def meeting_defaults():
     room of its most recent meeting, and ``terms``, its weekly meeting in each term
     from the last one on (``TermMeeting``: the term's days of classes, weekday,
     start, length and room). The form uses the term the date falls in, if the type
-    has one there, and the last meeting otherwise.
+    has one there, or between terms the next term, which moves the date to that
+    term's first meeting day. With neither it uses the last meeting.
     """
     out = {}
     since = timezone.localdate() - datetime.timedelta(days=120)
@@ -231,9 +232,7 @@ class _SentNowOrLater(forms.ModelForm):
     """What both notices share: the events offered, and *Send now* or *Schedule* for a time (E15 in
     ``docs/plans/emails.md``). A new one's time is 32 hours before the meeting."""
     days_after = None
-    send_at = SplitDateTimeField(
-        required=False, label="Send at",
-        help_text="For Schedule. General and Exec meetings need their notice at least 24 hours before.")
+    send_at = SplitDateTimeField(required=False, label="Send at", help_text="For Schedule.")
 
     def __init__(self, meeting, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -242,6 +241,8 @@ class _SentNowOrLater(forms.ModelForm):
         if not self.fields['events'].queryset.exists():
             self.fields['events'].help_text = "None around this meeting."  # not a heading over nothing
         self.fields['send_at'].initial = self.instance.send_at or notices.default_send_at(meeting)
+        if meeting.meeting_type.notice_required:  # a tick on the type in the admin, so not named here
+            self.fields['send_at'].help_text += " This meeting needs its notice at least 24 hours before."
         if not self.instance.pk:
             self.fields['email_to'].initial = get_default_email()
             # The Secretary rarely lists events from before the meeting, so only those from it on start ticked.

@@ -56,7 +56,7 @@ nothing else, makes a picture from another site a link to it, and shows a text t
 was typed. Never mark Markdown's HTML safe another way. A new extra in ``MARKDOWN_DEUX_STYLES`` that makes other HTML
 needs its elements added to that list.
 
-``500.html`` is the one exception: Django renders it with no context while the site is failing, so it stands alone and
+``500.html`` is the one exception: it is drawn while the site is failing, so it uses no variables, stands alone and
 loads only static files: ``bootstrap.min.css``, ``lnl-theme.css`` and ``centered.css``. It uses the other error pages'
 classes (``lnl-centered-box``: LNL's mark, the message centered, the status under it), and stays light in dark mode
 because it runs no script.
@@ -128,12 +128,15 @@ Our own styles and scripts
 ``static/js/analytics.js``
     Draws every chart on the Analytics page from its answer (:doc:`../reference/analytics`). The page loads Chart.js
     itself. A chart's box is ``lnl-chart``, the line under it ``lnl-chart-covers`` and its folded table ``lnl-figures``.
+    Series take the ``--lnl-chart-*`` tokens and never ``--lnl-chart-5``, which reads as purple. ``--lnl-chart-quiet``
+    is the gray for last year and for what can't be placed (``DESIGN.md``, "The two sides").
 
 ``static/js/lnl.js``
     What every page's script does, a part per heading: the color-mode switch and ``lnlThemeCharts()``, which gives
     Chart.js the mode's colors; printing; keeping the open tab in the URL; the find box; the search drop-down; the
     Columns menu; the Markdown editor; Cancel beside Save; phone numbers; pickers; dates and times; the confirmation
-    dialog; a form sent once; a form's list of parts; tooltips and popovers. The sections below say what a page has to
+    dialog; a form sent once; a form's list of parts; an email preview's height; scrolling a row of tabs to the open
+    one; fetching a document just made; tooltips and popovers. The sections below say what a page has to
     write to use each.
 
 
@@ -614,8 +617,9 @@ Upgrading a library
 1. Download the release and put it in a new folder under ``static/vendor/``, named with the new version, with its
    license file.
 2. Change the paths in ``site_tmpl/partials/_vendor_assets.html`` (and, for Bootstrap, in ``500.html``; for
-   FullCalendar, in ``partials/_calendar.html`` and ``uglydetail.html``), and any version named in
-   ``data/tests/test_front_end.py``.
+   FullCalendar, in ``partials/_calendar.html`` and ``partials/_event_tab_schedule.html``, the grid's
+   ``data-lnl-scripts``), and any version named in ``data/tests/test_front_end.py`` and
+   ``data/tests/test_schedule.py``.
 3. Read the library's migration notes. For Bootstrap, check ``lnl-theme.css`` against any renamed CSS variables and run
    ``python tools/print_layout.py``. For Bootstrap Icons, run ``tools/icon_font.py`` as in "Light on slow wifi".
 4. Run the full test suite, then open the pages that use the library in both color modes.

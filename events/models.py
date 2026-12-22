@@ -1087,7 +1087,8 @@ class Event2019(BaseEvent):
                                                     editable=False)
 
     is_sga_funded = models.BooleanField(default=False, verbose_name="Is SGA-funded",
-            help_text='Fully funded by SGA, so the client is charged $0.')
+            help_text="SGA pays for LNL's services and gear. The client still pays sub-rentals, without the fee, "
+                      "and one-off charges.")
 
     # The price below is worked out from these rows. A page that shows it calls ``pricing.load`` first, which loads them
     # and the price list once, or each part asks for its own again.
@@ -2009,7 +2010,8 @@ class Organization(models.Model):
 
 class OrganizationTransfer(models.Model):
     """A request to hand a client to a new owner. The link (``uuid``) is emailed to the current owner and the client's exec
-    address, and whoever opens it before ``expiry`` completes the transfer (``views.orgs.org_acceptxfer``)."""
+    address. Until ``expiry`` the page it opens has an Accept button that completes the transfer, for whoever may
+    (``views.orgs.org_acceptxfer``)."""
     initiator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="xfer_initiated")
     new_user_in_charge = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="xfer_new")
     old_user_in_charge = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="xfer_old")

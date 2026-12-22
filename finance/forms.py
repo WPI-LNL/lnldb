@@ -1144,8 +1144,8 @@ class BaseAllocationForm(forms.ModelForm):
         own = own_fund_for_account(getattr(self.parent_transaction, 'partition_code_label', ''))
         tail = (format_html(" Everything else on {} is {}.", self.parent_transaction.partition_code_label, own)
                 if own is not None else "")
-        return format_html("The pot this money adds to. An SGA reimbursement goes to the fund that "
-                           "spent it, which brings that fund back towards zero.{}", tail)
+        return format_html("The fund this money adds to. An SGA reimbursement goes to the fund that "
+                           "spent it, which brings that fund back toward zero.{}", tail)
 
     def _apply_partition_default(self):
         """
@@ -1770,9 +1770,9 @@ EncumbranceLineFormSet = inlineformset_factory(
 
 class SplitLineForm(BaseAllocationForm):
     """
-    One slice inside the split modal.
+    One entry on the split form.
 
-    The modal has no date column (a slice happened when the purchase did)
+    The form has no date column (an entry happened when the purchase did)
     so, like :class:`ReconcileForm`, the date is inherited from the bank line
     rather than typed.
     """

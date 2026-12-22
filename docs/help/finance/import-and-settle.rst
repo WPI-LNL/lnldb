@@ -229,7 +229,7 @@ Fix a Mistake
   entry's page takes one entry off its line; one that came from an encumbrance goes back on it, as with Undo.
 - **Many entries at once:** tick them in the `Ledger` and use the bar at the bottom.
 
-When a payment you undo, remove or link to another event had marked a bill paid, and what is left filed no longer
+When a payment you undo, remove or link to another event had marked a bill paid, and what is still received no longer
 covers the bill, the bill is marked unpaid again and the message says so. A bill marked paid by hand, saying how it was
 paid, is left alone. So is one with a closed event, or when you can't bill; then the message says the bill is no
 longer covered.
@@ -247,4 +247,4 @@ Check Against Workday
 Once the queue is empty, open the `Balances` tab and record Workday's current balance for each account. If the app's
 figure disagrees, a line is missing or was imported twice. See :doc:`balances`.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 22, 2026`

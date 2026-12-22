@@ -470,7 +470,7 @@ class PaymentTakenBackTests(CacheResetMixin, FinanceViewTestCase):
     Undo, removing the entry, or linking it to another event left the bill
     marked paid with nothing received: its event's costs stayed out of the
     waiting row, and it dropped off *Billed, not paid*. Now the paid date
-    comes off when what is left filed no longer covers the bill. A bill marked
+    comes off when what is still received no longer covers the bill. A bill marked
     paid by hand, saying how, is left alone, and so is one the payments never
     covered.
     """
@@ -493,7 +493,7 @@ class PaymentTakenBackTests(CacheResetMixin, FinanceViewTestCase):
         response = self.undo()
         self.bill.refresh_from_db()
         self.assertIsNone(self.bill.date_paid)
-        self.assertIn('The bill for Spring Gala is unpaid again: it was marked paid from the payments filed, '
+        self.assertIn('The bill for Spring Gala is unpaid again: it was marked paid from the payments received, '
                       'and only $0 of its $500.00 has been received now.', self.said(response))
 
     def test_removing_the_payment_marks_it_unpaid(self):

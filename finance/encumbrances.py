@@ -140,7 +140,7 @@ def draw_from_encumbrance(entry, txn, user, stretch=True, limit=None):
     shrinks as each one lands; only the line that finishes it off takes the row
     itself. That is what lets ten Workday lines map to one encumbrance without
     its identity churning underneath the Treasurer: it stays the
-    same row in the picker, reading down towards zero.
+    same row in the picker, reading down toward zero.
 
     Raises ``ValidationError`` if the result would not be a legal entry, having
     written nothing: the caller runs inside an atomic revision.

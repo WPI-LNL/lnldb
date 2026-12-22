@@ -76,7 +76,7 @@ class VocabularyAdmin(admin.ModelAdmin):
         return self.counted(obj, self.usage_related_name)
 
     def has_delete_permission(self, request, obj=None):
-        """ Refuse to delete a term that real money is still filed under. """
+        """ Refuse to delete a term that real money is still charged to. """
         # A category still attached to real money must be retired with the
         # "active" flag rather than deleted; the FK is PROTECT, so a delete
         # would fail anyway: better to not offer it.
@@ -96,7 +96,7 @@ class SuggestionRuleInline(admin.TabularInline):
 @admin.register(SpendCategory)
 class SpendCategoryAdmin(VocabularyAdmin):
     """
-    LNL's own spending buckets, each with the color it charts in.
+    LNL's own spend categories, each with the color it charts in.
 
     ``is_event_passthrough`` marks the category that naming an event fills in,
     and that the queue's *Which event?* tag watches for. It is on the list view
@@ -129,7 +129,7 @@ class SpendCategoryAdmin(VocabularyAdmin):
 @admin.register(FundSource)
 class FundSourceAdmin(VocabularyAdmin):
     """
-    Which pot of money paid, and the Workday values that identify it.
+    Which fund paid, and the Workday values that identify it.
 
     Two settings with teeth. ``draws_on`` is what makes the allocation form
     insist on a funding request line, or a budget line. ``is_default`` is what the
@@ -170,7 +170,7 @@ class RevenueSourceAdmin(VocabularyAdmin):
 @admin.register(SuggestionRule)
 class SuggestionRuleAdmin(admin.ModelAdmin):
     """
-    The pattern table behind the queue's reconciliation suggestions.
+    The pattern table behind the queue's suggestions.
 
     Rules are data rather than code precisely so a Treasurer can teach the
     queue about a new vendor or account without a deploy. Editing ``priority``

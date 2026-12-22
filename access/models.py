@@ -1,6 +1,6 @@
 """
-Card access: WPI's access levels for LNL and who holds each level, why and until when; physical temp cards; and the key
-rings in the lockbox. Card readers and what is on each ring are kept in the wiki, not here.
+Card access: WPI's access levels for LNL and who holds each level, why and until when; the bulk requests to the
+Student Activities Office; temp ID requests and their settings; physical temp cards; and the key rings in the lockbox. Card readers and what is on each ring are kept in the wiki, not here.
 
 Nothing here is seeded: levels, reasons, cards and rings are entered in the admin, so no WPI detail is in the
 repository (``docs/plans/access.md``, A1).

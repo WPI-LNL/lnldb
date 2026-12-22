@@ -65,7 +65,7 @@ class User(AbstractUser):
     wpibox = IntegerField(null=True, blank=True, verbose_name="WPI Box Number")
     phone = CharField(max_length=24, null=True, blank=True, verbose_name="Phone Number")
     carrier = CharField(choices=carrier_choices, max_length=25, verbose_name="Cellular Carrier",
-                        help_text="Only used to text you a code that checks this number.",
+                        help_text="Unused: nothing sends texts any more.",
                         null=True, blank=True, default='')
     addr = TextField(null=True, blank=True, verbose_name="Address / Office Location")
     mdc = CharField(max_length=32, null=True, blank=True, verbose_name="MDC")
@@ -264,7 +264,7 @@ class Radio(Model):
     """A radio on LNL's repeater: LNL's own, with no owner, or a member's (``docs/plans/radios.md``, R14).
 
     LNL's radios, such as spares or the shop's, send their own ID (MDC). They go on the Radio IDs page and in both radio
-    files after the members (``accounts/views.py``), and are edited on *Edit radios* with ``accounts.edit_mdc``. No two
+    files after the members (``accounts/mdc.py``), and are edited on *Edit radios* with ``accounts.edit_mdc``. No two
     radios, or a radio and a member, should share an MDC: the form refuses one and the Radio IDs page warns of any. One
     ticked *Can be checked out* is taken from the charger and brought back on the Checkout page
     (``accounts/radios.py``); nobody holding it means it is in the charger.
@@ -434,7 +434,7 @@ class UserPreferences(Model):
     )
 
     ignore_user_action = BooleanField(
-        default=False, help_text='Untick to skip notices about changes you make yourself.'
+        default=False, help_text='Tick to skip notices about changes you make yourself.'
     )
 
     meeting_invites = BooleanField(

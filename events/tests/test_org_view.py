@@ -1,3 +1,5 @@
+"""Tests of the client pages: the list, one client's page and its people, hidden events on it, and handing a client to a
+new owner."""
 import uuid
 from unittest import mock
 
