@@ -74,11 +74,11 @@ def cc_add_notification(position):
         text += " Be there at *%s*." % date_format(timezone.localtime(position.call_time), 'M j, Y \\a\\t g:i A')
 
     event = position.event
-    buttons = [_button("Event Details", reverse("events:detail", args=[event.pk]), "cc-add-%s" % event.pk, primary=True),
+    buttons = [_button("Event details", reverse("events:detail", args=[event.pk]), "cc-add-%s" % event.pk, primary=True),
                _button(":calendar:  Add to calendar", reverse("events:ics", args=[event.pk]),
                        "ics-download-%s" % event.pk)]
     if position.is_chief:  # only crew chiefs write a report
-        buttons.append(_button(":page_facing_up:  Submit CC Report", reverse("my:report", args=[event.pk]),
+        buttons.append(_button(":page_facing_up:  Write report", reverse("my:report", args=[event.pk]),
                                "cc-report-%s" % event.pk))
     return [_section(text), _buttons(*buttons)]
 
@@ -90,7 +90,7 @@ def cc_report_reminder(reminder):
     """
     event = reminder.event
     return [
-        _header("CC Report Reminder"),
+        _header("CC report reminder"),
         _section("You still owe a CC report for *%s*.\n\nWrite it and enter your crew's hours soon after the "
                  "event, while you still remember it. Billing the event waits for the report." % typed(event.event_name)),
         DIVIDER,
@@ -116,6 +116,6 @@ def event_edited_notification(event, triggered_by, fields_changed):
                                      date_format(timezone.localtime(event.datetime_start), 'M j, Y, g:i A'),
                                      date_format(timezone.localtime(event.datetime_end), 'M j, Y, g:i A'),
                                      typed(event.service_categories), typed(event.org_to_be_billed))),
-        _buttons(_button("View Event", reverse('events:detail', args=[event.pk]), "edited-event-%s" % event.pk,
+        _buttons(_button("View event", reverse('events:detail', args=[event.pk]), "edited-event-%s" % event.pk,
                          primary=True)),
     ]

@@ -32,11 +32,12 @@
 <div class="row g-3">
 {% for card in cards %}
     <div class="{% if card.chart.wide %}col-12{% else %}col-lg-6{% endif %}">
-    <div class="card h-100">
-        <div class="card-header"><span>{{ card.title }}</span></div>
+    <div class="card h-100" id="chart-{{ card.chart.key }}">
+        <div class="card-header"><h2 class="card-title">{{ card.title }}</h2></div>
         <div class="card-body">
             {% if card.selects %}
-                <form class="lnl-filters d-print-none" method="get" action="">
+                {# The address it sends ends at this card, so the chart that was changed is the one in view. #}
+                <form class="lnl-filters d-print-none" method="get" action="#chart-{{ card.chart.key }}">
                     {% for name, value in kept %}{% if name not in card.names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
                     {% for select in card.selects %}
                         <div class="lnl-filter">
@@ -60,7 +61,7 @@
                 <details class="lnl-figures">
                     <summary>Show figures</summary>
                     <div class="lnl-table-wrap">
-                        <table class="table lnl-table">
+                        <table class="table lnl-table lnl-pin-first">
                             <thead>
                                 <tr>
                                     <th>{{ card.answer.first }}</th>

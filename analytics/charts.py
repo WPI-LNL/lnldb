@@ -27,9 +27,10 @@ STACKED, LINES, BARS = 'stacked', 'lines', 'bars'
 
 #: The colors a series takes, in order, as names of the site's tokens (``lnl-theme.css``). The fifth chart color is
 #: left out because it reads as purple, which is Projection's alone (``DESIGN.md``, "The Purple Is Taken Rule").
-COLORS = tuple('--lnl-chart-%d' % n for n in (1, 2, 3, 4, 6, 7, 8))
-#: Films, and anything that isn't known: not classified, no term.
-PURPLE, GRAY = '--lnl-projection', '--lnl-muted'
+#: The four that stand out most against a white panel come first, as most charts have few series.
+COLORS = tuple('--lnl-chart-%d' % n for n in (1, 4, 8, 3, 2, 7, 6))
+#: Films, and anything that isn't known (not classified, no term) or is only there to compare against (last year).
+PURPLE, GRAY = '--lnl-projection', '--lnl-chart-quiet'
 #: A chart has at most this many series. The smallest are added up as Other.
 MOST = 6
 #: How many clients "Who we work for" names.
@@ -153,8 +154,9 @@ def _term_finder():
 
 @dataclass(frozen=True)
 class Counting:
-    """What the first chart counts: its label, its unit, and a show's figure."""
+    """What the first chart counts: its label, how the line under the chart says it, its unit, and a show's figure."""
     label: str
+    covers: str
     unit: str
     of: Callable
 
@@ -191,8 +193,8 @@ def _by_service(item, counting):
 
 #: To add a comparison or a breakdown, add a row.
 COUNTS = {
-    'events': Counting('Events', COUNT, lambda item: 1),
-    'value': Counting('Service value', MONEY, lambda item: item.value),
+    'events': Counting('Events', 'Events held', COUNT, lambda item: 1),
+    'value': Counting('Service value', 'Service value of events held', MONEY, lambda item: item.value),
 }
 SPLITS = {
     'kind': Split('Kind of event', _by_kind),
@@ -257,7 +259,7 @@ def over_time(work, ask):
     elif rest:
         series.append(Series(OTHER, [sum((figures[label][i] for label in rest), zero) for i in range(len(labels))],
                              next(palette)))
-    notes = ['%s held, by %s.' % (counting.label, split.label.lower())]
+    notes = ['%s, by %s.' % (counting.covers, split.label.lower())]
     if overlaps:
         notes.append('An event counts under each service it booked.')
     if ask.per == 'term':

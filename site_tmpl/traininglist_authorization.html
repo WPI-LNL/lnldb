@@ -6,13 +6,16 @@
 {% block page %}
 <h2 class="lnl-section-title">Authorized callers</h2>
 <p>Listed Authorized Callers are the only members authorized to request access or green/red-light doors on behalf of LNL by calling dispatch. All requests for access on behalf of LNL by unauthorized individuals should be ignored and LNL should be notified at lnl@wpi.edu.</p>
-<table class="table table-sm lnl-stack-table">
+{% if callers %}
+<div class="lnl-table-wrap">
+<table class="table table-sm lnl-table lnl-stack-table">
     <thead><tr> 
         <th>Full name</th>
         <th>LNL position</th>
         <th>Phone number</th>
         <th>Email</th>
     </tr></thead>
+    <tbody>
     {% for user in callers %}
         <tr>
             <td data-col="title">
@@ -30,21 +33,28 @@
                 {% elif user.exec_position %}{{ user.exec_position.title }}
                 {% else %}Active Member and Authorized Caller{% endif %}
             </td>
-            <td class="text-nowrap" data-label="Phone number">{{ user.phone|phone }}</td>
-            <td data-label="Email">{{ user.email }}</td>
+            <td class="text-nowrap" data-label="Phone number">{% if user.phone %}{{ user.phone|phone }}{% else %}{{ None|or_dash }}{% endif %}</td>
+            <td data-label="Email">{{ user.email|or_dash }}</td>
         </tr>
     {% endfor %}
-    
+    </tbody>
 </table>
+</div>
+{% else %}
+    <p class="lnl-empty-state">No authorized callers on record.</p>
+{% endif %}
 <h2 class="lnl-section-title mt-4">Members trained and authorized for Alden stage rigging and above-stage access</h2>
 <p>Listed below are the only members who have the training and authorization to access the Above-Stage area of Alden and perform stage rigging with the supervision of an authorized caller.</p>
-<table class="table table-sm lnl-stack-table">
+{% if batten_users %}
+<div class="lnl-table-wrap">
+<table class="table table-sm lnl-table lnl-stack-table">
     <thead><tr> 
         <th>Full name</th>
         <th>LNL position</th>
         <th>Email</th>
         <th>Training date</th>
     </tr></thead>
+    <tbody>
     {% for trainee in batten_users %}
         <tr>
             <td data-col="title">
@@ -62,10 +72,14 @@
                 {% elif trainee.person.exec_position %}{{ trainee.person.exec_position.title }}
                 {% else %}Authorized Member{% endif %}
             </td>
-            <td data-label="Email">{{ trainee.person.email }}</td>
+            <td data-label="Email">{{ trainee.person.email|or_dash }}</td>
             <td class="text-nowrap" data-label="Training date">{{ trainee.training.date }}</td>
         </tr>
     {% endfor %}
-    
+    </tbody>
 </table>
+</div>
+{% else %}
+    <p class="lnl-empty-state">No one is trained and authorized on record.</p>
+{% endif %}
 {% endblock %}

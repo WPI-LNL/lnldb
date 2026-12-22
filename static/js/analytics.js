@@ -21,19 +21,50 @@
         return n < 0 ? '(' + body + ')' : body;
     }
 
-    /* A series in its color. In bars, the labels the answer calls muted (a day no term covers) are gray. */
+    /* A line's points have a shape of their own, so a series is never told from another by its color alone. */
+    var SHAPES = ['circle', 'triangle', 'rect', 'rectRot', 'star', 'cross', 'crossRot'];
+    var GRAY = '--lnl-chart-quiet';
+
+    /* A series in its color. The labels the answer calls muted (a day no term covers) are gray: gray bars, and for
+       lines the gray points of the series' second dataset (apart). */
     function paint(dataset, series, answer) {
-        var color = token(series.color);
+        var color = token(dataset.apart ? GRAY : series.color);
         if (answer.shape === 'lines') {
             dataset.borderColor = color;
             dataset.backgroundColor = color;
             dataset.pointBackgroundColor = color;
+            dataset.pointBorderColor = color;
             return;
         }
-        var gray = token('--lnl-muted');
+        var gray = token(GRAY);
         dataset.backgroundColor = answer.labels.map(function (label, index) {
             return answer.muted.indexOf(index) === -1 ? color : gray;
         });
+    }
+
+    /* The datasets of an answer: one for each series. Lines with muted labels get a second one for each series,
+       after all the first ones, holding only the muted points and no line. A line would join the last term to a
+       column that is no term at all. */
+    function datasets(answer) {
+        var lines = answer.shape === 'lines';
+        function unplaced(index) { return answer.muted.indexOf(index) !== -1; }
+        function one(series, place, apart) {
+            var dataset = {label: series.label, borderWidth: lines ? 2 : 0, fill: false, lineTension: 0,
+                           spanGaps: false, apart: apart, showLine: !apart,
+                           data: !lines || !answer.muted.length ? series.data : series.data.map(function (value, index) {
+                               return unplaced(index) === apart ? value : null;
+                           })};
+            if (lines) {
+                dataset.pointStyle = SHAPES[place % SHAPES.length];
+                dataset.pointRadius = 4;
+                dataset.pointHoverRadius = 6;
+            }
+            paint(dataset, series, answer);
+            return dataset;
+        }
+        var first = answer.series.map(function (series, place) { return one(series, place, false); });
+        if (!lines || !answer.muted.length) { return first; }
+        return first.concat(answer.series.map(function (series, place) { return one(series, place, true); }));
     }
 
     function draw(canvas, answer) {
@@ -49,22 +80,30 @@
             type: lines ? 'line' : (across ? 'horizontalBar' : 'bar'),
             data: {
                 labels: answer.labels,
-                datasets: answer.series.map(function (series) {
-                    var dataset = {label: series.label, data: series.data, borderWidth: lines ? 2 : 0,
-                                   fill: false, lineTension: 0, spanGaps: false};
-                    paint(dataset, series, answer);
-                    return dataset;
-                })
+                datasets: datasets(answer)
             },
             options: {
                 maintainAspectRatio: false,
-                /* A swatch is its series' own color, also where its first bar is a gray one. */
-                legend: {display: answer.series.length > 1, position: 'bottom', labels: {generateLabels: function (chart) {
-                    return answer.series.map(function (series, index) {
-                        return {text: series.label, fillStyle: token(series.color), strokeStyle: token(series.color),
-                                lineWidth: 0, hidden: !chart.isDatasetVisible(index), datasetIndex: index};
-                    });
-                }}},
+                /* A swatch is its series' own color, also where its first bar is a gray one, and for a line its
+                   points' shape. Pressing one hides the series, with its muted points. */
+                legend: {display: answer.series.length > 1, position: 'bottom',
+                    onClick: function (event, item) {
+                        var chart = this.chart;
+                        var hide = chart.isDatasetVisible(item.datasetIndex);
+                        chart.data.datasets.forEach(function (dataset, index) {
+                            if (index % answer.series.length === item.datasetIndex) {
+                                chart.getDatasetMeta(index).hidden = hide;
+                            }
+                        });
+                        chart.update();
+                    },
+                    labels: {usePointStyle: lines, generateLabels: function (chart) {
+                        return answer.series.map(function (series, index) {
+                            return {text: series.label, fillStyle: token(series.color), strokeStyle: token(series.color),
+                                    lineWidth: lines ? 2 : 0, pointStyle: SHAPES[index % SHAPES.length],
+                                    hidden: !chart.isDatasetVisible(index), datasetIndex: index};
+                        });
+                    }}},
                 tooltips: {mode: lines || stacked ? 'index' : 'nearest', intersect: false, callbacks: {
                     label: function (item, data) {
                         return data.datasets[item.datasetIndex].label + ': ' + tick(across ? item.xLabel : item.yLabel);
@@ -72,9 +111,11 @@
                 }},
                 scales: {
                     xAxes: [{stacked: stacked, ticks: across ? figures : {}}],
-                    /* A long name would be cut off at the canvas's edge. The table under the chart has it whole. */
+                    /* A long name would be cut off at the canvas's edge, and on a phone would leave the bars little
+                       room. The table under the chart has it whole. */
                     yAxes: [{stacked: stacked, ticks: across ? {callback: function (label) {
-                        return String(label).length > 24 ? String(label).slice(0, 23) + '\u2026' : label;
+                        var most = canvas.clientWidth < 480 ? 14 : 24;
+                        return String(label).length > most ? String(label).slice(0, most - 1) + '\u2026' : label;
                     }} : figures}]
                 }
             }
@@ -82,16 +123,17 @@
         drawn.push({chart: chart, answer: answer});
     }
 
+    /* Before the charts are made, so their tooltips get the page's font as well. */
+    if (window.lnlThemeCharts) { window.lnlThemeCharts(); }
     Array.prototype.forEach.call(document.querySelectorAll('canvas[data-lnl-chart]'), function (canvas) {
         var answer = answers[canvas.getAttribute('data-lnl-chart')];
         if (answer) { draw(canvas, answer); }
     });
-    if (window.lnlThemeCharts) { window.lnlThemeCharts(); }
 
     document.addEventListener('lnl:theme', function () {
         drawn.forEach(function (each) {
             each.chart.data.datasets.forEach(function (dataset, index) {
-                paint(dataset, each.answer.series[index], each.answer);
+                paint(dataset, each.answer.series[index % each.answer.series.length], each.answer);
             });
             each.chart.update();
         });

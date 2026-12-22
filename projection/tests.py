@@ -95,6 +95,7 @@ class ProjViewTest(ViewTestCase):
 
         # with people. An expired license is in words, not only the row's color
         self.assertNotContains(self.client.get(reverse("projection:grid")), 'Expired')
+        self.assertNotContains(self.client.get(reverse("projection:grid")), 'Alumni projectionists')  # no heading over nothing
         level = models.PITLevel.objects.create(name_long="PIT 1", name_short="P1")
         models.PitInstance.objects.create(projectionist=proj, pit_level=level, created_on=timezone.now())
         proj.license_expiry = timezone.localdate()
@@ -138,8 +139,15 @@ class ProjViewTest(ViewTestCase):
         proj.save()
 
         # with people
-        self.assertOk(self.client.get(reverse("projection:pdf")+"?raw=true"))
+        self.assertNotContains(self.client.get(reverse("projection:pdf")+"?raw=true"), 'license expired')
         self.assertOk(self.client.get(reverse("projection:pdf")), binary=True)
+
+        # An expired license is in words: paper has no red row
+        level = models.PITLevel.objects.create(name_long="PIT 1", name_short="P1")
+        models.PitInstance.objects.create(projectionist=proj, pit_level=level, created_on=timezone.now())
+        proj.license_expiry = timezone.localdate()
+        proj.save()
+        self.assertContains(self.client.get(reverse("projection:pdf")+"?raw=true"), '(license expired)')
 
     def test_create(self):
         valid_form_data = {
@@ -304,7 +312,7 @@ class ProjViewTest(ViewTestCase):
 
         permission = Permission.objects.get(codename='add_bulk_events')
         self.user.user_permissions.add(permission)
-        self.assertOk(self.client.get(reverse("projection:add-films")))
+        self.assertContains(self.client.get(reverse("projection:add-films")), 'Bulk add films')  # the name its button has
 
         invalid_details = {
             'contact': '',
@@ -345,7 +353,8 @@ class ProjViewTest(ViewTestCase):
             'submit': 'Save Changes'
         }
         # Should present errors on invalid data
-        self.assertOk(self.client.get(reverse("projection:add-films"), invalid_details))
+        again = self.client.get(reverse("projection:add-films"), invalid_details)
+        self.assertEqual(again.context['msg'], 'Bulk add films')  # the fields show the errors, not the title
 
         first_form = forms.BulkCreateForm(data=invalid_details)
         self.assertFalse(first_form.is_valid())
@@ -590,7 +599,11 @@ class ProjViewTest(ViewTestCase):
         permission = Permission.objects.get(codename='edit_pits')
         self.user.user_permissions.add(permission)
 
-        self.assertOk(self.client.get(reverse("projection:pit-schedule")), 200)
+        # No heading over nothing: an empty list is a line of words, not a table
+        page = self.client.get(reverse("projection:pit-schedule"))
+        self.assertContains(page, 'No PITs scheduled.')
+        self.assertContains(page, 'No requests to review.')
+        self.assertNotContains(page, '<table')
 
     def test_pit_request_management(self):
         proj = models.Projectionist.objects.create(user=self.user)
@@ -728,6 +741,7 @@ class ProjViewTest(ViewTestCase):
         with mock.patch('pdfs.views.generate_pdf', side_effect=lambda data, *args: HttpResponse()) as drawn:
             self.client.get(reverse('projection:pdf'))
         self.assertEqual(list(drawn.call_args.args[0]['alumni_users']), [twice])
+        self.assertContains(self.client.get(reverse('projection:grid')), 'Alumni projectionists')
         alumni.user_set.clear()
         self.assertEqual(list(self.client.get(reverse('projection:grid')).context['licensed_users']), [twice])
         # Bulk entry gives it back on the row they have, and makes no second one

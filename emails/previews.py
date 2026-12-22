@@ -9,6 +9,7 @@ from types import SimpleNamespace as NS
 
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from data.templatetags.lnldb_tags import format_range
 from emails import letters
@@ -47,7 +48,7 @@ def _notice():
                                                 location='Campus Center 219'),
               message="Hi all,\n\nThis week we're voting on the **new truck**. See you there!",
               reverse_ordered_events=[event], addtl_message="Bring a flashlight to the walkthrough.",
-              subject="Lens and Lights Crew List for %s" % event.datetime_start.date())
+              subject="Lens and Lights Crew List for %s" % date_format(timezone.localtime(event.datetime_start), 'l, F j'))
 
 
 def _digest():

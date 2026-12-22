@@ -2,7 +2,7 @@
 The *Ledger* tab: every entry, as a spreadsheet.
 
 :data:`LEDGER_COLUMNS` lists every column the page can show and whether it is
-shown by default; the column picker is built from it. The header and the
+shown by default; the Columns menu starts from it. The header and the
 cells are written out in ``site_tmpl/finance/ledger.html``, keyed by the same
 names (``data-col``), and ``SORTABLE`` says which columns sort. So adding
 a column means an entry here, a ``<th>`` and a ``<td>`` in the template, an
@@ -39,8 +39,8 @@ from finance.views.reports import csv_response
 from finance.views.shared import say_form_errors, say_refused
 
 # Every column the spreadsheet can show: ``(key, label, shown by default)``.
-# The key matches ``data-col`` in the template. ledger.js remembers each
-# viewer's own choice of columns in localStorage.
+# The key matches ``data-col`` in the template. The site's Columns menu
+# (lnl.js) remembers each viewer's own choice of columns in localStorage.
 LEDGER_COLUMNS = (
     ('date', 'Date', True),
     ('description', 'Description', True),
@@ -312,11 +312,9 @@ def ledger(request):
         'h2': "Ledger",
         'fin_page': 'ledger',
         'page_obj': page,
-        # A receipt is only for those allowed to see receipts, so its column
-        # isn't offered to anyone else.
-        'columns': [column for column in LEDGER_COLUMNS
-                    if column[0] != 'receipt'
-                    or request.user.has_perm('finance.view_subledger_receipts')],
+        # The columns that start hidden, for the Columns menu. The template
+        # leaves the receipt column out for those who may not see receipts.
+        'hidden_cols': [key for key, _label, default in LEDGER_COLUMNS if not default],
         'result_count': paginator.count,
         'net_total': net_total,
         'revenue_total': revenue_total,

@@ -246,7 +246,10 @@ class LetterEditorTests(ViewTestCase):
         self.assertEqual(self.client.get(self.url).status_code, 403)
         self.assertNotContains(self.client.get(reverse('emails:preview-list')), self.url)
         self.may_edit()
-        self.assertOk(self.client.get(self.url))
+        self.assertContains(self.client.get(self.url), '>Save changes</button>')
+        # One name and one color for it, on the list and on the letter's own page
+        self.assertContains(self.client.get(reverse('emails:preview', args=['welcome'])),
+                            '<a class="btn btn-outline-primary" href="%s">' % self.url)
         self.assertContains(self.client.get(reverse('emails:preview-list')), self.url)
         self.assertEqual(self.client.get(reverse('emails:letter-edit', args=['meeting-notice'])).status_code, 403)
         self.assertEqual(self.client.get(reverse('emails:letter-edit', args=['bill'])).status_code, 403)

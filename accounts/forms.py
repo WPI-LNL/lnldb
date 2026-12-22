@@ -206,8 +206,8 @@ class UserEditForm(FieldAccessForm):
     """A person's profile form. Who can change what (``FieldAccess``):
 
     - the person themselves, unless their account is locked: their name, email and contact details, WPI box, class year,
-      nickname and pronouns, and their student ID while it is blank;
-    - someone with ``accounts.change_user``: another person's name, contact details, WPI box, class year and student ID,
+      nickname and pronouns, and their WPI ID while it is blank;
+    - someone with ``accounts.change_user``: another person's name, contact details, WPI box, class year and WPI ID,
       and their email when ``User.may_change_login`` allows it (a superuser's or an officer's is theirs or a superuser's
       to change);
     - ``accounts.change_membership``: groups, away date and officer title;
@@ -227,7 +227,7 @@ class UserEditForm(FieldAccessForm):
         about = ['first_name', 'last_name', 'username', 'email', 'nickname', 'pronouns']
         if instance_user == request_user or request_user.is_superuser:
             about.append(HTML("""<p class="mb-3">
-            <a class="lnl-section-more" href="{% url 'accounts:password' object.pk %}">Set a password for non-SSO login</a></p>"""))
+            <a class="lnl-section-more" href="{% url 'accounts:password' object.pk %}">Set an LNLDB password</a></p>"""))
         # In parts, listed beside the form (data.forms.Section), as every form in parts is.
         layout = [
             Section("Name and login", *about),
@@ -285,8 +285,11 @@ class UserEditForm(FieldAccessForm):
         fields = ['username', 'email', 'first_name', 'last_name', 'nickname', 'pronouns', 'groups', 'addr',
                   'wpibox', 'mdc', 'repeater_agreement', 'phone', 'class_year', 'student_id', 'away_exp', 'title']
         # Sentence case, as every label on the site; the model's own names stay for the admin.
-        labels = {'phone': "Phone number", 'addr': "Address or office",
+        labels = {'phone': "Phone number", 'addr': "Address or office", 'student_id': "WPI ID",
                   'wpibox': "WPI box number", 'away_exp': "Away until", 'mdc': "MDC"}
+        # In place of Django's line about permissions, written for the admin
+        help_texts = {'groups': "Active, Officer, Associate, Away, Inactive and Alumni are memberships. "
+                                "The rest give extra permissions."}
         widgets = {'groups': forms.CheckboxSelectMultiple}
 
     class FieldAccess:

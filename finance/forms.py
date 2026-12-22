@@ -2412,6 +2412,8 @@ class FRLineItemForm(forms.ModelForm):
             # dropdown's prompt. Blank is pending SGA approval, which the tag
             # under the box says (approval_state), so it is never read as $0.
             'amount_requested': forms.NumberInput(attrs={'title': 'Amount asked of SGA, in dollars'}),
+            # The site's dropdown, with its arrow, like Fiscal year above the table.
+            'lnl_spend_category': forms.Select(attrs={'class': 'form-select'}),
             'amount_awarded': forms.NumberInput(attrs={
                 'title': 'Amount SGA approved, in dollars. Leave blank while pending SGA approval; '
                          'enter 0 if SGA denied it.'}),

@@ -65,6 +65,7 @@
         var text = cssVar('--bs-secondary-color');
         var grid = cssVar('--bs-border-color-translucent');
         Chart.defaults.global.defaultFontColor = text;
+        Chart.defaults.global.defaultFontFamily = getComputedStyle(document.body).fontFamily;
         if (Chart.defaults.scale && Chart.defaults.scale.gridLines) {
             Chart.defaults.scale.gridLines.color = grid;
         }
@@ -213,24 +214,37 @@
             return a;
         }
 
+        /* A listbox may hold only options, so a heading is for the eye: each option's own words say where it leads. */
+        function head(text) {
+            var h = el('div', 'lnl-quick-head', text);
+            h.setAttribute('role', 'presentation');
+            h.setAttribute('aria-hidden', 'true');
+            return h;
+        }
+
         function draw(data) {
             list.textContent = '';
             active = -1;
             var n = 0;
             if (data.pages.length) {
-                list.appendChild(el('div', 'lnl-quick-head', 'Go to'));
+                list.appendChild(head('Go to'));
                 data.pages.forEach(function (p) {
                     list.appendChild(item(n++, p.url, KIND_ICON.page, p.label, p.where));
                 });
             }
             if (data.records.length) {
-                list.appendChild(el('div', 'lnl-quick-head', 'Found'));
+                list.appendChild(head('Found'));
                 data.records.forEach(function (r) {
                     var meta = (r.close ? 'close match · ' : '') + r.meta;
                     list.appendChild(item(n++, r.url, KIND_ICON[r.kind] || 'dot', r.label, meta));
                 });
             }
-            if (!n) { list.appendChild(el('div', 'lnl-quick-none', 'Nothing matches yet.')); }
+            if (!n) {
+                var none = el('div', 'lnl-quick-none', 'Nothing matches yet.');
+                none.setAttribute('role', 'option');
+                none.setAttribute('aria-disabled', 'true');
+                list.appendChild(none);
+            }
             var all = item(n, data.all_url, 'search', 'See all results for “' + data.q + '”', '');
             all.classList.add('lnl-quick-all');
             list.appendChild(all);
@@ -299,7 +313,10 @@
        lists the table's columns (th[data-col]) as checkboxes. What you untick is
        hidden by a style rule and remembered in this browser under the key, so each
        list keeps its own choice; columns named in data-lnl-columns-hidden start
-       hidden until you choose otherwise. Without JavaScript every column shows. */
+       hidden until you choose otherwise. Without JavaScript every column shows.
+       A heading that holds more than its name (a sort arrow) gives the name in
+       data-col-name, and each line of the menu carries its column in
+       data-lnl-column, so a page can leave one out. */
     function columnsMenu(box) {
         var table = document.querySelector(box.getAttribute('data-lnl-columns'));
         var menu = box.querySelector('.lnl-columns-menu');
@@ -324,6 +341,7 @@
             var col = th.getAttribute('data-col');
             var label = document.createElement('label');
             label.className = 'dropdown-item lnl-columns-item';
+            label.setAttribute('data-lnl-column', col);
             var check = document.createElement('input');
             check.type = 'checkbox';
             check.className = 'form-check-input me-2';
@@ -337,7 +355,8 @@
                 apply();
             });
             label.appendChild(check);
-            label.appendChild(document.createTextNode(th.textContent.replace(/\s+/g, ' ').trim()));
+            label.appendChild(document.createTextNode(
+                th.getAttribute('data-col-name') || th.textContent.replace(/\s+/g, ' ').trim()));
             menu.appendChild(label);
         });
         var reset = document.createElement('button');

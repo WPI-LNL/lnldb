@@ -28,7 +28,7 @@
                     {% else %}<span class="lnl-tag lnl-tag-info">New</span>{% if radio.owner.mdc %} MDC {{ radio.owner.mdc }}{% else %} {{ radio.owner }} has no MDC yet{% endif %}{% endif %}
                 </td>
                 <td class="text-end text-nowrap" data-col="actions">
-                    <a href="{% url 'accounts:radio-decide' radio.pk 'approve' %}" class="btn btn-outline-secondary">Approve</a>
+                    <a href="{% url 'accounts:radio-decide' radio.pk 'approve' %}" class="btn btn-primary">Approve</a>
                     <a href="{% url 'accounts:radio-decide' radio.pk 'turn-down' %}" class="btn btn-outline-secondary">Turn down</a>
                 </td>
             </tr>

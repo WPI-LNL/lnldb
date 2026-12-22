@@ -14,23 +14,12 @@
        title="Download every row these filters select, with every column, as CSV">
         <span class="bi bi-download"></span> Download CSV
     </a>
-    {# ---- Column visibility ---- #}
-    <div class="btn-group">
-        <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
-            <span class="bi bi-list-ul"></span> Columns
-        </button>
-        <ul class="dropdown-menu dropdown-menu-end lnl-columns-menu" id="fin-column-picker">
-            {% for key, label, default in columns %}
-                <li>
-                    <a href="#" class="dropdown-item fin-col-toggle" data-col="{{ key }}">
-                        <input type="checkbox" class="fin-col-check" data-col="{{ key }}"
-                               {% if default %}checked{% endif %}> {{ label }}
-                    </a>
-                </li>
-            {% endfor %}
-            <li><hr class="dropdown-divider"></li>
-            <li><a class="dropdown-item" href="#" id="fin-col-reset">Reset to defaults</a></li>
-        </ul>
+    {# Which columns to show, remembered in this browser. The site's Columns menu, drawn by lnl.js. #}
+    <div class="dropdown" id="fin-ledger-columns" data-lnl-columns="#fin-ledger-table"
+         data-lnl-columns-key="finance:ledger" data-lnl-columns-hidden="{{ hidden_cols|join:',' }}" hidden>
+        <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-layout-three-columns" aria-hidden="true"></i> Columns</button>
+        <div class="dropdown-menu dropdown-menu-end lnl-columns-menu"></div>
     </div>
 {% endblock %}
 
@@ -164,23 +153,25 @@
                     <tr>
                         {% if can_edit %}
                             <th style="width:28px;">
-                                <input type="checkbox" id="fin-select-all" title="Select all on this page" aria-label="Select all on this page">
+                                <label class="fin-row-select" title="Select all on this page">
+                                    <input type="checkbox" id="fin-select-all" aria-label="Select all on this page">
+                                </label>
                             </th>
                         {% endif %}
-                        <th data-col="date"><a href="{% sort_url 'date' %}">Date{% sort_indicator 'date' %}</a></th>
-                        <th data-col="description"><a href="{% sort_url 'description' %}">Description{% sort_indicator 'description' %}</a></th>
+                        <th data-col="date" data-col-name="Date"><a href="{% sort_url 'date' %}">Date{% sort_indicator 'date' %}</a></th>
+                        <th data-col="description" data-col-name="Description"><a href="{% sort_url 'description' %}">Description{% sort_indicator 'description' %}</a></th>
                         <th data-col="payee">Payee</th>
-                        <th data-col="amount" class="lnl-num"><a href="{% sort_url 'amount' %}">Amount{% sort_indicator 'amount' %}</a></th>
-                        <th data-col="type"><a href="{% sort_url 'type' %}">Type{% sort_indicator 'type' %}</a></th>
-                        <th data-col="status"><a href="{% sort_url 'status' %}">Status{% sort_indicator 'status' %}</a></th>
+                        <th data-col="amount" data-col-name="Amount" class="lnl-num"><a href="{% sort_url 'amount' %}">Amount{% sort_indicator 'amount' %}</a></th>
+                        <th data-col="type" data-col-name="Type"><a href="{% sort_url 'type' %}">Type{% sort_indicator 'type' %}</a></th>
+                        <th data-col="status" data-col-name="Status"><a href="{% sort_url 'status' %}">Status{% sort_indicator 'status' %}</a></th>
                         <th data-col="partition">Partition</th>
                         <th data-col="event">Event</th>
                         <th data-col="client_type">Client type</th>
                         <th data-col="services">Services</th>
-                        <th data-col="fund_source"><a href="{% sort_url 'fund_source' %}">Fund{% sort_indicator 'fund_source' %}</a></th>
-                        <th data-col="spend_category"><a href="{% sort_url 'spend_category' %}">Spend category{% sort_indicator 'spend_category' %}</a></th>
+                        <th data-col="fund_source" data-col-name="Fund"><a href="{% sort_url 'fund_source' %}">Fund{% sort_indicator 'fund_source' %}</a></th>
+                        <th data-col="spend_category" data-col-name="Spend category"><a href="{% sort_url 'spend_category' %}">Spend category{% sort_indicator 'spend_category' %}</a></th>
                         <th data-col="fr_line" title="The funding request or budget line spending is charged to, or the request or budget SGA paid for">SGA line</th>
-                        <th data-col="project"><a href="{% sort_url 'project' %}">Project{% sort_indicator 'project' %}</a></th>
+                        <th data-col="project" data-col-name="Project"><a href="{% sort_url 'project' %}">Project{% sort_indicator 'project' %}</a></th>
                         <th data-col="workday_ref">Workday ref</th>
                         <th data-col="ledger_account">Ledger acct</th>
                         {% if sees_receipts %}<th data-col="receipt">Receipt</th>{% endif %}
@@ -191,7 +182,7 @@
                     {% for entry in page_obj %}
                         <tr class="{% if entry.is_projection %}lnl-row-projection{% endif %}" data-pk="{{ entry.pk }}">
                             {% if can_edit %}
-                                <td><input type="checkbox" class="fin-row-check" value="{{ entry.pk }}" aria-label="Select {{ entry.description|default:"(untitled)" }}, {{ entry.amount|money }}"></td>
+                                <td><label class="fin-row-select"><input type="checkbox" class="fin-row-check" value="{{ entry.pk }}" aria-label="Select {{ entry.description|default:"(untitled)" }}, {{ entry.amount|money }}"></label></td>
                             {% endif %}
                             <td data-col="date" class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
                             <td data-col="description">

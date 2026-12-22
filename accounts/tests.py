@@ -1915,3 +1915,55 @@ class OnboardingTestCase(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), step2), reverse("home"))
         self.user.refresh_from_db()
         self.assertEqual((self.user.phone, self.user.addr), ('(555) 555-5555', '123 Main St, Apt 1\nWorcester, MA'))
+
+
+class WordsAndPiecesTests(ViewTestCase):
+    """One name for a thing on every page, and the shared pieces where a page needs them."""
+
+    def test_the_wpi_id_and_the_lnldb_password_have_one_name_each(self):
+        Group.objects.create(name="Active").user_set.add(self.user)
+        self.user.is_superuser = True
+        self.user.save()
+        page = self.client.get(reverse("accounts:update", args=[self.user.pk]))
+        self.assertEqual(page.context['form'].fields['student_id'].label, "WPI ID")
+        self.assertContains(page, "Set an LNLDB password")
+        self.assertNotContains(page, "A user will get all permissions")
+        self.assertContains(page, "are memberships")
+        self.assertContains(self.client.get(reverse("accounts:password", args=[self.user.pk])), "Set an LNLDB password")
+        self.user.student_id = 123456789
+        self.user.save()
+        profile = self.client.get(reverse("accounts:detail", args=[self.user.pk]))
+        self.assertContains(profile, "<th>WPI ID</th>", html=True)
+        self.assertNotContains(profile, "Student ID")
+
+    def test_every_box_of_the_wizard_has_a_label_of_its_own(self):
+        self.user.onboarded = False
+        self.user.save()
+        info = onboarding.OnboardingUserInfoForm(instance=self.user)
+        contact = onboarding.OnboardingContactInfoForm(False)
+        for form in (info, contact):
+            self.assertEqual([name for name, field in form.fields.items() if not field.label and field.label is not None],
+                             [])
+        self.assertEqual((info.fields['student_id'].label, info.fields['wpibox'].label), ("WPI ID", "WPI box number"))
+        page = self.client.get(reverse("accounts:onboarding-wizard"))
+        self.assertContains(page, "First name")
+        self.assertNotContains(page, '<label class="form-label">Name')
+
+    def test_a_member_list_keeps_its_names_on_screen_on_a_phone(self):
+        Group.objects.create(name="Active").user_set.add(self.user)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_member"))
+        self.assertContains(self.client.get(reverse("accounts:active")), "lnl-pin-first")
+
+    def test_the_radio_queue_has_one_main_button(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="edit_mdc"))
+        radio = models.Radio.objects.create(owner=self.user, manufacturer="Motorola", radio_model="XPR 7550",
+                                            status=models.Radio.ASKED)
+        page = self.client.get(reverse("accounts:radio-requests"))
+        self.assertContains(page, '<a href="%s" class="btn btn-primary">Approve</a>'
+                            % reverse("accounts:radio-decide", args=[radio.pk, 'approve']), html=True)
+
+    def test_the_secretary_is_told_what_puts_someone_on_each_list(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
+        page = self.client.get(reverse("accounts:secretary_dashboard"))
+        self.assertContains(page, "fewer than 4 hour entries and fewer than 4 General meetings in the last 8 weeks")
+        self.assertContains(page, "In no group, with hours or a meeting in the last 8 weeks.")

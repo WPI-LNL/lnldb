@@ -96,6 +96,14 @@ class MeetingsViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("meetings:att-dl", args=[self.meeting.pk, self.attachment.pk])))
 
+    def test_a_closed_file_says_so_on_the_meetings_page(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_mtg_attendance", "view_mtg_closed")))
+        page = reverse("meetings:detail", args=[self.meeting.pk])
+        tag = '<span class="lnl-tag">Closed</span>'
+        self.assertNotContains(self.client.get(page), tag)
+        models.MtgAttachment.objects.update(private=True)
+        self.assertContains(self.client.get(page), tag, count=1)
+
     def test_rm_att(self):
         # By default, should not have permission to delete attachments
         self.assertOk(self.client.post(reverse("meetings:att-rm", args=[self.meeting.pk, self.attachment.pk])), 403)
@@ -820,11 +828,11 @@ class MeetingEmailTest(ViewTestCase):
             meeting=self.meeting, addtl_message='Bring gloves',
             email_to=models.TargetEmailList.objects.create(name='All', email='crew@example.test'))
         notice.events.add(Event2019Factory.create(event_name='Spring Fling', approved=True))
-        self.assertTrue(notice.subject.endswith('2027-01-14'))
+        self.assertTrue(notice.subject.endswith('Thursday, January 14'))  # in words, as the notice has it
         email = generate_notice_cc_email(notice)
         self.assertIn('href="%s"' % (get_host() + reverse('emails:post-meeting', args=[notice.uuid])),
                       email.alternatives[0][0])
-        self.assertIn('2027-01-14', email.body)
+        self.assertIn('Thursday, January 14', email.body)
         self.assertIn('Spring Fling', email.body)
         self.assertIn('Bring gloves', email.body)
         self.assertNotIn(r'\t', email.body)
@@ -933,10 +941,11 @@ class ScheduledNoticeTest(ViewTestCase):
         self.post()
         page = reverse('meetings:detail', args=[self.meeting.pk])
         edit = reverse('meetings:email-edit', args=[self.meeting.pk, models.MeetingAnnounce.objects.get().pk])
-        for wanted in ('Send meeting email', edit):
+        for wanted in ('Write meeting notice', edit):
             self.assertContains(self.client.get(page), wanted)
+        self.assertContains(self.client.get(page), 'Meeting notice · %s' % models.MeetingAnnounce.objects.get().subject)
         self.user.user_permissions.remove(Permission.objects.get(codename='send_mtg_notice'))
-        for wanted in ('Send meeting email', edit):
+        for wanted in ('Write meeting notice', edit):
             self.assertNotContains(self.client.get(page), wanted)
 
     def test_the_events_tab_folds_a_description_from_a_button_so_the_rows_links_work(self):
@@ -974,6 +983,8 @@ class ScheduledNoticeTest(ViewTestCase):
             'events': [], 'addtl_message': 'Crew list.', 'email_to': self.recipient.pk, 'schedule': 'x',
             'send_at_0': day, 'send_at_1': time})
         self.assertEqual(mail.outbox, [])
+        row = 'Crew list <span class="lnl-tag lnl-tag-warn">Scheduled</span>'  # the row says which email it is
+        self.assertContains(self.client.get(reverse('meetings:detail', args=[self.meeting.pk])), row)
         models.CCNoticeSend.objects.update(send_at=timezone.now())
         self.run_jobs()
         cc = models.CCNoticeSend.objects.get()

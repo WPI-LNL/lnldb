@@ -134,7 +134,7 @@
                             {{ e.location }}
                         </td>
                         <td data-label="Services">
-                            {% for s in e.allservices %}<i class="{{ s.i }} me-1" title="{{ s.title }}" aria-label="{{ s.title }}"></i>{% empty %}{{ None|or_dash }}{% endfor %}
+                            {% for s in e.allservices %}{% if forloop.first %}{{ s.title|capfirst }}{% else %}, {{ s.title }}{% endif %}{% empty %}{{ None|or_dash }}{% endfor %}
                         </td>
                         <td data-label="Status">
                             {{ e|off_mark }}{{ e.status }}
@@ -154,7 +154,7 @@
     <div class="row">
         <div class="col-md-12">
             <h2 class="lnl-section-title">Change history</h2>
-            <table class="table">
+            <table class="table lnl-stack-table">
                 <thead><tr>
                     <th>Date</th>
                     <th>User</th>
@@ -162,17 +162,17 @@
                 </tr></thead>
                 {% for version in history %}
                     <tr>
-                        <td>
+                        <td data-label="Date">
                             {{ version.revision.date_created }}
                         </td>
-                        <td>
+                        <td data-label="User">
                             {% if version.revision.user %}
                                 {{ version.revision.user }}
                             {% else %}
                                 <span class="lnl-na" title="None">&mdash;</span>
                             {% endif %}
                         </td>
-                        <td class="text-break">{{ version.revision.comment|or_dash }}</td>
+                        <td class="text-break" data-label="Comment">{{ version.revision.comment|or_dash }}</td>
                     </tr>
                 {% empty %}
                     <tr><td colspan="3" class="text-body-secondary">No changes yet.</td></tr>

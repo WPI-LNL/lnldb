@@ -137,7 +137,7 @@ def term_buttons(today=None):
 
     def last(term):
         return term.classes_end + datetime.timedelta(days=max(5 - term.classes_end.weekday(), 0))
-    buttons = format_html_join(' ', '<button type="button" class="btn btn-sm btn-outline-secondary" data-fill-dates='
+    buttons = format_html_join(' ', '<button type="button" class="btn btn-outline-secondary" data-fill-dates='
                                '"id_date_first id_date_second {} {}">{}</button>',
                                ((max(t.classes_start, today).isoformat(), last(t).isoformat(),
                                  terms.code_of(t.term, t.year)) for t in ahead))
@@ -406,13 +406,13 @@ class PITRequestForm(forms.ModelForm):
             Field('level'),
             Field('scheduled_for', css_class="form-control"),
             FormActions(
-                Submit('save', 'Submit request'),
+                Submit('save', 'Request PIT'),
             )
         )
         super().__init__(*args, **kwargs)
 
     level = forms.ModelChoiceField(queryset=PITLevel.objects.all(), empty_label=None, label="PIT")
-    scheduled_for = SplitDateTimeField(label="Request date / time", required=False)
+    scheduled_for = SplitDateTimeField(label="Date and time you would like", required=False)
 
     class Meta:
         model = PitRequest
@@ -433,7 +433,7 @@ class PITRequestAdminForm(PITRequestForm):
             )
         )
 
-    scheduled_for = SplitDateTimeField(label="Date / time", required=True)
+    scheduled_for = SplitDateTimeField(label="Date and time", required=True)
     approved = forms.BooleanField(label="Approve", required=False,
             help_text='Approves the request and schedules the PIT.')
 

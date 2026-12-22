@@ -757,11 +757,11 @@ def shame(request):
 
 
 class PasswordSetView(mixins.SetFormMsgMixin, generic.FormView):
-    """Set a non-SSO login password"""
+    """Set an LNLDB password, the one the login page's own form takes."""
     model = get_user_model()
     user = None
     template_name = 'form_crispy.html'
-    msg = "Set non-SSO login password"
+    msg = "Set an LNLDB password"
 
     def form_valid(self, form):
         form.save()

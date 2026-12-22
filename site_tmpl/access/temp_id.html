@@ -20,7 +20,7 @@
         <form method="post" action="{% url 'access:temp-id-step' made.pk 'put-in' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-primary">Mark put in</button></form>
     {% endif %}
     {% if may_withdraw %}
-        <form method="post" action="{% url 'access:temp-id-step' made.pk 'withdraw' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Withdraw</button></form>
+        <form method="post" action="{% url 'access:temp-id-step' made.pk 'withdraw' %}" class="d-inline" data-confirm="Withdraw this request?" data-confirm-button="Withdraw">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Withdraw</button></form>
     {% endif %}
 {% endblock %}
 

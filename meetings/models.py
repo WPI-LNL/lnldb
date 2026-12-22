@@ -8,6 +8,7 @@ from django.conf import settings
 from django.db import models
 from django.urls.base import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 import reversion
 from django.core.exceptions import ValidationError
@@ -294,7 +295,7 @@ class CCNoticeSend(models.Model):
     @property
     def subject(self):
         """The crew list email's subject."""
-        return "Lens and Lights Crew List for %s" % timezone.localtime(self.meeting.datetime).date()
+        return "Lens and Lights Crew List for %s" % date_format(timezone.localtime(self.meeting.datetime), 'l, F j')
 
     @property
     def reverse_ordered_events(self):

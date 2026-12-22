@@ -340,6 +340,16 @@ class SearchPageTests(ViewTestCase):
                 OrgFactory.create(name='Zebra Club %d' % Organization.objects.count()).events.add(self.event)
         self.assertQueriesHold(reverse('search') + '?q=zebra', clients)
 
+    def test_large_counts_are_grouped(self):
+        Organization.objects.bulk_create(
+            Organization(name='Quokka Club %d' % n, user_in_charge=self.user) for n in range(1001))
+        response = self.client.get(reverse('search'), {'q': 'quokka'})
+        self.assertContains(response, '1,001 found')
+        self.assertContains(response, '<span class="lnl-count">1,001</span>')
+        self.assertContains(response, 'All 1,001 ')
+        self.assertContains(response, '">1,001</span>', count=3)    # and on the Everything and Clients scopes
+        self.assertNotContains(response, '1001')
+
     def test_nothing_found(self):
         response = self.client.get(reverse('search'), {'q': 'qwzx'})
         self.assertContains(response, 'Nothing matches')

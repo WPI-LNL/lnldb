@@ -206,7 +206,8 @@ class GroupPageTests(ViewTestCase):
         url = reverse('events:group', args=[self.group.pk])
         self.put(show('Secret Session', visibility='officers', visibility_by_hand=True))
         self.assertEqual(self.client.get(url).status_code, 403)
-        self.assertNotContains(self.client.get(reverse('events:programs')), 'NSO')
+        # As a word: the three letters can turn up inside the page's random CSRF token
+        self.assertNotRegex(self.client.get(reverse('events:programs')).content.decode(), r'\bNSO\b')
         self.put(show('Open Session'))
         for page in (url, reverse('events:program', args=[self.program.pk])):
             self.assertContains(self.client.get(page), 'Open Session')

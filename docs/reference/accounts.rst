@@ -27,7 +27,7 @@ Logging in
 ``/login/`` (``accounts.views.smart_login``) offers *Sign in with Microsoft* when ``SAML2_ENABLED`` is on, and an
 LNLDB password. Someone who ticked *Always send me to Microsoft from now on* (the ``prefer_saml`` cookie) goes
 straight there. ``/local/login/`` is the same page, but never sends anyone straight to Microsoft. *Forgot password?*
-emails a link to set a new one. *Set a password for non-SSO login*, on the edit form, is for the person themselves, or
+emails a link to set a new one. *Set an LNLDB password*, on the edit form, is for the person themselves, or
 a superuser for anyone (``PasswordSetView``).
 
 Preferences
@@ -202,7 +202,7 @@ everyone else.
 WPI IDs
 -------
 
-A person's WPI ID (``User.student_id``, shown as *Student ID*) is how a card swipe at check-in finds them
+A person's WPI ID (``User.student_id``, *Student ID* in the admin) is how a card swipe at check-in finds them
 (``events.views.crew``), and it goes on the card access request sheets. WPI's Microsoft directory keeps it as
 ``employeeId``, and ``accounts/graph.py`` fills it in from there:
 

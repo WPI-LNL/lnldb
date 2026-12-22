@@ -1,7 +1,8 @@
 """The charts' answers, on invented events: what each counts, and the rules every chart keeps."""
-import datetime
 import json
+import re
 from decimal import Decimal
+from pathlib import Path
 
 from django.db import connection
 from django.test import TestCase
@@ -79,6 +80,21 @@ class EveryChartTests(Shows, TestCase):
                 self.assertEqual(len(series.data), len(answer.labels), chart.key)
             self.assertEqual(len(answer.rows()), len(answer.labels), chart.key)
             json.dumps(answer.payload())
+
+    def test_every_color_a_chart_names_is_a_token_of_the_theme(self):
+        static = Path(__file__).resolve().parents[2] / 'static'
+        defined = set(re.findall(r'(--lnl-[\w-]+):', (static / 'css' / 'lnl-theme.css').read_text(encoding='utf-8')))
+        named = set(re.findall(r"'(--lnl-[\w-]+)'", (static / 'js' / 'analytics.js').read_text(encoding='utf-8')))
+        self.assertTrue(named)
+        self.assertLessEqual(named | set(charts.COLORS) | {PURPLE, GRAY}, defined)
+        # The first colors are the ones that show on a white panel, and none of them is the purple one.
+        self.assertEqual(charts.COLORS[:4], tuple('--lnl-chart-%d' % n for n in (1, 4, 8, 3)))
+        self.assertNotIn('--lnl-chart-5', charts.COLORS)
+
+    def test_the_line_under_the_first_chart_reads_as_a_sentence(self):
+        self.assertTrue(self.answer('over-time').covers.startswith('Events held, by kind of event.'))
+        self.assertTrue(self.answer('over-time', count='value', split='service').covers
+                        .startswith('Service value of events held, by service.'))
 
     def test_no_chart_asks_the_database_more_as_events_are_added(self):
         def count():

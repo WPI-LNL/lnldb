@@ -471,3 +471,13 @@ class TrainingTests(ViewTestCase):
         models.Trainee.objects.filter(person=self.user2).update(expiration_date=date.today() - timedelta(days=1))
         resp = self.client.get(reverse("members:authorization"))
         self.assertNotContains(resp, self.user2.email)
+
+
+class AuthorizationPageTests(ViewTestCase):
+    """The page Campus Police read (``views.authorization``)."""
+
+    def test_an_empty_list_says_so_with_no_heading_over_nothing(self):
+        page = self.client.get(reverse("members:authorization"))
+        self.assertContains(page, "No authorized callers on record.")
+        self.assertContains(page, "No one is trained and authorized on record.")
+        self.assertNotContains(page, "<thead")

@@ -307,6 +307,9 @@ class LinkRuleTests(TestCase):
             for name in files:
                 text = pathlib.Path(root, name).read_text(encoding='utf-8')
                 found += [name for tag in re.findall(r'<a\b[^>]*target="_blank"[^>]*>', text) if 'noopener' not in tag]
+        # A link written in Python (a form's layout) is held to the same
+        for rel, text in our_python():
+            found += [rel for tag in re.findall(r'<a\b[^>]*target="_blank"[^>]*>', text) if 'noopener' not in tag]
         self.assertEqual(found, [])
 
     @override_settings(GA_ID='')
@@ -332,6 +335,35 @@ class DesignRuleTests(SimpleTestCase):
         """ Words for screen readers are positioned, so they hang outside a box that isn't, and the page slides. """
         with open(os.path.join(REPO, 'static', 'css', 'lnl-theme.css'), encoding='utf-8') as f:
             self.assertIn('.lnl-table-wrap, .table-responsive { position: relative; }', f.read())
+
+    def test_an_error_message_is_drawn_like_every_other_error(self):
+        """ Django tags messages.error() "error", which base.html writes as alert-error: it shares alert-danger's rule. """
+        with open(os.path.join(REPO, 'static', 'css', 'lnl-theme.css'), encoding='utf-8') as f:
+            css = f.read()
+        self.assertEqual(re.findall(r'^[^{}\n]*\.alert-error[^{}\n]*\{', css, re.M), ['.alert-danger, .alert-error {'])
+        self.assertNotIn('var(--bs-', re.search(r'\.alert-debug \{[^}]*\}', css).group(0))
+
+    def test_the_search_drop_down_is_big_enough_for_a_thumb(self):
+        """ Its rows grow with the menus on a touch screen, and only there. """
+        with open(os.path.join(REPO, 'static', 'css', 'lnl-theme.css'), encoding='utf-8') as f:
+            css = f.read()
+        rule = '.lnl-quick-item { padding-top: .7rem; padding-bottom: .7rem; }'
+        touch = css.index('/* ---- Touch screens')
+        self.assertIn(rule, css[touch:])
+        self.assertNotIn(rule, css[:touch])
+
+    def test_the_search_drop_down_holds_only_options(self):
+        """ It is a listbox, which may own nothing but options: a heading is hidden from a screen reader, and the line
+        that says nothing matched is an option that can't be chosen, so it is read. """
+        with open(os.path.join(STATIC_JS, 'lnl.js'), encoding='utf-8') as f:
+            script = f.read()
+        self.assertNotIn("appendChild(el('div', 'lnl-quick-", script)
+        self.assertIn("h.setAttribute('aria-hidden', 'true')", script)
+        self.assertIn("none.setAttribute('role', 'option')", script)
+
+    def test_charts_are_in_the_pages_font(self):
+        with open(os.path.join(STATIC_JS, 'lnl.js'), encoding='utf-8') as f:
+            self.assertIn('Chart.defaults.global.defaultFontFamily = getComputedStyle(document.body).fontFamily', f.read())
 
     def test_a_stacked_tables_cells_say_what_they_are(self):
         """ On a phone the column names are gone, so a cell names itself or is one the theme places by data-col. """

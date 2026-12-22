@@ -100,6 +100,9 @@
     --lnl-chart-6: #edc948;
     --lnl-chart-7: #76b7b2;
     --lnl-chart-8: #9c755f;
+    /* A series that is only there to compare against (last year), or can't be placed. It stays behind the others,
+       so it is darker on a dark page. */
+    --lnl-chart-quiet: var(--lnl-muted);
     --lnl-ok-strong: #59a14f;
     --lnl-alert-strong: #e15759;
     --lnl-warn-strong: #d9a441;
@@ -115,6 +118,7 @@
     --lnl-icon-date: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23a3adb8'%3e%3cpath d='M14 0H2a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2M1 3.857C1 3.384 1.448 3 2 3h12c.552 0 1 .384 1 .857v10.286c0 .473-.448.857-1 .857H2c-.552 0-1-.384-1-.857z'/%3e%3cpath d='M6.5 7a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m-9 3a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m-9 3a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2'/%3e%3c/svg%3e");
     --lnl-icon-time: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23a3adb8'%3e%3cpath d='M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z'/%3e%3cpath d='M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0'/%3e%3c/svg%3e");
     --lnl-faint: #66717d;
+    --lnl-chart-quiet: #66717d;
     --lnl-emphasis: #f5f7fa;
 
     --lnl-surface: var(--bs-body-bg);
@@ -373,7 +377,7 @@ code {
 .alert-success { --bs-alert-color: var(--lnl-ok); --bs-alert-bg: var(--lnl-ok-bg); --bs-alert-border-color: var(--lnl-ok-border); --bs-alert-link-color: var(--lnl-ok); }
 .alert-info { --bs-alert-color: var(--lnl-accent); --bs-alert-bg: var(--lnl-accent-soft); --bs-alert-border-color: var(--lnl-accent-border); --bs-alert-link-color: var(--lnl-accent-dark); }
 .alert-warning { --bs-alert-color: var(--lnl-warn); --bs-alert-bg: var(--lnl-warn-bg); --bs-alert-border-color: var(--lnl-warn-border); --bs-alert-link-color: var(--lnl-warn); }
-.alert-danger { --bs-alert-color: var(--lnl-alert); --bs-alert-bg: var(--lnl-alert-bg); --bs-alert-border-color: var(--lnl-alert-border); --bs-alert-link-color: var(--lnl-alert); }
+.alert-danger, .alert-error { --bs-alert-color: var(--lnl-alert); --bs-alert-bg: var(--lnl-alert-bg); --bs-alert-border-color: var(--lnl-alert-border); --bs-alert-link-color: var(--lnl-alert); }
 .alert .alert-link, .alert a:not(.btn) { font-weight: 600; }
 
 /* ---- Tables -------------------------------------------------------------------
@@ -1108,17 +1112,12 @@ tr.lnl-row-projection > *::after {
 
 
 /* ---- Messages ---------------------------------------------------------------
-   Django's messages framework tags errors "error"; Bootstrap calls the style "danger". */
-.alert-error {
-    --bs-alert-color: var(--bs-danger-text-emphasis);
-    --bs-alert-bg: var(--bs-danger-bg-subtle);
-    --bs-alert-border-color: var(--bs-danger-border-subtle);
-    --bs-alert-link-color: var(--bs-danger-text-emphasis);
-}
+   Django's messages framework tags errors "error"; Bootstrap calls the style "danger". It is drawn with .alert-danger,
+   above. */
 .alert-debug {
-    --bs-alert-color: var(--bs-secondary-text-emphasis);
-    --bs-alert-bg: var(--bs-secondary-bg-subtle);
-    --bs-alert-border-color: var(--bs-secondary-border-subtle);
+    --bs-alert-color: var(--lnl-text-soft);
+    --bs-alert-bg: var(--lnl-surface-tint);
+    --bs-alert-border-color: var(--lnl-border);
 }
 
 /* ---- Icons -------------------------------------------------------------------
@@ -1709,9 +1708,13 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
     color: var(--bs-body-color);
 }
 .lnl-goto a:hover, .lnl-goto a:focus-visible { background-color: var(--bs-tertiary-bg); text-decoration: none; }
-.lnl-goto a > span:first-of-type { font-weight: 600; }
+/* Where the page is gives way before its name wraps; the name wraps only when it is wider than the row. */
+.lnl-goto a > span:first-of-type { flex-shrink: 0; max-width: calc(100% - 1.5rem); font-weight: 600; }
 .lnl-goto .bi { color: var(--bs-secondary-color); }
-.lnl-goto-where { margin-left: auto; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption); white-space: nowrap; }
+.lnl-goto-where {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis;
+    margin-left: auto; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption); white-space: nowrap;
+}
 
 /* The top bar's box: a drop-down of pages and records while you type. */
 .lnl-search kbd {
@@ -2309,6 +2312,7 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
     .lnl-tick-tiles .form-check-label { padding: 0; }
 
     .dropdown-menu { --bs-dropdown-item-padding-y: .7rem; }
+    .lnl-quick-item { padding-top: .7rem; padding-bottom: .7rem; }
     .lnl-columns-item, .lnl-choices-item { min-height: 2.75rem; }
     .lnl-tabs { --bs-nav-link-padding-y: .9rem; }
     .lnl-scroll-tabs { --bs-nav-link-padding-y: .85rem; }
@@ -2324,12 +2328,14 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
 
     .lnl-row-title, .lnl-row-tag a, .lnl-section-more, .lnl-jumps a, a.lnl-card-note, .table a:not(.btn), .lnl-links a, .lnl-goto a, summary > a,
     :is(.card-title, .lnl-section-title, .lnl-subsection-title, .lnl-opening-what, .lnl-stat-sub) > a, .lnl-film-showings a,
-    .lnl-tap-list > li > a, .fin-kv dd a, :is(.card-body, .card-body > p, .card-header) > a:not(.btn), .tab-pane p > a:only-child {
+    .lnl-tap-list > li > a, .fin-kv dd a, :is(.card-body, .card-body > p, .card-header) > a:not(.btn), .tab-pane p > a:only-child,
+    .lnl-page-sub a:not(.btn), .lnl-section-note a {
         padding-top: .6rem;
         padding-bottom: .6rem;
     }
     /* Links and tick boxes listed one under the other, with room between two. */
     .lnl-tap-list > li { padding: .5rem 0; }
+    .lnl-page-sub > div { padding: .35rem 0; }  /* a line of links under the header: room between two */
     .lnl-film-showings li { padding-top: .35rem; padding-bottom: .35rem; }
     .lnl-film-showing-card-nights a { padding-top: .4rem; padding-bottom: .8rem; }  /* nearer its own night */
     .lnl-repeat-list { row-gap: .75rem; }

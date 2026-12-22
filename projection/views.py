@@ -181,14 +181,14 @@ def bulk_projection(request):
     if not request.GET:  # step one
         return render(request, "form_crispy.html", {
             'form': BulkCreateForm(user=request.user),
-            'msg': "Bulk film addition"
+            'msg': "Bulk add films"
         })
 
     basicinfoform = BulkCreateForm(request.GET, user=request.user)
     if not basicinfoform.is_valid():  # step one again, with its errors
         return render(request, "form_crispy.html", {
             'form': basicinfoform,
-            'msg': "Bulk film addition (errors)"
+            'msg': "Bulk add films"
         })
 
     # Step two: one form per week in the range.
@@ -226,7 +226,7 @@ def bulk_projection(request):
         context['sub'] = ("Not on the films page. Type the titles you know; the rest stay %s: TBD until filled in "
                           "under Film showings. Skip a week with its ×. Every showing is at %s." % (series, at))
     else:
-        context['msg'] = "Bulk film addition: the weeks"
+        context['msg'] = "Bulk add films: the weeks"
         context['sub'] = ("On the films page. Type the films you know, such as Jaws in 35mm; fill in the rest later "
                           "under Film showings. Skip a week with its ×. Every showing is at %s." % at)
     context['helper'] = DateEntryFormSetBase().helper

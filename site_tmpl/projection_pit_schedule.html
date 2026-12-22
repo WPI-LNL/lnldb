@@ -7,6 +7,7 @@
 {% block page %}
     <section class="lnl-section">
         <h2 class="lnl-section-title">Approved</h2>
+        {% if approved %}
         <div class="lnl-table-wrap">
             <table class="table lnl-table lnl-stack-table">
                 <thead><tr>
@@ -26,20 +27,20 @@
                                 {% csrf_token %}
                                 <button class="btn btn-primary" type="submit">Complete</button>
                             </form>
-                            <a href="{% url "projection:manage-request" pit.id %}" class="btn btn-outline-secondary">Modify</a>
+                            <a href="{% url "projection:manage-request" pit.id %}" class="btn btn-outline-primary">Edit</a>
                             <a href="{% url "projection:cancel-request" pit.id %}" class="btn btn-outline-secondary">Cancel</a>
                         </td>
                     </tr>
-                {% empty %}
-                    <tr><td colspan="4">There are currently no PITs scheduled</td></tr>
                 {% endfor %}
                 </tbody>
             </table>
         </div>
+        {% else %}<p class="lnl-empty">No PITs scheduled.</p>{% endif %}
     </section>
 
     <section class="lnl-section">
         <h2 class="lnl-section-title">Pending</h2>
+        {% if pending %}
         <div class="lnl-table-wrap">
             <table class="table lnl-table lnl-stack-table">
                 <thead><tr>
@@ -61,11 +62,10 @@
                             <a href="{% url "projection:cancel-request" pit.id %}" class="btn btn-outline-secondary">Cancel</a>
                         </td>
                     </tr>
-                {% empty %}
-                    <tr><td colspan="5">There are currently no new PIT requests to review</td></tr>
                 {% endfor %}
                 </tbody>
             </table>
         </div>
+        {% else %}<p class="lnl-empty">No requests to review.</p>{% endif %}
     </section>
 {% endblock %}

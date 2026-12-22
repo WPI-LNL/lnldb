@@ -93,7 +93,8 @@ def myorgform(request):
 
 @login_required
 def myevents(request):
-    """My events: what the person chiefed, the events of their clients, what they submitted, and their hours. Reports
+    """My events: what the person chiefed, the events of their clients, what they asked for or entered
+    (the same events as My workorders lists), and their hours. Reports
     still owed come first, by the same rule as Home's, each with its one blue button; the rest of what they chiefed is a
     quiet list, a page at a time."""
     # A chief of two departments has two rows on an event, and owes it one report
@@ -107,7 +108,8 @@ def myevents(request):
                'did_cc_report': set(CCReport.objects.filter(crew_chief=request.user, draft=False).values_list('event', flat=True)),
                'orgs': request.user.all_orgs.prefetch_related(
                    Prefetch('events', queryset=with_bills(BaseEvent.objects.select_related('location')))),
-               'submitted_events': with_bills(request.user.submitter.select_related('location')),
+               'submitted_events': with_bills(BaseEvent.objects.filter(
+                   Q(submitted_by=request.user) | Q(contact=request.user)).select_related('location')),
                'hours': request.user.hours.select_related('event__location', 'category', 'service__category')}
 
     context.update(request.user.hours.aggregate(totalhours=Sum('hours')))

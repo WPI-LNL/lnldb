@@ -35,7 +35,7 @@
     </tr>
 </table>
 <hr>
-<div class="row mt-4">
+<div class="row g-4 mt-0">
     <div class="col-md-6">
         <h2 class="lnl-section-title">Reports</h2> 
         {% include 'partials/_reports.html' with reports=event.submitted_reports %}
@@ -85,6 +85,6 @@
 
 
 
-{% crispy formset %}
+<div class="lnl-form-page">{% crispy formset %}</div>
 
 {% endblock %}

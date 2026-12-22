@@ -31,6 +31,24 @@ class PermissionTests(ViewTestCase):
         # Nothing but the one permission: no add, change or delete.
         self.assertEqual(Permission.objects.filter(content_type__app_label='analytics').count(), 1)
 
+    def test_an_earlier_branchs_permission_of_the_same_name_is_removed(self):
+        """Migration 0002: a database that ran the old analytics branch has ``view_analytics`` on another model too,
+        and a lookup by app and codename that finds two is an error page for everyone but a superuser."""
+        from importlib import import_module
+        from django.apps import apps
+        from django.contrib.auth.models import Group
+        from django.contrib.contenttypes.models import ContentType
+        from permission.utils.permissions import perm_to_permission
+        old = Permission.objects.create(content_type=ContentType.objects.create(app_label='analytics', model='access'),
+                                        codename='view_analytics', name='See event analytics')
+        readers = Group.objects.create(name='Example readers')
+        readers.permissions.add(old)
+        with self.assertRaises(Permission.MultipleObjectsReturned):
+            perm_to_permission('analytics.view_analytics')
+        import_module('analytics.migrations.0002_drop_old_branch_permissions').drop_old(apps, None)
+        self.assertEqual(perm_to_permission('analytics.view_analytics').name, 'See analytics')
+        self.assertFalse(readers.permissions.exists())
+
 
 class PageTests(Shows, ViewTestCase):
     """The invented shows of ``analytics.tests.test_charts``, with today held at October 2, 2026."""
@@ -61,6 +79,14 @@ class PageTests(Shows, ViewTestCase):
         self.assertNotContains(response, '<details class="lnl-figures" open')
         self.assertContains(response, 'A26 against last year')
         self.assertContains(response, 'Events, FY27 to date')
+        # Each chart is a heading, and a chart's own form comes back to it and not to the top of the page.
+        for key in ('over-time', 'term'):
+            self.assertContains(response, '<form class="lnl-filters d-print-none" method="get" action="#chart-%s">' % key)
+        for key in response.context['payload']:
+            self.assertContains(response, 'id="chart-%s"' % key, count=1)
+        self.assertContains(response, '<h2 class="card-title">', count=4)
+        # On a phone a wide table of figures keeps each row's name in view while the figures scroll.
+        self.assertContains(response, '<table class="table lnl-table lnl-pin-first">', count=4)
         # The page loads Chart.js itself, after the page is read.
         self.assertContains(response, '<script defer src="/static/js/Chart.bundle.min.js">')
 

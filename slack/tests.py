@@ -176,7 +176,7 @@ class SlackViews(ViewTestCase):
                         "type": "button",
                         "text": {
                             "type": "plain_text",
-                            "text": "Event Details",
+                            "text": "Event details",
                             "emoji": False
                         },
                         "style": "primary",
@@ -197,7 +197,7 @@ class SlackViews(ViewTestCase):
                         "type": "button",
                         "text": {
                             "type": "plain_text",
-                            "text": ":page_facing_up:  Submit CC Report",
+                            "text": ":page_facing_up:  Write report",
                             "emoji": True
                         },
                         "url": "https://lnl.wpi.edu" + reverse("my:report", args=[self.event.pk]),
@@ -215,7 +215,7 @@ class SlackViews(ViewTestCase):
                 "type": "header",
                 "text": {
                     "type": "plain_text",
-                    "text": "CC Report Reminder",
+                    "text": "CC report reminder",
                     "emoji": False
                 }
             },
@@ -276,7 +276,7 @@ class SlackViews(ViewTestCase):
                         "type": "button",
                         "text": {
                             "type": "plain_text",
-                            "text": "View Event",
+                            "text": "View event",
                             "emoji": False
                         },
                         "style": "primary",

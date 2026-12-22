@@ -1289,7 +1289,7 @@ class SelfServiceOrgRequestForm(forms.Form):
             'address',
             Field('phone', data_lnl_phone="true"),
             FormActions(
-                Submit('save', 'Submit request'),
+                Submit('save', 'Send request'),
             )
         )
         super().__init__(*args, **kwargs)

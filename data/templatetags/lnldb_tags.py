@@ -5,10 +5,14 @@ import os
 import re
 
 from django import template
+from django.urls import reverse
 from django.utils.formats import date_format, time_format
+from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.timezone import is_aware, localtime
 from django.conf import settings
+
+from helpers.challenges import MEMBER_GROUPS
 
 register = template.Library()
 
@@ -99,6 +103,37 @@ def or_dash(value):
     if value is None or value == '':
         return mark_safe('<span class="lnl-na" title="None">&mdash;</span>')
     return value
+
+
+def _opens_profile(request, person):
+    """ Whether the profile of ``person`` opens for whoever is signed in, by the rule of
+    ``accounts.views.UserDetailView``: yourself, anyone with ``accounts.view_user``, a member for someone with
+    ``accounts.view_member``, and anyone else for someone with ``accounts.view_user`` on them. Who is a member is
+    asked once for the page and each answer is kept, so a long crew list asks the database no more than a short one. """
+    viewer = getattr(request, 'user', None)
+    if viewer is None or not viewer.is_authenticated:
+        return False
+    if viewer == person or viewer.has_perm('accounts.view_user'):
+        return True
+    if not hasattr(request, '_lnl_profiles'):
+        members = set(type(person).objects.filter(groups__name__in=MEMBER_GROUPS).values_list('pk', flat=True))
+        request._lnl_profiles = (members, {})
+    members, answers = request._lnl_profiles
+    if person.pk not in answers:
+        answers[person.pk] = viewer.has_perm('accounts.view_member') if person.pk in members \
+            else viewer.has_perm('accounts.view_user', person)
+    return answers[person.pk]
+
+
+@register.simple_tag(takes_context=True)
+def person_link(context, person):
+    """ A person's name, linked to their profile only for someone the profile opens for, and plain otherwise, so
+    nobody is shown a link that refuses them. """
+    if not person:
+        return or_dash(None)
+    if not _opens_profile(context.get('request'), person):
+        return format_html('{}', person)
+    return format_html('<a href="{}">{}</a>', reverse('accounts:detail', args=[person.pk]), person)
 
 
 @register.simple_tag(takes_context=True)

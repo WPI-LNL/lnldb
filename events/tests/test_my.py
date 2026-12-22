@@ -510,3 +510,66 @@ class CrowdedListTests(ViewTestCase):
         self.assertIn('<summary class="btn btn-outline-secondary">I\'m interested</summary>', html)
         page_body = html[html.index('lnl-openings'):]
         self.assertNotIn('btn btn-primary', page_body[:page_body.index('<details')])
+
+
+class RequesterPagesTests(ViewTestCase):
+    """ What a client sees of an event they asked for but an officer typed in. """
+
+    def setUp(self):
+        super().setUp()
+        from django.contrib.auth.models import Group
+        self.officer = UserFactory.create(is_superuser=False, first_name='Robin', last_name='Example')
+        self.officer.groups.add(Group.objects.get_or_create(name='Active')[0])
+        self.event = Event2019Factory.create(event_name='Requested Show', contact=self.user,
+                                             submitted_by=self.officer, lnl_contact=self.officer)
+        self.link = reverse('events:detail', args=[self.event.pk])
+        self.profile = reverse('accounts:detail', args=[self.officer.pk])
+
+    def test_my_events_lists_an_event_the_person_only_asked_for(self):
+        page = self.client.get(reverse('my:events'))
+        self.assertContains(page, 'Events you requested or entered')
+        self.assertContains(page, '<a href="%s">Requested Show</a>' % self.link)
+
+    def test_my_workorders_links_each_event(self):
+        self.assertContains(self.client.get(reverse('my:workorders')), '<a href="%s">Requested Show</a>' % self.link)
+
+    def test_the_event_page_links_no_profile_that_would_refuse_the_reader(self):
+        """ A member's profile needs ``accounts.view_member``, which a client doesn't hold. """
+        self.assertEqual(self.client.get(self.profile).status_code, 403)
+        page = self.client.get(self.link)
+        self.assertContains(page, 'Robin Example')
+        self.assertNotContains(page, self.profile)
+        # Their own profile opens, so their own name is a link
+        self.assertContains(page, reverse('accounts:detail', args=[self.user.pk]))
+
+    def test_the_event_page_links_profiles_for_someone_who_may_open_them(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_member'))
+        self.assertOk(self.client.get(self.profile))
+        self.assertContains(self.client.get(self.link), '<a href="%s">' % self.profile)
+
+    def test_someone_who_may_see_everyone_keeps_the_link_to_a_member(self):
+        """ ``accounts.view_user`` alone opens every profile, a member's too, so the link stays. """
+        self.user.user_permissions.add(Permission.objects.get(codename='view_user'))
+        self.assertOk(self.client.get(self.profile))
+        self.assertContains(self.client.get(self.link), '<a href="%s">' % self.profile)
+
+    def test_the_names_ask_the_database_no_more_as_the_crew_grows(self):
+        from django.contrib.auth.models import Group
+        from .generators import crew_row
+        self.user.user_permissions.add(Permission.objects.get(codename='view_member'))
+        active = Group.objects.get(name='Active')
+
+        def crew(n):
+            for _ in range(n):
+                person = UserFactory.create()
+                person.groups.add(active)
+                crew_row(event=self.event, person=person)
+        self.assertQueriesHold(self.link, crew)
+
+    def test_came_says_one_hour_not_one_hours(self):
+        from decimal import Decimal
+        from django.template.loader import render_to_string
+        from events.crew import Turnout
+        for hours, words in ((Decimal('1.00'), 'Came, 1 hour<'), (Decimal('1.50'), 'Came, 1.50 hours<')):
+            self.assertIn(words, render_to_string('partials/_crew_came.html', {
+                'came': Turnout(person=self.user, who='assigned', state='done', hours=hours)}))

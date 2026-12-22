@@ -490,6 +490,10 @@ class LedgerReceiptTests(FinanceViewTestCase):
     def _ledger(self):
         return self.client.get(reverse('finance:ledger'), {'fy': 'all'})
 
+    def test_the_columns_menu_is_told_which_columns_start_hidden(self):
+        self.assertContains(self._ledger(), 'data-lnl-columns-hidden="partition,client_type,services,fr_line,'
+                                            'workday_ref,ledger_account,receipt"')
+
     def test_the_receipt_is_not_in_the_page_without_the_permission(self):
         response = self._ledger()
         self.assertNotContains(response, self.receipt_url)

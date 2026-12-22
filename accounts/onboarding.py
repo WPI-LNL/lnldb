@@ -36,36 +36,24 @@ def _helper(*layout):
     return helper
 
 
-def _hide_labels(form, *names):
-    """These fields show only their placeholder, which names them to a screen reader too; a label above the group
-    names them all."""
-    for name in names:
-        attrs = form.fields[name].widget.attrs
-        form.fields[name].label = ''
-        attrs['aria-label'] = attrs['placeholder']
-
-
 class OnboardingUserInfoForm(forms.ModelForm):
-    """Wizard step one: name, nickname, email, class year, student ID (while there is none on record) and WPI box."""
-    first_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={'placeholder': 'First name'}))
-    last_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={'placeholder': 'Last name'}))
-    nickname = forms.CharField(max_length=32, required=False, widget=forms.TextInput(attrs={'placeholder': 'Nickname'}))
+    """Wizard step one: name, nickname, email, class year, WPI ID (while there is none on record) and WPI box."""
+    # Every box keeps its label: a placeholder is gone once the box is filled, and the names come filled in from WPI
+    first_name = forms.CharField(max_length=150)
+    last_name = forms.CharField(max_length=150)
+    nickname = forms.CharField(max_length=32, required=False)
     email = forms.EmailField(required=True)
-    class_year = forms.IntegerField(min_value=1962, required=False,
-                                    widget=forms.NumberInput(attrs={'placeholder': 'Class year'}))
+    class_year = forms.IntegerField(min_value=1962, required=False)
     student_id = forms.CharField(validators=[MinLengthValidator(9), MaxLengthValidator(9)], required=False,
-                                 label='Student ID', widget=forms.NumberInput(attrs={'placeholder': 'Student ID'}))
-    wpibox = forms.IntegerField(required=False, label='WPI Box number',
-                                widget=forms.NumberInput(attrs={'placeholder': 'WPI Box number'}))
+                                 label='WPI ID', widget=forms.NumberInput)
+    wpibox = forms.IntegerField(required=False, label='WPI box number')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        _hide_labels(self, 'first_name', 'last_name')
         if self.instance.student_id:
             del self.fields['student_id']
         self.helper = _helper(
             _section('Personal information'),
-            HTML('<label class="form-label">Name<span class="asteriskField">*</span></label>'),
             Row(Div('first_name', css_class='col-sm-6'), Div('last_name', css_class='col-sm-6')),
             'nickname',
             'email',
@@ -89,22 +77,16 @@ class OnboardingUserInfoForm(forms.ModelForm):
 
 class OnboardingContactInfoForm(forms.Form):
     """Wizard step two: address and phone."""
-    address = forms.CharField(max_length=128, required=False, widget=forms.TextInput(attrs={
-        'placeholder': 'Street address / office #'
-    }))
-    line_2 = forms.CharField(max_length=32, required=False, widget=forms.TextInput(attrs={
-        'placeholder': 'Building, apt. #, etc.'
-    }))
-    city = forms.CharField(max_length=32, required=False, widget=forms.TextInput(attrs={'placeholder': 'City'}))
-    state = forms.CharField(max_length=32, required=False, widget=forms.TextInput(attrs={'placeholder': 'State'}))
+    address = forms.CharField(max_length=128, required=False, label='Street address or office')
+    line_2 = forms.CharField(max_length=32, required=False, label='Building or apartment')
+    city = forms.CharField(max_length=32, required=False)
+    state = forms.CharField(max_length=32, required=False)
     # A text box, as on the profile: lnl.js writes the number as (508) 555-0100, which a number box would empty
-    phone = forms.CharField(max_length=24, required=False, widget=forms.TextInput(attrs={
-        'placeholder': 'Phone number', 'inputmode': 'tel', 'autocomplete': 'tel'}))
+    phone = forms.CharField(max_length=24, required=False, label='Phone number', widget=forms.TextInput(attrs={
+        'inputmode': 'tel', 'autocomplete': 'tel'}))
 
     def __init__(self, has_address, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
-        _hide_labels(self, 'address', 'line_2', 'city', 'state')
         address = 'address'
         rest = ''
         if has_address:
@@ -114,13 +96,12 @@ class OnboardingContactInfoForm(forms.Form):
             rest = 'd-none'
         self.helper = _helper(
             _section('Contact information'),
-            HTML('<label class="form-label">Address / office location</label>'),
             Row(Div(address, css_class='col-sm-9'), Div(Field('line_2', wrapper_class=rest), css_class='col-sm-3')),
             Row(Div(Field('city', wrapper_class=rest), css_class='col-sm-6'),
                 Div(Field('state', wrapper_class=rest), css_class='col-sm-6')),
             Field('phone', data_lnl_phone="true"),
             HTML('<p class="text-body-secondary small pt-2">By clicking next you agree to our '
-                 '<a href="https://lnl.wpi.edu/legal/privacy/" target="_blank">Privacy Policy</a></p>'),
+                 '<a href="https://lnl.wpi.edu/legal/privacy/" target="_blank" rel="noopener">Privacy Policy</a></p>'),
         )
 
     def save(self):

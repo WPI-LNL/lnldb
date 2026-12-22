@@ -783,6 +783,11 @@ class TempCardTests(ViewTestCase):
         self.assertEqual([entry.state for entry in self.card.log.all()], ['stored', 'lost', 'out'])
         self.assertContains(self.client.get(reverse('access:temp-cards')), 'Card 1')
 
+    def test_what_is_hard_to_take_back_asks_first(self):
+        made = self.approved(asked_by=self.user)
+        self.assertContains(self.client.get(made.get_absolute_url()), 'data-confirm="Withdraw this request?"')
+        self.assertContains(self.client.get(reverse('access:temp-cards')), 'data-confirm="Mark Card 1 lost?"')
+
     def test_cards_need_the_permission(self):
         self.user.user_permissions.clear()
         self.assertOk(self.client.get(reverse('access:temp-cards')), 403)

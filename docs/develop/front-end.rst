@@ -59,8 +59,8 @@ loads only static files: ``bootstrap.min.css``, ``lnl-theme.css`` and ``centered
 classes (``lnl-centered-box``: LNL's mark, the message centered, the status under it), and stays light in dark mode
 because it runs no script.
 
-Chart.js 2.4 (``static/js/Chart.bundle.min.js``) is loaded only by the pages with charts: the finance dashboard and the
-survey dashboard.
+Chart.js 2.4 (``static/js/Chart.bundle.min.js``) is loaded only by the pages with charts: the finance dashboard, the
+survey dashboard and Analytics.
 
 
 Light on slow wifi
@@ -189,6 +189,9 @@ One way of writing each, everywhere but emails and client PDFs:
   pages, client documents, the authorized list WPI dispatch reads and names copied out to Workday use
   ``get_full_name`` (``First Last``), so a nickname stays in the club. Never build ``Last, First`` or ``first last``
   in a template.
+- A person's name on a page a client can open: ``{% person_link person %}`` (``lnldb_tags``). It links to their
+  profile only for someone the profile opens for, and prints the plain name otherwise. A page only officers reach
+  can write the link itself.
 - Nothing there: ``{{ value|or_dash }}`` gives the gray dash (``.lnl-na``).
   Only ``None`` and an empty string count; ``0`` is a value. Never print ``None``, ``N/A``, ``True`` or ``False``: a
   yes/no is ``|yesno:"Yes,No"``. A list with nothing in it says so in a plain line ("No files yet.").
@@ -250,7 +253,7 @@ The app shell
 =============
 
 Every members' page has the same frame: a bar of **areas** (Home, Events, People, Meetings, Equipment, Projection,
-Finance), the open area's **tabs**, and, for a family of lists, a row of **views** (Upcoming, Needs a chief, Closed...).
+Finance, Analytics), the open area's **tabs**, and, for a family of lists, a row of **views** (Upcoming, Needs a chief, Closed...).
 All of it comes from one map, ``data/navigation.py``, read by the ``data.navigation.shell`` context processor and drawn
 by ``site_tmpl/admin.nav.html``. To add a page to the menus, add it to the map; nothing in a template decides who sees
 what.
@@ -461,7 +464,9 @@ The event list
 
 The table sorts by clicking a column name (again to reverse). Its Columns menu (``data-lnl-columns`` in
 ``static/js/lnl.js``) hides columns per list, remembered in the browser; a view lists the columns that start hidden in
-``context['hidden_cols']``.
+``context['hidden_cols']``. A heading that holds more than its name (the ledger's sort arrow) gives the name in
+``data-col-name``, and each line of the menu carries its column in ``data-lnl-column``, so a page can leave one out
+(the ledger hides Payee on a phone, in the table and in the menu).
 
 Tables on a phone
 -----------------

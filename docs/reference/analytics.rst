@@ -68,7 +68,13 @@ A comparison or a breakdown for the first chart is a row in ``COUNTS``, ``SPLITS
 that offers a choice of its own gives ``Chart`` a ``selects`` function, and reads the choice from the ``Ask``.
 
 ``static/js/analytics.js`` draws any answer with Chart.js, in the site's colors in both modes. A series names its
-color as one of the site's tokens (``COLORS``, ``PURPLE``, ``GRAY``), never a written color.
+color as one of the site's tokens (``COLORS``, ``PURPLE``, ``GRAY``), never a written color. ``GRAY`` is
+``--lnl-chart-quiet``, which is darker on a dark page so that last year's bars stay behind this year's. In a chart of
+lines each series also has its own shape of point, in the drawing and in the legend, so no series is told apart by
+color alone, and the points of a gray column (*No term*) stand apart in gray with no line running to them.
+
+Each chart's card has the id ``chart-<key>``, and a chart's own form sends its choices to that id, so the page comes
+back at the chart that was changed and not at its top.
 
 Charts
 ------

@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load lnldb_tags %}
+{% load humanize lnldb_tags %}
 {% load projection_marks status_marks %}
 {% comment %}
     Search results. One box, then a row of scopes (Everything, or one kind of
@@ -10,7 +10,7 @@
 {% endcomment %}
 {% block title %}{% if query %}{{ query }} | {% endif %}Search | Lens and Lights at WPI{% endblock %}
 {% block page_title %}{% if query %}Results for &ldquo;{{ query }}&rdquo;{% else %}Search{% endif %}{% endblock %}
-{% block page_sub %}{% if query and found %}{{ found }} found{% if kind %} in {{ kind.title_inside }}{% endif %}.{% if close_only %} Nothing matched exactly; these are close spellings.{% endif %}{% endif %}{% endblock %}
+{% block page_sub %}{% if query and found %}{{ found|intcomma }} found{% if kind %} in {{ kind.title_inside }}{% endif %}.{% if close_only %} Nothing matched exactly; these are close spellings.{% endif %}{% endif %}{% endblock %}
 
 {% block page %}
     <form class="lnl-searchpage d-print-none" method="get" action="{% url 'search' %}" role="search">
@@ -28,7 +28,7 @@
                 {% for s in scopes %}
                     <li class="nav-item">
                         <a class="nav-link{% if s.active %} active{% endif %}" href="{{ s.url }}"{% if s.active %} aria-current="page"{% endif %}>
-                            {{ s.title }}{% if s.count is not None %} <span class="lnl-scope-n{% if not s.count %} is-zero{% endif %}">{{ s.count }}</span>{% endif %}
+                            {{ s.title }}{% if s.count is not None %} <span class="lnl-scope-n{% if not s.count %} is-zero{% endif %}">{{ s.count|intcomma }}</span>{% endif %}
                         </a>
                     </li>
                 {% endfor %}
@@ -98,8 +98,8 @@
         <section class="lnl-section" aria-labelledby="search-{{ s.key }}">
             {% if not kind %}
                 <div class="lnl-section-head">
-                    <h2 class="lnl-section-title" id="search-{{ s.key }}">{% if s.key == 'pages' %}Go to{% else %}{{ s.title }}{% endif %} <span class="lnl-count">{{ s.count }}</span></h2>
-                    {% if s.more_url %}<a class="lnl-section-more" href="{{ s.more_url }}">All {{ s.count }} {{ s.kind.title_inside }} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+                    <h2 class="lnl-section-title" id="search-{{ s.key }}">{% if s.key == 'pages' %}Go to{% else %}{{ s.title }}{% endif %} <span class="lnl-count">{{ s.count|intcomma }}</span></h2>
+                    {% if s.more_url %}<a class="lnl-section-more" href="{{ s.more_url }}">All {{ s.count|intcomma }} {{ s.kind.title_inside }} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
                 </div>
             {% else %}
                 <h2 class="visually-hidden" id="search-{{ s.key }}">{{ s.title }}</h2>

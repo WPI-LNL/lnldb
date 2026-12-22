@@ -23,6 +23,6 @@ Fill in:
 - **Phone**: The phone number for your organization, or for the person who answers for it. A US number is written
   as (508) 555-0100 however you type it
 
-Click `Submit request`. It is emailed to LNL, who set the client up.
+Click `Send request`. It is emailed to LNL, who set the client up.
 
 `Last Modified: April 21, 2021`
