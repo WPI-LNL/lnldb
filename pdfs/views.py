@@ -30,7 +30,7 @@ except ModuleNotFoundError:
 from pypdf import PdfWriter
 
 from events import crew, pricing
-from events.models import Category, BaseEvent, Event2019, Quote, rows_of, with_2012
+from events.models import BaseEvent, Event2019, Quote, rows_of, with_2012
 from events.visibility import can_view
 from helpers.util import row_ids
 from projection.models import PITLevel, Projectionist
@@ -136,6 +136,11 @@ def get_quote_data(event, document=None, by=None):
         services.setdefault(line.service.category_id, []).append(line)
     for line in rows_of(event.extrainstance_set, 'extra__category'):
         extras.setdefault(line.extra.category_id, []).append(line)
+    # Only a category with a line is printed, so the lines' own categories are all of them, in the order lists use
+    categories = sorted({category.pk: category for category in [
+        *(line.service.category for lines in services.values() for line in lines),
+        *(line.extra.category for lines in extras.values() for line in lines)]}.values(),
+        key=lambda category: (category.order, category.name, category.pk))
     event_data = {
         'event': event,
         'extras': {},
@@ -146,7 +151,7 @@ def get_quote_data(event, document=None, by=None):
         'expiry_date': timezone.now() + datetime.timedelta(days=7)
     }
     if is_event2019 and event.uses_new_discounts:
-        for category in Category.objects.all():
+        for category in categories:
             service_instances, extra_instances = services.get(category.pk, []), extras.get(category.pk, [])
             if service_instances or extra_instances:
                 event_data['categories'].append({
@@ -158,7 +163,7 @@ def get_quote_data(event, document=None, by=None):
                     'total': event.category_subtotal(category)
                 })
     else:
-        event_data['extras'] = {cat: extras[cat.pk] for cat in Category.objects.all() if cat.pk in extras}
+        event_data['extras'] = {cat: extras[cat.pk] for cat in categories if cat.pk in extras}
     return event_data
 
 
@@ -167,10 +172,12 @@ def get_quote_data(event, document=None, by=None):
 def generate_projection_pdf(request):
     """The projectionist list as a PDF: unlicensed, licensed and alumni projectionists, with their PIT levels."""
     levels = PITLevel.objects.exclude(name_short__in=['PP', 'L']).order_by('ordering')
-    licensed = Projectionist.objects.filter(pitinstances__pit_level__name_short='L', pitinstances__valid=True).distinct()
-    unlicensed_users = Projectionist.objects.exclude(pk__in=licensed)
+    # The list prints each person's name and levels, so both come with the rows
+    people = Projectionist.objects.select_related('user').prefetch_related('pitinstances__pit_level')
+    licensed = people.filter(pitinstances__pit_level__name_short='L', pitinstances__valid=True).distinct()
+    unlicensed_users = people.exclude(pk__in=licensed.values('pk'))
     licensed_users = licensed.exclude(user__groups__name="Alumni")
-    alumni_users = Projectionist.objects.filter(
+    alumni_users = people.filter(
         pitinstances__pit_level__name_short__in=['PP', 'L'], pitinstances__valid=True).filter(
         user__groups__name="Alumni").distinct()
     data = {'now': datetime.datetime.now(timezone.get_current_timezone()), 'levels': levels,
@@ -354,6 +361,12 @@ def view_quote(request, id):
     return resp
 
 
+def load_bills(events):
+    """Load at once what these events' bills print, for whoever draws several in one PDF."""
+    pricing.load(events)
+    prefetch_related_objects(events, 'kind', 'location__building', 'contact', 'org')
+
+
 def generate_event_bill_pdf_standalone(event, request=None, return_stream=False):
     """An event's bill as PDF bytes, without a response."""
     pdf_file = _event_pdf(event, request=request)
@@ -397,6 +410,7 @@ def generate_event_bill_pdf_multi(request, ids=None):
     events = get_events_or_404(ids)
     for event in events:
         check_can_view_bill(request.user, event)
+    load_bills(events)
 
     writer, added = PdfWriter(), set()
     for event in events:

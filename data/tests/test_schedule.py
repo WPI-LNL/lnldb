@@ -90,8 +90,13 @@ class ScheduleTabTests(ViewTestCase):
     def test_the_schedule_tab_draws_the_grid_and_the_days(self):
         self.part('Setup', at(12, 10), at(12, 14))
         page = self.client.get(reverse('events:detail', args=[self.event.pk]))
-        self.assertContains(page, '<div class="lnl-schedule-grid" id="schedule-grid" data-lnl-schedule="schedule-grid-data">')
+        self.assertContains(page, '<div class="lnl-schedule-grid" id="schedule-grid" data-lnl-schedule="schedule-grid-data"')
         self.assertContains(page, 'js/event-schedule.js')
+        # The calendar is fetched when the grid is first shown, never with the page.
+        self.assertContains(page, 'data-lnl-scripts="/static/vendor/fullcalendar-6.1.22/index.global.min.js '
+                                  '/static/js/lnl-calendar.js"')
+        self.assertNotContains(page, 'src="/static/vendor/fullcalendar')
+        self.assertNotContains(page, 'src="/static/js/lnl-calendar.js')
         # Day by day for a phone and a printout.
         self.assertContains(page, '<div class="lnl-schedule-days lnl-schedule-days-narrow">')
         self.assertContains(page, '<h3 class="lnl-subsection-title">Wed, Aug 12, 2026</h3>', html=True)

@@ -10,7 +10,9 @@ from unittest import mock
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
@@ -309,7 +311,7 @@ class FilmsPageTests(TestCase):
         self.night(sooner, -400)  # an old run of an upcoming film isn't listed with it
         self.night(old, -20)
         self.night(older, -60)
-        entries = films.film_showings_on_show()
+        entries = films.on_show(films.film_showings_on_show())
         self.assertEqual([e.film_showing.title for e in entries], ['Sooner', 'Later', 'Old', 'Older'])
         self.assertEqual(len(entries[0].nights), 1)
         self.assertEqual(entries[0].heading, 'Coming up')
@@ -320,6 +322,21 @@ class FilmsPageTests(TestCase):
         response = self.client.get(reverse('films'))
         self.assertContains(response, 'Past Film')
         self.assertNotContains(response, 'Check in on MyWPI')
+
+    @override_settings(PERMISSION_CHECK_PERMISSION_PRESENCE=False)  # a look-up only DEBUG makes
+    def test_a_page_loads_only_its_own_films(self):
+        """ More films than a page holds cost a visitor nothing more: only the page's showings are read. """
+        def count():
+            for _ in range(films.PER_PAGE + 2):
+                film_showing = FilmShowing.objects.create(title='Film')
+                self.night(film_showing, -30)
+                self.night(film_showing, -29)
+            with CaptureQueriesContext(connection) as queries:
+                page = self.client.get(reverse('films')).context
+            return len(queries), sum(len(entry.nights) for section in page['sections'] for entry in section['entries'])
+        count()
+        # how many films, this page's films, and their showings
+        self.assertEqual((count(), count()), ((3, 2 * films.PER_PAGE), (3, 2 * films.PER_PAGE)))
 
     def test_the_pager(self):
         for i in range(films.PER_PAGE + 1):

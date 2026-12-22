@@ -7,7 +7,7 @@ from django.shortcuts import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
-from .api import lookup_user, user_profile
+from .api import find_user
 
 #: Where the buttons lead. ``events.models.get_host`` won't do: it answers http:// unless SECURE_SSL_REDIRECT is set.
 SITE = "https://lnl.wpi.edu"
@@ -105,9 +105,9 @@ def event_edited_notification(event, triggered_by, fields_changed):
     Kit Builder (https://app.slack.com/block-kit-builder).
     """
     user = triggered_by.get_full_name()
-    slack_user = user_profile(lookup_user(triggered_by.email))
-    if slack_user['ok']:
-        user = "@" + slack_user['user']['name']
+    slack_user = find_user(triggered_by.email)
+    if slack_user:
+        user = "@" + slack_user['name']
 
     return [
         _section("%s just edited this event" % typed(user)),

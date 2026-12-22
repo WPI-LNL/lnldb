@@ -237,6 +237,11 @@ class APIViewTest(ViewTestCase):
 
         self.assertEqual(self.client.get("/api/v1/events", {"location": "dunkin"}).content.decode('utf-8'),
                          location_response)
+        # A word in the building's name finds every place in it, past events too, in one query however many places
+        with CaptureQueriesContext(connection) as queries:
+            found = self.client.get("/api/v1/events", {"location": "campus"}).json()
+        self.assertEqual(([event['id'] for event in found], len(queries)), ([1, 2, 3], 1))
+        self.assertOk(self.client.get("/api/v1/events", {"location": "nowhere"}), 204)
 
         # Test filter by start or end time (match)
         start = now.strftime("%Y-%m-%dT%H:%M:%SZ")

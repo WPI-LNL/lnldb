@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -237,7 +237,8 @@ def temp_id_list(request):
     those who put them in), and the person's own."""
     if not _may_see_temp_ids(request.user):
         raise PermissionDenied
-    level = TempIDSettings.load().level
+    settings = TempIDSettings.load()
+    level = settings.level
     everything = TempIDRequest.objects.select_related('person', 'asked_by').prefetch_related('events')
     to_approve = to_put_in = to_hand_over = no_cover = None
     approved = everything.filter(status=TempIDRequest.APPROVED).order_by('starts')
@@ -245,16 +246,17 @@ def temp_id_list(request):
         to_approve = everything.filter(status=TempIDRequest.ASKED).order_by('starts')
         to_hand_over = approved.filter(physical=True)
         no_cover = [(position, office, reminders.ask_url(position.event, position.person))
-                    for position, office in reminders.uncovered()]
+                    for position, office in reminders.uncovered(settings)]
     if request.user.has_perm('access.put_in_tempidrequest'):
-        to_put_in = [(each, tempids.what_it_does(each, level))
-                     for each in approved.filter(physical=False)]
+        to_put_in = list(approved.filter(physical=False))
+        holds = tempids.held_by([each.person_id for each in to_put_in], level) if level else {}
+        to_put_in = [(each, tempids.what_it_does(each, level, holds)) for each in to_put_in]
     mine = everything.filter(Q(person=request.user) | Q(asked_by=request.user))[:20]
     return render(request, 'access/temp_ids.html', {
         'to_approve': to_approve, 'to_put_in': to_put_in, 'to_hand_over': to_hand_over, 'no_cover': no_cover,
         'mine': mine,
         'chiefs': [position for position, _, _ in no_cover or []],
-        'set_up': level is not None, 'office': TempIDSettings.load().office,
+        'set_up': level is not None, 'office': settings.office,
         'may_ask': tempids.may_ask(request.user)})
 
 
@@ -381,9 +383,11 @@ def temp_id_hand_over(request, pk):
 def temp_cards(request):
     """The physical temp cards: where each is, who has it and until when, and its log. Officers mark them returned,
     lost or found. Cards are added in the admin."""
-    cards = TempCard.objects.select_related('holder').prefetch_related('log__by', 'log__holder')
+    cards = TempCard.objects.select_related('holder').prefetch_related('log__by', 'log__holder', Prefetch(
+        'loans', TempIDRequest.objects.order_by('-put_in_on'), to_attr='newest_loans'))  # as TempCard.loan, in one query
     return render(request, 'access/temp_cards.html', {
-        'cards': [(card, card.loan) for card in cards],
+        'cards': [(card, card.newest_loans[0] if card.state == TempCard.OUT and card.newest_loans else None)
+                  for card in cards],
         'may_change': request.user.has_perm('access.change_tempcard')})
 
 

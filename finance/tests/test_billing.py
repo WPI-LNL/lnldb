@@ -25,7 +25,9 @@ from unittest import mock, skipUnless
 
 from django.contrib.auth.models import Permission
 from django.core import mail
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from pypdf import PdfReader, PdfWriter
@@ -528,6 +530,25 @@ class MultiBillInvoiceTests(TestCase):
         # Test that a file is successfully returned
         with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page):
             self.assertTrue(billing_views.multibill_invoice_pdf(self.multibilling).startswith(b'%PDF'))
+
+    def test_the_events_own_invoices_are_loaded_together(self):
+        """ Attaching each event's invoice costs the same few queries for five events as for two. """
+        pricelist = Pricelist.objects.create(name="Test Pricelist")
+
+        def count(events, attach):
+            bill = MultiBilling.objects.create(date_billed=timezone.now().date(), amount=20, org=self.organization,
+                                               attach_event_invoices=attach)
+            for _ in range(events):
+                event = Event2019Factory.create(pricelist=pricelist, uses_new_discounts=True, contact=self.user)
+                event.org.add(self.organization)
+                bill.events.add(event)
+            with CaptureQueriesContext(connection) as queries, \
+                    mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page), \
+                    mock.patch('pdfs.views.write_weasyprint_pdf', blank_page):
+                billing_views.multibill_invoice_pdf(bill)
+            return len(queries)
+        count(2, True)  # the first look fills Django's own caches
+        self.assertEqual(count(5, True) - count(5, False), count(2, True) - count(2, False))
 
     def test_old_multibill_list_address_redirects(self):
         self.assertRedirects(self.client.get('/db/events/multibills/'), reverse('finance:multibill-list'),

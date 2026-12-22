@@ -29,7 +29,9 @@ Folder                         What it is for
 ``site_tmpl/partials/_vendor_assets.html`` loads all of them but FullCalendar, and every base template includes it:
 ``base.html`` (the members' app) and ``base_centered.html`` (the full-screen pages: the new member welcome and
 wizard, maintenance, the error pages through ``base_error.html``, and the signed-out pages through
-``base_account.html``). Both take the site's own icon (the browser tab's) from ``partials/_icons.html``.
+``base_account.html``). The full-screen pages include it ``with no_pickers=True``, which leaves out jQuery UI, flatpickr
+and ``formset_rows.js``: they have no people picker, date box or table of lines, so don't put one on them without
+taking that flag away. Both take the site's own icon (the browser tab's) from ``partials/_icons.html``.
 ``base_account.html`` is a card with LNL's mark, a title, a line under it and the form, for logging in, logging out, the
 password reset steps and Microsoft SSO's signed-out and refused pages; give a new signed-out page its blocks rather than
 a layout of its own. A page never loads its own copy of a library; ``data/tests/test_front_end.py`` fails if one does,
@@ -240,7 +242,10 @@ widget templates (``lnl-picker-one`` and ``lnl-picker-many``, the chips before t
 "Pickers" part of ``lnl-theme.css`` draws them, and the "Pickers" part of ``lnl.js`` turns the library's trash can
 into an × a keyboard can press and a screen reader names. Keep the ids in those templates as they are:
 ``ajax_select.js`` finds the text box, the hidden value and the list of chosen names by id. ``data.views.lookup`` answers
-the box: nothing for an empty search, and otherwise whatever the lookup channel finds. The box's words ("Type to
+the box: nothing for an empty search, and otherwise whatever the lookup channel finds. The people pickers
+(``accounts/lookups.py``) wait for two letters and answer with the first 30 people, Active members first, since one
+letter matches most of the club; typing more of the name narrows it. The client pickers (``events/lookups.py``) do the
+same, with the first 30 clients by name. The box's words ("Type to
 search", "Type to add one or more", "Add another") stand in for the library's "Enter text to search."; give a picker
 its own ``help_text`` only when it says more than that, with ``show_help_text=False`` so crispy prints it once
 (``data/tests/test_pickers.py`` fails on a picker without it). The
@@ -389,8 +394,10 @@ something a class can say; the exceptions are a table column's width and what a 
   (finance's ``fin-topbar`` in ``page_bar`` too); anywhere else they are a plain row.
 - **An event's schedule:** ``events.views.flow.schedule_by_day`` gives the event page its parts day by day (the list a
   phone and a printout show) and the blocks, days and hours of its hour-by-hour grid, which
-  ``static/js/event-schedule.js`` draws with FullCalendar in the Schedule tab the first time it is shown. Times go to
-  FullCalendar as local times with no zone, as the calendar feeds send them.
+  ``static/js/event-schedule.js`` draws with FullCalendar in the Schedule tab the first time it is shown. It fetches
+  FullCalendar and ``lnl-calendar.js`` then too (their addresses are in the grid's ``data-lnl-scripts``), so the event
+  page's other tabs and a phone, which shows the list, never download them. Times go to FullCalendar as local times
+  with no zone, as the calendar feeds send them.
 - **Asking first:** ``data-confirm="Delete this note?"`` on a button, a link or a form opens the one confirmation dialog
   (``lnl.js``), never the browser's ``confirm()``, which ``data/tests/test_front_end.py`` refuses. Its button names the
   action, from ``data-confirm-button`` or the words on what was pressed (*Remove* for a row's ×), and is red with
@@ -585,7 +592,10 @@ Search
 ``data.views.search_quick`` answers the top bar's drop-down as JSON. Each kind of record (pages, events, people,
 clients, meetings, CC reports) is a ``Kind`` with its own permission check, the words it is found by, its long text and
 its filters. Names and titles are matched word by word in memory with RapidFuzz, allowing one typo from four letters and
-two from seven (numbers and short words must be exact). Only the first ten different words typed count, and only the
+two from seven (numbers and short words must be exact). Reading and splitting every name is most of a search's time,
+so each kind's names are kept in the process for 30 seconds for the person searching (``kept_rows``), and the top bar's
+next searches while they type only score them. A save or delete in the same process empties the store; a change made
+by another process or by ``update`` shows up in the names when they are next read. Only the first ten different words typed count, and only the
 part of an email address before its @. Long text is matched exactly by the database, and a record is found when each word
 is in its names or its text: each kind lists it in ``text_fields(user)`` as ``(lookup, label, tab)``, and leaves out what
 that person's page would hide (closed minutes need ``meetings.view_mtg_closed``, an event's internal notes and reason

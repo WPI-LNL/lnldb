@@ -440,10 +440,8 @@ class TreasurerSectionTests(TestCase):
         self.assertEqual((section.total, len(section.rows), section.note), (7, 5, '$70.00 owed, longest first'))
 
     def test_the_year_adds_up_billed_received_and_owed(self):
-        rows = [{'billed': Decimal('100'), 'received': Decimal('60'), 'owed': Decimal('40')},
-                {'billed': Decimal('50'), 'received': None, 'owed': Decimal('50')},
-                {'billed': Decimal('20'), 'received': Decimal('35'), 'owed': Decimal('0')}]
-        with mock.patch('finance.calculators.event_pnl_rows', return_value=rows), \
+        totals = {'billed': Decimal('170'), 'owed': Decimal('90'), 'unpaid': 2, 'oldest': 0}
+        with mock.patch('finance.calculators.billing_totals', return_value=totals), \
                 mock.patch('finance.calculators.billing_receivables', return_value=[]):
             section = _section(_member('view_subledger'), 'year')
         self.assertEqual([(label, n) for label, n, url in section.counts],
@@ -458,8 +456,8 @@ class TreasurerSectionTests(TestCase):
         user.save()
         self.client.force_login(user)
         with mock.patch('finance.calculators.billing_receivables', return_value=rows), \
-                mock.patch('finance.calculators.event_pnl_rows', return_value=[{'billed': Decimal('25'),
-                                                                                 'received': None, 'owed': None}]):
+                mock.patch('finance.calculators.billing_totals',
+                           return_value={'billed': Decimal('25'), 'owed': Decimal('0')}):
             response = self.client.get('/db/')
         for text in ('Unpaid bills', 'Owed show', 'owed 40 days', '$25.00', 'This fiscal year', 'Still owed'):
             self.assertContains(response, text)

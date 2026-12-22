@@ -8,6 +8,9 @@ from django.conf import settings
 
 # Snipe-IT's API reference: https://snipe-it.readme.io/reference/api-overview
 
+#: How many seconds to wait for Snipe, so a page built on this can't hang on it.
+TIMEOUT = 5
+
 
 def api_request(method, endpoint, data=None):
     """
@@ -20,11 +23,14 @@ def api_request(method, endpoint, data=None):
     if not settings.SNIPE_API_KEY:
         return {"status": "error", "messages": "SNIPE_API_KEY is not set"}
 
-    response = requests.request(method, '%sapi/v1%s' % (settings.SNIPE_URL, endpoint), json=data, headers={
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'Authorization': "Bearer %s" % settings.SNIPE_API_KEY
-    })
+    try:
+        response = requests.request(method, '%sapi/v1%s' % (settings.SNIPE_URL, endpoint), json=data, headers={
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+            'Authorization': "Bearer %s" % settings.SNIPE_API_KEY
+        }, timeout=TIMEOUT)
+    except requests.RequestException:
+        return {"status": "error", "messages": "Snipe could not be reached"}
 
     if response.status_code == 200:
         data = json.loads(response.text)

@@ -124,6 +124,7 @@ class AddAccessForm(forms.Form):
         temp_level = TempIDSettings.load().level_id
         self.levels = list(AccessLevel.objects.exclude(pk__in=has.values('level')).exclude(pk=temp_level))
         self.has = list(has)
+        reasons = list(AccessReason.objects.all())
         for level in self.levels:
             pk = level.pk
             self.fields['take_%d' % pk] = forms.BooleanField(
@@ -132,10 +133,12 @@ class AddAccessForm(forms.Form):
             self.fields['reasons_%d' % pk] = forms.ModelMultipleChoiceField(
                 AccessReason.objects.all(), required=False, label="Reasons",
                 widget=forms.CheckboxSelectMultiple(attrs={'class': 'form-check-input'}))
+            # The boxes are drawn from the list read once; left alone, every level reads the reasons again.
+            self.fields['reasons_%d' % pk].choices = [(each.pk, str(each)) for each in reasons]
             self.fields['ends_%d' % pk] = forms.DateField(
                 required=False, label="End date", widget=NativeDateInput(attrs={'class': 'form-control'}))
         today = datetime.date.today()
-        self.quick = [(reason, date) for reason in AccessReason.objects.all()
+        self.quick = [(reason, date) for reason in reasons
                       for date in [reason.suggest_end(person, today)] if date]
         self.rows = [{'level': level, 'take': self['take_%d' % level.pk], 'reasons': self['reasons_%d' % level.pk],
                       'ends': self['ends_%d' % level.pk]} for level in self.levels]

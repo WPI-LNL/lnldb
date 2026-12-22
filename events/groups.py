@@ -10,6 +10,7 @@ called off keeps what it had.
 from collections import Counter
 
 from django.db import transaction
+from django.db.models import prefetch_related_objects
 from django.urls import reverse
 from django.utils import timezone
 
@@ -125,8 +126,9 @@ def total(events):
 def to_review(group):
     """``(event, cautions)`` for each event a Group's review would review, and the ones it can't as plain cautions."""
     found, waiting = [], []
-    events = list(group.events.select_related('kind').prefetch_related(*WHO_OWES).order_by('datetime_start'))
+    events = list(group.events.select_related('kind').prefetch_related(*WHO_OWES, 'hours').order_by('datetime_start'))
     pricing.load(events)  # the warnings read the prices, and a review changes none
+    prefetch_related_objects([event for event in events if hasattr(event, 'crew_attendance')], 'crew_attendance')
     for event in events:
         if event.state in (State.CONFIRMED, State.HAPPENED):
             found.append((event, warnings_for(event, State.REVIEWED)))

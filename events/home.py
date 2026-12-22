@@ -521,10 +521,12 @@ def _for_running_events(user, now, allowed):
 def _for_treasurer(user, now, allowed):
     if not user.has_perm('finance.view_subledger') or not (allowed('unpaid') or allowed('year')):
         return
-    from finance.calculators import billing_receivables, event_pnl_rows
+    from finance.activity import Prices
+    from finance.calculators import billing_receivables, billing_totals
     from finance.models import current_fiscal_year, dollars
+    prices = Prices()  # one set of prices for both sections
     if allowed('unpaid'):
-        rows = billing_receivables()
+        rows = billing_receivables(prices=prices)
         owed = sum((row['owed'] for row in rows), 0)
         yield Section('unpaid', 'Unpaid bills', **_top(rows),
                       note='%s owed, longest first' % dollars(owed) if rows else None,
@@ -534,9 +536,8 @@ def _for_treasurer(user, now, allowed):
         # Each event counts in the year it ran in, multi-bill shares included (finance.calculators). Received is
         # what came in against the bills, so the three add up: money beyond a bill is on the finance pages.
         year = current_fiscal_year()
-        rows = event_pnl_rows(year, include_unlinked=True)
-        billed = sum((row['billed'] or 0 for row in rows), 0)
-        owed = sum((row['owed'] or 0 for row in rows), 0)
+        totals = billing_totals(year, prices=prices)  # the sums alone, without loading a year of events
+        billed, owed = totals['billed'], totals['owed']
         url = reverse('finance:events') + '?fy=%d' % year
         yield Section('year', 'This fiscal year', note='FY%s so far' % str(year)[-2:], money=True, counts=[
             ('Billed', billed, url), ('Received against bills', billed - owed, url), ('Still owed', owed, url)])

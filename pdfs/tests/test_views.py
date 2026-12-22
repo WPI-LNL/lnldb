@@ -5,7 +5,9 @@ from django.contrib.auth.models import Permission
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.urls import reverse
-from django.test import TestCase
+from django.db import connection
+from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from pypdf import PdfReader, PdfWriter
@@ -13,9 +15,11 @@ from io import BytesIO
 from unittest import mock
 
 from events import documents
-from events.tests.generators import mark, EventFactory, Event2019Factory, UserFactory, ServiceFactory
+from data.tests.util import ViewTestCase
+from events.tests.generators import mark, EventFactory, Event2019Factory, OrgFactory, UserFactory, ServiceFactory
 from events.models import ExtraInstance, Extra, get_host, Category, Organization, Lighting, ServiceInstance, \
     Pricelist, Discount, Document, Fee, DiscountPrice, FeePrice, Rental, Quote
+from projection.models import PITLevel, PitInstance, Projectionist
 from .. import views
 
 
@@ -409,3 +413,48 @@ class PdfViewTest(TestCase):
         self.assertContains(self.client.get(url, {'raw': 1}), 'Two hundred dollars')
         text = ''.join(page.extract_text() for page in PdfReader(BytesIO(self.client.get(url).content)).pages)
         self.assertIn('Two hundred dollars', text)
+
+
+class QueryTests(ViewTestCase):
+    """ A PDF of several rows asks the database no more as it gets longer. """
+
+    def setUp(self):
+        super().setUp()
+        type(self.user).objects.filter(pk=self.user.pk).update(is_superuser=True)
+
+    def test_the_projectionist_list(self):
+        level = PITLevel.objects.create(name_short='P1', name_long='PIT 1', ordering=1)
+        licensed = PITLevel.objects.create(name_short='L', name_long='License', ordering=9)
+
+        def add(n):
+            for number in range(n):
+                person = Projectionist.objects.create(user=UserFactory.create())
+                PitInstance.objects.create(projectionist=person, pit_level=level, created_on=timezone.now().date())
+                if number % 2:
+                    PitInstance.objects.create(projectionist=person, pit_level=licensed,
+                                               created_on=timezone.now().date())
+        self.assertQueriesHold(reverse('projection:pdf') + '?raw=1', add)
+
+    @override_settings(PERMISSION_CHECK_PERMISSION_PRESENCE=False)
+    def test_bills_in_one_pdf(self):
+        pricelist = Pricelist.objects.create(name="Test Pricelist")
+        service = ServiceFactory(longname="Test Service")
+        extra = Extra.objects.create(name="Test Extra", cost=10, desc="A test extra", category=service.category)
+        client = OrgFactory.create()
+
+        def bill():
+            event = Event2019Factory.create(pricelist=pricelist, uses_new_discounts=True, contact=self.user)
+            event.org.add(client)
+            ServiceInstance.objects.create(service=service, event=event)
+            ExtraInstance.objects.create(extra=extra, event=event, quant=2)
+            return str(event.pk)
+
+        def count(ids):
+            with CaptureQueriesContext(connection) as queries, \
+                    mock.patch('pdfs.views.write_weasyprint_pdf', lambda html, pdf_file: pdf_file), \
+                    mock.patch('pdfs.views.PdfWriter'):
+                self.assertEqual(self.client.get(reverse('events:bill-pdf-multi', args=[','.join(ids)])).status_code, 200)
+            return len(queries)
+        ids = [bill() for _ in range(5)]
+        count(ids[:2])  # the first look fills Django's own caches
+        self.assertEqual(count(ids), count(ids[:2]))

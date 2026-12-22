@@ -574,7 +574,7 @@ def _reports_tab(user, event):
     """The crew chief reports and crew notes, with one button for reports: a chief's own until it is in, then the Edit
     beside it is the way back. Officers add anyone's, their own included, on the same page. A report on the whole group
     has no Edit here, so the button stays."""
-    context = {'reports': list(event.submitted_reports), 'can_note': reports.may_note(user, event),
+    context = {'reports': reports.with_departments(event.submitted_reports), 'can_note': reports.may_note(user, event),
                'my_note': next((note for note in event.crew_notes.all() if note.author_id == user.pk), None)}
     own_in = any(report.crew_chief_id == user.pk and not report.draft for report in event.ccreport_set.all())
     if reports.is_chief(user, event) and not own_in:
@@ -600,8 +600,9 @@ def _books(user, event):
 
 def _billing_tab(user, event):
     """The quotes and invoices sent, and what is off about the prices, for those who see them."""
-    context = {'documents': documents.history(event), 'revised_quote': documents.revised_quote(event),
-               'stale_quote': documents.stale_quote(event),
+    sent = documents.history(event)
+    context = {'documents': sent, 'revised_quote': documents.revised_quote(event, sent),
+               'stale_quote': documents.stale_quote(event, sent),
                'sends_documents': user.has_perm('events.send_event_documents') and documents.can_quote(event),
                'price_problems': pricing.problems(event), 'loose_lines': pricing.loose_lines(event)}
     if user.has_perm('events.edit_event_fund'):

@@ -131,11 +131,11 @@ def offered(user, which):
     return found
 
 
-def shown(request, which):
+def shown(request, which, offer=None):
     """What a calendar's feed and its page take as chosen: those in ``?show=`` (none when it is empty), or else the
     calendar's first choice with the Calendar page's old ``?hours=1`` and ``?undecided=1``. Never one this reader isn't
     offered. The old word ``undecided`` in ``?show=`` is the stage still being decided."""
-    offer = {choice: on for choice, _, on in offered(request.user, which)}
+    offer = {choice: on for choice, _, on in (offered(request.user, which) if offer is None else offer)}
     if 'show' in request.GET:
         asked = set(request.GET['show'].split(','))
     else:
@@ -169,8 +169,8 @@ def chips(request, which):
     ticked as the page's address asks, the same way the feed reads it. Events and the other kinds are chips; the stages,
     occurrences and *Only ones that need a chief* go in the Events chip's menu, and the meeting types in the Meetings
     chip's."""
-    show = shown(request, which)
     offer = offered(request.user, which)
+    show = shown(request, which, offer)
     menu = any(kind.startswith('meeting-') for kind, _, _ in offer)
     return [Chip(kind, words, kind in show, 'stage' if kind in STAGES else 'more' if kind in ('part', NEEDS_CHIEF)
                  else 'meeting' if kind.startswith('meeting-') else 'split' if kind == 'meeting' and menu else 'top')

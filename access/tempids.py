@@ -55,18 +55,26 @@ def suggest(events, settings=None):
             days[1] + datetime.timedelta(days=settings.days_after))
 
 
-def held(person, level):
-    """The person's access on ``level`` that is held now (not removed, not past its end date), or None."""
+def held_by(people, level):
+    """The access on ``level`` that each of ``people`` holds now (not removed, not past its end date), by person, in
+    one query. Someone who holds none is left out."""
     today = datetime.date.today()
-    access = Access.objects.filter(person=person, level=level, status__in=Access.HOLDING).first()
-    if access and (access.ends is None or access.ends >= today):
-        return access
-    return None
+    rows = Access.objects.filter(person__in=people, level=level, status__in=Access.HOLDING)
+    return {access.person_id: access for access in rows if access.ends is None or access.ends >= today}
 
 
-def what_it_does(request, level):
-    """('new', None), ('extend', the end date now) or ('covered', the end date now): what putting it in means."""
-    access = held(request.person, level) if level else None
+def held(person, level):
+    """The person's access on ``level`` that is held now, or None."""
+    return held_by([person], level).get(person.pk)
+
+
+def what_it_does(request, level, known=None):
+    """('new', None), ('extend', the end date now) or ('covered', the end date now): what putting it in means.
+    ``known`` is ``held_by`` read already, for a list of requests."""
+    if known is not None:
+        access = known.get(request.person_id)
+    else:
+        access = held(request.person, level) if level else None
     if access is None:
         return 'new', None
     if access.ends is not None and access.ends < request.ends:

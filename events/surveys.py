@@ -129,12 +129,14 @@ def results(event):
 
 def _written(event, old, questions):
     """``(question, what people wrote)`` for each question that isn't a rating, the ``old`` survey's answers included."""
-    found = []
+    found, typed = [], defaultdict(list)
+    for question_id, text in SurveyAnswer.objects.filter(response__event=event).exclude(text='').values_list(
+            'question', 'text'):
+        typed[question_id].append(text)
     for question in questions:
         if question.is_rating:
             continue
-        words = list(SurveyAnswer.objects.filter(response__event=event, question=question).exclude(text='')
-                     .values_list('text', flat=True))
+        words = typed[question.pk]
         if question.old_field:
             field = PostEventSurvey._meta.get_field(question.old_field)
             for row in old:

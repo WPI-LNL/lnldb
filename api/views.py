@@ -310,12 +310,9 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
             default = False
             queryset = queryset.filter(event_name__icontains=name)
         if location_slug:
-            search = Event2019.objects.none()
-            for location in Location.objects.filter(Q(name__icontains=location_slug) |
-                                                    Q(building__name__icontains=location_slug)):
-                default = False
-                search |= queryset.filter(location=location)
-            queryset = search
+            default = False  # a word that matches no place finds nothing, whatever else is asked
+            queryset = queryset.filter(location__in=Location.objects.filter(
+                Q(name__icontains=location_slug) | Q(building__name__icontains=location_slug)))
         if start and end:
             default = False
             queryset = queryset.filter(datetime_start__lte=end, datetime_end__gte=start)

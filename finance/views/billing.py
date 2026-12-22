@@ -67,7 +67,7 @@ from finance.models import (ZERO, Billing, BillingEmail, MultiBilling, MultiBill
 from finance.views.shared import counted
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.revision import set_revision_comment
-from pdfs.views import generate_event_bill_pdf_standalone, write_weasyprint_pdf
+from pdfs.views import generate_event_bill_pdf_standalone, load_bills, write_weasyprint_pdf
 
 
 class BillingPageMixin:
@@ -1282,6 +1282,7 @@ def multibill_invoice_pdf(multibilling, request=None):
         return invoice.getvalue()
     writer = PdfWriter()
     writer.append(invoice)
+    load_bills(data['events'])
     for event in data['events']:
         writer.append(generate_event_bill_pdf_standalone(event, request=request, return_stream=True))
     joined = BytesIO()

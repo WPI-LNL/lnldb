@@ -19,7 +19,7 @@ from reversion import create_revision
 from events import clients, pricing, workflow
 from events.forms import CancelForm, EventApprovalForm, EventDenialForm, EventReviewForm, ReopenForm, StepForm
 from events.models import BaseEvent, Event2019, StatusChange
-from events.reports import WHO_OWES
+from events.reports import WHO_OWES, with_departments
 from events.states import NOT_OFF, SETTLED, UNDECIDED, State
 from events.visibility import can_view, is_hidden
 from helpers.revision import set_revision_comment
@@ -262,6 +262,7 @@ def review(request, id):
         messages.warning(request, 'Not reviewed yet. Check the form and try again.')
     return render(request, 'event_review.html', {
         'h2': "Bill cancellation costs" if cancelled else "Review event for billing", 'event': event,
+        'reports': with_departments(event.submitted_reports),
         'formset': form, 'cautions': cautions, 'free': free and not event.group_id, 'cancelled': cancelled})
 
 

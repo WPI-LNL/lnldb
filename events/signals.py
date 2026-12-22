@@ -25,7 +25,10 @@ def tell_crew_member(position):
     event, person = position.event, position.person
     wants = ways(person)
     if 'email' in wants and person.email:
-        attachments = [{"file_handle": generate_pdfs_standalone([event.id]),
+        # Made once for everyone put on the event in one save: a crew form's rows share the event they are on.
+        pdf = getattr(event, '_workorder_pdf', None) or generate_pdfs_standalone([event.id])
+        event._workorder_pdf = pdf
+        attachments = [{"file_handle": pdf,
                         "name": "%s.workorder.pdf" % slugify(event.event_name)}]
 
         # A calendar invite as an attachment, in the form Outlook accepts.

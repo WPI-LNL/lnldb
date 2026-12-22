@@ -2,6 +2,7 @@
 ``accounts.lookups.UserLookup`` when nobody in the LNLDB matches, and for each person's WPI ID, which the directory
 keeps as ``employeeId`` (``fill_wpi_id``, run when a WPI login makes a new account)."""
 import functools
+import hashlib
 import logging
 import re
 
@@ -11,6 +12,7 @@ import msal
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.conf import settings
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -71,8 +73,12 @@ def search_or_create_users(q):
     """Search WPI's directory and make an account for each person found who doesn't have one yet, so they can be
     picked (as a client contact or a meeting attendee) before they ever log in. The account's username is the
     directory's ``onPremisesSamAccountName``, as a WPI login's is, so their first login finds it; someone without one
-    can't log in through WPI and is left out. Finds nobody, and logs why, when the directory can't be asked."""
+    can't log in through WPI and is left out. Finds nobody, and logs why, when the directory can't be asked. A search
+    that found nobody is remembered for five minutes, so the same miss doesn't make the next request wait again."""
     objs = []
+    missed = 'graph-miss-' + hashlib.sha1(q.strip().lower().encode()).hexdigest()
+    if cache.get(missed):
+        return objs
     try:
         answer = search_users(q)
         answer.raise_for_status()
@@ -106,6 +112,8 @@ def search_or_create_users(q):
             if created:  # an existing account with this username may not be this person
                 _keep_wpi_id(u, wpi_id(graph_u.get('employeeId')))
             objs.append(u)
+    if not objs:
+        cache.add(missed, 1, 300)
     return objs
 
 

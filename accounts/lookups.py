@@ -21,6 +21,29 @@ from . import graph
 
 #: Members of these groups may look people up.
 LOOKUP_GROUPS = ('Alumni', 'Active', 'Officer')
+#: The most people a picker answers with, Active members first. Typing more of the name narrows it.
+LIMIT = 30
+#: A picker waits for this many characters, in the browser and here: one letter matches most of the club.
+MIN_LENGTH = 2
+#: WPI's directory is only asked about this many characters or more. It is slow, and the request waits for it.
+DIRECTORY_MIN_LENGTH = 3
+
+
+class Picked(int):
+    """A person's id with the person on it, so the box that shows them doesn't ask for them again (``load_picked``)."""
+    person = None
+
+
+def load_picked(forms, name):
+    """Fetch the people a table's rows already hold in their ``name`` box, with their groups, in one go. Left alone,
+    each row's box asks for its own person and then their groups."""
+    ids = {form.initial.get(name) for form in forms} - {None}
+    people = get_user_model().objects.prefetch_related('groups').in_bulk(ids) if ids else {}
+    for form in forms:
+        person = people.get(form.initial.get(name))
+        if person is not None:
+            form.initial[name] = Picked(person.pk)
+            form.initial[name].person = person
 
 
 def require_member(request):
@@ -35,6 +58,8 @@ class UserLookup(LookupChannel):
     """``Users``: anyone, by username, first name, nickname or last name, Active members first. If nobody matches,
     it searches WPI's directory and makes accounts for who it finds. Members only."""
     model = get_user_model()
+    min_length = MIN_LENGTH
+    plugin_options = {'minLength': MIN_LENGTH}
 
     def check_auth(self, request):
         """
@@ -55,8 +80,8 @@ class UserLookup(LookupChannel):
         results = get_user_model().objects.filter(qs).\
             annotate(is_prioritized=Count("groups", filter=Q(groups__name="Active"))).\
             order_by("-is_prioritized", "last_name", "first_name", "class_year").\
-            prefetch_related('groups').distinct().all()
-        if (results or search_ldap is False):
+            prefetch_related('groups').distinct()[:LIMIT]
+        if results or search_ldap is False or len(q.strip()) < DIRECTORY_MIN_LENGTH:
             return results
 
         results = graph.search_or_create_users(q)
@@ -65,6 +90,8 @@ class UserLookup(LookupChannel):
         return []
 
     def get_objects(self, ids):
+        if ids and all(isinstance(pk, Picked) for pk in ids):
+            return [pk.person for pk in ids]
         people = super().get_objects(ids)
         prefetch_related_objects(people, 'groups')  # each one picked is shown with their groups
         return people
@@ -103,7 +130,7 @@ class AttendeeLookup(UserLookup):
             .order_by("-is_prioritized", "first_name", "last_name", "class_year") \
             .prefetch_related('groups').distinct()
         if results.exists():
-            return results
+            return results[:LIMIT]
         return super().get_query(q, request, search_ldap)
 
 
@@ -112,6 +139,8 @@ class MemberLookup(LookupChannel):
     ``groups``."""
     model = get_user_model()
     groups = ('Alumni', 'Active', 'Officer')
+    min_length = MIN_LENGTH
+    plugin_options = {'minLength': MIN_LENGTH}
 
     def check_auth(self, request):
         require_member(request)
@@ -122,7 +151,7 @@ class MemberLookup(LookupChannel):
         for term in terms:
             people = people.filter(Q(username__icontains=term) | Q(first_name__icontains=term) |
                                    Q(nickname__icontains=term) | Q(last_name__icontains=term))
-        return people if terms else people.none()
+        return people[:LIMIT] if terms else people.none()
 
     def format_match(self, obj):
         return self.format_item_display(obj)

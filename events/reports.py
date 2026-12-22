@@ -6,6 +6,7 @@ also where they are down for something else on one of its events. Anyone else on
 leave a note, which is never owed. A report can be written at any time and never locks. A draft counts as not written.
 """
 import datetime
+from collections import defaultdict
 from dataclasses import dataclass
 
 from django.contrib.auth import get_user_model
@@ -13,7 +14,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from events.models import BaseEvent, CCReport, CrewAttendanceRecord, EventGroup, Position, rows_of
+from events.models import BaseEvent, CCReport, CrewAttendanceRecord, EventGroup, Position, PositionArea, rows_of
 from events.states import OFF, OVER
 from events.visibility import can_view
 
@@ -148,6 +149,21 @@ def mine(user, event=None, group=None):
     """Someone's own report on an event or group, draft or not, or a new one that isn't saved yet."""
     return CCReport.objects.filter(event=event, group=group, crew_chief=user).order_by('draft', 'pk').first() \
         or CCReport(event=event, group=group, crew_chief=user, draft=True)
+
+
+def with_departments(found):
+    """These reports as a list, each knowing what its author was crew chief of (``CCReport.departments``), asked of the
+    database once for all of them and not once for each."""
+    found = list(found)
+    led = defaultdict(dict)
+    events = {report.event_id for report in found if report.event_id}
+    if events:
+        for area in PositionArea.objects.filter(position__event__in=events, position__tier=Position.CHIEF,
+                                                position__person__isnull=False).select_related('category', 'position'):
+            led[area.position.event_id, area.position.person_id][str(area.category)] = True
+    for report in found:
+        report.loaded_departments = ', '.join(led[report.event_id, report.crew_chief_id])
+    return found
 
 
 def save_draft(user, text, event=None, group=None):

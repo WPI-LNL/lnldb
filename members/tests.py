@@ -2,6 +2,8 @@
 and restoring, and the CPD authorization page."""
 import logging
 from datetime import date, datetime, timedelta, timezone as dt_timezone
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from django.contrib.auth.models import Permission
 from data.tests.util import ViewTestCase
@@ -24,6 +26,31 @@ class TrainingTests(ViewTestCase):
             training_type=self.training_type, date=date.today(), trainer=self.user, recorded_by=self.user
         )
         self.trainee = models.Trainee.objects.create(training=self.training, person=self.user2)
+
+    def test_the_admin_doesnt_list_everyone_for_each_trainee(self):
+        self.user.is_superuser = True
+        self.user.save()
+        url = reverse('admin:members_training_change', args=[self.training.pk])
+
+        def add(n):
+            for _ in range(n):
+                models.Trainee.objects.create(training=self.training, person=UserFactory.create(last_name='Extra'))
+
+        def asked():
+            with CaptureQueriesContext(connection) as queries:
+                self.assertOk(self.client.get(url))
+            return len(queries)
+        add(2)
+        asked()  # the first look fills Django's own caches
+        two = asked()
+        add(3)
+        self.assertEqual(asked() - two, 3)  # one more for each trainee, the name beside their id box, and no more
+        page = self.client.get(url)
+        self.assertNotContains(page, '<option')  # the type can't change, and people are typed by id
+        self.assertContains(page, 'name="trainer" value="%d"' % self.user.pk)
+        self.assertQueriesHold(reverse('admin:members_training_changelist'), lambda n: [
+            models.Training.objects.create(training_type=self.training_type, date=date.today(), trainer=self.user,
+                                           recorded_by=self.user) for _ in range(n)])
 
     def test_trainee_is_expired(self):
         # No expiry

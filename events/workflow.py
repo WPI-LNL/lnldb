@@ -148,10 +148,16 @@ def _before_review(event):
     missing = 0 if cancelled else event.num_crew_needing_reports
     if missing:
         found.append(Caution('%d CC report%s missing.' % (missing, '' if missing == 1 else 's'), False))
-    if event.kind.needs_crew and not cancelled and not event.hours.filter(hours__gt=0).exists():
+    # A page of events (a group's review) loads both of these for all of them; one event asks for just what it needs.
+    hours = event.hours.all()
+    worked = (any(row.hours and row.hours > 0 for row in hours) if hours._result_cache is not None
+              else hours.filter(hours__gt=0).exists())
+    if event.kind.needs_crew and not cancelled and not worked:
         found.append(Caution('No hours entered.', False))
     if hasattr(event, 'crew_attendance'):
-        forgot = event.crew_attendance.filter(checkout__isnull=True).count()
+        records = event.crew_attendance.all()
+        forgot = (sum(record.checkout is None for record in records) if records._result_cache is not None
+                  else records.filter(checkout__isnull=True).count())
         if forgot:
             found.append(Caution('%d %s never checked out, so their hours are missing.' % (
                 forgot, 'person' if forgot == 1 else 'people'), False))

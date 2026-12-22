@@ -36,10 +36,15 @@ def visible_to(user, events, path=''):
     return events.filter(**{path + 'visibility__in': LISTED if user.has_perm('events.view_events') else (Visibility.PUBLIC,)})
 
 
+def public_q(path=''):
+    """What makes an event one anyone may see without signing in, for a filter or a count of only those."""
+    return models.Q(**{path + 'visibility': Visibility.PUBLIC, path + 'costs_billed': False}) \
+        & ~models.Q(**{path + 'state__in': OFF})
+
+
 def public(events, path=''):
     """The events anyone may see without signing in. A canceled event drops off the public calendar and the API."""
-    return events.filter(**{path + 'visibility': Visibility.PUBLIC, path + 'costs_billed': False}) \
-        .exclude(**{path + 'state__in': OFF})
+    return events.filter(public_q(path))
 
 
 def is_hidden(event):

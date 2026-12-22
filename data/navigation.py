@@ -151,10 +151,6 @@ def _asks_temp_ids(user):
     return may_ask(user)
 
 
-def _is_officer(user):
-    return getattr(user, 'exec_position', None) is not None
-
-
 def _load_groups(user):
     """ Load the person's groups once: several links ask which they are in (``helpers.challenges.in_group``). """
     if user.is_authenticated:
@@ -482,7 +478,6 @@ def build_shell(request):
         'tabs': tabs,
         'views': views,
         'actions': actions,
-        'is_officer': _is_officer(user) if user.is_authenticated else False,
     }
 
 

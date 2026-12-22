@@ -456,6 +456,14 @@ class AccountsTestCase(ViewTestCase):
                 data.update({'radios-%d-%s' % (number, name): value for name, value in row.items()})
             return self.client.post(url, data)
 
+        # Checking the MDCs against the members' reads the members once, however many radios the table has
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as asked:
+            save(*({'name': 'Spare %d' % number, 'mdc': 'AB12', 'notes': ''} for number in range(4)))
+        self.assertEqual(len([query for query in asked if '"mdc" IS NULL' in query['sql']]), 1)
+        self.assertEqual(forms.RadioForm({'name': 'Spare 1', 'mdc': 'ab12x', 'notes': ''}).errors['mdc'],
+                         ["Sam Member already has AB12. Change theirs first if it is moving to this radio."])
         # An MDC a member already sends is refused, by its first four characters and in any case
         page = save({'name': 'Spare 1', 'mdc': 'AB12', 'notes': ''})
         self.assertContains(page, "Sam Member already has AB12")
@@ -1151,6 +1159,31 @@ class LookupEndpointPermissionTests(test.TestCase):
     def get(self, channel):
         return self.client.get('/db/lookups/ajax_lookup/%s' % channel, {'term': 'Zelda'})
 
+    def test_a_picker_waits_for_two_letters_and_answers_with_thirty_people_at_most(self):
+        self.member.groups.add(self.officer)
+        for number in range(lookups.LIMIT + 5):
+            UserFactory.create(first_name='Zane', last_name='Example%02d' % number).groups.add(self.officer)
+        self.client.force_login(self.member)
+        for channel in self.PEOPLE_CHANNELS:
+            with self.subTest(channel=channel):
+                address = '/db/lookups/ajax_lookup/%s' % channel
+                self.assertEqual(self.client.get(address, {'term': 'z'}).json(), [])
+                self.assertEqual(len(self.client.get(address, {'term': 'za'}).json()), lookups.LIMIT)
+                found = self.client.get(address, {'term': 'zane example07'}).json()
+                self.assertEqual([person['value'] for person in found], ['Zane Example07'])
+        box = forms.RadioMoveForm.base_fields['to'].widget.render('to', None)
+        self.assertIn('&quot;minLength&quot;: 2', box)  # the browser doesn't ask sooner either
+
+    def test_the_directory_is_asked_only_about_three_letters_or_more(self):
+        request = RequestFactory().get('/')
+        with mock.patch('accounts.lookups.graph.search_or_create_users', return_value=[]) as asked:
+            for channel in (lookups.UserLookup(), lookups.AttendeeLookup()):
+                self.assertEqual(list(channel.get_query('qx', request)), [])
+                asked.assert_not_called()
+                self.assertEqual(list(channel.get_query('qxj', request)), [])
+                asked.assert_called_once_with('qxj')
+                asked.reset_mock()
+
     def test_anyone_signed_out_is_refused(self):
         for channel in self.PEOPLE_CHANNELS:
             with self.subTest(channel=channel):
@@ -1271,6 +1304,12 @@ class UserTestCase(test.TestCase):
 class DirectoryTests(test.TestCase):
     """ Finding people in WPI's directory, with Microsoft's answers made up. """
 
+    def setUp(self):
+        # A search that found nobody is remembered, and every test here searches for the same words.
+        from django.core.cache import cache
+        cache.clear()
+        self.addCleanup(cache.clear)
+
     def search(self, **answer):
         response = mock.Mock(**{'raise_for_status.side_effect': None, 'json.return_value': answer})
         with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
@@ -1278,6 +1317,22 @@ class DirectoryTests(test.TestCase):
             found = graph.search_or_create_users('pat "example')
         self.assertIsNotNone(asked.call_args.kwargs.get('timeout'))
         return found
+
+    def test_a_miss_is_remembered_but_a_failure_is_not(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.addCleanup(cache.clear)
+        with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
+                mock.patch('accounts.graph.requests.get', side_effect=OSError('unreachable')) as asked, \
+                self.assertLogs('accounts.graph', 'ERROR'):
+            self.assertEqual(graph.search_or_create_users('Nobody Here'), [])
+        self.assertEqual(self.search(value=[]), [])  # another name: asked
+        nobody = mock.Mock(**{'raise_for_status.side_effect': None, 'json.return_value': {'value': []}})
+        with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
+                mock.patch('accounts.graph.requests.get', return_value=nobody) as asked:
+            self.assertEqual(graph.search_or_create_users('Nobody Here'), [])  # the failure wasn't remembered
+            self.assertEqual(graph.search_or_create_users(' nobody here'), [])
+        self.assertEqual(asked.call_count, 1)
 
     def test_someone_with_no_address_on_file_gets_their_own(self):
         person, = self.search(value=[{'givenName': 'Pat', 'surname': 'Example', 'mail': None, 'onPremisesSamAccountName': 'pexample'}])
@@ -1581,6 +1636,29 @@ class HelpersTestCase(ViewTestCase):
         self.assertTrue(is_officer(self.user))
 
 class AdminTestCase(ViewTestCase):
+    def test_an_officer_position_doesnt_list_everyone(self):
+        self.user.is_superuser = True
+        self.user.save()
+        holder = UserFactory.create(first_name='Pat', last_name='Holder')
+        models.ProfilePhoto.objects.create(officer=holder, img='officers/pholder.jpg')
+        position = models.Officer.objects.create(title='Treasurer', user=holder)
+        url = reverse('admin:accounts_officer_change', args=[position.pk])
+
+        def add(n):
+            for _ in range(n):
+                person = UserFactory.create(first_name='Extra', last_name='Person')
+                models.ProfilePhoto.objects.create(officer=person, img='officers/%s.jpg' % person.username)
+        self.assertQueriesHold(url, add)
+        page = self.client.get(url)
+        self.assertNotContains(page, '<select name="user"')  # typed as an id, where it listed everyone
+        self.assertContains(page, 'name="user" value="%d"' % holder.pk)
+        self.assertContains(page, '<option value="%d">Extra Person</option>' % models.ProfilePhoto.objects.last().pk)
+        self.assertQueriesHold(reverse('admin:accounts_officer_changelist'), lambda n: [
+            models.Officer.objects.create(title='Position', user=UserFactory.create()) for _ in range(n)])
+        self.client.post(url, {'title': 'Treasurer', 'user': self.user.pk, 'order': 100})
+        position.refresh_from_db()
+        self.assertEqual(position.user, self.user)
+
     def test_only_a_superuser_sets_a_superusers_password(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "change_user")))
         boss, member = UserFactory.create(password='x'), UserFactory.create(password='x', is_superuser=False)

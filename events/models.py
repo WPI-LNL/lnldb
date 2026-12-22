@@ -1870,9 +1870,12 @@ class CCReport(models.Model):
     @property
     def departments(self):
         """What its author was crew chief of on the event, as words ("Lighting, Sound"), so a reader knows which
-        service a report is about. Empty for a group's report, and for an author who is no longer a crew chief on it."""
+        service a report is about. Empty for a group's report, and for an author who is no longer a crew chief on it.
+        A page that prints several reports loads them all at once with ``events.reports.with_departments``."""
         if self.event_id is None:
             return ''
+        if hasattr(self, 'loaded_departments'):
+            return self.loaded_departments
         return ', '.join(dict.fromkeys(
             str(area.category) for area in PositionArea.objects.filter(
                 position__event=self.event_id, position__person=self.crew_chief_id, position__tier='chief'

@@ -28,6 +28,7 @@ from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from easymde.widgets import EasyMDEEditor
 
+from accounts.lookups import load_picked
 from data.forms import (DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, SavedLinesFirst, Section,
                         SplitDateTimeField, form_footer)
 from events.fields import GroupedModelChoiceField
@@ -186,6 +187,8 @@ class IOrgForm(FieldAccessForm):
                         css_class='lnl-form-actions lnl-form-actions-sticky'),
         )
         super().__init__(request_user, *args, **kwargs)
+        # The box prints each person's groups, which is a query a person unless they are fetched together.
+        prefetch_related_objects(list(self.initial.get('associated_users') or []), 'groups')
         if read_only == 'r':
             for name in {'name', 'user_in_charge'} & set(self.fields):
                 self.fields[name].disabled = True  # for everyone, until it is unlocked in the admin
@@ -1224,6 +1227,7 @@ class ExternalOrgUpdateForm(forms.ModelForm):
             )
         )
         super().__init__(*args, **kwargs)
+        prefetch_related_objects(list(self.initial.get('associated_users') or []), 'groups')  # as in IOrgForm
 
     associated_users = AutoCompleteSelectMultipleField('Users', required=True)
     worktag = forms.CharField(required=False, help_text='Ends in two letters, such as -AG, -CC, -GF, -GR or -DE')
@@ -1401,6 +1405,11 @@ class HoursFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
     """Hours rows for one event. Refuses two rows for the same person and category sent together. Django refuses two for
     the same service itself, from the database's unique rule, which a row with no service is not covered by."""
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            load_picked(self.forms, 'user')
+
     def full_clean(self):
         # Before the rows are checked, so one being removed doesn't refuse the one that takes its place
         if self.is_bound:
@@ -1537,6 +1546,11 @@ class PositionForm(forms.ModelForm):
 
 class CrewFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
     """The crew of an event or a group. A person is in each department once; someone in two departments has two rows."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            load_picked(self.forms, 'person')
 
     def clean(self):
         seen = set()

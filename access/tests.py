@@ -137,6 +137,20 @@ class AccessPageTests(ViewTestCase):
         self.assertEqual(page.context['form'].rows, [])
         self.assertContains(page, 'Already on')
 
+    def test_more_levels_ask_the_database_no_more(self):
+        self.grant('view_access', 'add_access')
+
+        def add(n):
+            for _ in range(n):
+                number = AccessLevel.objects.count()
+                AccessLevel.objects.create(name='Student Org - Example - Room %d' % number, short_name='Room %d' % number)
+        self.assertQueriesHold('%s?person=%d' % (reverse('access:new'), self.person.pk), add)
+        page = self.client.get(reverse('access:new'), {'person': self.person.pk})
+        self.assertEqual(len(page.context['form'].rows), 7)
+        for row in page.context['form'].rows:  # every level still offers every reason
+            self.assertEqual([choice.choice_label for choice in row['reasons']],
+                             ['Advisor', 'Current Exec', 'Former Exec', 'Interim'])
+
     def test_the_temp_id_level_is_only_given_through_temp_ids(self):
         self.grant('view_access', 'add_access')
         TempIDSettings.objects.update_or_create(pk=1, defaults={'level': self.office})
@@ -710,6 +724,27 @@ class ReminderTests(ViewTestCase):
         TempIDRequest.objects.create(person=self.chief, asked_by=self.user, starts=self.day, ends=self.day)
         self.assertEqual(self.client.get(reverse('access:temp-ids')).context['no_cover'], [])
 
+    def test_more_chiefs_and_requests_ask_the_database_no_more(self):
+        Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('approve_tempidrequest', 'put_in_tempidrequest')))
+
+        def add(n):
+            for number in range(n):
+                chief = UserFactory.create(is_superuser=False)
+                show = Event2019Factory.create(datetime_start=self.show.datetime_start,
+                                               datetime_end=self.show.datetime_end)
+                LeadFactory.create(event=show, crew_chief=chief)
+                if number % 2:  # some hold the office level, some have a temp ID waiting to be put in for other days
+                    Access.objects.create(person=chief, level=self.office, status=Access.ACTIVE)
+                TempIDRequest.objects.create(person=chief, asked_by=chief, status=TempIDRequest.APPROVED,
+                                             starts=self.day + datetime.timedelta(20),
+                                             ends=self.day + datetime.timedelta(21))
+        self.assertQueriesHold(reverse('access:temp-ids'), add)
+        page = self.client.get(reverse('access:temp-ids'))
+        self.assertEqual([office for _, office, _ in page.context['no_cover']], [False, True, False, True, False])
+        self.assertEqual(len(page.context['to_put_in']), 5)
+
     def test_asking_for_them_offers_their_event(self):
         self.make_chief()
         Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)
@@ -782,6 +817,19 @@ class TempCardTests(ViewTestCase):
         self.assertEqual(self.card.state, TempCard.STORED)
         self.assertEqual([entry.state for entry in self.card.log.all()], ['stored', 'lost', 'out'])
         self.assertContains(self.client.get(reverse('access:temp-cards')), 'Card 1')
+
+    def test_more_cards_out_ask_the_database_no_more(self):
+        loans = []
+
+        def add(n):
+            for _ in range(n):
+                card = TempCard.objects.create(label='Card %d' % (TempCard.objects.count() + 1))
+                self.approved(status=TempIDRequest.DONE, card=card, put_in_on=local(2020, 4, 1, 12))  # an older loan
+                loans.append(self.approved())
+                tempids.hand_over(loans[-1], card, self.user)
+        self.assertQueriesHold(reverse('access:temp-cards'), add)
+        page = self.client.get(reverse('access:temp-cards'))
+        self.assertEqual([loan for _, loan in page.context['cards']], [None] + loans)  # Card 1 is stored
 
     def test_what_is_hard_to_take_back_asks_first(self):
         made = self.approved(asked_by=self.user)

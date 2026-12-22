@@ -165,5 +165,31 @@ class PageTests(Shows, ViewTestCase):
                 self.book(show('More', when(2026, 9, 4), OrgFactory.create(), sensitive=True), self.l2, self.s2)
         self.assertQueriesHold(reverse('analytics:charts'), add)
 
+    def test_the_longest_view_asks_no_more_as_old_and_new_events_are_added(self):
+        def add(count):
+            for number in range(count):
+                self.book(show('More', when(2026, 9, 4), OrgFactory.create(), sensitive=True), self.l2, self.s2)
+                self.book(show('Older', when(2019 + number, 9, 4), OrgFactory.create()), self.l2, self.s2)
+        self.assertQueriesHold(reverse('analytics:charts') + '?years=10', add)
+
+    def test_one_charts_csv_loads_the_older_years_only_for_the_chart_that_reads_them(self):
+        self.book(show('Long Ago', when(2020, 9, 10), self.student), self.l2)
+        from analytics import charts
+        loaded, real = [], charts.load
+
+        def load(*args):
+            work = real(*args)
+            loaded.append([item.event.event_name for item in work])
+            return work
+        with mock.patch('analytics.views.charts.load', side_effect=load):
+            for key in ('services', 'clients', 'term', 'over-time'):
+                response = self.client.get(reverse('analytics:charts'), {'csv': key, 'years': '10'})
+                self.assertEqual(response.status_code, 200)
+        self.assertEqual(['Long Ago' in names for names in loaded], [False, False, False, True])
+        # The file is the same with any number of years asked for.
+        for key in ('services', 'clients', 'term'):
+            self.assertEqual(self.client.get(reverse('analytics:charts'), {'csv': key, 'years': '10'}).content,
+                             self.client.get(reverse('analytics:charts'), {'csv': key}).content)
+
     def test_the_payload_is_plain_json(self):
         json.dumps(self.drawn(count='value', split='service'))

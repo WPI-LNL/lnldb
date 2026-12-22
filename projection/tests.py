@@ -873,3 +873,19 @@ class FilmsTests(ViewTestCase):
         response = self.client.get(self.url)
         self.assertContains(response, str(self.user))
         self.assertNotContains(response, 'None yet')
+
+
+class AdminTests(ViewTestCase):
+    """ The admin's pages ask no more as there are more projectionists. """
+
+    def test_lists_and_forms_hold(self):
+        type(self.user).objects.filter(pk=self.user.pk).update(is_superuser=True)
+        level = models.PITLevel.objects.create(name_short='P1', name_long='PIT 1', ordering=1)
+
+        def add(n):
+            for _ in range(n):
+                person = models.Projectionist.objects.create(user=UserFactory.create())
+                models.PitRequest.objects.create(projectionist=person, level=level)
+        for name in ('projectionist_changelist', 'projectionist_add', 'pitrequest_changelist', 'pitrequest_add',
+                     'pitinstance_add'):
+            self.assertQueriesHold(reverse('admin:projection_' + name), add)

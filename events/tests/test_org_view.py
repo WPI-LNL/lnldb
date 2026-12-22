@@ -274,6 +274,22 @@ class OrgViewTest(ViewTestCase):
         self.assertEqual(models.Organization.objects.filter(pk=self.o1.pk).first().name, "SAMPLE")
         # successfully edited it
 
+    def test_the_forms_ask_the_database_no_more_as_the_people_grow(self):
+        from django.contrib.auth.models import Group
+        active = Group.objects.get_or_create(name='Active')[0]
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('view_org', 'edit_org', 'transfer_org_ownership', 'list_org_members')))
+        self.o1.user_in_charge = self.user
+        self.o1.save()
+
+        def add(n):
+            for _ in range(n):
+                person = UserFactory.create()
+                person.groups.add(active)
+                self.o1.associated_users.add(person)
+        self.assertQueriesHold(reverse("orgs:edit", args=[self.o1.pk]), add)
+        self.assertQueriesHold(reverse("my:org-edit", args=[self.o1.pk]), add)
+
     def test_a_locked_clients_name_and_owner_stay(self):
         self.o1.locked = True
         self.o1.save()

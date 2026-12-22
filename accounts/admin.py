@@ -10,7 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from helpers.admin import ReadOnlyAdmin
 
 from . import graph
-from .models import User, Officer, Radio, RadioChange, RadioMove
+from .models import User, Officer, ProfilePhoto, Radio, RadioChange, RadioMove
 
 
 class MemberChangeForm(UserChangeForm):
@@ -110,7 +110,20 @@ class SiteGroupAdmin(GroupAdmin):
 
 
 admin.site.register(User, MemberAdmin)
-admin.site.register(Officer)
+
+
+@admin.register(Officer)
+class OfficerAdmin(admin.ModelAdmin):
+    """Officer positions and who holds each. The holder is typed as an id or picked with the magnifying glass, since
+    a list of everyone makes the page slow."""
+    list_display = ('title', 'user')
+    list_select_related = ('user',)
+    raw_id_fields = ('user',)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'img':  # a photo is named after its officer
+            kwargs['queryset'] = ProfilePhoto.objects.select_related('officer')
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 @admin.register(Radio)

@@ -10,6 +10,7 @@ from django.db import transaction
 from django.db.models import Q
 from django import forms
 from django.utils import timezone
+from django.utils.functional import cached_property
 
 from ajax_select.fields import AutoCompleteSelectField
 
@@ -20,6 +21,15 @@ from .models import Officer, ProfilePhoto, Radio, RadioMove, event_fields, mdc_k
 from .ldap import get_student_id
 
 
+def members_by_mdc():
+    """The names of the members who send each MDC, by the part of it the radios use."""
+    found = {}
+    for first, last, mdc in get_user_model().objects.exclude(mdc__isnull=True).exclude(mdc='').values_list(
+            'first_name', 'last_name', 'mdc'):
+        found.setdefault(mdc_key(mdc), []).append(first + " " + last)  # as User.name
+    return found
+
+
 class RadioForm(forms.ModelForm):
     """One of LNL's own radios. Its MDC can't be one a member already sends, since radios use the first four characters
     and couldn't tell the two apart. ``RadioFormSet`` checks the radios against each other."""
@@ -28,15 +38,15 @@ class RadioForm(forms.ModelForm):
         model = Radio
         fields = ('name', 'mdc', 'checkout', 'notes')
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, table=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.table = table  # the RadioFormSet it is a row of, which reads the members once for every row
         self.fields['name'].required = self.fields['mdc'].required = True  # blank only on members' radios
 
     def clean_mdc(self):
         mdc = self.cleaned_data['mdc'].strip()
         key = mdc_key(mdc)
-        members = [user.name for user in get_user_model().objects.exclude(mdc__isnull=True).exclude(mdc='')
-                   if mdc_key(user.mdc) == key]
+        members = (self.table.members_by_mdc if self.table else members_by_mdc()).get(key)
         if members:
             raise forms.ValidationError("%s already has %s. Change theirs first if it is moving to this radio." % (
                 ' and '.join(members), key))
@@ -57,6 +67,13 @@ class RadioFormSet(LinesModelFormSet):
 
     def validate_unique(self):
         """MDC is a radio's only unique field, and ``clean`` checks it more strictly (the first four characters)."""
+
+    @cached_property
+    def members_by_mdc(self):
+        return members_by_mdc()
+
+    def get_form_kwargs(self, index):
+        return {**super().get_form_kwargs(index), 'table': self}
 
     def clean(self):
         super().clean()

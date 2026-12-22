@@ -1660,6 +1660,19 @@ class LookupTests(ViewTestCase):
         self.assertEqual(lookup.format_match(org), "&nbsp;<strong>Lens &amp; Lights</strong>")
         self.assertEqual(lookup_limited.format_match(org), "&nbsp;<strong>Lens &amp; Lights</strong>")
 
+    def test_a_client_picker_waits_for_two_letters_and_answers_with_thirty_clients_at_most(self):
+        for number in range(lookups.LIMIT + 5):
+            OrgFactory.create(name='Quokka Society %02d' % number, user_in_charge=self.user)
+        for channel in ('Orgs', 'UserLimitedOrgs'):
+            with self.subTest(channel=channel):
+                address = '/db/lookups/ajax_lookup/%s' % channel
+                self.assertEqual(self.client.get(address, {'term': 'q'}).json(), [])
+                found = self.client.get(address, {'term': 'qu'}).json()
+                self.assertEqual(len(found), lookups.LIMIT)
+                self.assertEqual(found[0]['value'], 'Quokka Society 00')  # by name, so the cut is the same each time
+                found = self.client.get(address, {'term': 'quokka society 33'}).json()
+                self.assertEqual([org['value'] for org in found], ['Quokka Society 33'])
+
     def test_client_lookups_refuse_anyone_signed_out(self):
         # Over HTTP, because ajax_select discards check_auth's return value: only a raise refuses.
         OrgFactory.create(name="Quokka Society", shortname="QS")

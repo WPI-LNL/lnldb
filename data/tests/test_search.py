@@ -1,9 +1,12 @@
 """Search (``data/search.py``): how names are matched, what each person may find, and the results page and drop-down."""
 import datetime
 import json
+from unittest import mock
 
 from django.contrib.auth.models import Group, Permission
+from django.db import connection
 from django.test import SimpleTestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -338,7 +341,40 @@ class SearchPageTests(ViewTestCase):
         def clients(n):
             for _ in range(n):
                 OrgFactory.create(name='Zebra Club %d' % Organization.objects.count()).events.add(self.event)
-        self.assertQueriesHold(reverse('search') + '?q=zebra', clients)
+        # Counted with nothing kept between searches, so each count reads every name.
+        with mock.patch.object(engine, 'KEEP_SECONDS', -1):
+            self.assertQueriesHold(reverse('search') + '?q=zebra', clients)
+            self.assertQueriesHold(reverse('search') + '?q=zebra&in=clients', clients)
+            self.assertQueriesHold(reverse('search') + '?q=fling&in=events&when=upcoming', clients)
+
+    def test_names_are_read_once_for_a_burst_of_searches(self):
+        def count(q):
+            with CaptureQueriesContext(connection) as queries:
+                self.assertContains(self.client.get(reverse('search-quick'), {'q': q}), 'Spring Fling')
+            return len(queries)
+        first = count('spr')
+        self.assertLess(count('spring'), first)  # the next letters typed only score the names kept
+        # A filtered search of one kind reads that kind's names once, for the counts on the chips and for the list.
+        with CaptureQueriesContext(connection) as queries:
+            self.assertOk(self.client.get(reverse('search'), {'q': 'fling', 'in': 'events', 'when': 'upcoming'}))
+        reads = [q for q in queries if 'FROM "events_location"' in q['sql'] and 'WHERE' not in q['sql']]
+        self.assertEqual(len(reads), 1)
+
+    def test_kept_names_are_one_persons_and_go_when_a_record_is_saved(self):
+        secret = Event2019Factory.create(event_name='Secret Fling', sensitive=True)
+        officer = UserFactory.create(password='x')
+        perms(officer, 'view_events', 'view_hidden_event')
+        found = [h.pk for s in engine.run(officer, 'secret') for h in s.hits if s.key == 'events']
+        self.assertEqual(found, [secret.pk])
+        self.assertEqual(engine.run(self.user, 'secret'), [])  # not what the officer's search kept
+        self.assertEqual(engine.run(self.user, 'gala'), [])
+        Event2019Factory.create(event_name='Winter Gala')
+        self.assertEqual([s.key for s in engine.run(self.user, 'gala')], ['events'])  # found at once, not in 30 seconds
+        # What a save doesn't announce waits for the names to be read again.
+        type(secret).objects.filter(event_name='Winter Gala').update(event_name='Winter Ball')
+        self.assertEqual([s.key for s in engine.run(self.user, 'gala')], ['events'])
+        with mock.patch.object(engine, 'KEEP_SECONDS', -1):
+            self.assertEqual(engine.run(self.user, 'gala'), [])
 
     def test_large_counts_are_grouped(self):
         Organization.objects.bulk_create(

@@ -100,6 +100,12 @@ class ShellTests(TestCase):
         self.assertEqual(sum('"accounts_user_groups"."user_id"' in q['sql'].replace('`', '"') and
                              'auth_permission' not in q['sql'] for q in queries), 1)
 
+    def test_the_menus_never_ask_for_a_persons_officer_position(self):
+        # Nothing in the shell depends on it, and it was one more question on every members' page.
+        with CaptureQueriesContext(connection) as queries:
+            _shell_for(self.crew, reverse('home'))
+        self.assertEqual([q['sql'] for q in queries if 'accounts_officer' in q['sql']], [])
+
     def test_area_without_access_draws_no_tab_row(self):
         shell = _shell_for(self.crew, reverse('finance:dashboard'))
         self.assertIsNone(shell['area'])

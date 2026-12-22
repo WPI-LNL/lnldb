@@ -9,10 +9,25 @@ class LevelAdmin(admin.ModelAdmin):
     list_display = ('name_short', 'name_long', 'ordering')
 
 
-admin.site.register(Projectionist)
+@admin.register(Projectionist)
+class ProjectionistAdmin(admin.ModelAdmin):
+    list_select_related = ('user',)  # a projectionist is named after their account
+    raw_id_fields = ('user',)  # a list of everyone makes the page slow
+    search_fields = ('user__first_name', 'user__last_name', 'user__username')
+
+
+@admin.register(PitInstance)
+class PitInstanceAdmin(admin.ModelAdmin):
+    raw_id_fields = ('projectionist',)  # the list would name every projectionist, a query each
+
+
+@admin.register(PitRequest)
+class PitRequestAdmin(admin.ModelAdmin):
+    list_select_related = ('projectionist__user', 'level')  # a request is named after both
+    raw_id_fields = ('projectionist',)
+
+
 admin.site.register(PITLevel, LevelAdmin)
-admin.site.register(PitInstance)
-admin.site.register(PitRequest)
 
 
 class NightInline(admin.TabularInline):

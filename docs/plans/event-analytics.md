@@ -69,7 +69,7 @@ Checked on `claudes-plan` (cbe011dd) on 2026-12-21, before `deep-review` was mer
 | The app | `analytics/`, since Phase 1 | `charts.py` holds `CHARTS`, `views.py` the one page. `docs/reference/analytics.rst` says how to add a chart |
 | Terms | `events/terms.py`: `term_for(day)`, `periods()`, `all_terms()`, `year_before(period)`, `same_point(period, day, other)`, `days_of(code)` | A `Period` has `first` and `last` (the days it counts), `classes_start`, `classes_end`, `code`, `term`, `year`. `weeks_in(period)` and `week_of(period, day)` give the week of the term |
 | Terms of a fiscal year | `finance.activity.terms_in(fiscal_years)` | Each term whole, in the fiscal year its classes start in. Finance's report and the charts both call it |
-| Every event that ran, priced | `finance.activity.load_work(first, last, today)` returns `Work` rows: `event`, `day`, `client`, `client_type`, `lines`, `value`, `full_price`, `charged`, `uses(category)`, `value_in(category)` | Leaves out tests, called-off events and anything still to come. `billed=False` skips working out what each event was billed, which the charts don't need, and `related=` loads more with each show. It is built on `priced_shows` and `Prices` |
+| Every event that ran, priced | `finance.activity.load_work(first, last, today)` returns `Work` rows: `event`, `day`, `client`, `client_type`, `lines`, `value`, `full_price`, `charged`, `uses(category)`, `value_in(category)` | Leaves out tests, called-off events and anything still to come. `billed=False` skips working out what each event was billed, which the charts don't need, `costs=False` the hired gear and one-off charges, `priced=False` the prices too (for shows that are only counted), `filters=` narrows the shows and `related=` loads more with each show. It is built on `priced_shows` and `Prices` |
 | Client type | `finance.models.client_type_for(event)` and the enum `finance.models.ClientType` | LNL's own tick, then the event's Workday fund, then the client's. Nothing can be set by hand yet (Phase 4) |
 | Fiscal years | `finance.models.fiscal_year_for`, `fiscal_year_bounds`, `started_between` | The start month is a setting the Treasurer edits |
 | Projection | `events.models.HAS_PROJECTION`, `projection_filter`, `events_with_projection(ids)` | An event is Projection's when its kind is a film, never by a booked service (`docs/plans/projection-by-kind.md`) |
@@ -161,7 +161,7 @@ Lift "the terms of a fiscal year" out of `finance.reports._trend_periods` into o
 Use `finance.activity.load_work`. Give it a way to skip working out what each event was billed (the charts don't use `Work.billed`), and leave finance's own callers as they are. Load the events once for the page and pass the same list to every chart.
 
 - The kind of each event has to come with the load, not a query per event.
-- The partition switch filters the loaded events with one call to `events_with_projection`.
+- The partition switch filters the loaded events with one call to `events_with_projection`. (Since the second deep review it is a filter on the load itself, `HAS_PROJECTION`, so the other side's shows are never loaded.)
 - The client chart keeps only events `visible_to` returns, found with one query over the loaded ids.
 
 ### 4. The page

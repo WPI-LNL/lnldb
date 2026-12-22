@@ -35,7 +35,7 @@ from accounts.models import UserPreferences
 from .forms import (AnnounceCCSendForm, AnnounceSendForm, MeetingAdditionForm,
                     MtgAttachmentEditForm, meeting_defaults)
 from . import notices
-from .models import CCNoticeSend, Meeting, MeetingAnnounce, MtgAttachment, _clock
+from .models import CCNoticeSend, Meeting, MeetingAnnounce, MtgAttachment, _clock, notice_events
 
 logger = logging.getLogger(__name__)
 
@@ -121,6 +121,19 @@ def viewattendance(request, mtg_id):
     context['may_open'] = request.user.has_perm('meetings.view_mtg', m)  # what the files and the .ics link need
     files = m.attachments.all()
     context['files'] = files if request.user.has_perm('meetings.view_mtg_closed', m) else files.filter(private=False)
+
+    # The Emails tab: each notice with its last send and the names of its events, which is all the tab prints of them
+    notices = list(m.meetingannounce_set.select_related('email_to').prefetch_related('announcesend_set'))
+    crew_lists = list(m.meetingccnotices.select_related('email_to'))
+    for rows, path in ((notices, 'meetingannouncements'), (crew_lists, 'meetingccnoticeevents')):
+        names = {}
+        for row, name in notice_events(BaseEvent.objects.filter(**{path + '__in': rows})).values_list(path, 'event_name'):
+            names.setdefault(row, []).append(name)
+        for row in rows:
+            row.event_names = names.get(row.pk, [])
+    for notice in notices:
+        notice.last_send = max(notice.announcesend_set.all(), key=lambda send: send.pk, default=None)
+    context['notices'], context['crew_lists'] = notices, crew_lists
 
     # From the day before the meeting to just past the next weekly one, then the week after that.
     next_meeting = m.datetime + datetime.timedelta(days=7, hours=12)
@@ -401,10 +414,15 @@ def send_invites(meetings, is_update=False, is_cancellation=False):
         meetings = [meeting for meeting in meetings if meeting.endtime >= timezone.now()]
     connection = get_connection()
     failed = []
+    subscribers = {}  # by kind of meeting: who gets them is the same for every meeting of a kind
     for meeting in meetings:
         try:
             connection.open()        # does nothing while it is open; reopens after a failure
-            send_invite(meeting, is_update=is_update, is_cancellation=is_cancellation, connection=connection)
+            kind = meeting.meeting_type_id
+            if kind not in subscribers:
+                subscribers[kind] = invite_subscribers(meeting)
+            send_invite(meeting, is_update=is_update, is_cancellation=is_cancellation, connection=connection,
+                        subscribers=subscribers[kind])
         except Exception:
             logger.exception("Calendar invites for meeting %s could not be sent", meeting.pk)
             failed.append(meeting)
@@ -420,7 +438,20 @@ def _close_quietly(connection):
         logger.exception("Closing the mail connection failed")
 
 
-def send_invite(meeting, is_update=False, is_cancellation=False, connection=None):
+def invite_subscribers(meeting):
+    """Who gets the invites of a meeting of this kind, each with whether they may see meetings
+    (``meetings.view_mtg``, which has no rule about one meeting). A deactivated account gets none, and someone who may
+    not see meetings gets them only for kinds on the public calendar."""
+    wanted = Q(meeting_invites_all=True) | Q(meeting_invite_subscriptions=meeting.meeting_type, meeting_invites=True)
+    records = UserPreferences.objects.filter(wanted, user__is_active=True).select_related('user').distinct()
+    subscribers = [(record.user, record.user.has_perm('meetings.view_mtg', meeting)) for record in records
+                   if record.user.email]
+    if not meeting.meeting_type.public_calendar:
+        subscribers = [(user, member) for user, member in subscribers if member]
+    return subscribers
+
+
+def send_invite(meeting, is_update=False, is_cancellation=False, connection=None, subscribers=None):
     """
     Send the calendar invite for a meeting (separate from a meeting notice) to everyone subscribed to invites for its
     type, and return how many were sent. A deactivated account gets none. Someone who may not see meetings
@@ -430,14 +461,11 @@ def send_invite(meeting, is_update=False, is_cancellation=False, connection=None
     replies go to all of them (#598). All messages go over one connection: ``connection`` when given, so a run of
     meetings shares one (``send_invites``). With nobody subscribed, nothing is sent (#1001). ``is_update`` and
     ``is_cancellation`` send an update or a cancellation instead. An address the mail server refuses is logged and
-    left out; the rest still go.
+    left out; the rest still go. ``subscribers`` is ``invite_subscribers`` of the meeting's kind, from a caller that
+    sends several meetings of one kind.
     """
-    wanted = Q(meeting_invites_all=True) | Q(meeting_invite_subscriptions=meeting.meeting_type, meeting_invites=True)
-    records = UserPreferences.objects.filter(wanted, user__is_active=True).select_related('user').distinct()
-    subscribers = [(record.user, record.user.has_perm('meetings.view_mtg', meeting)) for record in records
-                   if record.user.email]
-    if not meeting.meeting_type.public_calendar:
-        subscribers = [(user, member) for user, member in subscribers if member]
+    if subscribers is None:
+        subscribers = invite_subscribers(meeting)
     if not subscribers:
         return 0
     attending = set(meeting.attendance.values_list('pk', flat=True))

@@ -12,7 +12,9 @@ import json
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser, Permission
 from django.core.exceptions import PermissionDenied
+from django.db import connection
 from django.test import RequestFactory, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from events.tests.generators import Event2019Factory, OrgFactory
@@ -124,6 +126,18 @@ class LookupEndpointPermissionTests(TestCase):
         response = self.client.get(self.url, {'term': 'concert'})
         self.assertEqual(response.status_code, 200)
         self.assertIn('Fall Concert', json.loads(response.content.decode())[0]['value'])
+
+    def test_more_events_take_no_more_queries(self):
+        """ Each event offered names its client, and the picker asks again on every letter typed. """
+        self.client.force_login(self.treasurer)
+
+        def count(events):
+            for _ in range(events):
+                Event2019Factory(event_name='Spring Concert').org.add(OrgFactory())
+            with CaptureQueriesContext(connection) as queries:
+                self.assertEqual(self.client.get(self.url, {'term': 'spring'}).status_code, 200)
+            return len(queries)
+        self.assertEqual(count(2), count(3))
 
 
 class EventLookupTests(TestCase):

@@ -79,15 +79,17 @@ def _csv(chart, answer):
 def page(request):
     """The charts, or with ``?csv=`` and a chart's key, that chart's figures as a file."""
     ask = _ask(request.GET, timezone.localdate())
+    wanted = request.GET.get('csv')
+    asked = next((chart for chart in CHARTS if chart.key == wanted), None)
+    if wanted and asked is None:
+        raise Http404
+    if asked is not None and not asked.all_years:
+        # One chart's file doesn't load the older years only the first chart reads.
+        ask.years = (ask.fiscal_year,)
     work = charts.load(ask, request.GET.get('projection'))
     ask.visible = _visible(request.user, charts.this_year(work, ask))
-
-    wanted = request.GET.get('csv')
-    if wanted:
-        for chart in CHARTS:
-            if chart.key == wanted:
-                return _csv(chart, chart.answer(work, ask))
-        raise Http404
+    if asked is not None:
+        return _csv(asked, asked.answer(work, ask))
 
     cards = []
     for chart in CHARTS:

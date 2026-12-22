@@ -145,6 +145,24 @@ class SlackViews(ViewTestCase):
         ServiceInstance.objects.create(event=self.event, service=service)
         self.cci = LeadFactory.create(event=self.event, crew_chief=self.user, call_time=setup_start)
 
+    def test_an_edit_looks_the_editor_up_once(self):
+        """ Three chiefs who follow an event on Slack cost a look-up and a post each, and one look-up of the editor. """
+        from accounts.models import UserPreferences
+        from events.tests.generators import UserFactory
+        from events.views.mkedrm import tell_of_edit
+        for chief in (self.user, *(LeadFactory.create(event=self.event, crew_chief=UserFactory.create()).person
+                                   for _ in range(2))):
+            UserPreferences.objects.update_or_create(user=chief, defaults={
+                'event_edited_field_subscriptions': ['location'], 'event_edited_notification_methods': 'slack'})
+        asked = []
+
+        def call(method, **arguments):
+            asked.append(method)
+            return {'ok': True, 'user': {'id': 'U1', 'name': 'someone'}}
+        with mock.patch('slack.api._call', call), self.captureOnCommitCallbacks(execute=True):
+            tell_of_edit(self.event, UserFactory.create(), ['location'], False, ['Location'])
+        self.assertEqual(sorted(asked), ['chat_postMessage'] * 3 + ['users_lookupByEmail'] * 4)
+
     def test_what_people_typed_is_shown_as_typed(self):
         name = '<https://a.example/|Show> & <!here>'
         shown = '&lt;https://a.example/|Show&gt; &amp; &lt;!here&gt;'

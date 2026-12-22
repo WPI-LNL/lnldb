@@ -1,4 +1,5 @@
 """The charts' answers, on invented events: what each counts, and the rules every chart keeps."""
+import datetime
 import json
 import re
 from decimal import Decimal
@@ -288,3 +289,85 @@ class LoadWithoutBillsTests(Shows, TestCase):
         for day in (3, 4, 5):
             self.book(show('Another %d' % day, when(2026, 9, day), self.department), self.s2)
         self.assertEqual(count(billed=False, related=('kind',)), few)
+
+    def test_leaving_out_the_other_charges_or_the_prices_asks_less_and_changes_no_figure_that_is_left(self):
+        def count(**how):
+            with CaptureQueriesContext(connection) as queries:
+                work = load_work(today=TODAY, billed=False, **how)
+            return len(queries), work
+        everything, whole = count()
+        lines_only, valued = count(costs=False)
+        counted_only, counted = count(costs=False, priced=False)
+        self.assertLess(lines_only, everything)
+        self.assertLess(counted_only, lines_only)
+        self.assertEqual([(item.event.pk, item.value, item.client_type) for item in whole],
+                         [(item.event.pk, item.value, item.client_type) for item in valued])
+        self.assertEqual([(item.event.pk, item.day, item.client, item.client_type) for item in whole],
+                         [(item.event.pk, item.day, item.client, item.client_type) for item in counted])
+        # A show loaded without its prices has no value to read, and says so instead of reading as $0.
+        self.assertTrue(all(item.lines is None for item in counted))
+        with self.assertRaises(TypeError):
+            counted[0].value
+        with self.assertRaises(AttributeError):
+            valued[0].full_price
+
+    def test_more_filters_narrow_the_shows(self):
+        from events.models import HAS_PROJECTION
+        self.assertEqual([item.event.pk for item in load_work(today=TODAY, filters=(HAS_PROJECTION,))], [self.film.pk])
+
+
+class LoadTests(Shows, TestCase):
+    """What ``charts.load`` reads from the database: no more shows, and no more about each, than the charts use."""
+
+    def names(self, ask, partition='show'):
+        return [item.event.event_name for item in charts.load(ask, partition)]
+
+    def test_shows_older_than_last_fiscal_year_are_priced_only_when_the_first_chart_reads_their_prices(self):
+        self.book(show('Long Ago', when(2020, 9, 10), self.student), self.l2, self.s2)
+        years = tuple(range(2018, 2028))
+        work = charts.load(Ask(TODAY, years))
+        self.assertEqual([item.event.event_name for item in work][:2], ['Long Ago', 'Fall Show'])
+        self.assertIsNone(work[0].lines)
+        self.assertTrue(all(item.lines is not None for item in work[1:]))
+        for count, split in (('value', 'kind'), ('events', 'service'), ('value', 'service')):
+            priced = charts.load(Ask(TODAY, years, count=count, split=split))
+            self.assertEqual(priced[0].value, Decimal('340.00') + Decimal('255.00'))
+        # Every choice the first chart offers draws on the shows loaded for it.
+        for count in charts.COUNTS:
+            for split in charts.SPLITS:
+                for per in charts.PER:
+                    ask = Ask(TODAY, years, count=count, split=split, per=per, term=terms.term_for(TODAY))
+                    work = charts.load(ask)
+                    for chart in CHARTS:
+                        self.assertFalse(chart.answer(work, ask).is_empty, (chart.key, count, split, per))
+                    column = charts.over_time(work, ask).labels.index('FY21' if per == 'year' else 'No term')
+                    self.assertTrue(sum(series.data[column] for series in charts.over_time(work, ask).series))
+
+    def test_an_old_term_loads_its_own_days_and_the_year_befores_and_nothing_between_those_and_the_years(self):
+        from events.models import Term
+        for year in (2022, 2023):
+            Term.objects.create(term='A', year=year, classes_start=datetime.date(year, 8, 24),
+                                classes_end=datetime.date(year, 10, 12))
+        terms.forget()
+        self.book(show('Two Falls Back', when(2022, 9, 10), self.student), self.l2)
+        self.book(show('That Fall', when(2023, 9, 10), self.student), self.l2)
+        self.book(show('Between', when(2024, 1, 15), self.student), self.l2)
+        a23 = [period for period in terms.periods() if period.code == 'A23'][0]
+        ask = self.ask(term=a23)
+        usual = self.names(self.ask())
+        self.assertEqual(self.names(ask), ['Two Falls Back', 'That Fall'] + usual)
+        self.assertEqual([series.data[-1] for series in charts.this_term(charts.load(ask), ask).series], [1, 1])
+        # The first chart asked for prices: the two terms come priced with the rest, and still nothing between.
+        self.assertEqual(self.names(self.ask(term=a23, count='value')), ['Two Falls Back', 'That Fall'] + usual)
+
+    def test_the_partition_switch_is_a_filter_on_the_load_and_no_query_of_its_own(self):
+        def count(partition):
+            with CaptureQueriesContext(connection) as queries:
+                charts.load(self.ask(), partition)
+            return len(queries)
+        count('show')
+        self.assertLessEqual(count('only'), count('show'))
+        self.assertLessEqual(count('hide'), count('show'))
+        self.assertEqual(self.names(self.ask(), 'only'), ['A Film'])
+        self.assertNotIn('A Film', self.names(self.ask(), 'hide'))
+        self.assertEqual(len(self.names(self.ask(), 'hide')) + 1, len(self.names(self.ask())))

@@ -206,6 +206,21 @@ class ResultTests(ViewTestCase):
         self.assertEqual(written['work_order_method'], ['Emailed lnl@wpi.edu'])
         self.assertEqual(len(results['people']), 2)
 
+    def test_more_written_questions_ask_the_database_no_more(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        def asked():
+            with CaptureQueriesContext(connection) as queries:
+                surveys.results(self.event)
+            return len(queries)
+        before = asked()
+        written = next(q for q in SurveyQuestion.objects.all() if not q.is_rating)
+        for number in range(3):
+            written.pk, written.old_field, written.text = None, '', 'Anything else? (%d)' % number
+            written.save()
+        self.assertEqual(asked(), before)
+
     def test_nobody_has_answered(self):
         self.assertIsNone(surveys.results(past_event()))
 

@@ -8,6 +8,8 @@ pull list with prices. Editing emails the VP (and the Head Projectionist if the 
 film), the Treasurer once the event is reviewed, and each crew chief subscribed to the changed fields, unless it is a
 test event. Duplicating is in ``copies.py``.
 """
+import functools
+
 from ajax_select import registry
 from django.conf import settings
 from django.contrib import messages
@@ -198,13 +200,15 @@ def tell_of_edit(event, editor, changed, had_projection, labels):
     bcc = [settings.EMAIL_TARGET_VP_DB]
     if had_projection or event.has_projection:
         bcc.append(settings.EMAIL_TARGET_HP)
+    # One message for every chief, written when the first is sent: writing it asks Slack who the editor is
+    blocks = functools.cache(lambda: event_edited_notification(event, editor, labels))
     for lead in {lead.person for lead in event.chiefs}:
         methods = following(lead, editor, changed)
         if lead.email and 'email' in methods:
             bcc.append(lead.email)
         if 'slack' in methods:
             later(lambda lead=lead: slack(lead, "%s was just edited" % event.event_name,
-                                          content=event_edited_notification(event, editor, labels)))
+                                          content=blocks()))
     subject, when = "Event edited", ""
     if event.reviewed:
         subject, when = "Reviewed event edited", " after the event was reviewed for billing"

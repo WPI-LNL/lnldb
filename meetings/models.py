@@ -15,7 +15,7 @@ from django.core.exceptions import ValidationError
 from django_extensions.db.models import TimeStampedModel
 
 from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
-from events.models import DAYS_OF_WEEK, BaseEvent, get_host
+from events.models import DAYS_OF_WEEK, BaseEvent, get_host, with_2012
 from events.visibility import public
 
 
@@ -176,8 +176,8 @@ class MeetingAnnounce(models.Model):
         """The events this notice lists, soonest first: only those ``notice_events`` lets through (#732), even on
         notices saved before the pickers left the rest out, since a notice goes to a mailing list and has a public
         web version."""
-        return notice_events(self.events).select_related('location').prefetch_related(
-            'serviceinstance_set__service__category')
+        return with_2012(notice_events(self.events).select_related('location').prefetch_related(
+            'serviceinstance_set__service__category'))
 
 
 class TargetEmailList(models.Model):
@@ -302,5 +302,5 @@ class CCNoticeSend(models.Model):
         """The events this notice lists, soonest first: only those ``notice_events`` lets through (#732), even on
         notices saved before the pickers left the rest out, since a notice goes to a mailing list and has a public
         web version."""
-        return notice_events(self.events).select_related('location').prefetch_related(
-            'occurrences', 'positions__person', 'positions__areas__category')
+        return with_2012(notice_events(self.events).select_related('location').prefetch_related(
+            'occurrences', 'positions__person', 'positions__areas__category'))

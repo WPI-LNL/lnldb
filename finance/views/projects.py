@@ -100,7 +100,7 @@ def project_explorer(request, pk=None):
 
         qs = selected.rollup_transactions(include_descendants=include_children)
         qs = state.apply(qs).select_related(
-            'parent_transaction', 'project_tag', 'linked_event',
+            'parent_transaction', 'project_tag', 'linked_event', 'lnl_spend_category', 'fund_source',
             'fr_line_target__funding_request').order_by('-effective_date', '-pk')
         entries = list(qs)
         total = -money(qs.aggregate(t=Sum('amount'))['t'])

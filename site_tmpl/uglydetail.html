@@ -63,7 +63,7 @@
     </div>
 {% endblock %}
 
-{% block extras %}{{ block.super }}{% if schedule_grid %}<script defer src="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %}"></script><script defer src="{% static 'js/lnl-calendar.js' %}"></script><script defer src="{% static 'js/event-schedule.js' %}"></script>{% endif %}{% if on_crew or pull_places %}<script defer src="{% static 'js/pull-list.js' %}"></script>{% endif %}{% endblock %}
+{% block extras %}{{ block.super }}{% if schedule_grid %}<script defer src="{% static 'js/event-schedule.js' %}"></script>{% endif %}{% if on_crew or pull_places %}<script defer src="{% static 'js/pull-list.js' %}"></script>{% endif %}{% endblock %}
 
 {% block page %}
     {% comment %}

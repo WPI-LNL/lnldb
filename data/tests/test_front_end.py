@@ -194,6 +194,20 @@ class FrontEndTests(SimpleTestCase):
             with open(os.path.join(TEMPLATES, name), encoding='utf-8') as f:
                 self.assertIn("partials/_vendor_assets.html", f.read(), name)
 
+    def test_the_full_screen_pages_leave_out_the_pickers(self):
+        """ Login, the welcome wizard and the error pages have no people picker, date box or table of lines, so they
+        don't fetch jQuery UI, flatpickr or the table-rows script. The members' pages still do. """
+        from django.template.loader import render_to_string
+        heavy = ('jquery-ui', 'flatpickr', 'formset_rows.js')
+        signed_out = render_to_string('registration/logout.html')
+        for name in heavy:
+            self.assertNotIn(name, signed_out)
+        for name in ('bootstrap.min.css', 'lnl-theme.css', 'jquery.min.js', 'bootstrap.bundle.min.js', 'js/lnl.js'):
+            self.assertIn(name, signed_out)
+        members = render_to_string('partials/_vendor_assets.html')
+        for name in heavy:
+            self.assertIn(name, members)
+
     def test_dates_and_times_use_the_vendored_flatpickr(self):
         """ flatpickr draws every date and time box (lnl.js), so it loads once, from the shared include, before the
         theme that dresses it and the script that starts it; the forms still send the browser's own boxes. """

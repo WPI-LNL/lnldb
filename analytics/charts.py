@@ -10,14 +10,17 @@ Nothing here keeps a rule of its own. Prices and client types are finance's (``f
 ``events/terms.py``'s, fiscal years are finance's, and which events are films is ``events.models``'s. Nothing here
 reads the Workday ledger (docs/plans/event-analytics.md, D6 and D7).
 """
+import datetime
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Callable
 
+from django.db.models import Q
+
 from events import terms
-from events.models import EventKind, events_with_projection
+from events.models import HAS_PROJECTION, EventKind
 from finance import activity
-from finance.models import ZERO, ClientType, dollars, fiscal_year_bounds, fiscal_year_for
+from finance.models import ZERO, ClientType, dollars, fiscal_year_bounds, fiscal_year_for, started_between
 from finance.reports import Column, Period, Stat
 
 #: What a series counts.
@@ -106,24 +109,42 @@ class Ask:
         return Period.for_fiscal_year(self.fiscal_year, self.today)
 
 
-def first_day(ask):
-    """The earliest day any chart on the page reads: the years asked for, last fiscal year, the term being followed and
-    the same term a year before."""
-    days = [fiscal_year_bounds(min(ask.years + (ask.fiscal_year - 1,)))[0]]
+def stretches(ask):
+    """The days the page's charts read, as two filters on when a show started. The first is last fiscal year and this
+    one, which the tiles and every chart read. The second is what only the first two charts read, or None: the older
+    years asked for, and the term being followed and the same term a year before where they are older still. Nothing
+    between those is loaded, so following an old term costs two terms and not every year since."""
+    recent = fiscal_year_bounds(ask.fiscal_year - 1)[0]
+    opens = min(recent, fiscal_year_bounds(min(ask.years))[0])
+    older = [(opens, recent - datetime.timedelta(days=1))] if opens < recent else []
     if ask.term is not None:
-        before = terms.year_before(ask.term)
-        days += [ask.term.first] + ([before.first] if before is not None else [])
-    return min(days)
+        for period in (ask.term, terms.year_before(ask.term)):
+            if period is not None and period.first < opens:
+                older.append((period.first, min(period.last, opens - datetime.timedelta(days=1))))
+    days = Q()
+    for first, last in older:
+        days |= started_between(first, last)
+    return started_between(recent), days if older else None
 
 
 def load(ask, partition='show'):
-    """Every show the page's charts read, loaded once and priced, without their bills. ``partition`` is the switch:
-    ``only`` keeps the films (Projection) and ``hide`` everything else (Event Production)."""
-    work = activity.load_work(first_day(ask), None, ask.today, billed=False, related=('kind',))
-    if partition in ('only', 'hide'):
-        films = events_with_projection([item.event.pk for item in work])
-        work = [item for item in work if (item.event.pk in films) == (partition == 'only')]
-    return work
+    """Every show the page's charts read, loaded once, without their bills or anything but their services and extras.
+    ``partition`` is the switch: ``only`` keeps the films (Projection) and ``hide`` everything else (Event Production).
+
+    The shows older than last fiscal year are only counted and placed, unless the first chart was asked for service
+    value or a split by service. Those are loaded without their prices, which is most of what a long list costs, and
+    their ``lines`` is None."""
+    side = {'only': (HAS_PROJECTION,), 'hide': (~HAS_PROJECTION,)}.get(partition, ())
+
+    def shows(days, priced=True):
+        return activity.load_work(None, None, ask.today, billed=False, costs=False, priced=priced, related=('kind',),
+                                  filters=(days, *side))
+    recent, older = stretches(ask)
+    if older is None:
+        return shows(recent)
+    if ask.count == 'value' or ask.split == 'service':
+        return shows(recent | older)
+    return shows(older, priced=False) + shows(recent)
 
 
 def _fy(year):
@@ -367,17 +388,20 @@ def _term_selects(ask):
 @dataclass(frozen=True)
 class Chart:
     """One chart on the page: its key in the address, its title, and the function that answers it. ``selects`` gives
-    the choices it offers, if any, and a ``wide`` chart takes the page's whole width."""
+    the choices it offers, if any, and a ``wide`` chart takes the page's whole width. ``all_years`` says it reads every
+    fiscal year the page was asked for. A chart without it reads this year and last (and the terms ``stretches``
+    adds), so its CSV loads no more than that."""
     key: str
     title: str
     answer: Callable
     selects: Callable = None
     wide: bool = False
+    all_years: bool = False
 
 
 #: Every chart, in the order the page shows them.
 CHARTS = (
-    Chart('over-time', 'Events by term', over_time, _over_time_selects, wide=True),
+    Chart('over-time', 'Events by term', over_time, _over_time_selects, wide=True, all_years=True),
     Chart('term', 'This term against last year', this_term, _term_selects, wide=True),
     Chart('services', 'What people book', services),
     Chart('clients', 'Who we work for', clients),

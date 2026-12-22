@@ -15,8 +15,14 @@ How it works
   the place the rest of the site takes it: prices and client types from ``finance/activity.py``, fiscal years from
   finance, terms from ``events/terms.py``, and which events are films from ``events.models``. Nothing imports
   ``analytics``.
-- The view (``analytics.views.page``) loads every show once with ``finance.activity.load_work(billed=False)``, which
-  prices them without loading their bills, and hands the same list to every chart.
+- The view (``analytics.views.page``) loads every show once with ``analytics.charts.load``, which calls
+  ``finance.activity.load_work`` without their bills, hired gear or one-off charges, and hands the same list to every
+  chart.
+- It loads only the days a chart reads (``charts.stretches``): last fiscal year and this one, the older years asked
+  for, and the two terms of the second chart where those are older still. Shows older than last fiscal year are loaded
+  without their prices (their ``lines`` is ``None``) unless the first chart counts service value or is split by
+  service. The Projection switch is a filter on the load. A chart's CSV loads the older years only for a chart marked
+  ``all_years`` in ``CHARTS``, so mark a new chart that reads ``ask.years``.
 - Tests, called-off events and events still to come are left out, as in finance's reports.
 - Every choice is in the address (``years``, ``projection``, ``count``, ``split``, ``per``, ``term``), so a view of the
   page can be bookmarked or sent. A choice the address gets wrong falls back to what the page opens on.

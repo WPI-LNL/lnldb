@@ -2,10 +2,26 @@
    each part a block, the event's own run shaded behind them. It opens on the event's own days, as many as it runs (a
    week at most, then arrows), with only the hours that have something in them, and can show the whole week or the
    month around them instead. A phone and a printout get the parts day by day in the page instead (lnl-theme.css).
+   FullCalendar and lnl-calendar.js are fetched the first time the grid can be seen (their addresses are on the box, in
+   data-lnl-scripts), so a page that never shows it never downloads them. Until they come the day-by-day list shows.
    It shares every calendar's words, week and clock (lnlCalendar.options, lnl-calendar.js). */
 (function () {
     'use strict';
-    var calendar = null;
+    var calendar = null, fetching = false;
+
+    // In the order given: lnl-calendar.js builds on FullCalendar.
+    function fetchScripts(box) {
+        if (fetching) { return; }
+        fetching = true;
+        var addresses = box.getAttribute('data-lnl-scripts').split(' '), left = addresses.length;
+        addresses.forEach(function (address) {
+            var script = document.createElement('script');
+            script.src = address;
+            script.async = false;
+            script.onload = function () { left -= 1; if (!left) { draw(); } };
+            document.head.appendChild(script);
+        });
+    }
 
     // The times come with no zone and FullCalendar keeps them as they are, in a Date whose UTC hours are the local ones.
     function clockOf(date) { return window.lnlCalendar.clock(date.getUTCHours(), date.getUTCMinutes()); }
@@ -59,7 +75,8 @@
     // Drawn the first time it can be seen: a hidden tab, or a phone's narrow screen, has no size to draw into.
     function draw() {
         var box = document.querySelector('[data-lnl-schedule]');
-        if (!box || !window.FullCalendar || !window.lnlCalendar || !box.getClientRects().length) { return; }
+        if (!box || !box.getClientRects().length) { return; }
+        if (!window.FullCalendar || !window.lnlCalendar) { fetchScripts(box); return; }
         if (!calendar) {
             calendar = build(box);
             calendar.render();

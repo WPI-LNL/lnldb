@@ -21,8 +21,19 @@ Alden Hall wants it, not every Allen.
 Names and titles (event name, location, client, crew chiefs; a person's names,
 username and email; a client's names; a meeting's type, date and attachment
 names; a report's crew chief and event) are scored word by word with RapidFuzz
-in memory. LNL's tables are small (thousands of rows), so this takes
-milliseconds and works the same on SQLite and MySQL.
+in memory, which works the same on SQLite and MySQL. LNL's tables are small
+(thousands of rows), but reading and splitting every name is still most of a
+search's time: about 0.2 seconds for all the kinds on a copy of the real data.
+
+The top bar searches again at each pause in typing, so each kind's names, once
+read and split for a person, are kept in the process for ``KEEP_SECONDS`` and
+the next few searches only score them (about 0.05 seconds). They are kept per
+person, since who is searching decides which records are read. Saving or
+deleting an event, meeting, person or group in the same process empties the
+store. A change made in another process, or without a save (``update``,
+``bulk_create``), is not found by name, or is still found, by that person for
+up to those seconds. The long text is always asked of the database, and a
+record's page checks its own permission whatever a search offered.
 
 Long text is matched exactly, by the database, since a typo-tolerant pass over
 paragraphs finds nonsense. Each kind lists its long text in ``text_fields``,
@@ -48,10 +59,12 @@ allowed to see them. Pages are offered only if the menus would offer them.
 import datetime
 import functools
 import re
+import time
 import unicodedata
 
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.db.models.signals import m2m_changed, post_delete, post_save
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
@@ -125,7 +138,7 @@ def word_scores(word, vocabulary):
     """
     ``{token: score}`` for every word of the vocabulary this typed word is found
     in. Scored once per search over the distinct words of a kind of record,
-    rather than once per record, which keeps a search to milliseconds.
+    rather than once per record, which keeps the scoring to a few milliseconds.
     """
     found = {}
     for t in vocabulary:
@@ -309,6 +322,38 @@ def _rank(query_words, rows, text_ids=()):
         hits = [h for h in hits if not h.close]
     hits.sort(key=Hit.sort_key)
     return hits
+
+
+# -- Names kept between searches -------------------------------------------------
+
+#: How long a kind's names are kept for one person, and how many sets of them at most (five kinds a person).
+KEEP_SECONDS = 30
+KEEP_MOST = 40
+#: The apps whose records are searched, or decide who sees which (groups and permissions).
+_SEARCHED_APPS = {'events', 'meetings', 'accounts', 'auth'}
+_kept = {}
+
+
+def kept_rows(kind, user, filters, build):
+    """ The rows ``build()`` returns, read again only when this person's last ones are older than ``KEEP_SECONDS``.
+    Rows are shared by the searches that follow, so nothing may change them. """
+    key = (kind.key, user.pk, tuple(sorted(filters.items())))
+    now = time.monotonic()
+    kept = _kept.get(key)
+    if kept is None or now - kept[0] > KEEP_SECONDS:
+        if len(_kept) >= KEEP_MOST:
+            _kept.clear()
+        kept = _kept[key] = (now, build())
+    return kept[1]
+
+
+def _forget(sender, **kwargs):
+    if sender._meta.app_label in _SEARCHED_APPS:
+        _kept.clear()
+
+
+for _signal in (post_save, post_delete, m2m_changed):
+    _signal.connect(_forget, dispatch_uid='data.search.forget')
 
 
 # -- Kinds of record -----------------------------------------------------------
@@ -496,8 +541,13 @@ class Events(Kind):
         return qs
 
     def search(self, user, query_words, filters):
-        from events.models import BaseEvent, Location, Organization, Position
         qs = self.apply_filters(self.visible(user), filters)
+        return self.ranked(user, query_words, kept_rows(self, user, filters, lambda: self.rows(qs)), qs)
+
+    @staticmethod
+    def rows(qs):
+        """ ``(pk, words, start, name)`` of each of these events: its name, place, clients and crew chiefs. """
+        from events.models import BaseEvent, Location, Organization, Position
         # Places, clients and people are on many events each, so their names are read and split once, not per event.
         places = _words_by_pk(Location.objects.all(), 'name', 'building__name')
         clients = _words_by_pk(Organization.objects.all(), 'name', 'shortname')
@@ -513,7 +563,7 @@ class Events(Kind):
         for pk, chief in chief_rows.values_list('event', 'person'):
             if pk in rows:
                 rows[pk][0].extend(people.get(chief, []))
-        return self.ranked(user, query_words, [(pk, r[0], r[1], r[2]) for pk, r in rows.items()], qs)
+        return [(pk, r[0], r[1], r[2]) for pk, r in rows.items()]
 
     def objects(self, pks):
         from events.models import BaseEvent, with_bills
@@ -568,13 +618,13 @@ class People(Kind):
 
     def search(self, user, query_words, filters):
         qs = self.apply_filters(self.visible(user), filters).distinct()
-        rows = []
-        for pk, first, last, nick, username, email in qs.values_list(
-                'pk', 'first_name', 'last_name', 'nickname', 'username', 'email'):
-            local = (email or '').split('@')[0]
-            rows.append((pk, words_of(first, last, nick, username, local), None,
-                         '%s %s' % (last or '', first or '')))
-        return _rank(query_words, rows)
+
+        def rows():
+            return [(pk, words_of(first, last, nick, username, (email or '').split('@')[0]), None,
+                     '%s %s' % (last or '', first or ''))
+                    for pk, first, last, nick, username, email in qs.values_list(
+                        'pk', 'first_name', 'last_name', 'nickname', 'username', 'email')]
+        return _rank(query_words, kept_rows(self, user, filters, rows))
 
     def objects(self, pks):
         qs = get_user_model().objects.filter(pk__in=pks).prefetch_related('groups')
@@ -600,13 +650,13 @@ class Clients(Kind):
     def search(self, user, query_words, filters):
         from events.models import Organization
         qs = Organization.objects.all()
-        rows = []
-        for pk, name, short, email, archived in qs.values_list(
-                'pk', 'name', 'shortname', 'exec_email', 'archived'):
+
+        def rows():
             # Archived clients still turn up, after the current ones.
-            rows.append((pk, words_of(name, short, (email or '').split('@')[0]), None,
-                         ('~' if archived else '') + (name or '')))
-        return self.ranked(user, query_words, rows, qs)
+            return [(pk, words_of(name, short, (email or '').split('@')[0]), None, ('~' if archived else '') + (name or ''))
+                    for pk, name, short, email, archived in qs.values_list(
+                        'pk', 'name', 'shortname', 'exec_email', 'archived')]
+        return self.ranked(user, query_words, kept_rows(self, user, filters, rows), qs)
 
     def objects(self, pks):
         from events.models import Organization
@@ -638,8 +688,13 @@ class Meetings(Kind):
         return fields
 
     def search(self, user, query_words, filters):
-        from meetings.models import Meeting, MtgAttachment
+        from meetings.models import Meeting
         qs = Meeting.objects.all()
+        return self.ranked(user, query_words, kept_rows(self, user, filters, lambda: self.rows(qs, user)), qs)
+
+    def rows(self, qs, user):
+        """ ``(pk, words, when, type)`` of each meeting: its type, place, date and the names of its attachments. """
+        from meetings.models import MtgAttachment
         rows = {}
         for pk, kind, when, loc in qs.values_list('pk', 'meeting_type__name', 'datetime', 'location__name'):
             rows[pk] = (pk, words_of(kind, loc, 'meeting') + _years_and_months(when), when, kind or '')
@@ -650,7 +705,7 @@ class Meetings(Kind):
         for pk, name in files.values_list('meeting_id', 'name'):
             if pk in rows:
                 rows[pk][1].extend(words_of(name))
-        return self.ranked(user, query_words, list(rows.values()), qs)
+        return list(rows.values())
 
     def objects(self, pks):
         from meetings.models import Meeting
@@ -679,13 +734,16 @@ class Reports(Kind):
         qs = CCReport.objects.filter(
             Q(event__in=events.values('pk')) | Q(group__in=events.filter(group__isnull=False).values('group')),
             draft=False)
-        rows = []
-        for pk, event, group, start, written, first, last, nick in qs.values_list(
-                'pk', 'event__event_name', 'group__name', 'event__datetime_start', 'created_on',
-                'crew_chief__first_name', 'crew_chief__last_name', 'crew_chief__nickname'):
-            about = event or group or ''
-            rows.append((pk, words_of(about, first, last, nick, 'report'), start or written, about))
-        return self.ranked(user, query_words, rows, qs)
+
+        def rows():
+            found = []
+            for pk, event, group, start, written, first, last, nick in qs.values_list(
+                    'pk', 'event__event_name', 'group__name', 'event__datetime_start', 'created_on',
+                    'crew_chief__first_name', 'crew_chief__last_name', 'crew_chief__nickname'):
+                about = event or group or ''
+                found.append((pk, words_of(about, first, last, nick, 'report'), start or written, about))
+            return found
+        return self.ranked(user, query_words, kept_rows(self, user, filters, rows), qs)
 
     def objects(self, pks):
         from events.models import CCReport

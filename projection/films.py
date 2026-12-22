@@ -5,12 +5,13 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from django.core.paginator import Paginator
+from django.db.models import F, Max, Min, Q
 from django.shortcuts import render
 from django.utils import timezone
 
 from events import terms
-from events.visibility import public
-from projection.models import Night
+from events.visibility import public, public_q
+from projection.models import FilmShowing, Night
 
 PER_PAGE = 20
 #: A showing's check-in link shows only from this many days before it: it is no use to anyone further ahead.
@@ -28,34 +29,46 @@ class OnShow:
 
 
 def film_showings_on_show(now=None):
-    """The films the page lists, in order. An upcoming film lists only its showings still to come; a past one lists
-    all of them and goes under the term of its last. A film with no Public showing that isn't called off is left out."""
+    """The films the page lists, in order, for the pager: those with a showing still to come, the soonest first, then
+    the past ones by their last showing, newest first. A film with no Public showing that isn't called off is left
+    out. The database puts them in order, so a page loads only its own films' showings (``on_show``)."""
     now = now or timezone.now()
-    rows = public(Night.objects.filter(film_showing__advertised=True), 'event__') \
-        .select_related('film_showing', 'event__location__building').order_by('event__datetime_start', 'pk')
-    by_film_showing = {}
-    for night in rows:
-        by_film_showing.setdefault(night.film_showing, []).append(night)
-    upcoming, past = [], []
-    for film_showing, nights in by_film_showing.items():
-        coming = [s for s in nights if s.event.datetime_end >= now]
+    shown = public_q('nights__event__')
+    return FilmShowing.objects.filter(advertised=True).annotate(
+        first=Min('nights__event__datetime_start', filter=shown),
+        last=Max('nights__event__datetime_start', filter=shown),
+        next=Min('nights__event__datetime_start', filter=shown & Q(nights__event__datetime_end__gte=now)),
+    ).filter(last__isnull=False).order_by(F('next').asc(nulls_last=True), '-last', 'first', 'pk')
+
+
+def on_show(film_showings, now=None):
+    """These films as the page shows them. An upcoming film lists only its showings still to come; a past one lists
+    all of them and goes under the term of its last."""
+    now = now or timezone.now()
+    film_showings = list(film_showings)
+    nights = {}
+    for night in public(Night.objects.filter(film_showing__in=film_showings), 'event__') \
+            .select_related('event__location__building').order_by('event__datetime_start', 'pk'):
+        nights.setdefault(night.film_showing_id, []).append(night)
+    entries = []
+    for film_showing in film_showings:
+        mine = nights.get(film_showing.pk, [])
+        coming = [night for night in mine if night.event.datetime_end >= now]
         if coming:
-            upcoming.append(OnShow(film_showing, coming, COMING_UP))
-        else:
-            last = nights[-1].event.datetime_start
+            entries.append(OnShow(film_showing, coming, COMING_UP))
+        elif mine:
+            last = mine[-1].event.datetime_start
             period = terms.term_for(last)
-            past.append(OnShow(film_showing, nights, "%s %d" % (period.label, period.year) if period else str(last.year)))
-    upcoming.sort(key=lambda entry: entry.nights[0].event.datetime_start)
-    past.sort(key=lambda entry: entry.nights[-1].event.datetime_start, reverse=True)
-    # shortcut: builds every film in Python before paging; fine for hundreds of films, move to SQL if it reaches thousands.
-    return upcoming + past
+            entries.append(OnShow(film_showing, mine, "%s %d" % (period.label, period.year) if period else str(last.year)))
+    return entries
 
 
 def films(request):
     """The public films page. On the first page the next film is the feature, large with its blurb; the rest of
     those coming up are a grid of posters with their showings, and each past term a wall of smaller posters."""
-    page = Paginator(film_showings_on_show(), PER_PAGE).get_page(request.GET.get('page'))
-    entries = list(page)
+    now = timezone.now()
+    page = Paginator(film_showings_on_show(now), PER_PAGE).get_page(request.GET.get('page'))
+    entries = on_show(page, now)
     soon = timezone.now() + timedelta(days=CHECK_IN_DAYS)
     for entry in entries:
         for night in entry.nights:
