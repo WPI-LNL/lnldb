@@ -6,5 +6,5 @@ from . import views
 app_name = 'analytics'
 
 urlpatterns = [
-    path('', views.charts, name='charts'),
+    path('', views.page, name='charts'),
 ]

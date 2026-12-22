@@ -133,6 +133,11 @@ def _during(work, period):
     return [item for item in work if period.first <= item.day <= period.last]
 
 
+def this_year(work, ask):
+    """The shows of the fiscal year so far."""
+    return _during(work, ask.this_year)
+
+
 def _term_finder():
     """A function giving the term a day counts in, which works the terms out once and each day once."""
     periods, found = terms.periods(), {}
@@ -324,19 +329,45 @@ def clients(work, ask):
 
 
 @dataclass(frozen=True)
+class Select:
+    """One choice a chart offers: the name it has in the address, its label, its options and the one chosen."""
+    name: str
+    label: str
+    options: tuple
+    chosen: str
+
+
+def _over_time_selects(ask):
+    return [Select('count', 'Count', tuple((key, row.label) for key, row in COUNTS.items()), ask.count),
+            Select('split', 'Split by', tuple((key, row.label) for key, row in SPLITS.items()), ask.split),
+            Select('per', 'Per', tuple(PER.items()), ask.per)]
+
+
+def started_terms(today):
+    """The terms that have begun, newest first: the ones the second chart can follow."""
+    return [period for period in terms.all_terms() if period.first <= today]
+
+
+def _term_selects(ask):
+    codes = tuple((period.code, period.code) for period in started_terms(ask.today))
+    return [Select('term', 'Term', codes, ask.term.code)] if ask.term is not None else []
+
+
+@dataclass(frozen=True)
 class Chart:
-    """One chart on the page: its key in the address, its title, and the function that answers it."""
+    """One chart on the page: its key in the address, its title, and the function that answers it. ``selects`` gives
+    the choices it offers, if any, and a ``wide`` chart takes the page's whole width."""
     key: str
     title: str
     answer: Callable
-    #: The chart the three choices in the header of its card belong to.
-    choices: bool = False
+    selects: Callable = None
+    wide: bool = False
 
 
 #: Every chart, in the order the page shows them.
 CHARTS = (
-    Chart('over-time', 'Events by term', over_time, choices=True),
-    Chart('term', 'This term against last year', this_term),
+    Chart('over-time', 'Events by term', over_time, _over_time_selects, wide=True),
+    Chart('term', 'This term against last year', this_term, _term_selects, wide=True),
     Chart('services', 'What people book', services),
     Chart('clients', 'Who we work for', clients),
 )

@@ -1,3 +1,95 @@
+{# The analytics page. Every card is one row of analytics.charts.CHARTS, drawn from its answer by analytics.js. #}
 {% extends 'base_admin.html' %}
+{% load static append_get finance_extras %}
 {% block title %}Analytics | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Analytics{% endblock %}
+
+{% block page %}
+<form class="lnl-filters d-print-none" method="get" action="">
+    {% for name, value in kept %}{% if name != years.name %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+    <div class="lnl-filter">
+        <label for="f-{{ years.name }}">{{ years.label }}</label>
+        <select id="f-{{ years.name }}" class="form-select" name="{{ years.name }}">
+            {% for value, label in years.options %}<option value="{{ value }}"{% if value == years.chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+    </div>
+    <button class="btn btn-outline-secondary" type="submit">Show</button>
+    <div class="lnl-filter ms-md-auto">
+        {% include 'partials/_projection_filter.html' %}
+    </div>
+</form>
+
+<div class="lnl-stats">
+    {% for stat in tiles %}
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">{{ stat.label }}</div>
+            <div class="lnl-stat-value">{% if stat.kind == 'money' %}{{ stat.value|money }}{% else %}{{ stat.value }}{% endif %}</div>
+            <div class="lnl-stat-sub">{{ stat.sub }}</div>
+        </div>
+    {% endfor %}
+</div>
+
+<div class="row g-3">
+{% for card in cards %}
+    <div class="{% if card.chart.wide %}col-12{% else %}col-lg-6{% endif %}">
+    <div class="card h-100">
+        <div class="card-header"><span>{{ card.title }}</span></div>
+        <div class="card-body">
+            {% if card.selects %}
+                <form class="lnl-filters d-print-none" method="get" action="">
+                    {% for name, value in kept %}{% if name not in card.names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+                    {% for select in card.selects %}
+                        <div class="lnl-filter">
+                            <label for="f-{{ select.name }}">{{ select.label }}</label>
+                            <select id="f-{{ select.name }}" class="form-select" name="{{ select.name }}">
+                                {% for value, label in select.options %}<option value="{{ value }}"{% if value == select.chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    {% endfor %}
+                    <button class="btn btn-outline-secondary" type="submit">Show</button>
+                </form>
+            {% endif %}
+            {% if card.answer.is_empty %}
+                <p class="lnl-empty">{{ card.answer.empty }}</p>
+            {% else %}
+                {# A canvas can't be read aloud or copied, so the same figures are in the table under it. #}
+                <div class="lnl-chart">
+                    <canvas data-lnl-chart="{{ card.chart.key }}" role="img" aria-label="{{ card.title }}. The figures are under Show figures."></canvas>
+                </div>
+                {% if card.answer.covers %}<p class="lnl-chart-covers">{{ card.answer.covers }}</p>{% endif %}
+                <details class="lnl-figures">
+                    <summary>Show figures</summary>
+                    <div class="lnl-table-wrap">
+                        <table class="table lnl-table">
+                            <thead>
+                                <tr>
+                                    <th>{{ card.answer.first }}</th>
+                                    {% for series in card.answer.series %}<th class="lnl-num">{{ series.label }}</th>{% endfor %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for label, values in card.answer.rows %}
+                                    <tr>
+                                        <th scope="row">{{ label }}</th>
+                                        {% for value in values %}<td class="lnl-num">{% if value is None %}<span class="lnl-na" title="Not reached yet">&mdash;</span>{% elif card.answer.is_money %}{{ value|money }}{% else %}{{ value }}{% endif %}</td>{% endfor %}
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <a class="btn btn-outline-secondary d-print-none" href="{% append_to_get csv=card.chart.key %}"><span class="bi bi-download" aria-hidden="true"></span> Download CSV</a>
+                </details>
+            {% endif %}
+        </div>
+    </div>
+    </div>
+{% endfor %}
+</div>
+{% endblock %}
+
+{% block finalsay %}
+{{ block.super }}
+    {{ payload|json_script:"analytics-charts" }}
+    <script defer src="{% static 'js/Chart.bundle.min.js' %}"></script>
+    <script defer src="{% static 'js/analytics.js' %}"></script>
+{% endblock %}

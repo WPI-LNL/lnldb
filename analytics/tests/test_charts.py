@@ -23,7 +23,7 @@ class Shows(Catalog):
     A25 (Sep 10, 2025): Masque with L2 and S2.
     C26 (Feb 10, 2026): the Music Department with S2.
     A26, which is on (today is Oct 2, 2026): Masque with L2 on Sep 10; a film on Sep 12; the Music Department with S2
-    on Sep 15, for officers' eyes only; and one of LNL's own events on Sep 20.
+    on Sep 15, hidden by an officer; and one of LNL's own events on Sep 20.
     """
 
     def setUp(self):
@@ -36,8 +36,8 @@ class Shows(Catalog):
         self.book(show('Fall Show 2', when(2026, 9, 10), self.student), self.l2)
         self.film = self.book(show('A Film', when(2026, 9, 12), self.student,
                                    kind=EventKind.for_purpose(EventKind.Purpose.FILM)), self.dp)
-        self.hidden = self.book(show('Quiet Dinner', when(2026, 9, 15), self.department, visibility='officers'),
-                                self.s2)
+        # An officer hid this one by hand. Without that, approving an event shows it to whoever its kind says.
+        self.hidden = self.book(show('Quiet Dinner', when(2026, 9, 15), self.department, sensitive=True), self.s2)
         self.own = show('Club Picnic', when(2026, 9, 20), self.student, lnl_own=True)
 
     def ask(self, **choices):
