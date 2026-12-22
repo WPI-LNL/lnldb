@@ -378,12 +378,17 @@ def _rental_fee(event, rentals):
     return (applicable * decimal.Decimal(percent) / 100).quantize(CENT, rounding=decimal.ROUND_DOWN)
 
 
-def load_work(first=None, last=None, today=None):
+def load_work(first=None, last=None, today=None, billed=True, related=()):
     """
     Every approved show that ran between ``first`` and ``last`` (and no later
     than today, since a show still to come is a booking, not work done)
     priced. Either end may be ``None`` for no limit. Canceled and test events
     are left out.
+
+    ``billed=False`` skips working out what each show was billed, for a reader
+    that only wants the work and its prices (the analytics charts): its bills
+    are not loaded and ``Work.billed`` is ``None``. ``related`` is anything
+    else to load with every show.
     """
     from events.models import Event2019
 
@@ -392,13 +397,15 @@ def load_work(first=None, last=None, today=None):
     today = today or timezone.localdate()
     last = min(last, today) if last is not None else today
 
+    bills = ('billings', 'multibillings__events') if billed else ()
     shows = list(priced_shows(started_between(first, last), WENT_AHEAD, Q(kind__counts_in_stats=True),
-                              related=('billing_org', 'org', 'billings', 'multibillings__events')))
+                              related=('billing_org', 'org', *bills, *related)))
     prices = Prices()
-    price_multibilled(shows, prices, loaded=shows)
+    if billed:
+        price_multibilled(shows, prices, loaded=shows)
     cache = {'prices': prices}
     out = [Work(event, _lines_2019(event, prices.book) if isinstance(event, Event2019) else _lines_legacy(event),
-                event_billed(event, cache)[0])
+                event_billed(event, cache)[0] if billed else None)
            for event in shows]
     out.sort(key=lambda work: (work.event.datetime_start, work.event.pk))
     return out

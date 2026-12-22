@@ -1,0 +1,253 @@
+"""The charts' answers, on invented events: what each counts, and the rules every chart keeps."""
+import datetime
+import json
+from decimal import Decimal
+
+from django.db import connection
+from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
+
+from analytics import charts
+from analytics.charts import CHARTS, GRAY, PURPLE, Ask
+from events import terms
+from events.models import EventKind
+from events.tests.generators import OrgFactory
+from finance.activity import load_work
+from finance.tests.test_activity import TODAY, Catalog, show, type_in_terms, when
+
+YEARS = (2025, 2026, 2027)
+
+
+class Shows(Catalog):
+    """
+    A25 (Sep 10, 2025): Masque with L2 and S2.
+    C26 (Feb 10, 2026): the Music Department with S2.
+    A26, which is on (today is Oct 2, 2026): Masque with L2 on Sep 10; a film on Sep 12; the Music Department with S2
+    on Sep 15, for officers' eyes only; and one of LNL's own events on Sep 20.
+    """
+
+    def setUp(self):
+        super().setUp()
+        type_in_terms()
+        self.addCleanup(terms.forget)
+        self.build_catalog()
+        self.book(show('Fall Show', when(2025, 9, 10), self.student), self.l2, self.s2)
+        self.book(show('Concert', when(2026, 2, 10), self.department), self.s2)
+        self.book(show('Fall Show 2', when(2026, 9, 10), self.student), self.l2)
+        self.film = self.book(show('A Film', when(2026, 9, 12), self.student,
+                                   kind=EventKind.for_purpose(EventKind.Purpose.FILM)), self.dp)
+        self.hidden = self.book(show('Quiet Dinner', when(2026, 9, 15), self.department, visibility='officers'),
+                                self.s2)
+        self.own = show('Club Picnic', when(2026, 9, 20), self.student, lnl_own=True)
+
+    def ask(self, **choices):
+        return Ask(TODAY, YEARS, **choices)
+
+    def answer(self, key, partition='show', **choices):
+        ask = self.ask(**choices)
+        return {chart.key: chart for chart in CHARTS}[key].answer(charts.load(ask, partition), ask)
+
+    def figures(self, answer):
+        return {series.label: series.data for series in answer.series}
+
+
+class EveryChartTests(Shows, TestCase):
+    """What holds for any row of ``CHARTS``, so a new chart is checked without a test of its own."""
+
+    def test_an_empty_database_draws_nothing_and_breaks_nothing(self):
+        from events.models import BaseEvent
+        BaseEvent.objects.all().delete()
+        for term in (None, terms.term_for(TODAY)):
+            ask = self.ask(term=term)
+            work = charts.load(ask)
+            for chart in CHARTS:
+                answer = chart.answer(work, ask)
+                self.assertTrue(answer.is_empty, chart.key)
+                self.assertTrue(answer.empty, chart.key)
+                json.dumps(answer.payload())
+        self.assertEqual([stat.value for stat in charts.tiles(work, ask)], [0, 0, 0])
+
+    def test_every_series_has_a_figure_for_every_label(self):
+        ask = self.ask(term=terms.term_for(TODAY))
+        work = charts.load(ask)
+        for chart in CHARTS:
+            answer = chart.answer(work, ask)
+            self.assertFalse(answer.is_empty, chart.key)
+            self.assertTrue(answer.covers and answer.first, chart.key)
+            self.assertLessEqual(len(answer.series), charts.MOST, chart.key)
+            for series in answer.series:
+                self.assertEqual(len(series.data), len(answer.labels), chart.key)
+            self.assertEqual(len(answer.rows()), len(answer.labels), chart.key)
+            json.dumps(answer.payload())
+
+    def test_no_chart_asks_the_database_more_as_events_are_added(self):
+        def count():
+            ask = self.ask(term=terms.term_for(TODAY))
+            with CaptureQueriesContext(connection) as queries:
+                work = charts.load(ask, 'hide')
+                for chart in CHARTS:
+                    chart.answer(work, ask)
+                charts.tiles(work, ask)
+            return len(queries)
+        count()
+        before = count()
+        for day in (3, 4, 5):
+            self.book(show('Another %d' % day, when(2026, 9, day), OrgFactory.create(name='Club %d' % day)),
+                      self.l2, self.s2)
+        self.assertEqual(count(), before)
+
+
+class OverTimeTests(Shows, TestCase):
+
+    def test_it_opens_as_events_by_kind_for_each_term(self):
+        answer = self.answer('over-time')
+        self.assertEqual(answer.labels, ['A25', 'B25', 'C26', 'D26', 'E1-26', 'E2-26', 'A26 so far'])
+        self.assertEqual(answer.title, 'Events by term')
+        self.assertEqual(answer.shape, charts.STACKED)
+        film, usual = EventKind.for_purpose(EventKind.Purpose.FILM), EventKind.for_purpose(EventKind.Purpose.DEFAULT)
+        self.assertEqual(self.figures(answer), {usual.name: [1, 0, 1, 0, 0, 0, 3], film.name: [0, 0, 0, 0, 0, 0, 1]})
+        # Purple is the films' and nobody else's.
+        self.assertEqual([series.color for series in answer.series if series.color == PURPLE],
+                         [PURPLE] * (answer.series[1].label == film.name))
+        self.assertEqual({series.label: series.color for series in answer.series}[film.name], PURPLE)
+
+    def test_a_day_no_term_covers_is_a_gray_column_of_its_own(self):
+        # July 2025 is in FY26, and no E-Term 2 of 2025 is typed in.
+        self.book(show('Summer Thing', when(2025, 7, 15), self.student), self.l2)
+        answer = self.answer('over-time')
+        self.assertEqual(answer.labels[-1], 'No term')
+        self.assertEqual(sum(series.data[-1] for series in answer.series), 1)
+        self.assertEqual(answer.payload()['muted'], [len(answer.labels) - 1])
+
+    def test_by_client_type_what_cant_be_placed_is_gray(self):
+        self.book(show('Mystery', when(2026, 9, 11), OrgFactory.create(name='Nobody Knows')), self.l2)
+        answer = self.answer('over-time', split='client')
+        figures = self.figures(answer)
+        self.assertEqual(figures['Student organizations'][-1], 2)
+        self.assertEqual(figures['Departments and external'][-1], 1)
+        self.assertEqual(figures["LNL's own events"][-1], 1)
+        self.assertEqual(figures['Not classified'][-1], 1)
+        self.assertEqual({series.label: series.color for series in answer.series}['Not classified'], GRAY)
+
+    def test_events_by_service_overlap_so_they_are_lines(self):
+        answer = self.answer('over-time', split='service')
+        self.assertEqual(answer.shape, charts.LINES)
+        figures = self.figures(answer)
+        # The fall show booked lighting and sound, so it is under both.
+        self.assertEqual((figures['Lighting'][0], figures['Sound'][0]), (1, 1))
+        self.assertEqual(figures['Nothing booked'][-1], 1)
+
+    def test_service_value_by_service_adds_up_so_it_is_stacked(self):
+        answer = self.answer('over-time', split='service', count='value')
+        self.assertEqual((answer.shape, answer.unit), (charts.STACKED, charts.MONEY))
+        self.assertEqual(answer.title, 'Service value by term')
+        work = load_work(today=TODAY)
+        for index in (0, len(answer.labels) - 1):
+            term = terms.days_of(answer.labels[index].split()[0])
+            self.assertEqual(sum(series.data[index] for series in answer.series),
+                             sum(item.value for item in work if term[0] <= item.day <= term[1]))
+        # Lighting and sound together take 15% off, shared between them: 340 and 255.
+        self.assertEqual(self.figures(answer)['Lighting'][0], Decimal('340.00'))
+
+    def test_by_fiscal_year(self):
+        answer = self.answer('over-time', per='year')
+        self.assertEqual(answer.labels, ['FY25', 'FY26', 'FY27 so far'])
+        self.assertEqual([sum(series.data[index] for series in answer.series) for index in range(3)], [0, 2, 4])
+
+    def test_the_smallest_groups_are_added_up_as_other(self):
+        for number in range(7):
+            kind = EventKind.objects.create(name='Kind %d' % number)
+            for _ in range(number + 1):
+                self.book(show('Thing', when(2026, 9, 2), self.student, kind=kind), self.l2)
+        answer = self.answer('over-time')
+        self.assertEqual(len(answer.series), charts.MOST)
+        self.assertEqual(answer.series[-1].label, 'Other')
+        self.assertEqual(sum(series.data[-1] for series in answer.series), 4 + sum(range(1, 8)))
+
+    def test_the_partition_switch_takes_the_films_out_or_keeps_only_them(self):
+        self.assertEqual(sum(self.answer('over-time', 'only').series[0].data), 1)
+        self.assertEqual(len(self.answer('over-time', 'only').series), 1)
+        self.assertEqual(sum(self.answer('over-time', 'hide').series[0].data), 5)
+
+
+class ThisTermTests(Shows, TestCase):
+
+    def test_this_years_line_stops_at_today_and_last_years_runs_on(self):
+        answer = self.answer('term', term=terms.term_for(TODAY))
+        self.assertEqual(answer.labels, ['Before classes'] + ['Week %d' % n for n in range(1, 9)] + ['After classes'])
+        self.assertEqual(answer.title, 'A26 against last year')
+        figures = self.figures(answer)
+        # Today is in week 7. Sep 10 is in week 4 of either year, though A25 began a day later than A26. This year's
+        # film is in week 4 too, and the two after it in week 5.
+        self.assertEqual(figures['A26 so far'], [0, 0, 0, 0, 2, 4, 4, 4, None, None])
+        self.assertEqual(figures['A25'], [0, 0, 0, 0, 1, 1, 1, 1, 1, 1])
+
+    def test_a_break_is_one_step(self):
+        # B25's classes ended on December 12, and it counts until C starts on January 1.
+        self.book(show('Holiday Social', when(2025, 12, 16), self.student), self.l2)
+        self.book(show('New Year', when(2025, 12, 30), self.student), self.l2)
+        b25 = [period for period in terms.periods() if period.code == 'B25'][0]
+        answer = self.answer('term', term=b25)
+        self.assertEqual(answer.series[0].label, 'B25')
+        self.assertEqual(answer.series[0].data[-2:], [0, 2])
+        self.assertEqual(len(answer.series), 1)
+        self.assertIn('No term typed in a year before', answer.covers)
+
+
+class ServicesAndClientsTests(Shows, TestCase):
+
+    def test_what_people_book_covers_the_same_days_of_both_years(self):
+        answer = self.answer('services')
+        figures = self.figures(answer)
+        self.assertEqual(list(figures), ['FY27 to date', 'FY26, same dates'])
+        this = dict(zip(answer.labels, figures['FY27 to date']))
+        last = dict(zip(answer.labels, figures['FY26, same dates']))
+        self.assertEqual(this, {'Lighting': 1, 'Sound': 1, 'Projection': 1})
+        # February's concert is later in FY26 than today is in FY27, so it isn't counted.
+        self.assertEqual(last, {'Lighting': 1, 'Sound': 1, 'Projection': 0})
+
+    def test_who_we_work_for_leaves_out_lnls_own_events_and_what_the_reader_cant_see(self):
+        everything = self.answer('clients')
+        self.assertEqual(dict(zip(everything.labels, everything.series[0].data)), {'Masque': 2, 'Music Department': 1})
+        self.assertNotIn("can't see", everything.covers)
+
+        ask = self.ask(visible={self.film.pk})
+        answer = charts.clients(charts.load(ask), ask)
+        self.assertEqual(dict(zip(answer.labels, answer.series[0].data)), {'Masque': 1})
+        self.assertIn("2 events you can't see are left out", answer.covers)
+        # The totals still count every event, and name none.
+        events, value, served = charts.tiles(charts.load(ask), ask)
+        self.assertEqual((events.value, events.sub), (4, '1 in FY26, same dates'))
+        self.assertEqual((value.value, value.sub), (Decimal('800.00'), '$595.00 in FY26, same dates'))
+        self.assertEqual((served.value, served.sub), (2, '1 in FY26, same dates'))
+
+    def test_only_the_ten_busiest_clients_are_named(self):
+        for number in range(12):
+            self.book(show('Thing', when(2026, 9, 3), OrgFactory.create(name='Club %02d' % number)), self.l2)
+        answer = self.answer('clients')
+        self.assertEqual(len(answer.labels), charts.TOP_CLIENTS)
+        self.assertEqual(answer.labels[0], 'Masque')
+
+
+class LoadWithoutBillsTests(Shows, TestCase):
+
+    def test_skipping_the_bills_changes_no_price(self):
+        with_bills, without = load_work(today=TODAY), load_work(today=TODAY, billed=False, related=('kind',))
+        self.assertEqual([(item.event.pk, item.value, item.full_price, item.charged, item.client_type)
+                          for item in with_bills],
+                         [(item.event.pk, item.value, item.full_price, item.charged, item.client_type)
+                          for item in without])
+        self.assertTrue(all(item.billed is None for item in without))
+
+    def test_it_asks_less_and_no_more_as_events_are_added(self):
+        def count(**how):
+            with CaptureQueriesContext(connection) as queries:
+                for item in load_work(today=TODAY, **how):
+                    item.event.kind.name
+            return len(queries)
+        count(billed=False, related=('kind',))
+        few = count(billed=False, related=('kind',))
+        self.assertLess(few, count())
+        for day in (3, 4, 5):
+            self.book(show('Another %d' % day, when(2026, 9, day), self.department), self.s2)
+        self.assertEqual(count(billed=False, related=('kind',)), few)
