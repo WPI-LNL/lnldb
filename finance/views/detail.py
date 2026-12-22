@@ -19,11 +19,12 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.serializers.base import DeserializationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import FileField, Q
 from django.http import FileResponse, Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils.formats import date_format
+from django.views.decorators.cache import never_cache
 from reversion.errors import RevertError
 from reversion.models import Version
 
@@ -33,12 +34,12 @@ from finance.filters import filter_context
 from finance.checks import (OverrideForm, acknowledge, note_override, overrides_for, record_overrides,
                             saved_past, stopped_page, take_formset_checks, unique_checks)
 from finance.encumbrances import guarding_match, withdraw_entry
-from finance.forms import AllocationForm, SplitFormSet, rows_and_blank
+from finance.forms import AllocationForm, SplitFormSet, rows_and_blank, unname_receipt
 from finance.locks import locks_books
 from finance.models import (ZERO, Encumbrance, MultiBilling, ParsedTransaction, TransactionStatus,
                             WorkdayTransaction, dollars, money, own_fund_for_account)
 from finance.purchase_orders import move_refunded_money
-from finance.views.shared import name_a_few
+from finance.views.shared import EDIT_BOOKS, name_a_few
 
 
 #: The models that hold a receipt, by the name the receipt page's address gives them (their ``receipt_kind``).
@@ -49,6 +50,7 @@ SHOWN_INLINE = ('application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'imag
 
 @login_required
 @permission_required('finance.view_subledger_receipts', raise_exception=True)
+@never_cache
 def receipt(request, kind, pk):
     """
     An entry's or an encumbrance's receipt, for whoever may view uploaded
@@ -87,13 +89,15 @@ def _snapshot(version):
         return None
 
 
-def _audit_trail(instance, limit=50):
+def _audit_trail(instance, name_files=False, limit=50):
     """
     Human-readable change history from django-reversion.
 
     Reversion stores a full field snapshot per revision, so the trail is built
     by diffing consecutive versions and reporting only what actually moved.
-    A link is named rather than given as the row's number.
+    A link is named rather than given as the row's number. A file is "a file"
+    unless ``name_files``, which is for whoever may view receipts, and never
+    its folder.
     """
     versions = list(Version.objects.get_for_object(instance).select_related('revision__user')[:limit])
     entries = []
@@ -108,6 +112,7 @@ def _audit_trail(instance, limit=50):
         field_labels[field.name] = label.title()
         field_labels[getattr(field, 'attname', field.name)] = label.title()
     links = {field.attname: field.related_model for field in instance._meta.concrete_fields if field.many_to_one}
+    files = {field.attname for field in instance._meta.concrete_fields if isinstance(field, FileField)}
     linked = {}
 
     for index, version in enumerate(versions):
@@ -121,6 +126,10 @@ def _audit_trail(instance, limit=50):
                     continue
                 old_value = previous_data.get(key)
                 if old_value != new_value:
+                    if key in files:
+                        old_value, new_value = [
+                            (os.path.basename(str(value)) if name_files else 'a file') if value else None
+                            for value in (old_value, new_value)]
                     changes.append({
                         'key': key,
                         'field': field_labels.get(key, key.replace('_', ' ').title()),
@@ -488,15 +497,18 @@ def entry_detail(request, pk):
         override, fixes_needed = stopped_page(posted, form)
     else:
         form = AllocationForm(instance=entry, parent_transaction=entry.parent_transaction)
+    can_view_receipts = request.user.has_perm('finance.view_subledger_receipts')
+    if not can_view_receipts:
+        unname_receipt(form)
 
     context = {
         'h2': "Entry #%s" % entry.pk,
         'entry': entry,
         'txn': entry.parent_transaction,
         'form': form,
-        'audit_trail': _audit_trail(entry),
+        'audit_trail': _audit_trail(entry, name_files=can_view_receipts),
         'can_edit': can_edit,
-        'can_view_receipts': request.user.has_perm('finance.view_subledger_receipts'),
+        'can_view_receipts': can_view_receipts,
         'worktags': _worktags(entry.parent_transaction),
         'multibill_shares': _multibill_shares_of(entry),
         'override': override,
@@ -533,7 +545,7 @@ def _why_not_removable(request, entry):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @locks_books
 def entry_delete(request, pk):
     """

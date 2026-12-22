@@ -5,7 +5,7 @@ from unittest import mock
 
 from django.contrib.auth.models import Group, Permission
 from django.db import connection
-from django.test import SimpleTestCase
+from django.test import Client, SimpleTestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -177,7 +177,7 @@ class SearchEngineTests(ViewTestCase):
         m = self.meeting(minutes='We agreed to buy a **hazer** for the spring show.')
         section = engine.run(self.user, 'hazer')[0]
         self.assertEqual([h.pk for h in section.hits], [m.pk])
-        section.kind.load(section.hits)
+        section.kind.load(section.hits, self.user)
         hit = section.hits[0]
         self.assertEqual((hit.where, hit.anchor), ('Minutes', '#minutes'))
         self.assertIn(('hazer', True), hit.excerpt)
@@ -205,7 +205,7 @@ class SearchEngineTests(ViewTestCase):
         self.user = type(self.user).objects.get(pk=self.user.pk)
         section = engine.run(self.user, 'fog machine')[0]
         self.assertEqual([h.pk for h in section.hits], [m.pk])
-        section.kind.load(section.hits)
+        section.kind.load(section.hits, self.user)
         self.assertEqual((section.hits[0].where, section.hits[0].anchor), ('Closed minutes', '#closed'))
 
     def test_meeting_attachments_by_name_and_closed_ones_need_permission(self):
@@ -226,7 +226,7 @@ class SearchEngineTests(ViewTestCase):
         self.assertEqual(self.keys('truss motor')['reports'], [report.pk])
         self.assertEqual(self.keys('raman')['reports'], [report.pk])
         section = next(s for s in engine.run(self.user, 'raman') if s.key == 'reports')
-        section.kind.load(section.hits)
+        section.kind.load(section.hits, self.user)
         self.assertEqual(section.hits[0].anchor, '#reports')     # an excerpt even when found by name
         self.assertTrue(section.hits[0].excerpt)
         # Not on events this person may not see.
@@ -260,7 +260,7 @@ class SearchEngineTests(ViewTestCase):
         self.user = type(self.user).objects.get(pk=self.user.pk)
         pages = engine.run(self.user, 'bills')[0]
         self.assertEqual(pages.key, 'pages')
-        pages.kind.load(pages.hits)
+        pages.kind.load(pages.hits, self.user)
         self.assertEqual(pages.hits[0].obj.label, 'Billing')
         self.assertEqual(pages.hits[0].obj.url, reverse('finance:billing'))
 
@@ -273,8 +273,8 @@ class SearchEngineTests(ViewTestCase):
         other = UserFactory.create(username='other', password='x', is_superuser=False)
         mine = engine.run(self.user, 'profile')[0]
         theirs = engine.run(other, 'profile')[0]
-        mine.kind.load(mine.hits)
-        theirs.kind.load(theirs.hits)
+        mine.kind.load(mine.hits, self.user)
+        theirs.kind.load(theirs.hits, other)
         self.assertEqual(mine.hits[0].obj.url, reverse('accounts:detail', args=[self.user.pk]))
         self.assertEqual(theirs.hits[0].obj.url, reverse('accounts:detail', args=[other.pk]))
 
@@ -383,6 +383,44 @@ class SearchPageTests(ViewTestCase):
         self.assertEqual([s.key for s in engine.run(self.user, 'gala')], ['events'])
         with mock.patch.object(engine, 'KEEP_SECONDS', -1):
             self.assertEqual(engine.run(self.user, 'gala'), [])
+
+    def test_what_is_shown_is_what_the_person_may_see_now(self):
+        """ The names kept between searches may be behind; the results shown are asked of the database each time. """
+        perms(self.user, 'view_event_reports', 'view_member')
+        officer = UserFactory.create(password='x', is_superuser=False)
+        perms(officer, 'view_events', 'view_hidden_event', 'view_event_reports')
+        person = UserFactory.create(password='x', first_name='Fling', last_name='Okafor')
+        person.groups.add(Group.objects.get_or_create(name='Active')[0])
+        CCReport.objects.create(event=self.event, crew_chief=officer, report='One dead cable.')
+
+        guests = Group.objects.create(name='Guests')
+        theirs = Client()
+        theirs.force_login(officer)
+
+        def labels(client):
+            page = client.get(reverse('search'), {'q': 'fling'})
+            quick = client.get(reverse('search-quick'), {'q': 'fling'}).json()['records']
+            scoped = client.get(reverse('search'), {'q': 'fling', 'in': 'events'})
+            return page, scoped, sorted((hit['kind'], hit['label']) for hit in quick)
+
+        page, scoped, quick = labels(self.client)
+        self.assertContains(page, 'Spring Fling')
+        self.assertContains(scoped, 'Spring Fling')
+        self.assertEqual(quick, [('CC report', 'Spring Fling'), ('client', 'Fling Society'), ('event', 'Spring Fling'),
+                                 ('person', str(person))])
+        labels(theirs)
+        # Changes no save announces, as one made in another process is not.
+        type(self.event).objects.filter(pk=self.event.pk).update(event_name='Autumn Fling', visibility='officers')
+        person.groups.through.objects.filter(user=person).update(group=guests)
+        page, scoped, quick = labels(self.client)
+        self.assertNotContains(page, 'Fling</a>')
+        self.assertNotContains(page, 'Okafor')
+        self.assertNotContains(scoped, 'Fling</a>')
+        self.assertEqual(quick, [('client', 'Fling Society')])
+        page, scoped, quick = labels(theirs)
+        self.assertContains(page, 'Autumn Fling')
+        self.assertContains(scoped, 'Autumn Fling')
+        self.assertEqual(quick, [('CC report', 'Autumn Fling'), ('event', 'Autumn Fling')])
 
     def test_large_counts_are_grouped(self):
         Organization.objects.bulk_create(

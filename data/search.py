@@ -32,8 +32,9 @@ person, since who is searching decides which records are read. Saving or
 deleting an event, meeting, person or group in the same process empties the
 store. A change made in another process, or without a save (``update``,
 ``bulk_create``), is not found by name, or is still found, by that person for
-up to those seconds. The long text is always asked of the database, and a
-record's page checks its own permission whatever a search offered.
+up to those seconds. The long text is always asked of the database, and so are
+the hits about to be shown: one this person may no longer see, or that is gone,
+is left out, so only the count beside a kind can be behind.
 
 Long text is matched exactly, by the database, since a typo-tolerant pass over
 paragraphs finds nonsense. Each kind lists its long text in ``text_fields``,
@@ -419,12 +420,15 @@ class Kind:
             h.fields = fields
         return hits
 
-    def load(self, hits):
-        """ Fill in ``hit.obj`` for the hits about to be shown, and where each was found. """
-        objs = self.objects([h.pk for h in hits])
+    def load(self, hits, user):
+        """ Fill in ``hit.obj`` for the hits about to be shown, and where each was found. Returns the hits to show:
+        those whose record this person may see now, whatever the kept names said. """
+        objs = self.objects([h.pk for h in hits], user)
+        hits = [h for h in hits if h.pk in objs]
         for h in hits:
-            h.obj = objs.get(h.pk)
+            h.obj = objs[h.pk]
         self.add_excerpts([h for h in hits if h.fields and (self.always_excerpt or h.text_only)])
+        return hits
 
     def add_excerpts(self, hits):
         """ For each hit, the piece of its long text holding the most typed words, and a stretch of it. """
@@ -450,8 +454,8 @@ class Kind:
                 h.excerpt = excerpt(best[0], h.words)
                 h.where, h.anchor = best[1], best[2]
 
-    def objects(self, pks):
-        """ ``{pk: record}``, with what the results page shows of each. """
+    def objects(self, pks, user):
+        """ ``{pk: record}`` of those this person may see, with what the results page shows of each. """
         raise NotImplementedError
 
     def filters_from(self, params):
@@ -588,9 +592,9 @@ class Events(Kind):
         return {'label': obj.event_name, 'meta': ' · '.join(x for x in (when, str(obj.location or '')) if x),
                 'url': reverse('events:detail', args=[obj.pk])}
 
-    def objects(self, pks):
-        from events.models import BaseEvent, with_bills
-        qs = with_bills(BaseEvent.objects.filter(pk__in=pks)).select_related('location__building').prefetch_related('org')
+    def objects(self, pks, user):
+        from events.models import with_bills
+        qs = with_bills(self.visible(user).filter(pk__in=pks)).select_related('location__building').prefetch_related('org')
         return {e.pk: e for e in qs}
 
 
@@ -656,8 +660,8 @@ class People(Kind):
         return {'label': str(obj), 'meta': obj.group_str.strip() or obj.username,
                 'url': reverse('accounts:detail', args=[obj.pk])}
 
-    def objects(self, pks):
-        qs = get_user_model().objects.filter(pk__in=pks).prefetch_related('groups')
+    def objects(self, pks, user):
+        qs = self.visible(user).filter(pk__in=pks).prefetch_related('groups')
         return {u.pk: u for u in qs}
 
 
@@ -692,7 +696,7 @@ class Clients(Kind):
         return {'label': obj.name, 'meta': 'Archived client' if obj.archived else 'Client',
                 'url': reverse('orgs:detail', args=[obj.pk])}
 
-    def objects(self, pks):
+    def objects(self, pks, user):
         from events.models import Organization
         return {o.pk: o for o in Organization.objects.filter(pk__in=pks)}
 
@@ -745,7 +749,7 @@ class Meetings(Kind):
         return {'label': '%s meeting' % obj.meeting_type, 'meta': _short_date(obj.datetime),
                 'url': reverse('meetings:detail', args=[obj.pk])}
 
-    def objects(self, pks):
+    def objects(self, pks, user):
         from meetings.models import Meeting
         qs = Meeting.objects.filter(pk__in=pks).select_related('meeting_type', 'location')
         return {m.pk: m for m in qs}
@@ -766,12 +770,16 @@ class Reports(Kind):
     def text_fields(self, user):
         return [('report', 'Report', '#reports')]
 
-    def search(self, user, query_words, filters):
+    def visible(self, user):
+        """ Finished reports on an event this person may see, or on a group holding one. """
         from events.models import CCReport
         events = Events().visible(user)
-        qs = CCReport.objects.filter(
+        return CCReport.objects.filter(
             Q(event__in=events.values('pk')) | Q(group__in=events.filter(group__isnull=False).values('group')),
             draft=False)
+
+    def search(self, user, query_words, filters):
+        qs = self.visible(user)
 
         def rows():
             found = []
@@ -787,9 +795,8 @@ class Reports(Kind):
         return {'label': str(obj.event.event_name if obj.event_id else obj.group), 'meta': 'Report by %s' % obj.crew_chief,
                 'url': reverse('events:detail', args=[obj.event_id]) if obj.event_id else obj.group.get_absolute_url()}
 
-    def objects(self, pks):
-        from events.models import CCReport
-        qs = CCReport.objects.filter(pk__in=pks).select_related('event', 'group', 'crew_chief')
+    def objects(self, pks, user):
+        qs = self.visible(user).filter(pk__in=pks).select_related('event', 'group', 'crew_chief')
         return {r.pk: r for r in qs}
 
 
@@ -815,8 +822,9 @@ class Pages(Kind):
             h.obj = found[h.pk]
         return hits
 
-    def load(self, hits):
+    def load(self, hits, user):
         """ Nothing to load: :meth:`search` filled each hit in. """
+        return hits
 
 
 KINDS = [Pages(), Events(), People(), Clients(), Meetings(), Reports()]

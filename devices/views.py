@@ -4,7 +4,7 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 from .models import Laptop, LaptopPasswordRetrieval
 
@@ -41,15 +41,16 @@ def _password(request, id, which, title):
 
 @never_cache
 @login_required
-@require_GET
+@require_POST
 def laptop_user_password(request, id):
-    """Show a laptop's regular password, and log who looked."""
+    """Show a laptop's regular password, and log who looked. Asked for with the list's button (a POST), since it writes
+    the log."""
     return _password(request, id, 'user', 'Password for {}')
 
 
 @never_cache
 @login_required
-@require_GET
+@require_POST
 def laptop_admin_password(request, id):
-    """Show a laptop's administrator password, and log who looked."""
+    """Show a laptop's administrator password, and log who looked. A POST, as the regular one is."""
     return _password(request, id, 'admin', 'Admin password for {}')

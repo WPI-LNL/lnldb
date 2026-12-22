@@ -1584,6 +1584,15 @@ class ReconcileForm(BaseAllocationForm):
         return instance
 
 
+def unname_receipt(form):
+    """
+    The receipt box for someone who may not view receipts: the plain upload
+    box, without the "Currently" line that names the file kept. A new upload
+    still replaces it; taking it off is left to someone who can see what it is.
+    """
+    form.fields['receipt_file'].widget = forms.FileInput()
+
+
 class EncumbranceForm(forms.ModelForm):
     """
     What an encumbrance's lines share: what the purchase is and the quote. The

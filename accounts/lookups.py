@@ -74,7 +74,7 @@ class UserLookup(LookupChannel):
 
     def get_query(self, q, request, search_ldap=True):
         """Accounts matching every word typed, Active members first. With none, and enough typed, WPI's directory is
-        searched once and the accounts it makes are returned."""
+        searched once and the accounts it makes are returned, when a picker's box is what asked."""
         qs = Q()
         for term in q.split():
             qs &= (Q(username__icontains=term) | Q(first_name__icontains=term) |
@@ -85,6 +85,8 @@ class UserLookup(LookupChannel):
             prefetch_related('groups').distinct()[:LIMIT]
         if results or search_ldap is False or len(q.strip()) < DIRECTORY_MIN_LENGTH:
             return results
+        if request.headers.get('X-Requested-With') != 'XMLHttpRequest':
+            return results  # only a picker's own request, which jQuery marks so, makes accounts
 
         results = graph.search_or_create_users(q)
         if results:  # search again, so the new accounts come back ordered and prefetched like the rest

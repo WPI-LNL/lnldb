@@ -13,9 +13,9 @@ import datetime
 import hashlib
 import logging
 import os
-import tempfile
 import traceback
 
+from django.conf import settings
 from django.core.files import locks
 from django.db import connection
 from django.utils import timezone
@@ -126,12 +126,14 @@ def all_jobs():
 
 
 class OneAtATime:
-    """Lets one run through at a time on this server. The lock goes with the process, so one that dies leaves none
-    behind. ``held`` is False for the run that came second."""
+    """Lets one run through at a time on this server. The lock is a file in ``JOBS_LOCK_DIR``, a folder only the
+    site's own account writes to, and goes with the process, so one that dies leaves none behind. ``held`` is False
+    for the run that came second. A lock file that can't be opened raises ``OSError``."""
 
     def __enter__(self):
         database = hashlib.sha1(str(connection.settings_dict['NAME']).encode()).hexdigest()[:12]
-        self.file = open(os.path.join(tempfile.gettempdir(), 'lnldb-jobs-%s.lock' % database), 'w')
+        os.makedirs(settings.JOBS_LOCK_DIR, exist_ok=True)
+        self.file = open(os.path.join(settings.JOBS_LOCK_DIR, 'lnldb-jobs-%s.lock' % database), 'w')
         try:
             self.held = bool(locks.lock(self.file, locks.LOCK_EX | locks.LOCK_NB))
         except OSError:

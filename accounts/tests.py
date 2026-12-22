@@ -1175,12 +1175,24 @@ class LookupEndpointPermissionTests(test.TestCase):
         self.assertIn('&quot;minLength&quot;: 2', box)  # the browser doesn't ask sooner either
 
     def test_the_directory_is_asked_only_about_three_letters_or_more(self):
-        request = RequestFactory().get('/')
+        request = RequestFactory().get('/', HTTP_X_REQUESTED_WITH='XMLHttpRequest')
         with mock.patch('accounts.lookups.graph.search_or_create_users', return_value=[]) as asked:
             for channel in (lookups.UserLookup(), lookups.AttendeeLookup()):
                 self.assertEqual(list(channel.get_query('qx', request)), [])
                 asked.assert_not_called()
                 self.assertEqual(list(channel.get_query('qxj', request)), [])
+                asked.assert_called_once_with('qxj')
+                asked.reset_mock()
+
+    def test_the_directory_is_asked_only_by_a_pickers_box(self):
+        self.client.force_login(self.member)
+        with mock.patch('accounts.lookups.graph.search_or_create_users', return_value=[]) as asked:
+            for channel in ('Users', 'Attendees'):
+                address = '/db/lookups/ajax_lookup/%s' % channel
+                self.assertEqual(self.client.get(address, {'term': 'qxj'}).json(), [])
+                asked.assert_not_called()
+                self.assertEqual(self.client.get(address, {'term': 'zelda'}).json()[0]['pk'], str(self.target.pk))
+                self.assertEqual(self.client.get(address, {'term': 'qxj'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest').json(), [])
                 asked.assert_called_once_with('qxj')
                 asked.reset_mock()
 
@@ -2080,6 +2092,8 @@ class SharedPieceTests(ViewTestCase):
         self.assertNotContains(page, 'Show all')
         page = self.client.get(url, {'radio': one.pk})
         self.assertContains(page, '<a href="%s#log" class="lnl-section-more fw-normal">Show all</a>' % url, html=True)
+        for name in ('radio', 'person'):  # a number longer than any id is no id
+            self.assertNotContains(self.client.get(url, {name: '9' * 30}), 'Show all')
         self.assertEqual(list(forms.RadioMoveForm(one, 'in').fields), ['in_charger', 'shown'])
         self.assertEqual(list(forms.RadioMoveForm(one, 'hand-off').fields), ['to', 'shown'])
 

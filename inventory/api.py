@@ -2,6 +2,7 @@
 be rebuilt on it (see the root CLAUDE.md). Uses ``SNIPE_URL`` and ``SNIPE_API_KEY``."""
 import json
 import re
+from urllib.parse import quote
 
 import requests
 from django.conf import settings
@@ -66,7 +67,7 @@ def get_item_info(tag):
             response['rental_cost'] = response['order_number'] if response['order_number'] is not None else "0"
     else:
         # Item is an asset
-        response = api_request('GET', '/hardware/bytag/%s' % tag)
+        response = api_request('GET', '/hardware/bytag/%s' % quote(str(tag), safe=''))
         response['resource_type'] = "asset"
         rental_price = "0"
         try:
@@ -86,9 +87,9 @@ def checkout(item_id, renter_id, accessory=False):
     """
 
     if accessory:
-        return api_request('POST', '/accessories/%s/checkout' % item_id, {'assigned_to': renter_id})
+        return api_request('POST', '/accessories/%d/checkout' % int(item_id), {'assigned_to': renter_id})
     else:
-        return api_request('POST', '/hardware/%s/checkout' % item_id, {'checkout_to_type': 'user',
+        return api_request('POST', '/hardware/%d/checkout' % int(item_id), {'checkout_to_type': 'user',
                                                                        'assigned_user': renter_id})
 
 
@@ -115,6 +116,6 @@ def checkin(identifier, accessory=False):
     """
 
     if accessory:
-        return api_request('POST', '/accessories/%s/checkin' % identifier)
+        return api_request('POST', '/accessories/%d/checkin' % int(identifier))
     else:
-        return api_request('POST', '/hardware/%s/checkin' % identifier)
+        return api_request('POST', '/hardware/%d/checkin' % int(identifier))

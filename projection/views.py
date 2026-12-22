@@ -329,6 +329,10 @@ def pit_request_update(request, id):
     if request.method == "POST":
         form = PITRequestForm(request.POST, instance=pit_request, prefix="main")
         if form.is_valid():
+            # What was approved was that level at that time: a change by the trainee is for the HP to approve again
+            if pit_request.approved and form.changed_data and not request.user.has_perm('projection.edit_pits'):
+                form.instance.approved = False
+                messages.info(request, 'Changed. The Head Projectionist will approve it again.')
             form.save()
             send_request_notification(form, True)
             return HttpResponseRedirect(back['back_url'])

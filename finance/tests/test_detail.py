@@ -11,13 +11,17 @@ import datetime
 import shutil
 import tempfile
 from decimal import Decimal
+from unittest import mock
 
+import reversion
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
 from reversion.models import Version
 
+from finance.forms import EncumbranceForm
 from finance.models import (Encumbrance, FundSource, ParsedTransaction, PartitionCode, ProjectTag, TransactionStatus,
                             WorkdayTransaction, reset_finance_cache)
 from finance.tests.test_views import FinanceViewTestCase
@@ -871,3 +875,143 @@ class ReceiptPageTests(FinanceViewTestCase):
         self.grant('view_subledger', 'view_subledger_receipts')
         response = self.client.get(reverse('finance:entry-detail', args=[self.entry.pk]))
         self.assertContains(response, 'href="%s"' % self.url)
+
+    def test_no_browser_keeps_a_copy(self):
+        self.grant('view_subledger_receipts')
+        self.assertIn('no-store', self.client.get(self.url)['Cache-Control'])
+
+    def test_a_report_sent_as_a_file_is_not_kept_either(self):
+        self.grant('view_subledger')
+        response = self.client.get(reverse('finance:ledger'), {'format': 'csv'})
+        self.assertEqual(response['Content-Type'], 'text/csv; charset=utf-8')
+        self.assertIn('no-store', response['Cache-Control'])
+
+
+class ReceiptUploadTests(FinanceViewTestCase):
+    """ What the upload box takes, and what it says about the file kept to someone who may not view receipts. """
+
+    def setUp(self):
+        super().setUp()
+        media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media, True)
+        storage = override_settings(MEDIA_ROOT=media)
+        storage.enable()
+        self.addCleanup(storage.disable)
+        self.grant('view_subledger', 'edit_subledger')
+        txn = self.make_txn(op='OT-RU1', amount='-120.00')
+        with reversion.create_revision():
+            self.entry = ParsedTransaction.objects.create(
+                parent_transaction=txn, amount=Decimal('-120.00'), effective_date=txn.accounting_date,
+                description='Gaff tape', fund_source=fund('legacy'), lnl_spend_category=category('consumables'))
+        self.url = reverse('finance:entry-detail', args=[self.entry.pk])
+
+    def _attach(self, name, content=b'%PDF-1.4 receipt'):
+        response = self.client.post(self.url, {
+            'amount': '-120.00', 'effective_date': '2025-09-15', 'description': 'Gaff tape',
+            'fund_source': str(fund('legacy').pk), 'lnl_spend_category': str(category('consumables').pk),
+            'receipt_file': SimpleUploadedFile(name, content)})
+        self.entry.refresh_from_db()
+        return response
+
+    def test_a_scan_is_kept(self):
+        self.assertEqual(self._attach('tape.pdf').status_code, 302)
+        self.assertTrue(self.entry.receipt_file.name.endswith('tape.pdf'))
+        self.assertEqual(self._attach('quote.docx', b'a quote').status_code, 302)
+        self.assertTrue(self.entry.receipt_file.name.endswith('quote.docx'))
+
+    def test_a_web_page_is_not(self):
+        for name in ('order.html', 'ORDER.HTM', 'logo.svg', 'page.js'):
+            self.assertContains(self._attach(name, b'<p>order</p>'), 'Save it as a PDF')
+            self.assertFalse(self.entry.receipt_file)
+
+    def test_nor_is_a_file_over_the_size(self):
+        with mock.patch('finance.models.RECEIPT_MAX_BYTES', 8 * 1024 * 1024):
+            self.assertContains(self._attach('scan.pdf', b'x' * (8 * 1024 * 1024 + 1)), 'larger than 8 MB')
+            self.assertFalse(self.entry.receipt_file)
+            self.assertEqual(self._attach('scan.pdf', b'x' * 1024).status_code, 302)
+        self.assertTrue(self.entry.receipt_file)
+
+    def test_an_entry_keeping_an_older_file_still_saves(self):
+        self.entry.receipt_file.save('order.html', ContentFile(b'<p>order</p>'), save=True)
+        response = self.client.post(self.url, {
+            'amount': '-120.00', 'effective_date': '2025-09-15', 'description': 'Gaff tape, two rolls',
+            'fund_source': str(fund('legacy').pk), 'lnl_spend_category': str(category('consumables').pk)})
+        self.assertEqual(response.status_code, 302)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.description, 'Gaff tape, two rolls')
+        self.assertTrue(self.entry.receipt_file.name.endswith('order.html'))
+
+    def test_a_quote_on_an_encumbrance_follows_the_same_rule(self):
+        refused = EncumbranceForm({'description': 'Truss order'},
+                                  {'receipt_file': SimpleUploadedFile('quote.html', b'<p>quote</p>')})
+        self.assertIn('receipt_file', refused.errors)
+        taken = EncumbranceForm({'description': 'Truss order'},
+                                {'receipt_file': SimpleUploadedFile('quote.pdf', b'%PDF-1.4 quote')})
+        self.assertTrue(taken.is_valid(), taken.errors)
+
+    def test_the_file_is_named_only_to_someone_who_may_view_receipts(self):
+        self._attach('tape-invoice.pdf')
+        page = self.client.get(self.url)
+        self.assertContains(page, 'A receipt is attached')
+        self.assertContains(page, 'a file')
+        self.assertContains(page, 'name="receipt_file"')
+        self.assertNotContains(page, 'tape-invoice')
+        self.assertNotContains(page, 'finance/receipts')
+        self.revoke('edit_subledger')
+        page = self.client.get(self.url)
+        self.assertContains(page, 'a file')
+        self.assertNotContains(page, 'tape-invoice')
+        self.assertNotContains(page, 'finance/receipts')
+        self.grant('edit_subledger', 'view_subledger_receipts')
+        page = self.client.get(self.url)
+        self.assertContains(page, '<span class="fin-audit-new">tape-invoice.pdf</span>', html=True)
+        self.assertContains(page, 'name="receipt_file-clear"')
+
+    def test_an_encumbrance_page_names_its_quote_the_same_way(self):
+        held = Encumbrance.objects.create(description='Truss order')
+        held.receipt_file.save('truss-quote.pdf', ContentFile(b'%PDF-1.4 quote'), save=True)
+        url = reverse('finance:encumbrance-edit', args=[held.pk])
+        page = self.client.get(url)
+        self.assertContains(page, 'name="receipt_file"')
+        self.assertNotContains(page, 'truss-quote')
+        self.grant('view_subledger_receipts')
+        self.assertContains(self.client.get(url), 'truss-quote.pdf')
+
+
+class ChangingTakesReadingTests(FinanceViewTestCase):
+    """ Every page that changes the books asks for the permission to read them as well. """
+
+    def setUp(self):
+        super().setUp()
+        self.txn = self.make_txn(op='OT-CR1', amount='-120.00')
+        self.entry = ParsedTransaction.objects.create(
+            parent_transaction=self.txn, amount=Decimal('-120.00'), effective_date=self.txn.accounting_date,
+            description='Gaff tape', fund_source=fund('legacy'), lnl_spend_category=category('consumables'))
+        self.held = Encumbrance.objects.create(description='Truss order')
+        self.pages = [reverse('finance:' + name, args=args) for name, args in (
+            ('entry-delete', [self.entry.pk]), ('encumbrance-new', []), ('encumbrance-edit', [self.held.pk]),
+            ('encumbrance-delete', [self.held.pk]), ('checkpoint-new', []), ('transfer-new', []),
+            ('opening-balances', []), ('po-review', []))]
+        self.actions = [reverse('finance:' + name, args=args) for name, args in (
+            ('entry-delete', [self.entry.pk]), ('reconcile', [self.txn.pk]), ('unreconcile', [self.txn.pk]),
+            ('settle', [self.txn.pk]), ('match-encumbrance', [self.txn.pk]), ('bulk-reconcile', []),
+            ('bulk-match-encumbrance', []), ('bulk-match-purchase-orders', []), ('bulk-action', []),
+            ('encumbrance-delete', [self.held.pk]))]
+
+    def test_without_it_nothing_opens_and_nothing_changes(self):
+        self.grant('edit_subledger', 'settle_subledger', 'import_workdaytransaction')
+        for url in self.pages:
+            self.assertEqual(self.client.get(url).status_code, 403, url)
+        for url in self.actions:
+            self.assertEqual(self.client.post(url).status_code, 403, url)
+        self.assertTrue(ParsedTransaction.objects.filter(pk=self.entry.pk).exists())
+        self.assertTrue(Encumbrance.objects.filter(pk=self.held.pk).exists())
+
+    def test_with_it_they_work_as_before(self):
+        self.grant('view_subledger', 'edit_subledger', 'settle_subledger', 'import_workdaytransaction')
+        for url in self.pages:
+            self.assertNotEqual(self.client.get(url).status_code, 403, url)
+        self.assertEqual(self.client.post(self.actions[0]).status_code, 302)
+        self.assertFalse(ParsedTransaction.objects.filter(pk=self.entry.pk).exists())
+        for url in self.actions[1:]:
+            self.assertNotEqual(self.client.post(url).status_code, 403, url)

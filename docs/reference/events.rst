@@ -432,7 +432,8 @@ in Preferences). The old extras and What's-needed addresses redirect to it; a 20
 so being the event's own client or crew chief isn't enough. So are the requester and the clients
 (``events.adjust_event_owner``, site-wide only): a client's owner can't move an event to another client, whose members
 would see it and might be billed. Changing the services, extras, one-offs, sub-rentals or priced gear of an event
-already reviewed for billing emails the Treasurer (``edits.tell_of_charges``).
+already reviewed for billing emails the Treasurer (``edits.tell_of_charges``). So does copying another event's pull list
+onto a rental, and repricing.
 
 **Renting LNL's gear out** (``docs/plans/equipment-rentals.md``). A kind with *Rents out LNL's gear* ticked
 (``EventKind.priced_by_gear``; the seeded Rental kind, by migration 0086) has no services: it is quoted and billed for
@@ -449,7 +450,8 @@ has a Gear tab instead of Services, the services page sends people to the pull l
 goes on to it rather than to services, and Confirm lists the gear. The price breakdown, quotes, estimates (a *Gear*
 section in ``documents.snapshot``) and the 2025 bill list each priced line. The page shows only Detail, Schedule, Gear,
 Billing and History: no Crew, Reports, Resources or Survey tab, the pull list is on the Gear tab, and no post-event
-survey is sent (``surveys.due``). On these kinds the pull list's tick means a line went out, and a second box, *Back*
+survey is sent (``surveys.due``). The Gear tab's prices are for whoever has ``events.view_event_billing`` on the event
+or keeps its pull list; everyone else who can open the event sees the pull list with no prices. On these kinds the pull list's tick means a line went out, and a second box, *Back*
 (``PullItem.returned``), is ticked when it returns, so what went out is kept (``files.mark_pulled`` takes either). Once
 the event's end has passed, a line out and not back puts "N not back" on the Gear tab (``progress.tab_flags``, from
 ``crew.still_out``) and a warning above its lines, until it is closed. Any kind can carry terms printed under the total

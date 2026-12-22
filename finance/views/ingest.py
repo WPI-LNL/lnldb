@@ -33,7 +33,8 @@ from finance.encumbrances import (charged_to, draw_from_encumbrance, draw_messag
                                   whole_draw_message, withdraw_entry)
 from finance.forms import (BulkEncumbranceForm, BulkReconcileForm, EncumbranceForm,
                            EncumbranceLineFormSet, POEncumbranceLineForm, ReconcileForm,
-                           WorkdayCSVUploadForm, cross_year_problem, rows_and_blank, share_row_choices)
+                           WorkdayCSVUploadForm, cross_year_problem, rows_and_blank, share_row_choices,
+                           unname_receipt)
 from finance.importers import (PURCHASE_ORDERS, ImportError_, discard_staged, export_kind,
                                import_workday_export, purge_stale_staged, read_staged, stage_upload)
 from finance.locks import lock_books, locks_books
@@ -45,7 +46,7 @@ from finance.purchase_orders import (POLineIndex, apply_review, build_review, en
                                      po_line_description, read_purchase_orders, workday_status)
 from finance.suggestions import (SUGGESTED_FIELDS, active_suggestion_rules, encumbrance_match_options,
                                  open_encumbrances, suggest_all, suggest_description, suggest_refund_targets)
-from finance.views.shared import name_a_few, say_form_errors, say_refused
+from finance.views.shared import EDIT_BOOKS, SETTLE_BOOKS, name_a_few, say_form_errors, say_refused
 
 #: Where a staged upload's details live between the two halves of an import.
 #: The session, not a hidden form field, so a token cannot be replayed by
@@ -502,8 +503,7 @@ def _po_row_form(row, data, dates, offered=None):
 
 
 @login_required
-@permission_required(('finance.import_workdaytransaction', 'finance.edit_subledger'),
-                     raise_exception=True)
+@permission_required(EDIT_BOOKS + ('finance.import_workdaytransaction',), raise_exception=True)
 def po_review(request):
     """
     What an uploaded Purchase Order Status report would encumber, to check and apply.
@@ -713,7 +713,7 @@ def _mark_multibill_paid_on_filing(request, entry):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @require_POST
 @locks_books
 def reconcile(request, pk):
@@ -880,7 +880,7 @@ def suggestions_json(request, pk):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @locks_books
 def encumbrance(request, pk=None):
     """
@@ -890,6 +890,8 @@ def encumbrance(request, pk=None):
     instance = get_object_or_404(Encumbrance, pk=pk) if pk is not None else None
     data = request.POST if request.method == 'POST' else None
     form = EncumbranceForm(data, request.FILES or None, instance=instance)
+    if not request.user.has_perm('finance.view_subledger_receipts'):
+        unname_receipt(form)
     old_description = instance.description if instance else None
 
     # The lines are dated the day the encumbrance was logged and, when they
@@ -976,7 +978,7 @@ def encumbrance(request, pk=None):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @require_POST
 @locks_books
 def encumbrance_delete(request, pk):
@@ -998,7 +1000,7 @@ def encumbrance_delete(request, pk):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @require_POST
 @locks_books
 def match_encumbrance(request, pk):
@@ -1116,7 +1118,7 @@ def _chosen_encumbrance(raw):
 
 
 @login_required
-@permission_required('finance.settle_subledger', raise_exception=True)
+@permission_required(SETTLE_BOOKS, raise_exception=True)
 @require_POST
 @locks_books
 def settle(request, pk):
@@ -1132,7 +1134,7 @@ def settle(request, pk):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @require_POST
 @locks_books
 def unreconcile(request, pk):
@@ -1239,7 +1241,7 @@ def _undone_message(txn, restored, taken_back, unpaid):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @require_POST
 @locks_books
 def bulk_reconcile(request):
@@ -1387,7 +1389,7 @@ def _bulk_entry(txn, answers, user):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @require_POST
 @locks_books
 def bulk_match_encumbrance(request):
@@ -1523,7 +1525,7 @@ def _say_ran_short(request, entry, covered, stretched, untouched):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @require_POST
 @locks_books
 def bulk_match_purchase_orders(request):

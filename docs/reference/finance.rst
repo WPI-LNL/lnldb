@@ -3465,7 +3465,10 @@ Permissions
 -----------
 
 ``view_subledger``
-    Read-only access to every page, including every report.
+    Read-only access to every page, including every report. The pages that
+    change the books ask for it as well as their own permission
+    (``views.shared.EDIT_BOOKS`` and ``SETTLE_BOOKS``), so ``edit_subledger``
+    or ``settle_subledger`` held without it opens nothing.
 ``view_fundingrequest``
     Read-only access to the funding request list and detail pages. Django
     creates this one automatically.
@@ -3482,9 +3485,17 @@ Permissions
     (``finance:receipt``, ``/db/finance/receipts/<entry|encumbrance>/<pk>/``),
     which checks this permission and then sends the file: the receipt fields
     are ``models.ReceiptFileField``, whose ``url`` is that page. PDFs and
-    pictures open in the browser; any other file type downloads. The files
+    pictures open in the browser; any other file type downloads. Nothing
+    finance sends as a file (a receipt, a report's PDF, zip or CSV) may be kept
+    by the browser. Without the permission the file is not named either: an
+    entry's history says "a file", and the upload box has no *Currently* line
+    (a new upload still replaces the file; taking it off needs the permission).
+
+    An upload may be any document or picture up to 25 MB, but not a web page
+    or script (``models.check_receipt_upload``, which every form that takes a
+    receipt runs). A file kept from before is left alone. The files
     themselves stay in ``finance/receipts/`` under the media folder, so the web
-    server must not serve that folder itself (see *Receipt files* in
+    server must not serve that folder itself (see *Private folders* in
     ``docs/develop/deploy.rst``).
 ``edit_subledger``
     Create and edit entries, run bulk actions and log encumbrances. Marking a bill

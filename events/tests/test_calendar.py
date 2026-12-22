@@ -242,6 +242,12 @@ class CalendarTests(ViewTestCase):
         self.assertEqual(self.rows('cal:api-everything', show='', **ask), [])
         self.assertIn('No classes', kinds['academic'])  # a note is an academic date
 
+    def test_a_range_no_calendar_reaches_is_no_range(self):
+        self.assertIsNone(cal.moment_from('0001-01-01'))
+        self.assertIsNone(cal.moment_from('9999-12-31'))
+        self.assertEqual(cal.moment_from('2026-03-02').year, 2026)
+        self.assertOk(self.client.get(reverse('cal:api-public'), {'start': '0001-01-01', 'end': '0001-02-01'}))
+
     def test_events_still_being_decided_are_ticked_by_exec_only(self):
         self.allow('view_events')
 

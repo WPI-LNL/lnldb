@@ -1072,6 +1072,8 @@ class LockboxTests(ViewTestCase):
         self.assertNotContains(page, 'Show all')
         page = self.client.get(url, {'ring': self.ring.pk})
         self.assertContains(page, '<a href="%s#log" class="lnl-section-more fw-normal">Show all</a>' % url, html=True)
+        for name in ('ring', 'person'):  # a number longer than any id is no id
+            self.assertNotContains(self.client.get(url, {name: '9' * 30}), 'Show all')
 
     def test_the_form_asks_for_the_same_boxes_in_the_same_order(self):
         self.assertEqual(list(MoveForm(self.ring, 'out').fields), ['in_box', 'shown'])

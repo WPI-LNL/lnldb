@@ -76,7 +76,7 @@
       <footer class="lnl-footer d-print-none">
           <p>&copy; WPI Lens and Lights &middot; <a href="https://lnldb.readthedocs.io/en/latest/">Help</a>
              &middot; <a href="mailto:{% webmaster_email %}">Report a problem</a></p>
-          <p>Version {{ GIT_RELEASE }} &middot; generated {% now "DATETIME_FORMAT" %}</p>
+          {% if request.user.is_authenticated %}<p>Version {{ GIT_RELEASE }} &middot; generated {% now "DATETIME_FORMAT" %}</p>{% endif %}
       </footer>
       {% endif %}
 

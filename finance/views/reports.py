@@ -15,6 +15,7 @@ from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_POST
 
 from finance import brf, frrf, reports
@@ -83,9 +84,10 @@ def report_form_budget(request, fiscal_year):
 
 
 def file_response(data, content_type, filename, disposition='inline'):
-    """ Bytes as a download called ``filename``. """
+    """ Bytes as a download called ``filename``, which no browser keeps a copy of: these are the books. """
     response = HttpResponse(data, content_type=content_type)
     response['Content-Disposition'] = '%s; filename="%s"' % (disposition, filename)
+    add_never_cache_headers(response)
     return response
 
 

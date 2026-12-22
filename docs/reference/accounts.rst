@@ -223,7 +223,8 @@ A person's WPI ID (``User.student_id``, *Student ID* in the admin) is how a card
   The account's username is the person's ``onPremisesSamAccountName``, as a login's is, so their first login finds the
   account the picker made (ignoring case) instead of making a second; someone without one can't log in through WPI and
   isn't offered. An account that already had the username is left alone, since it may be someone else's.
-  The picker asks the directory only when nobody here matches and three letters or more were typed, and a search
+  The picker asks the directory only when nobody here matches, three letters or more were typed and the request is
+  the box's own (jQuery's ``X-Requested-With`` header; the address opened any other way searches accounts only), and a search
   that found nobody is remembered for five minutes, because the page waits while the directory answers.
 - **Once, for accounts made before:** ``python manage.py import_wpi_ids``, run on the server, which has the Graph
   app's secret. It reads the whole directory (``graph.everyone``) and gives an account its ID only when the match is

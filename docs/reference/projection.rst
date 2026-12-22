@@ -19,7 +19,8 @@ How it works
   by PIT and the PDF: the names are ``NOT_COLUMNS`` and ``LICENSE`` in ``projection/models.py``, beside the querysets
   both pages share (``grid_levels``, ``holding``, ``ALUMNI``), so renaming either level in the admin takes a change there.
 - **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it. Only
-  the person who asked, and whoever has ``projection.edit_pits``, can change or cancel a request.
+  the person who asked, and whoever has ``projection.edit_pits``, can change or cancel a request. When the person who
+  asked changes the level or the time of an approved request, it goes back to waiting for approval.
 - **Bulk showings** (``views.bulk_projection``): step one, in three parts (``data.forms.Section``), says whether the
   showings are on the films page (``listing``: films) or not (film showings not advertised, presented by their
   ``series`` name, which is then required and otherwise dropped; ``data-shown-for`` shows the box only for that choice),
@@ -103,7 +104,7 @@ How it works
   checks) under 25 MB (``POSTER_MAX_BYTES``). They are drawn at 11x17 (``aspect-ratio`` with ``object-fit: cover`` on
   ``.lnl-film-showing-poster`` and ``.lnl-film-showing-thumb``), so another shape is trimmed, not stretched. Each
   upload is shrunk to fit 1100x1700 and saved as WebP (``data.images.CompressedImageField``, which officer photos use
-  too, at 1000x1000); a file Pillow can't read is kept as it came. Production's web server serves them; with ``DEBUG``
+  too, at 1000x1000); the forms take only JPEG, PNG, WebP and GIF. Production's web server serves them; with ``DEBUG``
   on, ``lnldb/urls.py`` serves ``films/`` and ``officers/`` only, so private files left in ``MEDIA_ROOT`` stay
   unserved.
 - **The public films page** (``/films/``, ``films.py``, no login): the advertised films and, of their showings, only

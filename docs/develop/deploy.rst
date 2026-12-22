@@ -30,7 +30,8 @@ These go in ``.env``. Left out, the site uses values meant for a developer's mac
 
 - ``SECRET_KEY``: a long random value that is this server's alone. It signs sessions, password resets and the links in
   bill and survey emails, so changing it signs everyone out and ends the links already sent. With ``DEBUG`` off, neither
-  the site nor ``manage.py`` starts without one, so a script or a test run started that way needs one too.
+  the site nor ``manage.py`` starts without one, so a script or a test run started that way needs one too. A key that
+  was ever in this repository, the default or the one from before 2017, is refused the same way.
 - ``DEBUG=False``: otherwise an error page shows the code and the settings to whoever caused it. It also makes the
   sign-in cookies https only (``SESSION_COOKIE_SECURE`` and ``CSRF_COOKIE_SECURE``) and links in emails and calendars
   start with ``https://``, so the site has to be served over https. ``local_settings.py`` can set either cookie
@@ -82,21 +83,24 @@ Each file keeps its path, so no row changes, and going back before ``delete-publ
 ``orphans`` looks only at attachments and finance's files (``eventuploads``, ``meeting_uploads`` and ``finance``), not
 at event documents or card access request files.
 
-Receipt files
--------------
+Private folders
+---------------
 
 Once the private files have moved, the rule below no longer guards anything, but keep it: it costs nothing. Until
-then, Apache must not serve ``finance/`` in the media folder directly, or anyone with a file's address can download
-it. If httpd serves ``/media/`` (an ``Alias`` or a link in Passenger's ``public/`` folder), add to the site's config:
+then, Apache must not serve the five private folders in the media folder directly (event files, saved event
+documents, meeting files, card access request files and finance's files), or anyone with a file's address can
+download it. If httpd serves ``/media/`` (an ``Alias`` or a link in Passenger's ``public/`` folder), add to the
+site's config:
 
 .. code-block:: apache
 
-    <Location "/media/finance/">
+    <LocationMatch "^/media/(eventuploads|eventdocuments|meeting_uploads|access-requests|finance)/">
         Require all denied
-    </Location>
+    </LocationMatch>
 
-Check afterwards that a receipt's ``/media/finance/receipts/...`` address answers 403, and that *View receipt* on an
-entry's page still opens it.
+Check afterwards that a receipt's ``/media/finance/receipts/...`` address and an event file's
+``/media/eventuploads/...`` address answer 403, that *View receipt* on an entry's page and a file on an event's page
+still open, and that film posters and officer photos still show.
 
 Compressing and keeping the styles and scripts
 ----------------------------------------------
@@ -136,7 +140,9 @@ To install it, run ``crontab -e`` as the user that owns the site and add one lin
     */15 * * * * cd /path/to/lnldb && /path/to/venv/bin/python manage.py run_scheduled_jobs
 
 ``crontab -l`` shows what is installed. After 15 minutes, *Scheduled jobs* in the admin (under *Data*) shows when each
-job last ran and what it said. If the command hasn't run for an hour, the admin's front page says so to superusers. A
+job last ran and what it said. Only one run goes at a time: the command keeps a lock file in ``runtime/`` (or the
+folder ``JOBS_LOCK_DIR`` in ``.env`` names), which the site's user must be able to write to and no other account
+should. If the command hasn't run for an hour, the admin's front page says so to superusers. A
 job that fails is marked there, the others still run, and cron mails the output to the user it runs as. A weekly one
 that fails is tried again each hour until it works; the rest wait for their next turn.
 

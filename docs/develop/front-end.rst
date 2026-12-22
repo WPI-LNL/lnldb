@@ -599,7 +599,9 @@ its filters. Names and titles are matched word by word in memory with RapidFuzz,
 two from seven (numbers and short words must be exact). Reading and splitting every name is most of a search's time,
 so each kind's names are kept in the process for 30 seconds for the person searching (``kept_rows``), and the top bar's
 next searches while they type only score them. A save or delete in the same process empties the store; a change made
-by another process or by ``update`` shows up in the names when they are next read. Only the first ten different words typed count, and only the
+by another process or by ``update`` shows up in the names when they are next read. The results about to be shown are read from the database each time
+(``Kind.load``), through the kind's ``visible(user)``, so a new kind with records only some people may see gives its
+``objects(pks, user)`` the same rule. Only the first ten different words typed count, and only the
 part of an email address before its @. Long text is matched exactly by the database, and a record is found when each word
 is in its names or its text: each kind lists it in ``text_fields(user)`` as ``(lookup, label, tab)``, and leaves out what
 that person's page would hide (closed minutes need ``meetings.view_mtg_closed``, an event's internal notes and reason

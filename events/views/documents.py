@@ -9,6 +9,7 @@ from django.urls.base import reverse
 
 from data.views import serve_file
 from events import documents, groups, pricing
+from events.edits import tell_of_charges
 from events.forms import AcceptQuoteForm, MakeDocumentForm, RepriceForm
 from events.models import BaseEvent, Document, Event2019, EventGroup
 from events.visibility import can_view
@@ -124,6 +125,7 @@ def reprice(request, id):
         set_revision_comment('Repriced from the price list. %s' % form.cleaned_data['reason'], None)
         pricing.reprice(event)
         event.save()  # saving the event gives the change a revision in its history
+        tell_of_charges(event, request.user, 'Prices (priced from the price list again)')
         messages.success(request, "Priced from %s again. A new quote or bill fixes the prices." % (
             event.pricelist or 'the base prices'))
         return HttpResponseRedirect(back)

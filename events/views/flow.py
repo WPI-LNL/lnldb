@@ -499,6 +499,7 @@ def _gear_tab(user, event):
     context = {'priced_by_gear': priced_by_gear, 'out_and_back': priced_by_gear,
                'still_out': crew.still_out(event) if priced_by_gear else [],
                'edits_gear': priced_by_gear and not event.closed and user.has_perm('events.adjust_event_charges', event),
+               'sees_prices': priced_by_gear and (on_crew or user.has_perm('events.view_event_billing', event)),
                'on_crew': on_crew, 'pull_places': crew.pull_list_by_place(event),
                'can_pull': on_crew and not event.closed}
     if context['can_pull']:

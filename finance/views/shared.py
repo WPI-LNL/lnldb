@@ -1,9 +1,15 @@
 """
-How finance's pages word a message, where several of them say the same thing.
+What finance's pages share: who may change the books, and how a message is
+worded where several pages say the same thing.
 """
 from django.contrib import messages
 
 from finance.forms import bulk_refusal
+
+#: Changing the books takes reading them too: every page that edits shows what it edits.
+EDIT_BOOKS = ('finance.view_subledger', 'finance.edit_subledger')
+#: The same for settling.
+SETTLE_BOOKS = ('finance.view_subledger', 'finance.settle_subledger')
 
 
 def counted(n, one, many=None):

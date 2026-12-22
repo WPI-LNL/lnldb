@@ -45,19 +45,29 @@ class LaptopTestCase(ViewTestCase):
 
     def test_laptop_user_password(self):
         url = reverse("laptops:user-password", args=[self.laptop.pk])
-        self.assertOk(self.client.get(url), 403)
+        self.assertOk(self.client.post(url), 403)
         self.assertFalse(models.LaptopPasswordRetrieval.objects.exists())
 
         permission = Permission.objects.get(codename="retrieve_user_password")
         self.user.user_permissions.add(permission)
 
-        resp = self.client.get(url)
+        resp = self.client.post(url)
         self.assertOk(resp)
         self.assertContains(resp, "User")
         self.assertIn('no-store', resp.headers['Cache-Control'])  # the Back button must not show it again, unlogged
         # Every lookup is logged
         retrieval = models.LaptopPasswordRetrieval.objects.get()
         self.assertEqual((retrieval.laptop, retrieval.user, retrieval.admin), (self.laptop, self.user, False))
+
+    def test_only_the_lists_buttons_show_a_password(self):
+        for codename in ('view_laptop', 'retrieve_user_password', 'retrieve_admin_password'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        page = self.client.get(reverse("laptops:list"))
+        for name in ('user-password', 'admin-password'):
+            url = reverse('laptops:' + name, args=[self.laptop.pk])
+            self.assertContains(page, '<form method="post" action="%s"' % url)
+            self.assertOk(self.client.get(url), 405)
+        self.assertFalse(models.LaptopPasswordRetrieval.objects.exists())
 
     def test_the_admin_sets_passwords_but_never_shows_them(self):
         self.laptop.user_password, self.laptop.admin_password = 'Quiet-harbor', 'Slow-river'
@@ -85,12 +95,12 @@ class LaptopTestCase(ViewTestCase):
 
     def test_laptop_admin_password(self):
         url = reverse("laptops:admin-password", args=[self.laptop.pk])
-        self.assertOk(self.client.get(url), 403)
+        self.assertOk(self.client.post(url), 403)
 
         permission = Permission.objects.get(codename="retrieve_admin_password")
         self.user.user_permissions.add(permission)
 
-        resp = self.client.get(url)
+        resp = self.client.post(url)
         self.assertOk(resp)
         self.assertContains(resp, "Admin")
         self.assertIn('no-store', resp.headers['Cache-Control'])

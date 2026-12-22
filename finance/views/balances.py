@@ -28,6 +28,7 @@ from finance.models import (BalanceCheckpoint, FiscalYearClose, FundSource,
                             FundTransfer, books_start_date, current_fiscal_year,
                             dollars, fiscal_year_bounds, fiscal_year_for,
                             own_fund_for_account)
+from finance.views.shared import EDIT_BOOKS
 
 ONE_DAY = balances.ONE_DAY
 
@@ -106,7 +107,7 @@ def _render_form(request, form, title, intro, cancel_year, **extra):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @locks_books
 def checkpoint_new(request):
     """ Write down what Workday says an account holds. """
@@ -136,7 +137,7 @@ def checkpoint_new(request):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @require_POST
 @locks_books
 def checkpoint_delete(request, pk):
@@ -150,7 +151,7 @@ def checkpoint_delete(request, pk):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @locks_books
 def transfer_new(request):
     """ Move money from one fund to another inside one account. """
@@ -186,7 +187,7 @@ def transfer_new(request):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @require_POST
 @locks_books
 def transfer_delete(request, pk):
@@ -211,7 +212,7 @@ def transfer_delete(request, pk):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @locks_books
 def opening_balances(request):
     """

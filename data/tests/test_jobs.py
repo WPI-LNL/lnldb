@@ -1,5 +1,8 @@
 """The scheduler: what is due, one failure not stopping the rest, one run at a time, and noticing when it stops."""
 import datetime
+import os
+import shutil
+import tempfile
 from io import StringIO
 from unittest import mock
 
@@ -128,6 +131,24 @@ class CommandTests(ViewTestCase):
             self.assertTrue(first.held)
             self.assertEqual(self.call(), '')
         self.assertFalse(JobRun.objects.exists())
+
+    def test_the_lock_is_kept_in_the_sites_own_folder(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        with self.settings(JOBS_LOCK_DIR=os.path.join(folder, 'locks')):
+            with jobs.OneAtATime() as lock:
+                self.assertTrue(lock.held)
+                self.assertEqual(os.path.dirname(lock.file.name), os.path.join(folder, 'locks'))
+                name = lock.file.name
+            self.call()
+            self.assertTrue(JobRun.objects.get(name='mark-events-happened').finished)
+            # A lock file that can't be opened is said out loud, and nothing runs.
+            JobRun.objects.all().delete()
+            os.remove(name)
+            os.mkdir(name)
+            with self.assertRaisesMessage(CommandError, 'lock file could not be opened'):
+                self.call()
+            self.assertFalse(JobRun.objects.exists())
 
     def test_the_admin_says_when_they_stop(self):
         self.user.is_superuser = True

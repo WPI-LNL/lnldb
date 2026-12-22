@@ -337,7 +337,8 @@ AREAS = [
         Link('Import Workday export', 'finance:queue',
              all_of('finance.import_workdaytransaction', 'finance.view_subledger'), query={'import': '1'},
              icon='upload'),
-        Link('Add encumbrance', 'finance:encumbrance-new', 'finance.edit_subledger', icon='plus-lg'),
+        Link('Add encumbrance', 'finance:encumbrance-new',
+             all_of('finance.edit_subledger', 'finance.view_subledger'), icon='plus-lg'),
     ]),
     # Its own area, not a finance tab, so someone can be given the charts without being given the books.
     Area('analytics', 'Analytics', paths=('/db/analytics/',), tabs=[

@@ -151,6 +151,18 @@ class EmailLookTests(SimpleTestCase):
         self.assertIn('lnl.wpi.edu/contact', values['meetings'])
         self.assertNotIn('outlook.office.com', html)
 
+    def test_a_typed_name_in_the_welcome_is_text_and_the_meetings_keep_their_bold(self):
+        values = {'first_name': '[Jo](https://example.com) *Lee*', 'meetings': ['**General**: Wednesdays']}
+        made = letters.context('Hi {first_name},\n\n{meetings}', values)
+        self.assertNotIn('<a ', made['letter_html'])
+        self.assertNotIn('<em', made['letter_html'])
+        self.assertIn('[Jo](https://example.com) *Lee*', made['letter_html'])
+        self.assertIn('General</strong>', made['letter_html'])
+        self.assertEqual(made['letter_text'], letters.to_text(letters.fill('Hi {first_name},\n\n{meetings}', values)))
+        # The line for a term with no meetings is ours, and reads the same
+        self.assertIn('href="https://lnl.wpi.edu/contact"', letters.context('{meetings}', letters.welcome_values(
+            previews.Person(first_name='Jordan', last_name='Lee', nickname=''), []))['letter_html'])
+
 
 class LetterTests(SimpleTestCase):
     """Placeholders, the warnings, and how a letter's Markdown becomes the two parts of an email."""

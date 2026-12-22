@@ -32,10 +32,16 @@ class Command(BaseCommand):
             return
         if options['only'] and options['only'] not in names:
             raise CommandError('There is no job called %s. Try --list.' % options['only'])
-        with OneAtATime() as lock:
+        try:
+            lock = OneAtATime().__enter__()
+        except OSError as error:
+            raise CommandError('No job ran, because the lock file could not be opened: %s' % error)
+        try:
             if not lock.held:
                 return
             ran = run_due(only=options['only'])
+        finally:
+            lock.__exit__()
         for record in ran:
             if record.failed or record.message != NOTHING_TO_DO or options['only']:
                 self.stdout.write('%s: %s' % (record.name, record.message))

@@ -98,6 +98,8 @@ def copy_pull_list(request, id):
         count = copying.copy_pull_list(source, event,
                                        may_price=request.user.has_perm('events.adjust_event_charges', event))
         event.save()  # saving the event gives the change a revision in its history
+        if count and event.kind.priced_by_gear:
+            tell_of_charges(event, request.user, 'Gear')
         messages.success(request, 'Added %d line%s from %s.' % (count, '' if count == 1 else 's', source.event_name))
         return HttpResponseRedirect(_files_of(event))
     sources = BaseEvent.objects.filter(pull_list__isnull=False).exclude(pk=event.pk)

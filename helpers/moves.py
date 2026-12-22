@@ -8,6 +8,8 @@ from crispy_forms.layout import Field, Layout, Submit
 from django import forms
 from django.db.models import Q
 
+from helpers.util import row_id
+
 #: The kind of move that happens away from the box, so it ticks nothing (``BoxEvent.HAND_OFF``, ``RadioMove.HAND_OFF``).
 HAND_OFF = 'hand-off'
 
@@ -24,12 +26,12 @@ def missing_from(expected, ticked, shown=None):
 def narrow_log(log, request, what):
     """The newest 100 of ``log``, kept to one thing with ``?<what>=<id>`` or one person with ``?person=<id>``, and
     whether either narrowed it. ``what`` is the log's field for the thing moved, which is also the address's word."""
-    thing, person = request.GET.get(what, ''), request.GET.get('person', '')
-    if thing.isdecimal():
+    thing, person = row_id(request.GET.get(what)), row_id(request.GET.get('person'))
+    if thing is not None:
         log = log.filter(**{what: thing})
-    if person.isdecimal():
+    if person is not None:
         log = log.filter(Q(by=person) | Q(to=person))
-    return log[:100], thing.isdecimal() or person.isdecimal()
+    return log[:100], thing is not None or person is not None
 
 
 class TickedMoveForm(forms.Form):

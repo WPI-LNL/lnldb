@@ -431,6 +431,8 @@ def moment_from(text):
             seconds = float(text) / (1000 if len(text) == 13 else 1)
             return datetime.datetime.fromtimestamp(seconds, datetime.timezone.utc)
         moment = datetime.datetime.fromisoformat(text) if text else None
+        if moment and not 1900 <= moment.year <= 9000:
+            return None  # no calendar goes there, and the sums on a range would run off the end of the dates
         return timezone.make_aware(moment) if moment and timezone.is_naive(moment) else moment
     except (ValueError, OverflowError, OSError):
         return None

@@ -256,6 +256,7 @@ def email(key, values, to_emails, **kwargs):
 
 
 def context(body, values):
-    """What ``emails/email_letter`` needs to draw a body."""
-    filled = fill(body, values)
-    return {'letter_html': to_html(filled), 'letter_text': to_text(filled)}
+    """What ``emails/email_letter`` needs to draw a body. A value that is text shows as typed in the HTML, as the
+    ``{% letter %}`` tag does it; a list is our own lines and keeps its Markdown."""
+    typed = {name: escape_markdown(value) if isinstance(value, str) else value for name, value in values.items()}
+    return {'letter_html': to_html(fill(body, typed)), 'letter_text': to_text(fill(body, values))}

@@ -632,7 +632,7 @@ def _for_billing(user, now, allowed):
         # Closing paid events is tidying up, not a task waiting on someone, and
         # years of it make a number that means nothing at a glance. It stays on
         # the Billing page's Paid tab.
-    if user.has_perm('finance.edit_subledger'):
+    if user.has_perms(('finance.view_subledger', 'finance.edit_subledger')):     # what the queue asks
         from finance.models import WorkdayTransaction
         counts.append(('Workday lines to settle', WorkdayTransaction.objects.unreconciled().count(),
                        reverse('finance:queue')))

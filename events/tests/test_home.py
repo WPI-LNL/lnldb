@@ -431,6 +431,11 @@ class TreasurerSectionTests(TestCase):
     def test_unpaid_bills_and_the_year_need_the_books(self):
         self.assertFalse({'unpaid', 'year'} & set(_keys(_member())))
 
+    def test_the_queue_count_asks_what_the_queue_asks(self):
+        self.assertNotIn('money', _keys(_member('edit_subledger')))
+        section = _section(_member('view_subledger', 'edit_subledger'), 'money')
+        self.assertEqual([label for label, n, url in section.counts], ['Workday lines to settle'])
+
     def test_unpaid_bills_count_all_and_list_the_five_owed_longest(self):
         event = Event2019Factory(event_name='Owed')
         rows = [{'event': event, 'client': 'Example Club', 'owed': Decimal('10.00'), 'days_owed': 90 - n}

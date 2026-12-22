@@ -3148,9 +3148,36 @@ class ReceiptFieldFile(PrivateFieldFile):
         return reverse('finance:receipt', args=[self.instance.receipt_kind, self.instance.pk])
 
 
+#: The largest receipt taken. A scan of a long invoice is a few megabytes.
+RECEIPT_MAX_BYTES = 25 * 1024 * 1024
+#: Web pages and scripts, which a browser runs where it finds them. A receipt that is one is saved as a PDF first.
+RECEIPT_REFUSED_EXTENSIONS = ('.html', '.htm', '.xhtml', '.shtml', '.svg', '.svgz', '.xml', '.js', '.mjs')
+
+
+def check_receipt_upload(receipt):
+    """
+    What a receipt or quote being uploaded may be: any document or picture up
+    to ``RECEIPT_MAX_BYTES``, and never a web page. A file already kept is left
+    as it is, so an old entry can still be saved.
+    """
+    if getattr(receipt, '_committed', True):
+        return
+    if receipt.name.lower().endswith(RECEIPT_REFUSED_EXTENSIONS):
+        raise ValidationError("A web page can't be kept as a receipt. Save it as a PDF and attach that.")
+    if receipt.size > RECEIPT_MAX_BYTES:
+        raise ValidationError("This file is larger than %s MB. Attach a smaller scan."
+                              % (RECEIPT_MAX_BYTES // (1024 * 1024)))
+
+
 class ReceiptFileField(PrivateFileField):
-    """ A private file field whose links go to the receipt page; see :class:`ReceiptFieldFile`. """
+    """
+    A private file field whose links go to the receipt page; see
+    :class:`ReceiptFieldFile`. Every form that takes a receipt checks the
+    upload with :func:`check_receipt_upload`.
+    """
     attr_class = ReceiptFieldFile
+    # Not passed as ``validators=``, which would need a migration for a rule the database never sees.
+    default_validators = [check_receipt_upload]
 
 
 # ---------------------------------------------------------------------------

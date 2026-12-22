@@ -85,8 +85,7 @@ def search(request):
     if kind is None:
         for s in sections:
             show = SEARCH_PAGES_PREVIEW if s.key == 'pages' else SEARCH_PREVIEW
-            s.shown = s.hits[:show]
-            s.kind.load(s.shown)
+            s.shown = s.kind.load(s.hits[:show], request.user)
             s.more_url = engine.url(q, s.key) if s.count > show else None
         context['sections'] = sections
         context['found'] = sum(s.count for s in sections)
@@ -94,7 +93,7 @@ def search(request):
         section = next((s for s in sections if s.key == scope), None)
         hits = section.hits if section else []
         page = Paginator(hits, SEARCH_PER_PAGE).get_page(request.GET.get('page'))
-        kind.load(page.object_list)
+        page.object_list = kind.load(page.object_list, request.user)
         if section:
             section.shown = page.object_list
         context['sections'] = [section] if section else []
@@ -122,8 +121,7 @@ def search_quick(request):
     hits = []
     for s in sections:
         if s.key == 'pages':
-            shown = s.hits[:QUICK_PAGES]
-            s.kind.load(shown)
+            shown = s.kind.load(s.hits[:QUICK_PAGES], request.user)
             out['pages'] = [{'label': h.obj.label, 'where': h.obj.where, 'url': h.obj.url} for h in shown]
         else:
             hits += [(s, h) for h in s.hits[:QUICK_RECORDS]]
@@ -132,8 +130,10 @@ def search_quick(request):
     for s in sections:
         mine = [h for sec, h in hits if sec is s]
         if mine:
-            s.kind.load(mine)
+            s.kind.load(mine, request.user)
     for s, h in hits:
+        if h.obj is None:  # no longer this person's to see, or gone
+            continue
         row = s.kind.quick_row(h.obj)
         if h.anchor:
             row['url'] += h.anchor

@@ -706,6 +706,33 @@ class ProjViewTest(ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
         self.assertOk(self.client.get(reverse('projection:edit-request', args=[theirs.pk])))
 
+    def test_an_approved_request_changed_by_its_person_waits_for_approval_again(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        first = models.PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=1)
+        last = models.PITLevel.objects.create(name_short="L", name_long="License", ordering=2)
+        when = timezone.now().replace(microsecond=0) + timezone.timedelta(days=3)
+        local = timezone.localtime(when)
+        mine = models.PitRequest.objects.create(projectionist=models.Projectionist.objects.create(user=self.user),
+                                                level=first, scheduled_for=when, approved=True)
+        url = reverse('projection:edit-request', args=[mine.pk])
+        same = {'main-level': first.pk, 'main-scheduled_for_0': local.strftime('%Y-%m-%d'),
+                'main-scheduled_for_1': local.strftime('%H:%M:%S')}
+        # Saved as it was, it stays approved
+        self.client.post(url, same)
+        mine.refresh_from_db()
+        self.assertTrue(mine.approved)
+        for change in ({'main-level': last.pk}, {'main-scheduled_for_0': '', 'main-scheduled_for_1': ''}):
+            models.PitRequest.objects.filter(pk=mine.pk).update(level=first, scheduled_for=when, approved=True)
+            self.client.post(url, {**same, **change})
+            mine.refresh_from_db()
+            self.assertFalse(mine.approved)
+        # Whoever manages PITs changes one without undoing the approval
+        models.PitRequest.objects.filter(pk=mine.pk).update(level=first, scheduled_for=when, approved=True)
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
+        self.client.post(url, {**same, 'main-level': last.pk})
+        mine.refresh_from_db()
+        self.assertEqual((mine.level, mine.approved), (last, True))
+
     def test_cancel_pit_request(self):
         projectionist = models.Projectionist(user=self.user)
         projectionist.save()

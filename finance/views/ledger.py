@@ -37,7 +37,7 @@ from finance.models import (FundSource, MultiBilling, ParsedTransaction, Project
                             TransactionStatus, money)
 from finance.reports import Period, csv_cell
 from finance.views.reports import csv_response
-from finance.views.shared import say_form_errors, say_refused
+from finance.views.shared import EDIT_BOOKS, say_form_errors, say_refused
 
 #: The columns that start hidden, by their ``data-col`` in the template. The
 #: site's Columns menu (lnl.js) lists the columns from the table's own
@@ -359,7 +359,7 @@ def _without(params, key):
 
 
 @login_required
-@permission_required('finance.edit_subledger', raise_exception=True)
+@permission_required(EDIT_BOOKS, raise_exception=True)
 @require_POST
 @locks_books
 def bulk_action(request):
