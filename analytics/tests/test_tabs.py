@@ -29,6 +29,8 @@ class TabTests(PageShows, ViewTestCase):
     def test_every_tab_is_in_the_menu_and_refuses_someone_without_the_permission(self):
         area = next(area for area in AREAS if area.label == 'Analytics')
         self.assertLessEqual({address(key) for key in TABS}, {tab.url() for tab in area.tabs})
+        labels = {tab.url(): tab.label for tab in area.tabs}
+        self.assertEqual({key: tab.TITLE for key, tab in TABS.items()}, {key: labels[address(key)] for key in TABS})
         self.user.user_permissions.clear()
         for key, tab in TABS.items():
             for params in ({}, {'csv': tab.CHARTS[0].key}):

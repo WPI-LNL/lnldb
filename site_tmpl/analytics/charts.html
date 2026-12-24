@@ -1,7 +1,7 @@
 {# An analytics tab. Every card is one row of the tab's CHARTS, drawn by analytics.js. #}
 {% extends 'base_admin.html' %}
 {% load static append_get finance_extras %}
-{% block title %}{% if title != 'Analytics' %}{{ title }} | {% endif %}Analytics | Lens and Lights at WPI{% endblock %}
+{% block title %}{{ title }} | Analytics | Lens and Lights at WPI{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
 {% block page_actions %}{% if key == 'money' and perms.analytics.edit_analytics %}<a class="btn btn-outline-secondary" href="{% url 'analytics:charges' %}">Place the charges</a>{% endif %}{% endblock %}
 

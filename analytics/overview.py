@@ -16,7 +16,7 @@ from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, COUNTS, FEE, GRAY, LINES
                      client_group, columns, counting_for, drop_empty_no_term, during, none_seen, served, started_terms,
                      tile)
 
-TITLE = 'Analytics'
+TITLE = 'Overview'
 #: What the foot of the tab says.
 NOTES = (
     *VALUE_NOTES,
