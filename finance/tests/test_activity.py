@@ -17,14 +17,14 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from events import terms
-from events.models import (Category, Discount, DiscountPrice, Event, EventArbitrary, Extra,
+from events.models import (Category, Discount, DiscountPrice, Event, Event2019, EventArbitrary, Extra,
                            ExtraInstance, ExtraPrice, Fee, FeePrice, Lighting, Pricelist, PullItem, Rental,
                            Service, ServiceInstance, ServicePrice, Sound, Term)
 from events.tests.generators import CategoryFactory, Event2019Factory, EventFactory, OrgFactory
 from finance import activity
 from finance.activity import _allocate, load_work
 from finance.calculators import event_prices
-from finance.models import Billing, money, reset_finance_cache
+from finance.models import Billing, client_of, money, reset_finance_cache
 
 TODAY = datetime.date(2026, 10, 2)
 
@@ -396,6 +396,32 @@ class LoadWorkTests(Catalog, TestCase):
 # ---------------------------------------------------------------------------
 # The terms of 2025 to 2026, for whoever tests by term
 # ---------------------------------------------------------------------------
+
+class LoadAnyTests(Catalog, TestCase):
+    """ Every event and who it was for, for the menus analytics narrows a page by. """
+
+    def setUp(self):
+        self.build_catalog()
+        self.billed = show('Billed', when(2026, 3, 1), self.department)
+        self.attached = show('Attached', when(2026, 3, 2))
+        self.attached.org.add(self.student)
+        self.nobody = show('Nobody', when(2026, 3, 3))
+
+    def test_a_long_list_says_who_each_event_was_for_as_one_event_does(self):
+        """ The clients are read from what was loaded with the list, and the answer is the one ``client_of`` gives an
+        event loaded alone. """
+        work = activity.load_any()
+        with self.assertNumQueries(0):
+            found = {item.event.event_name: item.client for item in work}
+        self.assertEqual(found, {'Billed': self.department, 'Attached': self.student, 'Nobody': None})
+        for event in (self.billed, self.attached, self.nobody):
+            self.assertEqual(client_of(Event2019.objects.get(pk=event.pk)), found[event.event_name])
+
+    def test_without_clients_it_asks_for_none(self):
+        with CaptureQueriesContext(connection) as asked:
+            activity.load_any(clients=False)
+        self.assertFalse([query['sql'] for query in asked if 'organization' in query['sql'].lower()])
+
 
 #: Invented days of classes for 2025 to 2026. Migration 0079 seeds A26 on, so
 #: with these every day from A25 has a term.

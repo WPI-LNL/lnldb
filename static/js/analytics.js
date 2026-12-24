@@ -14,9 +14,6 @@
     });
 
     if (typeof Chart === 'undefined') { return; }
-    var payload = document.getElementById('analytics-charts');
-    if (!payload) { return; }
-    var answers = JSON.parse(payload.textContent);
     var drawn = [];
 
     function token(name) { return window.lnlCssVar ? window.lnlCssVar(name) : ''; }
@@ -338,6 +335,8 @@
                 heat: answer.shape === 'heat' ? answer : null,
                 milestones: answer.marks.length ? answer : null,
                 maintainAspectRatio: false,
+                /* Drawn at once. Bars that grow for a second make every choice feel slow. */
+                animation: {duration: 0},
                 onClick: leads.onClick,
                 hover: {onHover: leads.onHover},
                 legend: legend(answer),
@@ -351,12 +350,131 @@
         drawn.push({chart: chart, answer: answer});
     }
 
+    /* Every chart on the page, from the answers in ``payload`` (the json_script block, this page's or a fetched one's).
+       The charts drawn before are let go first. */
+    function drawAll(payload) {
+        var answers = payload ? JSON.parse(payload.textContent) : {};
+        drawn.forEach(function (each) { each.chart.destroy(); });
+        drawn = [];
+        Array.prototype.forEach.call(document.querySelectorAll('canvas[data-lnl-chart]'), function (canvas) {
+            var answer = answers[canvas.getAttribute('data-lnl-chart')];
+            if (answer) { draw(canvas, answer); }
+        });
+    }
+
     /* Before the charts are made, so their tooltips get the page's font as well. */
     if (window.lnlThemeCharts) { window.lnlThemeCharts(); }
-    Array.prototype.forEach.call(document.querySelectorAll('canvas[data-lnl-chart]'), function (canvas) {
-        var answer = answers[canvas.getAttribute('data-lnl-chart')];
-        if (answer) { draw(canvas, answer); }
+    drawAll(document.getElementById('analytics-charts'));
+
+    /* ---- The page drawn again in place -----------------------------------
+       A menu, the partition switch and a tab fetch the page they lead to and put its content where this page's is. The
+       page never goes blank and stays where the reader had scrolled to, and the scripts and styles are not read again.
+       The address changes as it would have, so Back, a bookmark and a reload work as before. Anything that goes wrong
+       follows the link the usual way. */
+    var CONTENT = '.container-fluid.content';
+    var TABS = '.lnl-tabs-wrap a[href]';
+    var LINKS = TABS + ', .lnl-partition a[href]';
+    /* A page fetched when the pointer rested on its link is used if it is asked for within this long. */
+    var FRESH = 10000;
+    var REST = 80;
+    var ahead = {};
+    var turn = 0;
+    var resting;
+
+    function page(url) {
+        if (ahead.url !== url || Date.now() - ahead.at > FRESH) {
+            ahead = {url: url, at: Date.now(), text: fetch(url, {credentials: 'same-origin'}).then(function (response) {
+                /* Signed out since: the sign-in page is not this page's content. */
+                if (!response.ok || response.redirected) { throw new Error('not the page'); }
+                return response.text();
+            })};
+        }
+        return ahead.text;
+    }
+
+    /* The tabs keep the choices in their addresses, so each takes the new page's address and whether it is open. */
+    function retab(next) {
+        var old = document.querySelectorAll(TABS);
+        var now = next.querySelectorAll(TABS);
+        if (old.length !== now.length) { throw new Error('other tabs'); }
+        Array.prototype.forEach.call(old, function (link, index) {
+            link.setAttribute('href', now[index].getAttribute('href'));
+            link.className = now[index].className;
+            if (now[index].hasAttribute('aria-current')) { link.setAttribute('aria-current', 'page'); }
+            else { link.removeAttribute('aria-current'); }
+        });
+    }
+
+    /* What the reader had opened (Show figures, More filters), by where it is on the page. */
+    function opened() {
+        return Array.prototype.map.call(document.querySelectorAll(CONTENT + ' details'), function (each) { return each.open; });
+    }
+
+    function go(url, how) {
+        var mine = ++turn;
+        var content = document.querySelector(CONTENT);
+        content.setAttribute('aria-busy', 'true');
+        page(url).then(function (text) {
+            if (mine !== turn) { return; }
+            var next = new DOMParser().parseFromString(text, 'text/html');
+            var fresh = next.querySelector(CONTENT);
+            if (!fresh) { throw new Error('no content'); }
+            var same = next.title === document.title;
+            var open = opened();
+            retab(next);
+            ahead = {};
+            content.replaceWith(fresh);
+            document.title = next.title;
+            if (how.push) { window.history.pushState(null, '', url); }
+            /* The same tab has the same cards in the same places, so what was open stays open. */
+            if (same) {
+                Array.prototype.forEach.call(document.querySelectorAll(CONTENT + ' details'), function (each, index) {
+                    if (open[index]) { each.open = true; }
+                });
+            }
+            drawAll(next.getElementById('analytics-charts'));
+            /* At once: the site scrolls smoothly, which here would be the old place sliding away under a new page. */
+            if (how.top) { window.scrollTo({top: 0, behavior: 'instant'}); }
+            var used = how.focus && document.getElementById(how.focus);
+            if (used) { used.focus({preventScroll: true}); }
+        }).catch(function () {
+            if (mine === turn) { window.location.href = url; }
+        });
+    }
+
+    /* A menu's own onchange would send its form. This is heard first, on the way down, and stops it there. */
+    document.addEventListener('change', function (event) {
+        var menu = event.target;
+        if (!menu.form || !menu.matches('form.lnl-chart-menus select')) { return; }
+        event.stopPropagation();
+        /* The site's note of which menu to give the focus back to after a reload (lnl.js): there is no reload. */
+        try { sessionStorage.removeItem('lnl-picked'); } catch (e) { /* no storage, so no note */ }
+        var asked = new URLSearchParams(new FormData(menu.form)).toString();
+        go(window.location.pathname + (asked ? '?' + asked : ''), {push: true, focus: menu.id});
+    }, true);
+
+    function linked(event) { return event.target.closest ? event.target.closest(LINKS) : null; }
+
+    document.addEventListener('click', function (event) {
+        var link = linked(event);
+        /* A new tab or window, or a download, is the browser's to open. */
+        if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey ||
+                event.altKey || link.target || link.origin !== window.location.origin) { return; }
+        event.preventDefault();
+        go(link.href, {push: true, top: link.matches(TABS)});
     });
+
+    /* The page is on its way by the time a link the pointer rests on is pressed. Not where the reader asked their
+       browser to save data. */
+    document.addEventListener('mouseover', function (event) {
+        var link = linked(event);
+        clearTimeout(resting);
+        if (!link || link.href === window.location.href || (navigator.connection && navigator.connection.saveData)) { return; }
+        resting = setTimeout(function () { page(link.href); }, REST);
+    });
+
+    /* Back and Forward between the pages drawn in place. */
+    window.addEventListener('popstate', function () { go(window.location.href, {}); });
 
     document.addEventListener('lnl:theme', function () {
         drawn.forEach(function (each) {

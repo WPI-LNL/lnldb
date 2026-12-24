@@ -45,6 +45,14 @@ A menu sits with what it changes: at the top of a tab when it changes every char
 drawn again as soon as one is picked. Each is a ``charts.Choice``, except the ones made from what is on file (the
 building and the terms).
 
+A menu, the *Partition* switch and a tab draw the page in place (``go`` in ``analytics.js``): the script fetches the
+page the choice leads to, puts its content where this page's is and draws its charts. The page never goes blank and
+stays where the reader had scrolled to, what they had opened (*Show figures*, *More filters*) stays open, and the
+address changes as a reload would have left it, so Back, a bookmark and a link sent to somebody work the same. A page
+the pointer rests on a tab for is fetched before the press. Without the script, or when the fetch fails, the form or the
+link loads the page the usual way, so a chart's menu still sends ``#chart-<key>`` in its address. Anything new on these
+pages that a script has to set up when the page loads needs setting up again in ``go``.
+
 At the top of every tab are *Building*, *Funding* (SGA-funded events, or the rest) and the *Partition* switch, which
 opens on everything. *Projection* keeps the films and *Event Production* everything else. Under *More filters* are
 *Client type*, *Kind of event* and *Service*, and one client when a link asks for it (``?client=``). All of them are
@@ -372,7 +380,8 @@ Another thing for the first chart to count is a row in ``COUNTS`` (``charts.py``
 ``SPLITS`` (``overview.py``). A split that reads which services a show booked says ``booked=True``, so the shows older
 than last fiscal year are loaded with those for it. A count in ``MONEY`` gets their prices without being told.
 
-``static/js/analytics.js`` draws any answer with Chart.js, in the site's colors in both modes. A series names its color
+``static/js/analytics.js`` draws any answer with Chart.js, in the site's colors in both modes, and at once: a chart that
+grows for a second makes every choice feel slow. A series names its color
 as one of the site's tokens (``COLORS``, ``PURPLE``, ``GRAY``), never a written color. ``GRAY`` is
 ``--lnl-chart-quiet``, which is darker on a dark page so that last year's bars stay behind this year's. In a chart of
 lines each series also has its own shape of point, in the drawing and in the legend, so no series is told apart by color

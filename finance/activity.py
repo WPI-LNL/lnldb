@@ -556,15 +556,18 @@ def load_work(first=None, last=None, today=None, billed=True, related=(), priced
     return out
 
 
-def load_any(filters=(), booked=False):
+def load_any(filters=(), booked=False, clients=True):
     """
     Every event matching ``filters``, whatever its status or its day, as a
     :class:`Work` with no prices: for asking who each was for
     (``Work.client_type``) and, with ``booked``, what it booked. Analytics
-    narrows a page by those, which only code can say.
+    narrows a page by those, which only code can say. ``clients=False``
+    leaves out who they were for, for a reader that only asks what was booked.
     """
-    shows = priced_shows(*filters, related=('billing_org',), priced=False, costs=False, booked=booked)
-    _load_clients(shows)
+    shows = priced_shows(*filters, related=('billing_org',) if clients else (), priced=False, costs=False,
+                         booked=booked)
+    if clients:
+        _load_clients(shows)
     return [Work(event, None, None) for event in shows]
 
 

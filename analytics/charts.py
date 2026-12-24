@@ -384,7 +384,8 @@ def _kept(ask, found):
     if not of_type and ask.service is None and ask.client is None:
         return None
     if ask.kept is None:
-        ask.kept = [item.event.pk for item in activity.load_any(found, booked=ask.service is not None)
+        who = bool(of_type) or ask.client is not None
+        ask.kept = [item.event.pk for item in activity.load_any(found, booked=ask.service is not None, clients=who)
                     if (not of_type or client_group(item) == of_type)
                     and (ask.service is None or ask.service in item.booked)
                     and (ask.client is None or item.client is not None and item.client.pk == ask.client)]

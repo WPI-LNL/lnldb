@@ -101,7 +101,12 @@ class PageTests(PageShows, ViewTestCase):
     def test_the_script_keeps_what_a_browser_showed_to_be_needed(self):
         script = Path(finders.find('js/analytics.js')).read_text(encoding='utf8')
         for why, line in (('a cut name is whole in its tooltip', 'answer.labels[items[0].index]'),
-                          ('a milestone is placed along the axis', 'axis.width - axis.paddingLeft - axis.paddingRight')):
+                          ('a milestone is placed along the axis', 'axis.width - axis.paddingLeft - axis.paddingRight'),
+                          ('a chart is drawn at once', 'animation: {duration: 0}'),
+                          ('a choice draws the page in place, at the address a reload would have',
+                           "window.history.pushState(null, '', url)"),
+                          ('a new tab starts at its top at once, not by sliding there', "behavior: 'instant'"),
+                          ('a page that could not be fetched is loaded the usual way', 'window.location.href = url')):
             self.assertIn(line, script, why)
         self.assertIn('picked.focus({preventScroll: true})',  # the menu that was used keeps the focus, on any page
                       Path(finders.find('js/lnl.js')).read_text(encoding='utf8'))

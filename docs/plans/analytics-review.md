@@ -76,6 +76,12 @@ The maintainer went through every analytics page, report and the workbook on a l
 - 2026-12-24: **Checked.** The whole suite passes but the three tests that always fail on Windows. The three migrations go forward and back on an empty SQLite database, a copy with rows, and both on MariaDB. Rolling back leaves the Officer group's new rights, as 0006 does. The changed pages were looked at in light and dark at desktop and phone width.
   - Found while looking: the share of what was charged left hired gear out, which reads far higher than the share anyone gets by adding up bills. The tile now gives both.
   - Not checked: the click on a bar in a real browser (the links under *Show figures* are tested), and *Keep a copy* by hand (it is tested).
+- 2026-12-24: **Faster, and no jump.** Asked for after the review: the pages should feel quick, and a menu sent the page to its top and back down.
+  - A menu, the partition switch and a tab now draw the page in place (`go` in `analytics.js`). Nothing reloads, the page stays where it was, and the address changes as before.
+  - Charts are drawn at once. Chart.js grew them for a second on every load.
+  - A tab is fetched when the pointer rests on it.
+  - Client type, service and client cost less when picked: an event's client is read from what was loaded with the list (`finance.models.client_of`), and a service alone loads no clients.
+  - Left alone: the tabs' own loading, which is a fifth of a second or less on the local copy.
 
 ## Before merging
 

@@ -18,5 +18,5 @@ Charts and reports for officers, a tab for each topic: *Overview* at `/db/analyt
 - **Purple is for films only.** A series names its color as a token (`COLORS`, `PURPLE`, `GRAY`). What can't be placed is gray.
 - **A report says what LNL did; finance's say what money moved.** One is a function and a row in `REPORTS` (`analytics/reports.py`). A report about bills or payments is finance's. Two here show bills beside the work: the *Billed* columns of *Student organizations and departments*, and the bills below zero in *To check*.
 - **Groups that overlap are lines, never a stack.** A stack has to add up to the whole.
-- **A menu sits with what it changes:** at the top of a tab when it changes every chart there, else on its chart. The page is drawn again as soon as one is picked.
+- **A menu sits with what it changes:** at the top of a tab when it changes every chart there, else on its chart. The page is drawn again as soon as one is picked, in place and without a reload (`go` in `analytics.js`), so a choice is still a name in the address and nothing else.
 - **The page asks the database no more as events are added.** The tab's `load` reads everything once and every chart gets the same. The tests loop over the tabs and reports to check it.

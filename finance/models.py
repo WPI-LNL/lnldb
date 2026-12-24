@@ -676,7 +676,15 @@ def client_of(event):
     """
     if event is None:
         return None
-    return event.billing_org or event.org.first()
+    if event.billing_org_id is not None:
+        return event.billing_org
+    # A long list loads every event's clients at once (activity._load_clients).
+    # Read them where Django put them: asking event.org builds a manager for
+    # each event, which for a few thousand events took longer than the queries.
+    held = getattr(event, '_prefetched_objects_cache', {}).get('org')
+    if held is not None:
+        return next(iter(held), None)
+    return event.org.first()
 
 
 #: What sort of client an event is for: the ``group`` finance sums by (a
