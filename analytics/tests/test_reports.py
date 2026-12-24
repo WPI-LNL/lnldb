@@ -4,16 +4,14 @@ import csv
 import datetime
 import io
 from decimal import Decimal
-from unittest import mock
 
-from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
 from openpyxl import load_workbook
 
 from analytics import reports
 from analytics.reports import REPORTS, activity_trends, work_split
-from analytics.tests.test_charts import Shows, new_client
+from analytics.tests.util import PageShows, new_client
 from data.tests.util import ViewTestCase
 from events import terms
 from events.models import EventArbitrary, EventKind, Hours, Rental
@@ -185,8 +183,8 @@ class ActivityTrendTests(Catalog, TestCase):
         self.assertEqual(stats['External wear percentage, A26 to date'][0], Decimal('0.0'))
 
 
-class PageTests(Shows, ViewTestCase):
-    """The tab and its pages, on the invented shows of ``test_charts``."""
+class PageTests(PageShows, ViewTestCase):
+    """The tab and its pages."""
 
     def setUp(self):
         super().setUp()
@@ -194,12 +192,6 @@ class PageTests(Shows, ViewTestCase):
         Rental.objects.create(event=self.film, name='Truss', cost=Decimal('100'), quantity=1)
         self.worker = UserFactory.create(first_name='Ada', last_name='Example')
         Hours.objects.create(event=self.film, user=self.worker, hours=Decimal('4'), category=self.lighting)
-        patcher = mock.patch('analytics.report_views.timezone.localdate', return_value=TODAY)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-
-    def allow(self, *names):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=names))
 
     def get(self, slug, **params):
         response = self.client.get(reverse('analytics:report', args=[slug]), params)
@@ -308,7 +300,7 @@ class PageTests(Shows, ViewTestCase):
         Hours.objects.create(event=self.film, user=UserFactory.create(), hours=Decimal('500'))
         Hours.objects.create(event=self.hidden, user=self.worker, hours=Decimal('500'))
         Billing.objects.create(event=nobody, date_billed=datetime.date(2026, 9, 7), amount=Decimal('-5'))
-        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        self.allow('view_events')
         for event in (self.film, nobody):
             event.set_visibility('members') if hasattr(event, 'set_visibility') else None
         response = self.get('checks')
@@ -333,15 +325,12 @@ class PageTests(Shows, ViewTestCase):
                 self.assertQueriesHold(reverse('analytics:report', args=[slug]), add)
 
 
-class WorkbookTests(Shows, ViewTestCase):
+class WorkbookTests(PageShows, ViewTestCase):
     """The Excel file: its data sheets, and that nothing a person typed can run as a formula."""
 
     def setUp(self):
         super().setUp()
-        self.user.user_permissions.add(Permission.objects.get(codename='view_analytics'))
-        patcher = mock.patch('analytics.report_views.timezone.localdate', return_value=TODAY)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.allow('view_analytics')
 
     def download(self):
         response = self.client.get(reverse('analytics:workbook'))
@@ -393,7 +382,7 @@ class WorkbookTests(Shows, ViewTestCase):
     def test_what_people_type_is_never_a_formula(self):
         odd = show('=HYPERLINK("http://example.com")', when(2026, 9, 3), OrgFactory.create(name='=1+1', workday_fund=810))
         EventArbitrary.objects.create(event=odd, key_name='@SUM(A1)', key_value=Decimal('5'))
-        self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
+        self.allow('view_hidden_event')
         book = self.download()
         for title, header in (('Events', 'Event'), ('Events', 'Client'), ('Charges', 'Charge'), ('Clients', 'Client')):
             sheet = book[title]

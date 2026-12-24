@@ -1,4 +1,4 @@
-{# Every charge on events and what it was for (analytics.sorting.charges). One opens to be changed. #}
+{# Every charge on events and what it was for (analytics.charge_views.charges). One opens to be changed. #}
 {% extends 'base_admin.html' %}
 {% load finance_extras lnldb_tags projection_marks %}
 {% block title %}Charges | Analytics | Lens and Lights at WPI{% endblock %}
@@ -24,7 +24,7 @@
                     <td data-label="Amount" class="lnl-num">{{ charge.amount|money }}</td>
                     <td data-label="What it was for">{{ charge.kind }}{% if charge.equipment %}, {{ charge.equipment }}{% endif %}
                         <div class="text-body-secondary">{% if charge.splits %}Split in {{ charge.splits|length }}{% elif charge.chosen %}Set by somebody{% else %}By the rules{% endif %}</div></td>
-                    <td data-col="actions"><a class="btn btn-outline-primary" href="{% url 'analytics:charge' charge.column charge.pk %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">Change</a></td>
+                    <td data-col="actions"><a class="btn btn-outline-primary" href="{% url 'analytics:charge' charge.table charge.pk %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">Change</a></td>
                 </tr>
             {% endfor %}
         </tbody>

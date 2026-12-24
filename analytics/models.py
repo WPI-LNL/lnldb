@@ -2,7 +2,7 @@
 
 A **charge** is anything on an event or a bill that isn't a service or an extra: a sub-rental, a one-off charge, a charge on
 a multi-bill, a priced line of a pull list. ``ChargeRule`` rows say what each is for, worked out whenever a page needs it
-(``analytics/gear.py``) and never saved. A ``ChargeChoice`` is what a person said instead, and no rule changes it.
+(``analytics/charges.py``) and never saved. A ``ChargeChoice`` is what a person said instead, and no rule changes it.
 """
 import re
 
@@ -109,7 +109,7 @@ class EquipmentType(models.Model):
 
 @reversion.register()
 class ChargeRule(models.Model):
-    """What a charge is, going by its name, its amount or where it is. ``analytics/gear.py`` says how rules are read."""
+    """What a charge is, going by its name, its amount or where it is. ``analytics/charges.py`` says how rules are read."""
     class Source(models.TextChoices):
         ANY = '', 'Any charge'
         RENTAL = 'rental', 'Sub-rentals'

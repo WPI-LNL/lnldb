@@ -3,7 +3,7 @@
 {% load static append_get finance_extras %}
 {% block title %}{% if title != 'Analytics' %}{{ title }} | {% endif %}Analytics | Lens and Lights at WPI{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
-{% block page_actions %}{% if title == 'Money' and perms.analytics.edit_analytics %}<a class="btn btn-outline-secondary" href="{% url 'analytics:charges' %}">Sort the charges</a>{% endif %}{% endblock %}
+{% block page_actions %}{% if key == 'money' and perms.analytics.edit_analytics %}<a class="btn btn-outline-secondary" href="{% url 'analytics:charges' %}">Sort the charges</a>{% endif %}{% endblock %}
 
 {% block page %}
 {# Its own address, not an empty one: that would keep the #chart the last choice left, and jump down to it. #}

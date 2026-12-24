@@ -1,34 +1,29 @@
 """What holds for every tab and every chart on it, so a new one is checked without a test of its own."""
 import datetime
 import json
-from unittest import mock
 
-from django.contrib.auth.models import Permission
 from django.urls import reverse
 
 from analytics import charts
 from analytics.models import Milestone
-from analytics.tests.test_charts import Shows, new_client
+from analytics.tests.util import PageShows, new_client
 from analytics.views import TABS
 from data.navigation import AREAS
 from data.tests.util import ViewTestCase
 from events.models import Hours, Position
 from events.tests.generators import BuildingFactory, LocationFactory, UserFactory
-from finance.tests.test_activity import TODAY, show, when
+from finance.tests.test_activity import show, when
 
 
 def address(key):
     return reverse('analytics:charts' if key == 'overview' else 'analytics:%s' % key)
 
 
-class TabTests(Shows, ViewTestCase):
+class TabTests(PageShows, ViewTestCase):
 
     def setUp(self):
         super().setUp()
-        self.user.user_permissions.add(Permission.objects.get(codename='view_analytics'))
-        patcher = mock.patch('analytics.views.timezone.localdate', return_value=TODAY)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.allow('view_analytics')
 
     def test_every_tab_is_in_the_menu_and_refuses_someone_without_the_permission(self):
         area = next(area for area in AREAS if area.label == 'Analytics')

@@ -2,16 +2,13 @@
 from django.test import TestCase
 
 from analytics import clients
-from analytics.tests.test_charts import Shows
+from analytics.tests.util import Shows
 from events.tests.generators import BuildingFactory, LocationFactory
 from finance.tests.test_activity import show, when
 
 
 class ClientsTests(Shows, TestCase):
-
-    def answer(self, key, visible=None, **choices):
-        ask = self.ask(visible=visible, **choices)
-        return {chart.key: chart for chart in clients.CHARTS}[key].answer(clients.load(ask), ask)
+    tab = clients
 
     def test_a_client_is_new_in_the_year_of_its_first_event_on_file(self):
         # Masque began in FY26, the department too. LNL's own event is on Masque and counts for neither.
@@ -44,7 +41,6 @@ class ClientsTests(Shows, TestCase):
                          {'Lighting': 0, 'Sound': 1, 'Projection': 1, 'Events': 2})
 
     def test_the_tiles_count_this_year_beside_the_same_days_of_last_year(self):
-        ask = self.ask()
-        tiles = clients.tiles(clients.load(ask), ask)
+        tiles = clients.tiles(*self.loaded())
         self.assertEqual([tile.value for tile in tiles[:2]], [2, 0])
         self.assertEqual([tile.sub.split()[0] for tile in tiles[:2]], ['1', '1'])

@@ -10,36 +10,16 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 
-from events.models import BaseEvent
-from finance.models import fiscal_year_for
-from finance.reports import as_csv, parse_period, short_year
+from finance.reports import as_csv
 from finance.views.reports import csv_response, file_response
 
-from .charts import YEARS, Ask, Choice, Select, years_select
-from .reports import REPORTS, TREND_GROUPINGS, TREND_MEASURES, WORKBOOK, activity_trends, work_split
+from .charts import YEARS, asked, span
+from .reports import REPORTS, WORKBOOK
 from .workbook import build
-
-BY = Choice('by', 'Compare', tuple(TREND_GROUPINGS.items()))
-MEASURE = Choice('measure', 'Count', tuple(TREND_MEASURES.items()))
 
 
 def _may_open(user, listed):
     return user.has_perm('analytics.view_analytics') or listed.books and user.has_perm('finance.view_subledger')
-
-
-def _fiscal_years(today):
-    """Every fiscal year with an event on file, the latest first."""
-    first = BaseEvent.objects.order_by('datetime_start').values_list('datetime_start', flat=True).first()
-    oldest = fiscal_year_for(timezone.localtime(first).date()) if first is not None else fiscal_year_for(today)
-    return list(range(fiscal_year_for(today), oldest - 1, -1))
-
-
-def _last_years(request):
-    """What a report of the last few fiscal years was asked for: ``?years=`` 3, 5 or 10."""
-    today = timezone.localdate()
-    this = fiscal_year_for(today)
-    back = int(request.GET['years'] if request.GET.get('years') in YEARS else YEARS[0])
-    return Ask(today, tuple(range(this - back + 1, this + 1)), picks=request.GET)
 
 
 @login_required
@@ -47,10 +27,9 @@ def _last_years(request):
 @permission_required('analytics.view_analytics', raise_exception=True)
 def workbook(request):
     """The yearly workbook, as an Excel file."""
-    ask = _last_years(request)
-    return file_response(build(ask, request.user), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                         'lnl-analytics-%s-to-%s.xlsx' % (short_year(min(ask.years)).lower(),
-                                                          short_year(max(ask.years)).lower()), 'attachment')
+    ask = asked(request)
+    return file_response(build(ask), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                         'lnl-analytics-%s.xlsx' % span(ask.years).lower().replace(' ', '-'), 'attachment')
 
 
 @login_required
@@ -61,7 +40,7 @@ def report_list(request):
     if not found:
         raise PermissionDenied
     return render(request, 'analytics/reports.html', {
-        'reports': found, 'years': YEARS,
+        'reports': found, 'years': [years for years, _ in YEARS.options],
         'workbook': WORKBOOK if request.user.has_perm('analytics.view_analytics') else None})
 
 
@@ -75,23 +54,10 @@ def report(request, slug):
         raise Http404
     if not _may_open(request.user, listed):
         raise PermissionDenied
-    params, ask = request.GET, _last_years(request)
-    today, this = ask.today, ask.fiscal_year
-    selects, error = [years_select(ask)], ''
-    if listed.build is None:
-        offered = _fiscal_years(today)
-        year = int(params['fy']) if params.get('fy') in [str(each) for each in offered] else this
-        selects = [Select('fy', 'Fiscal year', tuple((str(each), short_year(each)) for each in offered), str(year))]
-    if slug == 'activity':
-        built = activity_trends(year, BY.of(ask), MEASURE.of(ask), today)
-        selects += [BY.select(ask), MEASURE.select(ask)]
-    elif slug == 'work-split':
-        period, error = parse_period(year, params.get('from'), params.get('to'), today)
-        built = work_split(period, today)
-    else:
-        built = listed.build(ask, request.user)
-    if params.get('format') == 'csv':
-        return csv_response(as_csv(built), built.filename)
+    built = listed.build(asked(request))
+    if request.GET.get('format') == 'csv':
+        return csv_response(as_csv(built.report), built.report.filename)
     return render(request, 'analytics/report.html', {
-        'report': built, 'selects': selects, 'error': error, 'takes_dates': slug == 'work-split', 'printed_on':
-        timezone.localtime(), 'range_from': params.get('from', ''), 'range_to': params.get('to', '')})
+        'report': built.report, 'selects': built.selects, 'error': built.error, 'takes_dates': listed.takes_dates,
+        'printed_on': timezone.localtime(), 'range_from': request.GET.get('from', ''),
+        'range_to': request.GET.get('to', '')})

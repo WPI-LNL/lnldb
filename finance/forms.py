@@ -2415,7 +2415,6 @@ class FRLineItemForm(forms.ModelForm):
     The page fills it in from the category the row sits under. A request's
     lines have none of the three, so they are cleared for one.
     """
-    BUDGET_ONLY = ('category_key', 'number', 'is_projection')
     #: The table's headings (partials/_fr_line_row.html).
     COLUMNS = {'number': "Request ID", 'name': "Name", 'description': "Description",
                'amount_requested': "Requested", 'amount_awarded': "Approved", 'is_projection': "Projection",

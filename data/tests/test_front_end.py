@@ -541,16 +541,9 @@ class FilterButtonTests(SimpleTestCase):
     """The button that applies a filter says Show (DESIGN.md, "Buttons"). One that changes records may say Apply."""
 
     def test_no_filter_form_says_apply(self):
-        found = []
-        for root, dirs, files in os.walk(TEMPLATES):
-            for name in files:
-                if not name.endswith('.html'):
-                    continue
-                path = os.path.join(root, name)
-                with open(path, encoding='utf-8') as f:
-                    forms = re.findall(r'<form\b[^>]*method="get".*?</form>', f.read(), re.S | re.I)
-                if any(re.search(r'>\s*Apply\s*</button>', form) for form in forms):
-                    found.append(os.path.relpath(path, TEMPLATES))
+        found = [rel for path, rel in our_templates()
+                 for form in re.findall(r'<form\b[^>]*method="get".*?</form>', read(path), re.S | re.I)
+                 if re.search(r'>\s*Apply\s*</button>', form)]
         self.assertEqual(found, [])
 
 

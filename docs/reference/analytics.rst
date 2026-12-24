@@ -17,7 +17,7 @@ How it works
   finance, terms from ``events/terms.py``, and which events are films from ``events.models``. Nothing imports
   ``analytics``.
 - A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``money.py``, ``crew.py``) with a ``TITLE``, a ``load``, its ``CHARTS``,
-  ``tiles`` and ``NOTES``, and ``selects`` when it has choices at the top. ``analytics/charts.py`` has what they share.
+  ``tiles`` and ``NOTES``, and ``selects`` for the choices at its top (none, if it has none). ``analytics/charts.py`` has what they share.
   One view (``analytics.views.page``) and one template draw them all, from ``views.TABS``.
 - A tab loads every show once with ``analytics.charts.load``, which calls
   ``finance.activity.load_work`` without their bills, hired gear or one-off charges, and hands the same list to every
@@ -61,7 +61,7 @@ The Overview tab
   stops at today.
 - **What people book.** The events that booked each service this fiscal year, beside the same dates of last year.
 - **Who we work for.** The ten clients with the most events this fiscal year. LNL's own events are left out.
-- **How these figures are worked out.** The notes at the foot of the page (``NOTES`` in ``analytics/views.py``): what
+- **How these figures are worked out.** The notes at the foot of the page (``NOTES`` in the tab's module): what
   service value is, in the words the reports use (``charts.SERVICE_VALUE_NOTE``), and which events
   count.
 
@@ -119,7 +119,7 @@ A charge is anything on an event or a bill that isn't a service or an extra: a s
 charge (``EventArbitrary``), a charge on a multi-bill (``finance.MultiBillingCharge``, counted once, in the year of the
 bill's first event) and a priced line of a pull list. LNL's fee on hired-in gear is worked out and never stored.
 
-``analytics/gear.py`` says what each was for. Nothing is saved: the rules are read whenever a page needs them, so a change
+``analytics/charges.py`` says what each was for. Nothing is saved: the rules are read whenever a page needs them, so a change
 to one shows at once. In order:
 
 1. What a person said (``ChargeChoice``), with the parts of a mixed charge (``ChargeSplit``).
@@ -134,7 +134,7 @@ real event or client is added on the site and never committed.
 
 Only gear has an equipment type or parts. *Let the rules decide* takes back what a person said, parts and all.
 
-*Sort the charges* on the Money tab (``/db/analytics/charges/``, ``analytics/sorting.py``) lists the ones nobody has placed
+*Sort the charges* on the Money tab (``/db/analytics/charges/``, ``analytics/charge_views.py``) lists the ones nobody has placed
 and the mixed ones first. It takes ``analytics.edit_analytics``, which the Officer group has. Parts that don't add up save
 only with a reason. A copied event keeps what a person said about its charges (``events.copying.charge_copied``).
 
@@ -340,11 +340,11 @@ The Money tab's charts
     :members:
     :undoc-members:
 
-.. automodule:: analytics.gear
+.. automodule:: analytics.charges
     :members:
     :undoc-members:
 
-.. automodule:: analytics.sorting
+.. automodule:: analytics.charge_views
     :members:
 
 -----

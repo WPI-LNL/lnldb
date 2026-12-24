@@ -1,21 +1,27 @@
-"""The Money tab's charts and tiles: what LNL's own work was worth each year and how much of it was charged, and what a
-typical event comes to. Built from the same pieces as the Overview tab's (``analytics/charts.py``).
+"""The Money tab's charts and tiles: what LNL's own work was worth each year and how much of it was charged, what a typical
+event comes to, what gear LNL hires in, and what buying it would save.
 
-Everything here is service value, from prices and not bills, so a mistyped bill can't bend a year. What LNL passes on at
-cost (hired-in gear) and one-off charges are in none of it, so the parts of a bar add up to the whole.
+The tiles and the first two charts are service value, from prices and not bills, so a mistyped bill can't bend a year. What
+LNL passes on at cost (hired-in gear) and one-off charges are in none of it, so the parts of a bar add up to the whole. The
+last two charts are of those charges (``charges.py``).
 """
 import statistics
-from collections import defaultdict
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import NamedTuple
 
 from django.db.models import Prefetch
 
 from finance.models import ZERO, ClientType, dollars, fiscal_year_for, money
-from finance.reports import Stat
+from finance.reports import Column, plural
 
-from . import charts, gear
-from .charts import (CLIENT_GROUPS, COLORS, COUNT, COUNTED_NOTE, MONEY, RANGE, VALUE_NOTES, Answer, Chart, Choice, Series, client_group,
-                     counting_for,
-                     during, span, year_labels, year_spans, years_select)
+from . import charts
+from .charges import for_page, hired_by_type, to_sort
+from .charts import (BARS, CLIENT_GROUPS, COLORS, COUNT, COUNTED_NOTE, FEE, GRAY, MONEY, RANGE, STACKED, VALUE_NOTES,
+                     YEARS, Answer, Chart, Choice, Series, biggest, client_group, counting_for, during, in_years,
+                     rental_fee_of, span, tile, year_labels, year_spans)
+from .models import ChargeKind, EquipmentType
 
 TITLE = 'Money'
 
@@ -35,6 +41,26 @@ NOTES = (
 FEWEST = 5
 #: What the typical event can be split by.
 TYPICAL = Choice('typical', 'Split by', (('client', 'Client type'), ('kind', 'Kind of event')))
+#: What the charges can be split by, and the types or kinds too small to name.
+SPENDING = Choice('charges', 'Split by', (('equipment', 'Equipment type'), ('kind', 'What it was for')))
+OTHER = 'Other types'
+
+
+class Loaded(NamedTuple):
+    """What the tab reads: the shows, and the charges on them."""
+    work: list
+    charges: list
+
+
+def selects(ask):
+    return [YEARS.select(ask), FEE.select(ask)]
+
+
+def load(ask):
+    """The shows of the years asked for and the last two, all with their prices, and the charges on them."""
+    # What was hired in for each show is wanted whether or not service value has the fee on it.
+    hired = () if FEE.of(ask) == 'with' else (Prefetch('rentals', to_attr='priced_rentals'),)
+    return Loaded(charts.load(ask, priced=True, related=hired), for_page(ask))
 
 
 def _worth(ask):
@@ -42,13 +68,12 @@ def _worth(ask):
     return counting_for(ask, 'value').of
 
 
-def by_year(data, ask):
+def by_year(loaded, ask):
     """What the work was worth in each fiscal year, split into what was charged and what an SGA-funded event wasn't. Such
     an event pays for hired-in gear and one-off charges only (``Event2019.cost_total``)."""
-    work, _ = data
-    worth, years = _worth(ask), sorted(ask.years)
+    worth, years = _worth(ask), ask.years
     charged, not_charged = dict.fromkeys(years, ZERO), dict.fromkeys(years, ZERO)
-    for item in work:
+    for item in loaded.work:
         year = fiscal_year_for(item.day)
         if year in charged:
             (not_charged if item.is_sga_funded else charged)[year] += worth(item)
@@ -64,18 +89,16 @@ def _group(item, by):
     return client_group(item) if by == 'client' else item.event.kind.name
 
 
-def typical(data, ask):
+def typical(loaded, ask):
     """What a typical event is worth in each group: the median and the middle half, which a few large shows don't move as
     they would an average. An event with nothing priced on it is left out, and the line under the chart counts them."""
-    work, _ = data
     worth, by, groups, unpriced = _worth(ask), TYPICAL.of(ask), defaultdict(list), 0
-    for item in work:
-        if fiscal_year_for(item.day) in ask.years:
-            value = worth(item)
-            if value:
-                groups[_group(item, by)].append(value)
-            else:
-                unpriced += 1
+    for item in in_years(loaded.work, ask):
+        value = worth(item)
+        if value:
+            groups[_group(item, by)].append(value)
+        else:
+            unpriced += 1
     rows = []
     for label, values in groups.items():
         low, high = None, None
@@ -84,51 +107,123 @@ def typical(data, ask):
         rows.append((label, low, money(statistics.median(values)), high, len(values), max(values)))
     rows.sort(key=lambda row: (-row[2], row[0]))
     labels, low, median, high, events, largest = map(list, zip(*rows)) if rows else ([],) * 6
-    covers = 'Service value of one event, %s. A bar is the middle half of the events and the mark on it the median.' % span(ask)
+    covers = ('Service value of one event, %s. A bar is the middle half of the events and the mark on it the median.'
+              % span(ask.years))
     if any(count < FEWEST for count in events):
         covers += ' A group with fewer than %d events is only in the table.' % FEWEST
     if unpriced:
-        covers += ' %d %s with nothing priced left out.' % (unpriced, 'event' if unpriced == 1 else 'events')
+        covers += ' %s with nothing priced left out.' % plural(unpriced, 'event', 'events')
     return Answer(labels, [Series('A quarter came to less than', low, COLORS[0]), Series('Median', median, COLORS[0]),
                            Series('A quarter came to more than', high, COLORS[0]),
                            Series('Events', events, COLORS[0], unit=COUNT, drawn=False),
                            Series('Largest', largest, COLORS[0], drawn=False)],
-                  dict(TYPICAL.options)[by], unit=MONEY, shape=RANGE, covers=covers,
+                  TYPICAL.words(ask), unit=MONEY, shape=RANGE, covers=covers,
                   muted=(CLIENT_GROUPS[ClientType.UNKNOWN],), missing='Fewer than %d events' % FEWEST,
                   empty='Too few events to say' if groups else 'No events')
 
 
-def load(ask):
-    """The shows of the years asked for and the last two, all with their prices, and the charges on them. No term is
-    followed here."""
-    ask.term = None
-    # What was hired in for each show is wanted whether or not service value has the fee on it.
-    hired = () if ask.rental_fee else (Prefetch('rentals', to_attr='priced_rentals'),)
-    return charts.load(ask, priced=True, related=hired), gear.for_page(ask)
+def spending(loaded, ask):
+    """What each year's charges were for: gear hired in by its type, or every charge by its kind."""
+    if SPENDING.of(ask) == 'kind':
+        return _by_kind(loaded, ask)
+    covers = 'What hired-in gear cost, passed on to clients at that price. ' + to_sort(
+        charge for charge in loaded.charges if charge.is_hired)
+    return Answer(year_labels(ask), _grouped(hired_by_type(loaded.charges), ask.years), 'Fiscal year', unit=MONEY,
+                  shape=STACKED, covers=covers.strip(), spans=year_spans(ask), title='Gear we hire in', empty='No charges')
 
 
-def selects(ask):
-    return [years_select(ask)]
+def _by_kind(loaded, ask):
+    """Every charge by its kind, with LNL's fee on hired-in gear. Credits come off something else, so they are in the
+    table and not in a bar."""
+    groups, credits = defaultdict(Counter), Counter()
+    for charge in loaded.charges:
+        if charge.kind is not None:
+            (groups[charge.kind.name] if charge.amount > 0 else credits)[charge.year] += charge.amount
+    fee = ChargeKind.objects.filter(purpose=ChargeKind.Purpose.RENTAL_FEE).first()
+    for item in in_years(loaded.work, ask):
+        if fee is not None and rental_fee_of(item):
+            groups[fee.name][fiscal_year_for(item.day)] += rental_fee_of(item)
+    series, covers = _grouped(groups, ask.years), ['Every charge that is not a service or an extra.']
+    if credits:
+        covers.append('Credits are in the table.')
+        series.append(Series('Credits', [credits[year] for year in ask.years], GRAY, drawn=False))
+    unsure = to_sort(loaded.charges)
+    if unsure:
+        covers.append(unsure)
+    return Answer(year_labels(ask), series, 'Fiscal year', unit=MONEY, shape=STACKED, covers=' '.join(covers),
+                  spans=year_spans(ask), title='Charges besides services', empty='No charges')
+
+
+def _grouped(groups, years):
+    """The biggest groups by name, the rest as one, each with a figure for every year."""
+    totals = {name: sum(by_year.values(), ZERO) for name, by_year in groups.items()}
+    kept, rest = biggest(sorted(groups, key=lambda name: (-totals[name], name)))
+    series = [Series(name, [groups[name][year] for year in years], color) for name, color in zip(kept, COLORS)]
+    if rest:
+        series.append(Series(OTHER, [sum((groups[name][year] for name in rest), ZERO) for year in years],
+                             COLORS[len(kept)]))
+    return series
+
+
+@dataclass
+class Buying:
+    """What a type of gear costs to hire in an average year, beside buying it. ``price`` is None when nobody typed one in,
+    and then so is what buying would save. ``payback`` is the years until it had paid for itself, or None for never."""
+    name: str
+    yearly: Decimal
+    price: Decimal
+    saved: Decimal = None
+    payback: Decimal = None
+
+    @classmethod
+    def of(cls, equipment, yearly):
+        price = equipment.purchase_price
+        if price is None:
+            return cls(equipment.name, yearly, None)
+        saved = money(yearly * equipment.replace_percent / Decimal(100) - (equipment.yearly_upkeep or ZERO))
+        return cls(equipment.name, yearly, price, saved, round(price / saved, 1) if saved > 0 else None)
+
+
+def buy_or_rent(loaded, ask):
+    """What hiring each type costs in an average whole year, beside what buying it would, for types with a price typed in
+    and the ones LNL hires most."""
+    whole = [year for year in ask.years if year < ask.fiscal_year]
+    hired = hired_by_type(loaded.charges)
+    rows = []
+    for equipment in EquipmentType.objects.filter(purpose=''):
+        spent = sum((hired[equipment.name][year] for year in whole), ZERO)
+        yearly = money(spent / len(whole)) if whole else ZERO
+        if yearly > 0 or equipment.purchase_price is not None:
+            rows.append(Buying.of(equipment, yearly))
+    rows.sort(key=lambda row: (row.price is None, -row.yearly))
+    priced = any(row.price is not None for row in rows)
+    covers = 'The average whole year, %s.' % (span(whole) if whole else '')
+    if not priced:
+        covers += ' No purchase prices are typed in yet, so nothing here says when buying would pay off.'
+    return Answer([row.name for row in rows],
+                  [Series('Hired in a year', [row.yearly for row in rows], COLORS[0]),
+                   Series('Price to buy', [row.price for row in rows], COLORS[1], drawn=priced),
+                   Series('Saved a year by buying', [row.saved for row in rows], GRAY, drawn=False),
+                   Series('Years to pay off', [row.payback for row in rows], GRAY, unit=COUNT, drawn=False)],
+                  'Equipment type', unit=MONEY, shape=BARS, covers=covers, missing='No price typed in, or it never pays off',
+                  empty='No gear hired in before this year')
 
 
 #: Every chart on the Money tab, in the order the page shows them.
 CHARTS = (
     Chart('worth', 'What the work was worth', by_year, wide=True, all_years=True),
     Chart('typical', 'The typical event', typical, lambda ask: [TYPICAL.select(ask)], wide=True, all_years=True),
-    *gear.CHARTS,
+    Chart('charges', 'Gear we hire in', spending, lambda ask: [SPENDING.select(ask)], all_years=True),
+    Chart('buy-or-rent', 'Buy or rent', buy_or_rent, all_years=True),
 )
 
 
-def tiles(data, ask):
+def tiles(loaded, ask):
     """What the work of this fiscal year so far was worth, and the two parts it is made of, each with the same days of
     last year under it."""
-    work, _ = data
-    this = ask.this_year
-    last = this.year_earlier()
     worth = counting_for(ask, 'value')
 
     def total(period, funded=None):
-        return sum((worth.of(item) for item in during(work, period) if funded in (None, item.is_sga_funded)), ZERO)
-    return [Stat('%s, %s' % (label, this.label), total(this, funded),
-                 '%s in %s' % (dollars(total(last, funded)), last.label))
+        return sum((worth.of(item) for item in during(loaded.work, period) if funded in (None, item.is_sga_funded)), ZERO)
+    return [tile(ask, label, total(ask.this_year, funded), dollars(total(ask.last_year, funded)), kind=Column.MONEY)
             for label, funded in ((worth.label, None), (CHARGED, False), (NOT_CHARGED, True))]

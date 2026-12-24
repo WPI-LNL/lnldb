@@ -1,16 +1,14 @@
 """What charges are for: the rules, what a person says instead, the two charts of them, and the pages that sort them."""
 from decimal import Decimal
-from unittest import mock
 
-from django.contrib.auth.models import Permission
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from analytics import gear, money
+from analytics import charges, money
 from analytics.models import ChargeChoice, ChargeKind, ChargeRule, EquipmentType
-from analytics.tests.test_charts import Shows
+from analytics.tests.util import PageShows, Shows
 from data.tests.util import ViewTestCase
 from events.copying import charge_copied
 from events.models import EventArbitrary, PullItem, Rental
@@ -33,7 +31,7 @@ class Charges(Shows):
         return EventArbitrary.objects.create(event=event or self.event, key_name=name, key_value=Decimal(value))
 
     def found(self):
-        return {charge.item: charge for charge in gear.for_page(self.ask())}
+        return {charge.item: charge for charge in charges.for_page(self.ask())}
 
     def placed(self, item):
         charge = self.found()[item]
@@ -89,10 +87,10 @@ class RulesTests(Charges, TestCase):
         bill.events.set([self.event, self.last])
         MultiBillingCharge.objects.create(multibilling=bill, kind='rental', description='Stage for both', quantity=1,
                                           unit_price=Decimal('200'), rental_fee_percent=Decimal('15'))
-        charges = [charge for charge in gear.for_page(self.ask())]
-        self.assertEqual([(charge.source, charge.amount, charge.year) for charge in charges],
+        found = charges.for_page(self.ask())
+        self.assertEqual([(charge.source, charge.amount, charge.year) for charge in found],
                          [('rental', Decimal('200.00'), 2026), ('fee', Decimal('30.00'), 2026)])
-        self.assertEqual(charges[0].equipment.name, 'Staging')
+        self.assertEqual(found[0].equipment.name, 'Staging')
 
     def test_a_percentage_is_of_its_own_bill_and_more_of_them_ask_nothing_more(self):
         def bill(number):
@@ -123,10 +121,7 @@ class RulesTests(Charges, TestCase):
 
 
 class ChartsTests(Charges, TestCase):
-
-    def answer(self, key, **picks):
-        ask = self.ask(picks=picks)
-        return {chart.key: chart for chart in money.CHARTS}[key].answer(money.load(ask), ask)
+    tab = money
 
     def test_gear_hired_in_is_by_type_and_a_split_charge_counts_under_each_part(self):
         self.rent('Truss', '100')
@@ -164,7 +159,7 @@ class ChartsTests(Charges, TestCase):
         self.assertEqual(self.figures(self.answer('buy-or-rent'))['Years to pay off'], [None])
 
 
-class SortingTests(Charges, ViewTestCase):
+class SortingTests(Charges, PageShows, ViewTestCase):
 
     def setUp(self):
         super().setUp()
@@ -172,12 +167,6 @@ class SortingTests(Charges, ViewTestCase):
         self.address = reverse('analytics:charge', args=['oneoff', self.odd.pk])
         self.lighting_type = EquipmentType.objects.get(name='Lighting')
         self.hired = ChargeKind.objects.get(purpose='hired')
-        patcher = mock.patch('analytics.sorting.timezone.localdate', return_value=TODAY)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-
-    def allow(self, *names):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('edit_analytics', *names)))
 
     def data(self, parts=(), **fields):
         rows = {'kind': self.hired.pk, 'equipment': self.lighting_type.pk, 'split_note': '', 'parts-TOTAL_FORMS': len(parts),
@@ -187,16 +176,16 @@ class SortingTests(Charges, ViewTestCase):
         return dict(rows, **fields)
 
     def test_only_someone_who_may_sort_charges_can(self):
-        self.user.user_permissions.add(Permission.objects.get(codename='view_analytics'))
+        self.allow('view_analytics')
         for address in (reverse('analytics:charges'), self.address):
             self.assertEqual(self.client.get(address).status_code, 403)
         self.assertEqual(self.client.post(self.address, self.data()).status_code, 403)
         self.assertNotContains(self.client.get(reverse('analytics:money')), 'Sort the charges')
-        self.allow()
+        self.allow('edit_analytics')
         self.assertContains(self.client.get(reverse('analytics:money')), 'Sort the charges')
 
     def test_the_list_opens_on_the_ones_nobody_placed_and_doesnt_name_a_hidden_event(self):
-        self.allow()
+        self.allow('edit_analytics')
         self.rent('Truss', '10')
         self.charge('Another oddity', '5', event=self.hidden)
         page = self.client.get(reverse('analytics:charges'))
@@ -209,7 +198,7 @@ class SortingTests(Charges, ViewTestCase):
             'oneoff', EventArbitrary.objects.get(key_name='Another oddity').pk])), 'Quiet Dinner')
 
     def test_what_a_person_says_beats_the_rules_until_they_take_it_back(self):
-        self.allow()
+        self.allow('edit_analytics')
         self.assertOk(self.client.get(self.address))
         self.client.post(self.address, self.data())
         self.assertEqual(self.placed('Something odd'), ('Hired in', 'Lighting'))
@@ -219,14 +208,14 @@ class SortingTests(Charges, ViewTestCase):
         self.assertEqual(self.placed('Something odd'), ('Not placed', None))
 
     def test_gear_needs_a_type_and_anything_else_has_none(self):
-        self.allow()
+        self.allow('edit_analytics')
         self.assertContains(self.client.post(self.address, self.data(equipment='')), 'Say what sort of gear it was')
         self.client.post(self.address, self.data(kind=ChargeKind.objects.get(name='Film rights').pk))
         self.assertIsNone(ChargeChoice.objects.get().equipment)
 
     def test_a_charge_that_isnt_gear_keeps_no_parts(self):
         """The page hides them for such a kind, so they are never saved, nor in the way when half filled in."""
-        self.allow()
+        self.allow('edit_analytics')
         self.client.post(self.address, self.data([(self.lighting_type, '100')]))
         rights = ChargeKind.objects.get(name='Film rights').pk
         data = self.data([(self.lighting_type, '')], kind=rights, split_note='Left over')
@@ -237,7 +226,7 @@ class SortingTests(Charges, ViewTestCase):
         self.assertContains(page, 'data-shown-for="%s"' % page.context['form'].for_gear)
 
     def test_saving_goes_back_to_the_same_list(self):
-        self.allow()
+        self.allow('edit_analytics')
         listed = reverse('analytics:charges') + '?show=all&years=10'
         self.assertContains(self.client.get(listed), self.address + '?show=all&amp;years=10')
         address = self.address + '?show=all&years=10'
@@ -246,14 +235,14 @@ class SortingTests(Charges, ViewTestCase):
         self.assertRedirects(self.client.post(address, {'rules': '1'}), listed)
 
     def test_a_films_charge_has_the_projection_bar(self):
-        self.allow()
+        self.allow('edit_analytics')
         self.assertNotContains(self.client.get(reverse('analytics:charges')), 'lnl-row-projection')
         self.event.kind = self.event.kind.__class__.objects.get(purpose='film')
         self.event.save()
         self.assertContains(self.client.get(reverse('analytics:charges')), 'lnl-row-projection')
 
     def test_parts_that_dont_add_up_need_a_reason(self):
-        self.allow()
+        self.allow('edit_analytics')
         sound = EquipmentType.objects.get(name='Sound and backline')
         parts = [(self.lighting_type, '60'), (sound, '30')]
         self.assertContains(self.client.post(self.address, self.data(parts)), 'The parts come to $10.00 less')
@@ -263,7 +252,7 @@ class SortingTests(Charges, ViewTestCase):
                          [('Lighting', 60), ('Sound and backline', 30), ('Lighting', 10)])
 
     def test_a_copy_keeps_what_a_person_said(self):
-        self.allow()
+        self.allow('edit_analytics')
         self.client.post(self.address, self.data([(self.lighting_type, '100')]))
         copy = self.charge('Something odd', '100', event=self.last)
         charge_copied.send(sender=EventArbitrary, original=self.odd, copy=copy)
@@ -271,7 +260,7 @@ class SortingTests(Charges, ViewTestCase):
         self.assertEqual((kept.equipment, kept.splits.get().amount), (self.lighting_type, 100))
 
     def test_a_new_choice_starts_on_what_the_rules_said(self):
-        self.allow()
+        self.allow('edit_analytics')
         truss = self.rent('Truss', '10')
         form = self.client.get(reverse('analytics:charge', args=['rental', truss.pk])).context['form']
         self.assertEqual(form.initial['kind'], self.hired.pk)
@@ -280,12 +269,12 @@ class SortingTests(Charges, ViewTestCase):
         self.assertFalse(ChargeChoice.objects.exists())
 
     def test_a_charge_that_isnt_there_is_a_404(self):
-        self.allow()
+        self.allow('edit_analytics')
         for source, pk in (('oneoff', 99999), ('nothing', self.odd.pk)):
             self.assertEqual(self.client.get(reverse('analytics:charge', args=[source, pk])).status_code, 404)
 
     def test_the_list_asks_no_more_as_charges_are_added(self):
-        self.allow()
+        self.allow('edit_analytics')
 
         def add(count):
             for number in range(count):

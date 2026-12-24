@@ -533,6 +533,7 @@ def load_work(first=None, last=None, today=None, billed=True, related=(), priced
     if billed:
         price_multibilled(shows, prices, loaded=shows)
     cache = {'prices': prices}
+
     def lines(event):
         if not priced:
             return None

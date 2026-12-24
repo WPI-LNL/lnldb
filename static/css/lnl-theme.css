@@ -506,13 +506,13 @@ code {
 .lnl-stat-value.is-text { font-size: var(--lnl-fs-panel); line-height: 1.6; }  /* words, not a figure: who a bill went to */
 .lnl-stat-sub { margin-top: 2px; font-size: var(--lnl-fs-caption); color: var(--bs-secondary-color); }
 .card-body .lnl-stats { margin-bottom: 0; }
+.card-body .lnl-stat { padding: 10px 12px; background: var(--lnl-surface-faint); }
+.card-body .lnl-stat-value:not(.is-text) { font-size: 1.3571rem; }
+.card-body .lnl-stat-value a { color: inherit; }
 
 /* How a page's figures are worked out: partials/_notes.html. */
 .lnl-notes { margin: 0; padding-left: 18px; color: var(--lnl-text-soft); font-size: var(--lnl-fs-body); }
 .lnl-notes li { margin-bottom: 4px; }
-.card-body .lnl-stat { padding: 10px 12px; background: var(--lnl-surface-faint); }
-.card-body .lnl-stat-value:not(.is-text) { font-size: 1.3571rem; }
-.card-body .lnl-stat-value a { color: inherit; }
 
 /* ---- Panels (cards) -----------------------------------------------------------
    A thin border, a quiet heading, no shadow. The heading is a row: its title at the left,

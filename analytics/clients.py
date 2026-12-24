@@ -7,12 +7,11 @@ from django.utils import timezone
 from events.models import BaseEvent
 from events.states import WENT_AHEAD
 from finance import activity
-from finance.models import ClientType, fiscal_year_for
-from finance.reports import Column, Stat
+from finance.models import fiscal_year_for
 
 from . import charts
-from .charts import (BARS, COLORS, COUNTED_NOTE, GRAY, HEAT, STACKED, Answer, Chart, Series, during, in_years, span,
-                     year_labels, year_spans, years_select)
+from .charts import (BARS, COLORS, COUNTED_NOTE, GRAY, HEAT, STACKED, YEARS, Answer, Chart, Series, day_of, during,
+                     in_years, none_seen, served, span, tile, year_labels, year_spans)
 
 TITLE = 'Clients'
 #: How many clients and buildings a chart names.
@@ -28,23 +27,16 @@ NOTES = (
 )
 
 
+def selects(ask):
+    return [YEARS.select(ask)]
+
+
 def load(ask):
     """The shows of the years asked for and the last two, with what each booked, and which of them this reader may see
     the client of."""
-    ask.term = None
     work = charts.load(ask, recent_priced=False, booked=True, related=('location__building',))
-    if ask.user is not None:
-        ask.visible = charts.visible(ask, in_years(work, ask))
+    charts.find_visible(ask, in_years(work, ask))
     return work
-
-
-def selects(ask):
-    return [years_select(ask)]
-
-
-def _served(work):
-    """The shows done for a client other than LNL itself."""
-    return [item for item in work if item.client is not None and item.client_type != ClientType.INTERNAL]
 
 
 def first_years(ask):
@@ -59,23 +51,20 @@ def first_years(ask):
                           .annotate(first=Min('datetime_start')).values_list(field, 'first')):
             if pk not in first or start < first[pk]:
                 first[pk] = start
-    ask.first_years = {pk: fiscal_year_for(timezone.localtime(start).date()) for pk, start in first.items()}
+    ask.first_years = {pk: fiscal_year_for(day_of(start)) for pk, start in first.items()}
     return ask.first_years
 
 
 def new_and_returning(work, ask):
     """How many of each year's clients were new, and how many had been before."""
-    years, by_year = sorted(ask.years), defaultdict(set)
-    events = Counter()
-    served = _served(in_years(work, ask))
-    first = first_years(ask)
-    for item in served:
+    years, by_year, events, first = ask.years, defaultdict(set), Counter(), first_years(ask)
+    for item in served(in_years(work, ask)):
         year = fiscal_year_for(item.day)
         by_year[year].add(item.client.pk)
         events[year] += first.get(item.client.pk, year) == year
     new = [sum(1 for pk in by_year[year] if first.get(pk, year) == year) for year in years]
-    return Answer(year_labels(ask), [Series('Returning', [len(by_year[year]) - count for year, count in zip(years, new)],
-                                            COLORS[0]), Series('New', new, COLORS[1]),
+    returning = [len(by_year[year]) - count for year, count in zip(years, new)]
+    return Answer(year_labels(ask), [Series('Returning', returning, COLORS[0]), Series('New', new, COLORS[1]),
                                      Series('Events for new clients', [events[year] for year in years], GRAY, drawn=False)],
                   'Fiscal year', shape=STACKED, empty='No clients', spans=year_spans(ask),
                   covers='Clients with an event held that year. New is their first event on file.')
@@ -83,8 +72,8 @@ def new_and_returning(work, ask):
 
 def regulars(work, ask):
     """The clients with the most events, year by year. Only events whose client the reader may see."""
-    served = _served(in_years(work, ask))
-    seen = [item for item in served if ask.visible is None or item.event.pk in ask.visible]
+    held = served(in_years(work, ask))
+    seen = [item for item in held if ask.may_see(item.event.pk)]
     names, counts, totals = {}, Counter(), Counter()
     for item in seen:
         names[item.client.pk] = item.client.name
@@ -92,15 +81,15 @@ def regulars(work, ask):
         totals[item.client.pk] += 1
     top = sorted(totals, key=lambda pk: (-totals[pk], names[pk]))[:TOP_CLIENTS]
     covers = 'Events held each year for the clients with the most.'
-    hidden = len(served) - len(seen)
+    hidden = len(held) - len(seen)
     if hidden:
         covers += " %d you can't see left out." % hidden
     return Answer([names[pk] for pk in top],
                   [Series(label, [counts[pk, year] for pk in top], COLORS[0])
-                   for label, year in zip(year_labels(ask), sorted(ask.years))]
+                   for label, year in zip(year_labels(ask), ask.years)]
                   + [Series('All of them', [totals[pk] for pk in top], GRAY, drawn=False)],
                   'Client', shape=HEAT, covers=covers,
-                  empty='No events you can see. %d left out.' % hidden if hidden else 'No events')
+                  empty=none_seen(hidden))
 
 
 def _building(item):
@@ -110,8 +99,7 @@ def _building(item):
 
 def buildings(work, ask):
     """Where the events are: this fiscal year, beside the same days of last year."""
-    this = ask.this_year
-    last = this.year_earlier()
+    this, last = ask.this_year, ask.last_year
     now, then = (Counter(_building(item) for item in during(work, period)) for period in (this, last))
     top = sorted({*now, *then}, key=lambda name: (-now[name], -then[name], name))[:TOP_BUILDINGS]
     return Answer(top, [Series(this.label, [now[name] for name in top], COLORS[0]),
@@ -133,7 +121,7 @@ def building_services(work, ask):
     return Answer(top, [Series(service, [grid[name, service] for name in top], COLORS[0]) for service in services]
                   + [Series('Events', [totals[name] for name in top], GRAY, drawn=False)],
                   'Building', shape=HEAT, empty='Nothing booked',
-                  covers='Events that booked each service, %s. An event counts under each.' % span(ask))
+                  covers='Events that booked each service, %s. An event counts under each.' % span(ask.years))
 
 
 #: Every chart on the tab, in the order the page shows them.
@@ -147,15 +135,11 @@ CHARTS = (
 
 def tiles(work, ask):
     """This fiscal year so far beside the same days of last year: clients, new ones, and buildings worked in."""
-    this = ask.this_year
-    last = this.year_earlier()
-    now, then = during(work, this), during(work, last)
-    clients = [{item.client.pk for item in _served(items)} for items in (now, then)]
     first = first_years(ask)
-    new = [sum(1 for pk in found if first.get(pk) == year)
-           for found, year in zip(clients, (ask.fiscal_year, ask.fiscal_year - 1))]
-    places = [len({_building(item) for item in items} - {NO_BUILDING}) for items in (now, then)]
-
-    def stat(label, pair):
-        return Stat('%s, %s' % (label, this.label), pair[0], '%s in %s' % (pair[1], last.label), kind=Column.NUMBER)
-    return [stat('Clients', [len(found) for found in clients]), stat('New clients', new), stat('Buildings', places)]
+    figures = []
+    for period, year in ((ask.this_year, ask.fiscal_year), (ask.last_year, ask.fiscal_year - 1)):
+        held = during(work, period)
+        clients = {item.client.pk for item in served(held)}
+        figures.append((len(clients), sum(1 for pk in clients if first.get(pk) == year),
+                        len({_building(item) for item in held} - {NO_BUILDING})))
+    return [tile(ask, label, now, then) for label, now, then in zip(('Clients', 'New clients', 'Buildings'), *figures)]

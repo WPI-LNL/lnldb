@@ -5,17 +5,13 @@ from decimal import Decimal
 from django.test import TestCase
 
 from analytics import money, overview
-from analytics.tests.test_charts import Shows
+from analytics.tests.util import Shows
 from events.models import Rental
 from finance.tests.test_activity import show, when
 
 
 class MoneyTests(Shows, TestCase):
-
-    def answer(self, key, partition='show', **choices):
-        ask = self.ask(partition=partition, **choices)
-        work = money.load(ask)
-        return {chart.key: chart for chart in money.CHARTS}[key].answer(work, ask)
+    tab = money
 
     def add(self, count, *services, **fields):
         return [self.book(show('Added %d' % number, when(2026, 9, 1 + number), self.student, **fields), *services)
@@ -28,7 +24,7 @@ class MoneyTests(Shows, TestCase):
             answer = self.answer(key)
             self.assertTrue(answer.is_empty and answer.empty, key)
             json.dumps(answer.payload())
-        self.assertEqual([stat.value for stat in money.tiles(([], []), self.ask())], [0, 0, 0])
+        self.assertEqual([stat.value for stat in money.tiles(money.Loaded([], []), self.ask())], [0, 0, 0])
 
     def test_a_year_is_split_into_what_was_charged_and_what_sga_funding_left_uncharged(self):
         funded = self.add(1, self.l2, is_sga_funded=True, uses_new_discounts=True)[0]
@@ -39,7 +35,7 @@ class MoneyTests(Shows, TestCase):
         # 15% fee on its truss, and the truss itself is in neither part.
         self.assertEqual(self.figures(answer), {'Charged': [0, Decimal('895.00'), Decimal('800.00')],
                                                 'SGA-funded, not charged': [0, 0, Decimal('430.00')]})
-        self.assertEqual(self.figures(self.answer('worth', rental_fee=False))['SGA-funded, not charged'][-1], 400)
+        self.assertEqual(self.figures(self.answer('worth', fee='without'))['SGA-funded, not charged'][-1], 400)
 
     def test_the_parts_add_up_to_the_overview_tabs_service_value(self):
         self.add(2, self.s2, is_sga_funded=True)

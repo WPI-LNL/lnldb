@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.test import TestCase
 
 from analytics import crew
-from analytics.tests.test_charts import Shows
+from analytics.tests.util import Shows
 from events.models import CCReport, CrewAttendanceRecord, Hours, Position
 from events.states import State
 from events.tests.generators import UserFactory
@@ -12,6 +12,7 @@ from finance.tests.test_activity import show, when
 
 
 class CrewTests(Shows, TestCase):
+    tab = crew
 
     def setUp(self):
         super().setUp()
@@ -23,14 +24,6 @@ class CrewTests(Shows, TestCase):
 
     def worked(self, event, person, hours, category=None):
         return Hours.objects.create(event=event, user=person, hours=Decimal(hours), category=category)
-
-    def loaded(self, **choices):
-        ask = self.ask(**choices)
-        return crew.load(ask), ask
-
-    def answer(self, key, **choices):
-        loaded, ask = self.loaded(**choices)
-        return {chart.key: chart for chart in crew.CHARTS}[key].answer(loaded, ask)
 
     def test_hours_are_by_department_and_the_ones_under_none_are_gray(self):
         answer = self.answer('crew-hours', per='year')

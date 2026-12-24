@@ -32,8 +32,8 @@ from accounts.lookups import load_picked
 from data.forms import (DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, SavedLinesFirst, Section,
                         SplitDateTimeField, form_footer)
 from events.fields import GroupedModelChoiceField
-from events.models import (BaseEvent, CalendarNote, Category, CCReport, ClientCategory, CrewNote, CrewSignup, Discount, Event,
-                           Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
+from events.models import (BaseEvent, CalendarNote, Category, CCReport, ClientCategory, CrewNote, CrewSignup,
+                           Discount, Event, Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
                            EventSubtype, Extra, ExtraInstance, Fee, Hours, Location, LocationRole, OfficeHour,
                            Organization, OrganizationTransfer, OrgBillingVerificationEvent, Position,
                            Program, PullItem, Rental, Service, ServiceAnswer, ServiceInstance, StatusChange,

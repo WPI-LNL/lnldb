@@ -182,25 +182,21 @@ def org_mkxfer(request, id):
     for 7 days. If ``SEND_EMAIL_ORG_TRANSFER`` is off, nothing is sent and the message says so. A locked client is
     only for officers who may transfer any client.
     """
-    context = {}
     org = get_object_or_404(Organization, pk=id)
     if not request.user.has_perm('events.transfer_org_ownership', None if org.locked else org):
         raise PermissionDenied
-    context.update(msg="Transfer ownership of %s" % org, back_url=reverse("orgs:detail", args=(org.id,)), back_label=org)
-    user = request.user
-    now = timezone.now()
-    wfn = now + LINK_LASTS
+    detail = reverse("orgs:detail", args=(org.id,))
 
     if request.method == "POST":
-        form = OrgXFerForm(org, user, request.POST)
+        form = OrgXFerForm(org, request.user, request.POST)
         if form.is_valid():
-            f = form.save(commit=False)
-            f.expiry = wfn
+            transfer = form.save(commit=False)
+            transfer.expiry = timezone.now() + LINK_LASTS
             try:
                 with transaction.atomic():  # no transfer without its link
-                    f.save()
+                    transfer.save()
                     if settings.SEND_EMAIL_ORG_TRANSFER:
-                        email = generate_transfer_email(f)
+                        email = generate_transfer_email(transfer)
                         email.send()
             except OSError:
                 logger.exception("The link for a transfer of client %s could not be emailed", org.pk)
@@ -208,18 +204,18 @@ def org_mkxfer(request, id):
                                         "started. Try again in a few minutes.")
             else:
                 if settings.SEND_EMAIL_ORG_TRANSFER:
-                    messages.add_message(request, messages.SUCCESS,
+                    messages.success(request,
                         'Transfer request created. Finish it with the link just emailed to ' + ', '.join(email.to))
                 else:
-                    messages.add_message(request, messages.WARNING,
+                    messages.warning(request,
                         'Transfer request created, but email is off, so nobody was sent the link that finishes it.')
-                return HttpResponseRedirect(reverse("orgs:detail", args=(org.id,)))
+                return HttpResponseRedirect(detail)
 
     else:
-        form = OrgXFerForm(org, user)
+        form = OrgXFerForm(org, request.user)
 
-    context['formset'] = form
-    return render(request, 'mycrispy.html', context)
+    return render(request, 'mycrispy.html', {
+        'msg': "Transfer ownership of %s" % org, 'back_url': detail, 'back_label': org, 'formset': form})
 
 
 def _still_stands(transfer):

@@ -29,8 +29,8 @@ from reversion.models import Version
 from data.views import serve_file
 from data.forms import LinesInlineFormSet
 from emails.generators import EventEmailGenerator
-from events.forms import (AttachmentForm, CountsAsForm, CrewAssign, EventLocationForm, EventLocationFormSet, EventOccurrenceForm,
-                          ExtraForm, HoursFormSet, MKHoursForm, PullItemForm, RentalForm, WorkdayForm)
+from events.forms import (AttachmentForm, CountsAsForm, CrewAssign, EventLocationForm, EventLocationFormSet,
+                          EventOccurrenceForm, ExtraForm, HoursFormSet, MKHoursForm, PullItemForm, RentalForm, WorkdayForm)
 from events.notices import tell_crew
 from events import checkin as checkin_rules
 from events import clients, crew, documents, pricing, reports, surveys

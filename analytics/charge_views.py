@@ -1,6 +1,6 @@
 """Saying what a charge was for: the list of charges, and the page for one. For ``analytics.edit_analytics``.
 
-The rules place every charge without saving anything (``gear.py``). Saving here makes a ``ChargeChoice``, which no rule
+The rules place every charge without saving anything (``charges.py``). Saving here makes a ``ChargeChoice``, which no rule
 changes, and *Let the rules decide* takes it back.
 """
 import reversion
@@ -12,20 +12,17 @@ from django.forms import inlineformset_factory
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
-from django.utils import timezone
 
 from data.forms import LinesInlineFormSet
-from events.models import BaseEvent, EventArbitrary, Rental
-from events.visibility import visible_to
-from finance.models import ZERO, MultiBillingCharge, dollars, fiscal_year_bounds, fiscal_year_for, money
+from events.models import Rental
+from finance.models import ZERO, dollars, money
 
-from .charts import YEARS, Ask, Choice, years_select
-from .gear import Charge, Rules, load
+from .charges import TABLES, Charge, Rules, load
+from .charts import YEARS, Choice, asked, visible
 from .models import ChargeChoice, ChargeKind, ChargeSplit
 
+#: How many charges are on a page of the list.
 PAGE = 50
-#: The three tables a charge can be in, by the name it has in an address and on ``ChargeChoice``.
-TABLES = {'rental': Rental, 'oneoff': EventArbitrary, 'multibill': MultiBillingCharge}
 SHOW = Choice('show', 'Show', (('unsure', 'Not placed or mixed'), ('all', 'Every charge'), ('person', 'Set by somebody')))
 
 
@@ -68,25 +65,17 @@ Splits = inlineformset_factory(
 @permission_required('analytics.edit_analytics', raise_exception=True)
 def charges(request):
     """Every charge of the years asked for and what it was for, the ones nobody has placed first."""
-    today = timezone.localdate()
-    back = int(request.GET['years'] if request.GET.get('years') in YEARS else YEARS[0])
-    year = fiscal_year_for(today)
-    ask = Ask(today, tuple(range(year - back + 1, year + 1)), picks=request.GET)
+    ask = asked(request)
     show = SHOW.of(ask)
-    found = [charge for charge in load(fiscal_year_bounds(ask.years[0])[0], today) if charge.pk is not None and (
+    found = [charge for charge in load(ask.first_day, ask.today) if charge.pk is not None and (
         show == 'all' or (charge.unsure if show == 'unsure' else charge.chosen))]
     found.sort(key=lambda charge: (-abs(charge.amount), charge.day))
     page = Paginator(found, PAGE).get_page(request.GET.get('page'))
-    seen = _may_see(request.user, {charge.event_pk for charge in page} - {None})
+    seen = visible(request.user, {charge.event_pk for charge in page} - {None})
     for charge in page:
         charge.event_id = charge.event_pk if charge.event_pk in seen else None  # what projection_marks reads
     return render(request, 'analytics/charges.html', {
-        'page': page, 'count': len(found), 'seen': seen, 'selects': [SHOW.select(ask), years_select(ask)]})
-
-
-def _may_see(user, events):
-    """The ids of the events this person may see by name."""
-    return set(visible_to(user, BaseEvent.objects.filter(pk__in=events)).values_list('pk', flat=True))
+        'page': page, 'count': len(found), 'seen': seen, 'selects': [SHOW.select(ask), YEARS.select(ask)]})
 
 
 def _about(source, row):
@@ -100,8 +89,8 @@ def _about(source, row):
 
 def _by_the_rules(source, name, amount, event):
     """What the rules make of a charge, to start its form on. Nothing is saved until a person saves it."""
-    found = Charge(source, None, name, amount, event.event_name if event is not None else '', None, None,
-                   event is not None and event.kind.priced_by_gear)
+    found = Charge(source, name, amount, event.event_name if event is not None else '',
+                   by_gear=event is not None and event.kind.priced_by_gear)
     Rules().place(found)
     unknown = found.kind is None or found.kind.purpose == ChargeKind.Purpose.UNKNOWN
     return {'kind': None if unknown else found.kind.pk, 'equipment': found.equipment.pk if found.equipment else None}
@@ -114,12 +103,27 @@ def _parts_dont_add_up(splits, amount):
     return amount - sum(parts, ZERO) if parts else ZERO
 
 
+def _save(form, splits, user):
+    """Save what a person said, and the parts if it is gear. Nothing else has parts, so any it had go."""
+    with reversion.create_revision():
+        reversion.set_user(user)
+        saved = form.save(commit=False)
+        saved.chosen_by = user
+        saved.save()
+        if saved.kind.takes_equipment:
+            splits.instance = saved
+            splits.save()
+        else:
+            saved.splits.all().delete()
+    return saved
+
+
 @login_required
 @permission_required('analytics.edit_analytics', raise_exception=True)
 def charge(request, source, pk):
     """Say what one charge was for, and split a mixed one into its sorts of gear. Parts that don't add up save only with a
-    reason, and what is left over stays under the charge's own type. Only gear has parts. The address keeps the list's filters, so
-    saving goes back to the same list."""
+    reason, and what is left over stays under the charge's own type. Only gear has parts. The address keeps the list's
+    filters, so saving goes back to the same list."""
     if source not in TABLES:
         raise Http404
     row = get_object_or_404(TABLES[source], pk=pk)
@@ -134,8 +138,9 @@ def charge(request, source, pk):
         messages.success(request, '%s goes by the rules again.' % name)
         return HttpResponseRedirect(back)
     editing = choice or ChargeChoice(**{source: row})
-    initial = None if choice else _by_the_rules('rental' if getattr(row, 'kind', '') == 'rental' else source, name, amount,
-                                                event)
+    # A rental on a multi-bill is a rental to the rules.
+    rules_source = 'rental' if getattr(row, 'kind', '') == 'rental' else source
+    initial = None if choice else _by_the_rules(rules_source, name, amount, event)
     form = ChoiceForm(request.POST or None, instance=editing, initial=initial)
     splits = Splits(request.POST or None, instance=editing, prefix='parts')
     is_gear = form.is_valid() and form.cleaned_data['kind'].takes_equipment
@@ -145,21 +150,12 @@ def charge(request, source, pk):
             form.add_error('split_note', "The parts come to %s %s than the charge. Fix them, or say why." % (
                 dollars(abs(gap)), 'less' if gap > 0 else 'more'))
         else:
-            with reversion.create_revision():
-                reversion.set_user(request.user)
-                saved = form.save(commit=False)
-                saved.chosen_by = request.user
-                saved.save()
-                if is_gear:
-                    splits.instance = saved
-                    splits.save()
-                else:
-                    saved.splits.all().delete()
+            saved = _save(form, splits, request.user)
             messages.success(request, '%s is saved as %s.' % (name, saved.equipment or saved.kind))
             return HttpResponseRedirect(back)
     return render(request, 'analytics/charge.html', {
         'form': form, 'splits': splits, 'back': back, 'name': name, 'amount': amount, 'choice': choice,
-        'event': event if event is not None and event.pk in _may_see(request.user, {event.pk}) else None})
+        'event': event if event is not None and event.pk in visible(request.user, {event.pk}) else None})
 
 
 def keep_on_copy(sender, original, copy, **kwargs):

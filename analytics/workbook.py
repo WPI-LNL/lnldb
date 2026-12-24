@@ -18,10 +18,11 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.properties import PageSetupProperties
 
 from finance import activity
-from finance.models import ZERO, fiscal_year_bounds, fiscal_year_for
+from finance.models import ZERO, fiscal_year_for
 from finance.reports import short_year
 
-from . import charts, gear
+from . import charts
+from .charges import for_page
 from .models import ChargeKind, EquipmentType
 
 HIDDEN = 'Hidden event'
@@ -90,13 +91,16 @@ class Data:
         sheet.auto_filter.ref = 'A1:%s%d' % (get_column_letter(len(headers)), self.last)
 
     def column(self, header):
+        """The range a column is in, as a formula names it."""
         letter = get_column_letter(self.headers.index(header) + 1)
         return "'%s'!$%s$2:$%s$%d" % (self.title, letter, letter, self.last)
 
     def count(self, **where):
+        """A formula counting the rows with these values, each given by its header, with _ for a space."""
         return Formula('=COUNTIFS(%s)' % self._pairs(where))
 
     def add_up(self, header, **where):
+        """A formula adding up one column of the rows with these values."""
         return Formula('=SUMIFS(%s,%s)' % (self.column(header), self._pairs(where)))
 
     def _pairs(self, where):
@@ -125,6 +129,7 @@ class Sums:
         self.at += 1
 
     def row(self, label, values, money=True, editable=()):
+        """Write a row and move on. ``editable`` is which of the ``values`` get a yellow cell."""
         _write(self.sheet.cell(self.at, 1), label)
         for column, value in enumerate(values, 2):
             cell = self.sheet.cell(self.at, column)
@@ -134,121 +139,145 @@ class Sums:
             if column - 2 in editable:
                 cell.fill = EDIT_FILL
         self.at += 1
-        return self.at - 1
 
 
-def build(ask, user):
+def build(ask):
     """The workbook as bytes, for the fiscal years asked for."""
-    years = sorted(ask.years)
-    work = activity.load_work(fiscal_year_bounds(years[0])[0], ask.today, ask.today, billed=False)
-    ask.user = user
-    seen = charts.visible(ask, work)
-    charges = gear.for_page(ask)
+    work = activity.load_work(ask.first_day, ask.today, ask.today, billed=False)
+    charts.find_visible(ask, work)
     book = Workbook()
     book.remove(book.active)
-    summary, buying = Sums(book, 'Summary'), Sums(book, 'Buy or rent')
-    readme = book.create_sheet('Read me')
+    summary, buying, readme = Sums(book, 'Summary'), Sums(book, 'Buy or rent'), book.create_sheet('Read me')
 
-    def shown(pk):
-        return seen is None or pk in seen
+    clients = _clients(work, ask)
+    events = _events_sheet(book, work, clients, ask)
+    charged = _charges_sheet(book, for_page(ask), ask)
+    services = _services_sheet(book, work)
+    groups = list(dict.fromkeys([*charts.CLIENT_GROUPS.values(), charts.OUTSIDE]))
+    _clients_sheet(book, clients, groups)
 
-    # What a client counts as on its own. An event that counts as something else for a reason of its own has the answer
-    # typed on its row, and every other event looks its client up.
-    clients = {}
-    for item in work:
-        if item.client is not None and shown(item.event.pk):
-            clients.setdefault(item.client.pk, (item.client, Counter()))[1][charts.client_group(item)] += 1
-    names = {pk: (client.name, found.most_common(1)[0][0]) for pk, (client, found) in clients.items()}
-    client_sheet_rows = sorted(names.values())
-    rows = []
-    for number, item in enumerate(work, 2):
-        visible = shown(item.event.pk)
-        name = item.client.name if item.client is not None else NO_CLIENT
-        group = charts.client_group(item)
-        looked_up = visible and item.client is not None and names[item.client.pk][1] == group
-        rows.append([short_year(fiscal_year_for(item.day)), item.event.pk, item.event.event_name if visible else HIDDEN,
-                     item.day, name if visible else '',
-                     Formula("=INDEX('Clients'!$B$2:$B$%d,MATCH($E%d,'Clients'!$A$2:$A$%d,0))" % (
-                         len(client_sheet_rows) + 1, number, len(client_sheet_rows) + 1)) if looked_up else group,
-                     'Yes' if item.is_sga_funded else 'No', item.value, charts.rental_fee_of(item), item.full_price,
-                     item.charged])
-    events = Data(book, 'Events', ['FY', 'Event ID', 'Event', 'Date', 'Client', 'Client type', 'SGA-funded',
-                                   'Service value $', 'Rental fee $', 'Full price $', 'Charged $'], rows,
-                  widths={'Event': 40, 'Client': 32, 'Client type': 22})
-    charge_rows = [[short_year(charge.year), charge.event_pk or '', charge.event if charge.event_pk is None
-                    or shown(charge.event_pk) else HIDDEN, charge.item, charge.kind.name if charge.kind else '',
-                    str(equipment or ''), amount] for charge in charges for equipment, amount in charge.parts]
-    lines = Data(book, 'Charges', ['FY', 'Event ID', 'Event', 'Charge', 'What it was for', 'Equipment type', 'Amount $'],
-                 charge_rows, widths={'Event': 36, 'Charge': 40, 'What it was for': 24, 'Equipment type': 24})
-    booked = Data(book, 'Services', ['FY', 'Event ID', 'Service', 'Booked', 'How many', 'Value $'], [
-        [short_year(fiscal_year_for(item.day)), item.event.pk, line.category_name,
-         line.item.name if line.kind == line.EXTRA else line.item.longname, line.quantity, line.net]
-        for item in work for line in item.lines], widths={'Service': 20, 'Booked': 36})
-    client_sheet = Data(book, 'Clients', ['Client', 'Client type'], client_sheet_rows,
-                        widths={'Client': 36, 'Client type': 24}, editable=('Client type',))
-
-    labels = [short_year(year) for year in years]
-    heads = [label + (' to date' if year == ask.fiscal_year else '') for label, year in zip(labels, years)]
-    groups = [*dict.fromkeys([charts.CLIENT_GROUPS[key] for key in charts.CLIENT_GROUPS] + [charts.OUTSIDE])]
-    # The summaries match a type word for word, so it is picked and not typed.
-    pick = DataValidation(type='list', formula1=_quoted(','.join(groups)), allow_blank=False, showErrorMessage=True,
-                          errorTitle='Client type', error='Pick one of the types in the list.')
-    pick.add('B2:B%d' % client_sheet.last)
-    client_sheet.sheet.add_data_validation(pick)
-    summary.heading('Events', heads)
-    summary.row('Events held', [events.count(FY=label) for label in labels], money=False)
-    summary.row('SGA-funded', [events.count(FY=label, **{'SGA-funded': 'Yes'}) for label in labels], money=False)
-    summary.heading('Money', heads)
-    for words, header in (('Service value', 'Service value $'), ("LNL's rental fee", 'Rental fee $'),
-                          ('Full price', 'Full price $'), ('Charged', 'Charged $')):
-        summary.row(words, [events.add_up(header, FY=label) for label in labels])
-    summary.heading('Events by client type', heads)
-    for group in groups:
-        summary.row(group, [events.count(FY=label, Client_type=group) for label in labels], money=False)
-    summary.heading('Service value by client type', heads)
-    for group in groups:
-        summary.row(group, [events.add_up('Service value $', FY=label, Client_type=group) for label in labels])
-    summary.heading('Service value by service', heads)
-    for name in activity.category_names():
-        summary.row(name, [booked.add_up('Value $', FY=label, Service=name) for label in labels])
-    summary.heading('Charges by what they were for', heads)
-    for kind in ChargeKind.objects.all():
-        summary.row(kind.name, [lines.add_up('Amount $', FY=label, What_it_was_for=kind.name) for label in labels])
-    _buy_or_rent(buying, lines, labels, heads, whole=[year < ask.fiscal_year for year in years])
-    _read_me(readme, labels)
+    labels = [short_year(year) for year in ask.years]
+    heads = charts.year_labels(ask, ' to date')
+    _summary(summary, events, charged, services, groups, labels, heads)
+    _buy_or_rent(buying, charged, labels, heads, whole=[year < ask.fiscal_year for year in ask.years])
+    _read_me(readme, ask)
     out = io.BytesIO()
     book.save(out)
     return out.getvalue()
 
 
-def _buy_or_rent(sheet, lines, labels, heads, whole):
+def _clients(work, ask):
+    """Each client of an event the reader may see, by its id: its name, and what most of its events count it as."""
+    found = {}
+    for item in work:
+        if item.client is not None and ask.may_see(item.event.pk):
+            found.setdefault(item.client.pk, (item.client.name, Counter()))[1][charts.client_group(item)] += 1
+    return {pk: (name, groups.most_common(1)[0][0]) for pk, (name, groups) in found.items()}
+
+
+def _events_sheet(book, work, clients, ask):
+    """A row for each event. Its client's type is looked up on Clients, so changing it there changes it here. An event that
+    counts as something else for a reason of its own has the answer typed on its row."""
+    last = len(clients) + 1
+    rows = []
+    for number, item in enumerate(work, 2):
+        seen, group = ask.may_see(item.event.pk), charts.client_group(item)
+        name = item.client.name if item.client is not None else NO_CLIENT
+        if seen and item.client is not None and clients[item.client.pk][1] == group:
+            group = Formula("=INDEX('Clients'!$B$2:$B$%d,MATCH($E%d,'Clients'!$A$2:$A$%d,0))" % (last, number, last))
+        rows.append([short_year(fiscal_year_for(item.day)), item.event.pk, item.event.event_name if seen else HIDDEN,
+                     item.day, name if seen else '', group, 'Yes' if item.is_sga_funded else 'No', item.value,
+                     charts.rental_fee_of(item), item.full_price, item.charged])
+    # The formula above finds the client's name in column E.
+    return Data(book, 'Events', ['FY', 'Event ID', 'Event', 'Date', 'Client', 'Client type', 'SGA-funded',
+                                 'Service value $', 'Rental fee $', 'Full price $', 'Charged $'], rows,
+                widths={'Event': 40, 'Client': 32, 'Client type': 22})
+
+
+def _charges_sheet(book, charges, ask):
+    """A row for each part of each charge."""
+    rows = []
+    for charge in charges:
+        # A multi-bill's charge is on no one event.
+        seen = charge.event_pk is None or ask.may_see(charge.event_pk)
+        for equipment, amount in charge.parts:
+            rows.append([short_year(charge.year), charge.event_pk or '', charge.event if seen else HIDDEN, charge.item,
+                         charge.kind.name if charge.kind else '', str(equipment or ''), amount])
+    return Data(book, 'Charges', ['FY', 'Event ID', 'Event', 'Charge', 'What it was for', 'Equipment type', 'Amount $'],
+                rows, widths={'Event': 36, 'Charge': 40, 'What it was for': 24, 'Equipment type': 24})
+
+
+def _services_sheet(book, work):
+    """A row for each service and extra an event booked."""
+    return Data(book, 'Services', ['FY', 'Event ID', 'Service', 'Booked', 'How many', 'Value $'], [
+        [short_year(fiscal_year_for(item.day)), item.event.pk, line.category_name,
+         line.item.name if line.kind == line.EXTRA else line.item.longname, line.quantity, line.net]
+        for item in work for line in item.lines], widths={'Service': 20, 'Booked': 36})
+
+
+def _clients_sheet(book, clients, groups):
+    """A row for each client, with a type to change. The summaries match a type word for word, so it is picked and not
+    typed."""
+    sheet = Data(book, 'Clients', ['Client', 'Client type'], sorted(clients.values()),
+                 widths={'Client': 36, 'Client type': 24}, editable=('Client type',))
+    pick = DataValidation(type='list', formula1=_quoted(','.join(groups)), allow_blank=False, showErrorMessage=True,
+                          errorTitle='Client type', error='Pick one of the types in the list.')
+    pick.add('B2:B%d' % sheet.last)
+    sheet.sheet.add_data_validation(pick)
+
+
+def _summary(sheet, events, charges, services, groups, labels, heads):
+    """The Summary sheet: formulas over the rest, a column for each year."""
+    sheet.heading('Events', heads)
+    sheet.row('Events held', [events.count(FY=label) for label in labels], money=False)
+    sheet.row('SGA-funded', [events.count(FY=label, **{'SGA-funded': 'Yes'}) for label in labels], money=False)
+    sheet.heading('Money', heads)
+    for words, header in (('Service value', 'Service value $'), ("LNL's rental fee", 'Rental fee $'),
+                          ('Full price', 'Full price $'), ('Charged', 'Charged $')):
+        sheet.row(words, [events.add_up(header, FY=label) for label in labels])
+    sheet.heading('Events by client type', heads)
+    for group in groups:
+        sheet.row(group, [events.count(FY=label, Client_type=group) for label in labels], money=False)
+    sheet.heading('Service value by client type', heads)
+    for group in groups:
+        sheet.row(group, [events.add_up('Service value $', FY=label, Client_type=group) for label in labels])
+    sheet.heading('Service value by service', heads)
+    for name in activity.category_names():
+        sheet.row(name, [services.add_up('Value $', FY=label, Service=name) for label in labels])
+    sheet.heading('Charges by what they were for', heads)
+    for kind in ChargeKind.objects.all():
+        sheet.row(kind.name, [charges.add_up('Amount $', FY=label, What_it_was_for=kind.name) for label in labels])
+
+
+def _buy_or_rent(sheet, charges, labels, heads, whole):
     """What each type costs to hire, by year, and when buying it would pay off, by the prices in the yellow cells."""
     hired = ChargeKind.objects.filter(purpose=ChargeKind.Purpose.HIRED).first()
     types = list(EquipmentType.objects.all())
     sheet.heading('Gear hired in', heads)
     first = sheet.at
     for equipment in types:
-        sheet.row(equipment.name, [lines.add_up('Amount $', FY=label, What_it_was_for=hired.name if hired else '',
-                                                Equipment_type=equipment.name) for label in labels])
+        sheet.row(equipment.name, [charges.add_up('Amount $', FY=label, What_it_was_for=hired.name if hired else '',
+                                                  Equipment_type=equipment.name) for label in labels])
     sheet.heading('Buy or rent', ['Hired a year', 'Price to buy', 'Upkeep a year', 'Percent replaced', 'Saved a year',
                                   'Years to pay off'])
     cells = [get_column_letter(column) for column, is_whole in enumerate(whole, 2) if is_whole]
     for offset, equipment in enumerate(types):
         if equipment.purpose:
             continue
-        at = sheet.at
-        yearly = Formula('=(%s)/%d' % ('+'.join('%s%d' % (cell, first + offset) for cell in cells), len(cells))) \
-            if cells else ZERO
+        at, hired_at = sheet.at, first + offset
+        yearly = (Formula('=(%s)/%d' % ('+'.join('%s%d' % (cell, hired_at) for cell in cells), len(cells)))
+                  if cells else ZERO)
+        # B to G: hired a year, price, upkeep, percent replaced, saved a year, years to pay off.
         sheet.row(equipment.name, [yearly, equipment.purchase_price, equipment.yearly_upkeep, equipment.replace_percent,
                                    Formula('=B%d*E%d/100-D%d' % (at, at, at)),
                                    Formula('=IF(AND(C%d>0,F%d>0),C%d/F%d,"")' % (at, at, at, at))], editable=(1, 2, 3))
         sheet.sheet.cell(at, 5).number_format, sheet.sheet.cell(at, 7).number_format = '0', '0.0'
 
 
-def _read_me(sheet, labels):
+def _read_me(sheet, ask):
     sheet.column_dimensions['A'].width = 110
     for number, words in enumerate((
-            'Lens and Lights: %s to %s' % (labels[0], labels[-1]),
+            'Lens and Lights: %s' % charts.span(ask.years),
             'Events, Charges, Services and Clients are what the site worked out, a row for each. Summary and Buy or rent are '
             'formulas over them.',
             "Change a client's type on Clients, or a price, upkeep or percent in a yellow cell on Buy or rent, and the rest "
@@ -262,4 +291,3 @@ def _read_me(sheet, labels):
             "An event you can't see on the site is here without its name, so the totals hold."), 1):
         cell = sheet.cell(number, 1, words)
         cell.font, cell.alignment = Font(bold=number == 1, **FACE), Alignment(wrap_text=True, vertical='top')
-

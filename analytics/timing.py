@@ -5,11 +5,11 @@ from django.utils import timezone
 
 from events import terms
 from finance.models import fiscal_year_for
-from finance.reports import Column, Stat, percent
+from finance.reports import Column, percent
 
 from . import charts
-from .charts import (COLORS, COUNTED_NOTE, GRAY, HEAT, SHADES, STACKED, Answer, Chart, Series, during, in_years, span, year_labels,
-                     year_spans, years_select)
+from .charts import (COLORS, COUNTED_NOTE, GRAY, HEAT, SHADES, STACKED, YEARS, Answer, Chart, Series, day_of, during,
+                     in_years, span, tile, year_labels, year_spans)
 
 TITLE = 'Timing'
 #: How far ahead a request came: ``(words, under this many days)``.
@@ -28,13 +28,13 @@ NOTES = (
 )
 
 
-def load(ask):
-    ask.term = None
-    return charts.load(ask, recent_priced=False, clients=False)
-
-
 def selects(ask):
-    return [years_select(ask)]
+    return [YEARS.select(ask)]
+
+
+def load(ask):
+    """The shows of the years asked for and the last two, with neither their prices nor who they were for."""
+    return charts.load(ask, recent_priced=False, clients=False)
 
 
 def weeks(work, ask):
@@ -46,12 +46,15 @@ def weeks(work, ask):
             rows.setdefault(term, Counter())[terms.week_of(term, item.day)] += 1
     shown = sorted(rows, key=lambda term: term.first)
     longest = max((terms.weeks_in(term) for term in shown), default=0)
+    after = longest + 1
 
     def cell(term, step):
         """A week the term doesn't have, or hasn't come to, is no cell at all, where one with no events is a zero."""
         own = terms.weeks_in(term)
-        week = own + 1 if step == longest + 1 else step
-        if step != longest + 1 and step > own or term.last > ask.today and week > terms.week_of(term, ask.today):
+        week = own + 1 if step == after else step
+        not_in_term = step != after and step > own
+        still_to_come = term.last > ask.today and week > terms.week_of(term, ask.today)
+        if not_in_term or still_to_come:
             return None
         return rows[term][week]
     names = ['Before'] + ['Wk %d' % week for week in range(1, longest + 1)] + ['After']
@@ -71,7 +74,7 @@ def hours(work, ask):
     rows = range(min(hour for hour, _ in grid), max(hour for hour, _ in grid) + 1) if grid else ()
     return Answer(['%d %s' % (hour % 12 or 12, 'am' if hour < 12 else 'pm') for hour in rows],
                   [Series(name, [grid[hour, day] for hour in rows], COLORS[0]) for day, name in enumerate(WEEKDAYS)],
-                  'Starts', shape=HEAT, covers='Events by the hour they start, %s.' % span(ask))
+                  'Starts', shape=HEAT, covers='Events by the hour they start, %s.' % span(ask.years))
 
 
 def days_ahead(event):
@@ -90,12 +93,13 @@ def _notice(event):
 def notice(work, ask):
     """How far ahead events were asked for, each year. The bands are a scale, so they are shades of one color, the
     shortest notice the strongest."""
-    years, counts = sorted(ask.years), Counter()
+    counts = Counter()
     for item in in_years(work, ask):
         counts[fiscal_year_for(item.day), _notice(item.event)] += 1
     names = [(words, SHADES[-1 - index]) for index, (words, _) in enumerate(NOTICE)] + [(ENTERED_AFTER, GRAY)]
-    return Answer(year_labels(ask), [Series(name, [counts[year, name] for year in years], color) for name, color in names],
-                  'Fiscal year', shape=STACKED, spans=year_spans(ask), covers='Events held, by how long before they started they were put in.')
+    return Answer(year_labels(ask), [Series(name, [counts[year, name] for year in ask.years], color) for name, color in names],
+                  'Fiscal year', shape=STACKED, spans=year_spans(ask),
+                  covers='Events held, by how long before they started they were put in.')
 
 
 def at_once(work):
@@ -109,21 +113,21 @@ def at_once(work):
     for moment, step in sorted(moments):
         running += step
         if step > 0:
-            day = timezone.localtime(moment).date()
+            day = day_of(moment)
             by_day[day] = max(by_day[day], running)
     return max(by_day.values(), default=0), by_day
 
 
 def overlaps(work, ask):
     """How many days had two events running at once, and three or more, each year."""
-    years, by_year = sorted(ask.years), defaultdict(list)
+    by_year = defaultdict(list)
     for item in work:
         by_year[fiscal_year_for(item.day)].append(item)
-    found = {year: at_once(by_year[year]) for year in years}
-    two = [sum(1 for most in found[year][1].values() if most == 2) for year in years]
-    more = [sum(1 for most in found[year][1].values() if most > 2) for year in years]
+    found = [at_once(by_year[year]) for year in ask.years]
+    two = [sum(1 for running in by_day.values() if running == 2) for _, by_day in found]
+    more = [sum(1 for running in by_day.values() if running > 2) for _, by_day in found]
     return Answer(year_labels(ask), [Series('Two at once', two, COLORS[0]), Series('Three or more', more, COLORS[1]),
-                                      Series('Most at once', [found[year][0] for year in years], COLORS[0], drawn=False)],
+                                     Series('Most at once', [most for most, _ in found], COLORS[0], drawn=False)],
                   'Fiscal year', shape=STACKED, spans=year_spans(ask), empty='No two events at once',
                   covers='Days with events running at the same time, from each one\'s start to its end.')
 
@@ -140,20 +144,14 @@ CHARTS = (
 def tiles(work, ask):
     """This fiscal year so far beside the same days of last year: events, the share asked for at short notice, and the
     most running at once."""
-    this = ask.this_year
-    last = this.year_earlier()
-    now, then = during(work, this), during(work, last)
+    now, then = during(work, ask.this_year), during(work, ask.last_year)
 
     def short(items):
         known = [days for days in (days_ahead(item.event) for item in items) if days is not None]
         return percent(sum(1 for days in known if days < SHORT), len(known)) if known else None
-
-    def earlier(figure):
-        return '%s in %s' % (figure, last.label)
     before = short(then)
     return [
-        Stat('Events, %s' % this.label, len(now), earlier(len(then)), kind=Column.NUMBER),
-        Stat('Under two weeks ahead, %s' % this.label, short(now),
-             earlier('%s%%' % before) if before is not None else '', kind=Column.PERCENT),
-        Stat('Most at once, %s' % this.label, at_once(now)[0], earlier(at_once(then)[0]), kind=Column.NUMBER),
+        tile(ask, 'Events', len(now), len(then)),
+        tile(ask, 'Under two weeks ahead', short(now), '%s%%' % before if before is not None else None, kind=Column.PERCENT),
+        tile(ask, 'Most at once', at_once(now)[0], at_once(then)[0]),
     ]

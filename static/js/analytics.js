@@ -1,8 +1,9 @@
 /* The analytics page's charts, drawn by Chart.js 2.4, which the page loads first.
    One function draws any chart from its answer (analytics/charts.py, Answer.payload): stacked bars, lines,
    horizontal bars, ranges (a bar from the first series to the third, with a mark at the second) or a heatmap (a row
-   for each label, a cell for each series). The answers arrive in a json_script block, so nothing is escaped by hand. A series names its color
-   as one of the site's tokens, which is read again when the page switches between light and dark. */
+   for each label, a cell for each series). The answers arrive in a json_script block, so nothing is escaped by hand.
+   A series names its color as one of the site's tokens, which is read again when the page switches between light and
+   dark. */
 (function () {
     'use strict';
 
@@ -195,90 +196,133 @@
         }
     });
 
-    function draw(canvas, answer) {
+    /* Whether an answer's labels go down the side and its figures along the bottom. */
+    function isAcross(answer) { return ['bars', 'range', 'heat'].indexOf(answer.shape) !== -1; }
+
+    /* How an answer's figures are written: money, a percentage or a plain count. */
+    function writer(answer) {
+        return answer.unit === 'money' ? money : function (value) { return value + (answer.percent ? '%' : ''); };
+    }
+
+    /* The axis of figures. */
+    function figuresAxis(answer) {
+        if (answer.shape === 'heat') { return columnsAxis(answer); }
+        var axis = {ticks: {beginAtZero: true, callback: writer(answer)}};
+        if (answer.unit !== 'money') {
+            /* A count's axis has no half events on it, and no line for one. */
+            axis.afterBuildTicks = function (scale) {
+                scale.ticks = scale.ticks.filter(function (value) { return value % 1 === 0; });
+            };
+        }
+        return axis;
+    }
+
+    /* A heatmap's axis along the bottom, where a column's name stands under the middle of its cells. */
+    function columnsAxis(answer) {
+        return {
+            ticks: {min: 0, max: answer.series.length, stepSize: 0.5, autoSkip: false, maxRotation: 60,
+                callback: function (value) { return value % 1 ? answer.series[Math.floor(value)].label : ''; }},
+            /* Chart.js tilts the names by the room between two ticks, which here is half a cell. */
+            afterCalculateTickRotation: function (scale) {
+                var widest = Math.max.apply(null, answer.series.map(function (series) {
+                    return scale.ctx.measureText(series.label).width;
+                }));
+                if (widest + 6 <= 2 * (scale.getPixelForTick(1) - scale.getPixelForTick(0))) { scale.labelRotation = 0; }
+            }
+        };
+    }
+
+    /* The axis of names down the side of a chart that goes across. A long name would be cut off at the canvas's edge,
+       and on a phone would leave the bars little room. The table under the chart has it whole. */
+    function namesAxis(canvas, answer) {
+        var axis = {ticks: {callback: function (label) {
+            var most = canvas.clientWidth < NARROW ? SHORT_LABEL : LONG_LABEL;
+            return String(label).length > most ? String(label).slice(0, most - 1) + '\u2026' : label;
+        }}};
+        /* A heatmap's rows touch, with no line between them. */
+        return answer.shape !== 'heat' ? axis :
+            Object.assign(axis, {categoryPercentage: 1, barPercentage: 1, gridLines: {display: false}});
+    }
+
+    /* A swatch is its series' own color, also where its first bar is a gray one, and for a line its points' shape.
+       Pressing one hides the series, with its muted points. A range and a heatmap have no legend. */
+    function legend(answer) {
         var lines = answer.shape === 'lines';
+        var none = answer.shape === 'range' || answer.shape === 'heat';
+        return {
+            display: answer.series.length > 1 && !none,
+            position: 'bottom',
+            onClick: function (event, item) {
+                var chart = this.chart;
+                var hide = chart.isDatasetVisible(item.datasetIndex);
+                chart.data.datasets.forEach(function (dataset, index) {
+                    if (index % answer.series.length === item.datasetIndex) {
+                        chart.getDatasetMeta(index).hidden = hide;
+                    }
+                });
+                chart.update();
+            },
+            labels: {usePointStyle: lines, generateLabels: function (chart) {
+                if (none) { return []; }  // asked for even with no legend, and its series are one bar
+                return answer.series.map(function (series, index) {
+                    return {text: series.label, fillStyle: token(series.color), strokeStyle: token(series.color),
+                            lineWidth: lines ? 2 : 0, pointStyle: SHAPES[index % SHAPES.length],
+                            hidden: !chart.isDatasetVisible(index), datasetIndex: index};
+                });
+            }}
+        };
+    }
+
+    /* The words beside the pointer. */
+    function tooltip(answer) {
         var range = answer.shape === 'range';
         var heat = answer.shape === 'heat';
-        var across = answer.shape === 'bars' || range || heat;
-        var stacked = answer.shape === 'stacked' || range || heat;
-        var tick = answer.unit === 'money' ? money : function (value) { return value + (answer.percent ? '%' : ''); };
-        var figures = {beginAtZero: true, callback: tick};
-        /* A count's axis has no half events on it, and no line for one. */
-        var scale = answer.unit === 'money' ? {} : {afterBuildTicks: function (axis) {
-            axis.ticks = axis.ticks.filter(function (value) { return value % 1 === 0; });
-        }};
-        if (heat) {
-            /* A column's name stands under the middle of its cells. */
-            figures = {min: 0, max: answer.series.length, stepSize: 0.5, autoSkip: false, maxRotation: 60, callback: function (value) {
-                return value % 1 ? answer.series[Math.floor(value)].label : '';
-            }};
-            /* Chart.js tilts the names by the room between two ticks, which here is half a cell. */
-            scale = {afterCalculateTickRotation: function (axis) {
-                var widest = Math.max.apply(null, answer.series.map(function (series) {
-                    return axis.ctx.measureText(series.label).width;
-                }));
-                if (widest + 6 <= 2 * (axis.getPixelForTick(1) - axis.getPixelForTick(0))) { axis.labelRotation = 0; }
-            }};
+        var across = isAcross(answer);
+        var written = writer(answer);
+        function words(item, data) {
+            var dataset = data.datasets[item.datasetIndex];
+            if (heat) {
+                var value = answer.series[item.datasetIndex].data[item.index];
+                return dataset.label + ': ' + (value === null ? 'none' : written(value));
+            }
+            if (range) {
+                return dataset.clear ? [] : 'Median ' + written(answer.series[1].data[item.index]) + ', middle half ' +
+                    written(answer.series[0].data[item.index]) + ' to ' + written(answer.series[2].data[item.index]);
+            }
+            return dataset.label + ': ' + written(across ? item.xLabel : item.yLabel);
         }
-        var rows = heat ? {categoryPercentage: 1, barPercentage: 1, gridLines: {display: false}} : {};
+        return {
+            /* Sideways bars go by the row under the pointer. The nearest bar can be one of another row. */
+            mode: heat ? 'nearest' : (across ? 'y' : 'index'),
+            intersect: heat,
+            displayColors: !range && !heat,
+            callbacks: {
+                /* The whole name, where the axis may have cut it. */
+                title: function (items) { return items.length ? answer.labels[items[0].index] : ''; },
+                label: words
+            }
+        };
+    }
+
+    function draw(canvas, answer) {
+        var across = isAcross(answer);
+        var stacked = ['stacked', 'range', 'heat'].indexOf(answer.shape) !== -1;
+        var bottom = across ? figuresAxis(answer) : {};
+        var side = across ? namesAxis(canvas, answer) : figuresAxis(answer);
         var chart = new Chart(canvas, {
-            type: lines ? 'line' : (across ? 'horizontalBar' : 'bar'),
-            data: {
-                labels: answer.labels,
-                datasets: datasets(answer)
-            },
+            type: answer.shape === 'lines' ? 'line' : (across ? 'horizontalBar' : 'bar'),
+            data: {labels: answer.labels, datasets: datasets(answer)},
             options: {
-                range: range ? answer : null,
-                heat: heat ? answer : null,
+                /* What the three plugins above draw from, for the charts that have it. */
+                range: answer.shape === 'range' ? answer : null,
+                heat: answer.shape === 'heat' ? answer : null,
                 milestones: answer.marks.length ? answer : null,
                 maintainAspectRatio: false,
-                /* A swatch is its series' own color, also where its first bar is a gray one, and for a line its
-                   points' shape. Pressing one hides the series, with its muted points. */
-                legend: {display: answer.series.length > 1 && !range && !heat, position: 'bottom',
-                    onClick: function (event, item) {
-                        var chart = this.chart;
-                        var hide = chart.isDatasetVisible(item.datasetIndex);
-                        chart.data.datasets.forEach(function (dataset, index) {
-                            if (index % answer.series.length === item.datasetIndex) {
-                                chart.getDatasetMeta(index).hidden = hide;
-                            }
-                        });
-                        chart.update();
-                    },
-                    labels: {usePointStyle: lines, generateLabels: function (chart) {
-                        if (range || heat) { return []; }  // asked for even with no legend, and its series are one bar
-                        return answer.series.map(function (series, index) {
-                            return {text: series.label, fillStyle: token(series.color), strokeStyle: token(series.color),
-                                    lineWidth: lines ? 2 : 0, pointStyle: SHAPES[index % SHAPES.length],
-                                    hidden: !chart.isDatasetVisible(index), datasetIndex: index};
-                        });
-                    }}},
-                /* Sideways bars go by the row under the pointer. The nearest bar can be one of another row. */
-                tooltips: {mode: heat ? 'nearest' : (across ? 'y' : 'index'), intersect: heat, displayColors: !range && !heat,
-                    /* The whole name, where the axis may have cut it. */
-                    callbacks: {title: function (items) { return items.length ? answer.labels[items[0].index] : ''; },
-                    label: function (item, data) {
-                        if (heat) {
-                            var value = answer.series[item.datasetIndex].data[item.index];
-                            return data.datasets[item.datasetIndex].label + ': ' + (value === null ? 'none' : tick(value));
-                        }
-                        if (range && data.datasets[item.datasetIndex].clear) { return []; }
-                        if (range) {
-                            return 'Median ' + tick(answer.series[1].data[item.index]) + ', middle half ' +
-                                tick(answer.series[0].data[item.index]) + ' to ' + tick(answer.series[2].data[item.index]);
-                        }
-                        return data.datasets[item.datasetIndex].label + ': ' + tick(across ? item.xLabel : item.yLabel);
-                    }}
-                },
+                legend: legend(answer),
+                tooltips: tooltip(answer),
                 scales: {
-                    xAxes: [Object.assign({stacked: stacked, ticks: across ? figures : {}, gridLines: {display: !heat}},
-                        across ? scale : {})],
-                    /* A long name would be cut off at the canvas's edge, and on a phone would leave the bars little
-                       room. The table under the chart has it whole. */
-                    yAxes: [Object.assign({stacked: stacked, ticks: across ? {callback: function (label) {
-                        var most = canvas.clientWidth < NARROW ? SHORT_LABEL : LONG_LABEL;
-                        return String(label).length > most ? String(label).slice(0, most - 1) + '\u2026' : label;
-                    }} : figures}, across ? rows : scale)]
+                    xAxes: [Object.assign({stacked: stacked, gridLines: {display: answer.shape !== 'heat'}}, bottom)],
+                    yAxes: [Object.assign({stacked: stacked}, side)]
                 }
             }
         });

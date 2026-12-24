@@ -11,7 +11,7 @@ Security findings are in `deep-review-2026-12-24-private.md`, which git does not
 - Baseline (d7df900e): 4,203 tests, with only the three that always fail on Windows. `flake8 --select F,E722` clean outside old migrations. `makemigrations --check` clean. The migrations the branch adds pass forward and back on SQLite and MariaDB.
 - Sweep 1, UI: done. Three readers photographed the analytics tabs, the reports and charges, and one page of each kind in the rest of the site, at phone, tablet and desktop width in both color modes, as an ordinary officer, a member and signed out. 4,218 tests, the same three failing.
 - Sweep 2, speed: done. Two readers measured every analytics page and 617 pages of the rest of the site, before and after, on a copy of the database. 4,231 tests, the same three failing. No migration.
-- Sweep 3, structure: not started.
+- Sweep 3, structure: done. Two readers went over the analytics app, which was written in one night, and everything else that changed since the last review with the longest and most deeply nested functions left. 4,225 tests, the same three failing. No migration. Nothing people see or do changed: 2,248 analytics answers for six sorts of reader, 492 drawn charts and 281 answers from the rest of the site were compared before and after.
 - Sweep 4, documentation: not started.
 - Sweep 5, security and permissions: not started.
 - Sweep 6, everything else: not started.
@@ -68,6 +68,16 @@ To be written when the six sweeps are done.
 - **Finance:** a query for each line on a funding request's page and on the encumbrance form.
 - **Client categories:** reading them costs finance's pages no query a row and at most one a page.
 
+### Sweep 3: structure
+
+- **Analytics:** what a tab has to have is written down at the top of `charts.py`, and every tab has all of it. Every choice is a `Choice` read from the address, where some were fields of `Ask`.
+- **Analytics:** finding charges (`charges.py`) is apart from drawing them (`money.py`), and the pages that sort them are `charge_views.py`. The long functions (loading the crew, the crew and To check reports, the workbook, drawing a chart) are split into named parts, and helpers written up to four times are written once.
+- **Analytics:** every report takes the same question and gives back the same kind of answer, so the view has no special cases. The tests share one set of invented shows (`analytics/tests/util.py`).
+- **Finance:** the client type rule asks the category in one place, and its cached list is an ordinary row in `apps.py`. The ledger's filters, a refused queue entry, saving opening balances and comparing two versions of a line are functions of their own.
+- **Finance:** two helpers analytics uses have public names (`date_words`, `plural`).
+- **Removed as unused:** the `get_item` template filter and `FRLineItemForm.BUDGET_ONLY`.
+- **Small repeats:** a doubled test in the approval view, four hand-written file reads in `release.py`, and a hand-written walk of the templates in a test.
+
 ## Left alone
 
 ### Sweep 1: UI
@@ -83,3 +93,9 @@ To be written when the six sweeps are done.
 - The crew chief report rule (`events.reports.duties`) loads whole people and events, about a fifth of the Crew tab's time over ten years. The Hall of Shame and the reminders read the same rows, so naming the columns needs care for a small gain.
 - `icons.css` lists every icon, because a quick link can use any of them.
 - Django's own delete pages in the admin ask thousands of queries for a category. Nobody opens them often.
+
+### Sweep 3: structure
+
+- The admin's querysets that load a list's relations each differ for a reason. Most already use Django's own setting for it.
+- `work_split` and `activity_trends` are long, but each builds one report from top to bottom.
+- Finance's dashboard, upload and queue views are long and read in order. Splitting them means passing five or six values around.

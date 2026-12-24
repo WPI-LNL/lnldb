@@ -693,16 +693,20 @@ def _counts_as(category_id):
     return held[category_id]
 
 
-def _answer_from_category(counts_as, source):
-    external = counts_as == 'external'
+def _category_answer(category_id, source):
+    """ What a client category answers, or ``None`` when it leaves it to the Workday fund. """
+    counts_as = _counts_as(category_id)
+    if not counts_as:
+        return None
+    external = counts_as == 'external'  # ClientCategory.CountsAs.EXTERNAL, the one ClientType has no word for
     return ClientAnswer(ClientType.DEPARTMENT if external else ClientType(counts_as), external, source)
 
 
 def _org_answer(org, event_fund=None):
     """ What a client is: its category's word, else the event's own fund, else the client's. """
-    counts_as = _counts_as(getattr(org, 'category_id', None))
-    if counts_as:
-        return _answer_from_category(counts_as, "the client's category")
+    answer = _category_answer(getattr(org, 'category_id', None), "the client's category")
+    if answer is not None:
+        return answer
     if event_fund is not None:
         return ClientAnswer(_client_type_of_fund(event_fund), False, "the event's Workday fund")
     fund = getattr(org, 'workday_fund', None)
@@ -734,10 +738,8 @@ def client_type_answer(event):
         return ClientAnswer(ClientType.UNKNOWN, False, 'nothing on file')
     if event.lnl_own:
         return ClientAnswer(ClientType.INTERNAL, False, "ticked LNL's own")
-    counts_as = _counts_as(getattr(event, 'category_override_id', None))
-    if counts_as:
-        return _answer_from_category(counts_as, 'set on this event')
-    return _org_answer(client_of(event), getattr(event, 'workday_fund', None))
+    return (_category_answer(getattr(event, 'category_override_id', None), 'set on this event')
+            or _org_answer(client_of(event), getattr(event, 'workday_fund', None)))
 
 
 def client_type_for(event):
@@ -775,8 +777,9 @@ def changes_client_type(org, fund):
     a department, or the other way round.
 
     With no category to say, the fund on file is what classifies the client's
-    events that have none of their own (:func:`client_type_answer`), so one show paid from another
-    department's fund must not reclassify the rest of them.
+    events that have none of their own (:func:`client_type_answer`), so one
+    show paid from another department's fund must not reclassify the rest of
+    them.
     """
     held = getattr(org, 'workday_fund', None)
     return (held is not None and fund is not None

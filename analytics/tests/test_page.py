@@ -12,7 +12,7 @@ from django.utils.html import escape
 
 from analytics.charts import SERVICE_VALUE_NOTE
 from analytics.reports import activity_trends
-from analytics.tests.test_charts import Shows, new_client
+from analytics.tests.util import PageShows, new_client
 from data.tests.util import ViewTestCase
 from events.tests.generators import OrgFactory
 from finance.tests.test_activity import TODAY, show, when
@@ -55,15 +55,12 @@ class PermissionTests(ViewTestCase):
         self.assertFalse(readers.permissions.exists())
 
 
-class PageTests(Shows, ViewTestCase):
-    """The invented shows of ``analytics.tests.test_charts``, with today held at October 2, 2026."""
+class PageTests(PageShows, ViewTestCase):
+    """The Overview tab."""
 
     def setUp(self):
         super().setUp()
-        self.user.user_permissions.add(Permission.objects.get(codename='view_analytics'))
-        patcher = mock.patch('analytics.views.timezone.localdate', return_value=TODAY)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.allow('view_analytics')
 
     def get(self, **params):
         response = self.client.get(reverse('analytics:charts'), params)
@@ -164,7 +161,7 @@ class PageTests(Shows, ViewTestCase):
         self.assertEqual(response.context['tiles'][0].value, 4)
         self.assertNotContains(response, 'Quiet Dinner')
 
-        self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
+        self.allow('view_hidden_event')
         clients = self.drawn()['clients']
         self.assertEqual(dict(zip(clients['labels'], clients['series'][0]['data'])),
                          {'Masque': 2, 'Music Department': 1})
@@ -211,13 +208,6 @@ class PageTests(Shows, ViewTestCase):
                 self.book(show('More', when(2026, 9, 4), new_client(), sensitive=True), self.l2, self.s2)
         self.assertQueriesHold(reverse('analytics:charts'), add)
 
-    def test_the_longest_view_asks_no_more_as_old_and_new_events_are_added(self):
-        def add(count):
-            for number in range(count):
-                self.book(show('More', when(2026, 9, 4), new_client(), sensitive=True), self.l2, self.s2)
-                self.book(show('Older', when(2019 + number, 9, 4), new_client()), self.l2, self.s2)
-        self.assertQueriesHold(reverse('analytics:charts') + '?years=10', add)
-
     def test_one_charts_csv_loads_the_older_years_only_for_the_chart_that_reads_them(self):
         self.book(show('Long Ago', when(2020, 9, 10), self.student), self.l2)
         from analytics import overview
@@ -241,21 +231,13 @@ class PageTests(Shows, ViewTestCase):
         json.dumps(self.drawn(count='value', split='service'))
 
 
-class MoneyPageTests(Shows, ViewTestCase):
-    """The Money tab, on the same invented shows."""
+class MoneyPageTests(PageShows, ViewTestCase):
+    """The Money tab."""
 
     def setUp(self):
         super().setUp()
-        self.user.user_permissions.add(Permission.objects.get(codename='view_analytics'))
-        patcher = mock.patch('analytics.views.timezone.localdate', return_value=TODAY)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.allow('view_analytics')
         self.url = reverse('analytics:money')
-
-    def test_it_refuses_someone_without_the_permission(self):
-        self.user.user_permissions.clear()
-        self.assertEqual(self.client.get(self.url).status_code, 403)
-        self.assertEqual(self.client.get(self.url, {'csv': 'worth'}).status_code, 403)
 
     def test_it_draws_its_charts_under_the_menus_that_change_both(self):
         response = self.client.get(self.url)
@@ -281,10 +263,3 @@ class MoneyPageTests(Shows, ViewTestCase):
         self.assertIn(['Student organizations', '400.00', '400.00', '400.00', '8', '595.00'], rows)
         self.assertIn(['Departments', '', '300.00', '', '2', '300.00'], rows)
         self.assertEqual(self.client.get(self.url, {'csv': 'clients'}).status_code, 404)
-
-    def test_it_asks_no_more_as_events_are_added(self):
-        def add(count):
-            for number in range(count):
-                self.book(show('More', when(2026, 9, 4), new_client()), self.l2, self.s2)
-                self.book(show('Older', when(2019 + number, 9, 4), new_client()), self.l2, self.s2)
-        self.assertQueriesHold(self.url + '?years=10', add)

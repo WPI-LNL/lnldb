@@ -4,16 +4,13 @@ import datetime
 from django.test import TestCase
 
 from analytics import timing
-from analytics.tests.test_charts import Shows
+from analytics.tests.util import Shows
 from events.models import BaseEvent
 from finance.tests.test_activity import show, when
 
 
 class TimingTests(Shows, TestCase):
-
-    def answer(self, key, **choices):
-        ask = self.ask(**choices)
-        return {chart.key: chart for chart in timing.CHARTS}[key].answer(timing.load(ask), ask)
+    tab = timing
 
     def put_in(self, event, days):
         """Have been put in the database so many days before it started."""
@@ -52,5 +49,4 @@ class TimingTests(Shows, TestCase):
         at(1), at(2)
         answer = self.answer('overlaps')
         self.assertEqual([series.data[-1] for series in answer.series], [0, 1, 3])
-        ask = self.ask()
-        self.assertEqual(timing.tiles(timing.load(ask), ask)[2].value, 3)
+        self.assertEqual(timing.tiles(*self.loaded())[2].value, 3)

@@ -18,7 +18,7 @@ from django.test import RequestFactory, TestCase, override_settings
 
 from finance.models import ParsedTransaction, TransactionStatus, WorkdayTransaction
 from finance.templatetags.finance_extras import (abs_value, asset, burndown_bar, entry_badge, filter_url,
-                                                 get_item, indent_px, money, money_class, or_dash,
+                                                 indent_px, money, money_class, or_dash,
                                                  pager, percent_of, sort_indicator, sort_url,
                                                  status_badge)
 from finance.tests.util import category, fund
@@ -202,17 +202,6 @@ class OrDashTests(TestCase):
 
 
 class SmallHelperTests(TestCase):
-    def test_get_item_reads_a_dictionary_in_a_template(self):
-        self.assertEqual(get_item({'a': 1}, 'a'), 1)
-
-    def test_get_item_on_a_missing_key_is_none(self):
-        self.assertIsNone(get_item({'a': 1}, 'b'))
-
-    def test_get_item_on_something_that_is_not_a_mapping_is_none(self):
-        """ Templates silence exceptions, so this must not become a blank page. """
-        self.assertIsNone(get_item(None, 'a'))
-        self.assertIsNone(get_item('a string', 'a'))
-
     def test_indent_px_scales_the_tree_depth(self):
         self.assertEqual(indent_px(0), 0)
         self.assertEqual(indent_px(2), 36)

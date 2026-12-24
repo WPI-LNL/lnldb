@@ -276,7 +276,7 @@ def short_year(fiscal_year):
     return 'FY%02d' % (fiscal_year % 100)
 
 
-def _day(value):
+def date_words(value):
     """ A date as the app writes it everywhere else. """
     return date_format(value, 'M j, Y')
 
@@ -336,7 +336,7 @@ class Period:
         """ The first and last day, or nothing for every year. """
         if not self.is_bounded:
             return ''
-        return '%s – %s' % (_day(self.first), _day(self.last))
+        return '%s – %s' % (date_words(self.first), date_words(self.last))
 
     @property
     def file_part(self):
@@ -646,10 +646,10 @@ def income_and_spending(period, is_projection=None, fund=None):
         for _, stretch in periods[1:]:
             if stretch.is_bounded and stretch.first < start:
                 warnings.append("The ledger starts on %s, so the %s column has nothing "
-                                "from before then." % (_day(start), stretch.label))
+                                "from before then." % (date_words(start), stretch.label))
     if skipped:
         notes.append("Nothing is compared with %s: the ledger starts on %s, after it ended."
-                     % (' or '.join(stretch.label for stretch in skipped), _day(start)))
+                     % (' or '.join(stretch.label for stretch in skipped), date_words(start)))
 
     return Report('income-and-spending', 'Income and spending', period.label, period.dates,
                   period.file_part + (('-' + fund.slug) if fund is not None else ''),
@@ -661,7 +661,7 @@ def _dollars(value):
     return dollars(money(value))
 
 
-def _plural(count, one, many):
+def plural(count, one, many):
     """ ``"1 event"``, ``"3 events"``. """
     return '%s %s' % (count, one if count == 1 else many)
 
@@ -737,7 +737,7 @@ def _account_checks(account):
                         "opening and closing, and the account total, are unknown. Its "
                         "movements are still right." % account.code)
     for checkpoint in account.checkpoints:
-        said, on = _dollars(checkpoint.checkpoint.balance), _day(checkpoint.checkpoint.as_of)
+        said, on = _dollars(checkpoint.checkpoint.balance), date_words(checkpoint.checkpoint.as_of)
         if checkpoint.difference:
             warnings.append("%s: Workday said %s on %s, but the ledger makes it %s, %s "
                             "apart. Lines are missing or were imported twice."
@@ -819,7 +819,7 @@ def fund_balances(fiscal_year, today=None):
         sections.append(_account_section(account))
         if account.cash_known:
             stats.append(Stat('%s cash' % account.code, account.closing_cash,
-                              'on %s' % _day(account.last)))
+                              'on %s' % date_words(account.last)))
         account_notes, account_warnings = _account_checks(account)
         notes += account_notes
         warnings += account_warnings
@@ -835,8 +835,8 @@ def fund_balances(fiscal_year, today=None):
                         "paid for, marked No bill needed, or closed. Billed, not paid is what "
                         "bills not yet paid still owe; free once paid adds it to what is free "
                         "and takes off the costs waiting for those same events."
-                     % (_day(year.books_start),
-                        " The newest imported line is from %s." % _day(year.latest_line_date)
+                     % (date_words(year.books_start),
+                        " The newest imported line is from %s." % date_words(year.latest_line_date)
                         if year.latest_line_date else ''))
     if year.unassigned_lines:
         warnings.append("%s imported line%s carr%s no account code lnldb knows, so %s left "
@@ -848,7 +848,7 @@ def fund_balances(fiscal_year, today=None):
     close = FiscalYearClose.objects.filter(fiscal_year=fiscal_year).first()
     if close is not None:
         changes = balances.drift(close, year)
-        notes.append("%s was closed on %s." % (short_year(fiscal_year), _day(close.closed_on)))
+        notes.append("%s was closed on %s." % (short_year(fiscal_year), date_words(close.closed_on)))
         for code, what, then, now in changes:
             warnings.append("Changed since %s was closed: %s %s was %s, now %s."
                             % (short_year(fiscal_year), code, what, _dollars(then), _dollars(now)))
@@ -983,7 +983,7 @@ def event_report(period, is_projection=None, today=None):
              "only for its sub-rentals and one-off charges."]
     if start is not None:
         notes.append("Events before the books start (%s) are left out: their payments were "
-                     "never imported." % _day(start))
+                     "never imported." % date_words(start))
     if is_projection is not None:
         notes.append("Only films. Every entry linked to one counts, on either side." if is_projection else
                      "Films are left out. Every entry linked to the other events counts, on either side.")
@@ -1095,11 +1095,11 @@ def owed_to_lnl(is_projection=None, today=None):
 
     notes = ["As of %s. SGA is aged from the oldest spending it has not yet paid for, since "
              "it repays spending in order; a client from the day the bill went out."
-             % _day(today)]
+             % date_words(today)]
     start = books_start_date()
     if start is not None:
         notes.append("Bills for events before the books start (%s) are left out: their "
-                     "payments were never imported." % _day(start))
+                     "payments were never imported." % date_words(start))
     if _partition_words(is_projection):
         notes.append(_partition_words(is_projection))
     warnings = []
@@ -1115,7 +1115,7 @@ def owed_to_lnl(is_projection=None, today=None):
                         % (_dollars(receivables['owed'] - receivables['overpaid']),
                            _dollars(receivables['fund_owed'])))
 
-    return Report('owed-to-lnl', 'Owed to LNL', 'As of %s' % _day(today), '',
+    return Report('owed-to-lnl', 'Owed to LNL', 'As of %s' % date_words(today), '',
                   today.isoformat(), columns, sections, stats, notes, warnings)
 
 
@@ -1162,7 +1162,7 @@ def _unsettled_warning(lines, what):
     """ The spending still in the queue, which won't be on the form until it is settled. """
     one = len(lines) == 1
     return ("%s %s %s still in the queue, %s in all. Settle %s, or %s won't be on the form."
-            % (_plural(len(lines), 'Workday line', 'Workday lines'), what, 'is' if one else 'are',
+            % (plural(len(lines), 'Workday line', 'Workday lines'), what, 'is' if one else 'are',
                _dollars(-sum((money(txn.net_amount) for txn in lines), ZERO)),
                'it' if one else 'them', 'it' if one else 'they'))
 
@@ -1195,13 +1195,13 @@ def fr_report_form(fr):
         Stat('Request ID', fr.reference or None,
              sub='Not numbered by SGA' if fr.is_unnumbered else fr.approving_body,
              kind=Column.TEXT),
-        Stat('Date approved', _day(fr.date_approved) if fr.date_approved else None,
+        Stat('Date approved', date_words(fr.date_approved) if fr.date_approved else None,
              kind=Column.TEXT),
         Stat('Amount approved', fr.total_awarded),
         Stat('Total spent', form.total_spent, sub='what SGA is asked to pay back'),
         Stat('Receipts', len(form.receipts), kind=Column.NUMBER,
              sub='%s of %s with one' % (len(purchases) - len(form.missing),
-                                        _plural(len(purchases), 'purchase', 'purchases')),
+                                        plural(len(purchases), 'purchase', 'purchases')),
              tone='text-danger' if form.missing else ''),
     ]
 
@@ -1210,7 +1210,7 @@ def fr_report_form(fr):
         warnings.append(
             "%s no receipt, %s in all, marked in red below. SGA doesn't fund an item without "
             "proof of purchase: attach one on each entry's page."
-            % (_plural(len(form.missing), 'purchase has', 'purchases have'),
+            % (plural(len(form.missing), 'purchase has', 'purchases have'),
                _dollars(sum((purchase.amount for purchase in form.missing), ZERO))))
     if not fr.reference:
         warnings.append("The request has no SGA reference number, which SGA's form asks for. "
@@ -1276,7 +1276,7 @@ def _budget_line_section(item):
         title += ' (%s)' % line.category.name
     return Section(title, rows, Row({
         'description': 'Last spent %s · %s undergraduates%s' % (
-            _day(item.last_date) if item.last_date else '—',
+            date_words(item.last_date) if item.last_date else '—',
             line.undergraduates if line.undergraduates is not None else '?',
             ' · approved %s' % _dollars(line.amount_awarded)
             if line.amount_awarded is not None else ''),
@@ -1292,25 +1292,25 @@ def _budget_warnings(form):
         warnings.append(
             "%s nothing spent on %s, so no payment request can be made for %s, and SGA cuts a "
             "line with none from next year's budget: %s."
-            % (_plural(len(form.unspent), 'approved line has', 'approved lines have'), pronoun, pronoun,
+            % (plural(len(form.unspent), 'approved line has', 'approved lines have'), pronoun, pronoun,
                ', '.join(item.line.label for item in form.unspent)))
     missing = [p for item in form.lines for p in item.missing]
     if missing:
         warnings.append(
             "%s no receipt, %s in all, marked in red below. SGA needs receipts matching the money "
             "spent: attach one on each entry's page."
-            % (_plural(len(missing), 'purchase has', 'purchases have'),
+            % (plural(len(missing), 'purchase has', 'purchases have'),
                _dollars(sum((p.amount for p in missing), ZERO))))
     no_count = [item for item in form.spent_lines if item.line.undergraduates is None]
     if no_count:
         warnings.append("%s say how many undergraduates benefited, which SGA asks for: %s."
-                        % (_plural(len(no_count), "line doesn't", "lines don't"),
+                        % (plural(len(no_count), "line doesn't", "lines don't"),
                            ', '.join(item.line.label for item in no_count)))
     unnumbered = [item for item in form.spent_lines if not item.line.number]
     if unnumbered:
         warnings.append("%s no Request ID, which SGA's form names the line by: %s. Add it on "
                         "the budget's Edit page."
-                        % (_plural(len(unnumbered), 'line with spending has',
+                        % (plural(len(unnumbered), 'line with spending has',
                                    'lines with spending have'),
                            ', '.join(item.line.name for item in unnumbered)))
     elsewhere = [p for item in form.lines for p in item.mismatched]
@@ -1318,7 +1318,7 @@ def _budget_warnings(form):
         warnings.append("%s a receipt that also covers money charged to something else, so it "
                         "won't match the SGA money and group funds on the form. Say so to SGA, "
                         "or attach a receipt for this part only."
-                        % _plural(len(elsewhere), 'purchase has', 'purchases have'))
+                        % plural(len(elsewhere), 'purchase has', 'purchases have'))
     for item in form.lines:
         for receipt in item.receipts:
             if not receipt.kind:
@@ -1384,7 +1384,7 @@ def budget_report_form(budget, form=None):
              tone='text-danger' if form.unspent else ''),
         Stat('Receipts', form.receipt_count, kind=Column.NUMBER,
              sub='%s of %s with one' % (len(purchases) - len(missing),
-                                        _plural(len(purchases), 'purchase', 'purchases')),
+                                        plural(len(purchases), 'purchase', 'purchases')),
              tone='text-danger' if missing else ''),
     ]
 
@@ -1506,10 +1506,9 @@ def overrides_report():
 
 #: ``slug: (title, what it answers, what period it takes)``. The period is
 #: ``'range'`` for a fiscal year or any dates, ``'year'`` for a fiscal year
-#: only, ``'today'`` for a report that is always as of today, ``'trend'``
-#: for the terms or years up to a fiscal year, and ``'request'`` for one
-#: funding request, whenever its spending was, and ``'budget'`` for one
-#: budget, the same way.
+#: only, ``'today'`` for a report that is always as of today, ``'request'``
+#: for one funding request, whenever its spending was, and ``'budget'`` for
+#: one budget, the same way.
 #: The order here is the order the Reports tab lists them in. What LNL did, whoever paid, is in analytics' reports
 #: (``analytics/reports.py``), and the two that were here send people there (``views.reports.MOVED``).
 REPORTS = OrderedDict((

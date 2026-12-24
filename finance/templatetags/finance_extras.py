@@ -370,20 +370,6 @@ def status_badge(entry):
 
 
 @register.filter
-def get_item(dictionary, key):
-    """
-    Subscript a dict from a template, which has no syntax for it.
-
-    Used where the key is itself a variable: per-column data keyed by
-    column name, for instance. Anything that is not dict-like yields
-    ``None`` rather than raising.
-    """
-    if hasattr(dictionary, 'get'):
-        return dictionary.get(key)
-    return None
-
-
-@register.filter
 def indent_px(level):
     """ Convert an MPTT depth into the left padding the tree rows use. """
     try:

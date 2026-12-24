@@ -1,7 +1,7 @@
 """The analytics pages, mounted at ``/db/analytics/``: one view, a tab for each address."""
 from django.urls import path
 
-from . import report_views, sorting, views
+from . import charge_views, report_views, views
 
 app_name = 'analytics'
 
@@ -14,6 +14,6 @@ urlpatterns = [
     path('reports/', report_views.report_list, name='reports'),
     path('reports/workbook/', report_views.workbook, name='workbook'),
     path('reports/<slug:slug>/', report_views.report, name='report'),
-    path('charges/', sorting.charges, name='charges'),
-    path('charges/<str:source>/<int:pk>/', sorting.charge, name='charge'),
+    path('charges/', charge_views.charges, name='charges'),
+    path('charges/<str:source>/<int:pk>/', charge_views.charge, name='charge'),
 ]
