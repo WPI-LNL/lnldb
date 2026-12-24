@@ -175,7 +175,8 @@ class AccessPageTests(ViewTestCase):
         from .forms import AddAccessForm
         self.assertEqual([status for status, _ in AddAccessForm.LEVEL_STATUSES], [Access.TO_REQUEST, Access.ACTIVE])
         self.grant('view_access', 'add_access')
-        self.assertOk(self.add(status=Access.REQUESTED))  # refused: the page comes back
+        page = self.add(status=Access.REQUESTED)  # refused: the page comes back and says so
+        self.assertContains(page, 'Select a valid choice.')
         self.assertFalse(Access.objects.exists())
         self.add(status=Access.TO_REQUEST)
         access = Access.objects.get()

@@ -1152,6 +1152,9 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
         response = self.match(txn, self.encumber('-200.00', description='Another'))
         self.assertIn('already has entries for its whole amount', self.messages(response)[0])
 
+        response = self.client.post(reverse('finance:reconcile', args=[txn.pk]), follow=True)  # and settling it says that once
+        self.assertEqual([said.count(txn.reference) for said in self.messages(response)], [1])
+
     def test_revenue_cannot_settle_an_encumbrance(self):
         """ You cannot encumber money coming in. """
         txn = self.make_txn(op='OT-ENC14', amount='500.00')

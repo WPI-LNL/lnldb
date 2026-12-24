@@ -119,6 +119,17 @@ class RulesTests(Charges, TestCase):
         self.rent('Truss', '10', event=show('Called Off', when(2026, 9, 2), self.student, cancelled=True))
         self.assertEqual(self.found(), {})
 
+    def test_a_split_charge_whose_price_changes_later_needs_a_person_again(self):
+        odd = self.charge('Something odd', '100')
+        lighting = EquipmentType.objects.get(name='Lighting')
+        choice = ChargeChoice.objects.create(oneoff=odd, kind=ChargeKind.objects.get(purpose='hired'), equipment=lighting)
+        choice.splits.create(equipment=lighting, amount=Decimal('100'))
+        self.assertFalse(self.found()['Something odd'].unsure)
+        EventArbitrary.objects.filter(pk=odd.pk).update(key_value=Decimal('150'))
+        self.assertTrue(self.found()['Something odd'].unsure)
+        ChargeChoice.objects.update(split_note='The rest was more of the same')
+        self.assertFalse(self.found()['Something odd'].unsure)
+
 
 class ChartsTests(Charges, TestCase):
     tab = money
@@ -158,6 +169,21 @@ class ChartsTests(Charges, TestCase):
         EquipmentType.objects.filter(name='Rigging, truss and drape').update(yearly_upkeep=Decimal('500'))
         self.assertEqual(self.figures(self.answer('buy-or-rent'))['Years to pay off'], [None])
 
+    def test_with_no_kind_for_it_in_the_admin_a_charge_still_counts(self):
+        self.charge('Something odd', '10')
+        self.rent('Truss', '100')
+        ChargeKind.objects.filter(purpose__in=('unknown', 'rental-fee')).update(purpose='')
+        self.assertTrue(self.found()['Something odd'].unsure)
+        figures = self.figures(self.answer('charges', charges='kind'))
+        self.assertEqual(figures['No kind'][-1], 25)  # and the 15% fee on the truss
+
+    def test_buy_or_rent_says_what_no_type_has(self):
+        self.rent('Speakers, projector and drape', '900', event=self.last)
+        self.rent('Truss', '100', event=self.last)
+        self.assertIn('Another $450.00 a year was mixed or not placed', self.answer('buy-or-rent').covers)
+        Rental.objects.filter(name__startswith='Speakers').delete()
+        self.assertNotIn('Another', self.answer('buy-or-rent').covers)
+
 
 class SortingTests(Charges, PageShows, ViewTestCase):
 
@@ -183,6 +209,19 @@ class SortingTests(Charges, PageShows, ViewTestCase):
         self.assertNotContains(self.client.get(reverse('analytics:money')), 'Sort the charges')
         self.allow('edit_analytics')
         self.assertContains(self.client.get(reverse('analytics:money')), 'Sort the charges')
+
+    def test_a_percentage_says_what_it_comes_to(self):
+        self.allow('edit_analytics')
+        bill = MultiBilling.objects.create(date_billed=TODAY, amount=Decimal('500'), org=self.student)
+        bill.events.set([self.event])
+        row = MultiBillingCharge.objects.create(multibilling=bill, kind='percent', description='Late', percent=Decimal('10'))
+        self.assertContains(self.client.get(reverse('analytics:charge', args=['multibill', row.pk])), '$10.00')
+
+    def test_with_the_kind_for_it_gone_the_list_still_opens(self):
+        self.allow('edit_analytics', 'view_analytics')
+        ChargeKind.objects.filter(purpose='unknown').update(purpose='')
+        self.assertContains(self.client.get(reverse('analytics:charges')), 'No kind')
+        self.assertContains(self.client.get(reverse('analytics:report', args=['charges'])), 'No kind')
 
     def test_the_list_opens_on_the_ones_nobody_placed_and_doesnt_name_a_hidden_event(self):
         self.allow('edit_analytics')

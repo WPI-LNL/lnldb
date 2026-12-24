@@ -190,7 +190,7 @@ def _events_sheet(book, work, clients, ask):
             group = Formula("=INDEX('Clients'!$B$2:$B$%d,MATCH($E%d,'Clients'!$A$2:$A$%d,0))" % (last, number, last))
         rows.append([short_year(fiscal_year_for(item.day)), item.event.pk, item.event.event_name if seen else HIDDEN,
                      item.day, name if seen else '', group, 'Yes' if item.is_sga_funded else 'No', item.value,
-                     charts.rental_fee_of(item), item.full_price, item.charged])
+                     item.rental_fee, item.full_price, item.charged])
     # The formula above finds the client's name in column E.
     return Data(book, 'Events', ['FY', 'Event ID', 'Event', 'Date', 'Client', 'Client type', 'SGA-funded',
                                  'Service value $', 'Rental fee $', 'Full price $', 'Charged $'], rows,
@@ -289,6 +289,8 @@ def _read_me(sheet, ask):
             charts.SERVICE_VALUE_NOTE,
             'Full price is service value, with one-off charges, gear hired in, the fee on it and gear rented out. Charged is '
             'what the client is charged: for an SGA-funded event, only one-off charges and gear hired in.',
+            "Charges has everything that is not a service or an extra. LNL's fee on gear hired in for one event is not on it: it "
+            'is on Events. The fee on gear hired in on a multi-bill is.',
             'Buy or rent averages the whole fiscal years. Saved a year is the hiring a purchase would replace, less the '
             'upkeep of owning it.',
             "An event you can't see on the site is here without its name, so the totals hold."), 1):

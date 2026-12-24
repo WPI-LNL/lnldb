@@ -222,6 +222,8 @@ class MultiBillForm(forms.ModelForm):
         cleaned = super().clean()
         events = cleaned.get('events')
         if not events:
+            if not self.fields['events'].queryset:  # a box's error is drawn beside the last one, and there are none
+                self.add_error(None, "There are no events to put on this bill.")
             return cleaned
         tally = client_tally(events)
         if cleaned.get('org') is None:

@@ -27,13 +27,15 @@ from .models import ChargeChoice, ChargeKind, ChargeRule, EquipmentType
 
 #: The three tables of charges a person can say something about, by the name each has in an address and on ``ChargeChoice``.
 TABLES = {'rental': Rental, 'oneoff': EventArbitrary, 'multibill': MultiBillingCharge}
+#: What a charge with no kind is counted under: no rule placed it, and the kind for that is gone from the admin.
+NO_KIND = 'No kind'
 
 
 @dataclass
 class Charge:
     """One charge, wherever it is. ``source`` is what it is to a rule (``rental``, ``oneoff``, ``multibill``, ``fee`` or
     ``gear``). ``table`` and ``pk`` name its row: a rental on a multi-bill is a ``rental`` in the ``multibill`` table. One
-    with no ``pk`` can't be changed here."""
+    with no ``pk`` can't be changed here. ``explained`` says a person wrote why its parts don't add up."""
     source: str
     item: str
     amount: Decimal
@@ -46,6 +48,7 @@ class Charge:
     kind: object = None
     equipment: object = None
     chosen: bool = False
+    explained: bool = False
     splits: list = field(default_factory=list)
 
     @property
@@ -62,15 +65,22 @@ class Charge:
         """Its equipment types and how much of it each was. Parts that don't add up leave the rest under its own type."""
         if not self.splits:
             return [(self.equipment, self.amount)]
-        rest = self.amount - sum((amount for _, amount in self.splits), ZERO)
-        return self.splits + ([(self.equipment, rest)] if rest else [])
+        return self.splits + ([(self.equipment, self.rest)] if self.rest else [])
+
+    @property
+    def rest(self):
+        """What its parts leave out of it."""
+        return self.amount - sum((amount for _, amount in self.splits), ZERO)
 
     @property
     def unsure(self):
-        """Whether a person should look: no rule placed it, or it is several sorts of gear nobody has split."""
-        if self.chosen or self.pk is None or self.kind is None:
+        """Whether a person should look: no rule placed it, it is several sorts of gear nobody has split, or its price
+        has changed since it was split."""
+        if self.pk is None:
             return False
-        return (self.kind.purpose == ChargeKind.Purpose.UNKNOWN
+        if self.chosen:
+            return bool(self.splits and self.rest and not self.explained)
+        return (self.kind is None or self.kind.purpose == ChargeKind.Purpose.UNKNOWN
                 or self.equipment is not None and bool(self.equipment.purpose))
 
 
@@ -126,7 +136,7 @@ class Rules:
 
     def follow(self, charge, choice):
         """Say what a charge is, as a person did."""
-        charge.chosen = True
+        charge.chosen, charge.explained = True, bool(choice.split_note)
         charge.kind, charge.equipment = self.kinds[choice.kind_id], self.types.get(choice.equipment_id)
         charge.splits = [(self.types[split.equipment_id], split.amount) for split in choice.splits.all()]
 
@@ -151,7 +161,7 @@ def _on_multibills(events):
         first=Min('events__datetime_start')).values_list('pk', 'first'))
     held = dict(events.filter(multibillings__in=first).values_list('multibillings', 'event_name'))
     rows = list(MultiBillingCharge.objects.filter(multibilling__in=held))
-    totals = _bill_totals({row.multibilling_id for row in rows if row.kind == row.PERCENT})
+    totals = bill_totals({row.multibilling_id for row in rows if row.kind == row.PERCENT})
     charges, fees = [], []
     for row in rows:
         bill = row.multibilling_id
@@ -164,7 +174,7 @@ def _on_multibills(events):
     return charges, fees
 
 
-def _bill_totals(bills):
+def bill_totals(bills):
     """What the events on each of these multi-bills come to, which a percentage on it is of. Priced all at once."""
     from finance.calculators import event_prices
     on = list(MultiBilling.objects.filter(pk__in=bills).order_by().values_list('pk', 'events')) if bills else []
@@ -191,7 +201,7 @@ def _choices():
 
 def load(first, last, narrowed=()):
     """Every charge on the events held between two days, each placed by a person or by the rules. LNL's fee on what is
-    hired in for one event isn't here: it is worked out from the show (``charts.rental_fee_of``)."""
+    hired in for one event isn't here: it is worked out from the show (``Work.rental_fee``)."""
     rules = Rules()
     events = BaseEvent.objects.filter(WENT_AHEAD, started_between(first, last), *narrowed, kind__counts_in_stats=True,
                                       datetime_start__lte=timezone.now()).order_by()

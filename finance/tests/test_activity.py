@@ -214,6 +214,18 @@ class PricingTests(Catalog, TestCase):
                              (Decimal('1650.00'), Decimal('810.00') if sga_funded
                               else Decimal('1650.00')))
 
+    def test_the_original_discount_system_charges_neither_hired_gear_nor_a_fee_on_it(self):
+        for sga_funded in (False, True):
+            event = self.book(show('Formal %s' % sga_funded, when(2026, 9, 1), uses_new_discounts=False,
+                                   is_sga_funded=sga_funded), self.l2)
+            Rental.objects.create(event=event, name='Truss', cost=Decimal('300.00'), quantity=2)
+            EventArbitrary.objects.create(event=event, key_name='Gels', key_value=Decimal('20.00'), key_quantity=1)
+            work = priced(event)
+            model = type(event).objects.get(pk=event.pk)
+            self.assertEqual((work.full_price, work.charged), (model.cost_total_pre_sga, model.cost_total))
+            self.assertEqual(work.rental_fee, 0)
+            self.assertEqual((work.full_price, work.charged), (420, 20 if sga_funded else 420))
+
 
 class EventPriceTests(Catalog, TestCase):
     """

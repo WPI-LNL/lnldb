@@ -23,7 +23,6 @@ from django.utils.decorators import method_decorator
 from django.forms.models import BaseInlineFormSet
 from django.utils.html import format_html
 from mptt.admin import MPTTModelAdmin
-from reversion.admin import VersionAdmin
 
 from finance.importers import COLUMN_ALIASES
 from finance.locks import locks_books
@@ -32,6 +31,7 @@ from finance.models import (BalanceCheckpoint, Billing, BooksTransfer, BudgetCat
                             ParsedTransaction, PartitionCode, ProjectTag, RevenueSource,
                             RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayTransaction,
                             check_request_ids)
+from helpers.admin import VersionAdmin
 
 
 # ---------------------------------------------------------------------------

@@ -59,7 +59,8 @@ Timing
   more events started that week.
 - **When events start** does the same for the day of the week and the hour.
 - **How far ahead people ask** is how long before an event it was put in the database.
-- **Days with events at once** counts the days when two or more events ran at the same time.
+- **Days with events at once** counts the days when two or more events ran at the same time. Two that both run past
+  midnight count on both days.
 
 
 Clients
@@ -89,7 +90,7 @@ charts are about those.
   every charge that isn't a service.
 - **Buy or rent** shows what hiring each sort of gear costs in an average year. Once somebody types in what buying it
   would cost, *Show figures* also says how many years that would take to pay off. Prices are typed in the admin, under
-  *Equipment types*.
+  *Equipment types*. The line under the chart says how much hiring is left out because nobody has said what it was.
 
 **To sort the charges:** the site works out what a charge was for from its name. When it can't tell, or one charge was
 several sorts of gear, a person has to say.
@@ -101,7 +102,8 @@ several sorts of gear, a person has to say.
    up to the charge, say why.
 #. Click `Save changes`.
 
-`Let the rules decide`, on a charge somebody has set, takes that back.
+`Let the rules decide`, on a charge somebody has set, takes that back. If the price of a charge in parts changes later, it
+comes back to the list.
 
 
 Crew

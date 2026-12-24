@@ -428,6 +428,14 @@ class ComingTests(Shows, TestCase):
         self.assertEqual(self.figures(answer)['Booked'][-1], 400)
         self.assertLessEqual(len(answer.series), charts.MOST)
 
+    def test_a_booking_after_this_fiscal_year_is_counted_under_the_chart_and_in_no_column(self):
+        self.book(show('Next Fall', when(2027, 9, 9), self.student), self.l2)
+        for per in ('term', 'year'):
+            answer = self.answer('over-time', per=per)
+            self.assertNotIn('No term', answer.labels)
+            self.assertEqual(sum(self.figures(answer)['Booked']), 1)
+            self.assertIn('1 event after this fiscal year left out.', answer.covers)
+
     def test_a_term_with_only_bookings_has_a_column_and_the_tiles_leave_them_out(self):
         self.book(show('In B-Term', when(2026, 11, 5), self.student), self.l2)
         ask = self.ask()

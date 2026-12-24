@@ -17,10 +17,10 @@ from finance.models import ZERO, ClientType, dollars, fiscal_year_for, money
 from finance.reports import Column, plural
 
 from . import charts
-from .charges import for_page, hired_by_type, to_sort
+from .charges import NO_KIND, for_page, hired_by_type, to_sort
 from .charts import (BARS, CLIENT_GROUPS, COLORS, COUNT, COUNTED_NOTE, FEE, GRAY, MONEY, RANGE, STACKED, VALUE_NOTES,
                      YEARS, Answer, Chart, Choice, Series, biggest, client_group, counting_for, during, in_years,
-                     rental_fee_of, span, tile, year_labels, year_spans)
+                     span, tile, year_labels, year_spans)
 from .models import ChargeKind, EquipmentType
 
 TITLE = 'Money'
@@ -138,12 +138,11 @@ def _by_kind(loaded, ask):
     table and not in a bar."""
     groups, credits = defaultdict(Counter), Counter()
     for charge in loaded.charges:
-        if charge.kind is not None:
-            (groups[charge.kind.name] if charge.amount > 0 else credits)[charge.year] += charge.amount
+        (groups[str(charge.kind or NO_KIND)] if charge.amount > 0 else credits)[charge.year] += charge.amount
     fee = ChargeKind.objects.filter(purpose=ChargeKind.Purpose.RENTAL_FEE).first()
     for item in in_years(loaded.work, ask):
-        if fee is not None and rental_fee_of(item):
-            groups[fee.name][fiscal_year_for(item.day)] += rental_fee_of(item)
+        if item.rental_fee:
+            groups[str(fee or NO_KIND)][fiscal_year_for(item.day)] += item.rental_fee
     series, covers = _grouped(groups, ask.years), ['Every charge that is not a service or an extra.']
     if credits:
         covers.append('Credits are in the table.')
@@ -191,14 +190,22 @@ def buy_or_rent(loaded, ask):
     whole = [year for year in ask.years if year < ask.fiscal_year]
     hired = hired_by_type(loaded.charges)
     rows = []
-    for equipment in EquipmentType.objects.filter(purpose=''):
-        spent = sum((hired[equipment.name][year] for year in whole), ZERO)
-        yearly = money(spent / len(whole)) if whole else ZERO
+
+    def in_a_year(name):
+        return money(sum((hired[name][year] for year in whole), ZERO) / len(whole))
+    types = EquipmentType.objects.all()
+    for equipment in types:
+        yearly = in_a_year(equipment.name)
+        if equipment.purpose:
+            continue  # several sorts in one charge, or one no rule places: nothing anybody could buy
         if yearly > 0 or equipment.purchase_price is not None:
             rows.append(Buying.of(equipment, yearly))
     rows.sort(key=lambda row: (row.price is None, -row.yearly))
     priced = any(row.price is not None for row in rows)
-    covers = 'The average whole year, %s.' % (span(whole) if whole else '')
+    covers = 'The average whole year, %s.' % span(whole)
+    unsorted = sum((in_a_year(equipment.name) for equipment in types if equipment.purpose), ZERO)
+    if unsorted:
+        covers += ' Another %s a year was mixed or not placed, so it is in none of these.' % dollars(unsorted)
     if not priced:
         covers += ' No purchase prices are typed in yet, so nothing here says when buying would pay off.'
     return Answer([row.name for row in rows],

@@ -751,6 +751,9 @@ def reconcile(request, pk):
     form submits, redirects and reports as banners.
     """
     txn = get_object_or_404(WorkdayTransaction, pk=pk)
+    if not txn.unallocated_amount:  # nearly always pressed twice, or settled by somebody else since
+        return _refuse_line(request, txn, "%s already has entries for its whole amount, so there is nothing left to "
+                                          "settle. Open the line to change how it is split." % txn.reference, status=409)
     form = ReconcileForm(request.POST, parent_transaction=txn, prefix='txn%s' % txn.pk)
     wants_json = _wants_json(request)
     # The row's own Save anyway box (finance.checks), drawn by queue.js.

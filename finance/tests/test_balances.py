@@ -1272,8 +1272,8 @@ class BalanceInputTests(LedgerFixture, FinanceViewTestCase):
 
     def test_a_workday_balance_is_recorded(self):
         response = self.client.post(reverse('finance:checkpoint-new'), {
-            'account': account('226-AG').pk, 'as_of': '2026-09-30', 'balance': '9100.00'})
-        self.assertEqual(response.status_code, 302)
+            'account': account('226-AG').pk, 'as_of': '2026-09-30', 'balance': '9100.00'}, follow=True)
+        self.assertContains(response, 'Recorded 226-AG on Sep 30, 2026: $9,100.00.')
         point = BalanceCheckpoint.objects.get(as_of=datetime.date(2026, 9, 30))
         self.assertEqual(point.entered_by, self.user)
 

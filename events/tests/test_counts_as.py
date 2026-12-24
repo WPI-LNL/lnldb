@@ -1,15 +1,17 @@
 """What finance and analytics count an event's client as: the order of the rule, and who may change it for one event."""
+import importlib
 import io
 import json
 import os
 import tempfile
 
+from django.apps import apps
 from django.contrib.auth.models import Permission
 from django.core.management import CommandError, call_command
 from django.urls import reverse
 
 from data.tests.util import ViewTestCase
-from events.models import ClientCategory, Organization
+from events.models import BaseEvent, ClientCategory, Organization
 from events.tests.generators import Event2019Factory, OrgFactory
 from finance.models import ClientType, client_type_answer, client_type_for, client_type_for_multibill
 
@@ -51,6 +53,12 @@ class CountsAsTests(ViewTestCase):
         self.org.category = self.lnl
         self.assertEqual(client_type_for(self.event), ClientType.INTERNAL)
 
+    def test_a_category_for_lnl_itself_that_says_nothing_is_filled_in(self):
+        ClientCategory.objects.filter(pk=self.lnl.pk).update(counts_as='')
+        importlib.import_module('events.migrations.0101_lnl_itself_counts_as_lnls_own').say(apps, None)
+        self.lnl.refresh_from_db()
+        self.assertEqual((self.lnl.name, self.lnl.counts_as), ('LNL itself', 'internal'))
+
     def test_a_multi_bill_goes_by_the_category_of_who_it_is_billed_to(self):
         from finance.models import MultiBilling
         self.org.category = self.department
@@ -79,6 +87,9 @@ class CountsAsTests(ViewTestCase):
                          (self.external, 'Their alumni paid for it'))
         self.assertContains(self.client.get(reverse('events:detail', args=[self.event.pk])),
                             '(set on this event: Their alumni paid for it)')
+        BaseEvent.objects.filter(pk=self.event.pk).update(lnl_own=True)  # the reason isn't why it counts as LNL's own
+        self.assertNotContains(self.client.get(reverse('events:detail', args=[self.event.pk])), 'Their alumni paid for it')
+        BaseEvent.objects.filter(pk=self.event.pk).update(lnl_own=False)
         self.client.post(address, {'counts-category': self.lnl.pk, 'counts-reason': 'x'})
         self.client.post(address, {'counts-category': '', 'counts-reason': 'left over'})
         self.event.refresh_from_db()

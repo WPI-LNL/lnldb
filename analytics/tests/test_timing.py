@@ -5,7 +5,8 @@ from django.test import TestCase
 
 from analytics import timing
 from analytics.tests.util import Shows
-from events.models import BaseEvent
+from events import terms
+from events.models import BaseEvent, Term
 from finance.tests.test_activity import show, when
 
 
@@ -40,6 +41,23 @@ class TimingTests(Shows, TestCase):
         BaseEvent.objects.filter(pk=self.film.pk).update(submitted_on=self.film.datetime_start + datetime.timedelta(1))
         figures = {label: data[-1] for label, data in self.figures(self.answer('notice')).items()}
         self.assertEqual((figures['Under a week'], figures[timing.ENTERED_AFTER]), (0, 2))  # and one never moved
+
+    def test_the_first_days_of_the_first_year_make_no_row_for_a_term_of_the_year_before(self):
+        Term.objects.create(term='E1', year=2024, classes_start=datetime.date(2024, 5, 20),
+                            classes_end=datetime.date(2024, 7, 5))
+        terms.forget()
+        show('Early July', when(2024, 7, 2), self.student)
+        self.assertEqual(self.answer('weeks').labels, ['A25', 'C26', 'A26 so far'])
+
+    def test_events_that_run_past_midnight_together_are_at_once_on_every_day_of_it(self):
+        def run(name, start, end):
+            event = show(name, start, self.student)
+            BaseEvent.objects.filter(pk=event.pk).update(datetime_end=end)
+        # In LNL's time from 3 pm on the 26th: one until 2 am on the 28th, the other until midnight ends the 27th.
+        run('Overnight', when(2026, 9, 26), datetime.datetime(2026, 9, 28, 6, tzinfo=datetime.timezone.utc))
+        run('Two Days', when(2026, 9, 26), datetime.datetime(2026, 9, 28, 4, tzinfo=datetime.timezone.utc))
+        work, _ = self.loaded()
+        self.assertEqual({day.day: most for day, most in timing.at_once(work)[1].items() if most > 1}, {26: 2, 27: 2})
 
     def test_events_at_once_go_from_start_to_end(self):
         def at(hour):

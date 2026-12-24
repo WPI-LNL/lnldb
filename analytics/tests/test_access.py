@@ -15,7 +15,7 @@ from analytics.reports import REPORTS
 from analytics.tests.util import PageShows
 from analytics.views import TABS
 from data.tests.util import ViewTestCase
-from events.models import EventArbitrary
+from events.models import ClientCategory, EventArbitrary
 
 SEE, EDIT, BOOKS = 'view_analytics', 'edit_analytics', 'view_subledger'
 
@@ -101,3 +101,15 @@ class LoadedRuleTests(ViewTestCase):
             with self.assertRaisesMessage(CommandError, "isn't a regular expression"):
                 call_command('load_analytics_choices', path, stdout=io.StringIO())
         self.assertFalse(ChargeRule.objects.filter(pattern__startswith='example').exists())
+
+    def test_a_file_that_cant_be_followed_says_why(self):
+        ClientCategory.objects.filter(counts_as='external').update(counts_as='')
+        external = {'client': 'Example Theater', 'type': 'External'}
+        for loaded, said in (([], "Couldn't read"), ({'client_types': [{'client': 'Example Theater'}]}, "Couldn't read"),
+                             ({'client_types': [external]}, 'No client category counts as: External')):
+            with tempfile.TemporaryDirectory() as folder:
+                path = os.path.join(folder, 'choices.json')
+                with open(path, 'w', encoding='utf-8') as f:
+                    json.dump(loaded, f)
+                with self.assertRaisesMessage(CommandError, said):
+                    call_command('load_analytics_choices', path, stdout=io.StringIO())

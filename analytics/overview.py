@@ -13,8 +13,8 @@ from finance.reports import Column, plural
 from . import charts
 from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, COUNTS, FEE, GRAY, LINES, MONEY, MOST, NO_TERM, NOTHING, PER,
                      PURPLE, STACKED, VALUE_NOTES, YEAR_BEFORE, YEARS, Answer, Chart, Choice, Select, Series, biggest,
-                     client_group, columns, counting_for, drop_empty_no_term, during, none_seen, rental_fee_of, served,
-                     started_terms, tile)
+                     client_group, columns, counting_for, drop_empty_no_term, during, none_seen, served, started_terms,
+                     tile)
 
 TITLE = 'Analytics'
 #: What the foot of the tab says.
@@ -61,7 +61,7 @@ def _by_service(item, counting):
     names = sorted(item.booked)
     if counting.unit == MONEY:
         # With no service an event has no value, so by value it is in no group: a series that is always zero.
-        fee = [(RENTAL_FEE, rental_fee_of(item), None)] if counting.rental_fee and rental_fee_of(item) else []
+        fee = [(RENTAL_FEE, item.rental_fee, None)] if counting.rental_fee and item.rental_fee else []
         return [(name, item.value_in(name), None) for name in names] + fee
     if not names:
         return [(NOTHING_BOOKED, counting.of(item), GRAY)]
@@ -125,13 +125,15 @@ def _to_come(ask, column, counting, width):
     return found
 
 
-def _notes(counting, split, per, overlaps, coming):
+def _notes(counting, split, per, overlaps, coming, later):
     """The line under the first chart: what it counts, and what a reader could otherwise take wrongly."""
     notes = ['%s, by %s.' % (counting.covers, split.label.lower())]
     if overlaps:
         notes.append('An event counts under each service it booked.')
     if coming:
         notes.append('Booked is confirmed and still to come.')
+    if later:
+        notes.append('%s after this fiscal year left out.' % plural(later, 'event', 'events'))
     if per == 'term':
         notes.append('Each term is whole, in the fiscal year its classes start in, so a few days of July count in the '
                      'E-Term before, and those of the first year shown are left out.')
@@ -147,6 +149,7 @@ def over_time(work, ask):
 
     ranked = sorted(figures, key=lambda label: (-totals[label], label))
     coming = _to_come(ask, column, counting, len(labels))
+    later = sum(1 for shows in ask.coming.values() for item in shows if column(item) is None)
     kept, rest = biggest(ranked, MOST - len(coming))
     palette = iter(COLORS)
     series = [Series(label, figures[label], colors[label] or next(palette)) for label in kept]
@@ -160,7 +163,7 @@ def over_time(work, ask):
     series += coming
     labels = drop_empty_no_term(ask, labels, series)
     return Answer(labels, series, PER.words(ask), counting.unit, LINES if overlaps else STACKED,
-                  _notes(counting, split, PER.of(ask), overlaps, coming),
+                  _notes(counting, split, PER.of(ask), overlaps, coming, later),
                   title='%s by %s' % (counting.label, PER.words(ask).lower()), muted=(NO_TERM,), spans=spans)
 
 

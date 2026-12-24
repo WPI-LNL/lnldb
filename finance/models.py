@@ -4276,7 +4276,7 @@ class BalanceCheckpoint(models.Model):
 
     def __str__(self):
         return "%s on %s: %s" % (self.account.code, date_format(self.as_of, 'M j, Y'),
-                                 money(self.balance))
+                                 dollars(self.balance))
 
 
 @reversion.register()
@@ -4334,7 +4334,7 @@ class FundTransfer(models.Model):
         )
 
     def __str__(self):
-        return "%s: %s from %s to %s" % (self.account.code, money(self.amount),
+        return "%s: %s from %s to %s" % (self.account.code, dollars(self.amount),
                                          self.from_fund, self.to_fund)
 
     def clean(self):

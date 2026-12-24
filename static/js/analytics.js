@@ -7,6 +7,12 @@
 (function () {
     'use strict';
 
+    /* Back to a page the browser kept whole: its menus go back to what the page shows. */
+    window.addEventListener('pageshow', function (event) {
+        if (!event.persisted) { return; }
+        document.querySelectorAll('form.lnl-chart-menus').forEach(function (form) { form.reset(); });
+    });
+
     if (typeof Chart === 'undefined') { return; }
     var payload = document.getElementById('analytics-charts');
     if (!payload) { return; }
@@ -289,6 +295,8 @@
                 return dataset.clear ? [] : 'Median ' + written(answer.series[1].data[item.index]) + ', middle half ' +
                     written(answer.series[0].data[item.index]) + ' to ' + written(answer.series[2].data[item.index]);
             }
+            /* A figure there isn't, such as a price nobody typed in, is not $0. */
+            if (dataset.data[item.index] === null) { return dataset.label + ': none'; }
             return dataset.label + ': ' + written(across ? item.xLabel : item.yLabel);
         }
         return {

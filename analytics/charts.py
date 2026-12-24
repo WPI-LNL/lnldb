@@ -436,11 +436,6 @@ class Counting:
         return ZERO if self.unit == MONEY else 0
 
 
-def rental_fee_of(item):
-    """LNL's fee on the gear hired in for a show, where it was charged one: the original discount system never did."""
-    return item.rental_fee if getattr(item.event, 'uses_new_discounts', False) else ZERO
-
-
 #: What the first chart can count. To add a comparison, add a row. One in ``MONEY`` has the older shows loaded with prices.
 COUNTS = {
     'events': Counting('Events', 'Events held', COUNT, lambda item: 1),
@@ -448,7 +443,7 @@ COUNTS = {
 }
 #: Service value with LNL's fee on hired-in gear added, in place of ``COUNTS['value']`` when the page asks for it.
 VALUE_WITH_FEE = Counting('Service value with rental fee', 'Service value of events held, with the rental fee', MONEY,
-                          lambda item: item.value + rental_fee_of(item), rental_fee=True)
+                          lambda item: item.value + item.rental_fee, rental_fee=True)
 
 
 def counting_for(ask, count):
@@ -487,14 +482,14 @@ def columns(ask):
     labels = [term.code + (' to come' if term.first > ask.today else ' so far' if term.last > ask.today else '')
               for term in shown]
     place = {(term.term, term.year): index for index, term in enumerate(shown)}
-    find, opens = terms.finder(), ask.first_day
+    find, opens, closes = terms.finder(), ask.first_day, fiscal_year_bounds(ask.fiscal_year)[1]
 
     def column(item):
         term = find(item.day)
         if term is not None:
             return place.get((term.term, term.year))
         # A day no term is typed in for: nothing is guessed, so it gets a column of its own.
-        return len(shown) if item.day >= opens else None
+        return len(shown) if opens <= item.day <= closes else None
     return labels + [NO_TERM], [(term.first, term.last) for term in shown], column
 
 

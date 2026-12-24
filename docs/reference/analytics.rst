@@ -73,7 +73,8 @@ The Overview tab
   classes start in (``finance.activity.terms_in``), so it agrees with the *Event activity* report. *Still to come* adds
   the confirmed events that haven't started (*Booked*) as a paler part of the bar, whatever the split, and the ones not
   confirmed yet if they are asked for (``finance.activity.load_coming``). Nothing else on the page counts them. An event
-  on a day no term is typed in for goes in a gray *No term* column.
+  on a day no term is typed in for goes in a gray *No term* column, and the note under the chart counts the ones booked
+  for after this fiscal year, which are in no column.
 - **One term against another.** Events held, added up week by week. It opens on this term and the same one a year
   before; ``?term=`` and ``?against=`` take any term that has begun, and ``against=none`` draws one line. Weeks run
   Monday to Sunday and the week classes start in is week 1 (``events.terms.week_of``). The days before it are one step,
@@ -95,7 +96,7 @@ two weeks ahead, and the most running at once.
 - **How far ahead people ask.** From ``submitted_on`` to the start, in the bands of ``timing.NOTICE``. An event put in
   after it started says nothing about notice, so it is gray and apart.
 - **Days with events at once.** The days with two running at once, and with three or more, from each event's start to
-  its end. One ending as another starts is not at once.
+  its end, on every day they run together. One ending as another starts is not at once.
 
 The Clients tab
 ---------------
@@ -129,7 +130,8 @@ prices and never bills. The last two are the charges that aren't in it.
   fee beside them. Credits are only in the table.
 - **Buy or rent.** What hiring each type costs in an average year, over the whole fiscal years chosen. With a purchase
   price typed in for a type, the price stands beside it, and the table has what buying would save a year (the share of
-  the hiring it would replace, less its upkeep) and how many years it takes to pay off.
+  the hiring it would replace, less its upkeep) and how many years it takes to pay off. The note under it says what hiring
+  has no type: charges nobody has split or placed.
 
 What charges are for
 --------------------
@@ -156,8 +158,8 @@ a real event or client is added on the site and never committed. Only gear has a
 rule placed and the mixed ones, the largest first. *Show* has every charge, or the ones somebody set. An event the
 reader can't see is listed without its name. The page takes ``analytics.edit_analytics``. Parts that don't add up save
 only with a reason, and the parts saved take the place of any there were. *Let the rules decide* takes back what a
-person said, parts and all. A copied event keeps what a person said about its charges
-(``events.copying.charge_copied``).
+person said, parts and all. A split charge whose price changes later is back on the list. A copied event keeps what a
+person said about its charges (``events.copying.charge_copied``).
 
 The Crew tab
 ------------
@@ -272,7 +274,8 @@ Choices that name real clients
 ``manage.py load_analytics_choices <file>`` loads what can't go in the repository, from a private file: a category for
 each client named in it, and charge rules that go by a real name. A client that already has a category is left alone
 unless ``--replace`` is given, and a rule whose pattern is there already is left as it is. ``--dry-run`` says what would
-change and saves nothing. The top of the command says what the file looks like.
+change and saves nothing. A file with a mistake in it saves nothing either, and the command says what is wrong. The top
+of the command says what the file looks like.
 
 Rules every chart keeps
 -----------------------

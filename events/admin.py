@@ -9,10 +9,9 @@ import datetime
 from django.contrib import admin, messages
 from django.db.models import Q
 from polymorphic.admin import PolymorphicChildModelAdmin, PolymorphicParentModelAdmin
-from reversion.admin import VersionAdmin
 
 from finance.models import Billing
-from helpers.admin import ReadOnlyAdmin
+from helpers.admin import ReadOnlyAdmin, VersionAdmin
 from . import models
 
 

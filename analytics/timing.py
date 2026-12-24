@@ -1,9 +1,11 @@
 """The Timing tab: when LNL is busy and how far ahead people ask. It counts events and never reads a price."""
+import datetime
 from collections import Counter, defaultdict
 
 from django.utils import timezone
 
 from events import terms
+from finance import activity
 from finance.models import fiscal_year_for
 from finance.reports import Column, percent
 
@@ -38,11 +40,12 @@ def load(ask):
 
 
 def weeks(work, ask):
-    """Events in each week of each term, a row a term, so a busy week of the year shows as a dark column."""
-    find, rows = terms.finder(), {}
-    for item in in_years(work, ask):
+    """Events in each week of each term, a row a term, so a busy week of the year shows as a dark column. The last days of
+    an E-Term can fall in the fiscal year after, so the terms of the years asked for are what counts, not the days."""
+    find, rows, theirs = terms.finder(), {}, set(activity.terms_in(ask.years))
+    for item in work:
         term = find(item.day)
-        if term is not None:
+        if term in theirs:
             rows.setdefault(term, Counter())[terms.week_of(term, item.day)] += 1
     shown = sorted(rows, key=lambda term: term.first)
     longest = max((terms.weeks_in(term) for term in shown), default=0)
@@ -109,12 +112,15 @@ def at_once(work):
         event = item.event
         if not event.time_unknown and event.datetime_end > event.datetime_start:
             moments += [(event.datetime_start, 1), (event.datetime_end, -1)]
-    running, by_day = 0, Counter()
+    running, since, by_day = 0, None, Counter()
     for moment, step in sorted(moments):
-        running += step
-        if step > 0:
-            day = day_of(moment)
-            by_day[day] = max(by_day[day], running)
+        if running:
+            # On every day from the last start or end to this one, which is not itself part of it.
+            day, last = day_of(since), day_of(moment - datetime.timedelta(microseconds=1))
+            while day <= last:
+                by_day[day] = max(by_day[day], running)
+                day += datetime.timedelta(days=1)
+        running, since = running + step, moment
     return max(by_day.values(), default=0), by_day
 
 

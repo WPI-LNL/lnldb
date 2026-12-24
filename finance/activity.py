@@ -422,9 +422,20 @@ class Work:
     def rental_cost(self):
         return sum((money(rental.totalcost) for rental in self.event.priced_rentals), ZERO)
 
+    @property
+    def hire_is_charged(self):
+        """ Whether its price has the hired gear in it: the original discount system and 2012 events leave it out. """
+        return getattr(self.event, 'uses_new_discounts', False)
+
+    @property
+    def hire_charged(self):
+        """ The gear hired in for it, at cost, where that is part of its price. """
+        return self.rental_cost if self.hire_is_charged else ZERO
+
     @cached_property
     def rental_fee(self):
-        return _rental_fee(self.event, self.event.priced_rentals)
+        """ LNL's fee on the gear hired in, where the show was charged one. """
+        return _rental_fee(self.event, self.event.priced_rentals) if self.hire_is_charged else ZERO
 
     @cached_property
     def oneoff_cost(self):
@@ -444,19 +455,19 @@ class Work:
         """
         What the show costs at full price: its service value, its one-off
         charges, LNL's own gear rented out, the gear hired in for it and LNL's
-        fee on that gear.
+        fee on that gear, where it was charged (``Event2019.cost_total_pre_sga``).
         """
-        return self.value + self.oneoff_cost + self.gear_cost + self.rental_cost + self.rental_fee
+        return self.value + self.oneoff_cost + self.gear_cost + self.hire_charged + self.rental_fee
 
     @property
     def charged(self):
         """
-        What the show is charged: an SGA-funded show only its hired gear, at
-        cost, and its one-off charges (``Event2019.cost_total``), any other
-        show its full price.
+        What the show is charged, ``Event2019.cost_total``: an SGA-funded show
+        only its hired gear, at cost, and its one-off charges, any other show
+        its full price.
         """
         if self.is_sga_funded:
-            return self.oneoff_cost + self.rental_cost
+            return self.oneoff_cost + self.hire_charged
         return self.full_price
 
     def value_in(self, category_name):

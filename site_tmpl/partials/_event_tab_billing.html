@@ -158,7 +158,7 @@
     {% if counts_as %}
         {# Which figures the event is added up in, never what it is charged. For whoever sets its funding. #}
         <div class="lnl-section-head"><h2 class="lnl-section-title">Counts as</h2></div>
-        <p>{% if counts_as.external %}Outside client{% else %}{{ counts_as.group.label }}{% endif %} <span class="text-body-secondary">in finance's and analytics' figures ({{ counts_as.source }}{% if event.category_reason %}: {{ event.category_reason }}{% endif %}).</span></p>
+        <p>{% if counts_as.external %}Outside client{% else %}{{ counts_as.group.label }}{% endif %} <span class="text-body-secondary">in finance's and analytics' figures ({{ counts_as.source }}{% if event.category_reason and counts_as.source == 'set on this event' %}: {{ event.category_reason }}{% endif %}).</span></p>
         {% if counts_as_form %}
             <details class="lnl-fold">
                 <summary><span class="lnl-fold-sum">Count it as something else</span><span class="lnl-fold-show">Change</span><span class="lnl-fold-hide">Hide</span></summary>

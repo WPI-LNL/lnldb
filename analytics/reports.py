@@ -613,8 +613,7 @@ def charges_report(ask):
     found = charges.for_page(ask)
     kinds, types = defaultdict(Counter), charges.hired_by_type(found)
     for charge in found:
-        if charge.kind is not None:
-            kinds[charge.kind][charge.year] += charge.amount
+        kinds[charge.kind][charge.year] += charge.amount
     warnings, unsure = [], charges.to_sort(found)
     if unsure:
         if ask.user.has_perm('analytics.edit_analytics'):
@@ -622,8 +621,9 @@ def charges_report(ask):
                                  len(ask.years))
         warnings.append(unsure)
     return _report('charges', ask, [Column('line', 'Charge')] + _year_columns(ask, Column.MONEY), [
-        Section('What it was for', [_year_row(kind.name, kinds[kind], ask)
-                                    for kind in sorted(kinds, key=lambda kind: (kind.order, kind.name))], empty='No charges'),
+        Section('What it was for', [
+            _year_row(str(kind or charges.NO_KIND), kinds[kind], ask)
+            for kind in sorted(kinds, key=lambda kind: (kind is None, kind and (kind.order, kind.name)))], empty='No charges'),
         Section('Gear hired in', [_year_row(name, types[name], ask)
                                   for name in sorted(types, key=lambda name: (-sum(types[name].values()), name))],
                 _year_row('All gear hired in', _total(types), ask), empty='No gear hired in'),

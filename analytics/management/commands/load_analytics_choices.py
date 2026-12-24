@@ -39,23 +39,27 @@ class Command(BaseCommand):
         try:
             with open(options['file'], encoding='utf-8') as f:
                 loaded = json.load(f)
-                rows = loaded['client_types']
-        except (OSError, ValueError, KeyError) as error:
-            raise CommandError("Couldn't read client_types from %s: %s" % (options['file'], error))
-        unknown = sorted({row['type'] for row in rows} - set(TYPES))
+                rows = [(row['client'], row['type']) for row in loaded['client_types']]
+                given = {given_type for _, given_type in rows}
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise CommandError("Couldn't read client_types from %s: %r" % (options['file'], error))
+        unknown = sorted(str(name) for name in given - set(TYPES))
         if unknown:
             raise CommandError('No such type: %s. Use %s.' % (', '.join(unknown), ', '.join(TYPES)))
         categories = {}
         for category in ClientCategory.objects.exclude(counts_as=''):
             categories.setdefault(category.counts_as, category)
+        nowhere = sorted(name for name in given if TYPES[name] and TYPES[name] not in categories)
+        if nowhere:
+            raise CommandError('No client category counts as: %s. Set one in the admin.' % ', '.join(nowhere))
         done, kept, missing = 0, [], []
         with transaction.atomic(), reversion.create_revision():
             reversion.set_comment('Category loaded from a file')
-            for row in rows:
-                category = categories.get(TYPES[row['type']])
-                client = Organization.objects.filter(name=row['client']).first()
+            for name, given_type in rows:
+                category = categories.get(TYPES[given_type])
+                client = Organization.objects.filter(name=name).first()
                 if client is None:
-                    missing.append(row['client'])
+                    missing.append(name)
                 elif category is None or client.category_id == category.pk:
                     continue
                 elif client.category_id and not options['replace']:

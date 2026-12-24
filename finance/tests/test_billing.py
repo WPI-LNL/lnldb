@@ -227,6 +227,11 @@ class BillingViewTests(ViewTestCase):
 
         self.assertFalse(Billing.objects.filter(pk=bill.pk).exists())
 
+    def test_a_multibill_with_no_event_ready_to_bill_says_so(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="bill_event"))
+        response = self.client.post(reverse("finance:multibill-new"), {"name": "Fall films"})
+        self.assertContains(response, "There are no events to put on this bill.")
+
     def test_multibill_add(self):
         self.setup()
         other = OrgFactory.create(name="Other Org")

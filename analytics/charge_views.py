@@ -17,7 +17,7 @@ from data.forms import LinesInlineFormSet
 from events.models import Rental
 from finance.models import ZERO, dollars, money
 
-from .charges import TABLES, Charge, Rules, load
+from .charges import TABLES, Charge, Rules, bill_totals, load
 from .charts import YEARS, Choice, asked, visible
 from .models import ChargeChoice, ChargeKind, ChargeSplit
 
@@ -80,12 +80,13 @@ def charges(request):
 
 
 def _about(source, row):
-    """``(its name, what it comes to, its event or None)``. A percentage on a multi-bill has no amount of its own."""
+    """``(its name, what it comes to, its event or None)``. A percentage on a multi-bill is of what its events come to."""
     if source == 'rental':
         return row.name, money(row.totalcost), row.event
     if source == 'oneoff':
         return row.key_name, money(row.totalcost), row.event
-    return row.description, row.amounts(ZERO)[0], None
+    totals = bill_totals({row.multibilling_id}) if row.kind == row.PERCENT else {}
+    return row.description, row.amounts(totals.get(row.multibilling_id, ZERO))[0], None
 
 
 def _by_the_rules(source, name, amount, event):

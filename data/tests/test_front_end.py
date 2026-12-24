@@ -547,6 +547,16 @@ class FilterButtonTests(SimpleTestCase):
         self.assertEqual(found, [])
 
 
+class TemplateCommentTests(SimpleTestCase):
+    """ Django ends a ``{# #}`` comment at the end of its line, and prints one that runs on. """
+
+    def test_no_short_comment_runs_onto_another_line(self):
+        # Every template, the emails and PDFs with them.
+        found = [str(path) for path in pathlib.Path(TEMPLATES).rglob('*.*ml')
+                 if any('{#' in line and '#}' not in line.split('{#')[-1] for line in read(path).splitlines())]
+        self.assertEqual(found, [], 'use {% comment %} for a comment of several lines')
+
+
 class FormRuleTests(SimpleTestCase):
     """ One way to lay out and send a form (docs/develop/front-end.rst, "Form pages"). """
 

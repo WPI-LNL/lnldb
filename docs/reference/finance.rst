@@ -2965,7 +2965,9 @@ sent, its worktag or ISD, a charge, a recalculated total) is a version with
 who made it, through the revision middleware, and the bill pages name each
 change in its comment. A deleted bill or a reopened year's close keeps the
 versions it had (``Version.objects.get_deleted``), snapshot and all; the
-admin's bill and close pages show the history.
+admin's bill and close pages show the history. A bill's versions saved while
+bills were part of the events app can't be opened there, and the admin says so
+(``helpers.admin.VersionAdmin``).
 
 **What is owed.** On the unpaid tabs, each bill shows what has been received
 against it, what is still owed and for how many days

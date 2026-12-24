@@ -6,12 +6,14 @@ from unittest import mock
 
 import reversion
 from django.contrib.admin import site
+from django.contrib.contenttypes.models import ContentType
 from django.test import SimpleTestCase
 from django.urls import reverse
+from reversion.models import Version
 
 from data.tests.util import ViewTestCase
 from events.models import Event, Event2019, Pricelist, ServicePrice
-from events.tests.generators import Event2019Factory, EventFactory, ServiceFactory
+from events.tests.generators import Event2019Factory, EventFactory, OrgFactory, ServiceFactory
 from finance.models import Billing
 
 
@@ -47,6 +49,39 @@ class EventAdminHistoryTests(ViewTestCase):
 
     def test_an_old_style_event(self):
         self.check_history(EventFactory.create(event_name='Sample event'), 'events_event')
+
+
+class OldVersionTests(ViewTestCase):
+    """ A version of a record that has since moved or gone says so. It gave an error page. """
+
+    def setUp(self):
+        super().setUp()
+        self.user.is_superuser = True
+        self.user.save()
+
+    def opens(self, version, name, *args):
+        response = self.client.get(reverse('admin:%s' % name, args=[*args, version.pk]), follow=True)
+        return 'be opened. It was saved with' not in response.content.decode()
+
+    def test_a_deleted_bill_saved_before_bills_moved_to_finance(self):
+        with reversion.create_revision():
+            bill = Billing.objects.create(event=Event2019Factory.create(), date_billed=datetime.date(2026, 1, 5), amount=100)
+        bill.delete()
+        version = Version.objects.get_deleted(Billing).get()
+        self.assertTrue(self.opens(version, 'finance_billing_recover'))
+        version.serialized_data = version.serialized_data.replace('finance.billing', 'events.billing')
+        version.save()
+        self.assertFalse(self.opens(version, 'finance_billing_recover'))
+
+    def test_a_version_saved_with_a_model_that_is_gone(self):
+        with reversion.create_revision():
+            org = OrgFactory.create()
+        version = Version.objects.get_for_object(org).get()
+        self.assertTrue(self.opens(version, 'events_organization_revision', org.pk))
+        gone = ContentType.objects.create(app_label='events', model='gone')
+        version.revision.version_set.create(content_type=gone, object_id='1', db='default', format='json',
+                                            serialized_data='[{"model": "events.gone", "pk": 1, "fields": {}}]')
+        self.assertFalse(self.opens(version, 'events_organization_revision', org.pk))
 
 
 class VisibilityTests(SimpleTestCase):

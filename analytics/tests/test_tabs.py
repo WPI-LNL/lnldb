@@ -6,11 +6,12 @@ from django.urls import reverse
 
 from analytics import charts
 from analytics.models import Milestone
+from analytics.reports import REPORTS
 from analytics.tests.util import PageShows, new_client
 from analytics.views import TABS
 from data.navigation import AREAS
 from data.tests.util import ViewTestCase
-from events.models import Hours, Position
+from events.models import BaseEvent, Hours, Position, ServiceInstance
 from events.tests.generators import BuildingFactory, LocationFactory, UserFactory
 from finance.tests.test_activity import show, when
 
@@ -57,7 +58,6 @@ class TabTests(PageShows, ViewTestCase):
                 self.assertNotContains(response, name)
 
     def test_every_tab_opens_with_nothing_to_draw(self):
-        from events.models import BaseEvent
         BaseEvent.objects.all().delete()
         for key in TABS:
             response = self.client.get(address(key))
@@ -81,6 +81,37 @@ class TabTests(PageShows, ViewTestCase):
             for select in [*context['selects'], *(each for card in context['cards'] for each in card['selects'])]:
                 for value, _ in select.options:
                     self.assertOk(self.client.get(address(key), {select.name: value}))
+
+    def test_junk_empty_and_repeated_choices_open_as_if_unasked(self):
+        for key in TABS:
+            context = self.client.get(address(key)).context
+            names = {select.name for select in [*context['selects'], *(each for card in context['cards']
+                                                                       for each in card['selects'])]}
+            for junk in ('', 'junk', '-1', '9' * 30, '\x00', '\u0663', "'\"<b>"):
+                for params in ({name: junk for name in [*names, 'projection', 'csv-of']}, {name: [junk, junk] for name in names}):
+                    response = self.client.get(address(key), params)
+                    self.assertOk(response)
+                    self.assertEqual([tile.value for tile in response.context['tiles']],
+                                     [tile.value for tile in context['tiles']], (key, junk))
+
+    def test_a_menu_isnt_filled_in_by_the_browser(self):
+        """Going Back, it would say what was picked last while the page shows something else."""
+        page = self.client.get(address('overview')).content.decode()
+        self.assertEqual(page.count('onchange="this.form.submit()"'), page.count('autocomplete="off" onchange='))
+
+    def test_odd_events_open_on_every_tab_and_report(self):
+        nowhere = show('Nobody Nowhere', when(2026, 9, 5))
+        backwards = show('Backwards', when(2026, 9, 6), self.student)
+        BaseEvent.objects.filter(pk=backwards.pk).update(datetime_end=when(2026, 9, 1))
+        BaseEvent.objects.filter(pk=nowhere.pk).update(time_unknown=True)
+        free = self.book(show('Free', when(2026, 9, 7), self.student), self.l2)
+        ServiceInstance.objects.filter(event=free).update(frozen_unit_price=0)
+        for params in ({}, {'count': 'value', 'split': 'service'}, {'per': 'year', 'split': 'client'}):
+            for key in TABS:
+                self.assertOk(self.client.get(address(key), params))
+        for slug in REPORTS:
+            self.assertOk(self.client.get(reverse('analytics:report', args=[slug])))
+        self.assertEqual(self.client.get(reverse('analytics:workbook')).status_code, 200)
 
     def test_every_tab_can_be_narrowed_to_a_building_and_to_funding(self):
         hall = LocationFactory.create(building=BuildingFactory.create(name='Example Hall'))
