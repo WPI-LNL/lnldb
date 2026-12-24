@@ -344,6 +344,7 @@ AREAS = [
     Area('analytics', 'Analytics', paths=('/db/analytics/',), tabs=[
         Tab('Overview', 'analytics:charts', 'analytics.view_analytics'),
         Tab('Timing', 'analytics:timing', 'analytics.view_analytics'),
+        Tab('Clients', 'analytics:clients', 'analytics.view_analytics'),
         Tab('Money', 'analytics:money', 'analytics.view_analytics'),
     ]),
 ]

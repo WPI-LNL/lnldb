@@ -8,7 +8,8 @@ from finance.models import fiscal_year_for
 from finance.reports import Column, Stat, percent
 
 from . import charts
-from .charts import (COLORS, COUNTED_NOTE, GRAY, HEAT, SHADES, STACKED, Answer, Chart, Series, during, fy, years_select)
+from .charts import (COLORS, COUNTED_NOTE, GRAY, HEAT, SHADES, STACKED, Answer, Chart, Series, during, in_years, span, year_labels,
+                     years_select)
 
 TITLE = 'Timing'
 #: How far ahead a request came: ``(words, under this many days)``.
@@ -36,22 +37,10 @@ def selects(ask):
     return [years_select(ask)]
 
 
-def _in_years(work, ask):
-    return [item for item in work if fiscal_year_for(item.day) in ask.years]
-
-
-def _year_labels(ask):
-    return [fy(year) + (' so far' if year == ask.fiscal_year else '') for year in sorted(ask.years)]
-
-
-def _span(ask):
-    return '%s to %s' % (fy(min(ask.years)), fy(max(ask.years)))
-
-
 def weeks(work, ask):
     """Events in each week of each term, a row a term, so a busy week of the year shows as a dark column."""
     find, rows = terms.finder(), {}
-    for item in _in_years(work, ask):
+    for item in in_years(work, ask):
         term = find(item.day)
         if term is not None:
             rows.setdefault(term, Counter())[terms.week_of(term, item.day)] += 1
@@ -75,14 +64,14 @@ def weeks(work, ask):
 def hours(work, ask):
     """When events start: weekday by hour, over every year asked for."""
     grid = Counter()
-    for item in _in_years(work, ask):
+    for item in in_years(work, ask):
         if not item.event.time_unknown:
             start = timezone.localtime(item.event.datetime_start)
             grid[start.hour, start.weekday()] += 1
-    span = range(min(hour for hour, _ in grid), max(hour for hour, _ in grid) + 1) if grid else ()
-    return Answer(['%d %s' % (hour % 12 or 12, 'am' if hour < 12 else 'pm') for hour in span],
-                  [Series(name, [grid[hour, day] for hour in span], COLORS[0]) for day, name in enumerate(WEEKDAYS)],
-                  'Starts', shape=HEAT, covers='Events by the hour they start, %s.' % _span(ask))
+    rows = range(min(hour for hour, _ in grid), max(hour for hour, _ in grid) + 1) if grid else ()
+    return Answer(['%d %s' % (hour % 12 or 12, 'am' if hour < 12 else 'pm') for hour in rows],
+                  [Series(name, [grid[hour, day] for hour in rows], COLORS[0]) for day, name in enumerate(WEEKDAYS)],
+                  'Starts', shape=HEAT, covers='Events by the hour they start, %s.' % span(ask))
 
 
 def days_ahead(event):
@@ -102,10 +91,10 @@ def notice(work, ask):
     """How far ahead events were asked for, each year. The bands are a scale, so they are shades of one color, the
     shortest notice the strongest."""
     years, counts = sorted(ask.years), Counter()
-    for item in _in_years(work, ask):
+    for item in in_years(work, ask):
         counts[fiscal_year_for(item.day), _notice(item.event)] += 1
     names = [(words, SHADES[-1 - index]) for index, (words, _) in enumerate(NOTICE)] + [(ENTERED_AFTER, GRAY)]
-    return Answer(_year_labels(ask), [Series(name, [counts[year, name] for year in years], color) for name, color in names],
+    return Answer(year_labels(ask), [Series(name, [counts[year, name] for year in years], color) for name, color in names],
                   'Fiscal year', shape=STACKED, covers='Events held, by how long before they started they were put in.')
 
 
@@ -132,7 +121,7 @@ def overlaps(work, ask):
         found[year] = at_once([item for item in work if fiscal_year_for(item.day) == year])
     two = [sum(1 for most in found[year][1].values() if most == 2) for year in years]
     more = [sum(1 for most in found[year][1].values() if most > 2) for year in years]
-    return Answer(_year_labels(ask), [Series('Two at once', two, COLORS[0]), Series('Three or more', more, COLORS[1]),
+    return Answer(year_labels(ask), [Series('Two at once', two, COLORS[0]), Series('Three or more', more, COLORS[1]),
                                       Series('Most at once', [found[year][0] for year in years], COLORS[0], drawn=False)],
                   'Fiscal year', shape=STACKED, empty='No two events at once',
                   covers='Days with events running at the same time, from each one\'s start to its end.')

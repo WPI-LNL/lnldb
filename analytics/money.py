@@ -13,7 +13,7 @@ from finance.reports import Stat
 
 from . import charts
 from .charts import (COLORS, COUNT, COUNTED_NOTE, MONEY, RANGE, VALUE_NOTES, Answer, Chart, Choice, Series, counting_for,
-                     during, fy, years_select)
+                     during, span, year_labels, years_select)
 
 TITLE = 'Money'
 
@@ -46,7 +46,7 @@ def by_year(work, ask):
         year = fiscal_year_for(item.day)
         if year in charged:
             (not_charged if item.is_sga_funded else charged)[year] += worth(item)
-    return Answer([fy(year) + (' so far' if year == ask.fiscal_year else '') for year in years],
+    return Answer(year_labels(ask),
                   [Series(CHARGED, [charged[year] for year in years], COLORS[0]),
                    Series(NOT_CHARGED, [not_charged[year] for year in years], COLORS[1])],
                   'Fiscal year', unit=MONEY,
@@ -77,8 +77,7 @@ def typical(work, ask):
         rows.append((label, low, money(statistics.median(values)), high, len(values), max(values)))
     rows.sort(key=lambda row: (-row[2], row[0]))
     labels, low, median, high, events, largest = map(list, zip(*rows)) if rows else ([],) * 6
-    covers = 'Service value of one event, %s to %s. A bar is the middle half of the events and the mark on it the median.' % (
-        fy(min(ask.years)), fy(max(ask.years)))
+    covers = 'Service value of one event, %s. A bar is the middle half of the events and the mark on it the median.' % span(ask)
     if any(count < FEWEST for count in events):
         covers += ' A group with fewer than %d events is only in the table.' % FEWEST
     if unpriced:

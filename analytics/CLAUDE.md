@@ -1,6 +1,6 @@
 # Analytics
 
-Charts for officers, a tab for each topic: *Overview* at `/db/analytics/` (how many events, when, who for and what they booked), *Timing* (when LNL is busy) and *Money* (what the work was worth and a typical event). Each is a module; `analytics/charts.py` has what they share. It reads events and their prices and keeps nothing in the database.
+Charts for officers, a tab for each topic: *Overview* at `/db/analytics/` (how many events, when, who for and what they booked), *Timing* (when LNL is busy), *Clients* (who comes back and where) and *Money* (what the work was worth and a typical event). Each is a module; `analytics/charts.py` has what they share. It reads events and their prices and keeps nothing in the database.
 
 **`docs/reference/analytics.rst` says how it works and how to add a chart.** `docs/plans/event-analytics.md` has the decisions and the phases still to come. No later phase is built until the maintainer asks for it.
 
@@ -13,7 +13,7 @@ Charts for officers, a tab for each topic: *Overview* at `/db/analytics/` (how m
 - **Read a list's boxes and `purpose`, never its name.** A name is only ever a label on a chart.
 - **No real names in the repository.** Tests and docs use invented names and figures.
 - **Totals count every event. Anything that names a client counts only what `events.visibility.visible_to` returns for the reader,** and says how many it left out. No chart names an event.
-- **A new chart is a function and a row in its tab's `CHARTS`** (`overview.py`, `timing.py`, `money.py`), never a view, a template or a script of its own. Its drawing, table and CSV all come from the `Answer` it returns.
+- **A new chart is a function and a row in its tab's `CHARTS`** (`overview.py`, `timing.py`, `clients.py`, `money.py`), never a view, a template or a script of its own. Its drawing, table and CSV all come from the `Answer` it returns.
 - **Purple is for films only.** A series names its color as a token (`COLORS`, `PURPLE`, `GRAY`). What can't be placed is gray.
 - **Groups that overlap are lines, never a stack.** A stack has to add up to the whole.
 - **A menu sits with what it changes:** at the top of a tab when it changes every chart there, else on its chart. The page is drawn again as soon as one is picked.

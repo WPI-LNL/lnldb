@@ -240,6 +240,21 @@ def during(work, period):
     return [item for item in work if period.first <= item.day <= period.last]
 
 
+def in_years(work, ask):
+    """The shows of the fiscal years asked for."""
+    return [item for item in work if fiscal_year_for(item.day) in ask.years]
+
+
+def year_labels(ask):
+    """A label for each fiscal year asked for, the one that is on marked as part of a year."""
+    return [fy(year) + (' so far' if year == ask.fiscal_year else '') for year in sorted(ask.years)]
+
+
+def span(ask):
+    """The fiscal years asked for, in words."""
+    return '%s to %s' % (fy(min(ask.years)), fy(max(ask.years)))
+
+
 def shows_this_year(work, ask):
     """The shows of the fiscal year so far."""
     return during(work, ask.this_year)

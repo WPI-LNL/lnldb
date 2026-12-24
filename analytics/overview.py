@@ -12,8 +12,8 @@ from finance.reports import Column, Stat
 
 from . import charts
 from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, COUNTS, GRAY, LINES, MONEY, MOST, NOTHING, PURPLE, STACKED,
-                     VALUE_NOTES, YEAR_BEFORE, Answer, Chart, Choice, Select, Series, rental_fee_of, counting_for, during, fy,
-                     shows_this_year, started_terms, years_select)
+                     VALUE_NOTES, YEAR_BEFORE, Answer, Chart, Choice, Select, Series, rental_fee_of, counting_for, during,
+                     shows_this_year, started_terms, year_labels, years_select)
 
 TITLE = 'Analytics'
 #: What the foot of the tab says.
@@ -83,9 +83,8 @@ def _columns(work, ask):
     """The first chart's columns: their labels, and a function placing a show in one (or None, for a show outside them)."""
     if ask.per == 'year':
         years = sorted(ask.years)
-        labels = [fy(year) + (' so far' if year == ask.fiscal_year else '') for year in years]
         place = {year: index for index, year in enumerate(years)}
-        return labels, lambda item: place.get(fiscal_year_for(item.day))
+        return year_labels(ask), lambda item: place.get(fiscal_year_for(item.day))
     booked = [item.day for shows in ask.coming.values() for item in shows]
     shown = [term for term in activity.terms_in(ask.years)
              if term.first <= ask.today or any(term.first <= day <= term.last for day in booked)]

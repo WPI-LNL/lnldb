@@ -19,12 +19,12 @@ from finance.models import fiscal_year_for, money
 from finance.reports import csv_cell
 from finance.views.reports import csv_response
 
-from . import charts, overview, timing
+from . import charts, clients, overview, timing
 from . import money as money_tab
 from .charts import YEARS, Ask, Select
 
 #: Each tab's charts, by its key in ``urls.py``.
-TABS = {'overview': overview, 'timing': timing, 'money': money_tab}
+TABS = {'overview': overview, 'timing': timing, 'clients': clients, 'money': money_tab}
 #: Whether service value has LNL's fee on hired-in gear added. The first is what the page opens on.
 FEES = (('with', 'With rental fee'), ('without', 'Without rental fee'))
 #: What the address carries that isn't a choice to keep.

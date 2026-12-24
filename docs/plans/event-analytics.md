@@ -234,6 +234,8 @@ The one phase that changes events and finance. It moves finance's figures, so re
 
 ### Phase 5: who for, over time
 
+**Built 2026-12-24,** as the *Clients* tab.
+
 - **Shows:** new and returning clients per year, each client year by year, events per building and what each building books.
 - **Needs:** nothing new.
 - **Learned:** a client is new in the year of its first event on file. Building names are as recorded, misspellings included.
@@ -382,3 +384,4 @@ On 2026-12-23 the maintainer answered the rest: D12 to D17, A6, C3, C7 and C8, w
 - 2026-12-23: the maintainer asked for every remaining phase, a reports section and a split between finance's reports and analytics, built overnight on `analytics-phases` with a commit after each.
 - 2026-12-23: **Phase 2 built,** the *Timing* tab: busy weeks and starting hours as heatmaps, notice, and days with events at once. The app became a module for each tab with one view and one template, and `test_tabs.py` checks every tab and chart. A heatmap is stacked bars in the site's own Chart.js, because the libraries that draw one need a newer Chart.js that can't share a page with it (C8 expected a new library).
 - 2026-12-24: **Phase 3 built.** *Still to come* on the first chart: booked events as one paler part of each bar, whatever the split (a paler shade of every group would have doubled the legend), and the ones not confirmed yet when asked for. A term with only bookings gets a column, *C27 to come*. `finance.activity.load_coming` reads them; the tiles and every other chart still count held events only. A past event nobody confirmed is a data problem and is on no chart.
+- 2026-12-24: **Phase 5 built,** the *Clients* tab: new and returning clients, the busiest clients year by year as a heatmap, events per building beside last year, and what each building books. Only the heatmap of clients names anyone, and it follows the same rule as *Who we work for*.

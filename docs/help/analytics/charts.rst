@@ -3,7 +3,7 @@ See the Charts
 ==============
 
 *Analytics* shows how LNL is doing in a few charts. *Overview* has how many events we have done, when, who for and what
-they booked. *Timing* has when we are busy and how far ahead people ask. *Money* has what that work was worth and what a typical event comes to. Officers can open them from
+they booked. *Timing* has when we are busy and how far ahead people ask. *Clients* has who comes back and where our events are. *Money* has what that work was worth and what a typical event comes to. Officers can open them from
 *Analytics* in the top bar.
 
 It counts events that were approved and have happened. Tests, canceled events and events still to come are left out,
@@ -42,6 +42,16 @@ What is on Timing
 - **When events start** does the same for the day of the week and the hour.
 - **How far ahead people ask** is how long before an event it was put in the database.
 - **Days with events at once** counts the days when two or more events ran at the same time.
+
+
+What is on Clients
+------------------
+
+- **New and returning clients** splits each year's clients into those with their first event ever and those we have
+  worked for before.
+- **Who comes back** has a row for each of our busiest clients and a box for each year, darker (lighter in dark mode) for
+  more events.
+- **Where events are** and **What each building books** do the same for buildings.
 
 
 What is on Money

@@ -2,7 +2,7 @@ Analytics
 =========
 
 Charts that show officers how LNL is doing, a tab for each topic. *Overview* has how many events, when, who for and
-what they used, and one term against another. *Timing* has when LNL is busy and how far ahead people ask. *Money* has what the work was worth and what a typical event comes to. The plan, its decisions and the charts still to come are in
+what they used, and one term against another. *Timing* has when LNL is busy and how far ahead people ask. *Clients* has who comes back and where events are. *Money* has what the work was worth and what a typical event comes to. The plan, its decisions and the charts still to come are in
 ``docs/plans/event-analytics.md``.
 
 How it works
@@ -15,7 +15,7 @@ How it works
   the place the rest of the site takes it: prices and client types from ``finance/activity.py``, fiscal years from
   finance, terms from ``events/terms.py``, and which events are films from ``events.models``. Nothing imports
   ``analytics``.
-- A tab is a module (``overview.py``, ``timing.py``, ``money.py``) with a ``TITLE``, a ``load``, its ``CHARTS``,
+- A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``money.py``) with a ``TITLE``, a ``load``, its ``CHARTS``,
   ``tiles`` and ``NOTES``, and ``selects`` when it has choices at the top. ``analytics/charts.py`` has what they share.
   One view (``analytics.views.page``) and one template draw them all, from ``views.TABS``.
 - A tab loads every show once with ``analytics.charts.load``, which calls
@@ -74,6 +74,18 @@ The Timing tab
 - **How far ahead people ask.** From ``submitted_on`` to the start, in the bands of ``timing.NOTICE``. An event put in
   after it started says nothing about notice, so it is gray and apart.
 - **Days with events at once.** From each event's start to its end. One ending as another starts is not at once.
+
+The Clients tab
+---------------
+
+``/db/analytics/clients/``.
+
+- **New and returning clients.** A client is new in the fiscal year of its first event on file, as the one billed or as a
+  client on it, in any year (``clients.first_years``). LNL's own events are left out.
+- **Who comes back.** A heatmap of the fifteen clients with the most events, a cell for each year. It names clients, so
+  it counts only events the reader may see and says how many it left out.
+- **Where events are.** The ten busiest buildings this fiscal year, beside the same dates of last year.
+- **What each building books.** A heatmap of the events in each building that used each service, over the years chosen.
 
 The Money tab
 -------------
@@ -160,6 +172,14 @@ The Overview tab's charts
 The Timing tab's charts
 -----------------------
 .. automodule:: analytics.timing
+    :members:
+    :undoc-members:
+
+-----
+
+The Clients tab's charts
+------------------------
+.. automodule:: analytics.clients
     :members:
     :undoc-members:
 
