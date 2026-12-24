@@ -1,11 +1,14 @@
-"""Put clients in their categories from a private file, so a list of real clients never goes in the repository.
+"""Load what analytics needs that names real clients or events, from a private file that never goes in the repository.
 
     python manage.py load_analytics_choices choices.json --dry-run
 
 The file has ``client_types``: a list of ``{"client": exact name, "type": what it counts as}``, where the type is
 Student organization, Department, External, LNL's own or Can't be placed. Each client goes in the first category that
 counts as that. A client that already has a category is left alone, since a person may have chosen it, unless
-``--replace`` says otherwise. Safe to run twice.
+``--replace`` says otherwise.
+
+It can also have ``rules``: charge rules that go by a real name, each ``{"priority", "match_on" (item or event), "pattern",
+"kind", "notes"}``. A rule with the same pattern is left as it is. Safe to run twice.
 """
 import json
 
@@ -13,15 +16,18 @@ import reversion
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from analytics.models import ChargeKind, ChargeRule
 from events.models import ClientCategory, Organization
 
 #: What the file calls each type, and what a category counts as. The last says nothing, so its clients are left alone.
 TYPES = {'Student organization': 'student_org', 'Department': 'department', 'External': 'external',
          "LNL's own": 'internal', "Can't be placed": None}
+#: What the first files called two kinds of charge.
+KINDS = {'Rented in': 'Hired in', 'LNL gear rented out': "LNL's gear rented out"}
 
 
 class Command(BaseCommand):
-    help = "Put clients in their categories from a private file."
+    help = "Load clients' categories and charge rules that go by a real name from a private file."
 
     def add_arguments(self, parser):
         parser.add_argument('file')
@@ -31,7 +37,8 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         try:
             with open(options['file'], encoding='utf-8') as f:
-                rows = json.load(f)['client_types']
+                loaded = json.load(f)
+                rows = loaded['client_types']
         except (OSError, ValueError, KeyError) as error:
             raise CommandError("Couldn't read client_types from %s: %s" % (options['file'], error))
         unknown = sorted({row['type'] for row in rows} - set(TYPES))
@@ -56,11 +63,27 @@ class Command(BaseCommand):
                     client.category = category
                     client.save()
                     done += 1
+            rules = sum(self.add_rule(row) for row in loaded.get('rules', ()))
             if options['dry_run']:
                 transaction.set_rollback(True)
         self.stdout.write('%d %s put in a category%s.' % (done, 'client' if done == 1 else 'clients',
                                                           ' (nothing saved)' if options['dry_run'] else ''))
+        if rules:
+            self.stdout.write('%d charge %s added.' % (rules, 'rule' if rules == 1 else 'rules'))
         for line in kept:
             self.stdout.write('Kept: %s' % line)
         for name in missing:
             self.stdout.write('No client called: %s' % name)
+
+    @staticmethod
+    def add_rule(row):
+        """Add a rule unless there is one with its pattern. Returns whether it did."""
+        column = 'event_pattern' if row.get('match_on') == 'event' else 'pattern'
+        if ChargeRule.objects.filter(**{column: row['pattern']}).exists():
+            return False
+        kind = ChargeKind.objects.filter(name=KINDS.get(row['kind'], row['kind'])).first()
+        if kind is None:
+            raise CommandError('No such kind of charge: %s.' % row['kind'])
+        ChargeRule.objects.create(order=row.get('priority', 100), kind=kind, notes=row.get('notes', '')[:200],
+                                  **{column: row['pattern']})
+        return True

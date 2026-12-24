@@ -10,7 +10,7 @@ from django.utils.html import escape
 
 from analytics.charts import SERVICE_VALUE_NOTE
 from analytics.reports import activity_trends
-from analytics.tests.test_charts import Shows
+from analytics.tests.test_charts import Shows, new_client
 from data.tests.util import ViewTestCase
 from events.tests.generators import OrgFactory
 from finance.tests.test_activity import TODAY, show, when
@@ -192,14 +192,14 @@ class PageTests(Shows, ViewTestCase):
     def test_the_page_asks_no_more_as_events_are_added(self):
         def add(count):
             for number in range(count):
-                self.book(show('More', when(2026, 9, 4), OrgFactory.create(), sensitive=True), self.l2, self.s2)
+                self.book(show('More', when(2026, 9, 4), new_client(), sensitive=True), self.l2, self.s2)
         self.assertQueriesHold(reverse('analytics:charts'), add)
 
     def test_the_longest_view_asks_no_more_as_old_and_new_events_are_added(self):
         def add(count):
             for number in range(count):
-                self.book(show('More', when(2026, 9, 4), OrgFactory.create(), sensitive=True), self.l2, self.s2)
-                self.book(show('Older', when(2019 + number, 9, 4), OrgFactory.create()), self.l2, self.s2)
+                self.book(show('More', when(2026, 9, 4), new_client(), sensitive=True), self.l2, self.s2)
+                self.book(show('Older', when(2019 + number, 9, 4), new_client()), self.l2, self.s2)
         self.assertQueriesHold(reverse('analytics:charts') + '?years=10', add)
 
     def test_one_charts_csv_loads_the_older_years_only_for_the_chart_that_reads_them(self):
@@ -269,6 +269,6 @@ class MoneyPageTests(Shows, ViewTestCase):
     def test_it_asks_no_more_as_events_are_added(self):
         def add(count):
             for number in range(count):
-                self.book(show('More', when(2026, 9, 4), OrgFactory.create()), self.l2, self.s2)
-                self.book(show('Older', when(2019 + number, 9, 4), OrgFactory.create()), self.l2, self.s2)
+                self.book(show('More', when(2026, 9, 4), new_client()), self.l2, self.s2)
+                self.book(show('Older', when(2019 + number, 9, 4), new_client()), self.l2, self.s2)
         self.assertQueriesHold(self.url + '?years=10', add)

@@ -20,6 +20,20 @@
                         </td>
                     </tr>
                 {% endfor %}
+                {% if workbook %}
+                    <tr>
+                        <td data-col="title" class="fin-report-name"><strong>{{ workbook.title }}</strong></td>
+                        <td data-col="note">{{ workbook.summary }}<div class="text-body-secondary">{{ workbook.covers }}</div></td>
+                        <td data-col="actions" class="text-nowrap fin-report-actions">
+                            <div class="btn-group">
+                                <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><span class="bi bi-download" aria-hidden="true"></span> Excel</button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    {% for number in years %}<li><a class="dropdown-item" href="{% url 'analytics:workbook' %}?years={{ number }}">Last {{ number }} years</a></li>{% endfor %}
+                                </ul>
+                            </div>
+                        </td>
+                    </tr>
+                {% endif %}
             </tbody>
         </table>
     </div>

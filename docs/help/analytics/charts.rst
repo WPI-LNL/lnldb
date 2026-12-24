@@ -95,6 +95,9 @@ Reports
 between student organizations and departments. *To check* lists records that are probably wrong, such as an event that is
 over and was never confirmed, with a link to each.
 
+*Yearly workbook* is an Excel file with every event, charge, service and client, and summaries that follow what you change
+in it. Try a different price to buy something, or move a client to another type. Nothing goes back to the site.
+
 These say what LNL did. For what was billed, paid, spent or owed, see :doc:`Finance's reports </help/finance/reports>`.
 
 

@@ -669,3 +669,6 @@ REPORTS = OrderedDict((
     ('checks', Listed('To check', 'Records that are probably wrong and bend a figure, with a link to each.',
                       'The last 3, 5 or 10 fiscal years', checks)),
 ))
+#: The workbook is a file and not a page, so it is listed after the reports and has an address of its own.
+WORKBOOK = Listed('Yearly workbook', 'Every event, charge, service and client as an Excel file, with summaries that follow what '
+                  'you change in it.', 'The last 3, 5 or 10 fiscal years')

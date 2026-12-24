@@ -1,6 +1,6 @@
 # Analytics
 
-Status: **Phase 1 is built and merged into `claudes-plan`, and Phase 6 (Money) is built on the branch `analytics-comparisons` (2026-12-23) and waits for the maintainer's review. The other phases are not built, and none is until the maintainer asks for it.** This file holds everything from the three earlier plans (see "Where this plan came from"), so an agent can build a later phase from this file alone.
+Status: **every phase is built (2026-12-24). Phase 1 is merged into `claudes-plan`. The rest is on the branch `analytics-phases` and waits for the maintainer's review.** This file holds everything from the three earlier plans (see "Where this plan came from"), so an agent can build a later phase from this file alone.
 
 The real figures, events and clients behind this are in a private addendum, `docs/plans/event-analytics-private.md`, kept out of git through `.git/info/exclude`. The repository is public: nothing from the addendum goes into this file, a migration, a fixture, a test, a commit message or a pull request. A worktree doesn't contain it, so read the main clone's copy. Its phase numbers and decision numbers are those of the earlier versions. Only Phases 4, 8 and 9 below need it.
 
@@ -281,6 +281,8 @@ By far the largest piece. Needs the addendum.
 
 ### Phase 9: the yearly workbook
 
+**Built 2026-12-24,** on the Reports tab.
+
 - **Shows:** the Treasurer's spreadsheet, made by the site: Trends, Rentals & ROI and Read me, then data sheets (Clients, Events, Charges, Services, Extras). Summaries are formulas over the data sheets (`SUMIFS`, `COUNTIFS`, `INDEX` with `MATCH`), so the Treasurer can still try things in Excel. `openpyxl` is already a dependency.
 - **Needs:** Phases 4, 6 and 8.
 - **The check:** `tools/checks/check_analytics.py` compares the site's figures with the ones in the addendum, on a copy. The old branch matched all of them to the cent. Those figures were measured on a copy of production from before the overhaul, so a difference today can be right: find the cause of each and report it, and let the maintainer decide.
@@ -411,3 +413,7 @@ On 2026-12-23 the maintainer answered the rest: D12 to D17, A6, C3, C7 and C8, w
   - Not built: `EventExclusion` (A7). The three events it was for get a kind that doesn't count, as decided on 2026-12-13. Until that is done on a database, their charges stand out on *Every charge by what it was for*.
   - Checked on a copy: FY25's rental fees match the addendum to the cent.
 - 2026-12-24: **The Reports tab and the split with finance** (D18). Four new reports (*Clients*, *Charges*, *Crew*, *To check*) beside the two that were finance's. The code and tests of those two moved to `analytics/reports.py`; pricing stays in `finance/activity.py`. Finance keeps its *Events* report, because billing, payments and margin are its own.
+- 2026-12-24: **Phase 9 built,** the *Yearly workbook* on the Reports tab, and the figures checked against the addendum.
+  - The check was run by a script on a copy, and is not a tool in the repository: on the copy the addendum names, counted the way the prototype did, all seven money and event figures of all three years match to the cent. The two counts by client type match or are one or two events off, once the private list is loaded over the categories migration 0072 gave: those events are on clients the list can't place, with a fund of their own.
+  - Loading that list without `--replace` keeps the student organization category that LNL's own client got from its fund, so *LNL itself* has to be set on it by hand.
+  - Every formula was worked out in LibreOffice, and the totals are the page's.

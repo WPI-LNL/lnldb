@@ -177,6 +177,11 @@ Each is a function in ``analytics/reports.py`` that returns a finance ``Report``
 ``finance.view_subledger`` still opens them. The rest take ``analytics.view_analytics``. *Clients* and *To check* name only
 events and clients the reader may see.
 
+*Yearly workbook* is the same figures as an Excel file (``analytics/workbook.py``): a sheet each for events, charges,
+services and clients, and two of formulas over them, *Summary* and *Buy or rent*. Changing a client's type or a price there
+changes the summaries and nothing on the site. Anything a person typed is written as text, so it can't run as a formula. An
+event the reader can't see keeps its row, without its name or client.
+
 What the work was worth
 ~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -354,6 +359,9 @@ Reports
 .. automodule:: analytics.reports
     :members:
     :undoc-members:
+
+.. automodule:: analytics.workbook
+    :members:
 
 .. automodule:: analytics.report_views
     :members:

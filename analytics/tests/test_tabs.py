@@ -8,12 +8,12 @@ from django.urls import reverse
 
 from analytics import charts
 from analytics.models import Milestone
-from analytics.tests.test_charts import Shows
+from analytics.tests.test_charts import Shows, new_client
 from analytics.views import TABS
 from data.navigation import AREAS
 from data.tests.util import ViewTestCase
 from events.models import Hours, Position
-from events.tests.generators import BuildingFactory, LocationFactory, OrgFactory, UserFactory
+from events.tests.generators import BuildingFactory, LocationFactory, UserFactory
 from finance.tests.test_activity import TODAY, show, when
 
 
@@ -72,8 +72,8 @@ class TabTests(Shows, ViewTestCase):
     def test_no_tab_asks_more_as_events_are_added(self):
         def add(count):
             for number in range(count):
-                self.book(show('More', when(2026, 9, 4), OrgFactory.create(), sensitive=True), self.l2, self.s2)
-                event = self.book(show('Older', when(2019 + number, 9, 4), OrgFactory.create()), self.l2, self.s2)
+                self.book(show('More', when(2026, 9, 4), new_client(), sensitive=True), self.l2, self.s2)
+                event = self.book(show('Older', when(2019 + number, 9, 4), new_client()), self.l2, self.s2)
                 Hours.objects.create(event=event, user=UserFactory.create(), hours=3)
                 Position.objects.create(event=event, person=UserFactory.create(), tier=Position.CHIEF)
         for key in TABS:

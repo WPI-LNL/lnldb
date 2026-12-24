@@ -12,6 +12,7 @@ urlpatterns = [
     path('money/', views.page, {'key': 'money'}, name='money'),
     path('crew/', views.page, {'key': 'crew'}, name='crew'),
     path('reports/', report_views.report_list, name='reports'),
+    path('reports/workbook/', report_views.workbook, name='workbook'),
     path('reports/<slug:slug>/', report_views.report, name='report'),
     path('charges/', sorting.charges, name='charges'),
     path('charges/<str:source>/<int:pk>/', sorting.charge, name='charge'),

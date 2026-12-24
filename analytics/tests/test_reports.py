@@ -9,10 +9,11 @@ from unittest import mock
 from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
+from openpyxl import load_workbook
 
 from analytics import reports
 from analytics.reports import REPORTS, activity_trends, work_split
-from analytics.tests.test_charts import Shows
+from analytics.tests.test_charts import Shows, new_client
 from data.tests.util import ViewTestCase
 from events import terms
 from events.models import EventArbitrary, Hours, Rental
@@ -292,9 +293,63 @@ class PageTests(Shows, ViewTestCase):
 
         def add(count):
             for number in range(count):
-                event = self.book(show('More', when(2026, 9, 4), OrgFactory.create()), self.l2, self.s2)
+                event = self.book(show('More', when(2026, 9, 4), new_client()), self.l2, self.s2)
                 Hours.objects.create(event=event, user=UserFactory.create(), hours=900)
                 Rental.objects.create(event=event, name='Truss', cost=Decimal('10'), quantity=1)
         for slug in REPORTS:
             with self.subTest(slug):
                 self.assertQueriesHold(reverse('analytics:report', args=[slug]), add)
+
+
+class WorkbookTests(Shows, ViewTestCase):
+    """The Excel file: its data sheets, and that nothing a person typed can run as a formula."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(Permission.objects.get(codename='view_analytics'))
+        patcher = mock.patch('analytics.report_views.timezone.localdate', return_value=TODAY)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def download(self):
+        response = self.client.get(reverse('analytics:workbook'))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('lnl-analytics-fy25-to-fy27.xlsx', response['Content-Disposition'])
+        return load_workbook(io.BytesIO(response.content))
+
+    def column(self, sheet, header):
+        rows = list(sheet.values)
+        return [row[rows[0].index(header)] for row in rows[1:]]
+
+    def test_it_needs_the_permission(self):
+        self.user.user_permissions.clear()
+        self.assertEqual(self.client.get(reverse('analytics:workbook')).status_code, 403)
+
+    def test_every_event_has_a_row_and_a_hidden_one_has_no_name(self):
+        book = self.download()
+        self.assertEqual(book.sheetnames, ['Summary', 'Buy or rent', 'Read me', 'Events', 'Charges', 'Services', 'Clients'])
+        events = book['Events']
+        names = self.column(events, 'Event')
+        self.assertEqual(len(names), 6)
+        self.assertNotIn('Quiet Dinner', names)
+        hidden = names.index('Hidden event')
+        self.assertFalse(self.column(events, 'Client')[hidden])
+        self.assertEqual(sum(self.column(events, 'Service value $')), 595 + 300 + 400 + 100 + 300)
+
+    def test_the_summary_is_formulas_over_the_data(self):
+        cells = [cell for row in self.download()['Summary'].iter_rows(min_row=2, min_col=2) for cell in row
+                 if isinstance(cell.value, str) and cell.value.startswith('=')]
+        self.assertGreater(len(cells), 30)
+        for cell in cells:
+            self.assertRegex(cell.value, r"^=(COUNTIFS|SUMIFS)\('(Events|Services|Charges)'!")
+
+    def test_what_people_type_is_never_a_formula(self):
+        odd = show('=HYPERLINK("http://example.com")', when(2026, 9, 3), OrgFactory.create(name='=1+1', workday_fund=810))
+        EventArbitrary.objects.create(event=odd, key_name='@SUM(A1)', key_value=Decimal('5'))
+        self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
+        book = self.download()
+        for title, header in (('Events', 'Event'), ('Events', 'Client'), ('Charges', 'Charge'), ('Clients', 'Client')):
+            sheet = book[title]
+            column = [cell.value for cell in sheet[1]].index(header) + 1
+            for row in sheet.iter_rows(min_row=2, min_col=column, max_col=column):
+                self.assertNotEqual(row[0].data_type, 'f', (title, row[0].value))

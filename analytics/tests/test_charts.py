@@ -1,5 +1,6 @@
 """The charts' answers, on invented events: what each counts, and the rules every chart keeps."""
 import datetime
+import itertools
 import json
 import re
 from decimal import Decimal
@@ -20,6 +21,13 @@ from finance.activity import load_work
 from finance.tests.test_activity import TODAY, Catalog, show, type_in_terms, when
 
 YEARS = (2025, 2026, 2027)
+#: Counts clients made by ``new_client``, whose names have to differ.
+NUMBER = itertools.count(1)
+
+
+def new_client(**fields):
+    """A client with a name no other has. The factory's own names are random, and two can be the same."""
+    return OrgFactory.create(name='Example Client %d' % next(NUMBER), **fields)
 
 
 class Shows(Catalog):

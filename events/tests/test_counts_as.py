@@ -117,6 +117,19 @@ class LoadChoicesTests(ViewTestCase):
         self.load(rows, '--replace')
         self.assertEqual(self.category('Example Dept'), 'department')
 
+    def test_it_adds_a_rule_that_goes_by_a_real_name_once(self):
+        from analytics.models import ChargeRule
+        rule = {'priority': 5, 'match_on': 'event', 'pattern': 'example gala', 'kind': 'LNL gear rented out', 'notes': ''}
+        for said in ('1 charge rule added', '0 clients'):
+            with tempfile.TemporaryDirectory() as folder:
+                path = os.path.join(folder, 'choices.json')
+                with open(path, 'w', encoding='utf-8') as f:
+                    json.dump({'client_types': [], 'rules': [rule]}, f)
+                out = io.StringIO()
+                call_command('load_analytics_choices', path, stdout=out)
+                self.assertIn(said, out.getvalue())
+        self.assertEqual(ChargeRule.objects.get(event_pattern='example gala').kind.purpose, 'own-gear')
+
     def test_a_type_nobody_knows_stops_it(self):
         with self.assertRaises(CommandError):
             self.load([('Example Theater', 'Theater')])

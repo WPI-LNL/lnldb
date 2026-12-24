@@ -3,7 +3,7 @@
 The figures are ``reports.py``'s. This only works out what was asked for. Two of the reports were finance's, and whoever
 may read finance's reports may still read those.
 """
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import render
@@ -13,10 +13,11 @@ from django.views.decorators.http import require_GET
 from events.models import BaseEvent
 from finance.models import fiscal_year_for
 from finance.reports import as_csv, parse_period, short_year
-from finance.views.reports import csv_response
+from finance.views.reports import csv_response, file_response
 
 from .charts import YEARS, Ask, Choice, Select, years_select
-from .reports import REPORTS, TREND_GROUPINGS, TREND_MEASURES, activity_trends, work_split
+from .reports import REPORTS, TREND_GROUPINGS, TREND_MEASURES, WORKBOOK, activity_trends, work_split
+from .workbook import build
 
 BY = Choice('by', 'Compare', tuple(TREND_GROUPINGS.items()))
 MEASURE = Choice('measure', 'Count', tuple(TREND_MEASURES.items()))
@@ -33,6 +34,25 @@ def _fiscal_years(today):
     return list(range(fiscal_year_for(today), oldest - 1, -1))
 
 
+def _last_years(request):
+    """What a report of the last few fiscal years was asked for: ``?years=`` 3, 5 or 10."""
+    today = timezone.localdate()
+    this = fiscal_year_for(today)
+    back = int(request.GET['years'] if request.GET.get('years') in YEARS else YEARS[0])
+    return Ask(today, tuple(range(this - back + 1, this + 1)), picks=request.GET)
+
+
+@login_required
+@require_GET
+@permission_required('analytics.view_analytics', raise_exception=True)
+def workbook(request):
+    """The yearly workbook, as an Excel file."""
+    ask = _last_years(request)
+    return file_response(build(ask, request.user), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                         'lnl-analytics-%s-to-%s.xlsx' % (short_year(min(ask.years)).lower(),
+                                                          short_year(max(ask.years)).lower()), 'attachment')
+
+
 @login_required
 @require_GET
 def report_list(request):
@@ -40,7 +60,9 @@ def report_list(request):
     found = [(slug, listed) for slug, listed in REPORTS.items() if _may_open(request.user, listed)]
     if not found:
         raise PermissionDenied
-    return render(request, 'analytics/reports.html', {'reports': found})
+    return render(request, 'analytics/reports.html', {
+        'reports': found, 'years': YEARS,
+        'workbook': WORKBOOK if request.user.has_perm('analytics.view_analytics') else None})
 
 
 @login_required
@@ -53,10 +75,8 @@ def report(request, slug):
         raise Http404
     if not _may_open(request.user, listed):
         raise PermissionDenied
-    today, params = timezone.localdate(), request.GET
-    this = fiscal_year_for(today)
-    back = int(params['years'] if params.get('years') in YEARS else YEARS[0])
-    ask = Ask(today, tuple(range(this - back + 1, this + 1)), picks=params)
+    params, ask = request.GET, _last_years(request)
+    today, this = ask.today, ask.fiscal_year
     selects, error = [years_select(ask)], ''
     if listed.build is None:
         offered = _fiscal_years(today)
