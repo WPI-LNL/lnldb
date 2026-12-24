@@ -220,3 +220,20 @@ class KeptReport(models.Model):
 
     def may_read(self, user):
         return self.kept_by_id == user.pk or user.has_perms(self.SHAPED_BY)
+
+
+@reversion.register()
+class HourValue(models.Model):
+    """What an hour of a volunteer's work is worth, from a day on. The Crew tab and the Crew report multiply the crew's
+    hours by it. The list starts empty and is edited in the admin, and with nothing in it neither shows the figure."""
+    day = models.DateField(unique=True, help_text="The first day it applies to. It holds until the next one, and hours "
+                                                  "from before the first one take the first.")
+    hourly = models.DecimalField(max_digits=7, decimal_places=2, help_text="Dollars for one hour.")
+    source = models.CharField(max_length=120, blank=True, help_text="Where the figure is from. Shown only here.")
+
+    class Meta:
+        ordering = ('day',)
+        verbose_name = 'volunteer hour value'
+
+    def __str__(self):
+        return '%s from %s' % (self.hourly, self.day)

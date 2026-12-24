@@ -466,6 +466,16 @@ class PageTests(PageShows, ViewTestCase):
         self.assertContains(self.get('crew'), '<h2 class="card-title">Hours by department</h2>', html=True)
         self.assertContains(self.get('clients'), 'data-lnl-find="#report-tables"')
 
+    def test_the_crew_report_has_what_the_hours_are_worth_only_once_a_value_is_typed_in(self):
+        from analytics.models import HourValue
+        self.allow('view_analytics')
+        titles = [section.title for section in self.get('crew').context['report'].sections]
+        self.assertNotIn('What the hours are worth', titles)
+        self.assertIn('Projectionist training', titles)
+        HourValue.objects.create(day=when(2020, 1, 1).date(), hourly=Decimal('10'))
+        worth = self.rows('crew', 'What the hours are worth')
+        self.assertEqual(worth['Lighting'].cells['y2027'], Decimal('40'))
+
     def test_crew_by_year_and_term_names_nobody(self):
         self.allow('view_analytics')
         rows = self.rows('crew', 'Each year')

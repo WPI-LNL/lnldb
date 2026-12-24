@@ -68,3 +68,8 @@ The maintainer went through every analytics page, report and the workbook on a l
   - A new report, *SGA-funded work*: the events, clients, service value, what was not charged, the typical event and crew-hours of a fiscal year or any dates, and a row for each client that leads to its events.
   - *Keep a copy* on every report (R8). A copy is the report's CSV as it stood, with who kept it and when, listed under *Kept copies* on the Reports tab. Migration `analytics.0007_kept_report`.
   - Decided while building: a copy is what its keeper saw, so somebody else opens it only with `events.view_hidden_event` and `events.view_event_billing`. It keeps the tables, not the tiles above them. It is deleted in the admin, not on the page.
+- 2026-12-24: **Phase 5 built.**
+  - *What the hours are worth*: a third choice on the crew-hours chart and a table of the Crew report. The hourly value is a list in the admin (`HourValue`, a day and a figure), so it can change from year to year, and nothing shows until one is typed in.
+  - *Projectionist training*: a chart on the Crew tab and a table of the Crew report, the PIT levels passed each year by level.
+  - Migrations `analytics.0008_hour_value` and `0009_officer_lists`, which lets the Officer group edit the hourly values and rename or delete kept reports in the admin.
+  - Not built: how many people hold each level today. The Projection pages already say that.

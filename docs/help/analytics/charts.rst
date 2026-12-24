@@ -116,7 +116,10 @@ Crew
 
 Nobody is named here.
 
-- **Crew-hours by term** has the hours people worked, by department. Under *Count* you can see how many people worked.
+- **Crew-hours by term** has the hours people worked, by department. Under *Count* you can see how many people worked,
+  or what the hours are worth. That is the hours at what an hour of a volunteer's work is valued at. Nobody is paid it.
+  An officer types the hourly value in the admin, under *Volunteer hour values*, with the day it starts from.
+- **Projectionist training** shows how many Projectionist in Training levels were passed each year, by level.
 - **How the work is shared** has how many people did a little and how many did a lot.
 - **Who stays** follows the people who started each year: the share of them who worked again one, two or more years on.
 - **New people** has how many worked, and were crew chief, for the first time.

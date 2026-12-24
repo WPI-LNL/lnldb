@@ -3,8 +3,11 @@
 It reads hours, check-ins, crew chiefs and reports, in the same number of queries however many people there are, and names
 nobody. **Hours count** on an event whose kind counts toward activation (``counts_for_activity``), called off or not.
 **Someone worked** when they have hours or checked in. **An impossible row** is one with more hours than its event lasted
-plus ``SETUP_AND_STRIKE``: it is in no figure here, because one typed wrong can bend a whole year.
+plus ``SETUP_AND_STRIKE``: it is in no figure here, because one typed wrong can bend a whole year. **What the hours
+are worth** is each row's hours at the hourly value in effect on its day (``HourValue``, typed in the admin).
+**Projectionist training** is the PIT levels passed (``projection.models.PitInstance``) that still stand.
 """
+import bisect
 import datetime
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -16,11 +19,14 @@ from django.utils import timezone
 from events.models import BaseEvent, Category, CrewAttendanceRecord, Hours, Position
 from events.reports import duties
 from events.states import WENT_AHEAD
-from finance.models import ZERO, fiscal_year_bounds, fiscal_year_for, started_between
+from finance.models import ZERO, fiscal_year_bounds, fiscal_year_for, money, started_between
 from finance.reports import percent, plural, short_year
+from projection.models import PitInstance
 
-from .charts import (COLORS, COUNT, GRAY, HEAT, LINES, MOST, NO_TERM, PER, SHADES, STACKED, YEARS, Answer, Chart, Choice, Series,
+from .charts import (COLORS, COUNT, GRAY, HEAT, LINES, MONEY, MOST, NO_TERM, PER, SHADES, STACKED, YEARS, Answer, Chart, Choice,
+                     Series,
                      biggest, columns, day_of, drop_empty_no_term, during, narrowing, tile, year_labels, year_spans)
+from .models import HourValue
 
 TITLE = 'Crew'
 #: Hours allowed beyond an event's length for setting up and striking: three days. Twelve hours left out ordinary build
@@ -32,7 +38,8 @@ BANDS = (('Under 5 hours', 5), ('5 to 20', 20), ('20 to 50', 50), ('50 or more',
 TOP_PEOPLE = 10
 #: Who stays covers at least this many years, whatever is asked for: two or three say nothing about it.
 FOLLOWED = 6
-COUNTED = Choice('crew', 'Count', (('hours', 'Crew-hours'), ('people', 'People who worked')))
+COUNTED = Choice('crew', 'Count', (('hours', 'Crew-hours'), ('people', 'People who worked'),
+                                   ('worth', 'What the hours are worth')))
 GENERAL, OTHER = 'General', 'Other'
 #: How the figures here and in the Crew report are worked out.
 COUNTING_NOTES = (
@@ -46,6 +53,8 @@ COUNTING_NOTES = (
 NOTES = (
     *COUNTING_NOTES,
     "Someone is new in the fiscal year of their first hours on file, whatever the menus at the top leave out.",
+    "What the hours are worth is the crew's hours at what an hour of a volunteer's work is valued at, a figure typed in "
+    "the admin under Volunteer hour values. Nobody is paid it.",
 )
 
 
@@ -76,6 +85,13 @@ class Crew:
     first_chief: dict = field(default_factory=dict)  # {person: the day they were first crew chief}, every year on file
     duties: list = field(default_factory=list)       # (the day it was over, whether the report is written)
     held: list = field(default_factory=list)         # (the day of an event that needed crew, had a chief, has hours in)
+    rates: list = field(default_factory=list)        # (the day an hourly value starts, the value), in order
+    trained: list = field(default_factory=list)      # (the day a PIT level was passed, the level's name, its place)
+
+    def worth(self, row):
+        """What a row of hours is worth at the value in effect on its day, or the first one for a day before any."""
+        at = bisect.bisect_right(self.rates, (row.day, Decimal('Infinity'))) - 1
+        return row.hours * self.rates[max(at, 0)][1]
 
 
 def is_impossible(hours, start, end):
@@ -103,6 +119,9 @@ def load(ask):
     crew.first_chief = _first_chief()
     crew.duties = [(day_of(duty.ended), duty.written) for duty in duties(**dict(in_years.children), **here)]
     crew.held = _needed_crew(first, ask.today, narrowed)
+    crew.rates = list(HourValue.objects.values_list('day', 'hourly'))
+    crew.trained = list(PitInstance.objects.filter(valid=True, created_on__range=(first, ask.today)).order_by()
+                        .values_list('created_on', 'pit_level__name_long', 'pit_level__ordering'))
     return crew
 
 
@@ -170,9 +189,15 @@ def _whole(hours):
 
 
 def by_term(crew, ask):
-    """Crew-hours in each term or fiscal year by department, or how many people worked."""
+    """Crew-hours in each term or fiscal year by department, how many people worked, or what the hours are worth."""
     labels, spans, column = columns(ask)
-    if COUNTED.of(ask) == 'people':
+    unit = COUNT
+    if COUNTED.of(ask) == 'worth':
+        if not crew.rates:
+            return Answer([], [], PER.words(ask), empty='No hourly value typed in yet. An officer adds one in the admin.')
+        series, unit = _department_series(crew, column, len(labels), crew.worth, money), MONEY
+        covers = "The crew's hours at what an hour of a volunteer's work is valued at, by department. Nobody is paid it."
+    elif COUNTED.of(ask) == 'people':
         series = _people_series(crew, column, len(labels))
         covers = ('People with hours or a check-in. Someone who worked in two %s counts in both.'
                   % ('years' if PER.of(ask) == 'year' else 'terms'))
@@ -182,7 +207,7 @@ def by_term(crew, ask):
     if crew.impossible:
         covers += ' %s left out.' % plural(crew.impossible, 'impossible row', 'impossible rows')
     labels = drop_empty_no_term(ask, labels, series)
-    return Answer(labels, series, PER.words(ask), shape=STACKED, covers=covers, muted=(NO_TERM,), spans=spans,
+    return Answer(labels, series, PER.words(ask), unit, STACKED, covers=covers, muted=(NO_TERM,), spans=spans,
                   title='%s by %s' % (COUNTED.words(ask), PER.words(ask).lower()), empty='No hours')
 
 
@@ -195,21 +220,23 @@ def _people_series(crew, column, width):
     return [Series('People who worked', [len(found) for found in people], COLORS[0])]
 
 
-def _department_series(crew, column, width):
-    """Hours in each of ``width`` columns: the departments with the most, the rest as one, and those under none."""
+def _department_series(crew, column, width, of=lambda row: row.hours, shown=None):
+    """Hours in each of ``width`` columns: the departments with the most, the rest as one, and those under none. ``of``
+    is a row's figure where it isn't its hours, and ``shown`` how a sum of them is rounded."""
+    shown = shown or _whole
     figures, totals = defaultdict(lambda: [ZERO] * width), Counter()
     for row in crew.worked:
         if column(row) is not None:
-            figures[row.department][column(row)] += row.hours
-            totals[row.department] += row.hours
+            figures[row.department][column(row)] += of(row)
+            totals[row.department] += of(row)
     ranked = sorted((name for name in figures if name != GENERAL), key=lambda name: (-totals[name], name))
     kept, rest = biggest(ranked, MOST - (GENERAL in figures))
-    series = [Series(name, [_whole(hours) for hours in figures[name]], color) for name, color in zip(kept, COLORS)]
+    series = [Series(name, [shown(hours) for hours in figures[name]], color) for name, color in zip(kept, COLORS)]
     if rest:
-        series.append(Series(OTHER, [_whole(sum(hours, ZERO)) for hours in zip(*(figures[name] for name in rest))],
+        series.append(Series(OTHER, [shown(sum(hours, ZERO)) for hours in zip(*(figures[name] for name in rest))],
                              COLORS[len(kept)]))
     if GENERAL in figures:
-        series.append(Series(GENERAL, [_whole(hours) for hours in figures[GENERAL]], GRAY))
+        series.append(Series(GENERAL, [shown(hours) for hours in figures[GENERAL]], GRAY))
     return series
 
 
@@ -291,6 +318,20 @@ def written(crew, ask):
                       'Reports owed by crew chiefs, by the year the event was over.', 'No reports owed')
 
 
+def training(crew, ask):
+    """Projectionist training: the PIT levels passed each fiscal year, by level, in the levels' own order."""
+    passed = Counter((fiscal_year_for(day), name) for day, name, _ in crew.trained)
+    place = {name: order for _, name, order in crew.trained}
+    kept, rest = biggest(sorted(place, key=lambda name: (place[name], name)))
+    series = [Series(name, [passed[year, name] for year in ask.years], color) for name, color in zip(kept, COLORS)]
+    if rest:
+        series.append(Series(OTHER, [sum(passed[year, name] for name in rest) for year in ask.years], GRAY))
+    return Answer(year_labels(ask), series, 'Fiscal year', shape=STACKED, empty='No training on file',
+                  spans=year_spans(ask),
+                  covers='Projectionist in Training levels passed, by level. One taken away since is left out.'
+                         + _not_narrowed(ask))
+
+
 #: Every chart on the tab, in the order the page shows them.
 CHARTS = (
     Chart('crew-hours', 'Crew-hours by term', by_term, lambda ask: [COUNTED.select(ask), PER.select(ask)], wide=True,
@@ -299,6 +340,7 @@ CHARTS = (
     Chart('staying', 'Who stays', staying, all_years=True, events=False),
     Chart('newcomers', 'New people', newcomers, all_years=True, events=False),
     Chart('chiefs', 'Events with a crew chief', covered, all_years=True),
+    Chart('training', 'Projectionist training', training, all_years=True, events=False),
     Chart('reports', 'Crew chief reports', written, wide=True, all_years=True),
 )
 

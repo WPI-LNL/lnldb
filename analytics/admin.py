@@ -2,7 +2,7 @@
 from django.contrib import admin
 from reversion.admin import VersionAdmin
 
-from .models import ChargeKind, ChargeRule, EquipmentType, KeptReport, Milestone
+from .models import ChargeKind, ChargeRule, EquipmentType, HourValue, KeptReport, Milestone
 
 
 @admin.register(Milestone)
@@ -48,3 +48,9 @@ class KeptReportAdmin(VersionAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(HourValue)
+class HourValueAdmin(VersionAdmin):
+    """What an hour of a volunteer's work is worth, for the Crew tab's What the hours are worth."""
+    list_display = ('day', 'hourly', 'source')

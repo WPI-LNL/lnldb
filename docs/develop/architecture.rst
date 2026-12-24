@@ -25,7 +25,8 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
    * - ``analytics``
      - Charts and reports for officers, a tab for each topic: how many events, when, who for and what they booked, what
        the work was worth, and the crew. It reads events and their prices through finance, and keeps only what charges
-       were for (its rules, and what people said) and the milestones on its charts. See :doc:`../reference/analytics` and
+       were for (its rules, and what people said), the milestones on its charts, what a volunteer's hour is valued at
+       and the reports somebody kept a copy of. See :doc:`../reference/analytics` and
        ``analytics/CLAUDE.md``.
    * - ``accounts``
      - People (the ``User`` model), Preferences, officer positions, member lists, radio IDs, LNL's own radios and
@@ -157,8 +158,8 @@ How the apps depend on each other
   ``docs/plans/events-overhaul-dependencies.md``. Finance also says what sort of client an event counts as
   (``finance.models.client_type_answer``), from the client's category (``events.ClientCategory``) and then the Workday
   fund. It keeps the categories in its cache, and ``finance/apps.py`` drops them when one is saved.
-- **Analytics reads events and finance, and neither imports analytics.** Finance only links to its reports. Copying an
-  event sends a signal (``events.copying.charge_copied``), and analytics listens so a copied charge keeps what a person
+- **Analytics reads events and finance, and projection's training records, and none of them imports analytics.**
+  Finance only links to its reports. Copying an event sends a signal (``events.copying.charge_copied``), and analytics listens so a copied charge keeps what a person
   said it was for. Its charts take prices and client types from
   ``finance/activity.py``, terms from ``events/terms.py`` and fiscal years from finance, so a figure has one answer
   everywhere. It never reads the Workday ledger.

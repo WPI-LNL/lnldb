@@ -30,6 +30,32 @@ class CrewTests(Shows, TestCase):
         self.assertEqual(self.figures(answer), {'Lighting': [0, 4, 6], 'General': [0, 0, 3]})
         self.assertEqual(answer.series[-1].color, crew.GRAY)
 
+    def test_what_the_hours_are_worth_goes_by_the_value_in_effect_that_day(self):
+        from analytics.models import HourValue
+        answer = self.answer('crew-hours', per='year', picks={'crew': 'worth'})
+        self.assertTrue(answer.is_empty)
+        self.assertIn('No hourly value typed in yet', answer.empty)
+        # Hours from before the first value take it, and a later value holds from its day on.
+        HourValue.objects.create(day=when(2026, 1, 1).date(), hourly=Decimal('30'))
+        HourValue.objects.create(day=when(2026, 7, 1).date(), hourly=Decimal('35.50'))
+        answer = self.answer('crew-hours', per='year', picks={'crew': 'worth'})
+        self.assertEqual(answer.unit, 'money')
+        self.assertEqual(self.figures(answer), {'Lighting': [0, Decimal('120.00'), Decimal('213.00')],
+                                                'General': [0, 0, Decimal('106.50')]})
+
+    def test_projectionist_training_is_the_levels_passed_each_year_that_still_stand(self):
+        from projection.models import PITLevel, PitInstance, Projectionist
+        first = PITLevel.objects.create(name_short='P1', name_long='Level One', ordering=1)
+        second = PITLevel.objects.create(name_short='P2', name_long='Level Two', ordering=2)
+        ada, ben = (Projectionist.objects.create(user=user) for user in (self.ada, self.ben))
+        PitInstance.objects.create(projectionist=ada, pit_level=first, created_on=when(2025, 10, 1).date())
+        PitInstance.objects.create(projectionist=ada, pit_level=second, created_on=when(2026, 10, 1).date())
+        PitInstance.objects.create(projectionist=ben, pit_level=first, created_on=when(2026, 10, 2).date())
+        PitInstance.objects.create(projectionist=ben, pit_level=second, created_on=when(2026, 10, 3).date(), valid=False)
+        answer = self.answer('training')
+        self.assertEqual([series.label for series in answer.series], ['Level One', 'Level Two'])
+        self.assertEqual(self.figures(answer), {'Level One': [0, 1, 1], 'Level Two': [0, 0, 1]})
+
     def test_someone_worked_with_hours_or_a_check_in_and_counts_once(self):
         CrewAttendanceRecord.objects.create(event=self.film, user=self.cy)
         CrewAttendanceRecord.objects.create(event=self.film, user=self.ada)

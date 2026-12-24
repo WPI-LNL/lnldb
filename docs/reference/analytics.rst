@@ -182,6 +182,15 @@ names nobody. Hours count on an event whose kind has ``counts_for_activity`` on,
 says how many were left out, and the *To check* report lists them. The tiles are crew-hours, people who worked and
 reports missing.
 
+*What the hours are worth*, a choice on the first chart and a table of the Crew report, is each row's hours at the
+hourly value in effect on its day (``analytics.models.HourValue``, a list in the admin of a day and a dollar figure;
+``Crew.worth``). A value holds until the next one, and hours from before the first take the first. With the list empty
+the chart says so and the report has no such table. No figure for an hour is written in the code.
+
+*Projectionist training* counts ``projection.models.PitInstance`` rows that still stand (``valid``) by the fiscal year
+they were passed in and their level, in the levels' own order. It is the one thing analytics reads from projection. The
+menus at the top don't narrow it, since a level isn't an event's.
+
 - **Crew-hours by term.** By department, or how many people worked (hours or a check-in). *General* is hours under no
   department. *Per* is the term or the fiscal year.
 - **How the work is shared.** People by how many hours they worked that year, and the share the busiest ten did.

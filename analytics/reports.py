@@ -690,8 +690,9 @@ def crew_report(ask):
             plural(loaded.impossible, 'row of hours is', 'rows of hours are'),
             reverse('analytics:report', args=['checks']), len(ask.years)))
     return _report('crew', ask, [Column('line', 'Crew')] + _year_columns(ask),
-                   [_crew_each_year(loaded, ask), _crew_by_department(loaded, ask), _crew_each_term(loaded, ask)],
-                   notes=crew.COUNTING_NOTES, warnings=warnings)
+                   [_crew_each_year(loaded, ask), _crew_by_department(loaded, ask), *_crew_worth(loaded, ask),
+                    _crew_training(loaded, ask), _crew_each_term(loaded, ask)],
+                   notes=[*crew.COUNTING_NOTES, crew.NOTES[-1]], warnings=warnings)
 
 
 def _tenth(hours):
@@ -731,6 +732,30 @@ def _crew_by_department(loaded, ask):
     return Section('Hours by department', [_year_row(name, {year: _tenth(hours[name][year]) for year in ask.years}, ask)
                                            for name in sorted(hours)],
                    columns=[Column('line', 'Department')] + _year_columns(ask), empty='No hours')
+
+
+def _crew_worth(loaded, ask):
+    """What each department's hours are worth each year, at the hourly values typed in the admin. No table with none."""
+    if not loaded.rates:
+        return []
+    worth = defaultdict(Counter)
+    for row in loaded.worked:
+        worth[row.department][fiscal_year_for(row.day)] += loaded.worth(row)
+    return [Section('What the hours are worth', [_year_row(name, worth[name], ask) for name in sorted(worth)],
+                    _year_row('All departments', _total(worth), ask),
+                    columns=[Column('line', 'Department')] + _year_columns(ask, Column.MONEY), empty='No hours')]
+
+
+def _crew_training(loaded, ask):
+    """The PIT levels passed each year, a row for each level in the levels' own order."""
+    passed, place = defaultdict(Counter), {}
+    for day, name, order in loaded.trained:
+        passed[name][fiscal_year_for(day)] += 1
+        place[name] = order
+    return Section('Projectionist training', [_year_row(name, passed[name], ask)
+                                              for name in sorted(passed, key=lambda name: (place[name], name))],
+                   _year_row('All levels', _total(passed), ask),
+                   columns=[Column('line', 'Level passed')] + _year_columns(ask), empty='No training on file')
 
 
 def _crew_each_term(loaded, ask):
