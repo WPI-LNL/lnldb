@@ -347,6 +347,9 @@ AREAS = [
         Tab('Clients', 'analytics:clients', 'analytics.view_analytics'),
         Tab('Money', 'analytics:money', 'analytics.view_analytics'),
         Tab('Crew', 'analytics:crew', 'analytics.view_analytics'),
+        # Two of them were finance's, and whoever reads those may still read these two.
+        Tab('Reports', 'analytics:reports', ('analytics.view_analytics', 'finance.view_subledger'),
+            paths=('/db/analytics/reports/',)),
     ]),
 ]
 

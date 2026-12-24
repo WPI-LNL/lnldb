@@ -1,0 +1,300 @@
+"""Analytics' reports: Event activity and the split between student organizations and departments, which were finance's,
+clients, charges and crew by year, what to check, and the tab they are on."""
+import csv
+import datetime
+import io
+from decimal import Decimal
+from unittest import mock
+
+from django.contrib.auth.models import Permission
+from django.test import TestCase
+from django.urls import reverse
+
+from analytics import reports
+from analytics.reports import REPORTS, activity_trends, work_split
+from analytics.tests.test_charts import Shows
+from data.tests.util import ViewTestCase
+from events import terms
+from events.models import EventArbitrary, Hours, Rental
+from events.tests.generators import OrgFactory, UserFactory
+from finance.models import Billing
+from finance.reports import Period, as_csv
+from finance.tests.test_activity import TODAY, Catalog, show, type_in_terms, when
+
+
+class WorkSplitTests(Catalog, TestCase):
+    """
+    FY26: Masque's show with lighting and sound ($595 after the 15% discount),
+    the Music Department's sound-only show ($300, billed $300), and a show with
+    no client and a projector ($100).
+    """
+
+    def setUp(self):
+        self.build_catalog()
+        self.book(show('Masque Show', when(2026, 2, 1), self.student), self.l2, self.s2)
+        concert = self.book(show('Concert', when(2026, 3, 1), self.department), self.s2)
+        Billing.objects.create(event=concert, date_billed=datetime.date(2026, 3, 3),
+                               amount=Decimal('300.00'))
+        self.book(show('Film', when(2026, 4, 1)), self.dp)
+        self.report = work_split(Period.for_fiscal_year(2026, TODAY), TODAY)
+
+    def stats(self):
+        return {stat.label: stat.value for stat in self.report.stats}
+
+    def table(self, title):
+        return [s for s in self.report.sections if s.title == title][0]
+
+    def test_the_value_of_each_side(self):
+        stats = self.stats()
+        self.assertEqual(stats['Student organizations'], Decimal('595.00'))
+        self.assertEqual(stats['Departments and external'], Decimal('300.00'))
+        self.assertEqual(stats['Service value'], Decimal('995.00'))
+
+    def test_the_external_wear_percentage(self):
+        """ 300 / (595 + 300), over the work that can be placed. """
+        self.assertEqual(self.stats()['External wear percentage'], Decimal('33.5'))
+
+    def test_who_the_work_was_for(self):
+        rows = {row.cells['group']: row.cells for row in self.table('Who the work was for').rows}
+        self.assertEqual((rows['Student organizations']['events'],
+                          rows['Student organizations']['billed']), (1, Decimal('0.00')))
+        self.assertEqual(rows['Departments and external']['billed'], Decimal('300.00'))
+        self.assertEqual(rows['Not classified']['value'], Decimal('100.00'))
+
+    def test_service_by_service(self):
+        rows = {row.cells['category']: row.cells for row in self.table('By service').rows}
+        # Masque's lighting: 400 less 15% = 340; sound 300 less 15% = 255.
+        self.assertEqual((rows['Lighting']['student'], rows['Lighting']['wear']),
+                         (Decimal('340.00'), Decimal('0.0')))
+        self.assertEqual((rows['Sound']['student'], rows['Sound']['external'],
+                          rows['Sound']['wear']),
+                         (Decimal('255.00'), Decimal('300.00'), Decimal('54.1')))
+        self.assertEqual(rows['Projection']['unplaced'], Decimal('100.00'))
+        self.assertEqual(self.table('By service').total.cells['total'], Decimal('995.00'))
+
+    def test_clients_by_value(self):
+        clients = [row.cells['client'] for row in self.table('Clients').rows]
+        self.assertEqual(clients, ['Masque', 'Music Department', 'No client on file'])
+
+    def test_unplaced_work_is_a_warning_with_the_range_it_could_make(self):
+        warning = self.report.warnings[0]
+        self.assertIn('1 event worth $100.00 cannot be placed', warning)
+        # (300 + 100) / 995 and 300 / 995.
+        self.assertIn('make it 40.2%', warning)
+        self.assertIn('student organizations, 30.2%', warning)
+
+    def test_the_csv_writes_each_table_as_a_block(self):
+        rows = list(csv.reader(io.StringIO(as_csv(self.report)[1:])))
+        self.assertEqual(rows[0], ['Who the work was for'])
+        self.assertEqual(rows[1][:3], ['Client type', 'Events', 'Share of events'])
+        self.assertIn(['By service'], rows)
+
+
+class ActivityTrendTests(Catalog, TestCase):
+    """
+    A25 (Sep 2025): Masque with L2 and S2, and two hazers.
+    C26 (Feb 2026): the Music Department with S2, and a hired line array.
+    A26 (Sep 2026): Masque with L2.
+    """
+
+    def setUp(self):
+        type_in_terms()
+        self.addCleanup(terms.forget)
+        self.build_catalog()
+        self.book(show('Fall Show', when(2025, 9, 10), self.student), self.l2, self.s2, haze=2)
+        concert = self.book(show('Concert', when(2026, 2, 10), self.department), self.s2)
+        Rental.objects.create(event=concert, name='Line array', cost=Decimal('500.00'),
+                              quantity=3)
+        self.book(show('Fall Show 2', when(2026, 9, 10), self.student), self.l2)
+
+    def section(self, report, title):
+        return [s for s in report.sections if s.title == title][0]
+
+    def cells(self, report, title, line):
+        for row in self.section(report, title).rows:
+            if row.cells['line'] == line:
+                return [row.cells[c.key] for c in report.columns[1:]]
+        raise AssertionError('No %r under %s' % (line, title))
+
+    def test_the_columns_are_the_terms_since_the_first_show(self):
+        report = activity_trends(2027, 'term', 'events', TODAY)
+        self.assertEqual([c.label for c in report.columns],
+                         ['Line', 'A25', 'B25', 'C26', 'D26', 'E1-26', 'E2-26', 'A26 to date',
+                          'Change from A25, same point'])
+
+    def test_who_it_was_for_by_term(self):
+        report = activity_trends(2027, 'term', 'events', TODAY)
+        self.assertEqual(self.cells(report, 'Who it was for', 'Student organizations'),
+                         [1, 0, 0, 0, 0, 0, 1, 0])
+        self.assertEqual(self.cells(report, 'Who it was for', 'Departments and external'),
+                         [0, 0, 1, 0, 0, 0, 0, 0])
+
+    def test_a_term_half_over_is_compared_up_to_the_same_point(self):
+        """
+        TODAY is 43 days after A26's classes began, so A25 counts up to 43 days
+        after its own: Oct 3, 2025. A show on Oct 5, 2025 is after that point.
+        """
+        show('Late Show', when(2025, 10, 5), self.student)
+        report = activity_trends(2027, 'term', 'events', TODAY)
+        self.assertEqual(self.cells(report, 'Who it was for', 'Student organizations'),
+                         [2, 0, 0, 0, 0, 0, 1, 0])
+
+    def test_days_with_no_term_have_a_column_of_their_own(self):
+        """ July 2025 is before A25, and no E-Term 2 of 2025 is typed in. """
+        show('Summer Show', when(2025, 7, 15), self.student)
+        report = activity_trends(2027, 'term', 'events', TODAY)
+        self.assertEqual([c.label for c in report.columns][-2:], ['No term', 'Change from A25, same point'])
+        self.assertEqual(self.cells(report, 'Who it was for', 'Student organizations'),
+                         [1, 0, 0, 0, 0, 0, 1, 1, 0])
+        self.assertIn('No term counts 1 event on days no term is typed in for', ' '.join(report.notes))
+
+    def test_services_count_the_events_that_used_them(self):
+        report = activity_trends(2027, 'term', 'events', TODAY)
+        self.assertEqual(self.cells(report, 'Services', 'Sound'), [1, 0, 1, 0, 0, 0, 0, -1])
+
+    def test_tiers_and_add_ons_count_what_was_booked(self):
+        report = activity_trends(2027, 'term', 'events', TODAY)
+        self.assertEqual(self.cells(report, 'Service tiers and add-ons', 'Hazer (add-on)'),
+                         [2, 0, 0, 0, 0, 0, 0, -2])
+        self.assertEqual(self.cells(report, 'Service tiers and add-ons', 'Hired-in gear (items)'),
+                         [0, 0, 3, 0, 0, 0, 0, 0])
+
+    def test_service_value_year_over_year(self):
+        report = activity_trends(2027, 'year', 'value', TODAY)
+        self.assertEqual([c.label for c in report.columns],
+                         ['Line', 'FY26', 'FY27 to date', 'Change from FY26, same dates'])
+        # FY26: (400 + 300 + 50) less 15% = 637.50, and 300. FY27: 400.
+        self.assertEqual(self.cells(report, 'Who it was for', 'Student organizations'),
+                         [Decimal('637.50'), Decimal('400.00'), Decimal('-237.50')])
+        self.assertEqual(self.cells(report, 'Services', 'Lighting'),
+                         [Decimal('382.50'), Decimal('400.00'), Decimal('17.50')])
+
+    def test_clients_beyond_the_top_are_rolled_up(self):
+        original = reports.TREND_CLIENTS
+        reports.TREND_CLIENTS = 1
+        self.addCleanup(setattr, reports, 'TREND_CLIENTS', original)
+        report = activity_trends(2027, 'term', 'events', TODAY)
+        lines = [row.cells['line'] for row in self.section(report, 'Clients').rows]
+        self.assertEqual(lines, ['Masque', '1 other clients'])
+
+    def test_the_headlines_are_the_latest_column(self):
+        report = activity_trends(2027, 'term', 'events', TODAY)
+        stats = {stat.label: (stat.value, stat.sub) for stat in report.stats}
+        self.assertEqual(stats['Events, A26 to date'], (1, '1 in A25, same point'))
+        self.assertEqual(stats['External wear percentage, A26 to date'][0], Decimal('0.0'))
+
+
+class PageTests(Shows, ViewTestCase):
+    """The tab and its pages, on the invented shows of ``test_charts``."""
+
+    def setUp(self):
+        super().setUp()
+        self.odd = EventArbitrary.objects.create(event=self.film, key_name='Something odd', key_value=Decimal('25'))
+        Rental.objects.create(event=self.film, name='Truss', cost=Decimal('100'), quantity=1)
+        self.worker = UserFactory.create(first_name='Ada', last_name='Example')
+        Hours.objects.create(event=self.film, user=self.worker, hours=Decimal('4'), category=self.lighting)
+        patcher = mock.patch('analytics.report_views.timezone.localdate', return_value=TODAY)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def allow(self, *names):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=names))
+
+    def get(self, slug, **params):
+        response = self.client.get(reverse('analytics:report', args=[slug]), params)
+        self.assertOk(response)
+        return response
+
+    def rows(self, slug, title, **params):
+        report = self.get(slug, **params).context['report']
+        section = next(section for section in report.sections if section.title == title)
+        return {row.cells[section.columns[0].key]: row for row in section.rows}
+
+    def test_every_report_is_listed_opens_downloads_and_needs_the_permission(self):
+        for slug in REPORTS:
+            self.assertEqual(self.client.get(reverse('analytics:report', args=[slug])).status_code, 403, slug)
+        self.assertEqual(self.client.get(reverse('analytics:reports')).status_code, 403)
+        self.allow('view_analytics')
+        listed = self.client.get(reverse('analytics:reports'))
+        for slug, report in REPORTS.items():
+            self.assertContains(listed, report.title)
+            self.get(slug)
+            download = self.get(slug, format='csv')
+            self.assertIn('attachment; filename="lnl-%s-' % slug, download['Content-Disposition'])
+        self.assertEqual(self.client.get(reverse('analytics:report', args=['nothing'])).status_code, 404)
+
+    def test_whoever_reads_finances_reports_may_still_read_the_two_that_moved_and_no_other(self):
+        self.allow('view_subledger')
+        listed = self.client.get(reverse('analytics:reports'))
+        self.assertContains(listed, 'Event activity')
+        self.assertNotContains(listed, 'To check')
+        for slug, report in REPORTS.items():
+            status = self.client.get(reverse('analytics:report', args=[slug])).status_code
+            self.assertEqual(status, 200 if report.books else 403, slug)
+
+    def test_the_old_addresses_go_to_the_new_ones_with_what_they_asked_for(self):
+        self.allow('view_subledger')
+        response = self.client.get(reverse('finance:report', args=['activity']),
+                                   {'fy': '2026', 'by': 'year', 'measure': 'value', 'format': 'csv'}, follow=True)
+        self.assertIn('lnl-activity-year-value-fy26.csv', response['Content-Disposition'])
+        response = self.client.get(reverse('finance:report', args=['work-split']), {'fy': '2026'}, follow=True)
+        self.assertContains(response, 'External wear percentage')
+
+    def test_choices_asked_for_wrongly_fall_back(self):
+        self.allow('view_analytics')
+        self.assertContains(self.get('activity', fy='1900', by='decade', measure='vibes'), 'Term over term')
+        self.assertContains(self.get('work-split', **{'from': '2026-09-01', 'to': 'soon'}), 'Showing the fiscal year instead')
+        self.get('clients', years='99')
+
+    def test_clients_are_named_only_for_events_the_reader_may_see(self):
+        self.allow('view_analytics')
+        clients = self.rows('clients', 'Events')
+        self.assertEqual(clients['Masque'].cells['y2027'], 3)
+        self.assertEqual(clients["Events you can't see"].cells['y2027'], 1)
+        self.assertEqual(self.get('clients').context['report'].sections[0].total.cells['y2027'], 4)
+        self.allow('view_hidden_event')
+        self.assertEqual(self.rows('clients', 'Events')['Music Department'].cells['y2027'], 1)
+
+    def test_charges_by_kind_and_type(self):
+        self.allow('view_analytics')
+        self.assertEqual(self.rows('charges', 'What it was for')['Not placed'].cells['y2027'], 25)
+        self.assertEqual(self.rows('charges', 'Gear hired in')['Rigging, truss and drape'].cells['y2027'], 100)
+        self.assertContains(self.get('charges'), '1 charge needs to be sorted')
+
+    def test_crew_by_year_and_term_names_nobody(self):
+        self.allow('view_analytics')
+        rows = self.rows('crew', 'Each year')
+        self.assertEqual((rows['Crew-hours'].cells['y2027'], rows['People who worked'].cells['y2027']), (4, 1))
+        self.assertEqual(self.rows('crew', 'Each term')['A26'].cells['hours'], 4)
+        self.assertNotContains(self.get('crew'), 'Ada')
+
+    def test_to_check_lists_what_is_probably_wrong_and_no_event_the_reader_cant_see(self):
+        self.allow('view_analytics')
+        show('Never Confirmed', when(2026, 9, 5), self.student, approved=False)
+        nobody = show('Nobody Knows Who', when(2026, 9, 6), OrgFactory.create(name='Unknown Club'))
+        Hours.objects.create(event=self.film, user=UserFactory.create(), hours=Decimal('500'))
+        Hours.objects.create(event=self.hidden, user=self.worker, hours=Decimal('500'))
+        Billing.objects.create(event=nobody, date_billed=datetime.date(2026, 9, 7), amount=Decimal('-5'))
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        for event in (self.film, nobody):
+            event.set_visibility('members') if hasattr(event, 'set_visibility') else None
+        response = self.get('checks')
+        self.assertNotContains(response, 'Quiet Dinner')
+        self.assertNotContains(response, 'A bill below zero')
+        self.assertContains(response, '500')
+        self.allow('view_hidden_event', 'view_event_billing')
+        response = self.get('checks')
+        for words in ('Never Confirmed', 'Nobody Knows Who', 'Quiet Dinner', 'A bill below zero'):
+            self.assertContains(response, words)
+
+    def test_no_report_asks_more_as_events_are_added(self):
+        self.allow('view_analytics', 'view_hidden_event', 'view_event_billing')
+
+        def add(count):
+            for number in range(count):
+                event = self.book(show('More', when(2026, 9, 4), OrgFactory.create()), self.l2, self.s2)
+                Hours.objects.create(event=event, user=UserFactory.create(), hours=900)
+                Rental.objects.create(event=event, name='Truss', cost=Decimal('10'), quantity=1)
+        for slug in REPORTS:
+            with self.subTest(slug):
+                self.assertQueriesHold(reverse('analytics:report', args=[slug]), add)

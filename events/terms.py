@@ -11,7 +11,7 @@ A day no row covers, such as one in a year nobody has typed in, has no term: not
 term hasn't been typed in yet ends on its last day of classes until it is, and A, with no E-Term 2 before it, counts
 from its first day of classes unless ``counts_from`` says otherwise.
 
-Finance's Event activity report reads its terms from here, and finance's memo matching reads a term code's days from
+Analytics' Event activity report reads its terms from here, and finance's memo matching reads a term code's days from
 here where that term is typed in. The analytics charts place every event by these terms too, and count the weeks of
 one with ``weeks_in`` and ``week_of``.
 """

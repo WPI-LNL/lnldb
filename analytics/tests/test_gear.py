@@ -1,5 +1,6 @@
 """What charges are for: the rules, what a person says instead, the two charts of them, and the pages that sort them."""
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.test import TestCase
@@ -144,6 +145,9 @@ class SortingTests(Charges, ViewTestCase):
         self.address = reverse('analytics:charge', args=['oneoff', self.odd.pk])
         self.lighting_type = EquipmentType.objects.get(name='Lighting')
         self.hired = ChargeKind.objects.get(purpose='hired')
+        patcher = mock.patch('analytics.sorting.timezone.localdate', return_value=TODAY)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def allow(self, *names):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('edit_analytics', *names)))

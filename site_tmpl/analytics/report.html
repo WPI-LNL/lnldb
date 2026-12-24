@@ -1,0 +1,33 @@
+{# One report from analytics.reports: its choices, headline figures, tables and notes. Prints as it reads. #}
+{% extends 'base_admin.html' %}
+{% load append_get finance_extras %}
+{% block title %}{{ report.title }} | Analytics | Lens and Lights at WPI{% endblock %}
+{% block extras %}<link href="{% asset 'css/finance.css' %}" rel="stylesheet" type="text/css">{% endblock %}
+{% block page_head_class %}d-print-none{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'analytics:reports' %}">&larr; Reports</a>{% endblock %}
+{% block page_title %}{{ report.title }} <span class="fin-page-note">{{ report.period }}{% if report.dates and report.dates != report.period %} &middot; {{ report.dates }}{% endif %}</span>{% endblock %}
+{% block page_actions %}
+    <a href="{% append_to_get format='csv' %}" class="btn btn-outline-secondary"><span class="bi bi-download" aria-hidden="true"></span> Download CSV</a>
+    <button type="button" class="btn btn-outline-secondary" onclick="window.print();"><span class="bi bi-printer" aria-hidden="true"></span> Print</button>
+{% endblock %}
+
+{% block page %}
+    <form class="lnl-filters d-print-none" method="get" action="">
+        {% for select in selects %}{% include 'analytics/_select.html' %}{% endfor %}
+        {% if takes_dates %}
+            <div class="lnl-filter"><label for="f-from">Or from</label><input type="date" id="f-from" name="from" value="{{ range_from }}" class="form-control"></div>
+            <div class="lnl-filter"><label for="f-to">to</label><input type="date" id="f-to" name="to" value="{{ range_to }}" class="form-control"></div>
+            <button class="btn btn-outline-secondary" type="submit">Show</button>
+        {% else %}<noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>{% endif %}
+    </form>
+    <div class="fin-print-header">
+        <h3>Lens and Lights &middot; {{ report.title }}</h3>
+        <div>{{ report.period }}{% if report.dates and report.dates != report.period %} ({{ report.dates }}){% endif %}</div>
+        <div class="text-body-secondary">Printed {{ printed_on|date:"M j, Y" }} by {{ request.user.name }}</div>
+    </div>
+    {% if error %}<div class="alert alert-warning" role="alert">{{ error }} Showing the fiscal year instead.</div>{% endif %}
+    {% for warning in report.warnings %}<div class="alert alert-warning" role="status">{{ warning }}</div>{% endfor %}
+    {% if report.stats %}{% include 'partials/_stats.html' with stats=report.stats %}{% endif %}
+    {% include 'partials/_report_tables.html' %}
+    {% if report.notes %}{% include 'partials/_notes.html' with notes=report.notes %}{% endif %}
+{% endblock %}

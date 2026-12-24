@@ -22,7 +22,7 @@ from events.models import BaseEvent, Building, Event2019, projection_q
 from events.visibility import visible_to
 from finance import activity
 from finance.models import ZERO, ClientType, fiscal_year_bounds, fiscal_year_for, started_between
-from finance.reports import SERVICE_VALUE_NOTE, Period
+from finance.reports import Period
 from finance.reports import _day as date_words
 
 #: What a series counts.
@@ -53,7 +53,13 @@ YEARS = ('3', '5', '10')
 #: A chart has at most this many series. The smallest are added up as Other.
 MOST = 6
 
-#: What the foot of a tab says about service value. What it is, finance says for both.
+SERVICE_VALUE_NOTE = ("Service value is what the events app would charge for LNL's own "
+                      "services and extras, after its discounts and fees: what the work is "
+                      "worth at full rates, whether or not anybody was billed for it. Prices "
+                      "are the ones frozen on the event when it was quoted or billed, or else "
+                      "its price list's. Hired-in gear, one-off charges and LNL's own gear "
+                      "rented out are left out.")
+#: What the foot of a tab says about service value.
 VALUE_NOTES = (
     SERVICE_VALUE_NOTE,
     "With rental fee adds LNL's fee on the gear hired in for an event, a percentage of what the gear cost, on events "

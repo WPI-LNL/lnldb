@@ -88,6 +88,16 @@ What is on Crew
 Nobody is named. An hours entry far longer than its event is taken for a typing mistake and left out.
 
 
+Reports
+-------
+
+*Reports* has tables to print or download: every client year by year, charges, crew hours, *Event activity* and the split
+between student organizations and departments. *To check* lists records that are probably wrong, such as an event that is
+over and was never confirmed, with a link to each.
+
+These say what LNL did. For what was billed, paid, spent or owed, see :doc:`Finance's reports </help/finance/reports>`.
+
+
 Narrowing it down
 -----------------
 

@@ -3167,12 +3167,6 @@ Events                  a fiscal year, or any   Every event's billing, payments,
                         dates                   and margin, grouped by who the client was
 Owed to LNL             today                   What SGA owes on each request and each
                                                 client on each bill, and for how long
-Student organizations   a fiscal year, or any   The value of LNL's work for each kind of
-and departments         dates                   client at full rates, service by service,
-                                                and the external wear percentage
-Event activity          terms or years, up to   Who the work was for, which services,
-                        the year chosen         tiers and add-ons, and which clients, term
-                                                over term or year over year
 Funding Request Report  one funding request,    Every purchase charged to the request,
 Form                    whenever it was spent   line by line, with its receipt; also the
                                                 PDF SGA asks for
@@ -3328,57 +3322,11 @@ every line with spending (``brf.all_pdfs``).
 What the work was worth
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-*Student organizations and departments* and *Event activity* read the events app, not the ledger. From FY27 an
-SGA-funded show is charged only for its rentals and one-off charges, so the ledger sees little or nothing of it, but it
-is the same work, on the same gear. These two reports price every approved show that has run, at its own prices (frozen
-once it was quoted or billed, its price list's otherwise), whether or not anybody was billed. Canceled and test events,
-and shows still to come, are left out. The Event Production / Projection switch does not apply; films count under the
-Projection service.
-
-**Service value** is what the events app would charge for LNL's own services and
-extras, after its discounts and fees: ``Event2019.lnl_services_subtotal``, and
-for a 2012 event its total less one-off charges. Hired-in gear, one-off
-charges and LNL's own gear rented out are left out. Pricing one
-show through the model costs a query for every service on it, so
-:mod:`finance.activity` loads every price once and works the same figures out
-in memory; ``finance.tests.test_activity`` checks it against the model for
-every pricing path. A show's discounts and fees are shared out across the
-services and extras they apply to, rounded so that each service, each
-category and each show adds up to the cent.
-
-**Who the work was for** is the client type the rest of the app uses
-(``models.client_type_answer``): what the client's category counts as, or with
-no category, Workday fund 810, on the event or else its client, is a student
-organization, and any other fund is a department or an outside client billed at
-full rates. A show with none of these cannot be placed. It is listed, but left out of the
-percentage below.
-
-**The external wear percentage** is the share of the value of LNL's work (and
-so of the wear on its gear) that went to clients billed at full rates:
-
-  departments and external / (student organizations + departments and external)
-
-It is worked out for the whole period and for each service. When some shows
-cannot be placed, the report says how far they could move it, both ways.
-
-**Terms** are WPI's own, typed in on the Secretary tab and read from
-:mod:`events.terms`, as the rest of the site reads them: each counts from its
-first day of classes until the next begins, so a break goes with the term
-before it, A counts from the day after E-Term 2 ends (orientation) and C from
-January 1. *Event activity* shows every term whose classes start in the chosen
-fiscal year or the year before, or the chosen year and the four before it.
-Which terms a fiscal year holds is one function, ``finance.activity.terms_in``, which the analytics charts ask too
-(:doc:`analytics`). Columns from before the first event on file are dropped. Events on days no term
-is typed in for are counted under *No term*, so none goes missing. The last
-column is the change from the same term a year earlier (``terms.year_before``),
-and while a term is still running, only up to the same point in it, counted
-from each term's first day of classes (``terms.same_point``), so a term half
-over is compared with the same part of the one before even when the two began
-on different days. With that term not typed in there is no change column. By
-year, the change is from the same dates a year earlier. Each cell counts events or adds up their service value. Under
-services it counts the events that used each one; under service tiers and
-add-ons, how many were booked; and for hired-in gear, how many items were
-hired, or what they cost.
+Finance's reports say what money moved or is owed, read from the books. What LNL *did*, whoever paid, is in analytics'
+reports (:doc:`analytics`), read from events: *Student organizations and departments* and *Event activity* moved there, and
+their old addresses go on to them (``views.reports.MOVED``). Whoever may read finance's reports may still read those two.
+The prices behind them stay here, in :mod:`finance.activity`, checked against the events models by
+``finance.tests.test_activity``.
 
 What is editable without a deploy
 ---------------------------------

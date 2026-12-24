@@ -38,6 +38,7 @@ The old branch was never merged and never will be (D4). It is a parts bin: see "
 | D6 | **Never the Workday ledger.** Analytics reads events, prices and bills. Margin, payments and funding requests stay finance's. No forecasting (`finance/CLAUDE.md`). | Decided 2026-12-11 (C5) |
 | D7 | **One answer for each figure.** Prices come from `finance/activity.py`, client types from `finance.models.client_type_for`, fiscal years from finance's helpers, projection from `events.models`, terms from `events/terms.py`. Analytics may import events and finance. Nothing imports analytics. Where a rule exists, analytics calls it or links to its page: activation is the Secretary dashboard's, whose report is owed is `events/reports.py`'s, who is crew is `events/crew.py`'s. | Decided 2026-12-11 (A3, A8, C6) |
 | D8 | **Finance keeps its two reports about events** (*Student organizations and departments*, *Event activity*). *Event activity* reads the database's terms, so it and the charts put every event in the same term. Whether the charts replace it one day is asked once they cover it. | Decided 2026-12-16, built. Changes A2 |
+| D18 | **Finance's reports say what money moved or is owed, from the books; analytics' say what LNL did, from events.** *Event activity* and *Student organizations and departments* are analytics' now, and their old addresses go there. Changes D8. | Asked for 2026-12-23, split chosen while building |
 | D9 | **The Event Production and Projection switch is on the page,** opening on both sides as it does everywhere else. Films are a large share of all events, so without the switch they hide what the event side is doing. | Decided 2026-12-21 |
 | D10 | **Real term dates** from WPI's published calendars. Events on a day no term covers have no term, and are still counted by year. | Decided 2026-12-16; loaded back to fall 2016 (`terms.md`) |
 | D11 | **The first four charts:** events by term, this term against last year, what people book, who we work for. | Decided 2026-12-16 |
@@ -314,7 +315,6 @@ Ask for these. They were built on the old branch and left out of the restart.
 
 - A table of people by name (hours, events, times as chief). Decided on 2026-12-14 to be open to everyone with `view_analytics`, then left out on 2026-12-16.
 - A page of every event and a page of every charge.
-- Moving finance's two event reports into analytics (D8 replaced A2).
 
 ## The old branch
 
@@ -410,3 +410,4 @@ On 2026-12-23 the maintainer answered the rest: D12 to D17, A6, C3, C7 and C8, w
   - The lists (kinds, equipment types with their prices, rules) are edited in the admin (A6), so there are no pages for them.
   - Not built: `EventExclusion` (A7). The three events it was for get a kind that doesn't count, as decided on 2026-12-13. Until that is done on a database, their charges stand out on *Every charge by what it was for*.
   - Checked on a copy: FY25's rental fees match the addendum to the cent.
+- 2026-12-24: **The Reports tab and the split with finance** (D18). Four new reports (*Clients*, *Charges*, *Crew*, *To check*) beside the two that were finance's. The code and tests of those two moved to `analytics/reports.py`; pricing stays in `finance/activity.py`. Finance keeps its *Events* report, because billing, payments and margin are its own.

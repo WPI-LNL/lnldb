@@ -30,6 +30,8 @@ The Treasurer's books: Workday exports are imported into a queue, and every line
 - **Receipts go through `finance:receipt`**, which checks `view_subledger_receipts`. `ReceiptFileField` makes every `.url` point there, so templates and forms need nothing special. Never link a receipt's media path. The server must also refuse `/media/finance/` itself (`docs/develop/deploy.rst`).
 - **Pre-fill sources that mislead:** Workday tags almost everything LNL buys "Audio Visual Equipment" (rentals, film rights, parts and real gear alike), so its spend category is a weak hint. The FY27 *Tracking* worktag is sometimes wrong too. Neither ever outranks the memo.
 
+- **Finance's reports are about money in the books.** What LNL did, who for and what it was worth is analytics' (`analytics/reports.py`), which has *Event activity* and *Student organizations and departments* since 2026-12-24.
+
 ## Decided against (don't build these unless the maintainer asks)
 
 Each of these was built or proposed, then rejected by the Treasurer. The reasons are in git history and `docs/plans/`.

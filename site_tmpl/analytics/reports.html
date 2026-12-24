@@ -1,0 +1,28 @@
+{# The Reports tab: every report, what it answers and what it covers. #}
+{% extends 'base_admin.html' %}
+{% load finance_extras %}
+{% block title %}Reports | Analytics | Lens and Lights at WPI{% endblock %}
+{% block extras %}<link href="{% asset 'css/finance.css' %}" rel="stylesheet" type="text/css">{% endblock %}
+{% block page_title %}Reports{% endblock %}
+
+{% block page %}
+<div class="card">
+    <div class="lnl-table-wrap">
+        <table class="table table-hover lnl-table lnl-stack-table fin-reports-table">
+            <tbody>
+                {% for slug, item in reports %}
+                    <tr>
+                        <td data-col="title" class="fin-report-name"><a href="{% url 'analytics:report' slug %}"><strong>{{ item.title }}</strong></a></td>
+                        <td data-col="note">{{ item.summary }}<div class="text-body-secondary">{{ item.covers }}</div></td>
+                        <td data-col="actions" class="text-nowrap fin-report-actions">
+                            <a href="{% url 'analytics:report' slug %}" class="btn btn-outline-secondary">View</a>
+                            <a href="{% url 'analytics:report' slug %}?format=csv" class="btn btn-outline-secondary"><span class="bi bi-download" aria-hidden="true"></span> CSV</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% if perms.finance.view_subledger %}<p class="text-body-secondary mt-3">These say what LNL did. What was billed, paid, spent and owed is in <a href="{% url 'finance:reports' %}">Finance's reports</a>.</p>{% endif %}
+{% endblock %}

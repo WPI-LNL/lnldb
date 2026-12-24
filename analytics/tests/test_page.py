@@ -8,10 +8,11 @@ from django.contrib.auth.models import Permission
 from django.urls import reverse
 from django.utils.html import escape
 
+from analytics.charts import SERVICE_VALUE_NOTE
+from analytics.reports import activity_trends
 from analytics.tests.test_charts import Shows
 from data.tests.util import ViewTestCase
 from events.tests.generators import OrgFactory
-from finance.reports import SERVICE_VALUE_NOTE, activity_trends
 from finance.tests.test_activity import TODAY, show, when
 
 

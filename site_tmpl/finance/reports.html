@@ -20,7 +20,6 @@
                                 <div class="text-body-secondary">
                                     {% if item.takes == 'range' %}Fiscal year or any dates
                                     {% elif item.takes == 'year' %}Fiscal year
-                                    {% elif item.takes == 'trend' %}Terms or years, up to the fiscal year
                                     {% elif item.takes == 'request' %}One funding request
                                     {% elif item.takes == 'budget' %}One budget
                                     {% else %}As of today{% endif %}
@@ -53,4 +52,5 @@
             </table>
         </div>
     </div>
+    <p class="text-body-secondary mt-3">These come from the books. What LNL did, who for and what it was worth is in <a href="{% url 'analytics:reports' %}">Analytics' reports</a>: Event activity, and Student organizations and departments.</p>
 {% endblock %}

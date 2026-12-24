@@ -102,7 +102,7 @@ class PageQueryTests(SeasonFixture, CacheResetMixin, FinanceViewTestCase):
         for number in range(2):
             self.season(number)
         report = [reverse('finance:report', args=[slug]) + '?fy=2026' for slug in (
-            'events', 'owed-to-lnl', 'activity', 'work-split', 'fund-balances', 'income-and-spending')]
+            'events', 'owed-to-lnl', 'fund-balances', 'income-and-spending')]
         pages = report + [reverse('finance:%s' % name) + '?fy=2026' for name in (
             'dashboard', 'balances', 'events', 'ledger', 'fr-list', 'multibill-list')]
         pages += [reverse('finance:billing') + '?fy=2026&stage=%s' % stage for stage in ('ready', 'unpaid', 'paid')]

@@ -50,7 +50,7 @@ The Overview tab
   first two tiles and not in the third.
 - **Events by term.** *Years* is how many fiscal years it covers. It opens as events, by kind, per term. *Count* is events or service value, *Split by* is the
   kind of event, the client type (outside clients apart from departments) or the service, and *Per* is the term or the fiscal year. A term is whole and in the
-  fiscal year its classes start in (``finance.activity.terms_in``), so it agrees with finance's *Event activity*
+  fiscal year its classes start in (``finance.activity.terms_in``), so it agrees with the *Event activity*
   report. *Still to come* adds the confirmed events that haven't started (*Booked*) as a paler part of the bar, whatever
   the split, and the ones not confirmed yet if they are asked for (``finance.activity.load_coming``). Nothing else on
   the page counts them. An event on a day no term is typed in for goes in a gray *No term* column.
@@ -62,7 +62,7 @@ The Overview tab
 - **What people book.** The events that booked each service this fiscal year, beside the same dates of last year.
 - **Who we work for.** The ten clients with the most events this fiscal year. LNL's own events are left out.
 - **How these figures are worked out.** The notes at the foot of the page (``NOTES`` in ``analytics/views.py``): what
-  service value is, in the words finance's reports use (``finance.reports.SERVICE_VALUE_NOTE``), and which events
+  service value is, in the words the reports use (``charts.SERVICE_VALUE_NOTE``), and which events
   count.
 
 The Timing tab
@@ -153,10 +153,88 @@ chart says how many were left out.
 - **Events with a crew chief.** Events held, of kinds that need crew, with a crew chief and without.
 - **Crew chief reports.** Written and missing, by ``events.reports.duties``, the rule the Hall of Shame reads.
 
+The Reports tab
+---------------
+
+``/db/analytics/reports/``. Tables to print or download, beside the charts. **Finance's reports say what money moved or is
+owed, from the books. These say what LNL did, from events.** A new report goes by that.
+
+======================================  ==================  ==========================================================
+Report                                  Covers              What it answers
+======================================  ==================  ==========================================================
+Event activity                          terms or years      What LNL did more or less of
+Student organizations and departments   a fiscal year, or   What the work for each side was worth, and the external
+                                        any dates           wear percentage
+Clients                                 3, 5 or 10 years    Every client's events and their service value each year
+Charges                                 3, 5 or 10 years    Hired-in gear by type, and other charges by what they were
+                                                            for
+Crew                                    3, 5 or 10 years    Hours, people and crew chief reports by year and term
+To check                                3, 5 or 10 years    Records that are probably wrong, with a link to each
+======================================  ==================  ==========================================================
+
+Each is a function in ``analytics/reports.py`` that returns a finance ``Report``, and a row in ``REPORTS``.
+``analytics/report_views.py`` works out what was asked for and draws the page or the CSV. The first two were finance's, so
+``finance.view_subledger`` still opens them. The rest take ``analytics.view_analytics``. *Clients* and *To check* name only
+events and clients the reader may see.
+
+What the work was worth
+~~~~~~~~~~~~~~~~~~~~~~~
+
+*Student organizations and departments* and *Event activity* read the events app, not the ledger. From FY27 an
+SGA-funded show is charged only for its rentals and one-off charges, so the ledger sees little or nothing of it, but it
+is the same work, on the same gear. They price every approved show that has run, at its own prices (frozen
+once it was quoted or billed, its price list's otherwise), whether or not anybody was billed. Canceled and test events,
+and shows still to come, are left out. The Event Production / Projection switch does not apply; films count under the
+Projection service.
+
+**Service value** is what the events app would charge for LNL's own services and
+extras, after its discounts and fees: ``Event2019.lnl_services_subtotal``, and
+for a 2012 event its total less one-off charges. Hired-in gear, one-off
+charges and LNL's own gear rented out are left out. Pricing one
+show through the model costs a query for every service on it, so
+:mod:`finance.activity` loads every price once and works the same figures out
+in memory; ``finance.tests.test_activity`` checks it against the model for
+every pricing path. A show's discounts and fees are shared out across the
+services and extras they apply to, rounded so that each service, each
+category and each show adds up to the cent.
+
+**Who the work was for** is the client type the rest of the app uses
+(``models.client_type_answer``): what the client's category counts as, or with
+no category, Workday fund 810, on the event or else its client, is a student
+organization, and any other fund is a department or an outside client billed at
+full rates. A show with none of these cannot be placed. It is listed, but left out of the
+percentage below.
+
+**The external wear percentage** is the share of the value of LNL's work (and
+so of the wear on its gear) that went to clients billed at full rates:
+
+  departments and external / (student organizations + departments and external)
+
+It is worked out for the whole period and for each service. When some shows
+cannot be placed, the report says how far they could move it, both ways.
+
+**Terms** are WPI's own, typed in on the Secretary tab and read from
+:mod:`events.terms`, as the rest of the site reads them: each counts from its
+first day of classes until the next begins, so a break goes with the term
+before it, A counts from the day after E-Term 2 ends (orientation) and C from
+January 1. *Event activity* shows every term whose classes start in the chosen
+fiscal year or the year before, or the chosen year and the four before it.
+Which terms a fiscal year holds is one function, ``finance.activity.terms_in``, which the charts ask too. Columns from before the first event on file are dropped. Events on days no term
+is typed in for are counted under *No term*, so none goes missing. The last
+column is the change from the same term a year earlier (``terms.year_before``),
+and while a term is still running, only up to the same point in it, counted
+from each term's first day of classes (``terms.same_point``), so a term half
+over is compared with the same part of the one before even when the two began
+on different days. With that term not typed in there is no change column. By
+year, the change is from the same dates a year earlier. Each cell counts events or adds up their service value. Under
+services it counts the events that used each one; under service tiers and
+add-ons, how many were booked; and for hired-in gear, how many items were
+hired, or what they cost.
+
 What every tab can be narrowed to
 ---------------------------------
 
-*Building* and *Funding* are at the top of every tab, beside the Event Production and Projection switch. All three are
+*Building* and *Funding* are at the top of every tab of charts, beside the Event Production and Projection switch. All three are
 filters on the load (``charts.narrowing``), so they cut the events before any chart sees them and no chart knows about
 them. A building has the name it has on file, and only one with an event in it is offered.
 
@@ -268,6 +346,17 @@ The Crew tab's charts
 .. automodule:: analytics.crew
     :members:
     :undoc-members:
+
+-----
+
+Reports
+-------
+.. automodule:: analytics.reports
+    :members:
+    :undoc-members:
+
+.. automodule:: analytics.report_views
+    :members:
 
 -----
 

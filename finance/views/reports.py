@@ -22,6 +22,8 @@ from finance import brf, frrf, reports
 from finance.filters import filter_context, get_filter_state
 from finance.models import FundingRequest, FundSource, current_fiscal_year
 
+#: Reports about what LNL did, which analytics has now. Their old addresses go there with everything they asked for.
+MOVED = ('work-split', 'activity')
 #: The partition as a report's printed header says it.
 PARTITION_WORDS = {True: 'Projection only', False: 'Event Production only'}
 
@@ -168,8 +170,7 @@ def report(request, slug):
 
     ``?from=&to=`` reports on any dates instead of the year, for the reports
     that can; ``?fund=<slug>`` narrows income and spending to one fund;
-    ``?by=term|year`` and ``?measure=events|value`` cut and count event
-    activity; ``?request=<pk>`` picks the funding request for its report
+    ``?request=<pk>`` picks the funding request for its report
     form, and ``?budget=<pk>`` the budget for its own; and ``?format=csv``
     downloads it. ``?format=pdf`` is a report form's PDF, receipts and all,
     which takes permission to view receipts. The budget's form makes one PDF
@@ -179,6 +180,12 @@ def report(request, slug):
     Owed to LNL are narrowed to a side, so the rest clear ``projection`` and
     the printed header says nothing about it.
     """
+    if slug in MOVED:
+        params = request.GET.copy()
+        year = get_filter_state(request).fiscal_year
+        if year:
+            params['fy'] = year
+        return HttpResponseRedirect('%s?%s' % (reverse('analytics:report', args=[slug]), params.urlencode()))
     if slug not in reports.REPORTS:
         raise Http404
     title, _, takes = reports.REPORTS[slug]
@@ -188,9 +195,6 @@ def report(request, slug):
     period, period_error = None, ''
     # What only one report puts on the page: the fund, or a report form's pickers and links.
     extra = {}
-    by = request.GET.get('by') if request.GET.get('by') in reports.TREND_GROUPINGS else 'term'
-    measure = (request.GET.get('measure') if request.GET.get('measure') in reports.TREND_MEASURES
-               else 'events')
 
     if takes == 'range':
         period, period_error = reports.parse_period(
@@ -209,10 +213,6 @@ def report(request, slug):
         if slug == 'fund-balances':
             # A balance is always a balance on some day, so "All years" means now.
             built = reports.fund_balances(state.fiscal_year or current_fiscal_year(), today)
-        elif slug == 'work-split':
-            built = reports.work_split(period, today)
-        elif slug == 'activity':
-            built = reports.activity_trends(state.fiscal_year or current_fiscal_year(), by, measure, today)
         elif slug == 'fr-report-form':
             built, extra = _fr_report_form(request, state, slug, title)
         elif slug == 'budget-report-form':
@@ -238,10 +238,6 @@ def report(request, slug):
         'fund': None,
         'fund_choices': None,
         'partition_words': PARTITION_WORDS.get(projection, ''),
-        'trend_by': by,
-        'trend_measure': measure,
-        'trend_groupings': reports.TREND_GROUPINGS.items(),
-        'trend_measures': reports.TREND_MEASURES.items(),
         'csv_url': '?' + params.urlencode(),
         'fr': None,
         'fr_choices': None,
