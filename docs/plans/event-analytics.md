@@ -1,6 +1,6 @@
 # Analytics
 
-Status: **Phase 1 is built (2026-12-21, on the branch `analytics`), has been through the second deep review (`deep-review-2026-12-21-2.md`) and waits for the maintainer's review. Phases 2 to 11 are not built, and none is until the maintainer asks for it.** This file holds everything from the three earlier plans (see "Where this plan came from"), so an agent can build a later phase from this file alone.
+Status: **Phase 1 is built and merged into `claudes-plan`, and Phase 6 (Money) is built on the branch `analytics-comparisons` (2026-12-23) and waits for the maintainer's review. The other phases are not built, and none is until the maintainer asks for it.** This file holds everything from the three earlier plans (see "Where this plan came from"), so an agent can build a later phase from this file alone.
 
 The real figures, events and clients behind this are in a private addendum, `docs/plans/event-analytics-private.md`, kept out of git through `.git/info/exclude`. The repository is public: nothing from the addendum goes into this file, a migration, a fixture, a test, a commit message or a pull request. A worktree doesn't contain it, so read the main clone's copy. Its phase numbers and decision numbers are those of the earlier versions. Only Phases 4, 8 and 9 below need it.
 
@@ -237,7 +237,7 @@ The one phase that changes events and finance. It moves finance's figures, so re
 
 ### Phase 6: money
 
-**Next to be built** (chosen 2026-12-23), as the first tab of its own (D12).
+**Built 2026-12-23,** as the first tab of its own (D12). See Progress for where it differs from what follows.
 
 - **Shows:** what the work was worth, what was charged and what SGA covered, as lines over the years; the typical event by client type and by kind (how many, the median, the middle half, the largest).
 - **What the work was worth** is service value with the rental fee, as on the first page (D13), so hired-in gear at cost and one-off charges are out of it. What was charged has both in it, so the page has to say that the two lines don't cover the same things. Decided 2026-12-23.
@@ -368,4 +368,10 @@ On 2026-12-23 the maintainer answered the rest: D12 to D17, A6, C3, C7 and C8, w
   - The app's tests are 45.
   - Docs: the help page explains *so far*, *Other*, *Nothing booked*, *Before classes* and *After classes* and why the *Clients* tile is smaller than it looks; `DESIGN.md` has the chart colors; "No kind" is gone, since every event has a kind.
 - 2026-12-23: at the maintainer's request, notes at the foot of the page saying how service value is worked out (finance's own note, drawn by the shared `partials/_notes.html`), and a page choice that adds LNL's rental fee to service value or leaves it out. It opened without the fee at first (changed the same day, D13).
-- 2026-12-23: the maintainer answered every question still open (see "Open questions"). D13, D15 and D16 were built the same day. So was a second menu on the term chart, now *One term against another*: any two terms, or one alone. The page's menus change it as soon as one is picked, with no button, as the clients page's do. Phase 6 is next.
+- 2026-12-23: the maintainer answered every question still open (see "Open questions"). D13, D15 and D16 were built the same day, and Phase 6 after them. So was a second menu on the term chart, now *One term against another*: any two terms, or one alone. The page's menus change it as soon as one is picked, with no button, as the clients page's do.
+- 2026-12-23: **Phase 6 built,** with its layout planned first and agreed with the maintainer.
+  - *Analytics* has two tabs, *Overview* and *Money* (`/db/analytics/money/`, `analytics/money.py`), drawn by one template and one view function.
+  - One stacked bar for each year, *Charged* and *SGA-funded, not charged*, in place of three lines. `Work.charged` has hired-in gear in it and service value doesn't, so lines of the two would have misled. The parts are both service value and add up to it.
+  - The typical event is a range: the middle half as a bar and the median as a mark, with the count and the largest in the table. Chart.js 2.4 has no floating bars, so each is stacked on a clear one. A group with fewer than five priced events has no bar, and an event with nothing priced is left out and counted.
+  - *Years* moved from the top of *Overview* to the one chart it changes. On *Money* it is at the top, because it changes both.
+  - Not ported from the old branch: full price for each event. The tab is about LNL's own work only.

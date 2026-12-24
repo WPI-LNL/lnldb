@@ -1,8 +1,8 @@
-{# The analytics page. Every card is one row of analytics.charts.CHARTS, drawn from its answer by analytics.js. #}
+{# An analytics tab. Every card is one row of the tab's CHARTS (analytics/charts.py, money.py), drawn by analytics.js. #}
 {% extends 'base_admin.html' %}
 {% load static append_get finance_extras %}
-{% block title %}Analytics | Lens and Lights at WPI{% endblock %}
-{% block page_title %}Analytics{% endblock %}
+{% block title %}{% if title != 'Analytics' %}{{ title }} | {% endif %}Analytics | Lens and Lights at WPI{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
 
 {% block page %}
 <form class="lnl-filters d-print-none" method="get" action="">
@@ -52,7 +52,7 @@
                                 {% for label, values in card.answer.rows %}
                                     <tr>
                                         <th scope="row">{{ label }}</th>
-                                        {% for value in values %}<td class="lnl-num">{% if value is None %}<span class="lnl-na" title="Not reached yet">&mdash;</span>{% elif card.answer.is_money %}{{ value|money }}{% else %}{{ value }}{% endif %}</td>{% endfor %}
+                                        {% for value, is_money in values %}<td class="lnl-num">{% if value is None %}<span class="lnl-na" title="{{ card.answer.missing }}">&mdash;</span>{% elif is_money %}{{ value|money }}{% else %}{{ value }}{% endif %}</td>{% endfor %}
                                     </tr>
                                 {% endfor %}
                             </tbody>

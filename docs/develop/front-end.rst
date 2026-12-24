@@ -126,7 +126,7 @@ Our own styles and scripts
     layout (``tools/print_layout.py``, "Printing").
 
 ``static/js/analytics.js``
-    Draws every chart on the Analytics page from its answer (:doc:`../reference/analytics`). The page loads Chart.js
+    Draws every chart on the Analytics tabs from its answer (:doc:`../reference/analytics`). The page loads Chart.js
     itself. A chart's box is ``lnl-chart``, the line under it ``lnl-chart-covers`` and its folded table ``lnl-figures``.
     Series take the ``--lnl-chart-*`` tokens and never ``--lnl-chart-5``, which reads as purple. ``--lnl-chart-quiet``
     is the gray for last year and for what can't be placed (``DESIGN.md``, "The two sides").

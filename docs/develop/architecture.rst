@@ -23,9 +23,9 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
      - The Treasurer's books: bills and multi-bills, the Workday import queue, funds, SGA funding requests and
        budgets, encumbrances, balances and reports. See :doc:`../reference/finance` and ``finance/CLAUDE.md``.
    * - ``analytics``
-     - One page of charts for officers: how many events, when, who for and what they booked. It reads events and their
-       prices through finance and keeps nothing in the database. See :doc:`../reference/analytics` and
-       ``analytics/CLAUDE.md``.
+     - Charts for officers, a tab for each topic: how many events, when, who for and what they booked, and what the work
+       was worth. It reads events and their prices through finance and keeps nothing in the database. See
+       :doc:`../reference/analytics` and ``analytics/CLAUDE.md``.
    * - ``accounts``
      - People (the ``User`` model), Preferences, officer positions, member lists, radio IDs, LNL's own radios and
        their checkout, members' own radios, the Secretary's pages, the new member wizard, login. See

@@ -7,4 +7,5 @@ app_name = 'analytics'
 
 urlpatterns = [
     path('', views.page, name='charts'),
+    path('money/', views.money_page, name='money'),
 ]

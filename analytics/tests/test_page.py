@@ -105,6 +105,12 @@ class PageTests(Shows, ViewTestCase):
         self.assertContains(response, 'Service value by term')
         self.assertContains(response, '<input type="hidden" name="fee" value="without">', count=2)
 
+    def test_years_sits_on_the_one_chart_it_changes(self):
+        response = self.get()
+        self.assertContains(response, 'id="f-years"', count=1)
+        self.assertEqual([select.name for select in response.context['selects']], ['fee'])
+        self.assertIn('years', response.context['cards'][0]['names'])
+
     def test_each_choice_changes_the_figures_and_is_kept_in_the_address(self):
         opened = self.drawn()['over-time']
         self.assertEqual(self.total(opened), 4)
@@ -214,3 +220,52 @@ class PageTests(Shows, ViewTestCase):
 
     def test_the_payload_is_plain_json(self):
         json.dumps(self.drawn(count='value', split='service'))
+
+
+class MoneyPageTests(Shows, ViewTestCase):
+    """The Money tab, on the same invented shows."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(Permission.objects.get(codename='view_analytics'))
+        patcher = mock.patch('analytics.views.timezone.localdate', return_value=TODAY)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.url = reverse('analytics:money')
+
+    def test_it_refuses_someone_without_the_permission(self):
+        self.user.user_permissions.clear()
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.client.get(self.url, {'csv': 'worth'}).status_code, 403)
+
+    def test_it_draws_its_charts_under_the_menus_that_change_both(self):
+        response = self.client.get(self.url)
+        self.assertOk(response)
+        self.assertEqual([card['title'] for card in response.context['cards']],
+                         ['What the work was worth', 'The typical event'])
+        self.assertEqual([select.name for select in response.context['selects']], ['years', 'fee'])
+        self.assertContains(response, 'SGA-funded, not charged, FY27 to date')
+        self.assertContains(response, escape(SERVICE_VALUE_NOTE), count=1)
+        # No group has enough events for a bar, so the page says so in place of an empty chart.
+        self.assertContains(response, 'Too few events to say')
+        self.assertEqual(list(response.context['payload']), ['worth'])
+        for name in ('Fall Show', 'Masque', 'Quiet Dinner'):
+            self.assertNotContains(response, name)
+
+    def test_the_csv_has_money_in_cents_and_events_as_a_count(self):
+        for day in range(1, 6):
+            self.book(show('Show %d' % day, when(2026, 9, day), self.student), self.l2)
+        response = self.client.get(self.url, {'csv': 'typical'})
+        rows = list(csv.reader(io.StringIO(response.content.decode('utf-8-sig'))))
+        self.assertEqual(rows[0], ['Client type', 'A quarter came to less than', 'Median', 'A quarter came to more than',
+                                   'Events', 'Largest'])
+        self.assertIn(['Student organizations', '400.00', '400.00', '400.00', '8', '595.00'], rows)
+        self.assertIn(['Departments and external', '', '300.00', '', '2', '300.00'], rows)
+        self.assertEqual(self.client.get(self.url, {'csv': 'clients'}).status_code, 404)
+
+    def test_it_asks_no_more_as_events_are_added(self):
+        def add(count):
+            for number in range(count):
+                self.book(show('More', when(2026, 9, 4), OrgFactory.create()), self.l2, self.s2)
+                self.book(show('Older', when(2019 + number, 9, 4), OrgFactory.create()), self.l2, self.s2)
+        self.assertQueriesHold(self.url + '?years=10', add)

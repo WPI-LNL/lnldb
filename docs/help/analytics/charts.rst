@@ -2,18 +2,20 @@
 See the Charts
 ==============
 
-The *Analytics* page shows how LNL is doing in a few charts: how many events we have done, when, who for and what they
-booked. Officers can open it from *Analytics* in the top bar.
+*Analytics* shows how LNL is doing in a few charts. *Overview* has how many events we have done, when, who for and what
+they booked. *Money* has what that work was worth and what a typical event comes to. Officers can open both from
+*Analytics* in the top bar.
 
 It counts events that were approved and have happened. Tests, canceled events and events still to come are left out.
 
 
-What is on the page
+What is on Overview
 -------------------
 
 - **The three figures at the top** are this fiscal year so far: events, service value and clients. Under each is the
   same figure for the same dates last year. *Clients* leaves out LNL itself.
-- **Events by term** shows each term, or each fiscal year. Change it with *Count*, *Split by* and *Per* above it.
+- **Events by term** shows each term, or each fiscal year. Change it with *Years*, *Count*, *Split
+  by* and *Per* above it.
 - **One term against another** adds up the events week by week through each term. It opens on this term and the same
   one a year before. Pick any two under *Compare* and *with*, such as B24 with A24, or *Nothing* for one line.
 - **What people book** shows how many events booked each service this fiscal year, beside the same dates last year.
@@ -30,12 +32,25 @@ What is on the page
     buying and repairing gear, still have to come out of it. One-off charges and LNL's own gear rented out aren't in it.
 
 
+What is on Money
+----------------
+
+- **The three figures at the top** are this fiscal year so far: what our work was worth, the part clients were charged
+  and the part they weren't because SGA funds the event. Under each is the same figure for the same dates last year.
+- **What the work was worth** shows the same two parts for each fiscal year.
+- **The typical event** shows what one event comes to for each client type or kind of event. The mark is the middle
+  event: half came to less and half to more. The bar around it is the middle half of the events, so a few very large
+  ones don't stretch it. The largest is under *Show figures*.
+
+These come from the prices on each event, not from bills or payments. Hired-in gear and one-off charges aren't in them,
+so a bill can come to more.
+
+
 Narrowing it down
 -----------------
 
-- *Years* at the top sets how many fiscal years the first chart covers.
-- *Service value* at the top adds LNL's fee on hired-in gear to service value, or leaves it out. It changes the tile
-  and the first chart. The page opens with it. Choose *Without rental fee* to compare with finance's reports, which
+- *Years* sets how many fiscal years are shown: on the first chart of *Overview*, and on all of *Money*.
+- *Service value* at the top adds LNL's fee on hired-in gear to service value, or leaves it out. The page opens with it. Choose *Without rental fee* to compare with finance's reports, which
   never have it. Older events, on the original 15% discount, were never charged the fee, so they add none.
 - *Partition* shows everything, only *Event Production*, or only *Projection* (the films).
 
@@ -60,6 +75,8 @@ Things that look odd
 - ***So far*** after a term or a year means it is still running. In the first two charts it stands beside whole terms,
   so expect it to be lower.
 - **A line stops** at today for a term still running. The other term's line runs to its end.
+- **A mark with no bar** in *The typical event* means at least half the events came to the same price, as films do.
+- **A group missing from** *The typical event* had fewer than five events with a price. It is under *Show figures*.
 - ***Before classes* and *After classes*** are one step each, however long the break is.
 - ***Other*** is the smallest groups added up, once there are more than six.
 - **Gray *Nothing booked*** is events with no service on them. They have no value, so it is only there when events

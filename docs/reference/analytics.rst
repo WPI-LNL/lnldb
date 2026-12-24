@@ -1,8 +1,8 @@
 Analytics
 =========
 
-One page of charts that shows officers how LNL is doing: how many events, when, who for and what they used, this term
-against the same term last year. The plan, its decisions and the charts still to come are in
+Charts that show officers how LNL is doing, a tab for each topic. *Overview* has how many events, when, who for and
+what they used, and one term against another. *Money* has what the work was worth and what a typical event comes to. The plan, its decisions and the charts still to come are in
 ``docs/plans/event-analytics.md``.
 
 How it works
@@ -15,7 +15,8 @@ How it works
   the place the rest of the site takes it: prices and client types from ``finance/activity.py``, fiscal years from
   finance, terms from ``events/terms.py``, and which events are films from ``events.models``. Nothing imports
   ``analytics``.
-- The view (``analytics.views.page``) loads every show once with ``analytics.charts.load``, which calls
+- Each tab has a view (``analytics.views.page`` and ``money_page``), its own ``CHARTS``, ``tiles`` and ``NOTES``
+  (``analytics/charts.py`` and ``analytics/money.py``), and one template. The view loads every show once with ``analytics.charts.load``, which calls
   ``finance.activity.load_work`` without their bills, hired gear or one-off charges, and hands the same list to every
   chart.
 - It loads only the days a chart reads (``charts.stretches``): last fiscal year and this one, the older years asked
@@ -24,14 +25,14 @@ How it works
   service. The Projection switch is a filter on the load. A chart's CSV loads the older years only for a chart marked
   ``all_years`` in ``CHARTS``, so mark a new chart that reads ``ask.years``.
 - Tests, called-off events and events still to come are left out, as in finance's reports. An event later today is still to come.
-- Every choice is in the address (``years``, ``projection``, ``count``, ``split``, ``per``, ``term``), so a view of the
+- Every choice is in the address (``years``, ``projection``, ``count``, ``split``, ``per``, ``term``,
+  ``against``, ``fee``, ``typical``), so a view of the
   page can be bookmarked or sent. A choice the address gets wrong falls back to what the page opens on.
 
-The page
---------
+The Overview tab
+----------------
 
-- **The header** has how many fiscal years the first chart covers and the Event Production and Projection switch,
-  which opens on both. *Projection* keeps the films and *Event Production* everything else.
+- **The header** has the rental fee choice and the Event Production and Projection switch, which opens on both. *Projection* keeps the films and *Event Production* everything else.
 - **The rental fee choice** has LNL's fee on hired-in gear (``Work.rental_fee``) in service value, in the tile and the
   first chart, or leaves it out (``?fee=without``). The page opens with it. Finance's reports never have it, so leave it
   out to compare the two. Only an event that was charged the fee adds one: the original discount system
@@ -42,7 +43,7 @@ The page
 - **Three tiles:** events, service value and clients this fiscal year so far, each with the same dates of last year
   under it. *Clients* counts clients other than LNL itself, so LNL's own events and events with no client are in the
   first two tiles and not in the third.
-- **Events by term.** It opens as events, by kind, per term. *Count* is events or service value, *Split by* is the
+- **Events by term.** *Years* is how many fiscal years it covers. It opens as events, by kind, per term. *Count* is events or service value, *Split by* is the
   kind of event, the client type or the service, and *Per* is the term or the fiscal year. A term is whole and in the
   fiscal year its classes start in (``finance.activity.terms_in``), so it agrees with finance's *Event activity*
   report. An event on a day no term is typed in for goes in a gray *No term* column.
@@ -56,6 +57,23 @@ The page
 - **How these figures are worked out.** The notes at the foot of the page (``NOTES`` in ``analytics/views.py``): what
   service value is, in the words finance's reports use (``finance.reports.SERVICE_VALUE_NOTE``), and which events
   count.
+
+The Money tab
+-------------
+
+``/db/analytics/money/``. Everything on it is service value, with the rental fee or without, from prices and never
+bills, so every show is loaded with its prices.
+
+- **The header** has *Years* as well, since both charts read it.
+- **Three tiles:** what this fiscal year's work so far was worth, the part charged and the part not charged, each with
+  the same dates of last year under it.
+- **What the work was worth.** A bar for each fiscal year. An event that isn't SGA-funded is *Charged*, and one that is
+  (``is_sga_funded``) is *SGA-funded, not charged*, because its client pays only for hired-in gear and one-off charges.
+  Neither of those is in the bar, so the two parts always add up to the service value on the Overview tab. It is not
+  ``Work.charged``, which has the hired-in gear in it.
+- **The typical event.** For each client type or kind of event (*Split by*), over the years chosen, a bar for the middle
+  half of its events and a mark at the median. An event with nothing priced is left out and counted under the chart. A
+  group with fewer than five priced events (``money.FEWEST``) is in the table and has no bar.
 
 Rules every chart keeps
 -----------------------
@@ -74,11 +92,13 @@ Rules every chart keeps
 Adding a chart
 --------------
 
-A chart is one function and one row in ``analytics.charts.CHARTS``. It needs no view, template or script.
+A chart is one function and one row in its tab's ``CHARTS`` (``analytics/charts.py`` or ``analytics/money.py``). It
+needs no view, template or script.
 
 1. Write a function in ``analytics/charts.py`` that takes the loaded shows (``finance.activity.Work`` rows) and the
    ``Ask`` (today, the years, the choices, the term) and returns an ``Answer``: the labels, a ``Series`` for each line
-   or set of bars, the unit (``COUNT`` or ``MONEY``), the shape (``STACKED``, ``LINES`` or ``BARS``) and ``covers``, the
+   or set of bars, the unit (``COUNT`` or ``MONEY``), the shape (``STACKED``, ``LINES``, ``BARS`` or
+   ``RANGE``) and ``covers``, the
    few words under the chart that say what it counts.
 2. Add ``Chart('its-key', 'Its title', the_function)`` to ``CHARTS``. ``wide=True`` gives it the page's whole width.
 3. Write one test for its sums in ``analytics/tests/test_charts.py``. The tests that loop over ``CHARTS`` already
@@ -98,9 +118,21 @@ color alone, and the points of a gray column (*No term*) stand apart in gray wit
 Each chart's card has the id ``chart-<key>``, and a chart's own form sends its choices to that id, so the page comes
 back at the chart that was changed and not at its top.
 
+A new tab is a module with ``CHARTS``, ``tiles`` and ``NOTES``, a view that calls ``_tab``, an address and a ``Tab`` in
+``data/navigation.py``. A ``RANGE`` chart takes its first three series as the low end, the median and the high end. A
+series that isn't ``drawn`` is only in the table and the CSV.
+
 Charts
 ------
 .. automodule:: analytics.charts
+    :members:
+    :undoc-members:
+
+-----
+
+The Money tab's charts
+----------------------
+.. automodule:: analytics.money
     :members:
     :undoc-members:
 
