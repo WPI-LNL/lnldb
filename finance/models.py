@@ -272,8 +272,8 @@ class FinanceSettings(models.Model):
     student_org_workday_fund = models.PositiveIntegerField(
         default=810, verbose_name="Student organization fund",
         help_text="The Workday fund number that marks a client as a student organization "
-                  "(810 for 810-FD). Everything else billing through Workday is treated as "
-                  "a department. Drives the client-type breakdown on the dashboard.")
+                  "(810 for 810-FD), and any other fund a department. Only used when the "
+                  "client's category doesn't say what its events count as.")
     fiscal_years_back = models.PositiveSmallIntegerField(
         default=6, verbose_name="Past years in the picker",
         help_text="How many previous fiscal years the filter bar offers.")
@@ -502,7 +502,10 @@ class TransactionStatus(models.TextChoices):
 
 
 class ClientType(models.TextChoices):
-    """ Derived from the linked event and its billing org; never entered by hand. """
+    """
+    What sort of client an event was for, worked out by :func:`client_type_answer`
+    and never typed on an entry. An outside client is a department here.
+    """
     STUDENT_ORG = 'student_org', 'Student Organization'
     DEPARTMENT = 'department', 'Department'
     INTERNAL = 'internal', "LNL's own"
@@ -655,7 +658,8 @@ def default_fund_source():
 
 def student_org_workday_fund():
     """
-    The Workday fund that marks a client as a student organization (810-FD).
+    The Workday fund that marks a client as a student organization (810-FD)
+    when its category doesn't say (:func:`client_type_answer`).
 
     A :class:`FinanceSettings` field rather than a constant: it is a number
     Workday assigns, and Workday renumbers things.
@@ -3754,10 +3758,10 @@ class ParsedTransaction(models.Model):
     @property
     def client_type(self):
         """
-        Student Org vs Department, inherited from the linked event's billing
-        org rather than re-keyed by the Treasurer.
+        What sort of client the linked event was for, rather than typed again
+        by the Treasurer.
 
-        The rule itself lives in :func:`client_type_for`, so this answer and
+        The rule itself lives in :func:`client_type_answer`, so this answer and
         the dashboard's cannot drift apart. A multi-bill's payment is
         classified by the bill's client, who paid it.
         """

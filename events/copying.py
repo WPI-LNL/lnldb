@@ -1,6 +1,7 @@
 """Copying an event, or a whole group, to another date ("paste special"), once or as a series.
 
-Copies start again: a new status, today's price list, no hours, reports, documents or bills. Whoever can choose who sees an
+Copies start again: a new status, today's price list, no hours, reports, documents or bills. A copy counts as what the
+original was set to count as (``category_override``), and a copied charge is announced with ``charge_copied``. Whoever can choose who sees an
 event chooses for the copy: the kind's usual, or anything else. The choice starts at the original's when an officer had
 hidden it, and that is what the copy gets from anyone who can't choose, so copying a surprise can't give it away by accident.
 What else comes along is ticked: times, other places, what is booked, positions (open, or with their people), files,

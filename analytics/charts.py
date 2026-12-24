@@ -56,7 +56,7 @@ SHADE_INK = ('--lnl-heat-ink', '--lnl-heat-ink-strong')
 MANY_ROWS, VERY_MANY_ROWS = 12, 30
 #: The column of days no term is typed in for.
 NO_TERM = 'No term'
-#: A chart has at most this many series. The smallest are added up as Other.
+#: A chart has at most this many series, but for a heatmap. The smallest are added up as one, such as Other.
 MOST = 6
 
 SERVICE_VALUE_NOTE = ("Service value is what the events app would charge for LNL's own "
@@ -70,7 +70,7 @@ VALUE_NOTES = (
     SERVICE_VALUE_NOTE,
     "With rental fee adds LNL's fee on the gear hired in for an event, a percentage of what the gear cost, on events "
     "that were priced with one. Events on the original 15% discount were not. The gear's own cost is never counted. "
-    "Finance's own figures leave the fee out, so choose Without rental fee to compare with them.",
+    "The reports leave the fee out, so choose Without rental fee to compare with them.",
     "With the rental fee, service value is close to what LNL's gross profit would be if every client were charged: "
     "crew are volunteers, hired-in gear is passed on at cost, and supplies such as tape and batteries are overhead. "
     "Overhead, and buying and repairing gear, still have to come out of it.",

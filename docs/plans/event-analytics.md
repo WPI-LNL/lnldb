@@ -1,14 +1,14 @@
 # Analytics
 
-Status: **every phase is built (2026-12-24). Phase 1 is merged into `claudes-plan`. The rest is on the branch `analytics-phases` and waits for the maintainer's review.** This file holds everything from the three earlier plans (see "Where this plan came from"), so an agent can build a later phase from this file alone.
+Status: **every phase is built (2026-12-24). Phase 1 is merged into `claudes-plan`. The rest is on the branch `analytics-phases` and waits for the maintainer's review.** `docs/reference/analytics.rst` says how it works today. This file has why it is so, and what each phase asked for before it was built: where the two differ, Progress says what changed. It holds everything from the three earlier plans (see "Where this plan came from").
 
-The real figures, events and clients behind this are in a private addendum, `docs/plans/event-analytics-private.md`, kept out of git through `.git/info/exclude`. The repository is public: nothing from the addendum goes into this file, a migration, a fixture, a test, a commit message or a pull request. A worktree doesn't contain it, so read the main clone's copy. Its phase numbers and decision numbers are those of the earlier versions. Only Phases 4, 8 and 9 below need it.
+The real figures, events and clients behind this are in a private addendum, `docs/plans/event-analytics-private.md`, kept out of git through `.git/info/exclude`. The repository is public: nothing from the addendum goes into this file, a migration, a fixture, a test, a commit message or a pull request. A worktree doesn't contain it, so read the main clone's copy. Its phase numbers and decision numbers are those of the earlier versions. Only Phases 4, 8 and 9 below needed it.
 
 ## Goal
 
 Officers can open one page and see how LNL is doing: how many events, when, who for, and what they used, this term against the same term last year. They read it from charts, not from tables of figures.
 
-It starts with one page and four charts (Phase 1). After that it grows a set of charts at a time, when the maintainer asks for one (Phases 2 to 10). So Phase 1 has two jobs: to be useful by itself, and to make the next chart cheap to add.
+It started with one page and four charts (Phase 1) and grew a set of charts at a time, when the maintainer asked (Phases 2 to 11). So Phase 1 had two jobs: to be useful by itself, and to make the next chart cheap to add.
 
 ## Where this plan came from
 
@@ -36,13 +36,13 @@ The old branch was never merged and never will be (D4). It is a parts bin: see "
 | D4 | **Take parts from the old branch, don't merge it.** | Decided 2026-12-21 |
 | D5 | **A new app, `analytics`,** at `/db/analytics/`, with its own area in the top bar. It isn't part of finance, so someone can be given it without being given the books. | Decided 2026-12-11 (A1) |
 | D6 | **Never the Workday ledger.** Analytics reads events, prices and bills. Margin, payments and funding requests stay finance's. No forecasting (`finance/CLAUDE.md`). | Decided 2026-12-11 (C5) |
-| D7 | **One answer for each figure.** Prices come from `finance/activity.py`, client types from `finance.models.client_type_for`, fiscal years from finance's helpers, projection from `events.models`, terms from `events/terms.py`. Analytics may import events and finance. Nothing imports analytics. Where a rule exists, analytics calls it or links to its page: activation is the Secretary dashboard's, whose report is owed is `events/reports.py`'s, who is crew is `events/crew.py`'s. | Decided 2026-12-11 (A3, A8, C6) |
-| D8 | **Finance keeps its two reports about events** (*Student organizations and departments*, *Event activity*). *Event activity* reads the database's terms, so it and the charts put every event in the same term. Whether the charts replace it one day is asked once they cover it. | Decided 2026-12-16, built. Changes A2 |
-| D18 | **Finance's reports say what money moved or is owed, from the books; analytics' say what LNL did, from events.** *Event activity* and *Student organizations and departments* are analytics' now, and their old addresses go there. Changes D8. | Asked for 2026-12-23, split chosen while building |
+| D7 | **One answer for each figure.** Prices come from `finance/activity.py`, client types from `finance.models.client_type_answer`, fiscal years from finance's helpers, projection from `events.models`, terms from `events/terms.py`. Analytics may import events and finance. Nothing imports analytics. Where a rule exists, analytics calls it or links to its page: activation is the Secretary dashboard's, whose report is owed is `events/reports.py`'s, who is crew is `events/crew.py`'s. | Decided 2026-12-11 (A3, A8, C6) |
+| D8 | **Finance keeps its two reports about events** (*Student organizations and departments*, *Event activity*). *Event activity* reads the database's terms, so it and the charts put every event in the same term. Whether the charts replace it one day is asked once they cover it. | Decided 2026-12-16, built. Changes A2. Replaced by D18 |
+| D18 | **Finance's reports say what money moved or is owed, from the books; analytics' say what LNL did, from events.** *Event activity* and *Student organizations and departments* are analytics' now, and their old addresses go there. Changes D8. | Asked for 2026-12-23, split chosen while building, built |
 | D9 | **The Event Production and Projection switch is on the page,** opening on both sides as it does everywhere else. Films are a large share of all events, so without the switch they hide what the event side is doing. | Decided 2026-12-21 |
 | D10 | **Real term dates** from WPI's published calendars. Events on a day no term covers have no term, and are still counted by year. | Decided 2026-12-16; loaded back to fall 2016 (`terms.md`) |
 | D11 | **The first four charts:** events by term, this term against last year, what people book, who we work for. | Decided 2026-12-16 |
-| D12 | **One tab for each topic** as later phases are built (Money, Demand, Crew). Today's page stays as the overview, and each tab loads only its own data. | Decided 2026-12-23 |
+| D12 | **One tab for each topic** as later phases are built (Money, Demand, Crew). Today's page stays as the overview, and each tab loads only its own data. | Decided 2026-12-23, built: Overview, Timing, Clients, Money, Crew and Reports |
 | D13 | **Service value opens with the rental fee.** The choice stays, so *Without rental fee* still gives finance's *Event activity* figure. The fee is added only to an event that was charged it: an event on the original 15% discount never was, so it gets none. | Decided 2026-12-23, built |
 | D14 | **An event is held once it starts,** here and in finance's reports. | Decided 2026-12-23, built |
 | D15 | **Brown is the second series color,** ahead of red, which finance uses for money out. *No term* keeps the quiet gray. | Decided 2026-12-23, built |
@@ -53,31 +53,33 @@ The old branch was never merged and never will be (D4). It is a parts bin: see "
 
 | # | Decision | |
 |---|---|---|
-| A4 | **A client's type has one answer everywhere.** A person can set it by hand on the client, and finance's figures read the same answer as analytics. The type still never decides what a show is charged: `is_sga_funded` does. | Decided 2026-12-11. Phase 4 |
-| A5 | **Real names never go in a migration.** Migrations seed only generic lists. The real choices (client types, the rules that name an event or a client) are loaded by a command from a private file, on the maintainer's machine and once on production. | Decided 2026-12-11 |
-| A6 | **The lists are data:** client types, charge kinds, equipment types and classification rules are rows edited in the admin. Code reads a row's boxes and `purpose`, never its name. | Decided 2026-12-23 |
-| A7 | **Leaving an event out is a question of its kind.** A test, a joke or a placeholder gets a kind with `counts_in_stats` off, by hand, which takes it out of finance's figures too. An analytics exclusion is only for a real event with a charge that makes its price meaningless. | Decided 2026-12-13 |
-| A10 | **A client type for one event:** an override on the event with a required reason, second in the rule after the "LNL's own" tick. Set by people with site-wide `events.edit_event_fund` or `analytics.edit_analytics`. | Decided 2026-12-13. Phase 4 |
-| A11 | **Drawing a page never writes.** A line with no classification is classified in memory for the page. Rows are written by a signal, a command, or a person saving. | Finance's rule, kept |
+| A4 | **A client's type has one answer everywhere.** A person can set it by hand on the client, and finance's figures read the same answer as analytics. The type still never decides what a show is charged: `is_sga_funded` does. | Decided 2026-12-11. Built in Phase 4, on the client's category |
+| A5 | **Real names never go in a migration.** Migrations seed only generic lists. The real choices (client types, the rules that name an event or a client) are loaded by a command from a private file, on the maintainer's machine and once on production. | Decided 2026-12-11. The command is built (`load_analytics_choices`) and has run only on a copy |
+| A6 | **The lists are data:** client types, charge kinds, equipment types and classification rules are rows edited in the admin. Code reads a row's boxes and `purpose`, never its name. | Decided 2026-12-23, built. A client's type is its `ClientCategory` |
+| A7 | **Leaving an event out is a question of its kind.** A test, a joke or a placeholder gets a kind with `counts_in_stats` off, by hand, which takes it out of finance's figures too. An analytics exclusion is only for a real event with a charge that makes its price meaningless. | Decided 2026-12-13. The box exists. The exclusion was not built (Phase 8) |
+| A10 | **A client type for one event:** an override on the event with a required reason, second in the rule after the "LNL's own" tick. Set by people with site-wide `events.edit_event_fund` or `analytics.edit_analytics`. | Decided 2026-12-13. Built in Phase 4 as a category on the event, on its Billing tab, for `edit_event_fund` only |
+| A11 | **Drawing a page never writes.** A line with no classification is classified in memory for the page. Rows are written by a signal, a command, or a person saving. | Finance's rule, kept. The rules' answers are never saved at all, only a person's |
 | A12 | **Anything a rule decides, a person can change,** and what a person chose is never overwritten by a rule, a command or a load. | The Treasurer's standing rule |
-| C2 | **Milestones are a list in the admin** that starts empty, because the repository is public. | Decided 2026-12-14. Phase 10 |
-| C3 | **Impossible hours are left out and listed.** An hours row more than 72 hours longer than its event is left out of every crew figure, and the page says how many. Twelve hours was tried first and left out ordinary build days. | Decided 2026-12-23. Phase 7 |
+| C2 | **Milestones are a list in the admin** that starts empty, because the repository is public. | Decided 2026-12-14. Built in Phase 10 |
+| C3 | **Impossible hours are left out and listed.** An hours row more than 72 hours longer than its event is left out of every crew figure, and the page says how many. Twelve hours was tried first and left out ordinary build days. | Decided 2026-12-23. Built in Phase 7. The *To check* report lists them |
 | C4 | **No new fields on events** for analytics. What needs one (film attendance, who paid for a rental, a quote's buffer, a list of reasons for calling off) waits to be asked for. | Decided 2026-12-14 |
-| C7 | **Whose hours count:** hours on an event whose kind has `counts_for_activity` on. An event that was called off but still had crew counts. | Decided 2026-12-23. Phase 7 |
-| C8 | **Grids are heatmap charts,** drawn with a chart library, not shaded tables: weekday by hour, week of term and who stays. Each keeps *Show figures* and its CSV like any other chart (D2), so it can still be read aloud and copied. The library is self-hosted in `static/vendor/` and loaded only on the tabs that draw a grid. The site's Chart.js is 2.4, so check what works beside it before choosing. | Decided 2026-12-23, in place of shaded tables. Phases 2 and 7 |
-| | **Who sees and who edits:** the Officer group, the same people who read finance's reports. Events not confirmed yet are left out by default. | Decided 2026-12-13 |
+| C7 | **Whose hours count:** hours on an event whose kind has `counts_for_activity` on. An event that was called off but still had crew counts. | Decided 2026-12-23. Built in Phase 7 |
+| C8 | **Grids are heatmap charts,** drawn with a chart library, not shaded tables: weekday by hour, week of term and who stays. Each keeps *Show figures* and its CSV like any other chart (D2), so it can still be read aloud and copied. The library is self-hosted in `static/vendor/` and loaded only on the tabs that draw a grid. The site's Chart.js is 2.4, so check what works beside it before choosing. | Decided 2026-12-23, in place of shaded tables. Built in Phase 2 with the site's own Chart.js and no new library, because none works beside it |
+| | **Who sees and who edits:** the Officer group, the same people who read finance's reports. Events not confirmed yet are left out by default. | Decided 2026-12-13, built |
 
 ## What the code gives you today
 
-Checked on 2026-12-21, and again on 2026-12-22 after the second deep review. **Check a name before relying on it.**
+Checked on 2026-12-21, on 2026-12-22 after the second deep review, and on 2026-12-24 during the third. **Check a name before relying on it.**
 
 | What | Where | Note |
 |---|---|---|
-| The app | `analytics/`, since Phase 1 | `charts.py` holds `CHARTS`, `views.py` the one page. `docs/reference/analytics.rst` says how to add a chart |
+| The app | `analytics/`, since Phase 1 | A module for each tab (`overview.py`, `timing.py`, `clients.py`, `money.py`, `crew.py`) with its own `CHARTS`. `charts.py` has what they share, `views.py` the one view. `docs/reference/analytics.rst` says how to add a chart, a tab or a report |
 | Terms | `events/terms.py`: `term_for(day)`, `periods()`, `all_terms()`, `year_before(period)`, `same_point(period, day, other)`, `days_of(code)`, `finder()` | A `Period` has `first` and `last` (the days it counts), `classes_start`, `classes_end`, `code`, `term`, `year`. `weeks_in(period)` and `week_of(period, day)` give the week of the term. `finder()` places many days with the terms worked out once |
 | Terms of a fiscal year | `finance.activity.terms_in(fiscal_years)` | Each term whole, in the fiscal year its classes start in. Finance's report and the charts both call it |
-| Every event that ran, priced | `finance.activity.load_work(first, last, today)` returns `Work` rows: `event`, `day`, `client`, `client_type`, `lines`, `value`, `full_price`, `charged`, `value_in(category)` | Leaves out tests, called-off events and anything still to come. `billed=False` skips working out what each event was billed, which the charts don't need, `costs=False` the hired gear and one-off charges, `priced=False` the prices too (for shows that are only counted), `filters=` narrows the shows and `related=` loads more with each show. It is built on `priced_shows` and `Prices` |
-| Client type | `finance.models.client_type_for(event)` and the enum `finance.models.ClientType` | LNL's own tick, then the event's Workday fund, then the client's. Nothing can be set by hand yet (Phase 4) |
+| Every event that ran, priced | `finance.activity.load_work(first, last, today)` returns `Work` rows: `event`, `day`, `client`, `client_type`, `lines`, `value`, `full_price`, `charged`, `value_in(category)` | Leaves out tests, called-off events and anything still to come. `billed=False` skips working out what each event was billed, which the charts don't need, `costs=False` the hired gear and one-off charges, `priced=False` the prices too (for shows that are only counted), `booked=True` loads what those booked, `clients=False` leaves out who they were for, `filters=` narrows the shows and `related=` loads more with each show. It is built on `priced_shows` and `Prices` |
+| Events still to come | `finance.activity.load_coming(states, today)` | The same `Work` rows, for the first chart's *Still to come* |
+| Charges | `analytics/charges.py`: `load(first, last, narrowed)`, `for_page(ask)` | Every sub-rental, one-off, multi-bill charge and priced pull list line, each with what it was for |
+| Client type | `finance.models.client_type_answer(event)` says the group, whether it is an outside client and where the answer came from; `client_type_for(event)` only the group, one of `finance.models.ClientType` | LNL's own tick, then a category set on the event with a reason, then the client's category (`ClientCategory.counts_as`), then the event's Workday fund, then the client's |
 | Fiscal years | `finance.models.fiscal_year_for`, `fiscal_year_bounds`, `started_between` | The start month is a setting the Treasurer edits |
 | Projection | `events.models.HAS_PROJECTION`, `projection_q(choice)`, `projection_filter`, `events_with_projection(ids)` | An event is Projection's when its kind is a film, never by a booked service (`docs/plans/projection-by-kind.md`) |
 | Who may see an event | `events.visibility.visible_to(user, events)` | Never read the visibility fields yourself |
@@ -85,9 +87,9 @@ Checked on 2026-12-21, and again on 2026-12-22 after the second deep review. **C
 | Gear rented out | `EventKind.priced_by_gear`, `Event2019.gear_total`, already in `Work.full_price` | Old years have one-off charges instead |
 | Crew | `Position` (one row per person and department, `tier`), `Hours`, check-ins, `events/crew.py` | Read the tier and the department, never the free-text role |
 | Vendors | Gone (events 0084) | Analytics has no vendor |
-| Report tables and CSV | `finance.reports`: `Column`, `Row`, `Section`, `Stat`, `Report`, `as_csv`, `csv_cell`; drawn by `site_tmpl/finance/report.html` | The table is not a partial yet |
-| Charts | Chart.js 2.4, `static/js/Chart.bundle.min.js`; `lnlThemeCharts()` in `lnl.js`; `--lnl-chart-1` to `-8` and `--lnl-chart-quiet` in `lnl-theme.css`; `static/js/charts.js` is finance's dashboard | The page that draws loads Chart.js itself, with `defer` |
-| A permission with no table | `data.models.GlobalPerms` | The pattern for `view_analytics` |
+| Report tables and CSV | `finance.reports`: `Column`, `Row`, `Section`, `Stat`, `Report`, `as_csv`, `csv_cell` | The tables are drawn by `site_tmpl/partials/_report_tables.html`, for finance and analytics |
+| Charts | Chart.js 2.4, `static/js/Chart.bundle.min.js`; `lnlThemeCharts()` in `lnl.js`; `--lnl-chart-1` to `-8` and `--lnl-chart-quiet` in `lnl-theme.css`; `static/js/charts.js` is finance's dashboard and `static/js/analytics.js` analytics' charts | The page that draws loads Chart.js itself, with `defer` |
+| A permission with no table | `data.models.GlobalPerms` | The pattern `analytics.models.Analytics` follows |
 | Giving a permission to a group | `accounts/migrations/0028_radio_permissions.py`, and `fixtures/groups.json` for a new install | Permissions go on the Officer group (`deploy.md`). The migrations are collapsed before the deploy, so follow the pattern in use and don't invent one |
 | Menus | `Area(...)` in `data/navigation.py` | The navigation tests open every link with exactly its permission |
 | A list of things as rows of data | `events/lists.py`, `LISTS` | The model for `CHARTS` |
@@ -95,7 +97,7 @@ Checked on 2026-12-21, and again on 2026-12-22 after the second deep review. **C
 
 ## Rules for the app
 
-These become `analytics/CLAUDE.md` in Phase 1, with a line in the root `CLAUDE.md`'s list of areas that have one.
+These are in `analytics/CLAUDE.md`, which has the current wording.
 
 - **Never the ledger** (D6). No Workday lines, entries, encumbrances or funding requests.
 - **One answer for each figure** (D7). Never write a second copy of a rule finance or events already has.
@@ -104,19 +106,19 @@ These become `analytics/CLAUDE.md` in Phase 1, with a line in the root `CLAUDE.m
 - **Read a list's boxes and `purpose`, never its name** (A6).
 - **No real names in the repository** (A5). Tests and docs use invented names and figures.
 - **Totals count every event. Anything that names an event or a client counts only what `visible_to` returns for the reader,** and says how many it left out without naming them.
-- **A new chart is a function and a row in `CHARTS`,** never a view, a template or a script of its own.
+- **A new chart is a function and a row in its tab's `CHARTS`,** never a view, a template or a script of its own.
 
 ## How a chart is made
 
-This is what makes the next chart cheap. `analytics/charts.py` holds one list, as `events/lists.py` does for the event lists:
+This is what makes the next chart cheap. Each tab's module holds one list, `CHARTS`, as `events/lists.py` does for the event lists:
 
-- **A chart is one function and one row in `CHARTS`.** The row has a key, a title and the function. The function takes the events and what the page was asked for, and returns the labels, the series, the unit (a count, dollars or a percent) and the shape (stacked bars, lines or horizontal bars).
+- **A chart is one function and one row in `CHARTS`.** The row has a key, a title and the function. The function takes what the tab loaded and what the page was asked for, and returns the labels, the series, the unit (a count, dollars or a percent) and the shape (stacked bars, lines, horizontal bars, ranges or a heatmap).
 - **Everything else follows from that answer:** the drawing, the *Show figures* table, the CSV and the empty state. A new chart needs no template, script or view of its own.
 - **The tests loop over `CHARTS`,** so a new chart is checked for an empty database, for invented data and for the number of queries without anyone writing that test again. A chart still gets one test of its own for the sums it does.
 
-The first chart has three choices, each a short list in the same file. Adding a comparison or a breakdown is adding a row:
+The first chart has three choices of what it counts, and *Years* and *Still to come* beside them. Another thing to count is a row in `COUNTS` (`charts.py`) and another way to split it a row in `SPLITS` (`overview.py`). Another *Per* needs its columns worked out in `charts.columns`:
 
-| Choice | To start with | Easy to add later |
+| Choice | Today | Could be added |
 |---|---|---|
 | **Count** | Events, service value | Full price, charged, crew-hours |
 | **Split by** | Kind of event, client type, service | Building, SGA-funded, program |
@@ -128,10 +130,10 @@ An event can use several services, so counting events by service counts some of 
 
 - One chart answers one question, and its title is that question or its answer in plain words.
 - Stacked bars for parts of a whole, lines for one stretch of time against another, horizontal bars for a ranking. Doughnuts stay on finance's dashboard: they can't show a change.
-- At most six series. The rest are *Other*.
+- At most six series, except in a heatmap. The rest are *Other*.
 - Colors are `--lnl-chart-*`. Purple is Projection and films only (`DESIGN.md`, "The Purple Is Taken Rule"). *Not classified* and *No term* are gray. The legend and the table name everything, so color is never alone.
 - Chart.js 2.4 draws them. No library is added.
-- A figure that covers part of a term or a year says so ("B26 so far"). The tiles and *What people book* compare it with the same dates of last year. The first two charts show it beside whole terms, which is why it is labeled.
+- A figure that covers part of a term or a year says so ("B26 so far"). The tiles and *What people book* compare it with the same dates of last year. Charts of terms or years show it beside whole ones, which is why it is labeled.
 - Money follows the site's rule: below zero in parentheses, `$0` for zero, `?` for not known, a gray dash for doesn't apply.
 - No chart names an event.
 
@@ -198,7 +200,7 @@ Then stop for review, with the uncommitted diff and a proposed commit message. T
 
 ## Later phases
 
-None is scheduled (D1). They are in the order this plan would suggest, but any can be next, apart from what a phase says it needs. Each is built the same way: its charts as rows in `CHARTS`, its tests, its docs, this plan's Progress, then a stop for review. "Port from" names the file on the old branch to read first: read it, then write it against today's code with its tests.
+All are built. Each keeps what it asked for beforehand, so what a phase *needs* or *adds* below is the plan and not always what is there: Progress says how it was built. "Port from" names the file on the old branch it was written from.
 
 ### Phase 2: when we're busy
 
@@ -220,9 +222,9 @@ None is scheduled (D1). They are in the order this plan would suggest, but any c
 
 ### Phase 4: client types
 
-**Built 2026-12-24,** on the client categories the site already had. See Progress for what that changed.
+**Built 2026-12-24,** on the client categories the site already had, so the `ClientType` list and the fields below were never added. See Progress for what that changed.
 
-It also takes LNL itself out of *Who we work for*: its events aren't ticked *LNL's own*, and the type set on the client is the fix chosen on 2026-12-23. Until then the bar stays.
+It also takes LNL itself out of *Who we work for*: its events aren't ticked *LNL's own*, and the type set on the client is the fix chosen on 2026-12-23. Until somebody puts LNL's client in the category *LNL itself*, the bar stays.
 
 The one phase that changes events and finance. It moves finance's figures, so read `docs/plans/events-overhaul-dependencies.md` first and report what moved.
 
@@ -256,7 +258,7 @@ The one phase that changes events and finance. It moves finance's figures, so re
 
 ### Phase 7: crew
 
-**Built 2026-12-24,** as the *Crew* tab.
+**Built 2026-12-24,** as the *Crew* tab. See Progress for what was left out.
 
 - **Shows:** crew-hours and people who worked by term; how the work is shared (hour bands, the share done by the ten with the most); who stays, as a heatmap by the year of someone's first hours; people working for the first time and first-time crew chiefs; held events that needed crew and had no chief; crew chief reports owed, written and missing; projection hours.
 - **Needs:** hours, check-ins, `Position` rows by tier and department, reports and trainings, loaded in a fixed number of queries.
@@ -281,7 +283,7 @@ By far the largest piece. Needs the addendum.
 
 ### Phase 9: the yearly workbook
 
-**Built 2026-12-24,** on the Reports tab.
+**Built 2026-12-24,** on the Reports tab. Its sheets are Summary, Buy or rent, Read me, Events, Charges, Services and Clients. The check was run once by a script, and `tools/checks/check_analytics.py` was not made.
 
 - **Shows:** the Treasurer's spreadsheet, made by the site: Trends, Rentals & ROI and Read me, then data sheets (Clients, Events, Charges, Services, Extras). Summaries are formulas over the data sheets (`SUMIFS`, `COUNTIFS`, `INDEX` with `MATCH`), so the Treasurer can still try things in Excel. `openpyxl` is already a dependency.
 - **Needs:** Phases 4, 6 and 8.
@@ -316,7 +318,7 @@ Programs and groups year on year (no event is in a program yet), rain plans used
 Ask for these. They were built on the old branch and left out of the restart.
 
 - A table of people by name (hours, events, times as chief). Decided on 2026-12-14 to be open to everyone with `view_analytics`, then left out on 2026-12-16.
-- A page of every event and a page of every charge.
+- A page of every event and a page of every charge. The charges have one since Phase 8, for whoever may sort them (*Sort the charges*, *Every charge*), and the yearly workbook has a row for each event and charge.
 
 ## The old branch
 
@@ -334,7 +336,7 @@ How to use it:
 - `git show origin/event-analytics:<path>` reads a file without switching branches. Its `docs/reference/analytics.rst` explains every part.
 - Port a part by reading it and writing it against today's code, with its tests. Don't cherry-pick: each commit touches files that have since changed.
 - Never reuse one of its migrations as it is. Write a new one, numbered after the last one here.
-- **Don't delete the branch** until the later phases are built or dropped. It is the only copy.
+- **Don't delete the branch** until the maintainer says so. It is the only copy of what was left out: what "Not planned" lists, and what each phase's Progress says was not built.
 
 ### A development database that ran the old branch
 
@@ -355,6 +357,14 @@ To repair one, work on a backup first, and check that nobody typed anything into
 None for Phase 1. The maintainer answered these on 2026-12-21: the figures fold under each chart, closed (D2); the partition switch is on the page and opens on both (D9); *Before classes* and *After classes* are one step each; the old branch gives parts and is never merged (D4); filters come back as Phase 11 and the rest of "Not planned" stays out; Phase 1's figures are checked against finance's *Event activity* report, and the addendum's figures are left for Phase 9.
 
 On 2026-12-23 the maintainer answered the rest: D12 to D17, A6, C3, C7 and C8, what *worth* means on the Money tab, and Phase 6 as the next phase. Nothing is still proposed.
+
+What the maintainer has to do by hand, on each database, once this is deployed:
+
+- Run `manage.py load_analytics_choices <file>` with the private file, with `--dry-run` first (A5).
+- Put LNL's own client in the category *LNL itself*, on its page.
+- Give the few events that shouldn't count a kind with `counts_in_stats` off (A7).
+- Type in prices for *Buy or rent* and the days for milestones, in the admin.
+- Go through *Sort the charges*.
 
 ## Progress
 

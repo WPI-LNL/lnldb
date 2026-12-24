@@ -428,8 +428,8 @@ in Preferences). The old extras and What's-needed addresses redirect to it; a 20
 
 **Who sets the price.** Services, extras, sub-rentals, one-offs and the prices of gear rented out take
 ``events.adjust_event_charges`` on the event, which officers and its crew chiefs have. The price list, fees, discounts,
-*SGA-funded*, the payer and *billed in bulk* are for officers: they take ``events.edit_event_fund`` for the whole site,
-so being the event's own client or crew chief isn't enough. So are the requester and the clients
+*SGA-funded*, the payer, *billed in bulk* and what one event *counts as* (see "Client categories") are for officers: they
+take ``events.edit_event_fund`` for the whole site, so being the event's own client or crew chief isn't enough. So are the requester and the clients
 (``events.adjust_event_owner``, site-wide only): a client's owner can't move an event to another client, whose members
 would see it and might be billed. Changing the services, extras, one-offs, sub-rentals or priced gear of an event
 already reviewed for billing emails the Treasurer (``edits.tell_of_charges``). So does copying another event's pull list
@@ -521,7 +521,9 @@ clock change.
 An event whose rain plan is on is copied to where it is normally, with its rain place along if other places are ticked.
 
 A copy starts again: its own status, the default price list with nothing frozen, and no hours, reports, documents or
-bills. A rental's pull list is what is booked on it, so it comes with *What's booked*. Each event in a copied group
+bills. A rental's pull list is what is booked on it, so it comes with *What's booked*. What the original was set to count as
+(``category_override``, see "Client categories") comes along with its reason. Each sub-rental and one-off charge copied sends
+``copying.charge_copied``, which analytics listens to (:doc:`analytics`, "What charges are for"). Each event in a copied group
 stays where it was, even if that isn't the group's place, and has the crew the original had, so someone taken off one
 night stays off its copy. A crew row whose person can't have the job any more (their account is off, or a crew chief who
 is no longer an active member, alumni or an officer) stays wanted, and each person is told once about everything they
@@ -723,6 +725,9 @@ Pages
    * - ``/db/events/view/<id>/``
      - The event page (template ``uglydetail.html``, with a partial for each tab, ``partials/_event_tab_*.html``)
      - ``flow.viewevent``
+   * - ``/db/events/view/<id>/counts-as/``
+     - Counting one event as another category than its client's, from its Billing tab
+     - ``flow.set_counts_as``
    * - ``/db/events/status/<id>/<to>/`` and ``approve``, ``deny``, ``review``, ``cancel``, ``reopen``
      - One status change each
      - ``views/steps.py``
@@ -785,8 +790,8 @@ Client categories
 -----------------
 
 Each client has a category (``ClientCategory``): WPI Student Organization, WPI Department, External, Joke/Test or LNL
-itself to start with, edited in the admin. Officers set it on the client form. Code reads its box, never its name. *Expects SGA
-funding* warns both ways (``clients.sga_warning``): when such a client pays for an event that isn't ticked SGA-funded,
+itself to start with, edited in the admin. Officers set it on the client form; a client's own form doesn't have it. Code
+reads a category's boxes, never its name. *Expects SGA funding* warns both ways (``clients.sga_warning``): when such a client pays for an event that isn't ticked SGA-funded,
 and when an event is ticked SGA-funded but its payer's category doesn't expect it, which would charge nobody for LNL's
 services. LNL's own events, and payers with no category, are left out. The warning shows to whoever may set SGA-funded
 (``edit_event_fund``) after saving an event and on its Billing tab, and to everyone at Confirm, which still goes ahead,
@@ -798,8 +803,9 @@ admin). The order is ``finance.models.client_type_answer``: the event's LNL's ow
 the client's category, the event's Workday fund, the client's Workday fund, else not classified. A category comes before
 any fund on purpose, because a client can have the student organization fund on file and still be a department. One that
 says nothing (Joke/Test) leaves it to the fund. Whoever may set an event's funding (``edit_event_fund``) sees the answer and
-where it came from on the event's Billing tab, and can count that one event as something else there, with a reason. When a
-client's category and fund disagree, the
+where it came from on the event's Billing tab, and can count that one event as something else there, with a reason
+(``flow.set_counts_as``), closed or not, because it changes no money. LNL's own categories aren't offered, since the
+event's LNL's own box says that. When a client's category and fund disagree, the
 client's page says so to those who can see its billing (``clients.fund_mismatch``). Migration 0072 filled in existing
 clients: Personal ones became External, fund 810 a student organization and any other fund a department, and the rest
 were left blank. ``manage.py load_analytics_choices <file>`` fills in the blank ones from a private list of clients.

@@ -20,8 +20,8 @@ TITLE = 'Analytics'
 #: What the foot of the tab says.
 NOTES = (
     *VALUE_NOTES,
-    "An SGA-funded event counts at its full service value, though SGA isn't charged for LNL's services or the rental "
-    "fee, so service value is not what was billed or paid.",
+    "An SGA-funded event counts at its full service value, though nobody is charged for it, so service value is not what "
+    "was billed or paid.",
     COUNTED_NOTE,
 )
 #: How many clients "Who we work for" names.
@@ -167,9 +167,8 @@ def over_time(work, ask):
 def this_term(work, ask):
     """One term against another, a year before unless another is picked: events adding up week by week through each. A
     whole term's line runs to its end and one still running stops at today, so it is labeled *so far* and the other is
-    not cut to match.
-    The days before the week classes start in are one step and the days
-    after the week they end in another, so a break is a step and not a run of empty weeks."""
+    not cut to match. The days before the week classes start in are one step and the days after the week they end in
+    another, so a break is a step and not a run of empty weeks."""
     term = ask.term
     if term is None:
         return Answer([], [], 'Week', shape=LINES, empty='No term typed in')

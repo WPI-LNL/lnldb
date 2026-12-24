@@ -61,8 +61,7 @@ what they cover rather than alphabetically.
     The Reports tab: an event's costs that SGA pays for, the period a report
     covers and what it is compared with, the income and spending, fund
     balances, events and owed-to-LNL reports against figures small enough to
-    add up by hand, the CSV, and the ledger's download. The activity reports
-    are tested with what they report on, in ``test_activity``.
+    add up by hand, the CSV, and the ledger's download.
 ``test_frrf``
     The Funding Request Report Form: which purchases are on it, which receipt
     backs each and how they are numbered, the report's warnings, the PDF with
@@ -77,10 +76,10 @@ what they cover rather than alphabetically.
     day spent, receipts numbered line by line, the lines nothing was spent on,
     a line's PDF and the zip, and the answers typed on the page.
 ``test_activity``
-    What LNL's work was worth, from the events app: WPI terms, pricing every
-    show in bulk exactly as the events app does, student organizations against
-    departments with the external wear percentage, and activity term over
-    term and year over year.
+    What LNL's work was worth, from the events app: pricing every show in bulk
+    exactly as the events app does, which shows count, and which terms a
+    fiscal year holds. The reports made of it are tested in
+    ``analytics.tests.test_reports``.
 ``test_books_start``
     Every line imported is in the books: the queue, the balances and the
     reports count old lines like any other, and an older export moves the

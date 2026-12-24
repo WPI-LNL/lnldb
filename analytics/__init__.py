@@ -1,1 +1,1 @@
-"""Analytics: charts of what LNL has been doing, read from the events and their prices (docs/reference/analytics.rst)."""
+"""Analytics: charts and reports of what LNL has been doing, read from its events (docs/reference/analytics.rst)."""

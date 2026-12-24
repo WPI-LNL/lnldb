@@ -1,4 +1,4 @@
-"""The analytics pages, mounted at ``/db/analytics/``: one view, a tab for each address."""
+"""The analytics pages, mounted at ``/db/analytics/``: a tab of charts for each topic, the reports, and the charges to sort."""
 from django.urls import path
 
 from . import charge_views, report_views, views

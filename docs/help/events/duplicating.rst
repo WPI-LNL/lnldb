@@ -17,6 +17,9 @@ group's page.
 The copy is a new event with its own status. It has no hours, reports, quotes or bills. Officers who can confirm events
 can make it confirmed straight away.
 
+If the original was set to count as something other than its client, the copy counts as that too. See
+:doc:`client-categories`.
+
 Officers also choose `Who can see it`. The first choice is the usual for that kind of event, once the copy is confirmed.
 Picking another one sets it straight away, and confirming doesn't change it. If an officer had hidden the original, the
 choice starts the same, so check it before you click `Duplicate`. For a group, the first choice does that for each of

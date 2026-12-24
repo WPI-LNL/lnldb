@@ -1,0 +1,72 @@
+==============================
+Print or Download What LNL Did
+==============================
+
+The *Reports* tab of *Analytics* has the same figures as :doc:`the charts <charts>`, and more, as tables to print or to
+open in a spreadsheet. They say what LNL did. For what was billed, paid, spent or owed, see :doc:`Finance's reports
+</help/finance/reports>`.
+
+.. caution::
+    **Permission Required:** See analytics
+
+    Officers have it. Anyone who can open finance's reports can also open *Event activity* and *Student organizations
+    and departments*.
+
+-----
+
+The Reports
+-----------
+
+======================================  =====================  =======================================================
+Report                                  Covers                 Use it for
+======================================  =====================  =======================================================
+Event activity                          terms, or five fiscal  What we did more or less of: who for, which services and
+                                        years                  which clients, with the change from a year before.
+Student organizations and departments   a fiscal year, or any  What our work for each side was worth, whoever paid. The
+                                        dates                  external wear percentage is the share that went to
+                                                               departments and outside clients.
+Clients                                 3, 5 or 10 years       Every client, with its events and what they were worth
+                                                               each year. Type in *Find a client* to jump to one.
+Charges                                 3, 5 or 10 years       What hired-in gear cost, by sort of gear, and every
+                                                               charge by what it was for.
+Crew                                    3, 5 or 10 years       Hours, people and crew chief reports, by year, department
+                                                               and term. Nobody is named.
+To check                                3, 5 or 10 years       Records that are probably wrong. Click one to open it and
+                                                               put it right. See below.
+======================================  =====================  =======================================================
+
+#. Click a report's name, or `View`.
+#. Pick what it covers from the menus at the top. For *Student organizations and departments* you can type two dates
+   instead of a year, then click `Show`.
+#. Click `Print`, or `Download CSV` for a file a spreadsheet can open. To save a PDF, print and choose *Save as PDF*.
+
+
+What to Check
+-------------
+
+*To check* lists four things that make the figures wrong:
+
+- **Over, and nobody confirmed them:** events that are over and were never confirmed. They are in none of the charts.
+  Confirm or cancel them.
+- **No client type:** events whose client can't be placed. Give the client a
+  :doc:`category </help/events/client-categories>`.
+- **Far more hours than the event lasted:** probably a typing mistake. The hours are left out until they are fixed.
+- **A bill below zero:** shown only if you can see events' billing.
+
+
+The Yearly Workbook
+-------------------
+
+*Yearly workbook* is an Excel file with every event, charge, service and client. Click `Excel` and pick how many years.
+
+*Summary* and *Buy or rent* add up the other sheets, so they follow what you change:
+
+- On *Clients*, pick another type for a client.
+- On *Buy or rent*, change a yellow cell: the price to buy something, its yearly upkeep, or how much of the hiring it
+  would replace.
+
+Nothing you change goes back to the site. *Read me* says how the figures are worked out.
+
+An event you can't see on the site is in the workbook without its name or client, so the totals still hold.
+
+`Last Modified: December 24, 2026`

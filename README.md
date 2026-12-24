@@ -13,7 +13,7 @@ Each area of the site is its own Django app:
 |---|---|
 | `events` | Events, clients, services and prices, crew, hours, check-in, crew chief reports, surveys, calendars and Home |
 | `finance` | The Treasurer's books: bills, the Workday import, funds, SGA funding requests and budgets, encumbrances, balances and reports |
-| `analytics` | One page of charts for officers, read from events and finance; it keeps nothing in the database |
+| `analytics` | Charts and reports for officers of what LNL did, read from events and finance, and what charges on events were for |
 | `accounts` | People, Preferences, officer positions, member lists, radios and login |
 | `members` | Trainings only (see the note below the table) |
 | `access` | Card access: who holds which level and until when, temp IDs and cards, and the lockbox's key rings |

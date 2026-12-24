@@ -12,7 +12,7 @@ Security findings are in `deep-review-2026-12-24-private.md`, which git does not
 - Sweep 1, UI: done. Three readers photographed the analytics tabs, the reports and charges, and one page of each kind in the rest of the site, at phone, tablet and desktop width in both color modes, as an ordinary officer, a member and signed out. 4,218 tests, the same three failing.
 - Sweep 2, speed: done. Two readers measured every analytics page and 617 pages of the rest of the site, before and after, on a copy of the database. 4,231 tests, the same three failing. No migration.
 - Sweep 3, structure: done. Two readers went over the analytics app, which was written in one night, and everything else that changed since the last review with the longest and most deeply nested functions left. 4,225 tests, the same three failing. No migration. Nothing people see or do changed: 2,248 analytics answers for six sorts of reader, 492 drawn charts and 281 answers from the rest of the site were compared before and after.
-- Sweep 4, documentation: not started.
+- Sweep 4, documentation: done. Two readers checked every statement about analytics, and everything the new work made untrue in the rest of the docs, docstrings, help text and pages. 4,225 tests, the same three failing. The docs build with their one known warning. One migration, `finance` 0024, which changes help text only and was taken forward and back on SQLite and an empty MariaDB.
 - Sweep 5, security and permissions: not started.
 - Sweep 6, everything else: not started.
 
@@ -31,6 +31,12 @@ To be written when the six sweeps are done.
 ### Sweep 2: speed
 
 - (Speed) The admin's event form lists every account in eight drop-downs: 2 MB and about 2 seconds. Use typed ids with a magnifying glass, as other admin forms do, or leave it? I'd change it. Left, because it would look different.
+
+### Sweep 4: documentation
+
+- (Docs) Add these to the `CLAUDE.md` files? In the root: analytics is charts and reports for officers, and what charges were for; a client category's `counts_as` decides what finance and analytics count its events as, never the price (`finance.models.client_type_answer`). In `events/`: copying a sub-rental or one-off sends `charge_copied`, and events never imports analytics. I'd add them.
+- (Docs) Finance's *Events* and *Income and spending* reports call a group *Departments*, and it includes outside clients. Rename it *Departments and external*, as in analytics? I'd rename it. The help page explains it for now.
+- (Analytics) On Money, LNL's own events that SGA doesn't pay for count as *Charged*, though nobody is charged for them. Show them as a third part of the bar, leave them out, or keep it? I'd show a third part. Left as it is.
 
 ## Fixed
 
@@ -78,6 +84,16 @@ To be written when the six sweeps are done.
 - **Removed as unused:** the `get_item` template filter and `FRLineItemForm.BUDGET_ONLY`.
 - **Small repeats:** a doubled test in the approval view, four hand-written file reads in `release.py`, and a hand-written walk of the templates in a test.
 
+### Sweep 4: documentation
+
+- **A wrong figure, found by checking the docs:** a row of hours too long to be real still counted toward *New people* and *Who stays* on the Crew tab, though the notes say it is left out. It is left out now, with a test.
+- **Client type:** thirteen places in finance's docs, docstrings, help text and dashboard said the Workday fund alone decides it. They now say the category first, then the fund.
+- **New help page,** *Client categories*: how to set a client's, what each counts as, and *Counts as* on one event.
+- **Analytics help** is two pages, one for the charts and one for the reports and the workbook, in the order of the tabs.
+- **The analytics reference page** is put in order, with how to add a tab, a report and a choice, what *To check* lists and what `load_analytics_choices` does. It no longer says the app keeps nothing.
+- **Notes on the pages:** the rental fee, a purchase's years to pay off, client types and what the workbook does with an event's own client type are put right, and repeats are gone.
+- **The map in `architecture.rst`,** the README and the developer data page describe the app as it is now.
+
 ## Left alone
 
 ### Sweep 1: UI
@@ -99,3 +115,7 @@ To be written when the six sweeps are done.
 - The admin's querysets that load a list's relations each differ for a reason. Most already use Django's own setting for it.
 - `work_split` and `activity_trends` are long, but each builds one report from top to bottom.
 - Finance's dashboard, upload and queue views are long and read in order. Splitting them means passing five or six values around.
+
+### Sweep 4: documentation
+
+- The root, `events/` and `finance/` `CLAUDE.md` files. Nothing in them is untrue, but a few lines would help (question below).

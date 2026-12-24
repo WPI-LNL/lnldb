@@ -34,14 +34,18 @@ TOP_PEOPLE = 10
 FOLLOWED = 6
 COUNTED = Choice('crew', 'Count', (('hours', 'Crew-hours'), ('people', 'People who worked')))
 GENERAL, OTHER = 'General', 'Other'
-#: What the foot of the tab says.
-NOTES = (
+#: How the figures here and in the Crew report are worked out.
+COUNTING_NOTES = (
     "Hours count on an event whose kind counts toward activation, even one that was called off after people had worked. "
     "Someone worked when they have hours or checked in.",
     "A row of more than %d hours beyond its event's length is taken for a typing mistake and left out." % SETUP_AND_STRIKE,
-    "Someone is new in the fiscal year of their first hours on file, whatever the menus at the top leave out.",
     "Who owes a report is every crew chief on an event that is over and of a kind that asks for one, as on the Hall of "
-    "Shame. No chart here names anybody. The Secretary's pages say who is active.",
+    "Shame. Nobody is named here. The Secretary's pages say who is active.",
+)
+#: What the foot of the tab says.
+NOTES = (
+    *COUNTING_NOTES,
+    "Someone is new in the fiscal year of their first hours on file, whatever the menus at the top leave out.",
 )
 
 
@@ -76,7 +80,7 @@ class Crew:
 
 def is_impossible(hours, start, end):
     """Whether a row has more hours than anybody could have worked. An event with no length can't say."""
-    if end <= start:
+    if hours <= SETUP_AND_STRIKE or end <= start:
         return False
     return hours > Decimal((end - start).total_seconds()) / 3600 + SETUP_AND_STRIKE
 
@@ -107,7 +111,7 @@ def _load_hours(crew, in_years, here):
     counting = Hours.objects.filter(event__kind__counts_for_activity=True, hours__gt=0).order_by()
     names = dict(Category.objects.values_list('pk', 'name'))
     rows = list(counting.filter(in_years, **here).values_list('event', 'user', 'hours', 'category', 'service__category'))
-    everyone = list(counting.values_list('user', 'event'))
+    everyone = list(counting.values_list('user', 'event', 'hours'))
     # Each event's times once: there are several rows of hours to an event, and reading a time costs more than the rest.
     # They come last, so hours put in a moment ago have theirs.
     times = {event: (start, end, day_of(start)) for event, start, end in counting.values_list(
@@ -119,8 +123,9 @@ def _load_hours(crew, in_years, here):
         else:
             crew.worked.append(Worked(event, person, day, hours, names.get(own or service, GENERAL)))
     years = {event: fiscal_year_for(day) for event, (_, _, day) in times.items()}
-    for person, event in everyone:
-        crew.years.setdefault(person, set()).add(years[event])
+    for person, event, hours in everyone:
+        if not is_impossible(hours, *times[event][:2]):
+            crew.years.setdefault(person, set()).add(years[event])
 
 
 def _first_chief():

@@ -33,8 +33,9 @@ NOTES = (
     "where the client pays only for hired-in gear and one-off charges. Together they are what the work was worth.",
     "Both come from each event's prices, not its bills or what was paid. For money billed and received, see Finance.",
     "What a charge was for comes from its name, by rules edited in the admin, unless somebody said. Gear hired in is "
-    "passed on at cost, so it is what clients paid for it too. Years to pay off is the price to buy, over what hiring "
-    "costs a year less the upkeep of owning it.",
+    "passed on at cost, so it is what clients paid for it too.",
+    "Saved a year by buying is the share of the hiring a purchase would replace, less the upkeep of owning it. Years to "
+    "pay off is the price to buy over that.",
     COUNTED_NOTE,
 )
 #: A group with fewer priced events than this has no bar: the middle half of three events says nothing.
@@ -185,8 +186,8 @@ class Buying:
 
 
 def buy_or_rent(loaded, ask):
-    """What hiring each type costs in an average whole year, beside what buying it would, for types with a price typed in
-    and the ones LNL hires most."""
+    """What hiring each type costs in an average whole year, beside what buying it would. A type is here if LNL hired it in
+    those years or somebody typed in its price."""
     whole = [year for year in ask.years if year < ask.fiscal_year]
     hired = hired_by_type(loaded.charges)
     rows = []

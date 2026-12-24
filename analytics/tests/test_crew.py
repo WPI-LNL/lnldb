@@ -46,6 +46,8 @@ class CrewTests(Shows, TestCase):
         answer = self.answer('crew-hours', per='year')
         self.assertEqual(self.figures(answer)['General'][-1], 3)
         self.assertIn('1 impossible row left out', answer.covers)
+        # Nor is it anybody's first year.
+        self.assertEqual(self.figures(self.answer('newcomers'))['Worked for the first time'], [0, 1, 1])
 
     def test_sharing_puts_each_person_in_one_band(self):
         figures = self.figures(self.answer('sharing'))

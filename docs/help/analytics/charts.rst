@@ -2,40 +2,58 @@
 See the Charts
 ==============
 
-*Analytics* shows how LNL is doing in a few charts. *Overview* has how many events we have done, when, who for and what
-they booked. *Timing* has when we are busy and how far ahead people ask. *Clients* has who comes back and where our events are. *Money* has what that work was worth and what a typical event comes to. Officers can open them from
-*Analytics* in the top bar.
+*Analytics* shows how LNL is doing in a few charts. Open it from *Analytics* in the top bar. There is a tab for each
+topic: *Overview*, *Timing*, *Clients*, *Money* and *Crew*. *Reports*, the last tab, has tables to print or download
+(see :doc:`reports`).
 
-It counts events that were approved and have happened. Tests, canceled events and events still to come are left out,
-except where a chart says it shows what is booked.
+.. caution::
+    **Permission Required:** See analytics
+
+    Officers have it. Sorting charges needs a second permission, which they have too.
+
+The charts count events that were approved and have started. Tests, canceled events and events still to come are left
+out, except where a chart says it shows what is booked.
+
+-----
+
+How a Tab Works
+---------------
+
+- **The three figures at the top** are this fiscal year so far. Under each is the same figure for the same dates last
+  year.
+- **The menus at the top** change every chart on the tab. A menu on a chart changes only that chart. The page changes as
+  soon as you pick something.
+- **Years** sets how many fiscal years are shown. On *Overview* it is on the first chart, the only one it changes.
+- **Building** and **Funding** keep only the events in one building, or only the ones SGA funds (or doesn't).
+- **Partition** shows everything, only *Event Production*, or only *Projection* (the films).
+- **Show figures**, under each chart, opens a table of the numbers behind it. *Download CSV* there saves them as a file
+  a spreadsheet can open.
+- **How these figures are worked out**, at the foot of the tab, says what counts and what doesn't.
+
+What you picked is kept in the page's address, so you can bookmark what you are looking at or send it to someone.
 
 
-What is on Overview
--------------------
+Overview
+--------
 
-- **The three figures at the top** are this fiscal year so far: events, service value and clients. Under each is the
-  same figure for the same dates last year. *Clients* leaves out LNL itself.
-- **Events by term** shows each term, or each fiscal year. Change it with *Years*, *Count*, *Split
-  by* and *Per* above it. The pale part of a bar is events that are booked and still to come. *Still to come* also adds
-  the ones not confirmed yet, or leaves both out.
-- **One term against another** adds up the events week by week through each term. It opens on this term and the same
-  one a year before. Pick any two under *Compare* and *with*, such as B24 with A24, or *Nothing* for one line.
+- **Events by term** shows each term, or each fiscal year. Change it with *Count*, *Split by* and *Per* above it. The
+  pale part of a bar is events that are booked and still to come. *Still to come* can add the ones not confirmed yet, or
+  leave both out.
+- **One term against another** adds up the events week by week through each term. It opens on this term and the same one
+  a year before. Pick any two under *Compare* and *with*, or *Nothing* for one line. The chart's title is the two terms.
 - **What people book** shows how many events booked each service this fiscal year, beside the same dates last year.
 - **Who we work for** shows the ten clients with the most events this fiscal year.
 
 .. note::
     *Service value* is what LNL's services and extras come to after discounts and fees. It is what the work was worth,
-    not what was billed or paid. *How these figures are worked out*, at the foot of the page, says what goes into it.
-    Money is under *Finance* in the top bar.
+    not what was billed or paid.
 
-    With the rental fee added, it is close to what LNL's gross profit would be if every client were charged, student
-    organizations too. Crew are volunteers, hired-in gear is passed on at cost, and supplies such as tape and batteries
-    are overhead, so almost nothing comes off the price of an event. It is not what LNL has left over: overhead, and
-    buying and repairing gear, still have to come out of it. One-off charges and LNL's own gear rented out aren't in it.
+    The *Service value* menu, on *Overview* and *Money*, adds LNL's fee on hired-in gear or leaves it out. The page
+    opens with it. Choose *Without rental fee* to compare with the reports, which never have it.
 
 
-What is on Timing
------------------
+Timing
+------
 
 - **Busy weeks** has a row for each term and a box for each week of it. The darker the box (lighter in dark mode), the
   more events started that week.
@@ -44,106 +62,87 @@ What is on Timing
 - **Days with events at once** counts the days when two or more events ran at the same time.
 
 
-What is on Clients
-------------------
+Clients
+-------
 
 - **New and returning clients** splits each year's clients into those with their first event ever and those we have
   worked for before.
-- **Who comes back** has a row for each of our busiest clients and a box for each year, darker (lighter in dark mode) for
-  more events.
-- **Where events are** and **What each building books** do the same for buildings.
+- **Who comes back** has a row for each of our fifteen busiest clients and a box for each year, darker (lighter in dark
+  mode) for more events.
+- **Where events are** shows the ten busiest buildings this fiscal year, beside the same dates last year.
+- **What each building books** has a box for each service, darker (lighter in dark mode) for more events.
 
 
-What is on Money
-----------------
+Money
+-----
 
-- **The three figures at the top** are this fiscal year so far: what our work was worth, the part clients were charged
-  and the part they weren't because SGA funds the event. Under each is the same figure for the same dates last year.
-- **What the work was worth** shows the same two parts for each fiscal year.
+The figures at the top and the first two charts are what our own work was worth, from the prices on each event and not
+from bills or payments. Hired-in gear and one-off charges aren't in them, so a bill can come to more. The last two
+charts are about those.
+
+- **What the work was worth** splits each fiscal year into the part clients were charged and the part they weren't
+  because SGA funds the event.
 - **The typical event** shows what one event comes to for each client type or kind of event. The mark is the middle
   event: half came to less and half to more. The bar around it is the middle half of the events, so a few very large
   ones don't stretch it. The largest is under *Show figures*.
+- **Gear we hire in** shows what sub-rentals cost each year, by sort of gear. Set *Split by* to *What it was for* to see
+  every charge that isn't a service.
+- **Buy or rent** shows what hiring each sort of gear costs in an average year. Once somebody types in what buying it
+  would cost, *Show figures* also says how many years that would take to pay off. Prices are typed in the admin, under
+  *Equipment types*.
 
-- **Gear we hire in** shows what sub-rentals cost each year, by sort of gear. Under *Split by* you can see every charge
-  that isn't a service, by what it was for.
-- **Buy or rent** shows what hiring each sort of gear costs in a usual year. Once somebody types in what buying it would
-  cost, it also says how many years that would take to pay off.
+**To sort the charges:** the site works out what a charge was for from its name. When it can't tell, or one charge was
+several sorts of gear, a person has to say.
 
-The site works out what a charge was for from its name. When it can't tell, or one charge was several sorts of gear,
-*Sort the charges* lists it. Open one, say what it was, and split it into parts if you need to.
+#. On *Money*, click `Sort the charges`. The list opens on the ones that need you. *Show* has every charge.
+#. Click `Change` on a charge.
+#. Pick *What it was for*, and the *Equipment type* if it was gear.
+#. If one charge was several sorts of gear, click `Add a part` for each and type what it came to. If the parts don't add
+   up to the charge, say why.
+#. Click `Save changes`.
 
-These come from the prices on each event, not from bills or payments. Hired-in gear and one-off charges aren't in them,
-so a bill can come to more.
+`Let the rules decide`, on a charge somebody has set, takes that back.
 
 
-What is on Crew
----------------
+Crew
+----
+
+Nobody is named here.
 
 - **Crew-hours by term** has the hours people worked, by department. Under *Count* you can see how many people worked.
 - **How the work is shared** has how many people did a little and how many did a lot.
 - **Who stays** follows the people who started each year: the share of them who worked again one, two or more years on.
 - **New people** has how many worked, and were crew chief, for the first time.
-- **Events with a crew chief** and **Crew chief reports** show the ones that had none, and the reports still missing.
+- **Events with a crew chief** shows how many events had one and how many had none.
+- **Crew chief reports** shows how many are written and how many are missing.
 
-Nobody is named. An hours entry far longer than its event is taken for a typing mistake and left out.
-
-
-Reports
--------
-
-*Reports* has tables to print or download: every client year by year, charges, crew hours, *Event activity* and the split
-between student organizations and departments. *To check* lists records that are probably wrong, such as an event that is
-over and was never confirmed, with a link to each.
-
-*Yearly workbook* is an Excel file with every event, charge, service and client, and summaries that follow what you change
-in it. Try a different price to buy something, or move a client to another type. Nothing goes back to the site.
-
-These say what LNL did. For what was billed, paid, spent or owed, see :doc:`Finance's reports </help/finance/reports>`.
+An hours entry more than three days longer than its event is taken for a typing mistake and left out. The *To check*
+report lists them.
 
 
-Narrowing it down
------------------
-
-- *Years* sets how many fiscal years are shown: on the first chart of *Overview*, and on all of *Money*.
-- *Service value* at the top adds LNL's fee on hired-in gear to service value, or leaves it out. The page opens with it. Choose *Without rental fee* to compare with finance's reports, which
-  never have it. Older events, on the original 15% discount, were never charged the fee, so they add none.
-- *Building* and *Funding* keep only the events in one building, or only the ones SGA funds (or doesn't). They are at
-  the top of every tab.
-- *Partition* shows everything, only *Event Production*, or only *Projection* (the films).
-
-The page changes as soon as you pick something. Every choice is kept in the page's address, so you can bookmark what you are looking at or send it to someone.
-
-
-Getting the numbers
--------------------
-
-Under each chart, *Show figures* opens a table of the numbers behind it. *Download CSV* there saves them as a file a
-spreadsheet can open.
-
-
-Things that look odd
+Things That Look Odd
 --------------------
 
-- **A gray *No term* bar** holds events on days no term is typed in for. Terms are typed in on the
-  :doc:`Terms and meetings </help/meetings/term-meetings>` page.
-- **Gray *Not classified*** is events whose client has no category and no Workday fund, so the site can't tell a
-  student organization from a department. Give the client a category on its page to fix it.
+- **So far** after a term or a year means it is still running. It stands beside whole ones, so expect it to be lower.
+- **A gray No term bar** holds events on days no term is typed in for. Terms are typed in on the :doc:`Terms and
+  meetings </help/meetings/term-meetings>` page.
+- **Gray Not classified** is events whose client has no category that says what it is and no Workday fund. Give the
+  client a :doc:`category </help/events/client-categories>` to fix it.
+- **Gray Nothing booked** is events with no service on them.
+- **Other** is the smallest groups added up, when there are too many to show.
 - **The services add up to more than the events**, because an event that books lighting and sound counts under both.
-- ***So far*** after a term or a year means it is still running. In the first two charts it stands beside whole terms,
-  so expect it to be lower.
-- **A line stops** at today for a term still running. The other term's line runs to its end.
-- **A mark with no bar** in *The typical event* means at least half the events came to the same price, as films do.
-- **A group missing from** *The typical event* had fewer than five events with a price. It is under *Show figures*.
-- **A dashed line with a number** marks a day that explains a change, such as a new price list. The words under the chart
-  say what it is. The webmaster adds them in the admin.
-- ***Before classes* and *After classes*** are one step each, however long the break is.
-- ***Other*** is the smallest groups added up, once there are more than six.
-- **Gray *Nothing booked*** is events with no service on them. They have no value, so it is only there when events
-  are counted.
-- **A term and a year don't quite agree.** A term is counted whole, so the few days of July at the end of E-Term 1
-  count in the fiscal year before. By fiscal year they count in the new one. By term, those days of the first year
-  shown are left out, because their term is in the year before it.
+- **Before classes and After classes** are one step each, however long the break is.
+- **A term and a year don't quite agree.** A term is counted whole, so the few days of July at the end of E-Term 1 count
+  in the fiscal year before. By fiscal year they count in the new one.
 - **Fewer clients than you expect** at the top: LNL's own events and events with no client count as events, not as
-  clients. *Who we work for* leaves LNL's own out too, and shows events with no client as *No client on file*.
-- **A client seems to be missing** from *Who we work for* if you can't see its events. The line under the chart says
-  how many events were left out.
+  clients.
+- **A client seems to be missing** if you can't see its events. The line under the chart says how many were left out.
+- **A mark with no bar** in *The typical event* means at least half the events came to the same price, as films do.
+- **A group missing from The typical event** had fewer than five events with a price. It is under *Show figures*.
+- **The rental fee seems too low** in older years. Events on the original 15% discount were never charged one.
+- **A dashed line with a number** marks a day that explains a change, such as a new price list. The words under the
+  chart say what it is. They are added in the admin, under *Milestones*.
+- **Who stays and New people don't change** with *Building*, *Funding* or *Partition*. They follow people through
+  every event.
+
+`Last Modified: December 24, 2026`

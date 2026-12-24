@@ -64,7 +64,8 @@ Splits = inlineformset_factory(
 @login_required
 @permission_required('analytics.edit_analytics', raise_exception=True)
 def charges(request):
-    """Every charge of the years asked for and what it was for, the ones nobody has placed first."""
+    """The charges of the years asked for and what each was for, the largest first. It opens on the ones a person should
+    look at (``Charge.unsure``)."""
     ask = asked(request)
     show = SHOW.of(ask)
     found = [charge for charge in load(ask.first_day, ask.today) if charge.pk is not None and (

@@ -2,8 +2,8 @@
 file for the Treasurer to keep and try things in.
 
 The data sheets hold what the site worked out, a row for each thing. The summaries (Summary, Buy or rent) are formulas over
-them, with nothing but ``SUMIFS``, ``COUNTIFS``, ``INDEX`` and ``MATCH`` so any spreadsheet opens them: change a client's type
-on Clients or a price in a yellow cell, and they follow. Nothing goes back to the site.
+them, with nothing newer than ``SUMIFS`` and ``COUNTIFS`` so any spreadsheet opens them: change a client's type on Clients
+or a price in a yellow cell, and they follow. Nothing goes back to the site.
 
 An event the reader can't see keeps its row, so every total holds, without its name or its client's.
 """
@@ -281,7 +281,7 @@ def _read_me(sheet, ask):
             'Events, Charges, Services and Clients are what the site worked out, a row for each. Summary and Buy or rent are '
             'formulas over them.',
             "Change a client's type on Clients, or a price, upkeep or percent in a yellow cell on Buy or rent, and the rest "
-            'follows. Nothing goes back to the site.',
+            'follows. An event with a client type of its own keeps it. Nothing goes back to the site.',
             charts.COUNTED_NOTE,
             charts.SERVICE_VALUE_NOTE,
             'Full price is service value, with one-off charges, gear hired in, the fee on it and gear rented out. Charged is '

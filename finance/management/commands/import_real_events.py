@@ -22,7 +22,7 @@ Two sources, and the default needs no server access:
   permission class) and pre-filtered to public, confirmed events, so everything it returns is already public. It carries the
   name, date and location and nothing else. That is exactly the set of fields
   the memo lookup compares, and it is *not* enough to exercise
-  :func:`finance.models.client_type_for`, which reads a billing org's
+  :func:`finance.models.client_type_for`, which reads a client's category and
   ``workday_fund``.
 
   Mind the date range: with no ``start``/``end`` the endpoint quietly narrows
@@ -319,7 +319,8 @@ class Command(BaseCommand):
                     fields.get('datetime_setup_complete') or ''),
                 'org_name': (org.get('name') or '').strip() or None,
                 # The event's own fund wins over the org's; client_type_for reads
-                # it in that order and a mismatch here would misclassify.
+                # them in that order (after a category, which an import has none
+                # of) and a mismatch here would misclassify.
                 'workday_fund': ((extra.get(pk) or {}).get('workday_fund')
                                  or org.get('workday_fund')),
                 'cancelled': bool(fields.get('cancelled')),
@@ -433,8 +434,8 @@ class Command(BaseCommand):
         The client of that name, created if we have not seen it before.
 
         ``workday_fund`` is the point of importing orgs at all: it is what
-        :func:`finance.models.client_type_for` reads to call a payer a student
-        organization rather than a department. An existing org keeps whatever
+        :func:`finance.models.client_type_for` reads to call a payer with no
+        category a student organization rather than a department. An existing org keeps whatever
         fund it already has: a local edit is more likely to be right than a
         value copied out of an export.
         """

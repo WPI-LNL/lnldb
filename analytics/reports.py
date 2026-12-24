@@ -1,7 +1,8 @@
 """Analytics' reports: what LNL did, laid out to print and to download, beside finance's, which say what money moved.
 
 Each is a function that returns a finance ``Report`` (``finance/reports.py``), so the page, the CSV and the printed sheet
-come from the same rows. They read events, their prices, their charges and the crew's hours, never the ledger.
+come from the same rows. They read events, their prices, their charges and the crew's hours, never the ledger. Two read
+bills as well: the Billed columns of the split, and the bills below zero in To check.
 
 A new one is a function that takes the ``Ask`` and a row in ``REPORTS``, with ``by_year`` around the function if it covers
 the last few fiscal years.
@@ -29,9 +30,10 @@ from . import charges, crew
 from .charts import (COUNTED_NOTE, SERVICE_VALUE_NOTE, YEARS, Choice, client_group, day_of, find_visible, span,
                      year_labels)
 
-CLIENT_TYPE_NOTE = ("A client counts as its category says. With no category, one whose Workday fund is 810 "
-                    "is a student organization and any other fund is a department or an outside client, "
-                    "billed at full rates. The fund is read from the event, or else from its client.")
+CLIENT_TYPE_NOTE = ("An event ticked LNL's own is LNL's own. Any other counts as its own category says, or else "
+                    "its client's. With no category that says, Workday fund 810 is a student organization and any "
+                    "other fund is a department or an outside client, billed at full rates. The fund is read from "
+                    "the event, or else from its client.")
 EVENTS_COUNTED_NOTE = ("Every approved event that ran, up to today; canceled and test events "
                        "are left out. The Event Production / Projection switch does not apply: "
                        "films count under the Projection service.")
@@ -532,7 +534,7 @@ def crew_report(ask):
             reverse('analytics:report', args=['checks']), len(ask.years)))
     return _report('crew', ask, [Column('line', 'Crew')] + _year_columns(ask),
                    [_crew_each_year(loaded, ask), _crew_by_department(loaded, ask), _crew_each_term(loaded, ask)],
-                   notes=crew.NOTES, warnings=warnings)
+                   notes=crew.COUNTING_NOTES, warnings=warnings)
 
 
 def _tenth(hours):
@@ -611,8 +613,8 @@ def charges_report(ask):
         Section('Gear hired in', [_year_row(name, types[name], ask)
                                   for name in sorted(types, key=lambda name: (-sum(types[name].values()), name))],
                 _year_row('All gear hired in', _total(types), ask), empty='No gear hired in'),
-    ], warnings=warnings, notes=["LNL's fee on gear hired in for an event is worked out with the event's price and isn't "
-                                 "a charge of its own, so it is here only where somebody typed it as one.",
+    ], warnings=warnings, notes=["LNL's fee on gear hired in for one event is worked out with the event's price, so it is "
+                                 "here only where somebody typed it as a charge. The fee on a multi-bill's gear is here.",
                                  "A multi-bill's own charges count once, in the year of its first event."])
 
 

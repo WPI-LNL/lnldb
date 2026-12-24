@@ -3,7 +3,7 @@ from django.apps import AppConfig
 
 
 class AnalyticsConfig(AppConfig):
-    """The analytics app (the charts at /db/analytics/)."""
+    """The analytics app (the charts and reports at /db/analytics/)."""
 
     name = 'analytics'
 

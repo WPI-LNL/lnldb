@@ -2817,9 +2817,10 @@ between them (:func:`~finance.billing_forms.bills_with_isd`).
   through the bill's form, else the worktag on file for the client from their
   last bill. It says which, because the Treasurer confirms every worktag with
   the client. Each submission of the client's form goes on file, unless its
-  fund is of the other kind: the fund on file says whether the client is a
-  student organization or a department (:func:`finance.models.client_type_for`),
-  so one show paid from elsewhere stays on that event alone
+  fund is of the other kind: for a client whose category doesn't say, the fund
+  on file decides whether it is a student organization or a department
+  (:func:`finance.models.client_type_answer`), so one show paid from elsewhere
+  stays on that event alone
   (:func:`finance.models.changes_client_type`).
 * **Recording the ISD** (:class:`~finance.billing_forms.BillISDForm`) ticks
   the events app's ``entered_into_workday`` on each event the bill covers, so
@@ -2880,8 +2881,10 @@ needed* with that reason (:func:`~finance.billing.sync_lnl_own`), also
 Treasurer said confirming each one isn't needed. The figures file such an
 event under its own client type, *LNL's own* (``ClientType.INTERNAL``), before
 looking at whatever client it is on, so one of LNL's films on a student
-organization's client doesn't count as a $0 student organization show. It is
-left out of the external wear percentage.
+organization's client doesn't count as a $0 student organization show. Every
+event of a client in the *LNL itself* category counts as LNL's own too, though
+that alone doesn't record *No bill needed*. Both are left out of the external
+wear percentage in analytics (:doc:`analytics`).
 
 **Groups.** Events in a group (``events.EventGroup``) have one payer and are
 billed together on one multi-bill, which the group's page starts with its
@@ -3073,8 +3076,11 @@ flatten to nothing. Months with no activity still appear, as gaps are
 themselves informative.
 
 **Client type** is never entered on a line of the ledger: it is inherited from
-each event (``client_type_answer``), mostly from its client's category. Non-event revenue (SGA's payments, donations) has no
-client and is excluded rather than lumped in as "Unknown".
+each event (:func:`finance.models.client_type_answer`), mostly from its client's
+category (:doc:`events`, "Client categories"). An outside client counts with the
+departments here; analytics shows the two apart. Non-event revenue (SGA's
+payments, donations) has no client and is excluded rather than lumped in as
+"Unknown".
 
 **Expenses and spending** count what has left the account
 (``ParsedTransaction.objects.spending()``), so an open encumbrance is on neither
@@ -3111,9 +3117,11 @@ funding requests, and what clients owe on bills sent since the books started.
    ``810-FD`` appears in two unrelated places, and conflating them is a
    mistake this module has already made once.
 
-   Here it is read off **the client's** billing organization, when its
-   category doesn't say what it counts as: an org that bills through fund 810 is a student organization rather than a university
-   department. That inference is sound, and the fund number is
+   Here it is read off the event, or else **the client** it is billed to, when
+   the client's category doesn't say what it counts as: a client that bills
+   through fund 810 is a student organization rather than a university
+   department. That holds for nearly every client, and a category puts right
+   the ones it doesn't. The fund number is
    :attr:`~finance.models.FinanceSettings.student_org_workday_fund` rather
    than a constant, so it can be changed when Workday renumbers.
 
@@ -3203,9 +3211,8 @@ opening, closing and available with no Workday balance; *Owed to LNL* for a debt
 whose start, and so whose age, is not known.
 
 **The period.** The filter bar's fiscal year, cut off at today while it is still
-running, which the report calls "FY27 to date". The three reports that can cover
-any dates (*Income and spending*, *Events*, *Student organizations and
-departments*) take ``?from=`` and ``?to=`` (``YYYY-MM-DD``); dates given wrongly
+running, which the report calls "FY27 to date". The two reports that can cover
+any dates (*Income and spending* and *Events*) take ``?from=`` and ``?to=`` (``YYYY-MM-DD``); dates given wrongly
 fall back to the year and say so. The Event Production / Projection switch
 narrows *Income and spending*, *Events* and *Owed to LNL*. The other reports
 show both sides, and their printed header says nothing about a side.
@@ -3356,7 +3363,8 @@ Table                Holds
                      treated as lookups and answer the box; *contains* is
                      treated as a guess and is only offered
 ``FinanceSettings``  One row: the month the fiscal year starts, the Workday
-                     fund that means "student organization", how many years
+                     fund that means "student organization" for a client
+                     whose category doesn't say, how many years
                      the filter bar offers, and the billing digest's two
                      limits
 ``ServiceColor``     The color of each service category on the service-mix

@@ -11,8 +11,8 @@ download cannot disagree about a figure.
 
 The figures come from the same places the rest of the app takes them:
 :mod:`finance.balances` for what each fund holds, :mod:`finance.calculators`
-for events and what LNL is owed, :mod:`finance.activity` for the work LNL did
-(read from the events app, not the ledger), :mod:`finance.frrf` for a funding
+for events and what LNL is owed, :mod:`finance.activity` for events' prices,
+:mod:`finance.frrf` for a funding
 request's purchases and their receipts, which it also makes into the PDF SGA
 asks for. The one report that groups
 ledger entries itself, :func:`income_and_spending`, does so by the rules the
@@ -22,7 +22,9 @@ spent.
 
 To add a report: write a function here that returns a :class:`Report`, list
 it in :data:`REPORTS`, and give it a branch in
-:func:`finance.views.reports.report`.
+:func:`finance.views.reports.report`. A report of what LNL did, whoever paid,
+is analytics' (``analytics/reports.py``), which builds its own from
+:class:`Report` too.
 """
 import csv
 import datetime
