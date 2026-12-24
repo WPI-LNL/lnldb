@@ -246,6 +246,11 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
 }
 .lnl-chart-covers { margin: .5rem 0; font-size: var(--lnl-fs-caption); color: var(--bs-secondary-color); }
 .lnl-figures > summary { cursor: pointer; color: var(--bs-link-color); }
+/* The menus used less often, on a line of their own under the rest. */
+.lnl-more-filters { flex-basis: 100%; }
+.lnl-more-filters > summary { width: fit-content; cursor: pointer; color: var(--bs-link-color); }
+.lnl-more-filters[open] > summary { margin-bottom: .5rem; }
+.lnl-more-filters > .lnl-filters { margin-bottom: 0; }
 .lnl-figures[open] > summary { margin-bottom: .5rem; }
 .lnl-figures > .lnl-table-wrap { margin-bottom: .5rem; }
 /* A series' name can be long (FY26, same dates), so the headings wrap before the table has to scroll. */

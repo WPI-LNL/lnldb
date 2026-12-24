@@ -52,3 +52,10 @@ The maintainer went through every analytics page, report and the workbook on a l
   - A choice in the address that isn't one is said at the top of the page.
   - The menus at the top follow from tab to tab (R6).
   - The online Help has no analytics pages because it is built from `master`. They are in `docs/help/analytics/` and go out with the deploy.
+- 2026-12-24: **Phase 2 built.**
+  - *More filters* on every tab: *Up to* a fiscal year (R7), *Client type*, *Kind of event* and *Service*, and one client by a link. They are closed until one is used, so the row of menus is no longer than it was.
+  - Client type, service and client are read by code, not a query, so those three cost about a second on the local copy when picked.
+  - *The typical event* can be split by fiscal year. With *Client type* set to student organizations, that is the size of their events before and after a change.
+  - The *Charges* report says how many times each type was hired and who paid, by the event: its client from SGA's money, its client otherwise, or not in the event's price at all.
+  - The reports of the last few years take *Up to* as well.
+  - The workbook's *Events* sheet has the term, kind, building, crew-hours and days of notice.

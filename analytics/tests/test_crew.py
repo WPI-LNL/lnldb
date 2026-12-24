@@ -71,7 +71,7 @@ class CrewTests(Shows, TestCase):
         for key in ('staying', 'newcomers'):
             self.assertNotIn('Every event counts', self.answer(key).covers)
             narrowed = self.answer(key, picks={'funding': 'funded'})
-            self.assertIn('Every event counts, whatever building, funding or partition is picked.', narrowed.covers)
+            self.assertIn('Every event counts, whatever the menus at the top leave out.', narrowed.covers)
             self.assertFalse(narrowed.is_empty)
 
     def test_events_with_no_chief_and_reports_missing(self):

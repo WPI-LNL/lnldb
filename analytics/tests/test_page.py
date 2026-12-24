@@ -153,6 +153,39 @@ class PageTests(PageShows, ViewTestCase):
         self.assertEqual(self.drawn(count='x', split='y', per='z', years='99', term='Q1', projection='w'),
                          self.drawn())
 
+    def test_more_filters_narrow_every_chart_by_what_only_code_can_say(self):
+        from events.models import Category, EventKind
+        def events(**params):
+            answer = self.drawn(per='year', **params).get('over-time')  # a chart with nothing to draw isn't there
+            return self.total(answer) if answer else 0
+        self.assertEqual(events(), 4)
+        # Masque's show and the film are a student organization's, the dinner a department's and the picnic LNL's own.
+        self.assertEqual([events(type=kind) for kind in ('student_org', 'department', 'internal', 'unknown', 'outside')],
+                         [2, 1, 1, 0, 0])
+        self.assertEqual(events(kind=EventKind.for_purpose(EventKind.Purpose.FILM).pk), 1)
+        self.assertEqual(events(service=Category.objects.get(name='Sound').pk), 1)
+        self.assertEqual(events(client=self.department.pk), 1)
+        self.assertEqual(events(client=self.department.pk, type='student_org'), 0)
+        # The tiles and the other tabs follow, and the menus are open when one is narrowing the page.
+        response = self.get(type='department')
+        self.assertContains(response, '<details class="lnl-more-filters" open>')
+        self.assertNotContains(self.get(), '<details class="lnl-more-filters" open>')
+        self.assertEqual(response.context['tiles'][0].value, 1)
+        crew = self.client.get(reverse('analytics:crew'), {'client': self.department.pk})
+        self.assertContains(crew, 'Every client')
+
+    def test_a_page_can_end_at_an_earlier_fiscal_year(self):
+        answer = self.drawn(per='year', upto='2026')['over-time']
+        self.assertEqual(answer['labels'], ['FY24', 'FY25', 'FY26'])
+        self.assertEqual([self.total(answer, index) for index in range(3)], [0, 0, 2])
+        response = self.get(upto='2026')
+        # The year is whole, so nothing is "to date", and it is beside the whole year before.
+        self.assertEqual(response.context['tiles'][0].label, 'Events, FY26')
+        self.assertContains(response, 'in FY25')
+        # A year that isn't over, or was never one, is today.
+        for year in ('2027', '1066', 'soon'):
+            self.assertEqual(self.drawn(per='year', upto=year)['over-time']['labels'][-1], 'FY27 so far')
+
     def test_it_says_which_choice_in_the_address_is_not_one(self):
         response = self.client.get(reverse('analytics:charts'), {'building': '99999', 'funding': 'fundded',
                                                                  'projection': 'w'})

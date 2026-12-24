@@ -24,7 +24,7 @@ import datetime
 from dataclasses import dataclass, field
 from typing import Callable
 
-from django.db.models import Prefetch, Q
+from django.db.models import Min, Prefetch, Q
 from django.utils import timezone
 
 from events import terms
@@ -188,10 +188,12 @@ class Ask:
     """What the page was asked for. Whatever is picked from a fixed list is a ``Choice``, read from ``picks`` (the
     address). The fields are the rest: what depends on the day or on what is on file.
 
-    ``years`` are the fiscal years a chart of years or terms covers, in order. ``term`` is the term the second chart
-    follows and ``against`` what it is compared with (``YEAR_BEFORE``, ``NOTHING`` or a term's code). ``partition`` is the
-    Event Production and Projection switch (``show``, ``hide`` or ``only``), ``user`` who is reading and ``building`` the
-    building the page is narrowed to (its id, or None).
+    ``today`` is the day the page is read as of: today, or the last day of an earlier fiscal year the page was asked to
+    end at (``past``). ``years`` are the fiscal years a chart of years or terms covers, in order. ``term`` is the term the
+    second chart follows and ``against`` what it is compared with (``YEAR_BEFORE``, ``NOTHING`` or a term's code).
+    ``partition`` is the Event Production and Projection switch (``show``, ``hide`` or ``only``) and ``user`` who is
+    reading. ``building``, ``kind`` and ``client`` are ids the page is narrowed to and ``service`` a category's name, each
+    None for all. ``kept`` is ``narrowing``'s own: the events the choices only code can read keep.
 
     The last three are filled in by a tab's ``load``: ``visible`` is the ids of the events this reader may see by name (None
     for every one), ``coming`` the shows still to come, by what to call them, and ``first_years`` each client's first fiscal
@@ -201,7 +203,12 @@ class Ask:
     picks: dict = field(default_factory=dict)
     user: object = None
     partition: str = 'show'
+    past: bool = False
     building: object = None
+    kind: object = None
+    service: object = None
+    client: object = None
+    kept: object = None
     term: object = None
     against: str = YEAR_BEFORE
     visible: object = None
@@ -287,11 +294,26 @@ FUNDING = Choice('funding', 'Funding', (('all', 'Any'), ('funded', 'SGA-funded')
 
 
 def asked(request):
-    """What any page of analytics is asked for: today, the last few years, who is reading and the address."""
+    """What any page of analytics is asked for: the day it is read as of, the last few years up to it, who is reading and
+    the address. With ``?upto=`` an earlier fiscal year, that day is the year's last, so every chart, tile and report
+    reads the year as it stood then with nothing else changed."""
     today = timezone.localdate()
+    upto = request.GET.get('upto', '')
+    past = upto.isdigit() and 1990 < int(upto) < fiscal_year_for(today)
+    if past:
+        today = fiscal_year_bounds(int(upto))[1]
     this = fiscal_year_for(today)
     years = tuple(range(this - int(YEARS.picked(request.GET)) + 1, this + 1))
-    return Ask(today, years, picks=request.GET, user=request.user)
+    return Ask(today, years, picks=request.GET, user=request.user, past=past)
+
+
+def upto_select(ask):
+    """The fiscal year a page ends at: the one that is on, or any earlier one with an event on file."""
+    now = fiscal_year_for(timezone.localdate())
+    first = BaseEvent.objects.aggregate(first=Min('datetime_start'))['first']
+    oldest = min(fiscal_year_for(day_of(first)), now) if first is not None else now
+    return Select('upto', 'Up to', (('', 'Today'), *((str(year), short_year(year)) for year in range(now - 1, oldest - 1, -1))),
+                  str(ask.fiscal_year) if ask.past else '')
 
 
 def building_select(ask, places):
@@ -333,16 +355,38 @@ def stretches(ask, followed=()):
 
 
 def narrowing(ask):
-    """What narrows every load on a page, as filters on events: the partition switch, a building and SGA funding. They
-    cut the events before any chart sees them, so no chart knows about them."""
+    """What narrows every load on a page, as filters on events: the partition switch, a building, a kind of event, SGA
+    funding, and the events ``_kept`` by the choices only code can read. They cut the events before any chart sees them,
+    so no chart knows about them."""
     found = [projection_q(ask.partition)]
     if ask.building is not None:
         found.append(Q(location__building=ask.building))
+    if ask.kind is not None:
+        found.append(Q(kind=ask.kind))
+    if ask.client is not None:
+        found.append(Q(billing_org=ask.client) | Q(org=ask.client))
     if FUNDING.of(ask) != 'all':
         # Only a 2019 event has the box, and this is asked of 2012 ones too.
         funded = Q(pk__in=Event2019.objects.filter(is_sga_funded=True).values('pk'))
         found.append(funded if FUNDING.of(ask) == 'funded' else ~funded)
-    return [q for q in found if q is not None]
+    found = [q for q in found if q is not None]
+    kept = _kept(ask, found)
+    return found if kept is None else [*found, Q(pk__in=kept)]
+
+
+def _kept(ask, found):
+    """The ids of the events kept by what no query can say: who an event counts as being for, which service categories
+    it booked and who its client is (``finance.activity.Work``). None with none of those picked. Every year is read, so a
+    chart of any term is narrowed the same, and once a page."""
+    of_type = TYPE.of(ask) != 'all' and TYPE.words(ask)
+    if not of_type and ask.service is None and ask.client is None:
+        return None
+    if ask.kept is None:
+        ask.kept = [item.event.pk for item in activity.load_any(found, booked=ask.service is not None)
+                    if (not of_type or client_group(item) == of_type)
+                    and (ask.service is None or ask.service in item.booked)
+                    and (ask.client is None or item.client is not None and item.client.pk == ask.client)]
+    return ask.kept
 
 
 def _hired(ask, priced):
@@ -423,6 +467,11 @@ def client_group(item):
     return OUTSIDE if item.is_external else CLIENT_GROUPS[item.client_type]
 
 
+#: Every tab can be narrowed to the events for one of the groups.
+TYPE = Choice('type', 'Client type', (('all', 'Any'), *((kind.value, label) for kind, label in CLIENT_GROUPS.items()),
+                                      ('outside', OUTSIDE)))
+
+
 @dataclass(frozen=True)
 class Counting:
     """What the first chart counts: its label, how the line under the chart says it, its unit, and a show's figure.
@@ -465,7 +514,7 @@ def year_spans(ask):
 
 def year_labels(ask, unfinished=' so far'):
     """A label for each fiscal year asked for, the one that is on marked as part of a year."""
-    return [short_year(year) + (unfinished if year == ask.fiscal_year else '') for year in ask.years]
+    return [short_year(year) + (unfinished if year == ask.fiscal_year and not ask.past else '') for year in ask.years]
 
 
 def span(years):

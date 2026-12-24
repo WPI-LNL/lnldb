@@ -14,6 +14,11 @@
     <div class="lnl-filter ms-md-auto">
         {% include 'partials/_projection_filter.html' %}
     </div>
+    {# Open when one of them is narrowing the page, so nothing that changes a figure is out of sight. #}
+    <details class="lnl-more-filters"{% if more_open %} open{% endif %}>
+        <summary>More filters</summary>
+        <div class="lnl-filters lnl-chart-menus">{% for select in more %}{% include 'analytics/_select.html' %}{% endfor %}</div>
+    </details>
 </form>
 
 {% for warning in warnings %}<div class="alert alert-warning" role="status">{{ warning }}</div>{% endfor %}

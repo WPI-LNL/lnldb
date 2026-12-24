@@ -14,13 +14,14 @@ from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
 from events import terms
+from events.models import Category, EventKind, Organization
 from finance.models import money
 from finance.reports import csv_cell
 from finance.views.reports import csv_response
 
 from . import charts, clients, crew, overview, timing
 from . import money as money_tab
-from .charts import FUNDING
+from .charts import FUNDING, TYPE, Select
 from .models import Milestone
 
 #: Each tab's module, by its key in ``urls.py``. What a tab has to have is at the top of ``charts.py``.
@@ -29,6 +30,31 @@ TABS = {'overview': overview, 'timing': timing, 'clients': clients, 'money': mon
 PARTITION = ('show', 'hide', 'only')
 #: What the address carries that isn't a choice to keep.
 NOT_KEPT = ('csv',)
+
+
+def _one_of(rows, asked_for):
+    """The first of ``(id, name)`` rows whose id the address asks for, or a pair of Nones."""
+    return next(((pk, name) for pk, name in rows if str(pk) == asked_for), (None, None))
+
+
+def _more(ask, params):
+    """Narrow ``ask`` by the menus under More filters, and return them: the year the page ends at, who the events were
+    for, their kind and a service they booked. One client is asked for by a link and has a menu only then, to let go."""
+    kinds = list(EventKind.objects.values_list('pk', 'name'))
+    services = list(Category.objects.values_list('pk', 'name'))
+    ask.kind = _one_of(kinds, params.get('kind'))[0]
+    service, ask.service = _one_of(services, params.get('service'))
+    found = [charts.upto_select(ask), TYPE.select(ask),
+             Select('kind', 'Kind of event', (('', 'Every kind'), *((str(pk), name) for pk, name in kinds)),
+                    str(ask.kind or '')),
+             Select('service', 'Service', (('', 'Every service'), *((str(pk), name) for pk, name in services)),
+                    str(service or ''))]
+    if params.get('client', '').isdigit():
+        ask.client, name = _one_of(Organization.objects.filter(pk=params['client']).values_list('pk', 'name'),
+                                   params['client'])
+        if ask.client is not None:
+            found.append(Select('client', 'Client', (('', 'Every client'), (str(ask.client), name)), str(ask.client)))
+    return found
 
 
 def _ask(request, places):
@@ -87,6 +113,7 @@ def page(request, key):
     tab = TABS[key]
     places = charts.buildings()
     ask = _ask(request, places)
+    more = _more(ask, request.GET)
     wanted = request.GET.get('csv')
     asked = next((chart for chart in tab.CHARTS if chart.key == wanted), None)
     if wanted and asked is None:
@@ -109,8 +136,10 @@ def page(request, key):
         'tiles': tab.tiles(loaded, ask),
         'notes': tab.NOTES,
         'selects': selects,
-        'warnings': _warnings(request, [*selects, *(select for card in cards for select in card['selects'])]),
-        'page_names': [select.name for select in selects],
+        'more': more,
+        'more_open': any(select.chosen != select.options[0][0] for select in more),
+        'warnings': _warnings(request, [*selects, *more, *(select for card in cards for select in card['selects'])]),
+        'page_names': [select.name for select in (*selects, *more)],
         'kept': [(name, value) for name, value in request.GET.items() if value and name not in NOT_KEPT],
         'payload': {card['chart'].key: card['answer'].payload() for card in cards if not card['answer'].is_empty},
     })

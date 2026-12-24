@@ -14,7 +14,7 @@ from typing import NamedTuple
 from django.db.models import Prefetch
 
 from finance.models import ZERO, ClientType, dollars, fiscal_year_for, money
-from finance.reports import Column, plural
+from finance.reports import Column, plural, short_year
 
 from . import charts
 from .charges import NO_KIND, for_page, hired_by_type, to_sort
@@ -42,7 +42,7 @@ NOTES = (
 #: A group with fewer priced events than this has no bar: the middle half of three events says nothing.
 FEWEST = 5
 #: What the typical event can be split by.
-TYPICAL = Choice('typical', 'Split by', (('client', 'Client type'), ('kind', 'Kind of event')))
+TYPICAL = Choice('typical', 'Split by', (('client', 'Client type'), ('kind', 'Kind of event'), ('year', 'Fiscal year')))
 #: What the charges can be split by, and the types or kinds too small to name.
 SPENDING = Choice('charges', 'Split by', (('equipment', 'Equipment type'), ('kind', 'What it was for')))
 OTHER = 'Other types'
@@ -94,6 +94,8 @@ def by_year(loaded, ask):
 
 
 def _group(item, by):
+    if by == 'year':
+        return short_year(fiscal_year_for(item.day))
     return client_group(item) if by == 'client' else item.event.kind.name
 
 
@@ -113,7 +115,8 @@ def typical(loaded, ask):
         if len(values) >= FEWEST:
             low, _, high = (money(value) for value in statistics.quantiles(values, n=4, method='inclusive'))
         rows.append((label, low, money(statistics.median(values)), high, len(values), max(values)))
-    rows.sort(key=lambda row: (-row[2], row[0]))
+    # Years in order, so a change from one to the next shows. Any other group by what it comes to.
+    rows.sort(key=(lambda row: row[0]) if by == 'year' else (lambda row: (-row[2], row[0])))
     labels, low, median, high, events, largest = map(list, zip(*rows)) if rows else ([],) * 6
     covers = ('Service value of one event, %s. A bar is the middle half of the events and the mark on it the median.'
               % span(ask.years))

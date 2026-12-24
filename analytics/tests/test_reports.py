@@ -329,6 +329,23 @@ class PageTests(PageShows, ViewTestCase):
         self.assertEqual(self.rows('charges', 'Gear hired in')['Rigging, truss and drape'].cells['y2027'], 100)
         self.assertContains(self.get('charges'), '1 charge needs a person to say what it was for')
 
+    def test_hired_gear_says_how_often_and_who_paid(self):
+        from events.models import Event2019
+        self.allow('view_analytics')
+        times = self.rows('charges', 'Times hired')
+        self.assertEqual(times['Rigging, truss and drape'].cells['y2027'], 1)
+        paid = self.rows('charges', 'Who paid for gear hired in')
+        self.assertEqual(sum(row.cells.get('y2027') or 0 for row in paid.values()), 100)
+        Event2019.objects.update(uses_new_discounts=True, is_sga_funded=True)
+        self.assertEqual(list(self.rows('charges', 'Who paid for gear hired in')), ['Clients, on SGA-funded events'])
+        Event2019.objects.update(is_sga_funded=False)
+        self.assertEqual(list(self.rows('charges', 'Who paid for gear hired in')), ['Clients, on other events'])
+
+    def test_a_report_of_the_last_few_years_can_end_at_an_earlier_one(self):
+        self.allow('view_analytics')
+        report = self.get('clients', upto='2026').context['report']
+        self.assertEqual([column.label for column in report.columns][-1], 'FY26')
+
     def test_a_warning_links_to_where_it_is_put_right_for_whoever_may(self):
         self.allow('view_analytics')
         address = reverse('analytics:charges') + '?years=5'
@@ -449,6 +466,15 @@ class WorkbookTests(PageShows, ViewTestCase):
         hidden = names.index('Hidden event')
         self.assertFalse(self.column(events, 'Client')[hidden])
         self.assertEqual(sum(self.column(events, 'Service value $')), 595 + 300 + 400 + 100 + 300)
+
+    def test_an_events_row_says_when_where_what_kind_and_how_much_work(self):
+        Hours.objects.create(event=self.film, user=UserFactory.create(), hours=Decimal('2.5'))
+        events = self.download()['Events']
+        row = dict(zip(self.column(events, 'Event'), zip(*(self.column(events, header) for header in (
+            'Term', 'Kind', 'Building', 'Crew-hours', 'Days of notice')))))
+        self.assertEqual(row['A Film'][:2], ('A26', self.film.kind.name))
+        self.assertEqual(row['A Film'][3], 2.5)
+        self.assertEqual(row['Fall Show'][3], 0)
 
     def test_a_hidden_events_charge_keeps_its_amount_and_not_what_was_typed_on_it(self):
         EventArbitrary.objects.create(event=self.hidden, key_name='Quiet Dinner linens', key_value=Decimal('75'))

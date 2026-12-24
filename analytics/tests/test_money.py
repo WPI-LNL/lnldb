@@ -80,5 +80,11 @@ class MoneyTests(Shows, TestCase):
     def test_an_event_with_nothing_priced_is_left_out_and_counted(self):
         self.assertIn('1 event with nothing priced left out', self.answer('typical').covers)  # LNL's own picnic
 
+    def test_it_can_be_split_by_fiscal_year_in_order(self):
+        self.add(4, self.l2)
+        answer = self.answer('typical', picks={'typical': 'year'})
+        self.assertEqual(answer.labels, ['FY26', 'FY27'])
+        self.assertEqual(self.figures(answer)['Events'], [2, 7])
+
     def test_it_can_be_split_by_kind_of_event(self):
         self.assertIn(self.film.kind.name, self.answer('typical', picks={'typical': 'kind'}).labels)

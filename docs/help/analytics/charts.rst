@@ -9,7 +9,7 @@ topic: *Overview*, *Timing*, *Clients*, *Money* and *Crew*. *Reports*, the last 
 .. caution::
     **Permission Required:** See analytics
 
-    Officers have it. Sorting charges needs a second permission, which they have too.
+    Officers have it. Saying what charges were for needs a second permission, which they have too.
 
 The charts count events that were approved and have started. Tests, canceled events and events still to come are left
 out, except where a chart says it shows what is booked.
@@ -25,6 +25,10 @@ How a Tab Works
   soon as you pick something.
 - **Years** sets how many fiscal years are shown. On *Overview* it is on the first chart, the only one it changes.
 - **Building** and **Funding** keep only the events in one building, or only the ones SGA funds (or doesn't).
+- **More filters** opens four more menus. *Up to* ends the page at an earlier fiscal year, read as it stood on its last
+  day. *Client type*, *Kind of event* and *Service* keep only the events for one sort of client, of one kind, or that
+  booked one service. They stay open while one of them is narrowing the page.
+- **The menus at the top follow you** from tab to tab. To send somebody what you see, copy the address.
 - **Partition** shows everything, only *Event Production*, or only *Projection* (the films).
 - **Show figures**, under each chart, opens a table of the numbers behind it. *Download CSV* there saves them as a file
   a spreadsheet can open.
@@ -83,7 +87,7 @@ charts are about those.
 
 - **What the work was worth** splits each fiscal year into the part clients were charged, the part they weren't
   because SGA funds the event, and the work on LNL's own events.
-- **The typical event** shows what one event comes to for each client type or kind of event. The mark is the middle
+- **The typical event** shows what one event comes to for each client type, kind of event or fiscal year. The mark is the middle
   event: half came to less and half to more. The bar around it is the middle half of the events, so a few very large
   ones don't stretch it. The largest is under *Show figures*.
 - **Gear we hire in** shows what sub-rentals cost each year, by sort of gear. Set *Split by* to *What it was for* to see
@@ -147,7 +151,8 @@ Things That Look Odd
 - **The rental fee seems too low** in older years. Events on the original 15% discount were never charged one.
 - **A dashed line with a number** marks a day that explains a change, such as a new price list. The words under the
   chart say what it is. They are added in the admin, under *Milestones*.
-- **Who stays and New people don't change** with *Building*, *Funding* or *Partition*. They follow people through
-  every event.
+- **Who stays and New people don't change** with the menus at the top. They follow people through every event.
+- **A yellow line at the top saying something "is not a choice here"** means the link you followed asked for something
+  that isn't there any more, such as a building that was renamed. The page shows everything for that menu.
 
 `Last Modified: December 24, 2026`

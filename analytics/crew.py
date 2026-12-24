@@ -162,7 +162,7 @@ def no_hours(crew, ask):
 
 def _not_narrowed(ask):
     """What to say under a chart that follows people through every event, when the rest of the page is narrowed."""
-    return ' Every event counts, whatever building, funding or partition is picked.' if narrowing(ask) else ''
+    return ' Every event counts, whatever the menus at the top leave out.' if narrowing(ask) else ''
 
 
 def _whole(hours):

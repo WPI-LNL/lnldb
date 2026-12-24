@@ -61,6 +61,7 @@ The Yearly Workbook
 -------------------
 
 *Yearly workbook* is an Excel file with every event, charge, service and client. Click `Excel` and pick how many years.
+Each event's row also has its term, kind, building, crew-hours and how many days ahead it was put in.
 
 *Summary* and *Buy or rent* add up the other sheets, so they follow what you change:
 

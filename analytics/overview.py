@@ -260,6 +260,8 @@ def load(ask):
     work = charts.load(ask, priced=priced, booked=SPLITS[SPLIT.of(ask)].booked,
                        followed=[term for term in (ask.term, ask.compared) if term is not None])
     stages = {'booked': ['Booked'], 'all': list(STAGES), 'none': []}[COMING.of(ask)]
+    # A year that is over has nothing still to come.
+    stages = [] if ask.past else stages
     coming = charts.load_coming(ask, [state for stage in stages for state in STAGES[stage][0]], priced) if stages else []
     ask.coming = {stage: [item for item in coming if item.event.state in STAGES[stage][0]] for stage in stages}
     charts.find_visible(ask, during(work, ask.this_year))

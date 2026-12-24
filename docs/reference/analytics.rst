@@ -46,10 +46,21 @@ drawn again as soon as one is picked. Each is a ``charts.Choice``, except the on
 building and the terms).
 
 At the top of every tab are *Building*, *Funding* (SGA-funded events, or the rest) and the *Partition* switch, which
-opens on everything. *Projection* keeps the films and *Event Production* everything else. All three are filters on the
-load (``charts.narrowing``), so they cut the events before any chart sees them. A building has the name it has on file,
-and only one with an event in it is offered. The two charts of *Crew* that follow people through every event aren't
-narrowed, and say so.
+opens on everything. *Projection* keeps the films and *Event Production* everything else. Under *More filters* are
+*Client type*, *Kind of event* and *Service*, and one client when a link asks for it (``?client=``). All of them are
+filters on the load (``charts.narrowing``), so they cut the events before any chart sees them. A building has the name
+it has on file, and only one with an event in it is offered. The two charts of *Crew* that follow people through every
+event aren't narrowed, and say so.
+
+Who an event counts as being for, what it booked and who its client is are things only code can say
+(``finance.activity.Work``). For those, ``narrowing`` reads every event once without its prices
+(``finance.activity.load_any``) and keeps the ids that pass. That costs about a second on a database of several thousand
+events, and only when one of them is picked.
+
+*Up to*, also under *More filters*, ends the page at an earlier fiscal year (``?upto=2026``). ``charts.asked`` then
+takes that year's last day for today (``Ask.today``, with ``Ask.past`` set), so every chart, tile, report and the
+workbook read the year as it stood, whole, beside the whole year before. Nothing is "still to come" in a year that is
+over.
 
 *Years* is how many fiscal years are covered: 3, 5 or 10. It is at the top of every tab but *Overview*, where only the
 first chart reads it.

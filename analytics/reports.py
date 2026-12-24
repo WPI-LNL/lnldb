@@ -20,7 +20,7 @@ from django.utils import timezone
 from django.utils.html import format_html
 
 from events import terms
-from events.models import BaseEvent, Hours, Organization
+from events.models import BaseEvent, Event2019, Hours, Organization
 from events.states import WENT_AHEAD
 from events.states import UNDECIDED
 from events.visibility import visible_to
@@ -29,8 +29,8 @@ from finance.models import ZERO, ClientType, dollars, fiscal_year_bounds, fiscal
 from finance.reports import Column, Period, Report, Row, Section, Stat, parse_period, percent, plural, short_year
 
 from . import charges, crew
-from .charts import (CLIENT_GROUPS, COUNTED_NOTE, OUTSIDE, SERVICE_VALUE_NOTE, YEARS, Choice, client_group, day_of, find_visible, own_client_warning, seen_by,
-                     span, year_labels)
+from .charts import (CLIENT_GROUPS, COUNTED_NOTE, OUTSIDE, SERVICE_VALUE_NOTE, YEARS, Choice, client_group, day_of,
+                     find_visible, own_client_warning, seen_by, span, upto_select, year_labels)
 
 CLIENT_TYPE_NOTE = ("An event ticked LNL's own is LNL's own. Any other counts as its own category says, or else "
                     "its client's. With no category that says, Workday fund 810 is a student organization and any "
@@ -642,9 +642,12 @@ def _crew_each_term(loaded, ask):
 def charges_report(ask):
     """What charges besides services came to each year: by what they were for, and gear hired in by its type."""
     found = charges.for_page(ask)
-    kinds, types = defaultdict(Counter), charges.hired_by_type(found)
+    kinds, types, times = defaultdict(Counter), charges.hired_by_type(found), defaultdict(Counter)
     for charge in found:
         kinds[charge.kind][charge.year] += charge.amount
+        if charge.is_hired:
+            for equipment in {str(equipment or 'No type') for equipment, _ in charge.parts}:
+                times[equipment][charge.year] += 1
     warnings, unsure = [], charges.to_sort(found)
     if unsure:
         if ask.user.has_perm('analytics.edit_analytics'):
@@ -658,9 +661,40 @@ def charges_report(ask):
         Section('Gear hired in', [_year_row(name, types[name], ask)
                                   for name in sorted(types, key=lambda name: (-sum(types[name].values()), name))],
                 _year_row('All gear hired in', _total(types), ask), empty='No gear hired in'),
-    ], warnings=warnings, notes=["LNL's fee on gear hired in for one event is worked out with the event's price, so it is "
+        Section('Times hired', [_year_row(name, times[name], ask)
+                                for name in sorted(times, key=lambda name: (-sum(times[name].values()), name))],
+                columns=[Column('line', 'Equipment type')] + _year_columns(ask), empty='No gear hired in'),
+        _who_paid(found, ask),
+    ], warnings=warnings, notes=["Times hired counts charges, so gear hired twice for one event is two. A charge split into "
+                                 "several types counts once under each.",
+                                 "Who paid goes by the event: its client pays for gear hired in for it, from SGA's money "
+                                 "when the event is SGA-funded. An event on the original discount had no hired gear in "
+                                 "its price.","LNL's fee on gear hired in for one event is worked out with the event's price, so it is "
                                  "here only where somebody typed it as a charge. The fee on a multi-bill's gear is here.",
                                  "A multi-bill's own charges count once, in the year of its first event."])
+
+
+#: Who paid for a hired charge, in the order the table has them.
+SGA_PAID, CLIENT_PAID, NOT_PRICED, ON_BILL = ('Clients, on SGA-funded events', 'Clients, on other events',
+                                              "Not in the event's price", 'On a multi-bill')
+
+
+def _who_paid(found, ask):
+    """What gear hired in came to each year, by who paid for it: the event's client either way, from SGA's money when the
+    event is SGA-funded. An event on the original discount, or a 2012 one, had none in its price
+    (``Work.hire_is_charged``)."""
+    hired = [charge for charge in found if charge.is_hired]
+    events = {pk: (funded, priced) for pk, funded, priced in Event2019.objects.filter(
+        pk__in={charge.event_pk for charge in hired if charge.event_pk}).values_list(
+            'pk', 'is_sga_funded', 'uses_new_discounts')}
+    paid = defaultdict(Counter)
+    for charge in hired:
+        funded, priced = events.get(charge.event_pk, (False, False))
+        who = ON_BILL if charge.event_pk is None else NOT_PRICED if not priced else SGA_PAID if funded else CLIENT_PAID
+        paid[who][charge.year] += charge.amount
+    return Section('Who paid for gear hired in',
+                   [_year_row(who, paid[who], ask) for who in (SGA_PAID, CLIENT_PAID, NOT_PRICED, ON_BILL) if who in paid],
+                   empty='No gear hired in')
 
 
 # ---------------------------------------------------------------------------
@@ -775,7 +809,7 @@ def _work_split(ask):
 
 def by_year(build):
     """A report of the last few fiscal years, with the menu that says how many."""
-    return lambda ask: Opened(build(ask), [YEARS.select(ask)])
+    return lambda ask: Opened(build(ask), [YEARS.select(ask), upto_select(ask)])
 
 
 @dataclass(frozen=True)
@@ -791,7 +825,7 @@ class Listed:
     takes_dates: bool = False
 
 
-LAST_FEW = 'The last 3, 5 or 10 fiscal years'
+LAST_FEW = '3, 5 or 10 fiscal years, up to any year'
 #: Every report, in the order the tab lists them.
 REPORTS = OrderedDict((
     ('activity', Listed('Event activity', 'What LNL did more or less of: who for, which services and which clients.',

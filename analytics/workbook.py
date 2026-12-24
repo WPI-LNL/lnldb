@@ -18,6 +18,10 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.properties import PageSetupProperties
 
+from django.db.models import Sum
+
+from events import terms
+from events.models import Hours
 from finance import activity
 from finance.models import ZERO, fiscal_year_for
 from finance.reports import short_year
@@ -146,7 +150,7 @@ class Sums:
 
 def build(ask):
     """The workbook as bytes, for the fiscal years asked for."""
-    work = activity.load_work(ask.first_day, ask.today, ask.today, billed=False)
+    work = activity.load_work(ask.first_day, ask.today, ask.today, billed=False, related=('kind', 'location__building'))
     charts.find_visible(ask, work)
     book = Workbook()
     book.remove(book.active)
@@ -182,6 +186,8 @@ def _events_sheet(book, work, clients, ask):
     """A row for each event. Its client's type is looked up on Clients, so changing it there changes it here. An event that
     counts as something else for a reason of its own has the answer typed on its row."""
     last = len(clients) + 1
+    hours = dict(Hours.objects.filter(event__in=[item.event.pk for item in work], hours__gt=0).order_by().values('event')
+                 .annotate(all=Sum('hours')).values_list('event', 'all'))
     rows = []
     for number, item in enumerate(work, 2):
         seen, group = ask.may_see(item.event.pk), charts.client_group(item)
@@ -190,11 +196,23 @@ def _events_sheet(book, work, clients, ask):
             group = Formula("=INDEX('Clients'!$B$2:$B$%d,MATCH($E%d,'Clients'!$A$2:$A$%d,0))" % (last, number, last))
         rows.append([short_year(fiscal_year_for(item.day)), item.event.pk, item.event.event_name if seen else HIDDEN,
                      item.day, name if seen else '', group, 'Yes' if item.is_sga_funded else 'No', item.value,
-                     item.rental_fee, item.full_price, item.charged])
-    # The formula above finds the client's name in column E.
+                     item.rental_fee, item.full_price, item.charged, *_about(item, hours)])
+    # The formula above finds the client's name in column E, so new columns go at the end.
     return Data(book, 'Events', ['FY', 'Event ID', 'Event', 'Date', 'Client', 'Client type', 'SGA-funded',
-                                 'Service value $', 'Rental fee $', 'Full price $', 'Charged $'], rows,
-                widths={'Event': 40, 'Client': 32, 'Client type': 22})
+                                 'Service value $', 'Rental fee $', 'Full price $', 'Charged $', 'Term', 'Kind',
+                                 'Building', 'Crew-hours', 'Days of notice'], rows,
+                widths={'Event': 40, 'Client': 32, 'Client type': 22, 'Building': 24})
+
+
+def _about(item, hours):
+    """What else an event's row says: its term, kind, building, the hours typed in for it and how many days before it
+    started it was put in (empty when it was put in afterward)."""
+    event = item.event
+    term = terms.term_for(item.day)
+    place = event.location.building.name if event.location is not None and event.location.building is not None else ''
+    notice = (item.day - charts.day_of(event.submitted_on)).days if event.submitted_on is not None else None
+    return [term.code if term is not None else '', event.kind.name, place, float(hours.get(event.pk, 0)),
+            notice if notice is not None and notice >= 0 else '']
 
 
 def _charges_sheet(book, charges, ask):
@@ -284,6 +302,8 @@ def _read_me(sheet, ask):
             'Lens and Lights: %s' % charts.span(ask.years),
             'Events, Charges, Services and Clients are what the site worked out, a row for each. Summary and Buy or rent are '
             'formulas over them.',
+            'On Events, crew-hours are the hours typed in for the event, and days of notice how long before it started it '
+            'was put in the database.',
             "Change a client's type on Clients, or a price, upkeep or percent in a yellow cell on Buy or rent, and the rest "
             'follows. An event with a client type of its own keeps it. Nothing goes back to the site.',
             charts.COUNTED_NOTE,
