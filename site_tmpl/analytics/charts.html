@@ -3,7 +3,7 @@
 {% load static append_get finance_extras %}
 {% block title %}{{ title }} | Analytics | Lens and Lights at WPI{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
-{% block page_actions %}{% if key == 'money' and perms.analytics.edit_analytics %}<a class="btn btn-outline-secondary" href="{% url 'analytics:charges' %}">Place the charges</a>{% endif %}{% endblock %}
+{% block page_actions %}{% if key == 'money' and perms.analytics.edit_analytics %}<a class="btn btn-outline-secondary" href="{% url 'analytics:charges' %}">What charges were for</a>{% endif %}{% endblock %}
 
 {% block page %}
 {# Its own address, not an empty one: that would keep the #chart the last choice left, and jump down to it. #}
@@ -16,6 +16,7 @@
     </div>
 </form>
 
+{% for warning in warnings %}<div class="alert alert-warning" role="status">{{ warning }}</div>{% endfor %}
 {% include 'partials/_stats.html' with stats=tiles %}
 
 <div class="row g-3">
@@ -54,7 +55,7 @@
                                 {% for label, values in card.answer.rows %}
                                     <tr>
                                         <th scope="row">{{ label }}</th>
-                                        {% for value, is_money in values %}<td class="lnl-num">{% if value is None %}<span class="lnl-na" title="{{ card.answer.missing }}">&mdash;</span>{% elif is_money %}{{ value|money }}{% else %}{{ value }}{% if card.answer.percent %}%{% endif %}{% endif %}</td>{% endfor %}
+                                        {% for value, unit in values %}<td class="lnl-num">{% if value is None %}<span class="lnl-na" title="{{ card.answer.missing }}">&mdash;</span>{% elif unit == 'money' %}{{ value|money }}{% else %}{{ value }}{% if unit == 'percent' %}%{% endif %}{% endif %}</td>{% endfor %}
                                     </tr>
                                 {% endfor %}
                             </tbody>

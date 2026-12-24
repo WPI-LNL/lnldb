@@ -25,6 +25,8 @@ from .models import Milestone
 
 #: Each tab's module, by its key in ``urls.py``. What a tab has to have is at the top of ``charts.py``.
 TABS = {'overview': overview, 'timing': timing, 'clients': clients, 'money': money_tab, 'crew': crew}
+#: What the partition switch can say (``events.models.projection_q``).
+PARTITION = ('show', 'hide', 'only')
 #: What the address carries that isn't a choice to keep.
 NOT_KEPT = ('csv',)
 
@@ -32,7 +34,7 @@ NOT_KEPT = ('csv',)
 def _ask(request, places):
     """What the address asks for. Anything it asks for wrongly falls back to what the page opens on."""
     ask, params = charts.asked(request), request.GET
-    ask.partition = params.get('projection') or 'show'
+    ask.partition = params.get('projection') if params.get('projection') in PARTITION else 'show'
     ask.building = next((pk for pk, _ in places if str(pk) == params.get('building')), None)
     started = charts.started_terms(ask.today)
     ask.term = (next((period for period in started if period.code == params.get('term')), None)
@@ -44,10 +46,10 @@ def _ask(request, places):
 
 def _csv(chart, answer):
     """A chart's figures as a CSV file: the same answer the chart and its table are drawn from."""
-    def cell(value, is_money):
+    def cell(value, unit):
         if value is None:
             return ''
-        return '%.2f' % money(value) if is_money else value
+        return '%.2f' % money(value) if unit == charts.MONEY else value
 
     out = io.StringIO()
     out.write('\ufeff')  # without it Excel misreads anything outside plain ASCII
@@ -65,6 +67,16 @@ def _card(chart, loaded, ask, milestones):
     selects = chart.selects(ask) if chart.selects else []
     return {'chart': chart, 'answer': answer, 'title': answer.title or chart.title, 'selects': selects,
             'names': [select.name for select in selects]}
+
+
+def _warnings(request, selects):
+    """What the reader should know before reading a figure: a choice in the address that isn't one, and a setup that
+    bends every figure."""
+    found = charts.not_choices(request.GET, selects)
+    if request.GET.get('projection') and request.GET['projection'] not in PARTITION:
+        found.append('Partition "%s" is not a choice here, so this shows every event.' % request.GET['projection'])
+    own = charts.own_client_warning()
+    return [*found, own] if own else found
 
 
 @login_required
@@ -97,6 +109,7 @@ def page(request, key):
         'tiles': tab.tiles(loaded, ask),
         'notes': tab.NOTES,
         'selects': selects,
+        'warnings': _warnings(request, [*selects, *(select for card in cards for select in card['selects'])]),
         'page_names': [select.name for select in selects],
         'kept': [(name, value) for name, value in request.GET.items() if value and name not in NOT_KEPT],
         'payload': {card['chart'].key: card['answer'].payload() for card in cards if not card['answer'].is_empty},

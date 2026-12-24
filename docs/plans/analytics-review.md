@@ -1,0 +1,54 @@
+# Analytics after the maintainer's review
+
+Status: **under way.** Started 2026-12-24 on `analytics-phases`, a commit after each phase, at the maintainer's request.
+
+The maintainer went through every analytics page, report and the workbook on a local copy, and compared them with what exec and SGA have asked for this year. The review itself has real figures and names in it, so it is not in the repository. This plan is what it asked for, without them.
+
+## What was asked
+
+1. **Figures that are wrong or mislead.** *Who stays* puts a percent sign on a head count. LNL's own events are counted three ways. *Billed* and *Service value* stand side by side in the split report and are not the same kind of figure. Crew-hours are given as if every event had its hours in.
+2. **Hard to dig into.** A number doesn't lead to the events behind it. The menus at the top are lost when you change tabs. An address with a mistyped choice shows everything and says nothing.
+3. **Too few ways to cut it.** Only the last 3, 5 or 10 years. Only building, funding and partition narrow a page. The typical event is pooled over every year asked for. Hired-in gear is in dollars only: not how often, nor who paid.
+4. **The SGA picture is on four pages,** and nothing can be kept as it stood on the day it was given to SGA.
+5. **Gaps:** film attendance and cost per person, projectionist training over time, what volunteer hours are worth.
+6. **Words exec doesn't use:** *Partition*, *Place the charges*, *External wear percentage*.
+7. **The workbook's Events sheet** has no building, term, kind, crew-hours or notice.
+
+## Decisions
+
+| # | Decision | When |
+|---|---|---|
+| R1 | Every phase is built in one go, with a commit after each, on `analytics-phases`. | Maintainer, 2026-12-24 |
+| R2 | *Partition* stays: it is finance's word across the site. *Place the charges* becomes *What charges were for*. *External wear percentage* becomes *Department and external share*. | Maintainer, 2026-12-24 |
+| R3 | **Film attendance is not built yet.** Attendance is counted in MyWPI (CampusGroups), and finance already knows what the rights cost, so a typed box for each would be a second copy of both. It needs more thought: see "Open". | Maintainer, 2026-12-24 |
+| R4 | **Data is put right by hand on production,** not by code or a migration: a client's category, an event's kind, a building's name, a charge's parts, a purchase price. *To check* lists what needs it, with a link to each. | While building |
+| R5 | **The split report gives two shares,** of the work (service value) and of what was charged. The share LNL has said in public matches the second on the local copy, and the page only showed the first. Which one LNL quotes is exec's to agree. | While building |
+| R6 | The menus at the top follow you from tab to tab, by the address (`Area.carry` in `data/navigation.py`), not the session, so a link still says everything. | While building |
+| R7 | A page can end at any fiscal year (*Up to*). A past year is read as it stood on its last day, so every chart, tile and report works unchanged. | While building |
+| R8 | **Any report can be kept as it stands** (*Keep a copy*): the figures are stored, with who kept them and when, and a kept copy never changes. | While building |
+| R9 | **Not built,** because the database has nothing to build them from: LNL against outside vendors (no quotes on file), who wants to work which events (the events overhaul's interest work), estimate against final cost and the rain line (the overhaul), facts about equipment for a funding request (the equipment's own inventory), and how counts change when parts of one event become a group (the overhaul). | While building |
+
+## Phases
+
+1. **Wrong figures, words and warnings.** The percent sign, the two renames, a warning when no client counts as LNL's own, charged beside billed with a share of each, events with no hours said under the crew-hours chart and listed in *To check* (with clients that have no category and equipment types with no purchase price), a warning for a choice in the address that isn't one, and the menus kept from tab to tab.
+2. **More ways to cut it.** *Up to* a fiscal year, and client type, kind of event and service at the top of every tab. One client by a link. The typical event by fiscal year. Hired-in gear by how often and by who paid. The workbook's extra columns.
+3. **The events behind a number.** One list of events that takes the same choices as the tabs. A bar and a row of figures lead to it.
+4. **SGA-funded work on one page,** a report for a fiscal year, a term or any dates, and a kept copy of any report.
+5. **Crew.** Projectionist training given each year by level, and what the hours would be worth at an hourly figure typed in the admin.
+
+## Open
+
+- **Film attendance and cost per person** (R3). Choices to weigh: read a file exported from CampusGroups for each night, or type the one number from it; and take the rights cost from the expenses finance has linked to the event, which would be the first time analytics reads the ledger (D6 and D7 of `event-analytics.md` say it never does), or have finance's own reports give cost per person.
+
+## Progress
+
+- 2026-12-24: plan written.
+- 2026-12-24: **Phase 1 built.**
+  - *Who stays* shows its head count without a percent sign: a series in a table of percentages can say it is a count (`Answer.rows` gives each figure's unit).
+  - The two renames (R2).
+  - A warning on every tab, the split report and *To check* while no client is in a category that counts as LNL's own. That one missing step was behind all three ways LNL's own events were counted.
+  - The split report has what was charged (less hired gear), the hired gear, and a second share (R5). Outside clients have a row of their own once there are any.
+  - Crew-hours say how many of this year's events have no hours in. *To check* lists those, clients in no category and equipment types with no purchase price.
+  - A choice in the address that isn't one is said at the top of the page.
+  - The menus at the top follow from tab to tab (R6).
+  - The online Help has no analytics pages because it is built from `master`. They are in `docs/help/analytics/` and go out with the deploy.

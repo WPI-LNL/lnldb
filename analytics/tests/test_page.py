@@ -153,6 +153,20 @@ class PageTests(PageShows, ViewTestCase):
         self.assertEqual(self.drawn(count='x', split='y', per='z', years='99', term='Q1', projection='w'),
                          self.drawn())
 
+    def test_it_says_which_choice_in_the_address_is_not_one(self):
+        response = self.client.get(reverse('analytics:charts'), {'building': '99999', 'funding': 'fundded',
+                                                                 'projection': 'w'})
+        self.assertContains(response, 'Building &quot;99999&quot; is not a choice here, so this shows Every building.')
+        self.assertContains(response, 'Funding &quot;fundded&quot; is not a choice here, so this shows Any.')
+        self.assertContains(response, 'Partition &quot;w&quot; is not a choice here')
+        self.assertNotContains(self.client.get(reverse('analytics:charts'), {'funding': 'funded'}), 'is not a choice')
+
+    def test_the_menus_at_the_top_follow_you_from_tab_to_tab(self):
+        response = self.client.get(reverse('analytics:money'), {'funding': 'funded', 'years': '5', 'typical': 'kind'})
+        page = response.content.decode()
+        for name in ('charts', 'timing', 'clients', 'crew'):
+            self.assertIn('href="%s?years=5&amp;funding=funded"' % reverse('analytics:' + name), page)
+
     def test_a_hidden_event_is_in_the_totals_and_not_in_the_chart_that_names_clients(self):
         response = self.get()
         clients = response.context['payload']['clients']

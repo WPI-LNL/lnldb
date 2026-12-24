@@ -65,7 +65,7 @@ class MoneyTests(Shows, TestCase):
         # A film at 100, four at 400 and three at 595 (700 less 15%).
         self.assertEqual(rows['Student organizations'], [Decimal('400.00'), Decimal('400.00'), Decimal('595.00'), 8,
                                                          Decimal('595.00')])
-        self.assertEqual([is_money for _, is_money in answer.rows()[0][1]], [True, True, True, False, True])
+        self.assertEqual([unit for _, unit in answer.rows()[0][1]], ['money', 'money', 'money', 'count', 'money'])
 
     def test_a_small_group_is_in_the_table_and_has_no_bar(self):
         self.assertTrue(self.answer('typical').is_empty)

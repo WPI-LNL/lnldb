@@ -14,7 +14,7 @@ from analytics.reports import REPORTS, activity_trends, work_split
 from analytics.tests.util import PageShows, new_client
 from data.tests.util import ViewTestCase
 from events import terms
-from events.models import EventArbitrary, EventKind, Hours, Rental
+from events.models import BaseEvent, EventArbitrary, EventKind, Hours, Rental
 from events.tests.generators import OrgFactory, UserFactory
 from finance.models import Billing, MultiBilling, MultiBillingCharge
 from finance.reports import Period, as_csv
@@ -49,9 +49,44 @@ class WorkSplitTests(Catalog, TestCase):
         self.assertEqual(stats['Departments and external'], Decimal('300.00'))
         self.assertEqual(stats['Service value'], Decimal('995.00'))
 
-    def test_the_external_wear_percentage(self):
+    def test_the_department_and_external_share(self):
         """ 300 / (595 + 300), over the work that can be placed. """
-        self.assertEqual(self.stats()['External wear percentage'], Decimal('33.5'))
+        self.assertEqual(self.stats()['Department and external share'], Decimal('33.5'))
+
+    def test_charged_stands_beside_value_with_a_share_of_its_own(self):
+        """Masque's show is SGA-funded here, so it is worth 700 and charged nothing. The department's is charged its
+        300, with the 200 of truss hired in for it apart."""
+        from events.models import Event2019
+        Event2019.objects.filter(event_name='Masque Show').update(is_sga_funded=True, uses_new_discounts=True)
+        concert = Event2019.objects.get(event_name='Concert')
+        Event2019.objects.filter(pk=concert.pk).update(uses_new_discounts=True)
+        Rental.objects.create(event=concert, name='Truss', cost=Decimal('200.00'), quantity=1)
+        report = work_split(Period.for_fiscal_year(2026, TODAY), TODAY)
+        rows = {row.cells['group']: row.cells for row in report.sections[0].rows}
+        self.assertEqual((rows['Student organizations']['value'], rows['Student organizations']['charged']),
+                         (Decimal('700.00'), Decimal('0.00')))
+        department = rows['Departments and external']
+        self.assertEqual(department['hired'], Decimal('200.00'))
+        self.assertEqual(department['charged'], Decimal('330.00'))  # its sound, and LNL's 15% fee on the truss
+        stats = {stat.label: stat.value for stat in report.stats}
+        self.assertEqual(stats['Their share of what was charged'], Decimal('100.0'))
+        self.assertLess(stats['Department and external share'], 50)
+
+    def test_outside_clients_stand_apart_once_there_are_any(self):
+        from events.models import ClientCategory
+        theater = OrgFactory.create(name='Example Theater', category=ClientCategory.objects.get(counts_as='external'))
+        self.book(show('Gala', when(2026, 3, 5), theater), self.s2)
+        report = work_split(Period.for_fiscal_year(2026, TODAY), TODAY)
+        rows = {row.cells['group']: row.cells['value'] for row in report.sections[0].rows}
+        self.assertEqual((rows['Departments'], rows['Outside clients']), (Decimal('300.00'), Decimal('300.00')))
+        self.assertNotIn('Departments and external', rows)
+
+    def test_it_warns_until_a_client_counts_as_lnls_own(self):
+        from events.models import ClientCategory
+        self.assertIn("counts as LNL's own", self.report.warnings[-1])
+        OrgFactory.create(name='The Club', category=ClientCategory.objects.get(counts_as='internal'))
+        report = work_split(Period.for_fiscal_year(2026, TODAY), TODAY)
+        self.assertFalse([warning for warning in report.warnings if "counts as LNL's own" in warning])
 
     def test_who_the_work_was_for(self):
         rows = {row.cells['group']: row.cells for row in self.table('Who the work was for').rows}
@@ -180,7 +215,7 @@ class ActivityTrendTests(Catalog, TestCase):
         report = activity_trends(2027, 'term', 'events', TODAY)
         stats = {stat.label: (stat.value, stat.sub) for stat in report.stats}
         self.assertEqual(stats['Events, A26 to date'], (1, '1 in A25, same point'))
-        self.assertEqual(stats['External wear percentage, A26 to date'][0], Decimal('0.0'))
+        self.assertEqual(stats['Department and external share, A26 to date'][0], Decimal('0.0'))
 
 
 class PageTests(PageShows, ViewTestCase):
@@ -231,7 +266,7 @@ class PageTests(PageShows, ViewTestCase):
                                    {'fy': '2026', 'by': 'year', 'measure': 'value', 'format': 'csv'}, follow=True)
         self.assertIn('lnl-activity-year-value-fy26.csv', response['Content-Disposition'])
         response = self.client.get(reverse('finance:report', args=['work-split']), {'fy': '2026'}, follow=True)
-        self.assertContains(response, 'External wear percentage')
+        self.assertContains(response, 'Department and external share')
 
     def test_choices_asked_for_wrongly_fall_back(self):
         self.allow('view_analytics')
@@ -292,7 +327,7 @@ class PageTests(PageShows, ViewTestCase):
         self.allow('view_analytics')
         self.assertEqual(self.rows('charges', 'What it was for')['Not placed'].cells['y2027'], 25)
         self.assertEqual(self.rows('charges', 'Gear hired in')['Rigging, truss and drape'].cells['y2027'], 100)
-        self.assertContains(self.get('charges'), '1 charge needs to be placed')
+        self.assertContains(self.get('charges'), '1 charge needs a person to say what it was for')
 
     def test_a_warning_links_to_where_it_is_put_right_for_whoever_may(self):
         self.allow('view_analytics')
@@ -351,6 +386,24 @@ class PageTests(PageShows, ViewTestCase):
         response = self.get('checks')
         for words in ('Never Confirmed', 'Nobody Knows Who', 'Quiet Dinner', 'A bill below zero'):
             self.assertContains(response, words)
+
+    def test_to_check_lists_what_only_a_person_can_put_right(self):
+        from analytics.models import EquipmentType
+        self.allow('view_analytics', 'view_hidden_event')
+        EventKind.objects.update(needs_crew=True)
+
+        def listed():
+            return {section.title: [list(row.cells.values())[0] for row in section.rows]
+                    for section in self.get('checks').context['report'].sections}
+        found = listed()
+        # Neither invented client has a category. The film has hours in, and the fall show has none.
+        self.assertIn(self.student.name, found['Clients in no category'])
+        self.assertIn('Fall Show', found['Held, and no hours in'])
+        self.assertNotIn(self.film.event_name, found['Held, and no hours in'])
+        self.assertEqual(len(found['Equipment types with no purchase price']),
+                         EquipmentType.objects.filter(purpose='', purchase_price__isnull=True).count())
+        Hours.objects.create(event=BaseEvent.objects.get(event_name='Fall Show'), user=self.worker, hours=Decimal('2'))
+        self.assertNotIn('Fall Show', listed()['Held, and no hours in'])
 
     def test_no_report_asks_more_as_events_are_added(self):
         self.allow('view_analytics', 'view_hidden_event', 'view_event_billing')

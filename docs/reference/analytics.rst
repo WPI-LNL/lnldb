@@ -155,7 +155,7 @@ at once. In order:
 ``ChargeRule`` are lists edited in the admin, seeded by migration 0005 with words any club would use. A rule that names
 a real event or client is added on the site and never committed. Only gear has an equipment type or parts.
 
-*Place the charges* on the Money tab (``/db/analytics/charges/``, ``analytics/charge_views.py``) opens on the ones no
+*What charges were for* on the Money tab (``/db/analytics/charges/``, ``analytics/charge_views.py``) opens on the ones no
 rule placed and the mixed ones, the largest first. *Show* has every charge, or the ones somebody set. An event the
 reader can't see is listed without its name. The page takes ``analytics.edit_analytics``. Parts that don't add up save
 only with a reason, and the parts saved take the place of any there were. *Let the rules decide* takes back what a
@@ -191,8 +191,8 @@ Report                                  Covers                 What it answers
 ======================================  =====================  =======================================================
 Event activity                          terms or years, up to  What LNL did more or less of
                                         a fiscal year
-Student organizations and departments   a fiscal year, or any  What the work for each side was worth, and the external
-                                        dates                  wear percentage
+Student organizations and departments   a fiscal year, or any  What the work for each side was worth, and the department
+                                        dates                  and external share
 Clients                                 3, 5 or 10 years       Every client's events and their service value each year
 Charges                                 3, 5 or 10 years       Hired-in gear by type, and every charge by what it was
                                                                for
@@ -207,8 +207,15 @@ opens all of them. The first two were finance's, so ``finance.view_subledger`` o
 No report names an event the reader can't see, or its client. In *Event activity*, *Student organizations and
 departments* and *Clients*, what those events come to is on one line without a name, so the totals still hold.
 
-*To check* lists events that are over and that nobody confirmed, events held whose client nothing classifies, rows of
-hours far longer than the event, and, for whoever may see events' billing, bills below zero.
+*To check* lists events that are over and that nobody confirmed, events held whose client nothing classifies, clients
+in no category, events held that needed crew and have nobody's hours in, rows of hours far longer than the event,
+equipment types with no purchase price, and, for whoever may see events' billing, bills below zero. Each is put right by
+a person, where its link leads. It also warns, as every tab and the split report do, while no client is in a category
+that counts as LNL's own (``charts.own_client_warning``).
+
+A choice in the address that isn't one (a mistyped or outdated link) is said at the top of the page
+(``charts.not_choices``), and the page shows what it opens on. The menus at the top of a tab follow to the next tab, in
+the address (``Area.carry`` in ``data/navigation.py``).
 
 *Yearly workbook* is the same figures as an Excel file (``analytics/workbook.py``), for whoever has
 ``analytics.view_analytics``: a sheet each for events, charges, services and clients, *Summary* and *Buy or rent*, which
@@ -240,10 +247,16 @@ category that says, Workday fund 810, on the event or else its client, is a stud
 a department or an outside client billed at full rates. A show with none of these cannot be placed. It is listed, but
 left out of the percentage below.
 
-**The external wear percentage** is the share of the value of LNL's work (and so of the wear on its gear) that went to
-clients billed at full rates:
+**The department and external share** is the share of the value of LNL's work (and so of the wear on its gear) that
+went to clients billed at full rates:
 
   departments and external / (student organizations + departments and external)
+
+*Their share of what was charged* is the same sum over what each event's prices charge its client (``Work.charged``),
+less the gear hired in for it, which is passed on at cost and has a column of its own. An SGA-funded show is charged only
+its one-off charges and that gear, so this share is the larger of the two, and it is the one a count of income gives.
+*Billed* is the latest bill, hired gear and all, and is not compared with either. Outside clients have a row apart from
+departments once there are any.
 
 It is worked out for the whole period and for each service. When some shows cannot be placed, the report says how far
 they could move it, both ways.

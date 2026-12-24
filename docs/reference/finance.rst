@@ -2883,8 +2883,8 @@ event under its own client type, *LNL's own* (``ClientType.INTERNAL``), before
 looking at whatever client it is on, so one of LNL's films on a student
 organization's client doesn't count as a $0 student organization show. Every
 event of a client in the *LNL itself* category counts as LNL's own too, though
-that alone doesn't record *No bill needed*. Both are left out of the external
-wear percentage in analytics (:doc:`analytics`).
+that alone doesn't record *No bill needed*. Both are left out of the department
+and external share in analytics (:doc:`analytics`).
 
 **Groups.** Events in a group (``events.EventGroup``) have one payer and are
 billed together on one multi-bill, which the group's page starts with its

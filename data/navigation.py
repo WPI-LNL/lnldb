@@ -122,8 +122,10 @@ class Tab(Link):
 class Area:
     """ A part of the site in the top bar, with its tab row. ``paths`` are the address prefixes it covers. """
 
-    def __init__(self, key, label, paths, tabs, actions=(), icon=None):
+    def __init__(self, key, label, paths, tabs, actions=(), icon=None, carry=()):
         self.key = key
+        # What in the address follows you from tab to tab: the menus at the top of every tab in the area.
+        self.carry = tuple(carry)
         self.label = label
         self.paths = tuple(paths)
         self.tabs = list(tabs)
@@ -341,7 +343,8 @@ AREAS = [
              all_of('finance.edit_subledger', 'finance.view_subledger'), icon='plus-lg'),
     ]),
     # Its own area, not a finance tab, so someone can be given the charts without being given the books.
-    Area('analytics', 'Analytics', paths=('/db/analytics/',), tabs=[
+    Area('analytics', 'Analytics', paths=('/db/analytics/',), carry=(
+        'years', 'upto', 'fee', 'building', 'funding', 'type', 'kind', 'service', 'client', 'projection'), tabs=[
         Tab('Overview', 'analytics:charts', 'analytics.view_analytics'),
         Tab('Timing', 'analytics:timing', 'analytics.view_analytics'),
         Tab('Clients', 'analytics:clients', 'analytics.view_analytics'),
@@ -422,6 +425,14 @@ def _with(request, keep, **changes):
     return request.path + ('?' + urlencode(params) if params else '')
 
 
+def _carried(request, area, url):
+    """ A tab's address, with what its area keeps of the page you are on (``Area.carry``). """
+    kept = {k: request.GET[k] for k in area.carry if request.GET.get(k)}
+    if not kept or not url:
+        return url
+    return url + ('&' if '?' in url else '?') + urlencode(kept)
+
+
 def _views_row(request, tab, view_name):
     """
     The row of a list family's views. The calendar is the Calendar tab's
@@ -483,7 +494,8 @@ def build_shell(request):
     if area is not None:
         for t in area.tabs:
             if t.allowed(user):
-                tabs.append(_Item(t.label, t.url_for(user), active=(t is tab), external=t.external))
+                tabs.append(_Item(t.label, _carried(request, area, t.url_for(user)), active=(t is tab),
+                                  external=t.external))
         chosen = tab.actions if (tab is not None and tab.actions is not None) else area.actions
         for act in chosen:
             if _allowed(user, act.perm):

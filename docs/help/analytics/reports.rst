@@ -22,9 +22,9 @@ Report                                  Covers                 Use it for
 ======================================  =====================  =======================================================
 Event activity                          terms, or five fiscal  What we did more or less of: who for, which services and
                                         years                  which clients, with the change from a year before.
-Student organizations and departments   a fiscal year, or any  What our work for each side was worth, whoever paid. The
-                                        dates                  external wear percentage is the share that went to
-                                                               departments and outside clients.
+Student organizations and departments   a fiscal year, or any  What our work for each side was worth, whoever paid, and
+                                        dates                  the share that went to departments and outside clients,
+                                                               of the work and of what was charged.
 Clients                                 3, 5 or 10 years       Every client, with its events and what they were worth
                                                                each year. Type in *Find a client* to jump to one.
 Charges                                 3, 5 or 10 years       What hired-in gear cost, by sort of gear, and every
@@ -44,13 +44,16 @@ To check                                3, 5 or 10 years       Records that are 
 What to Check
 -------------
 
-*To check* lists four things that make the figures wrong:
+*To check* lists what makes the figures wrong. Only a person can put these right:
 
 - **Over, and nobody confirmed them:** events that are over and were never confirmed. They are in none of the charts.
   Confirm or cancel them.
 - **No client type:** events whose client can't be placed. Give the client a
   :doc:`category </help/events/client-categories>`.
+- **Clients in no category:** their events go by the Workday fund, or can't be placed at all.
+- **Held, and no hours in:** events that needed crew and have nobody's hours. Crew-hours are too low until they do.
 - **Far more hours than the event lasted:** probably a typing mistake. The hours are left out until they are fixed.
+- **Equipment types with no purchase price:** *Buy or rent* can't say when buying one would pay off.
 - **A bill below zero:** shown only if you can see events' billing.
 
 

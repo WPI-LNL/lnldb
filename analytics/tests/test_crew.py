@@ -63,6 +63,8 @@ class CrewTests(Shows, TestCase):
         self.assertEqual(answer.labels, ['FY25', 'FY26'])
         self.assertEqual((rows['FY25'][:3], rows['FY26'][:2]), ([100, 0, None], [100, None]))
         self.assertEqual(rows['FY26'][-1], 1)
+        # The share who came back is a percentage, and how many there were is a head count.
+        self.assertEqual([unit for _, unit in answer.rows()[0][1]][-2:], ['percent', 'count'])
         self.assertEqual(self.figures(self.answer('newcomers'))['Worked for the first time'], [1, 1, 1])
 
     def test_the_charts_the_menus_dont_narrow_say_so_when_the_page_is_narrowed(self):
@@ -86,6 +88,15 @@ class CrewTests(Shows, TestCase):
         self.assertEqual(figures['Had a crew chief'][1:], [1, 1])
         self.assertGreaterEqual(figures['Had none'][2], 1)
         self.assertEqual(self.figures(self.answer('newcomers'))['Crew chief for the first time'], [0, 1, 0])
+
+    def test_crew_hours_say_how_many_events_have_no_hours_in(self):
+        kind = self.film.kind.__class__.objects.get(pk=self.last_fall.kind_id)
+        kind.needs_crew = True
+        kind.save()
+        held = [held for day, _, held in self.loaded()[0].held if day >= when(2026, 7, 1).date()]
+        self.assertIn(' %d of %d events in FY27 have no hours in yet.' % (held.count(False), len(held)),
+                      self.answer('crew-hours').covers)
+        self.assertGreater(held.count(False), 0)
 
     def test_the_tiles_and_the_partition_switch(self):
         loaded, ask = self.loaded()

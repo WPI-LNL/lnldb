@@ -92,10 +92,10 @@ charts are about those.
   would cost, *Show figures* also says how many years that would take to pay off. Prices are typed in the admin, under
   *Equipment types*. The line under the chart says how much hiring is left out because nobody has said what it was.
 
-**To place the charges:** the site works out what a charge was for from its name. When it can't tell, or one charge was
+**To say what a charge was for:** the site works out what a charge was for from its name. When it can't tell, or one charge was
 several sorts of gear, a person has to say.
 
-#. On *Money*, click `Place the charges`. The list opens on the ones that need you. *Show* has every charge.
+#. On *Money*, click `What charges were for`. The list opens on the ones that need you. *Show* has every charge.
 #. Click `Change` on a charge.
 #. Pick *What it was for*, and the *Equipment type* if it was gear.
 #. If one charge was several sorts of gear, click `Add a part` for each and type what it came to. If the parts don't add
@@ -120,6 +120,9 @@ Nobody is named here.
 
 An hours entry more than three days longer than its event is taken for a typing mistake and left out. The *To check*
 report lists them.
+
+Crew-hours are only as complete as the hours typed in. The line under the first chart says how many of this year's
+events have none yet, and *To check* lists them.
 
 
 Things That Look Odd

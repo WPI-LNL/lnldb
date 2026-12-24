@@ -35,7 +35,7 @@ from finance.models import ZERO, ClientType, fiscal_year_bounds, fiscal_year_for
 from finance.reports import Column, Period, Stat, date_words, short_year
 
 #: What a series counts.
-COUNT, MONEY = 'count', 'money'
+COUNT, MONEY, PERCENT = 'count', 'money', 'percent'
 #: How a chart is drawn: bars stacked into a whole, lines, one horizontal bar for each label, or for each label a bar
 #: from the first series to the third with a mark at the second (a middle half and its median), or a grid of cells
 #: shaded by their figure, a row for each label and a column for each series.
@@ -128,8 +128,11 @@ class Answer:
         return 'is-tallest' if rows > VERY_MANY_ROWS else 'is-tall' if rows > MANY_ROWS else ''
 
     def rows(self):
-        """The table: each label with its figure in each series, and whether that figure is money."""
-        return [(label, [(series.data[index], (series.unit or self.unit) == MONEY) for series in self.series])
+        """The table: each label with its figure in each series, and what that figure is counted in (``MONEY``,
+        ``PERCENT`` or ``COUNT``). A series with a unit of its own keeps it, so a head count beside percentages has no
+        percent sign."""
+        whole = PERCENT if self.percent else self.unit
+        return [(label, [(series.data[index], series.unit or whole) for series in self.series])
                 for index, label in enumerate(self.labels)]
 
     def mark(self, milestones):
@@ -510,6 +513,28 @@ def biggest(ranked, most=MOST):
 def none_seen(hidden):
     """What a chart that names clients says with nothing to draw, when ``hidden`` events are left out of it."""
     return 'No events you can see. %d left out.' % hidden if hidden else 'No events'
+
+
+def own_client_warning():
+    """What to say when no client is in a category that counts as LNL's own. The club's own client then counts as its
+    fund says, and its events are a student organization's or a department's on every page. '' when one is."""
+    from events.models import ClientCategory, Organization
+    if Organization.objects.filter(category__counts_as=ClientCategory.CountsAs.INTERNAL).exists():
+        return ''
+    return ("No client is in a category that counts as LNL's own, so events for the club's own client count as another "
+            "client's. Set its category to LNL itself on the client's page.")
+
+
+def not_choices(picks, selects):
+    """What an address asks for that isn't a choice, as sentences. A link with a mistyped or outdated value would
+    otherwise show everything and say nothing."""
+    found = []
+    for select in selects:
+        asked_for = picks.get(select.name)
+        if asked_for and asked_for not in [value for value, _ in select.options]:
+            found.append('%s "%s" is not a choice here, so this shows %s.'
+                         % (select.label, asked_for, dict(select.options)[select.chosen]))
+    return found
 
 
 def tile(ask, label, now, then, kind=Column.NUMBER):

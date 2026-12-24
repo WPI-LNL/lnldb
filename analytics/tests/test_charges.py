@@ -206,9 +206,9 @@ class SortingTests(Charges, PageShows, ViewTestCase):
         for address in (reverse('analytics:charges'), self.address):
             self.assertEqual(self.client.get(address).status_code, 403)
         self.assertEqual(self.client.post(self.address, self.data()).status_code, 403)
-        self.assertNotContains(self.client.get(reverse('analytics:money')), 'Place the charges')
+        self.assertNotContains(self.client.get(reverse('analytics:money')), 'What charges were for')
         self.allow('edit_analytics')
-        self.assertContains(self.client.get(reverse('analytics:money')), 'Place the charges')
+        self.assertContains(self.client.get(reverse('analytics:money')), 'What charges were for')
 
     def test_a_percentage_says_what_it_comes_to(self):
         self.allow('edit_analytics')

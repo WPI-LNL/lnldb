@@ -244,4 +244,5 @@ def hired_by_type(charges):
 def to_sort(charges):
     """How many of these a person should look at, as a sentence, or '' for none."""
     unsure = sum(1 for charge in charges if charge.unsure)
-    return plural(unsure, 'charge needs', 'charges need') + ' to be placed by a person.' if unsure else ''
+    return plural(unsure, 'charge needs a person to say what it was for.',
+                  'charges need a person to say what they were for.') if unsure else ''

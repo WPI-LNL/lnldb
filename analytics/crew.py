@@ -19,7 +19,7 @@ from events.states import WENT_AHEAD
 from finance.models import ZERO, fiscal_year_bounds, fiscal_year_for, started_between
 from finance.reports import percent, plural, short_year
 
-from .charts import (COLORS, GRAY, HEAT, LINES, MOST, NO_TERM, PER, SHADES, STACKED, YEARS, Answer, Chart, Choice, Series,
+from .charts import (COLORS, COUNT, GRAY, HEAT, LINES, MOST, NO_TERM, PER, SHADES, STACKED, YEARS, Answer, Chart, Choice, Series,
                      biggest, columns, day_of, drop_empty_no_term, during, narrowing, tile, year_labels, year_spans)
 
 TITLE = 'Crew'
@@ -75,7 +75,7 @@ class Crew:
     years: dict = field(default_factory=dict)        # {person: the fiscal years they have hours in}, every year on file
     first_chief: dict = field(default_factory=dict)  # {person: the day they were first crew chief}, every year on file
     duties: list = field(default_factory=list)       # (the day it was over, whether the report is written)
-    held: list = field(default_factory=list)         # (the day of an event that needed crew, whether it had a chief)
+    held: list = field(default_factory=list)         # (the day of an event that needed crew, had a chief, has hours in)
 
 
 def is_impossible(hours, start, end):
@@ -140,12 +140,24 @@ def _first_chief():
 
 
 def _needed_crew(first, last, narrowed):
-    """Every event held that needed crew: ``(its day, whether it had a crew chief)``."""
+    """Every event held that needed crew: ``(its day, whether it had a crew chief, whether anybody's hours are in)``."""
     chief = Position.objects.filter(event=OuterRef('pk'), tier=Position.CHIEF, person__isnull=False)
+    hours = Hours.objects.filter(event=OuterRef('pk'), hours__gt=0)
     held = BaseEvent.objects.filter(WENT_AHEAD, started_between(first, last), *narrowed, kind__needs_crew=True,
                                     kind__counts_in_stats=True, datetime_start__lte=timezone.now()).order_by()
-    return [(day_of(start), had_one) for start, had_one in
-            held.annotate(chief=Exists(chief)).values_list('datetime_start', 'chief')]
+    return [(day_of(start), had_one, has_hours) for start, had_one, has_hours in
+            held.annotate(chief=Exists(chief), worked=Exists(hours)).values_list('datetime_start', 'chief', 'worked')]
+
+
+def no_hours(crew, ask):
+    """How many of this fiscal year's events that needed crew have nobody's hours in, as a sentence, or ''. Crew-hours
+    are a floor until they are."""
+    this = [worked for day, _, worked in crew.held if ask.this_year.first <= day <= ask.this_year.last]
+    missing = this.count(False)
+    if not missing:
+        return ''
+    return ' %d of %s in %s %s no hours in yet.' % (missing, plural(len(this), 'event', 'events'),
+                                                    short_year(ask.fiscal_year), 'has' if len(this) == 1 else 'have')
 
 
 def _not_narrowed(ask):
@@ -166,7 +178,7 @@ def by_term(crew, ask):
                   % ('years' if PER.of(ask) == 'year' else 'terms'))
     else:
         series = _department_series(crew, column, len(labels))
-        covers = 'Hours worked, by department. General is hours under none.'
+        covers = 'Hours worked, by department. General is hours under none.' + no_hours(crew, ask)
     if crew.impossible:
         covers += ' %s left out.' % plural(crew.impossible, 'impossible row', 'impossible rows')
     labels = drop_empty_no_term(ask, labels, series)
@@ -243,7 +255,7 @@ def staying(crew, ask):
     rows = [year for year in years[:-1] if cohorts[year]]
     return Answer([short_year(year) for year in rows],
                   [Series(name, [share(year, after) for year in rows], COLORS[0]) for after, name in enumerate(names, 1)]
-                  + [Series('New people', [len(cohorts[year]) for year in rows], GRAY, drawn=False)],
+                  + [Series('New people', [len(cohorts[year]) for year in rows], GRAY, unit=COUNT, drawn=False)],
                   'First year', shape=HEAT, percent=True, missing='Not reached yet', empty='No hours',
                   covers='The share of each year\'s new people who worked again later. %s is still running.'
                          % short_year(ask.fiscal_year) + _not_narrowed(ask))
@@ -269,7 +281,7 @@ def _yes_or_no(rows, ask, yes, no, covers, empty):
 
 def covered(crew, ask):
     """How many events that needed crew had a crew chief."""
-    return _yes_or_no(crew.held, ask, 'Had a crew chief', 'Had none',
+    return _yes_or_no([(day, had_one) for day, had_one, _ in crew.held], ask, 'Had a crew chief', 'Had none',
                       'Events held, of kinds that need crew. None is one with nobody down as crew chief.', 'No events')
 
 
