@@ -15,7 +15,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Callable
 
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 
 from events import terms
 from events.models import EventKind, projection_q
@@ -30,8 +30,9 @@ STACKED, LINES, BARS = 'stacked', 'lines', 'bars'
 
 #: The colors a series takes, in order, as names of the site's tokens (``lnl-theme.css``). The fifth chart color is
 #: left out because it reads as purple, which is Projection's alone (``DESIGN.md``, "The Purple Is Taken Rule").
-#: The four that stand out most against a white panel come first, as most charts have few series.
-COLORS = tuple('--lnl-chart-%d' % n for n in (1, 4, 8, 3, 2, 7, 6))
+#: The four that stand out most against a white panel come first, as most charts have few series, and red comes after
+#: brown because finance uses it for money out.
+COLORS = tuple('--lnl-chart-%d' % n for n in (1, 8, 4, 3, 2, 7, 6))
 #: Films, and anything that isn't known (not classified, no term) or is only there to compare against (last year).
 PURPLE, GRAY = '--lnl-projection', '--lnl-chart-quiet'
 #: A chart has at most this many series. The smallest are added up as Other.
@@ -41,6 +42,8 @@ TOP_CLIENTS = 10
 
 #: The labels for what a chart can't place or name, and the steps either side of a term's weeks.
 NO_TERM, OTHER, NOTHING_BOOKED = 'No term', 'Other', 'Nothing booked'
+#: The first chart's group for LNL's fee on hired-in gear, which belongs to no service.
+RENTAL_FEE = 'Rental fee'
 NO_CLIENT = 'No client on file'
 BEFORE_CLASSES, AFTER_CLASSES = 'Before classes', 'After classes'
 
@@ -89,17 +92,24 @@ class Answer:
                            for series in self.series]}
 
 
+#: What the second chart's term is compared with, when it isn't a term picked by its code.
+YEAR_BEFORE, NOTHING = 'year', 'none'
+
+
 @dataclass
 class Ask:
     """What the page was asked for. ``years`` are the fiscal years the first chart covers, ``term`` the term the second
-    one follows, and ``visible`` the ids of the events this reader may see by name (None for every one)."""
+    one follows and ``against`` what it is compared with (``YEAR_BEFORE``, ``NOTHING`` or a term's code), ``visible`` the ids of the events this reader may see by name (None for every one), and ``rental_fee``
+    whether service value has LNL's fee on hired-in gear added to it."""
     today: object
     years: tuple
     count: str = 'events'
     split: str = 'kind'
     per: str = 'term'
     term: object = None
+    against: str = YEAR_BEFORE
     visible: object = None
+    rental_fee: bool = True
 
     @property
     def fiscal_year(self):
@@ -111,17 +121,26 @@ class Ask:
         """The fiscal year so far, as finance's reports name it (FY27 to date)."""
         return Period.for_fiscal_year(self.fiscal_year, self.today)
 
+    @property
+    def compared(self):
+        """The term the second chart's is compared with, or None for none."""
+        if self.term is None or self.against == NOTHING:
+            return None
+        if self.against == YEAR_BEFORE:
+            return terms.year_before(self.term)
+        return next((period for period in started_terms(self.today) if period.code == self.against), None)
+
 
 def stretches(ask):
     """The days the page's charts read, as two filters on when a show started. The first is last fiscal year and this
     one, which the tiles and every chart read. The second is what only the first two charts read, or None: the older
-    years asked for, and the term being followed and the same term a year before where they are older still. Nothing
+    years asked for, and the term being followed and the one it is compared with where they are older still. Nothing
     between those is loaded, so following an old term costs two terms and not every year since."""
     recent = fiscal_year_bounds(ask.fiscal_year - 1)[0]
     opens = min(recent, fiscal_year_bounds(min(ask.years))[0])
     older = [(opens, recent - datetime.timedelta(days=1))] if opens < recent else []
     if ask.term is not None:
-        for period in (ask.term, terms.year_before(ask.term)):
+        for period in (ask.term, ask.compared):
             if period is not None and period.first < opens:
                 older.append((period.first, min(period.last, opens - datetime.timedelta(days=1))))
     days = Q()
@@ -131,7 +150,8 @@ def stretches(ask):
 
 
 def load(ask, partition='show'):
-    """Every show the page's charts read, loaded once, without their bills or anything but their services and extras.
+    """Every show the page's charts read, loaded once, without their bills or anything but their services and extras
+    (and the gear hired in for them, when service value has the rental fee added).
     ``partition`` is the switch: ``only`` keeps the films (Projection) and ``hide`` everything else (Event Production).
 
     The shows older than last fiscal year are loaded without their prices (their ``lines`` is None), which is most of
@@ -140,8 +160,10 @@ def load(ask, partition='show'):
     side = [q for q in (projection_q(partition),) if q is not None]
 
     def shows(days, priced=True):
-        return activity.load_work(None, None, ask.today, billed=False, costs=False, priced=priced, related=('kind',),
-                                  filters=(days, *side))
+        # Only the hired gear, in the form Work.rental_fee reads it. costs=True would load every other charge as well.
+        hired = [Prefetch('rentals', to_attr='priced_rentals')] if ask.rental_fee and priced else []
+        return activity.load_work(None, None, ask.today, billed=False, costs=False, priced=priced,
+                                  related=('kind', *hired), filters=(days, *side))
     recent, older = stretches(ask)
     if older is None:
         return shows(recent)
@@ -167,11 +189,13 @@ def shows_this_year(work, ask):
 
 @dataclass(frozen=True)
 class Counting:
-    """What the first chart counts: its label, how the line under the chart says it, its unit, and a show's figure."""
+    """What the first chart counts: its label, how the line under the chart says it, its unit, and a show's figure.
+    ``rental_fee`` says the figure has LNL's fee on hired-in gear in it, which belongs to no service."""
     label: str
     covers: str
     unit: str
     of: Callable
+    rental_fee: bool = False
 
     @property
     def zero(self):
@@ -191,6 +215,11 @@ class Split:
     priced: bool = False
 
 
+def _rental_fee(item):
+    """LNL's fee on the gear hired in for a show, where it was charged one: the original discount system never did."""
+    return item.rental_fee if getattr(item.event, 'uses_new_discounts', False) else ZERO
+
+
 def _by_kind(item, counting):
     kind = item.event.kind  # every event has one
     return [(kind.name, counting.of(item), PURPLE if kind.purpose == EventKind.Purpose.FILM else None)]
@@ -203,11 +232,12 @@ def _by_client_type(item, counting):
 
 def _by_service(item, counting):
     names = sorted({line.category_name for line in item.lines})
-    if not names:
-        # With no service an event has no value, so by value it is in no group: a series that is always zero.
-        return [] if counting.unit == MONEY else [(NOTHING_BOOKED, counting.of(item), GRAY)]
     if counting.unit == MONEY:
-        return [(name, item.value_in(name), None) for name in names]
+        # With no service an event has no value, so by value it is in no group: a series that is always zero.
+        fee = [(RENTAL_FEE, _rental_fee(item), None)] if counting.rental_fee and _rental_fee(item) else []
+        return [(name, item.value_in(name), None) for name in names] + fee
+    if not names:
+        return [(NOTHING_BOOKED, counting.of(item), GRAY)]
     return [(name, 1, None) for name in names]
 
 
@@ -222,6 +252,14 @@ SPLITS = {
     'service': Split('Service', _by_service, overlaps=True, priced=True),
 }
 PER = {'term': 'Term', 'year': 'Fiscal year'}
+#: Service value with LNL's fee on hired-in gear added, in place of ``COUNTS['value']`` when the page asks for it.
+VALUE_WITH_FEE = Counting('Service value with rental fee', 'Service value of events held, with the rental fee', MONEY,
+                          lambda item: item.value + _rental_fee(item), rental_fee=True)
+
+
+def _counting(ask, count):
+    """What ``count`` counts. Service value is the one the page's rental fee choice changes."""
+    return VALUE_WITH_FEE if count == 'value' and ask.rental_fee else COUNTS[count]
 
 
 def _columns(work, ask):
@@ -286,7 +324,7 @@ def _notes(counting, split, per, overlaps):
 
 def over_time(work, ask):
     """Events by term: what LNL did in each term or fiscal year, counted or priced, split one way."""
-    counting, split = COUNTS[ask.count], SPLITS[ask.split]
+    counting, split = _counting(ask, ask.count), SPLITS[ask.split]
     overlaps = split.overlaps and counting.unit == COUNT
     labels, column = _columns(work, ask)
     figures, colors, totals = _add_up(work, column, split, counting, len(labels))
@@ -310,14 +348,15 @@ def over_time(work, ask):
 # -- The other three -----------------------------------------------------------------------------------------------
 
 def this_term(work, ask):
-    """This term against last year: events so far, adding up week by week through the term. Last year's line runs its
-    whole term and this year's stops at today, so a term still running is labeled *so far* and is not cut to match.
+    """One term against another, a year before unless another is picked: events adding up week by week through each. A
+    whole term's line runs to its end and one still running stops at today, so it is labeled *so far* and the other is
+    not cut to match.
     The days before the week classes start in are one step and the days
     after the week they end in another, so a break is a step and not a run of empty weeks."""
     term = ask.term
     if term is None:
         return Answer([], [], 'Week', shape=LINES, empty='No term typed in')
-    before = terms.year_before(term)
+    before = ask.compared
     weeks = max(terms.weeks_in(period) for period in (term, before) if period is not None)
     labels = [BEFORE_CLASSES] + ['Week %d' % week for week in range(1, weeks + 1)] + [AFTER_CLASSES]
 
@@ -334,14 +373,16 @@ def this_term(work, ask):
             data.append(total if index <= reached else None)
         return data
 
-    running = term.last > ask.today
-    series = [Series(term.code + (' so far' if running else ''), line(term), COLORS[0])]
+    def name(period):
+        return period.code + (' so far' if period.last > ask.today else '')
+
+    series = [Series(name(term), line(term), COLORS[0])]
     if before is not None:
-        series.append(Series(before.code, line(before), GRAY))
+        series.append(Series(name(before), line(before), GRAY))
+    missing = before is None and ask.against == YEAR_BEFORE
     return Answer(labels, series, 'Week', shape=LINES,
-                  covers='Events held, added up through the term.' + ('' if before is not None
-                                                                     else ' No term typed in a year before.'),
-                  title='%s against last year' % term.code)
+                  covers='Events held, added up through the term.' + (' No term typed in a year before.' if missing else ''),
+                  title='%s against %s' % (term.code, before.code) if before is not None else term.code)
 
 
 def services(work, ask):
@@ -399,8 +440,12 @@ def started_terms(today):
 
 
 def _term_selects(ask):
+    if ask.term is None:
+        return []
     codes = tuple((period.code, period.code) for period in started_terms(ask.today))
-    return [Select('term', 'Term', codes, ask.term.code)] if ask.term is not None else []
+    others = tuple(code for code in codes if code[0] != ask.term.code)
+    return [Select('term', 'Compare', codes, ask.term.code),
+            Select('against', 'with', ((YEAR_BEFORE, 'A year before'), (NOTHING, 'Nothing')) + others, ask.against)]
 
 
 @dataclass(frozen=True)
@@ -420,7 +465,7 @@ class Chart:
 #: Every chart, in the order the page shows them.
 CHARTS = (
     Chart('over-time', 'Events by term', over_time, _over_time_selects, wide=True, all_years=True),
-    Chart('term', 'This term against last year', this_term, _term_selects, wide=True),
+    Chart('term', 'One term against another', this_term, _term_selects, wide=True),
     Chart('services', 'What people book', services),
     Chart('clients', 'Who we work for', clients),
 )
@@ -434,9 +479,10 @@ def tiles(work, ask):
     this = ask.this_year
     last = this.year_earlier()
     now, then = _during(work, this), _during(work, last)
+    worth = _counting(ask, 'value')
 
     def value(items):
-        return sum((item.value for item in items), ZERO)
+        return sum((worth.of(item) for item in items), ZERO)
 
     def served(items):
         return len({item.client.pk for item in items if item.client is not None
@@ -446,6 +492,6 @@ def tiles(work, ask):
         return '%s in %s' % (figure, last.label)
     return [
         Stat('Events, %s' % this.label, len(now), earlier(len(then)), kind=Column.NUMBER),
-        Stat('Service value, %s' % this.label, value(now), earlier(dollars(value(then)))),
+        Stat('%s, %s' % (worth.label, this.label), value(now), earlier(dollars(value(then)))),
         Stat('Clients, %s' % this.label, served(now), earlier(served(then)), kind=Column.NUMBER),
     ]

@@ -60,7 +60,7 @@ The Events Tab
 
 Choose a fiscal year in the filter bar. The tab lists every event that **ran** in that year and has anything linked to
 it, worst result first, with a summary of the whole year above. Tick `Include billed events with nothing linked yet` and
-click `Apply` to also see shows that were billed but have nothing linked to them.
+click `Show` to also see shows that were billed but have nothing linked to them.
 
 ==========================  ===========================================================================================
 Column                      What it shows

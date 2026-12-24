@@ -3337,8 +3337,8 @@ Projection service.
 
 **Service value** is what the events app would charge for LNL's own services and
 extras, after its discounts and fees: ``Event2019.lnl_services_subtotal``, and
-for a 2012 event its total less one-off charges. Hired-in gear and one-off
-charges are left out, because neither is LNL's work or LNL's gear. Pricing one
+for a 2012 event its total less one-off charges. Hired-in gear, one-off
+charges and LNL's own gear rented out are left out. Pricing one
 show through the model costs a query for every service on it, so
 :mod:`finance.activity` loads every price once and works the same figures out
 in memory; ``finance.tests.test_activity`` checks it against the model for

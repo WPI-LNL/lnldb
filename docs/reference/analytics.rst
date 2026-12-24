@@ -32,6 +32,13 @@ The page
 
 - **The header** has how many fiscal years the first chart covers and the Event Production and Projection switch,
   which opens on both. *Projection* keeps the films and *Event Production* everything else.
+- **The rental fee choice** has LNL's fee on hired-in gear (``Work.rental_fee``) in service value, in the tile and the
+  first chart, or leaves it out (``?fee=without``). The page opens with it. Finance's reports never have it, so leave it
+  out to compare the two. Only an event that was charged the fee adds one: the original discount system
+  (``uses_new_discounts`` off) never did. Split by service it is a group of its own, *Rental fee*. The gear's own cost
+  is never counted. With the fee, service value is close to what gross profit would be if every client were charged: crew are
+  volunteers, hired-in gear is passed on at cost and supplies are overhead. Only one-off charges and LNL's own gear
+  rented out are missing from it. No cost is read or subtracted.
 - **Three tiles:** events, service value and clients this fiscal year so far, each with the same dates of last year
   under it. *Clients* counts clients other than LNL itself, so LNL's own events and events with no client are in the
   first two tiles and not in the third.
@@ -39,11 +46,16 @@ The page
   kind of event, the client type or the service, and *Per* is the term or the fiscal year. A term is whole and in the
   fiscal year its classes start in (``finance.activity.terms_in``), so it agrees with finance's *Event activity*
   report. An event on a day no term is typed in for goes in a gray *No term* column.
-- **This term against last year.** Events held, added up week by week. Weeks run Monday to Sunday and the week classes
+- **One term against another.** Events held, added up week by week. It opens on this term and the same one a year
+  before; ``?term=`` and ``?against=`` take any term that has begun, and ``against=none`` draws one line. Weeks run Monday to Sunday and the week classes
   start in is week 1 (``events.terms.week_of``). The days before it are one step, *Before classes*, and the days after
-  the week classes end in are one step, *After classes*. This year's line stops at today.
+  the week classes end in are one step, *After classes*. A line for a term still running
+  stops at today.
 - **What people book.** The events that booked each service this fiscal year, beside the same dates of last year.
 - **Who we work for.** The ten clients with the most events this fiscal year. LNL's own events are left out.
+- **How these figures are worked out.** The notes at the foot of the page (``NOTES`` in ``analytics/views.py``): what
+  service value is, in the words finance's reports use (``finance.reports.SERVICE_VALUE_NOTE``), and which events
+  count.
 
 Rules every chart keeps
 -----------------------

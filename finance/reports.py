@@ -1129,10 +1129,11 @@ def owed_to_lnl(is_projection=None, today=None):
 # ---------------------------------------------------------------------------
 
 SERVICE_VALUE_NOTE = ("Service value is what the events app would charge for LNL's own "
-                      "services and extras at the event's price list, after its discounts "
-                      "and fees: what the work is worth at full rates, whether or not "
-                      "anybody was billed for it. Hired-in gear and one-off charges are left "
-                      "out: neither is LNL's work or LNL's gear.")
+                      "services and extras, after its discounts and fees: what the work is "
+                      "worth at full rates, whether or not anybody was billed for it. Prices "
+                      "are the ones frozen on the event when it was quoted or billed, or else "
+                      "its price list's. Hired-in gear, one-off charges and LNL's own gear "
+                      "rented out are left out.")
 CLIENT_TYPE_NOTE = ("A client whose Workday fund is 810 is a student organization; any other "
                     "fund is a department or an outside client, billed at full rates. The "
                     "fund is read from the event, or else from its client.")

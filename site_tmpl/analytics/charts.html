@@ -7,8 +7,8 @@
 {% block page %}
 <form class="lnl-filters d-print-none" method="get" action="">
     {% for name, value in kept %}{% if name not in page_names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
-    {% include 'analytics/_select.html' with select=years %}
-    <button class="btn btn-outline-secondary" type="submit">Show</button>
+    {% for select in selects %}{% include 'analytics/_select.html' %}{% endfor %}
+    <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>
     <div class="lnl-filter ms-md-auto">
         {% include 'partials/_projection_filter.html' %}
     </div>
@@ -27,7 +27,7 @@
                 <form class="lnl-filters d-print-none" method="get" action="#chart-{{ card.chart.key }}">
                     {% for name, value in kept %}{% if name not in card.names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
                     {% for select in card.selects %}{% include 'analytics/_select.html' %}{% endfor %}
-                    <button class="btn btn-outline-secondary" type="submit">Show</button>
+                    <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>
                 </form>
             {% endif %}
             {% if card.answer.is_empty %}
@@ -65,6 +65,7 @@
     </div>
     </div>
 {% endfor %}
+    <div class="col-12">{% include 'partials/_notes.html' %}</div>
 </div>
 {% endblock %}
 

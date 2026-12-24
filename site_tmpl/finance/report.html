@@ -64,7 +64,7 @@
                             </select>
                         </div>
                     {% endif %}
-                    <button type="submit" class="btn btn-outline-secondary">Apply</button>
+                    <button type="submit" class="btn btn-outline-secondary">Show</button>
                     {% if range_from or range_to %}
                         <a href="?{{ filter_state.querystring }}{% if fund %}&amp;fund={{ fund.slug }}{% endif %}" class="btn btn-link">Back to the fiscal year</a>
                     {% endif %}
@@ -90,7 +90,7 @@
                             {% endfor %}
                         </select>
                     </div>
-                    <button type="submit" class="btn btn-outline-secondary">Apply</button>
+                    <button type="submit" class="btn btn-outline-secondary">Show</button>
                 </form>
                 <div class="text-body-secondary mt-2">
                     Ends with the fiscal year chosen above. The Event Production / Projection switch does not apply.
@@ -107,7 +107,7 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <button type="submit" class="btn btn-outline-secondary">Apply</button>
+                        <button type="submit" class="btn btn-outline-secondary">Show</button>
                         {% if fr %}
                             <a href="{% url 'finance:fr-detail' fr.pk %}" class="btn btn-link">Open the request</a>
                         {% endif %}
@@ -132,7 +132,7 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <button type="submit" class="btn btn-outline-secondary">Apply</button>
+                        <button type="submit" class="btn btn-outline-secondary">Show</button>
                         {% if budget %}
                             <a href="{% url 'finance:fr-detail' budget.pk %}" class="btn btn-link">Open the budget</a>
                         {% endif %}
@@ -224,13 +224,6 @@
     {% endif %}{% endfor %}
 
     {% if report.notes %}
-        <div class="card">
-            <div class="card-header"><span>How these figures are worked out</span></div>
-            <div class="card-body">
-                <ul class="fin-report-notes">
-                    {% for note in report.notes %}<li>{{ note }}</li>{% endfor %}
-                </ul>
-            </div>
-        </div>
+        {% include 'partials/_notes.html' with notes=report.notes %}
     {% endif %}
 {% endblock %}

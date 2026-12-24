@@ -62,7 +62,7 @@
                     <label for="f-location">Location</label>
                     <input id="f-location" type="search" name="location" class="form-control" placeholder="Room or building" value="{{ filters.location }}">
                 </div>
-                <button class="btn btn-outline-secondary" type="submit">Apply</button>
+                <button class="btn btn-outline-secondary" type="submit">Show</button>
                 {% if filter_params %}<a class="btn btn-link" href="{% url 'search' %}?q={{ query|urlencode }}&amp;in=events">Clear filters</a>{% endif %}
             </div>
         {% elif kind.key == 'people' %}
@@ -79,7 +79,7 @@
                     <input class="form-check-input" type="checkbox" id="f-student" name="student" value="1"{% if filters.student %} checked{% endif %}>
                     <label class="form-check-label" for="f-student">Still a student</label>
                 </div>
-                <button class="btn btn-outline-secondary" type="submit">Apply</button>
+                <button class="btn btn-outline-secondary" type="submit">Show</button>
                 {% if filter_params %}<a class="btn btn-link" href="{% url 'search' %}?q={{ query|urlencode }}&amp;in=people">Clear filters</a>{% endif %}
             </div>
         {% endif %}

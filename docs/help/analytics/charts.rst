@@ -13,24 +13,33 @@ What is on the page
 
 - **The three figures at the top** are this fiscal year so far: events, service value and clients. Under each is the
   same figure for the same dates last year. *Clients* leaves out LNL itself.
-- **Events by term** shows each term, or each fiscal year. Use *Count*, *Split by* and *Per* above it, then *Show*.
-- **This term against last year** adds up the events week by week through the term. Pick another term under *Term*, then
-  *Show*.
+- **Events by term** shows each term, or each fiscal year. Change it with *Count*, *Split by* and *Per* above it.
+- **One term against another** adds up the events week by week through each term. It opens on this term and the same
+  one a year before. Pick any two under *Compare* and *with*, such as B24 with A24, or *Nothing* for one line.
 - **What people book** shows how many events booked each service this fiscal year, beside the same dates last year.
 - **Who we work for** shows the ten clients with the most events this fiscal year.
 
 .. note::
     *Service value* is what LNL's services and extras come to after discounts and fees. It is what the work was worth,
-    not what was billed or paid. Money is under *Finance* in the top bar.
+    not what was billed or paid. *How these figures are worked out*, at the foot of the page, says what goes into it.
+    Money is under *Finance* in the top bar.
+
+    With the rental fee added, it is close to what LNL's gross profit would be if every client were charged, student
+    organizations too. Crew are volunteers, hired-in gear is passed on at cost, and supplies such as tape and batteries
+    are overhead, so almost nothing comes off the price of an event. It is not what LNL has left over: overhead, and
+    buying and repairing gear, still have to come out of it. One-off charges and LNL's own gear rented out aren't in it.
 
 
 Narrowing it down
 -----------------
 
 - *Years* at the top sets how many fiscal years the first chart covers.
+- *Service value* at the top adds LNL's fee on hired-in gear to service value, or leaves it out. It changes the tile
+  and the first chart. The page opens with it. Choose *Without rental fee* to compare with finance's reports, which
+  never have it. Older events, on the original 15% discount, were never charged the fee, so they add none.
 - *Partition* shows everything, only *Event Production*, or only *Projection* (the films).
 
-Every choice is kept in the page's address, so you can bookmark what you are looking at or send it to someone.
+The page changes as soon as you pick something. Every choice is kept in the page's address, so you can bookmark what you are looking at or send it to someone.
 
 
 Getting the numbers
@@ -50,7 +59,7 @@ Things that look odd
 - **The services add up to more than the events**, because an event that books lighting and sound counts under both.
 - ***So far*** after a term or a year means it is still running. In the first two charts it stands beside whole terms,
   so expect it to be lower.
-- **This year's line stops** at today in *This term against last year*. Last year's line runs its whole term.
+- **A line stops** at today for a term still running. The other term's line runs to its end.
 - ***Before classes* and *After classes*** are one step each, however long the break is.
 - ***Other*** is the smallest groups added up, once there are more than six.
 - **Gray *Nothing booked*** is events with no service on them. They have no value, so it is only there when events

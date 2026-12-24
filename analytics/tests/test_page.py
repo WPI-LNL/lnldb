@@ -6,11 +6,12 @@ from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.urls import reverse
+from django.utils.html import escape
 
 from analytics.tests.test_charts import Shows
 from data.tests.util import ViewTestCase
 from events.tests.generators import OrgFactory
-from finance.reports import activity_trends
+from finance.reports import SERVICE_VALUE_NOTE, activity_trends
 from finance.tests.test_activity import TODAY, show, when
 
 
@@ -77,18 +78,32 @@ class PageTests(Shows, ViewTestCase):
         self.assertContains(response, '<canvas', count=4)
         self.assertContains(response, '<details class="lnl-figures">', count=4)
         self.assertNotContains(response, '<details class="lnl-figures" open')
-        self.assertContains(response, 'A26 against last year')
+        self.assertContains(response, 'A26 against A25')
         self.assertContains(response, 'Events, FY27 to date')
         # Each chart is a heading, and a chart's own form comes back to it and not to the top of the page.
         for key in ('over-time', 'term'):
             self.assertContains(response, '<form class="lnl-filters d-print-none" method="get" action="#chart-%s">' % key)
         for key in response.context['payload']:
             self.assertContains(response, 'id="chart-%s"' % key, count=1)
-        self.assertContains(response, '<h2 class="card-title">', count=4)
+        self.assertContains(response, '<h2 class="card-title">', count=5)  # and the notes
         # On a phone a wide table of figures keeps each row's name in view while the figures scroll.
         self.assertContains(response, '<table class="table lnl-table lnl-pin-first">', count=4)
         # The page loads Chart.js itself, after the page is read.
         self.assertContains(response, '<script defer src="/static/js/Chart.bundle.min.js">')
+
+    def test_the_page_says_how_service_value_is_worked_out(self):
+        response = self.get()
+        self.assertContains(response, 'How these figures are worked out', count=1)
+        self.assertContains(response, escape(SERVICE_VALUE_NOTE), count=1)
+
+    def test_the_rental_fee_choice_is_kept_by_the_charts_forms(self):
+        response = self.get(count='value')
+        self.assertContains(response, '<option value="with" selected>With rental fee</option>')
+        self.assertContains(response, 'Service value with rental fee by term')
+        response = self.get(fee='without', count='value')
+        self.assertContains(response, '<option value="without" selected>Without rental fee</option>')
+        self.assertContains(response, 'Service value by term')
+        self.assertContains(response, '<input type="hidden" name="fee" value="without">', count=2)
 
     def test_each_choice_changes_the_figures_and_is_kept_in_the_address(self):
         opened = self.drawn()['over-time']
@@ -100,6 +115,12 @@ class PageTests(Shows, ViewTestCase):
         self.assertEqual(self.total(self.drawn(projection='hide')['over-time']), 3)
         self.assertEqual(self.total(self.drawn(projection='only')['over-time']), 1)
         self.assertEqual(self.drawn(term='A25')['term']['series'][0]['label'], 'A25')
+        self.assertEqual([series['label'] for series in self.drawn(term='A25', against='C26')['term']['series']],
+                         ['A25', 'C26'])
+        # A term is never compared with itself: that falls back to a year before, as a term nobody typed in does.
+        for against in ('A26', 'A99'):
+            self.assertEqual([series['label'] for series in self.drawn(term='A26', against=against)['term']['series']],
+                             ['A26 so far', 'A25'])
         # A form that changes one choice carries the others, and the partition switch does too.
         response = self.get(split='client', years='5', term='A25')
         self.assertContains(response, '<input type="hidden" name="split" value="client">')

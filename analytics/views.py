@@ -18,7 +18,7 @@ from events import terms
 from events.models import BaseEvent
 from events.visibility import visible_to
 from finance.models import fiscal_year_for, money
-from finance.reports import csv_cell
+from finance.reports import SERVICE_VALUE_NOTE, csv_cell
 from finance.views.reports import csv_response
 
 from . import charts
@@ -26,8 +26,24 @@ from .charts import CHARTS, Ask, Select
 
 #: How many fiscal years the first chart can cover. The first is what the page opens on.
 YEARS = ('3', '5', '10')
+#: Whether service value has LNL's fee on hired-in gear added. The first is what the page opens on.
+FEES = (('with', 'With rental fee'), ('without', 'Without rental fee'))
 #: Everything the address can carry, so a form that changes one choice keeps the others.
-PARAMS = ('years', 'projection', 'count', 'split', 'per', 'term')
+PARAMS = ('years', 'fee', 'projection', 'count', 'split', 'per', 'term', 'against')
+#: How the figures are worked out, at the foot of the page. What service value is, finance says for both.
+NOTES = (
+    SERVICE_VALUE_NOTE,
+    "With rental fee adds LNL's fee on the gear hired in for an event, a percentage of what the gear cost, on events "
+    "that were priced with one. Events on the original 15% discount were not. The gear's own cost is never counted. "
+    "Service value in finance's reports always leaves the fee out, so choose Without rental fee to compare with them.",
+    "With the rental fee, service value is close to what LNL's gross profit would be if every client were charged: "
+    "crew are volunteers, hired-in gear is passed on at cost, and supplies such as tape and batteries are overhead. "
+    "Overhead, and buying and repairing gear, still have to come out of it.",
+    "An SGA-funded event counts at its full service value, though SGA isn't charged for LNL's services or the rental "
+    "fee, so service value is not what was billed or paid.",
+    "Every approved event that has started counts. Canceled and test events are left out, and so is any kind of event "
+    "set not to count in statistics.",
+)
 
 
 def _one_of(params, name, allowed, default):
@@ -42,10 +58,13 @@ def _ask(params, today):
     started = charts.started_terms(today)
     term = (next((period for period in started if period.code == params.get('term')), None)
             or terms.term_for(today) or (started[0] if started else None))
+    others = [period.code for period in started if period != term]
     return Ask(today, tuple(range(year - back + 1, year + 1)),
                count=_one_of(params, 'count', charts.COUNTS, Ask.count),
                split=_one_of(params, 'split', charts.SPLITS, Ask.split),
-               per=_one_of(params, 'per', charts.PER, Ask.per), term=term)
+               per=_one_of(params, 'per', charts.PER, Ask.per), term=term,
+               against=_one_of(params, 'against', [charts.NOTHING, *others], charts.YEAR_BEFORE),
+               rental_fee=params.get('fee') != 'without')
 
 
 def _visible(user, work):
@@ -97,11 +116,13 @@ def page(request):
         cards.append({'chart': chart, 'answer': answer, 'title': answer.title or chart.title, 'selects': selects,
                       'names': [select.name for select in selects]})
     years = Select('years', 'Years', tuple((value, 'Last %s' % value) for value in YEARS), str(len(ask.years)))
+    page_selects = [years, Select('fee', 'Service value', FEES, 'with' if ask.rental_fee else 'without')]
     return render(request, 'analytics/charts.html', {
         'cards': cards,
         'tiles': charts.tiles(work, ask),
-        'years': years,
-        'page_names': [years.name],
+        'notes': NOTES,
+        'selects': page_selects,
+        'page_names': [select.name for select in page_selects],
         'kept': [(name, request.GET[name]) for name in PARAMS if request.GET.get(name)],
         'payload': {card['chart'].key: card['answer'].payload() for card in cards if not card['answer'].is_empty},
     })

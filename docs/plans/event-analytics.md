@@ -41,6 +41,12 @@ The old branch was never merged and never will be (D4). It is a parts bin: see "
 | D9 | **The Event Production and Projection switch is on the page,** opening on both sides as it does everywhere else. Films are a large share of all events, so without the switch they hide what the event side is doing. | Decided 2026-12-21 |
 | D10 | **Real term dates** from WPI's published calendars. Events on a day no term covers have no term, and are still counted by year. | Decided 2026-12-16; loaded back to fall 2016 (`terms.md`) |
 | D11 | **The first four charts:** events by term, this term against last year, what people book, who we work for. | Decided 2026-12-16 |
+| D12 | **One tab for each topic** as later phases are built (Money, Demand, Crew). Today's page stays as the overview, and each tab loads only its own data. | Decided 2026-12-23 |
+| D13 | **Service value opens with the rental fee.** The choice stays, so *Without rental fee* still gives finance's *Event activity* figure. The fee is added only to an event that was charged it: an event on the original 15% discount never was, so it gets none. | Decided 2026-12-23, built |
+| D14 | **An event is held once it starts,** here and in finance's reports. | Decided 2026-12-23, built |
+| D15 | **Brown is the second series color,** ahead of red, which finance uses for money out. *No term* keeps the quiet gray. | Decided 2026-12-23, built |
+| D16 | **The button that applies a filter says *Show*** on every page of the site, held by a test. A button that changes records, such as the ledger's bulk edit, may still say *Apply*. | Decided 2026-12-23, built |
+| D17 | **The Clients tile leaves out LNL's own events and events with no client.** By term, the first days of July of the earliest year stay out, and the chart says so. | Decided 2026-12-23, built |
 
 ### Rules the later phases keep
 
@@ -48,16 +54,16 @@ The old branch was never merged and never will be (D4). It is a parts bin: see "
 |---|---|---|
 | A4 | **A client's type has one answer everywhere.** A person can set it by hand on the client, and finance's figures read the same answer as analytics. The type still never decides what a show is charged: `is_sga_funded` does. | Decided 2026-12-11. Phase 4 |
 | A5 | **Real names never go in a migration.** Migrations seed only generic lists. The real choices (client types, the rules that name an event or a client) are loaded by a command from a private file, on the maintainer's machine and once on production. | Decided 2026-12-11 |
-| A6 | **The lists are data:** client types, charge kinds, equipment types and classification rules are rows edited in the admin. Code reads a row's boxes and `purpose`, never its name. | Proposed, built that way on the old branch |
+| A6 | **The lists are data:** client types, charge kinds, equipment types and classification rules are rows edited in the admin. Code reads a row's boxes and `purpose`, never its name. | Decided 2026-12-23 |
 | A7 | **Leaving an event out is a question of its kind.** A test, a joke or a placeholder gets a kind with `counts_in_stats` off, by hand, which takes it out of finance's figures too. An analytics exclusion is only for a real event with a charge that makes its price meaningless. | Decided 2026-12-13 |
 | A10 | **A client type for one event:** an override on the event with a required reason, second in the rule after the "LNL's own" tick. Set by people with site-wide `events.edit_event_fund` or `analytics.edit_analytics`. | Decided 2026-12-13. Phase 4 |
 | A11 | **Drawing a page never writes.** A line with no classification is classified in memory for the page. Rows are written by a signal, a command, or a person saving. | Finance's rule, kept |
 | A12 | **Anything a rule decides, a person can change,** and what a person chose is never overwritten by a rule, a command or a load. | The Treasurer's standing rule |
 | C2 | **Milestones are a list in the admin** that starts empty, because the repository is public. | Decided 2026-12-14. Phase 10 |
-| C3 | **Impossible hours are left out and listed.** An hours row more than 72 hours longer than its event is left out of every crew figure, and the page says how many. Twelve hours was tried first and left out ordinary build days. | Proposed, built that way |
+| C3 | **Impossible hours are left out and listed.** An hours row more than 72 hours longer than its event is left out of every crew figure, and the page says how many. Twelve hours was tried first and left out ordinary build days. | Decided 2026-12-23. Phase 7 |
 | C4 | **No new fields on events** for analytics. What needs one (film attendance, who paid for a rental, a quote's buffer, a list of reasons for calling off) waits to be asked for. | Decided 2026-12-14 |
-| C7 | **Whose hours count:** hours on an event whose kind has `counts_for_activity` on. An event that was called off but still had crew counts. | Proposed |
-| C8 | **Shaded tables, not new chart types.** A calendar, weekday by hour and who stays are tables whose cells are shaded by value, so they read without color, print and download. No chart library is added. | Proposed |
+| C7 | **Whose hours count:** hours on an event whose kind has `counts_for_activity` on. An event that was called off but still had crew counts. | Decided 2026-12-23. Phase 7 |
+| C8 | **Grids are heatmap charts,** drawn with a chart library, not shaded tables: weekday by hour, week of term and who stays. Each keeps *Show figures* and its CSV like any other chart (D2), so it can still be read aloud and copied. The library is self-hosted in `static/vendor/` and loaded only on the tabs that draw a grid. The site's Chart.js is 2.4, so check what works beside it before choosing. | Decided 2026-12-23, in place of shaded tables. Phases 2 and 7 |
 | | **Who sees and who edits:** the Officer group, the same people who read finance's reports. Events not confirmed yet are left out by default. | Decided 2026-12-13 |
 
 ## What the code gives you today
@@ -196,8 +202,8 @@ None is scheduled (D1). They are in the order this plan would suggest, but any c
 ### Phase 2: when we're busy
 
 - **Shows:** each term by week of term as a shaded grid; weekday by start hour; how far ahead events are asked for (under a week, one to two weeks, two to four, one to three months, more, entered after) and the share at short notice; the most events running at once.
-- **Needs:** nothing new in the database. A shaded table piece: numeric cells shaded in five steps by their share of the largest, from a number on the cell and never a written color, with stronger steps in dark mode.
-- **Learned:** an event recorded after it started has no notice time, so show it apart, never as a negative. Events brought in from the old system carry the day they were brought in. Leave totals out of the shading. A running year's calendar stops at today or its last booked event.
+- **Needs:** nothing new in the database. A heatmap piece and its library (C8), shared with Phase 7: colors from the theme's tokens, in light and dark mode.
+- **Learned:** an event recorded after it started has no notice time, so show it apart, never as a negative. Events brought in from the old system carry the day they were brought in. Leave totals out of the heatmap's colors. A running year's calendar stops at today or its last booked event.
 - **Port from:** `analytics/demand.py`, `analytics/tests/test_demand.py`.
 
 ### Phase 3: what's coming
@@ -208,6 +214,8 @@ None is scheduled (D1). They are in the order this plan would suggest, but any c
 - **Port from:** `analytics/facts.py` (`build_facts`, `counted`).
 
 ### Phase 4: client types
+
+It also takes LNL itself out of *Who we work for*: its events aren't ticked *LNL's own*, and the type set on the client is the fix chosen on 2026-12-23. Until then the bar stays.
 
 The one phase that changes events and finance. It moves finance's figures, so read `docs/plans/events-overhaul-dependencies.md` first and report what moved.
 
@@ -229,14 +237,17 @@ The one phase that changes events and finance. It moves finance's figures, so re
 
 ### Phase 6: money
 
+**Next to be built** (chosen 2026-12-23), as the first tab of its own (D12).
+
 - **Shows:** what the work was worth, what was charged and what SGA covered, as lines over the years; the typical event by client type and by kind (how many, the median, the middle half, the largest).
-- **Needs:** `Work.full_price` and `Work.charged`, which exist.
+- **What the work was worth** is service value with the rental fee, as on the first page (D13), so hired-in gear at cost and one-off charges are out of it. What was charged has both in it, so the page has to say that the two lines don't cover the same things. Decided 2026-12-23.
+- **Needs:** `Work.value`, `Work.rental_fee` and `Work.charged`, which exist.
 - **Learned:** use prices, not bills, so a mistyped bill can't bend a year. Use medians, because a few large shows pull an average. Read a frozen price first, which `finance/activity.py` already does. `cost_total_pre_sga` leaves rentals out of an event on the old discount system and `Work.full_price` adds them back: say which the chart uses.
 - **Port from:** `analytics/metrics.py`, `analytics/tests/test_trends.py`.
 
 ### Phase 7: crew
 
-- **Shows:** crew-hours and people who worked by term; how the work is shared (hour bands, the share done by the ten with the most); who stays, as a shaded table by the year of someone's first hours; people working for the first time and first-time crew chiefs; held events that needed crew and had no chief; crew chief reports owed, written and missing; projection hours.
+- **Shows:** crew-hours and people who worked by term; how the work is shared (hour bands, the share done by the ten with the most); who stays, as a heatmap by the year of someone's first hours; people working for the first time and first-time crew chiefs; held events that needed crew and had no chief; crew chief reports owed, written and missing; projection hours.
 - **Needs:** hours, check-ins, `Position` rows by tier and department, reports and trainings, loaded in a fixed number of queries.
 - **Rules:** C3 and C7. Reports owed come from `events.reports`. Activation is never copied: link to the Secretary dashboard. A check-in with no hours counts as an event worked. No table of people by name (see "Not planned").
 - **Port from:** `analytics/crew.py`, `analytics/tests/test_crew.py`. It was written before `Position` took its present shape, so check every read of the crew.
@@ -325,7 +336,7 @@ To repair one, work on a backup first, and check that nobody typed anything into
 
 None for Phase 1. The maintainer answered these on 2026-12-21: the figures fold under each chart, closed (D2); the partition switch is on the page and opens on both (D9); *Before classes* and *After classes* are one step each; the old branch gives parts and is never merged (D4); filters come back as Phase 11 and the rest of "Not planned" stays out; Phase 1's figures are checked against finance's *Event activity* report, and the addendum's figures are left for Phase 9.
 
-Still proposed, each decided when its phase is asked for: A6, C3, C7 and C8.
+On 2026-12-23 the maintainer answered the rest: D12 to D17, A6, C3, C7 and C8, what *worth* means on the Money tab, and Phase 6 as the next phase. Nothing is still proposed.
 
 ## Progress
 
@@ -356,3 +367,5 @@ Still proposed, each decided when its phase is asked for: A6, C3, C7 and C8.
   - Each chart's card has the id `chart-<key>`, and its own form comes back to it.
   - The app's tests are 45.
   - Docs: the help page explains *so far*, *Other*, *Nothing booked*, *Before classes* and *After classes* and why the *Clients* tile is smaller than it looks; `DESIGN.md` has the chart colors; "No kind" is gone, since every event has a kind.
+- 2026-12-23: at the maintainer's request, notes at the foot of the page saying how service value is worked out (finance's own note, drawn by the shared `partials/_notes.html`), and a page choice that adds LNL's rental fee to service value or leaves it out. It opened without the fee at first (changed the same day, D13).
+- 2026-12-23: the maintainer answered every question still open (see "Open questions"). D13, D15 and D16 were built the same day. So was a second menu on the term chart, now *One term against another*: any two terms, or one alone. The page's menus change it as soon as one is picked, with no button, as the clients page's do. Phase 6 is next.

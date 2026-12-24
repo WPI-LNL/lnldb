@@ -1049,8 +1049,6 @@ input.hidden-file-input { display: none; }
     background: var(--lnl-surface-soft);
 }
 .fin-report-muted td { color: var(--lnl-muted); font-style: italic; }
-.fin-report-notes { margin: 0; padding-left: 18px; color: var(--lnl-text-soft); font-size: var(--lnl-fs-body); }
-.fin-report-notes li { margin-bottom: 4px; }
 
 /* ---- Print mode ----------------------------------------------------------- */
 @media print {
