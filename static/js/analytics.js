@@ -1,6 +1,7 @@
 /* The analytics page's charts, drawn by Chart.js 2.4, which the page loads first.
    One function draws any chart from its answer (analytics/charts.py, Answer.payload): stacked bars, lines,
-   horizontal bars or ranges (a bar from the first series to the third, with a mark at the second). The answers arrive in a json_script block, so nothing is escaped by hand. A series names its color
+   horizontal bars, ranges (a bar from the first series to the third, with a mark at the second) or a heatmap (a row
+   for each label, a cell for each series). The answers arrive in a json_script block, so nothing is escaped by hand. A series names its color
    as one of the site's tokens, which is read again when the page switches between light and dark. */
 (function () {
     'use strict';
@@ -50,6 +51,19 @@
         });
     }
 
+    /* How strong a heatmap's cell is, from 0 for nothing to 5 for the most there is. */
+    function strength(answer, value) {
+        var most = Math.max.apply(null, answer.series.map(function (series) { return Math.max.apply(null, series.data); }));
+        return value ? Math.ceil(value / most * (answer.shades.length - 1)) : 0;
+    }
+
+    function paintCells(dataset, series, answer) {
+        dataset.backgroundColor = series.data.map(function (value) {
+            return value === null ? 'transparent' : token(answer.shades[strength(answer, value)]);
+        });
+        dataset.borderColor = token('--bs-body-bg');
+    }
+
     /* The datasets of an answer: one for each series. Lines with muted labels get a second one for each series,
        after all the first ones, holding only the muted points and no line. A line would join the last term to a
        column that is no term at all. */
@@ -62,6 +76,14 @@
             })};
             paint(bar, low, answer);
             return [{data: low.data, borderWidth: 0, backgroundColor: 'transparent', clear: true}, bar];
+        }
+        if (answer.shape === 'heat') {
+            /* Every cell is as wide as the next, so it is a bar of 1 in a row that is always full. */
+            return answer.series.map(function (series) {
+                var dataset = {label: series.label, borderWidth: 1, data: series.data.map(function () { return 1; })};
+                paintCells(dataset, series, answer);
+                return dataset;
+            });
         }
         var lines = answer.shape === 'lines';
         function unplaced(index) { return answer.muted.indexOf(index) !== -1; }
@@ -102,16 +124,48 @@
         }
     });
 
+    /* A heatmap's figures, written on their cells where they fit. */
+    Chart.plugins.register({
+        afterDatasetsDraw: function (chart) {
+            var answer = chart.options.heat;
+            if (!answer) { return; }
+            var context = chart.chart.ctx;
+            context.save();
+            context.textAlign = 'center';
+            context.textBaseline = 'middle';
+            context.font = Chart.defaults.global.defaultFontSize - 1 + 'px ' + Chart.defaults.global.defaultFontFamily;
+            answer.series.forEach(function (series, column) {
+                chart.getDatasetMeta(column).data.forEach(function (cell, row) {
+                    var value = series.data[row];
+                    var words = String(value) + (answer.percent ? '%' : '');
+                    var from = cell._view.base;
+                    if (!value || context.measureText(words).width + 4 > cell._view.x - from || cell._view.height < 12) { return; }
+                    context.fillStyle = token(answer.ink[strength(answer, value) > 3 ? 1 : 0]);
+                    context.fillText(words, (from + cell._view.x) / 2, cell._view.y);
+                });
+            });
+            context.restore();
+        }
+    });
+
     function draw(canvas, answer) {
         var lines = answer.shape === 'lines';
         var range = answer.shape === 'range';
-        var across = answer.shape === 'bars' || range;
-        var stacked = answer.shape === 'stacked' || range;
-        var tick = answer.unit === 'money' ? money : function (value) { return value; };
+        var heat = answer.shape === 'heat';
+        var across = answer.shape === 'bars' || range || heat;
+        var stacked = answer.shape === 'stacked' || range || heat;
+        var tick = answer.unit === 'money' ? money : function (value) { return value + (answer.percent ? '%' : ''); };
         /* A count's axis has no half events on it. */
         var figures = {beginAtZero: true, callback: function (value) {
             return answer.unit === 'money' || value % 1 === 0 ? tick(value) : '';
         }};
+        if (heat) {
+            /* A column's name stands under the middle of its cells. */
+            figures = {min: 0, max: answer.series.length, stepSize: 0.5, callback: function (value) {
+                return value % 1 ? answer.series[Math.floor(value)].label : '';
+            }};
+        }
+        var rows = heat ? {categoryPercentage: 1, barPercentage: 1, gridLines: {display: false}} : {};
         var chart = new Chart(canvas, {
             type: lines ? 'line' : (across ? 'horizontalBar' : 'bar'),
             data: {
@@ -120,10 +174,11 @@
             },
             options: {
                 range: range ? answer : null,
+                heat: heat ? answer : null,
                 maintainAspectRatio: false,
                 /* A swatch is its series' own color, also where its first bar is a gray one, and for a line its
                    points' shape. Pressing one hides the series, with its muted points. */
-                legend: {display: answer.series.length > 1 && !range, position: 'bottom',
+                legend: {display: answer.series.length > 1 && !range && !heat, position: 'bottom',
                     onClick: function (event, item) {
                         var chart = this.chart;
                         var hide = chart.isDatasetVisible(item.datasetIndex);
@@ -135,7 +190,7 @@
                         chart.update();
                     },
                     labels: {usePointStyle: lines, generateLabels: function (chart) {
-                        if (range) { return []; }  // asked for even with no legend, and its series are one bar
+                        if (range || heat) { return []; }  // asked for even with no legend, and its series are one bar
                         return answer.series.map(function (series, index) {
                             return {text: series.label, fillStyle: token(series.color), strokeStyle: token(series.color),
                                     lineWidth: lines ? 2 : 0, pointStyle: SHAPES[index % SHAPES.length],
@@ -143,8 +198,12 @@
                         });
                     }}},
                 /* Sideways bars go by the row under the pointer. The nearest bar can be one of another row. */
-                tooltips: {mode: across ? 'y' : 'index', intersect: false, displayColors: !range,
+                tooltips: {mode: heat ? 'nearest' : (across ? 'y' : 'index'), intersect: heat, displayColors: !range && !heat,
                     callbacks: {label: function (item, data) {
+                        if (heat) {
+                            var value = answer.series[item.datasetIndex].data[item.index];
+                            return data.datasets[item.datasetIndex].label + ': ' + (value === null ? 'none' : tick(value));
+                        }
                         if (range && data.datasets[item.datasetIndex].clear) { return []; }
                         if (range) {
                             return 'Median ' + tick(answer.series[1].data[item.index]) + ', middle half ' +
@@ -154,13 +213,13 @@
                     }}
                 },
                 scales: {
-                    xAxes: [{stacked: stacked, ticks: across ? figures : {}}],
+                    xAxes: [{stacked: stacked, ticks: across ? figures : {}, gridLines: {display: !heat}}],
                     /* A long name would be cut off at the canvas's edge, and on a phone would leave the bars little
                        room. The table under the chart has it whole. */
-                    yAxes: [{stacked: stacked, ticks: across ? {callback: function (label) {
+                    yAxes: [Object.assign({stacked: stacked, ticks: across ? {callback: function (label) {
                         var most = canvas.clientWidth < NARROW ? SHORT_LABEL : LONG_LABEL;
                         return String(label).length > most ? String(label).slice(0, most - 1) + '\u2026' : label;
-                    }} : figures}]
+                    }} : figures}, rows)]
                 }
             }
         });
@@ -178,6 +237,7 @@
         drawn.forEach(function (each) {
             each.chart.data.datasets.forEach(function (dataset, index) {
                 if (dataset.clear) { return; }
+                if (each.answer.shape === 'heat') { paintCells(dataset, each.answer.series[index], each.answer); return; }
                 paint(dataset, each.answer.series[index % each.answer.series.length], each.answer);
             });
             each.chart.update();

@@ -1,4 +1,4 @@
-"""The analytics pages, mounted at ``/db/analytics/``."""
+"""The analytics pages, mounted at ``/db/analytics/``: one view, a tab for each address."""
 from django.urls import path
 
 from . import views
@@ -6,6 +6,7 @@ from . import views
 app_name = 'analytics'
 
 urlpatterns = [
-    path('', views.page, name='charts'),
-    path('money/', views.money_page, name='money'),
+    path('', views.page, {'key': 'overview'}, name='charts'),
+    path('timing/', views.page, {'key': 'timing'}, name='timing'),
+    path('money/', views.page, {'key': 'money'}, name='money'),
 ]

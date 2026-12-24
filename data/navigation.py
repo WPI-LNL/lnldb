@@ -343,6 +343,7 @@ AREAS = [
     # Its own area, not a finance tab, so someone can be given the charts without being given the books.
     Area('analytics', 'Analytics', paths=('/db/analytics/',), tabs=[
         Tab('Overview', 'analytics:charts', 'analytics.view_analytics'),
+        Tab('Timing', 'analytics:timing', 'analytics.view_analytics'),
         Tab('Money', 'analytics:money', 'analytics.view_analytics'),
     ]),
 ]

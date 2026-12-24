@@ -236,6 +236,8 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
 
 /* Analytics: the box a chart is drawn in, the line under it saying what it counts, and the figures folded under that. */
 .lnl-chart { position: relative; height: 20rem; }
+.lnl-chart.is-tall { height: 30rem; }
+.lnl-chart.is-tallest { height: 60rem; }
 .lnl-chart-covers { margin: .5rem 0; font-size: var(--lnl-fs-caption); color: var(--bs-secondary-color); }
 .lnl-figures > summary { cursor: pointer; color: var(--bs-link-color); }
 .lnl-figures[open] > summary { margin-bottom: .5rem; }

@@ -3,7 +3,7 @@ See the Charts
 ==============
 
 *Analytics* shows how LNL is doing in a few charts. *Overview* has how many events we have done, when, who for and what
-they booked. *Money* has what that work was worth and what a typical event comes to. Officers can open both from
+they booked. *Timing* has when we are busy and how far ahead people ask. *Money* has what that work was worth and what a typical event comes to. Officers can open them from
 *Analytics* in the top bar.
 
 It counts events that were approved and have happened. Tests, canceled events and events still to come are left out.
@@ -30,6 +30,16 @@ What is on Overview
     organizations too. Crew are volunteers, hired-in gear is passed on at cost, and supplies such as tape and batteries
     are overhead, so almost nothing comes off the price of an event. It is not what LNL has left over: overhead, and
     buying and repairing gear, still have to come out of it. One-off charges and LNL's own gear rented out aren't in it.
+
+
+What is on Timing
+-----------------
+
+- **Busy weeks** has a row for each term and a box for each week of it. The darker the box (lighter in dark mode), the
+  more events started that week.
+- **When events start** does the same for the day of the week and the hour.
+- **How far ahead people ask** is how long before an event it was put in the database.
+- **Days with events at once** counts the days when two or more events ran at the same time.
 
 
 What is on Money

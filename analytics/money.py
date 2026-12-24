@@ -11,19 +11,25 @@ from finance import activity
 from finance.models import ZERO, ClientType, dollars, fiscal_year_for, money
 from finance.reports import Stat
 
-from .charts import COLORS, COUNT, MONEY, RANGE, Answer, Chart, Select, Series, counting_for, during, fy
+from . import charts
+from .charts import (COLORS, COUNT, COUNTED_NOTE, MONEY, RANGE, VALUE_NOTES, Answer, Chart, Choice, Series, counting_for,
+                     during, fy, years_select)
+
+TITLE = 'Money'
 
 CHARGED, NOT_CHARGED = 'Charged', 'SGA-funded, not charged'
-#: What the foot of the tab says besides what every tab does.
+#: What the foot of the tab says.
 NOTES = (
+    *VALUE_NOTES,
     "Charged is LNL's own work that the client pays for. SGA-funded, not charged is the same work on events SGA funds, "
     "where the client pays only for hired-in gear and one-off charges. Together they are what the work was worth.",
     "Both come from each event's prices, not its bills or what was paid. For money billed and received, see Finance.",
+    COUNTED_NOTE,
 )
 #: A group with fewer priced events than this has no bar: the middle half of three events says nothing.
 FEWEST = 5
 #: What the typical event can be split by.
-TYPICAL = {'client': 'Client type', 'kind': 'Kind of event'}
+TYPICAL = Choice('typical', 'Split by', (('client', 'Client type'), ('kind', 'Kind of event')))
 
 
 def _worth(ask):
@@ -55,12 +61,12 @@ def _group(item, by):
 def typical(work, ask):
     """What a typical event is worth in each group: the median and the middle half, which a few large shows don't move as
     they would an average. An event with nothing priced on it is left out, and the line under the chart counts them."""
-    worth, groups, unpriced = _worth(ask), defaultdict(list), 0
+    worth, by, groups, unpriced = _worth(ask), TYPICAL.of(ask), defaultdict(list), 0
     for item in work:
         if fiscal_year_for(item.day) in ask.years:
             value = worth(item)
             if value:
-                groups[_group(item, ask.typical)].append(value)
+                groups[_group(item, by)].append(value)
             else:
                 unpriced += 1
     rows = []
@@ -81,19 +87,25 @@ def typical(work, ask):
                            Series('A quarter came to more than', high, COLORS[0]),
                            Series('Events', events, COLORS[0], unit=COUNT, drawn=False),
                            Series('Largest', largest, COLORS[0], drawn=False)],
-                  TYPICAL[ask.typical], unit=MONEY, shape=RANGE, covers=covers,
+                  dict(TYPICAL.options)[by], unit=MONEY, shape=RANGE, covers=covers,
                   muted=(activity.CLIENT_GROUPS[ClientType.UNKNOWN],), missing='Fewer than %d events' % FEWEST,
                   empty='Too few events to say' if groups else 'No events')
 
 
-def _typical_selects(ask):
-    return [Select('typical', 'Split by', tuple(TYPICAL.items()), ask.typical)]
+def load(ask):
+    """The shows of the years asked for and the last two, all with their prices. No term is followed here."""
+    ask.term = None
+    return charts.load(ask, priced=True)
+
+
+def selects(ask):
+    return [years_select(ask)]
 
 
 #: Every chart on the Money tab, in the order the page shows them.
 CHARTS = (
     Chart('worth', 'What the work was worth', by_year, wide=True, all_years=True),
-    Chart('typical', 'The typical event', typical, _typical_selects, wide=True, all_years=True),
+    Chart('typical', 'The typical event', typical, lambda ask: [TYPICAL.select(ask)], wide=True, all_years=True),
 )
 
 

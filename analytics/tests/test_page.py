@@ -201,14 +201,14 @@ class PageTests(Shows, ViewTestCase):
 
     def test_one_charts_csv_loads_the_older_years_only_for_the_chart_that_reads_them(self):
         self.book(show('Long Ago', when(2020, 9, 10), self.student), self.l2)
-        from analytics import charts
-        loaded, real = [], charts.load
+        from analytics import overview
+        loaded, real = [], overview.load
 
         def load(*args):
             work = real(*args)
             loaded.append([item.event.event_name for item in work])
             return work
-        with mock.patch('analytics.views.charts.load', side_effect=load):
+        with mock.patch('analytics.overview.load', side_effect=load):
             for key in ('services', 'clients', 'term', 'over-time'):
                 response = self.client.get(reverse('analytics:charts'), {'csv': key, 'years': '10'})
                 self.assertEqual(response.status_code, 200)

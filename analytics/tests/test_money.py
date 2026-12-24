@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from django.test import TestCase
 
-from analytics import charts, money
+from analytics import money, overview
 from analytics.tests.test_charts import Shows
 from events.models import Rental
 from finance.tests.test_activity import show, when
@@ -13,8 +13,8 @@ from finance.tests.test_activity import show, when
 class MoneyTests(Shows, TestCase):
 
     def answer(self, key, partition='show', **choices):
-        ask = self.ask(**choices)
-        work = charts.load(ask, partition, priced=True)
+        ask = self.ask(partition=partition, **choices)
+        work = money.load(ask)
         return {chart.key: chart for chart in money.CHARTS}[key].answer(work, ask)
 
     def add(self, count, *services, **fields):
@@ -44,13 +44,13 @@ class MoneyTests(Shows, TestCase):
     def test_the_parts_add_up_to_the_overview_tabs_service_value(self):
         self.add(2, self.s2, is_sga_funded=True)
         ask = self.ask(count='value', per='year')
-        whole = charts.over_time(charts.load(ask), ask)
+        whole = overview.over_time(overview.load(ask), ask)
         for index in range(3):
             self.assertEqual(sum(series.data[index] for series in self.answer('worth').series),
                              sum(series.data[index] for series in whole.series))
-        worth, charged, funded = money.tiles(charts.load(ask, priced=True), ask)
+        worth, charged, funded = money.tiles(money.load(ask), ask)
         self.assertEqual(worth.value, charged.value + funded.value)
-        self.assertEqual(worth.value, charts.tiles(charts.load(ask), ask)[1].value)
+        self.assertEqual(worth.value, overview.tiles(overview.load(ask), ask)[1].value)
 
     def test_the_typical_event_is_the_median_and_the_middle_half(self):
         self.add(3, self.l2)
@@ -76,4 +76,4 @@ class MoneyTests(Shows, TestCase):
         self.assertIn('1 event with nothing priced left out', self.answer('typical').covers)  # LNL's own picnic
 
     def test_it_can_be_split_by_kind_of_event(self):
-        self.assertIn(self.film.kind.name, self.answer('typical', typical='kind').labels)
+        self.assertIn(self.film.kind.name, self.answer('typical', picks={'typical': 'kind'}).labels)

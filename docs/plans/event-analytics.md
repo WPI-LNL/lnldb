@@ -201,6 +201,8 @@ None is scheduled (D1). They are in the order this plan would suggest, but any c
 
 ### Phase 2: when we're busy
 
+**Built 2026-12-23,** as the *Timing* tab. The heatmaps are drawn by the Chart.js the site already has (stacked bars), so no library was added after all.
+
 - **Shows:** each term by week of term as a shaded grid; weekday by start hour; how far ahead events are asked for (under a week, one to two weeks, two to four, one to three months, more, entered after) and the share at short notice; the most events running at once.
 - **Needs:** nothing new in the database. A heatmap piece and its library (C8), shared with Phase 7: colors from the theme's tokens, in light and dark mode.
 - **Learned:** an event recorded after it started has no notice time, so show it apart, never as a negative. Events brought in from the old system carry the day they were brought in. Leave totals out of the heatmap's colors. A running year's calendar stops at today or its last booked event.
@@ -375,3 +377,5 @@ On 2026-12-23 the maintainer answered the rest: D12 to D17, A6, C3, C7 and C8, w
   - The typical event is a range: the middle half as a bar and the median as a mark, with the count and the largest in the table. Chart.js 2.4 has no floating bars, so each is stacked on a clear one. A group with fewer than five priced events has no bar, and an event with nothing priced is left out and counted.
   - *Years* moved from the top of *Overview* to the one chart it changes. On *Money* it is at the top, because it changes both.
   - Not ported from the old branch: full price for each event. The tab is about LNL's own work only.
+- 2026-12-23: the maintainer asked for every remaining phase, a reports section and a split between finance's reports and analytics, built overnight on `analytics-phases` with a commit after each.
+- 2026-12-23: **Phase 2 built,** the *Timing* tab: busy weeks and starting hours as heatmaps, notice, and days with events at once. The app became a module for each tab with one view and one template, and `test_tabs.py` checks every tab and chart. A heatmap is stacked bars in the site's own Chart.js, because the libraries that draw one need a newer Chart.js that can't share a page with it (C8 expected a new library).

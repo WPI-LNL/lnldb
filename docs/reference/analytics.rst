@@ -2,7 +2,7 @@ Analytics
 =========
 
 Charts that show officers how LNL is doing, a tab for each topic. *Overview* has how many events, when, who for and
-what they used, and one term against another. *Money* has what the work was worth and what a typical event comes to. The plan, its decisions and the charts still to come are in
+what they used, and one term against another. *Timing* has when LNL is busy and how far ahead people ask. *Money* has what the work was worth and what a typical event comes to. The plan, its decisions and the charts still to come are in
 ``docs/plans/event-analytics.md``.
 
 How it works
@@ -15,8 +15,10 @@ How it works
   the place the rest of the site takes it: prices and client types from ``finance/activity.py``, fiscal years from
   finance, terms from ``events/terms.py``, and which events are films from ``events.models``. Nothing imports
   ``analytics``.
-- Each tab has a view (``analytics.views.page`` and ``money_page``), its own ``CHARTS``, ``tiles`` and ``NOTES``
-  (``analytics/charts.py`` and ``analytics/money.py``), and one template. The view loads every show once with ``analytics.charts.load``, which calls
+- A tab is a module (``overview.py``, ``timing.py``, ``money.py``) with a ``TITLE``, a ``load``, its ``CHARTS``,
+  ``tiles`` and ``NOTES``, and ``selects`` when it has choices at the top. ``analytics/charts.py`` has what they share.
+  One view (``analytics.views.page``) and one template draw them all, from ``views.TABS``.
+- A tab loads every show once with ``analytics.charts.load``, which calls
   ``finance.activity.load_work`` without their bills, hired gear or one-off charges, and hands the same list to every
   chart.
 - It loads only the days a chart reads (``charts.stretches``): last fiscal year and this one, the older years asked
@@ -58,6 +60,18 @@ The Overview tab
   service value is, in the words finance's reports use (``finance.reports.SERVICE_VALUE_NOTE``), and which events
   count.
 
+The Timing tab
+--------------
+
+``/db/analytics/timing/``. It counts events and never reads a price, so every show is loaded without one.
+
+- **Busy weeks.** A heatmap: a row for each term, a cell for each week of it. A week a term doesn't have, or hasn't come
+  to, has no cell, and one with no events is the palest.
+- **When events start.** A heatmap of weekday by hour, over the years chosen. An event with ``time_unknown`` is left out.
+- **How far ahead people ask.** From ``submitted_on`` to the start, in the bands of ``timing.NOTICE``. An event put in
+  after it started says nothing about notice, so it is gray and apart.
+- **Days with events at once.** From each event's start to its end. One ending as another starts is not at once.
+
 The Money tab
 -------------
 
@@ -92,17 +106,17 @@ Rules every chart keeps
 Adding a chart
 --------------
 
-A chart is one function and one row in its tab's ``CHARTS`` (``analytics/charts.py`` or ``analytics/money.py``). It
+A chart is one function and one row in its tab's ``CHARTS`` (such as ``analytics/overview.py``). It
 needs no view, template or script.
 
-1. Write a function in ``analytics/charts.py`` that takes the loaded shows (``finance.activity.Work`` rows) and the
+1. Write a function in the tab's module that takes the loaded shows (``finance.activity.Work`` rows) and the
    ``Ask`` (today, the years, the choices, the term) and returns an ``Answer``: the labels, a ``Series`` for each line
-   or set of bars, the unit (``COUNT`` or ``MONEY``), the shape (``STACKED``, ``LINES``, ``BARS`` or
-   ``RANGE``) and ``covers``, the
+   or set of bars, the unit (``COUNT`` or ``MONEY``), the shape (``STACKED``, ``LINES``, ``BARS``,
+   ``RANGE`` or ``HEAT``) and ``covers``, the
    few words under the chart that say what it counts.
 2. Add ``Chart('its-key', 'Its title', the_function)`` to ``CHARTS``. ``wide=True`` gives it the page's whole width.
-3. Write one test for its sums in ``analytics/tests/test_charts.py``. The tests that loop over ``CHARTS`` already
-   check it on an empty database, on invented events and for the number of queries.
+3. Write one test for its sums in ``analytics/tests/``. ``test_tabs.py`` already checks every chart on an
+   empty database, on invented events and for the number of queries.
 
 A comparison or a breakdown for the first chart is a row in ``COUNTS``, ``SPLITS`` or ``PER`` in the same file. A split
 that reads a show's priced lines says ``priced=True``, so the shows older than last fiscal year are loaded with their
@@ -118,13 +132,31 @@ color alone, and the points of a gray column (*No term*) stand apart in gray wit
 Each chart's card has the id ``chart-<key>``, and a chart's own form sends its choices to that id, so the page comes
 back at the chart that was changed and not at its top.
 
-A new tab is a module with ``CHARTS``, ``tiles`` and ``NOTES``, a view that calls ``_tab``, an address and a ``Tab`` in
-``data/navigation.py``. A ``RANGE`` chart takes its first three series as the low end, the median and the high end. A
+A new tab is a module like the others, a row in ``views.TABS``, an address and a ``Tab`` in ``data/navigation.py``. The
+tests in ``analytics/tests/test_tabs.py`` then check it. A choice of its own is a ``charts.Choice``. A ``HEAT`` chart is a
+heatmap: a row for each label and a column for each series, shaded in the ``--lnl-heat-*`` tokens. It is made of stacked
+bars, because the site's Chart.js (2.4) has no heatmap and a newer one can't share a page with it. A ``RANGE`` chart takes its first three series as the low end, the median and the high end. A
 series that isn't ``drawn`` is only in the table and the CSV.
 
-Charts
-------
+What the tabs share
+-------------------
 .. automodule:: analytics.charts
+    :members:
+    :undoc-members:
+
+-----
+
+The Overview tab's charts
+-------------------------
+.. automodule:: analytics.overview
+    :members:
+    :undoc-members:
+
+-----
+
+The Timing tab's charts
+-----------------------
+.. automodule:: analytics.timing
     :members:
     :undoc-members:
 

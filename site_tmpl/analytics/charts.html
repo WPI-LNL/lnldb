@@ -1,4 +1,4 @@
-{# An analytics tab. Every card is one row of the tab's CHARTS (analytics/charts.py, money.py), drawn by analytics.js. #}
+{# An analytics tab. Every card is one row of the tab's CHARTS, drawn by analytics.js. #}
 {% extends 'base_admin.html' %}
 {% load static append_get finance_extras %}
 {% block title %}{% if title != 'Analytics' %}{{ title }} | {% endif %}Analytics | Lens and Lights at WPI{% endblock %}
@@ -34,7 +34,7 @@
                 <p class="lnl-empty">{{ card.answer.empty }}</p>
             {% else %}
                 {# A canvas can't be read aloud or copied, so the same figures are in the table under it. #}
-                <div class="lnl-chart">
+                <div class="lnl-chart{% if card.answer.height %} {{ card.answer.height }}{% elif card.chart.tall %} is-tall{% endif %}">
                     <canvas data-lnl-chart="{{ card.chart.key }}" role="img" aria-label="{{ card.title }}. The figures are under Show figures."></canvas>
                 </div>
                 {% if card.answer.covers %}<p class="lnl-chart-covers">{{ card.answer.covers }}</p>{% endif %}
@@ -52,7 +52,7 @@
                                 {% for label, values in card.answer.rows %}
                                     <tr>
                                         <th scope="row">{{ label }}</th>
-                                        {% for value, is_money in values %}<td class="lnl-num">{% if value is None %}<span class="lnl-na" title="{{ card.answer.missing }}">&mdash;</span>{% elif is_money %}{{ value|money }}{% else %}{{ value }}{% endif %}</td>{% endfor %}
+                                        {% for value, is_money in values %}<td class="lnl-num">{% if value is None %}<span class="lnl-na" title="{{ card.answer.missing }}">&mdash;</span>{% elif is_money %}{{ value|money }}{% else %}{{ value }}{% if card.answer.percent %}%{% endif %}{% endif %}</td>{% endfor %}
                                     </tr>
                                 {% endfor %}
                             </tbody>
