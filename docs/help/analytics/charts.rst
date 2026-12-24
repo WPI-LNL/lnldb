@@ -68,6 +68,18 @@ These come from the prices on each event, not from bills or payments. Hired-in g
 so a bill can come to more.
 
 
+What is on Crew
+---------------
+
+- **Crew-hours by term** has the hours people worked, by department. Under *Count* you can see how many people worked.
+- **How the work is shared** has how many people did a little and how many did a lot.
+- **Who stays** follows the people who started each year: the share of them who worked again one, two or more years on.
+- **New people** has how many worked, and were crew chief, for the first time.
+- **Events with a crew chief** and **Crew chief reports** show the ones that had none, and the reports still missing.
+
+Nobody is named. An hours entry far longer than its event is taken for a typing mistake and left out.
+
+
 Narrowing it down
 -----------------
 

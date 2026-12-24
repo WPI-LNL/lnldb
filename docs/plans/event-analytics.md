@@ -253,6 +253,8 @@ The one phase that changes events and finance. It moves finance's figures, so re
 
 ### Phase 7: crew
 
+**Built 2026-12-24,** as the *Crew* tab.
+
 - **Shows:** crew-hours and people who worked by term; how the work is shared (hour bands, the share done by the ten with the most); who stays, as a heatmap by the year of someone's first hours; people working for the first time and first-time crew chiefs; held events that needed crew and had no chief; crew chief reports owed, written and missing; projection hours.
 - **Needs:** hours, check-ins, `Position` rows by tier and department, reports and trainings, loaded in a fixed number of queries.
 - **Rules:** C3 and C7. Reports owed come from `events.reports`. Activation is never copied: link to the Secretary dashboard. A check-in with no hours counts as an event worked. No table of people by name (see "Not planned").
@@ -390,3 +392,4 @@ On 2026-12-23 the maintainer answered the rest: D12 to D17, A6, C3, C7 and C8, w
 - 2026-12-24: **Phase 3 built.** *Still to come* on the first chart: booked events as one paler part of each bar, whatever the split (a paler shade of every group would have doubled the legend), and the ones not confirmed yet when asked for. A term with only bookings gets a column, *C27 to come*. `finance.activity.load_coming` reads them; the tiles and every other chart still count held events only. A past event nobody confirmed is a data problem and is on no chart.
 - 2026-12-24: **Phase 5 built,** the *Clients* tab: new and returning clients, the busiest clients year by year as a heatmap, events per building beside last year, and what each building books. Only the heatmap of clients names anyone, and it follows the same rule as *Who we work for*.
 - 2026-12-24: **Phases 10 and 11 built** together. *Building* and *Funding* are at the top of every tab and are filters on the load. `Milestone` (migration 0003) is edited in the admin, and each chart of terms or years marks it with a numbered dashed line, named in the words under the chart.
+- 2026-12-24: **Phase 7 built,** the *Crew* tab: hours by department or people by term, how the work is shared, who stays as a heatmap, new people, events with no crew chief, and reports written and missing. Not built: trainings and PIT levels passed (the Secretary's and the Head Projectionist's pages have them) and the share of hours with a check-in. Projection hours are the *Projection* department on the first chart.

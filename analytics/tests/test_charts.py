@@ -359,7 +359,7 @@ class LoadTests(Shows, TestCase):
         # Every choice the first chart offers draws on the shows loaded for it.
         for count in charts.COUNTS:
             for split in overview.SPLITS:
-                for per in overview.PER:
+                for per in charts.PER:
                     ask = Ask(TODAY, years, count=count, split=split, per=per, term=terms.term_for(TODAY))
                     work = overview.load(ask)
                     for chart in CHARTS:

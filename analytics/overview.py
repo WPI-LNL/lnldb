@@ -7,14 +7,13 @@ from events import terms
 from events.models import EventKind
 from events.states import UNDECIDED, State
 from finance import activity
-from finance.models import ZERO, ClientType, dollars, fiscal_year_bounds, fiscal_year_for
+from finance.models import ZERO, ClientType, dollars
 from finance.reports import Column, Stat
 
 from . import charts
-from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, COUNTS, GRAY, LINES, MONEY, MOST, NOTHING, PURPLE, STACKED,
-                     VALUE_NOTES, YEAR_BEFORE, Answer, Chart, Choice, Select, Series, rental_fee_of, counting_for, during,
-                     shows_this_year, started_terms, year_labels, year_spans,
-                     years_select)
+from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, COUNTS, GRAY, LINES, MONEY, MOST, NO_TERM, NOTHING, PER, PURPLE,
+                     STACKED, VALUE_NOTES, YEAR_BEFORE, Answer, Chart, Choice, Select, Series, columns, counting_for,
+                     during, per_select, rental_fee_of, shows_this_year, started_terms, years_select)
 
 TITLE = 'Analytics'
 #: What the foot of the tab says.
@@ -26,8 +25,8 @@ NOTES = (
 )
 #: How many clients "Who we work for" names.
 TOP_CLIENTS = 10
-#: The labels for what a chart can't place or name, and the steps either side of a term's weeks.
-NO_TERM, OTHER, NOTHING_BOOKED = 'No term', 'Other', 'Nothing booked'
+#: The labels for what a chart can't name, and the steps either side of a term's weeks.
+OTHER, NOTHING_BOOKED = 'Other', 'Nothing booked'
 #: The first chart's group for LNL's fee on hired-in gear, which belongs to no service.
 RENTAL_FEE = 'Rental fee'
 NO_CLIENT = 'No client on file'
@@ -72,35 +71,11 @@ SPLITS = {
     'client': Split('Client type', _by_client_type),
     'service': Split('Service', _by_service, overlaps=True, priced=True),
 }
-PER = {'term': 'Term', 'year': 'Fiscal year'}
 #: What the first chart shows of events still to come, apart from the ones held.
 COMING = Choice('coming', 'Still to come', (('booked', 'Booked'), ('all', 'Booked and not confirmed'),
                                             ('none', 'Leave out')))
 #: What each is called, the statuses it holds and its color.
 STAGES = {'Booked': ((State.CONFIRMED,), '--lnl-chart-booked'), 'Not confirmed yet': (UNDECIDED, '--lnl-chart-unsure')}
-
-
-def _columns(work, ask):
-    """The first chart's columns: their labels, the days of each, and a function placing a show in one (or None, for a show outside them)."""
-    if ask.per == 'year':
-        years = sorted(ask.years)
-        place = {year: index for index, year in enumerate(years)}
-        return year_labels(ask), year_spans(ask), lambda item: place.get(fiscal_year_for(item.day))
-    booked = [item.day for shows in ask.coming.values() for item in shows]
-    shown = [term for term in activity.terms_in(ask.years)
-             if term.first <= ask.today or any(term.first <= day <= term.last for day in booked)]
-    labels = [term.code + (' to come' if term.first > ask.today else ' so far' if term.last > ask.today else '')
-              for term in shown]
-    place = {(term.term, term.year): index for index, term in enumerate(shown)}
-    find, opens = terms.finder(), fiscal_year_bounds(min(ask.years))[0]
-
-    def column(item):
-        term = find(item.day)
-        if term is not None:
-            return place.get((term.term, term.year))
-        # A day no term is typed in for: nothing is guessed, so it gets a column of its own.
-        return len(shown) if item.day >= opens else None
-    return labels + [NO_TERM], [(term.first, term.last) for term in shown], column
 
 
 def _add_up(work, column, split, counting, width):
@@ -163,7 +138,7 @@ def over_time(work, ask):
     """Events by term: what LNL did in each term or fiscal year, counted or priced, split one way."""
     counting, split = counting_for(ask, ask.count), SPLITS[ask.split]
     overlaps = split.overlaps and counting.unit == COUNT
-    labels, spans, column = _columns(work, ask)
+    labels, spans, column = columns(ask)
     figures, colors, totals = _add_up(work, column, split, counting, len(labels))
 
     ranked = sorted(figures, key=lambda label: (-totals[label], label))
@@ -261,7 +236,7 @@ def _over_time_selects(ask):
     return [years_select(ask),
             Select('count', 'Count', tuple((key, row.label) for key, row in COUNTS.items()), ask.count),
             Select('split', 'Split by', tuple((key, row.label) for key, row in SPLITS.items()), ask.split),
-            Select('per', 'Per', tuple(PER.items()), ask.per), COMING.select(ask)]
+            per_select(ask), COMING.select(ask)]
 
 
 def _term_selects(ask):

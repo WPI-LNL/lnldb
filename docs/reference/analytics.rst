@@ -2,7 +2,8 @@ Analytics
 =========
 
 Charts that show officers how LNL is doing, a tab for each topic. *Overview* has how many events, when, who for and
-what they used, and one term against another. *Timing* has when LNL is busy and how far ahead people ask. *Clients* has who comes back and where events are. *Money* has what the work was worth and what a typical event comes to. The plan, its decisions and the charts still to come are in
+what they used, and one term against another. *Timing* has when LNL is busy and how far ahead people ask. *Clients* has who comes back and where events are. *Money* has what the work was worth and what a typical event comes to. *Crew* has the
+hours worked, who stays, and crew chiefs and their reports. The plan, its decisions and the charts still to come are in
 ``docs/plans/event-analytics.md``.
 
 How it works
@@ -15,7 +16,7 @@ How it works
   the place the rest of the site takes it: prices and client types from ``finance/activity.py``, fiscal years from
   finance, terms from ``events/terms.py``, and which events are films from ``events.models``. Nothing imports
   ``analytics``.
-- A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``money.py``) with a ``TITLE``, a ``load``, its ``CHARTS``,
+- A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``money.py``, ``crew.py``) with a ``TITLE``, a ``load``, its ``CHARTS``,
   ``tiles`` and ``NOTES``, and ``selects`` when it has choices at the top. ``analytics/charts.py`` has what they share.
   One view (``analytics.views.page``) and one template draw them all, from ``views.TABS``.
 - A tab loads every show once with ``analytics.charts.load``, which calls
@@ -104,6 +105,23 @@ bills, so every show is loaded with its prices.
 - **The typical event.** For each client type or kind of event (*Split by*), over the years chosen, a bar for the middle
   half of its events and a mark at the median. An event with nothing priced is left out and counted under the chart. A
   group with fewer than five priced events (``money.FEWEST``) is in the table and has no bar.
+
+The Crew tab
+------------
+
+``/db/analytics/crew/``. It reads hours, check-ins, crew chiefs and reports (``analytics.crew.load``), never prices, and
+names nobody. Hours count on an event whose kind has ``counts_for_activity`` on, called off or not. A row with more than
+72 hours beyond its event's length (``crew.SETUP_AND_STRIKE``) is a typing mistake: it is in no figure, and the first
+chart says how many were left out.
+
+- **Crew-hours by term.** By department, or how many people worked (hours or a check-in). *General* is hours under no
+  department.
+- **How the work is shared.** People by how many hours they worked that year, and the share the busiest ten did.
+- **Who stays.** A heatmap: of the people whose first hours on file were in each year, the share who worked again in each
+  year after. It follows at least six years, whatever *Years* says.
+- **New people.** Who worked, and who was crew chief, for the first time on file.
+- **Events with a crew chief.** Events held, of kinds that need crew, with a crew chief and without.
+- **Crew chief reports.** Written and missing, by ``events.reports.duties``, the rule the Hall of Shame reads.
 
 What every tab can be narrowed to
 ---------------------------------
@@ -203,6 +221,14 @@ The Clients tab's charts
 The Money tab's charts
 ----------------------
 .. automodule:: analytics.money
+    :members:
+    :undoc-members:
+
+-----
+
+The Crew tab's charts
+---------------------
+.. automodule:: analytics.crew
     :members:
     :undoc-members:
 

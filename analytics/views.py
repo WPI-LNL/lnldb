@@ -19,13 +19,14 @@ from finance.models import fiscal_year_for, money
 from finance.reports import csv_cell
 from finance.views.reports import csv_response
 
-from . import charts, clients, overview, timing
+from . import charts, clients, crew, overview, timing
 from . import money as money_tab
 from .charts import FUNDING, YEARS, Ask, Select
 from .models import Milestone
 
 #: Each tab's charts, by its key in ``urls.py``.
-TABS = {'overview': overview, 'timing': timing, 'clients': clients, 'money': money_tab}
+TABS = {'overview': overview, 'timing': timing, 'clients': clients, 'money': money_tab,
+        'crew': crew}
 #: Whether service value has LNL's fee on hired-in gear added. The first is what the page opens on.
 FEES = (('with', 'With rental fee'), ('without', 'Without rental fee'))
 #: What the address carries that isn't a choice to keep.
@@ -50,7 +51,7 @@ def _ask(request, today, places):
     return Ask(today, tuple(range(year - back + 1, year + 1)),
                count=_one_of(params, 'count', charts.COUNTS, Ask.count),
                split=_one_of(params, 'split', overview.SPLITS, Ask.split),
-               per=_one_of(params, 'per', overview.PER, Ask.per), term=term,
+               per=_one_of(params, 'per', charts.PER, Ask.per), term=term,
                against=_one_of(params, 'against', [charts.NOTHING, *others], charts.YEAR_BEFORE),
                rental_fee=params.get('fee') != 'without', partition=params.get('projection') or 'show',
                user=request.user, picks=params, building=int(building) if building else None)

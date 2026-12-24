@@ -346,6 +346,7 @@ AREAS = [
         Tab('Timing', 'analytics:timing', 'analytics.view_analytics'),
         Tab('Clients', 'analytics:clients', 'analytics.view_analytics'),
         Tab('Money', 'analytics:money', 'analytics.view_analytics'),
+        Tab('Crew', 'analytics:crew', 'analytics.view_analytics'),
     ]),
 ]
 

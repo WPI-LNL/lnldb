@@ -45,6 +45,9 @@ SHADES = tuple('--lnl-heat-%d' % n for n in range(6))
 SHADE_INK = ('--lnl-heat-ink', '--lnl-heat-ink-strong')
 #: A chart of more rows than the first is drawn taller, and of more than the second taller still.
 MANY_ROWS, VERY_MANY_ROWS = 12, 30
+#: What a chart can have a column for, and the column of days no term is typed in for.
+PER = {'term': 'Term', 'year': 'Fiscal year'}
+NO_TERM = 'No term'
 #: How many fiscal years a chart can cover. The first is what a page opens on.
 YEARS = ('3', '5', '10')
 #: A chart has at most this many series. The smallest are added up as Other.
@@ -304,6 +307,30 @@ def during(work, period):
     return [item for item in work if period.first <= item.day <= period.last]
 
 
+def columns(ask):
+    """The columns of a chart of terms or fiscal years, whichever ``ask.per`` says: their labels, the days of each,
+    and a function placing anything with a ``day`` in one (or None, for a day outside them)."""
+    if ask.per == 'year':
+        years = sorted(ask.years)
+        place = {year: index for index, year in enumerate(years)}
+        return year_labels(ask), year_spans(ask), lambda item: place.get(fiscal_year_for(item.day))
+    booked = [item.day for shows in ask.coming.values() for item in shows]
+    shown = [term for term in activity.terms_in(ask.years)
+             if term.first <= ask.today or any(term.first <= day <= term.last for day in booked)]
+    labels = [term.code + (' to come' if term.first > ask.today else ' so far' if term.last > ask.today else '')
+              for term in shown]
+    place = {(term.term, term.year): index for index, term in enumerate(shown)}
+    find, opens = terms.finder(), fiscal_year_bounds(min(ask.years))[0]
+
+    def column(item):
+        term = find(item.day)
+        if term is not None:
+            return place.get((term.term, term.year))
+        # A day no term is typed in for: nothing is guessed, so it gets a column of its own.
+        return len(shown) if item.day >= opens else None
+    return labels + [NO_TERM], [(term.first, term.last) for term in shown], column
+
+
 def in_years(work, ask):
     """The shows of the fiscal years asked for."""
     return [item for item in work if fiscal_year_for(item.day) in ask.years]
@@ -363,6 +390,10 @@ VALUE_WITH_FEE = Counting('Service value with rental fee', 'Service value of eve
 def counting_for(ask, count):
     """What ``count`` counts. Service value is the one the page's rental fee choice changes."""
     return VALUE_WITH_FEE if count == 'value' and ask.rental_fee else COUNTS[count]
+
+
+def per_select(ask):
+    return Select('per', 'Per', tuple(PER.items()), ask.per)
 
 
 def years_select(ask):
