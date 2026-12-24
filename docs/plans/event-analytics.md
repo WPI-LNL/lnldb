@@ -210,6 +210,8 @@ None is scheduled (D1). They are in the order this plan would suggest, but any c
 
 ### Phase 3: what's coming
 
+**Built 2026-12-24,** on the Overview tab's first chart.
+
 - **Shows:** booked events as a lighter part of each bar, and a tick for events not confirmed yet (off by default).
 - **Needs:** events that are confirmed and not yet held, which `load_work` leaves out. Stages: Held (Happened, Reviewed, Closed), Booked (Confirmed), Not confirmed (Expected, Requested, Accepted).
 - **Learned:** a confirmed event that has ended counts as held, because the scheduled job that marks it may not have run. A past event still not confirmed is a data problem, not an event.
@@ -379,3 +381,4 @@ On 2026-12-23 the maintainer answered the rest: D12 to D17, A6, C3, C7 and C8, w
   - Not ported from the old branch: full price for each event. The tab is about LNL's own work only.
 - 2026-12-23: the maintainer asked for every remaining phase, a reports section and a split between finance's reports and analytics, built overnight on `analytics-phases` with a commit after each.
 - 2026-12-23: **Phase 2 built,** the *Timing* tab: busy weeks and starting hours as heatmaps, notice, and days with events at once. The app became a module for each tab with one view and one template, and `test_tabs.py` checks every tab and chart. A heatmap is stacked bars in the site's own Chart.js, because the libraries that draw one need a newer Chart.js that can't share a page with it (C8 expected a new library).
+- 2026-12-24: **Phase 3 built.** *Still to come* on the first chart: booked events as one paler part of each bar, whatever the split (a paler shade of every group would have doubled the legend), and the ones not confirmed yet when asked for. A term with only bookings gets a column, *C27 to come*. `finance.activity.load_coming` reads them; the tiles and every other chart still count held events only. A past event nobody confirmed is a data problem and is on no chart.

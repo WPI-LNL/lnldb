@@ -135,8 +135,8 @@ class Ask:
     the second chart follows and ``against`` what it is compared with (``YEAR_BEFORE``, ``NOTHING`` or a term's code).
     ``visible`` is the ids of the events this reader may see by name (None for every one), ``rental_fee`` whether
     service value has LNL's fee on hired-in gear added to it. ``partition`` is the Event Production and Projection
-    switch (``show``, ``hide`` or ``only``), ``user`` who is reading, and ``picks`` the address, for a tab's own ``Choice``
-    rows."""
+    switch (``show``, ``hide`` or ``only``), ``user`` who is reading, ``picks`` the address, for a tab's own ``Choice``
+    rows, and ``coming`` the shows still to come that a tab loaded, by what to call them."""
     today: object
     years: tuple
     count: str = 'events'
@@ -149,6 +149,7 @@ class Ask:
     partition: str = 'show'
     user: object = None
     picks: dict = field(default_factory=dict)
+    coming: dict = field(default_factory=dict)
 
     @property
     def fiscal_year(self):
@@ -188,6 +189,17 @@ def stretches(ask):
     return started_between(recent), days if older else None
 
 
+def _side(ask):
+    """What narrows every load on a page, as filters on events."""
+    return [q for q in (projection_q(ask.partition),) if q is not None]
+
+
+def _hired(ask, priced):
+    """What to load with every show. Only the hired gear, in the form ``Work.rental_fee`` reads it: ``costs=True`` would
+    load every other charge as well."""
+    return ('kind', *([Prefetch('rentals', to_attr='priced_rentals')] if ask.rental_fee and priced else []))
+
+
 def load(ask, priced=False, recent_priced=True, related=()):
     """Every show the page's charts read, loaded once, without their bills or anything but their services and extras
     (and the gear hired in for them, when service value has the rental fee added), and ``related`` besides.
@@ -195,19 +207,21 @@ def load(ask, priced=False, recent_priced=True, related=()):
     The shows older than last fiscal year are loaded without their prices (their ``lines`` is None), which is most of
     what a long list costs, unless the tab says a chart reads them (``priced``). A tab that only counts events asks for
     none at all (``recent_priced=False``)."""
-    side = [q for q in (projection_q(ask.partition),) if q is not None]
 
     def shows(days, prices=True):
-        # Only the hired gear, in the form Work.rental_fee reads it. costs=True would load every other charge as well.
-        hired = [Prefetch('rentals', to_attr='priced_rentals')] if ask.rental_fee and prices else []
         return activity.load_work(None, None, ask.today, billed=False, costs=False, priced=prices,
-                                  related=('kind', *hired, *related), filters=(days, *side))
+                                  related=(*_hired(ask, prices), *related), filters=(days, *_side(ask)))
     recent, older = stretches(ask)
     if older is None:
         return shows(recent, recent_priced)
     if priced == recent_priced:
         return shows(recent | older, priced)
     return shows(older, priced) + shows(recent, recent_priced)
+
+
+def load_coming(ask, states, priced):
+    """The shows still to come in these states, narrowed as ``load``'s are."""
+    return activity.load_coming(states, ask.today, _hired(ask, priced), priced, _side(ask))
 
 
 def visible(ask, work):

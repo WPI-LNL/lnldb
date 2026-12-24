@@ -26,7 +26,8 @@ How it works
   without their prices (their ``lines`` is ``None``) unless the first chart counts service value or is split by
   service. The Projection switch is a filter on the load. A chart's CSV loads the older years only for a chart marked
   ``all_years`` in ``CHARTS``, so mark a new chart that reads ``ask.years``.
-- Tests, called-off events and events still to come are left out, as in finance's reports. An event later today is still to come.
+- Tests, called-off events and events still to come are left out, as in finance's reports, except where a chart shows what
+  is booked. An event later today is still to come.
 - Every choice is in the address (``years``, ``projection``, ``count``, ``split``, ``per``, ``term``,
   ``against``, ``fee``, ``typical``), so a view of the
   page can be bookmarked or sent. A choice the address gets wrong falls back to what the page opens on.
@@ -48,7 +49,9 @@ The Overview tab
 - **Events by term.** *Years* is how many fiscal years it covers. It opens as events, by kind, per term. *Count* is events or service value, *Split by* is the
   kind of event, the client type or the service, and *Per* is the term or the fiscal year. A term is whole and in the
   fiscal year its classes start in (``finance.activity.terms_in``), so it agrees with finance's *Event activity*
-  report. An event on a day no term is typed in for goes in a gray *No term* column.
+  report. *Still to come* adds the confirmed events that haven't started (*Booked*) as a paler part of the bar, whatever
+  the split, and the ones not confirmed yet if they are asked for (``finance.activity.load_coming``). Nothing else on
+  the page counts them. An event on a day no term is typed in for goes in a gray *No term* column.
 - **One term against another.** Events held, added up week by week. It opens on this term and the same one a year
   before; ``?term=`` and ``?against=`` take any term that has begun, and ``against=none`` draws one line. Weeks run Monday to Sunday and the week classes
   start in is week 1 (``events.terms.week_of``). The days before it are one step, *Before classes*, and the days after

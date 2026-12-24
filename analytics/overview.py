@@ -5,13 +5,14 @@ from typing import Callable
 
 from events import terms
 from events.models import EventKind
+from events.states import UNDECIDED, State
 from finance import activity
 from finance.models import ZERO, ClientType, dollars, fiscal_year_bounds, fiscal_year_for
 from finance.reports import Column, Stat
 
 from . import charts
 from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, COUNTS, GRAY, LINES, MONEY, MOST, NOTHING, PURPLE, STACKED,
-                     VALUE_NOTES, YEAR_BEFORE, Answer, Chart, Select, Series, rental_fee_of, counting_for, during, fy,
+                     VALUE_NOTES, YEAR_BEFORE, Answer, Chart, Choice, Select, Series, rental_fee_of, counting_for, during, fy,
                      shows_this_year, started_terms, years_select)
 
 TITLE = 'Analytics'
@@ -71,6 +72,11 @@ SPLITS = {
     'service': Split('Service', _by_service, overlaps=True, priced=True),
 }
 PER = {'term': 'Term', 'year': 'Fiscal year'}
+#: What the first chart shows of events still to come, apart from the ones held.
+COMING = Choice('coming', 'Still to come', (('booked', 'Booked'), ('all', 'Booked and not confirmed'),
+                                            ('none', 'Leave out')))
+#: What each is called, the statuses it holds and its color.
+STAGES = {'Booked': ((State.CONFIRMED,), '--lnl-chart-booked'), 'Not confirmed yet': (UNDECIDED, '--lnl-chart-unsure')}
 
 
 def _columns(work, ask):
@@ -80,8 +86,11 @@ def _columns(work, ask):
         labels = [fy(year) + (' so far' if year == ask.fiscal_year else '') for year in years]
         place = {year: index for index, year in enumerate(years)}
         return labels, lambda item: place.get(fiscal_year_for(item.day))
-    shown = [term for term in activity.terms_in(ask.years) if term.first <= ask.today]
-    labels = [term.code + (' so far' if term.last > ask.today else '') for term in shown]
+    booked = [item.day for shows in ask.coming.values() for item in shows]
+    shown = [term for term in activity.terms_in(ask.years)
+             if term.first <= ask.today or any(term.first <= day <= term.last for day in booked)]
+    labels = [term.code + (' to come' if term.first > ask.today else ' so far' if term.last > ask.today else '')
+              for term in shown]
     place = {(term.term, term.year): index for index, term in enumerate(shown)}
     find, opens = terms.finder(), fiscal_year_bounds(min(ask.years))[0]
 
@@ -122,11 +131,28 @@ def _other(work, column, split, counting, figures, rest, overlaps):
     return other
 
 
-def _notes(counting, split, per, overlaps):
+def _to_come(ask, column, counting, width):
+    """A series for each stage of events still to come: one figure a column, whatever the split, so they stand apart from
+    what has happened."""
+    found = []
+    for stage, shows in ask.coming.items():
+        data = [counting.zero] * width
+        for item in shows:
+            index = column(item)
+            if index is not None:
+                data[index] += counting.of(item)
+        if any(data):
+            found.append(Series(stage, data, STAGES[stage][1]))
+    return found
+
+
+def _notes(counting, split, per, overlaps, coming):
     """The line under the first chart: what it counts, and what a reader could otherwise take wrongly."""
     notes = ['%s, by %s.' % (counting.covers, split.label.lower())]
     if overlaps:
         notes.append('An event counts under each service it booked.')
+    if coming:
+        notes.append('Booked is confirmed and still to come.')
     if per == 'term':
         notes.append('Each term is whole, in the fiscal year its classes start in, so a few days of July count in the '
                      'E-Term before, and those of the first year shown are left out.')
@@ -141,18 +167,21 @@ def over_time(work, ask):
     figures, colors, totals = _add_up(work, column, split, counting, len(labels))
 
     ranked = sorted(figures, key=lambda label: (-totals[label], label))
-    kept, rest = (ranked, []) if len(ranked) <= MOST else (ranked[:MOST - 1], ranked[MOST - 1:])
+    coming = _to_come(ask, column, counting, len(labels))
+    most = MOST - len(coming)
+    kept, rest = (ranked, []) if len(ranked) <= most else (ranked[:most - 1], ranked[most - 1:])
     palette = iter(COLORS)
     series = [Series(label, figures[label], colors[label] or next(palette)) for label in kept]
     if rest:
         series.append(Series(OTHER, _other(work, column, split, counting, figures, rest, overlaps), next(palette)))
-    if ask.per == 'term' and not any(row[-1] for row in figures.values()):
+    series += coming
+    if ask.per == 'term' and not any(each.data[-1] for each in series):
         # Every show has a term, so the No term column is left out.
         labels = labels[:-1]
         for each in series:
             each.data = each.data[:-1]
     return Answer(labels, series, PER[ask.per], counting.unit, LINES if overlaps else STACKED,
-                  _notes(counting, split, ask.per, overlaps),
+                  _notes(counting, split, ask.per, overlaps, coming),
                   title='%s by %s' % (counting.label, PER[ask.per].lower()), muted=(NO_TERM,))
 
 
@@ -232,7 +261,7 @@ def _over_time_selects(ask):
     return [years_select(ask),
             Select('count', 'Count', tuple((key, row.label) for key, row in COUNTS.items()), ask.count),
             Select('split', 'Split by', tuple((key, row.label) for key, row in SPLITS.items()), ask.split),
-            Select('per', 'Per', tuple(PER.items()), ask.per)]
+            Select('per', 'Per', tuple(PER.items()), ask.per), COMING.select(ask)]
 
 
 def _term_selects(ask):
@@ -247,7 +276,11 @@ def _term_selects(ask):
 def load(ask):
     """The shows, and which of this year's this reader may see the client of. The older ones have their prices only when
     the first chart reads them: a count in money, or a split that says ``priced``."""
-    work = charts.load(ask, priced=COUNTS[ask.count].unit == MONEY or SPLITS[ask.split].priced)
+    priced = COUNTS[ask.count].unit == MONEY or SPLITS[ask.split].priced
+    work = charts.load(ask, priced=priced)
+    stages = {'booked': ['Booked'], 'all': list(STAGES), 'none': []}[COMING.of(ask)]
+    coming = charts.load_coming(ask, [state for stage in stages for state in STAGES[stage][0]], priced) if stages else []
+    ask.coming = {stage: [item for item in coming if item.event.state in STAGES[stage][0]] for stage in stages}
     if ask.user is not None:
         ask.visible = charts.visible(ask, shows_this_year(work, ask))
     return work

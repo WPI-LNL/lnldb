@@ -103,6 +103,9 @@
     /* A series that is only there to compare against (last year), or can't be placed. It stays behind the others,
        so it is darker on a dark page. */
     --lnl-chart-quiet: var(--lnl-muted);
+    /* Events still to come: booked, and not confirmed yet. Paler than what has happened. */
+    --lnl-chart-booked: #a0cbe8;
+    --lnl-chart-unsure: #f3d9a4;
     /* A heatmap's cells, from nothing to the most, and the figure written on a pale cell and on a strong one. */
     --lnl-heat-0: #f1f4f7;
     --lnl-heat-1: #d6e4f2;

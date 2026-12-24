@@ -435,3 +435,31 @@ class LoadTests(Shows, TestCase):
         self.assertEqual(self.names(self.ask(partition='only')), ['A Film'])
         self.assertNotIn('A Film', self.names(self.ask(partition='hide')))
         self.assertEqual(len(self.names(self.ask(partition='hide'))) + 1, len(self.names(self.ask())))
+
+
+class ComingTests(Shows, TestCase):
+    """Events still to come on the first chart: apart from what was held, and only the ones it was asked for."""
+
+    def setUp(self):
+        super().setUp()
+        self.booked = self.book(show('Next Week', when(2026, 10, 9), self.student), self.l2)
+        self.asked = self.book(show('Maybe', when(2026, 10, 10), self.student, approved=False), self.s2)
+
+    def test_booked_events_are_a_series_of_their_own_and_nothing_held_moves(self):
+        figures = self.figures(self.answer('over-time'))
+        self.assertEqual(figures.pop('Booked')[-1], 1)
+        self.assertNotIn('Not confirmed yet', figures)
+        self.assertEqual(figures, self.figures(self.answer('over-time', picks={'coming': 'none'})))
+
+    def test_events_not_confirmed_yet_show_only_when_asked_for(self):
+        answer = self.answer('over-time', picks={'coming': 'all'}, count='value')
+        self.assertEqual(self.figures(answer)['Not confirmed yet'][-1], 300)
+        self.assertEqual(self.figures(answer)['Booked'][-1], 400)
+        self.assertLessEqual(len(answer.series), charts.MOST)
+
+    def test_a_term_with_only_bookings_has_a_column_and_the_tiles_leave_them_out(self):
+        self.book(show('In B-Term', when(2026, 11, 5), self.student), self.l2)
+        ask = self.ask()
+        work = overview.load(ask)
+        self.assertEqual(overview.over_time(work, ask).labels[-2:], ['A26 so far', 'B26 to come'])
+        self.assertEqual(overview.tiles(work, ask)[0].value, 4)

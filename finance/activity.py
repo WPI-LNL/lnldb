@@ -24,6 +24,7 @@ service, each category and each show add up to the cent. The arithmetic
 mirrors the events app's; ``finance.tests.test_activity`` holds the two
 together.
 """
+import datetime
 import decimal
 from collections import OrderedDict
 
@@ -446,6 +447,28 @@ def load_work(first=None, last=None, today=None, billed=True, related=(), priced
         return _lines_2019(event, prices.book) if isinstance(event, Event2019) else _lines_legacy(event)
 
     out = [Work(event, lines(event), event_billed(event, cache)[0] if billed else None) for event in shows]
+    out.sort(key=lambda work: (work.event.datetime_start, work.event.pk))
+    return out
+
+
+def load_coming(states, today=None, related=(), priced=True, filters=()):
+    """
+    Every show still to come in one of these ``states``, as :func:`load_work`
+    gives the ones that have started. They are bookings and not work done, so
+    a reader has to show them apart. Hired gear and one-off charges are left
+    out, and nothing says what was billed.
+    """
+    from events.models import Event2019
+
+    today = today or timezone.localdate()
+    starts = (Q(datetime_start__gt=timezone.now()) if today == timezone.localdate()
+              else started_between(today + datetime.timedelta(days=1)))
+    book = PriceBook() if priced else None
+    shows = [event for event in priced_shows(starts, Q(state__in=states, costs_billed=False, kind__counts_in_stats=True),
+                                             *filters, related=('billing_org', 'org', *related), priced=priced,
+                                             costs=False)
+             if isinstance(event, Event2019)]
+    out = [Work(event, _lines_2019(event, book) if priced else None, None) for event in shows]
     out.sort(key=lambda work: (work.event.datetime_start, work.event.pk))
     return out
 
