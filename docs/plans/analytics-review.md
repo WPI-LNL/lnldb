@@ -64,3 +64,7 @@ The maintainer went through every analytics page, report and the workbook on a l
   - A year or a term of a chart leads to it, by a click on the bar and by a link under *Show figures*, narrowed as the page was. The two charts of *Crew* the menus don't narrow have no links (`Chart.events`).
   - Each row of *Who the work was for* in the split report leads to its events.
   - Not done: a link from one segment of a stacked bar (the list's own menus narrow it instead), and links from the rows of *Event activity*, *Clients* (a client's page already lists its events) and the tiles.
+- 2026-12-24: **Phase 4 built.**
+  - A new report, *SGA-funded work*: the events, clients, service value, what was not charged, the typical event and crew-hours of a fiscal year or any dates, and a row for each client that leads to its events.
+  - *Keep a copy* on every report (R8). A copy is the report's CSV as it stood, with who kept it and when, listed under *Kept copies* on the Reports tab. Migration `analytics.0007_kept_report`.
+  - Decided while building: a copy is what its keeper saw, so somebody else opens it only with `events.view_hidden_event` and `events.view_event_billing`. It keeps the tables, not the tiles above them. It is deleted in the admin, not on the page.

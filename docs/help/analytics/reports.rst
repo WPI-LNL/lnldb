@@ -25,6 +25,9 @@ Event activity                          terms, or five fiscal  What we did more 
 Student organizations and departments   a fiscal year, or any  What our work for each side was worth, whoever paid, and
                                         dates                  the share that went to departments and outside clients,
                                                                of the work and of what was charged.
+SGA-funded work                         a fiscal year, or any  Everything about SGA-funded events on one page: how many,
+                                        dates                  who for, what the work was worth, what was not charged,
+                                                               hired gear and crew-hours.
 Events                                  a fiscal year, or any  The events behind a figure, each with its client, kind
                                         dates                  and service value. It has the same menus as the tabs.
 Clients                                 3, 5 or 10 years       Every client, with its events and what they were worth
@@ -45,6 +48,23 @@ its events the same way. An event you can't see is counted and not named.
 #. Pick what it covers from the menus at the top. For *Student organizations and departments* you can type two dates
    instead of a year, then click `Show`.
 #. Click `Print`, or `Download CSV` for a file a spreadsheet can open. To save a PDF, print and choose *Save as PDF*.
+
+
+Keep a Copy
+-----------
+
+A report is worked out again every time it is opened, so its figures move when somebody fixes an event or a price. To
+keep the figures you gave somebody:
+
+#. Open the report and pick what it covers.
+#. Click `Keep a copy`.
+
+The copy is listed under *Kept copies* on the *Reports* tab, with the day and who kept it. `CSV` downloads the figures
+as they were. `As it is now` opens the same report today.
+
+.. note::
+    You see your own copies. You see somebody else's only if you can see hidden events and events' billing, because
+    theirs may show both. A copy is renamed or deleted in the admin, under *Kept reports*.
 
 
 What to Check

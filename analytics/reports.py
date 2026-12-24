@@ -288,6 +288,77 @@ def events_report(period, ask):
 
 
 # ---------------------------------------------------------------------------
+# SGA-funded work
+# ---------------------------------------------------------------------------
+
+def hours_on(work):
+    """The crew-hours typed in for each of these shows, by the event's id. A row far longer than its event is left out,
+    as the Crew tab leaves it out (``crew.is_impossible``)."""
+    times = {item.event.pk: (item.event.datetime_start, item.event.datetime_end) for item in work}
+    found = Counter()
+    rows = Hours.objects.filter(event__in=times, hours__gt=0, event__kind__counts_for_activity=True).order_by()
+    for event, hours in rows.values_list('event', 'hours'):
+        if not crew.is_impossible(hours, *times[event]):
+            found[event] += hours
+    return found
+
+
+def sga_report(period, ask):
+    """What LNL did on SGA-funded events, on one page: how many, who for, what the work was worth, what the events were
+    charged all the same, what was not, the gear hired in for them and the crew's hours. Whether an event is SGA-funded
+    is the box on the event (``Work.is_sga_funded``). A client the reader can't see the events of is not named."""
+    work = [item for item in activity.load_work(period.first, period.last, ask.today, billed=False)
+            if item.is_sga_funded]
+    find_visible(ask, work)
+    hours = hours_on(work)
+    groups, about = defaultdict(Counter), {}
+    for item in work:
+        key = HIDDEN if not ask.may_see(item.event.pk) else item.client.pk if item.client is not None else None
+        about.setdefault(key, item)
+        groups[key].update({'events': 1, 'value': item.value, 'charged': item.charged,
+                            'left': item.full_price - item.charged, 'hired': item.hire_charged,
+                            'hours': hours[item.event.pk]})
+
+    def name(key):
+        if key == HIDDEN:
+            return HIDDEN_LINE
+        return about[key].client.name if key is not None else NO_CLIENT
+
+    def row(key):
+        url = events_address(period, client=key, funding='funded') if key not in (HIDDEN, None) else None
+        return Row({'client': name(key), **groups[key], 'hours': whole(groups[key]['hours'])}, url=url,
+                   tone='muted' if key == HIDDEN else '')
+
+    def whole(hours):
+        return int(Decimal(hours).quantize(Decimal('1')))
+    total = _total(groups)
+    columns = [Column('client', 'Client'), Column('events', 'Events', Column.NUMBER),
+               Column('value', 'Service value', Column.MONEY),
+               Column('charged', 'Charged', Column.MONEY, title="One-off charges and the gear hired in for the event"),
+               Column('left', 'Not charged', Column.MONEY, title="The full price less what was charged"),
+               Column('hired', 'Hired gear at cost', Column.MONEY), Column('hours', 'Crew-hours', Column.NUMBER)]
+    order = sorted(groups, key=lambda key: (key == HIDDEN, -groups[key]['value'], name(key)))
+    section = Section('By client', [row(key) for key in order],
+                      Row({'client': 'All SGA-funded events', **total, 'hours': whole(total['hours'])}),
+                      empty='No SGA-funded events')
+    values = [item.value for item in work]
+    stats = [Stat('SGA-funded events', len(work), kind=Column.NUMBER),
+             Stat('Clients', len([key for key in groups if key not in (HIDDEN, None)]), kind=Column.NUMBER),
+             Stat('Service value', total['value'] or ZERO, 'at full rates'),
+             Stat('Not charged', total['left'] or ZERO, 'full price less what was charged'),
+             Stat('Typical event', statistics.median(values) if values else ZERO, 'the middle service value'),
+             Stat('Crew-hours', whole(total['hours']), kind=Column.NUMBER)]
+    return Report('sga', 'SGA-funded work', period.label, period.dates, period.file_part, columns, [section], stats,
+                  [SERVICE_VALUE_NOTE,
+                   "Charged is what each event's prices charge its client. For an SGA-funded event that is its one-off "
+                   "charges and the gear hired in for it, which is passed on at cost. Not charged is the full price less "
+                   "that: the service value, and with it LNL's own gear rented out and its fee on the hired gear, so it "
+                   "can be more than the service value.",
+                   "Crew-hours are the hours typed in for these events. An event with none in yet adds nothing.",
+                   "An event is SGA-funded when the box on it says so. " + COUNTED_NOTE])
+
+
+# ---------------------------------------------------------------------------
 # Event activity, term over term and year over year
 # ---------------------------------------------------------------------------
 
@@ -856,6 +927,12 @@ def _events(ask):
     return Opened(events_report(period, ask), [year], error)
 
 
+def _sga(ask):
+    year = _fiscal_year(ask)
+    period, error = parse_period(int(year.chosen), ask.picks.get('from'), ask.picks.get('to'), ask.today)
+    return Opened(sga_report(period, ask), [year], error)
+
+
 def by_year(build):
     """A report of the last few fiscal years, with the menu that says how many."""
     return lambda ask: Opened(build(ask), [YEARS.select(ask), upto_select(ask)])
@@ -883,6 +960,8 @@ REPORTS = OrderedDict((
     ('work-split', Listed('Student organizations and departments',
                           "LNL's work for each side at full rates, billed or not, and the share for departments and outside clients.",
                           'Fiscal year or any dates', _work_split, books=True, takes_dates=True)),
+    ('sga', Listed('SGA-funded work', 'What LNL did on SGA-funded events: how many, who for, what it was worth, what was '
+                   'not charged and the crew-hours.', 'Fiscal year or any dates', _sga, takes_dates=True)),
     ('events', Listed('Events', 'The events behind a figure: every one held in a year or any dates, narrowed as the tabs are.',
                       'Fiscal year or any dates', _events, takes_dates=True, narrowed=True)),
     ('clients', Listed('Clients', 'Every client, with its events and what they were worth each year.',

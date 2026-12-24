@@ -1,6 +1,6 @@
 # Analytics
 
-Charts and reports for officers, a tab for each topic: *Overview* at `/db/analytics/` (how many events, when, who for and what they booked), *Timing* (when LNL is busy), *Clients* (who comes back and where), *Money* (what the work was worth, a typical event, hired-in gear), *Crew* (hours, who stays, chiefs and reports) and *Reports* (tables and a yearly workbook). Each tab of charts is a module; the top of `analytics/charts.py` says what one has to have, and the rest of it is what they share. `charges.py` says what each charge was for, `charge_views.py` is where a person sorts them, and `reports.py` and `workbook.py` are the Reports tab. The database holds only what people typed: milestones, the lists that sort charges, and what somebody said a charge was for.
+Charts and reports for officers, a tab for each topic: *Overview* at `/db/analytics/` (how many events, when, who for and what they booked), *Timing* (when LNL is busy), *Clients* (who comes back and where), *Money* (what the work was worth, a typical event, hired-in gear), *Crew* (hours, who stays, chiefs and reports) and *Reports* (tables and a yearly workbook). Each tab of charts is a module; the top of `analytics/charts.py` says what one has to have, and the rest of it is what they share. `charges.py` says what each charge was for, `charge_views.py` is where a person sorts them, and `reports.py` and `workbook.py` are the Reports tab. The database holds only what people typed or chose to keep: milestones, the lists that sort charges, what somebody said a charge was for, and the reports somebody kept a copy of (`KeptReport`, which nothing reads to work a figure out).
 
 **`docs/reference/analytics.rst` says how it works and how to add a chart, a tab or a report.** `docs/plans/event-analytics.md` has the decisions. Every phase in it is built, and nothing more is until the maintainer asks for it.
 
@@ -9,6 +9,7 @@ Charts and reports for officers, a tab for each topic: *Overview* at `/db/analyt
 - **Never the ledger.** No Workday lines, entries, encumbrances or funding requests. No forecasting.
 - **One answer for each figure.** Prices and client types come from `finance/activity.py`, fiscal years from finance, terms from `events/terms.py`, films from `events.models`. Never write a second copy of a rule finance or events already has. Where a rule exists, call it or link to its page.
 - **Nothing imports analytics.** Analytics may import events and finance. Where events has to tell analytics something, it sends a signal and analytics listens.
+- **A figure's events are one link away.** A chart of years or terms links each to the *Events* report, and a report's row can (`reports.events_address`). That list is narrowed by the same choices as the tabs, by the same names in the address.
 - **Drawing a page never writes,** and a person's choice is never overwritten by a rule, a command or a load.
 - **Read a list's boxes and `purpose`, never its name.** A name is only ever a label on a chart.
 - **No real names in the repository.** Tests and docs use invented names and figures.

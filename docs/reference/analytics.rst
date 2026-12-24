@@ -17,8 +17,8 @@ How it works
   ledger. Every figure comes from the place the rest of the site takes it: prices and client types from
   ``finance/activity.py``, fiscal years from finance, terms from ``events/terms.py``, and which events are films from
   ``events.models``. Nothing imports ``analytics``.
-- Nothing worked out is saved. The database holds only what people typed: milestones, the lists that sort charges, and
-  what somebody said a charge was for.
+- Nothing worked out is saved to be read back. The database holds only what people typed or chose to keep: milestones,
+  the lists that sort charges, what somebody said a charge was for, and the reports somebody kept a copy of.
 - A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``money.py``, ``crew.py``) with a ``TITLE``,
   ``selects``, a ``load``, its ``CHARTS``, ``tiles`` and ``NOTES``. ``analytics/charts.py`` says what each is, and has
   what the tabs share. One view (``analytics.views.page``) and one template draw them all, from ``views.TABS``.
@@ -204,6 +204,8 @@ Event activity                          terms or years, up to  What LNL did more
                                         a fiscal year
 Student organizations and departments   a fiscal year, or any  What the work for each side was worth, and the department
                                         dates                  and external share
+SGA-funded work                         a fiscal year, or any  SGA-funded events by client: value, what was not charged,
+                                        dates                  hired gear and crew-hours
 Events                                  a fiscal year, or any  The events behind a figure, narrowed as the tabs are
                                         dates
 Clients                                 3, 5 or 10 years       Every client's events and their service value each year
@@ -219,6 +221,16 @@ opens all of them. The first two were finance's, so ``finance.view_subledger`` o
 
 No report names an event the reader can't see, or its client. In *Event activity*, *Student organizations and
 departments*, *Events* and *Clients*, what those events come to is on one line without a name, so the totals still hold.
+
+*SGA-funded work* (``reports.sga_report``) is every SGA-funded event of a period (``Work.is_sga_funded``, the box on the
+event) by client. *Charged* is ``Work.charged``, *Not charged* the full price less that, and crew-hours the hours typed
+in, less the rows the Crew tab leaves out (``reports.hours_on``).
+
+**A kept copy** (``analytics.models.KeptReport``) is a report's CSV as it was when somebody clicked `Keep a copy`
+(``report_views.keep``, a POST to the report's own address), with who and when. Nothing reads one to work anything out.
+A report shows more to a reader who may see hidden events or events' billing, and a copy is what its keeper saw, so it
+is opened by its keeper or by somebody with both permissions (``KeptReport.may_read``). It keeps the tables, not the
+headline figures or the warnings. Copies are renamed and deleted in the admin.
 
 *Events* is the list behind a figure (``reports.events_report``). It is the one report marked ``narrowed`` in
 ``REPORTS``: it takes the menus of a tab, by the same names in the address (``views.narrowed``), so it counts the events

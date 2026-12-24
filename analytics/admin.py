@@ -2,7 +2,7 @@
 from django.contrib import admin
 from reversion.admin import VersionAdmin
 
-from .models import ChargeKind, ChargeRule, EquipmentType, Milestone
+from .models import ChargeKind, ChargeRule, EquipmentType, KeptReport, Milestone
 
 
 @admin.register(Milestone)
@@ -37,3 +37,14 @@ class ChargeRuleAdmin(VersionAdmin):
     list_editable = ('order', 'active')
     list_filter = ('active', 'kind', 'equipment')
     search_fields = ('pattern', 'event_pattern', 'notes')
+
+
+@admin.register(KeptReport)
+class KeptReportAdmin(VersionAdmin):
+    """Reports kept as they stood. They are made on a report's page. Here one can be renamed or deleted."""
+    list_display = ('title', 'period', 'note', 'kept_on', 'kept_by')
+    list_filter = ('slug',)
+    readonly_fields = ('slug', 'title', 'period', 'address', 'filename', 'figures', 'kept_on', 'kept_by')
+
+    def has_add_permission(self, request):
+        return False

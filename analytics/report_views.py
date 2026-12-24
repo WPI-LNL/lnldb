@@ -3,17 +3,19 @@
 The figures are ``reports.py``'s. This only works out what was asked for. Two of the reports were finance's, and whoever
 may read finance's reports may still read those.
 """
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 from finance.reports import as_csv
 from finance.views.reports import csv_response, file_response
 
 from .charts import YEARS, asked, not_choices, span
+from .models import KeptReport
 from .reports import REPORTS, WORKBOOK
 from .views import narrowed
 from .workbook import build
@@ -40,16 +42,16 @@ def report_list(request):
     found = [(slug, listed) for slug, listed in REPORTS.items() if _may_open(request.user, listed)]
     if not found:
         raise PermissionDenied
+    copies = [copy for copy in KeptReport.objects.filter(slug__in=[slug for slug, _ in found]).select_related('kept_by')
+              .defer('figures') if copy.may_read(request.user)]
     return render(request, 'analytics/reports.html', {
-        'reports': found, 'years': [years for years, _ in YEARS.options],
+        'reports': found, 'years': [years for years, _ in YEARS.options], 'copies': copies,
         'workbook': WORKBOOK if request.user.has_perm('analytics.view_analytics') else None})
 
 
-@login_required
-@require_GET
-def report(request, slug):
-    """One report, or with ``?format=csv`` its tables as a file. ``?fy=`` is the fiscal year for the two that take one,
-    ``?from=&to=`` any dates for the split, and ``?years=`` how many years the others cover."""
+def _opened(request, slug):
+    """The report at this address as this reader may see it, and the menus that narrow it if it has them:
+    ``(its row in REPORTS, the report Opened, the menus)``. A 404 or a refusal otherwise."""
     listed = REPORTS.get(slug)
     if listed is None:
         raise Http404
@@ -60,7 +62,40 @@ def report(request, slug):
         # The year a tab ends at isn't offered: this report's own dates say that.
         ask, top, more = narrowed(request)
         narrow = [*top, *more[1:]]
-    built = listed.build(ask)
+    return listed, listed.build(ask), narrow
+
+
+@login_required
+@require_POST
+def keep(request, slug):
+    """Keep the report at this address as it stands now. Its choices are in the address, as they are on its page."""
+    _, built, _ = _opened(request, slug)
+    report = built.report
+    KeptReport.objects.create(slug=slug, title=report.title, period=report.dates or report.period,
+                              address=request.GET.urlencode()[:500], filename=report.filename, figures=as_csv(report),
+                              note=request.POST.get('note', '').strip()[:120], kept_by=request.user)
+    messages.success(request, 'Kept a copy of %s, %s. It is under Kept copies.' % (report.title, report.period))
+    return redirect('analytics:reports')
+
+
+@login_required
+@require_GET
+def kept(request, pk):
+    """A kept copy, as the file it was that day."""
+    copy = get_object_or_404(KeptReport, pk=pk)
+    listed = REPORTS.get(copy.slug)
+    if listed is None or not _may_open(request.user, listed) or not copy.may_read(request.user):
+        raise PermissionDenied
+    name, _, ending = copy.filename.rpartition('.')
+    return csv_response(copy.figures, '%s-kept-%s.%s' % (name, timezone.localtime(copy.kept_on).date().isoformat(), ending))
+
+
+@login_required
+@require_GET
+def report(request, slug):
+    """One report, or with ``?format=csv`` its tables as a file. ``?fy=`` is the fiscal year for the ones that take one,
+    ``?from=&to=`` any dates for those that take them, and ``?years=`` how many years the others cover."""
+    listed, built, narrow = _opened(request, slug)
     if request.GET.get('format') == 'csv':
         return csv_response(as_csv(built.report), built.report.filename)
     return render(request, 'analytics/report.html', {

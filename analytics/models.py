@@ -1,4 +1,5 @@
-"""What analytics keeps in the database: its two permissions, the days marked on its charts, and what charges are for.
+"""What analytics keeps in the database: its two permissions, the days marked on its charts, what charges are for, and
+the reports somebody chose to keep as they stood.
 
 A **charge** is anything on an event or a bill that isn't a service or an extra: a sub-rental, a one-off charge, a charge on
 a multi-bill, a priced line of a pull list. ``ChargeRule`` rows say what each is for, worked out whenever a page needs it
@@ -189,3 +190,33 @@ class ChargeSplit(models.Model):
 
     def __str__(self):
         return '%s: %s' % (self.equipment, self.amount)
+
+
+@reversion.register()
+class KeptReport(models.Model):
+    """A report as it stood when somebody kept it: its figures as the CSV it downloaded as that day, so a later change to
+    an event, a price or a client's category doesn't change them. Nothing reads these to work anything out.
+
+    A report shows more to a reader who may see hidden events or billing, and a copy is what its keeper saw. So it is
+    opened by its keeper, or by somebody who may see both (``may_read``)."""
+    #: The permissions that change what a report shows its reader.
+    SHAPED_BY = ('events.view_hidden_event', 'events.view_event_billing')
+
+    slug = models.SlugField(max_length=40, help_text="The report's key in analytics.reports.REPORTS.")
+    title = models.CharField(max_length=120)
+    period = models.CharField(max_length=120, help_text="What it covers, in words.")
+    address = models.CharField(max_length=500, blank=True, help_text="The choices it was made with.")
+    filename = models.CharField(max_length=160)
+    figures = models.TextField(help_text="The report's tables, as CSV.")
+    note = models.CharField(max_length=120, blank=True, help_text="What it was kept for.")
+    kept_on = models.DateTimeField(auto_now_add=True)
+    kept_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
+
+    class Meta:
+        ordering = ('-kept_on', '-pk')
+
+    def __str__(self):
+        return '%s, %s' % (self.title, self.period)
+
+    def may_read(self, user):
+        return self.kept_by_id == user.pk or user.has_perms(self.SHAPED_BY)

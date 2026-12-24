@@ -9,6 +9,11 @@
 {% block page_actions %}
     <a href="{% append_to_get format='csv' %}" class="btn btn-outline-secondary"><span class="bi bi-download" aria-hidden="true"></span> Download CSV</a>
     <button type="button" class="btn btn-outline-secondary" onclick="window.print();"><span class="bi bi-printer" aria-hidden="true"></span> Print</button>
+    {# A copy of the figures as they stand now. A later change to an event or a price doesn't change it. #}
+    <form method="post" action="{% url 'analytics:keep' report.slug %}{% append_to_get %}" class="d-inline">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-secondary" title="Save these figures as they stand today"><span class="bi bi-archive" aria-hidden="true"></span> Keep a copy</button>
+    </form>
 {% endblock %}
 
 {% block page %}

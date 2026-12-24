@@ -5,6 +5,7 @@ import datetime
 import io
 from decimal import Decimal
 
+from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
 from openpyxl import load_workbook
@@ -362,6 +363,59 @@ class PageTests(PageShows, ViewTestCase):
             'analytics:report', args=['events']))
         self.allow('view_analytics', 'view_hidden_event')
         self.assertEqual(len(self.client.get(row.url).context['report'].sections[0].rows), row.cells['events'])
+
+    def test_sga_funded_work_is_on_one_page(self):
+        from events.models import Event2019
+        self.allow('view_analytics', 'view_hidden_event')
+        self.assertEqual(self.get('sga', fy='2027').context['report'].sections[0].rows, [])
+        Event2019.objects.filter(event_name__in=('Fall Show 2', 'Quiet Dinner')).update(
+            is_sga_funded=True, uses_new_discounts=True)
+        fall = BaseEvent.objects.get(event_name='Fall Show 2')
+        Hours.objects.create(event=fall, user=self.worker, hours=Decimal('3'))
+        Hours.objects.create(event=fall, user=self.worker, hours=Decimal('900'))  # a typing mistake, left out
+        report = self.get('sga', fy='2027').context['report']
+        rows = {row.cells['client']: row for row in report.sections[0].rows}
+        mine = rows[self.student.name]
+        self.assertEqual((mine.cells['events'], mine.cells['hours']), (1, 3))
+        # Nothing is charged for the services, so all the value is not charged.
+        self.assertEqual((mine.cells['charged'], mine.cells['left']), (0, mine.cells['value']))
+        self.assertIn('client=%d' % self.student.pk, mine.url)
+        self.assertIn('funding=funded', mine.url)
+        stats = {stat.label: stat.value for stat in report.stats}
+        self.assertEqual((stats['SGA-funded events'], stats['Clients'], stats['Crew-hours']), (2, 2, 3))
+        self.assertEqual(stats['Service value'], sum(row.cells['value'] for row in rows.values()))
+        # A reader who can't see the dinner gets it on one line with no name.
+        self.user.user_permissions.remove(*Permission.objects.filter(codename='view_hidden_event'))
+        names = [row.cells['client'] for row in self.get('sga', fy='2027').context['report'].sections[0].rows]
+        self.assertEqual(names, [self.student.name, "Events you can't see"])
+
+    def test_a_report_can_be_kept_as_it_stands_and_only_read_by_whoever_saw_as_much(self):
+        from analytics.models import KeptReport
+        address = reverse('analytics:keep', args=['events']) + '?fy=2027&type=student_org'
+        self.assertEqual(self.client.post(address).status_code, 403)
+        self.allow('view_analytics')
+        self.assertEqual(self.client.get(address).status_code, 405)
+        self.assertRedirects(self.client.post(address, {'note': 'For the budget hearing'}), reverse('analytics:reports'))
+        copy = KeptReport.objects.get()
+        self.assertEqual((copy.slug, copy.title, copy.kept_by, copy.address, copy.note),
+                         ('events', 'Events', self.user, 'fy=2027&type=student_org', 'For the budget hearing'))
+        self.assertIn('Fall Show 2', copy.figures)
+        self.assertNotIn('Club Picnic', copy.figures)
+        # A later change to an event doesn't reach the copy.
+        BaseEvent.objects.filter(event_name='Fall Show 2').update(event_name='Renamed Show')
+        listed = self.client.get(reverse('analytics:reports'))
+        self.assertContains(listed, 'For the budget hearing')
+        kept = self.client.get(reverse('analytics:kept', args=[copy.pk]))
+        self.assertIn('Fall Show 2', kept.content.decode())
+        self.assertIn('-kept-', kept['Content-Disposition'])
+        # Somebody else reads it only if they may see hidden events and billing, as its keeper might have.
+        other = UserFactory.create(is_superuser=False)
+        other.user_permissions.add(*Permission.objects.filter(codename='view_analytics'))
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(reverse('analytics:kept', args=[copy.pk])).status_code, 403)
+        self.assertNotContains(self.client.get(reverse('analytics:reports')), 'Kept copies')
+        other.user_permissions.add(*Permission.objects.filter(codename__in=('view_hidden_event', 'view_event_billing')))
+        self.assertEqual(self.client.get(reverse('analytics:kept', args=[copy.pk])).status_code, 200)
 
     def test_hired_gear_says_how_often_and_who_paid(self):
         from events.models import Event2019
