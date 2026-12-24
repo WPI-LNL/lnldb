@@ -1,6 +1,6 @@
 # Analytics after the maintainer's review
 
-Status: **under way.** Started 2026-12-24 on `analytics-phases`, a commit after each phase, at the maintainer's request.
+Status: **every phase built 2026-12-24** on `analytics-phases`, a commit after each, at the maintainer's request. Waits for review. Not pushed.
 
 The maintainer went through every analytics page, report and the workbook on a local copy, and compared them with what exec and SGA have asked for this year. The review itself has real figures and names in it, so it is not in the repository. This plan is what it asked for, without them.
 
@@ -73,3 +73,12 @@ The maintainer went through every analytics page, report and the workbook on a l
   - *Projectionist training*: a chart on the Crew tab and a table of the Crew report, the PIT levels passed each year by level.
   - Migrations `analytics.0008_hour_value` and `0009_officer_lists`, which lets the Officer group edit the hourly values and rename or delete kept reports in the admin.
   - Not built: how many people hold each level today. The Projection pages already say that.
+- 2026-12-24: **Checked.** The whole suite passes but the three tests that always fail on Windows. The three migrations go forward and back on an empty SQLite database, a copy with rows, and both on MariaDB. Rolling back leaves the Officer group's new rights, as 0006 does. The changed pages were looked at in light and dark at desktop and phone width.
+  - Found while looking: the share of what was charged left hired gear out, which reads far higher than the share anyone gets by adding up bills. The tile now gives both.
+  - Not checked: the click on a bar in a real browser (the links under *Show figures* are tested), and *Keep a copy* by hand (it is tested).
+
+## Before merging
+
+- Migrate: `analytics.0007_kept_report`, `0008_hour_value` and `0009_officer_lists`.
+- Type in at least one volunteer hour value in the admin, or *What the hours are worth* stays empty.
+- The data steps only a person can do, all listed by *To check*: put LNL's own client in a category that counts as LNL itself, give the other clients a category, split the mixed charges, and type in purchase prices. Add milestones in the admin for the days that explain a change.

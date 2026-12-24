@@ -71,6 +71,8 @@ class WorkSplitTests(Catalog, TestCase):
         self.assertEqual(department['charged'], Decimal('330.00'))  # its sound, and LNL's 15% fee on the truss
         stats = {stat.label: stat.value for stat in report.stats}
         self.assertEqual(stats['Their share of what was charged'], Decimal('100.0'))
+        # With the truss left in it is the same here, since only the department was charged anything.
+        self.assertIn('. 100.0% with it', next(stat.sub for stat in report.stats if stat.label.startswith('Their')))
         self.assertLess(stats['Department and external share'], 50)
 
     def test_outside_clients_stand_apart_once_there_are_any(self):

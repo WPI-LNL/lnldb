@@ -149,6 +149,10 @@ def work_split(period, today=None, user=None):
     wear = _share(external['value'], placed)
     charged = sum((group['charged'] for group in groups.values()), ZERO)
     charged_share = _share(external['charged'], student['charged'] + external['charged'])
+    # The same share with the hired gear left in, which is the one a count of everything on the bills gives.
+    all_charged = {kind: group['charged'] + group['hired'] for kind, group in groups.items()}
+    with_hired = _share(all_charged[ClientType.DEPARTMENT],
+                        all_charged[ClientType.STUDENT_ORG] + all_charged[ClientType.DEPARTMENT])
 
     who = [Column('group', 'Client type'), Column('events', 'Events', Column.NUMBER),
            Column('events_share', 'Share of events', Column.PERCENT),
@@ -211,7 +215,8 @@ def work_split(period, today=None, user=None):
         Stat('Student organizations', student['value'], described(student)),
         Stat('Departments and external', external['value'], described(external)),
         Stat('Department and external share', wear, 'of the work that can be placed', kind=Column.PERCENT),
-        Stat('Their share of what was charged', charged_share, 'less hired gear, which is passed on at cost',
+        Stat('Their share of what was charged', charged_share,
+             'less hired gear, which is passed on at cost' + ('. %s%% with it' % with_hired if with_hired is not None else ''),
              kind=Column.PERCENT),
     ]
 

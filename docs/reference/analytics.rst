@@ -295,7 +295,8 @@ went to clients billed at full rates:
   departments and external / (student organizations + departments and external)
 
 *Their share of what was charged* is the same sum over what each event's prices charge its client (``Work.charged``),
-less the gear hired in for it, which is passed on at cost and has a column of its own. An SGA-funded show is charged only
+less the gear hired in for it, which is passed on at cost and has a column of its own. The line under it gives the
+share with that gear left in, which is what adding up everything on the bills gives. An SGA-funded show is charged only
 its one-off charges and that gear, so this share is the larger of the two, and it is the one a count of income gives.
 *Billed* is the latest bill, hired gear and all, and is not compared with either. Outside clients have a row apart from
 departments once there are any.

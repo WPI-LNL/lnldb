@@ -159,8 +159,8 @@ How the apps depend on each other
   (``finance.models.client_type_answer``), from the client's category (``events.ClientCategory``) and then the Workday
   fund. It keeps the categories in its cache, and ``finance/apps.py`` drops them when one is saved.
 - **Analytics reads events and finance, and projection's training records, and none of them imports analytics.**
-  Finance only links to its reports. Copying an event sends a signal (``events.copying.charge_copied``), and analytics listens so a copied charge keeps what a person
-  said it was for. Its charts take prices and client types from
+  Finance only links to its reports. Copying an event sends a signal (``events.copying.charge_copied``), and analytics
+  listens so a copied charge keeps what a person said it was for. Its charts take prices and client types from
   ``finance/activity.py``, terms from ``events/terms.py`` and fiscal years from finance, so a figure has one answer
   everywhere. It never reads the Workday ledger.
 - **Meetings** list events in notices and use ``events.cal`` for invites.
