@@ -59,7 +59,7 @@ While a year is still running, the report covers it up to today and calls it, fo
 On the *Events* and *Owed to LNL* reports, `Projection` shows the films and `Event Production` every other event, each
 with all its payments and costs, whichever account they went through.
 
-The type of client comes from the client's category. *Departments* includes outside clients. See
+The type of client comes from the client's category. *Departments and external* has outside clients in it too. See
 :doc:`/help/events/client-categories`.
 
 Reports that can cover any dates have **From** and **To** boxes on the report page. Leave them blank for the whole

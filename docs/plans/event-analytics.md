@@ -417,7 +417,7 @@ What the maintainer has to do by hand, on each database, once this is deployed:
   - Not needed, so not built: a second permission to edit types. A category is set by whoever may edit clients, and an event's by whoever sets its funding.
   - The client form still never switches a client between the student organization fund and another one, as before.
 - 2026-12-24: **Phase 8 built,** simpler than planned (migrations analytics 0004 to 0006).
-  - Two charts on *Money*: gear hired in by type (or every charge by what it was for), and buy or rent. *Sort the charges* is the list for people with `analytics.edit_analytics`.
+  - Two charts on *Money*: gear hired in by type (or every charge by what it was for), and buy or rent. *Sort the charges* (now *Place the charges*) is the list for people with `analytics.edit_analytics`.
   - The rules place a charge whenever a page needs it, in memory, so only what a person says is saved. That made the stored automatic rows, the command that kept them in step and the signals on every save unnecessary.
   - The lists (kinds, equipment types with their prices, rules) are edited in the admin (A6), so there are no pages for them.
   - Not built: `EventExclusion` (A7). The three events it was for get a kind that doesn't count, as decided on 2026-12-13. Until that is done on a database, their charges stand out on *Every charge by what it was for*.
@@ -427,3 +427,4 @@ What the maintainer has to do by hand, on each database, once this is deployed:
   - The check was run by a script on a copy, and is not a tool in the repository: on the copy the addendum names, counted the way the prototype did, all seven money and event figures of all three years match to the cent. The two counts by client type match or are one or two events off, once the private list is loaded over the categories migration 0072 gave: those events are on clients the list can't place, with a fund of their own.
   - Loading that list without `--replace` keeps the student organization category that LNL's own client got from its fund, so *LNL itself* has to be set on it by hand.
   - Every formula was worked out in LibreOffice, and the totals are the page's.
+- 2026-12-24: **After the third deep review,** the maintainer answered its questions (`deep-review-2026-12-24.md`). *What the work was worth* has a third part and a fourth tile for LNL's own events, *Sort the charges* is *Place the charges*, and the workbook leaves out what was typed on the charges of an event the reader can't see.

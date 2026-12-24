@@ -117,12 +117,13 @@ The Money tab
 ``/db/analytics/money/``. The tiles and the first two charts are service value, with the rental fee or without, from
 prices and never bills. The last two are the charges that aren't in it.
 
-- **Three tiles:** what this fiscal year's work so far was worth, the part charged and the part not charged, each with
-  the same dates of last year under it.
-- **What the work was worth.** A bar for each fiscal year. An event that isn't SGA-funded is *Charged*, LNL's own events
-  among them, and one that is (``is_sga_funded``) is *SGA-funded, not charged*, because its client pays only for
-  hired-in gear and one-off charges. Neither of those is in the bar, so the two parts always add up to the service value
-  on the Overview tab. It is not ``Work.charged``, which has the hired-in gear in it.
+- **Four tiles:** what this fiscal year's work so far was worth, the part charged, the part not charged and LNL's own
+  events, each with the same dates of last year under it.
+- **What the work was worth.** A bar for each fiscal year, in three parts (``money._part``). An SGA-funded event
+  (``is_sga_funded``), LNL's own too, is *SGA-funded, not charged*, because its client pays only for hired-in gear and
+  one-off charges. Any other event that counts as LNL's own is *LNL's own events*, which nobody pays for, and the rest
+  are *Charged*. Hired-in gear and one-off charges aren't in the bar, so the three parts always add up to the service
+  value on the Overview tab. It is not ``Work.charged``, which has the hired-in gear in it.
 - **The typical event.** For each client type or kind of event (*Split by*), over the years chosen, a bar for the middle
   half of its events and a mark at the median. An event with nothing priced is left out and counted under the chart. A
   group with fewer than five priced events (``money.FEWEST``) is in the table and has no bar.
@@ -154,7 +155,7 @@ at once. In order:
 ``ChargeRule`` are lists edited in the admin, seeded by migration 0005 with words any club would use. A rule that names
 a real event or client is added on the site and never committed. Only gear has an equipment type or parts.
 
-*Sort the charges* on the Money tab (``/db/analytics/charges/``, ``analytics/charge_views.py``) opens on the ones no
+*Place the charges* on the Money tab (``/db/analytics/charges/``, ``analytics/charge_views.py``) opens on the ones no
 rule placed and the mixed ones, the largest first. *Show* has every charge, or the ones somebody set. An event the
 reader can't see is listed without its name. The page takes ``analytics.edit_analytics``. Parts that don't add up save
 only with a reason, and the parts saved take the place of any there were. *Let the rules decide* takes back what a

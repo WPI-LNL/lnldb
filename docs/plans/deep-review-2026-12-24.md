@@ -1,8 +1,8 @@
 # Deep review, third pass (2026-12-24)
 
-Status: **all six sweeps done.** Waits for the maintainer's review. Asked for by the maintainer to run once the rest of analytics was built. The second pass (`deep-review-2026-12-21-2.md`) covered the whole code base two days earlier, so this one looks hardest at what is new since: the analytics tabs, reports and workbook, what a client category counts as (events and finance), charges and the rules that sort them, and the two reports that moved from finance.
+Status: **all six sweeps done, and the questions answered.** Asked for by the maintainer to run once the rest of analytics was built. The second pass (`deep-review-2026-12-21-2.md`) covered the whole code base two days earlier, so this one looks hardest at what is new since: the analytics tabs, reports and workbook, what a client category counts as (events and finance), charges and the rules that sort them, and the two reports that moved from finance.
 
-On `analytics-phases` itself, at the maintainer's request, and not on a branch of its own. Compared with `claudes-plan` (1536f8c8). Not pushed.
+On `analytics-phases` itself, at the maintainer's request, and not on a branch of its own. Compared with `claudes-plan` (1536f8c8).
 
 Security findings are in `deep-review-2026-12-24-private.md`, which git does not track.
 
@@ -25,7 +25,7 @@ Security findings are in `deep-review-2026-12-24-private.md`, which git does not
 
 ## Before merging
 
-1. **Migrate.** This branch adds `events` 0099 to 0101, `analytics` 0003 to 0006 and `finance` 0024. All pass forward and back on SQLite and MariaDB. Until they run, the analytics and events pages give an error.
+1. **Migrate.** This branch adds `events` 0099 to 0102, `analytics` 0003 to 0006 and `finance` 0024. All pass forward and back on SQLite and MariaDB. Until they run, the analytics and events pages give an error.
 2. **Set up analytics** as in `deploy.md`: put the club's own client in the category *LNL itself*, then load the private list with `--dry-run` first.
 3. **Look at three joke or worksheet events** whose made-up charges swamp *Every charge by what it was for*. Give them a kind that doesn't count in statistics.
 4. **No package to install and no server setting to change.**
@@ -33,15 +33,15 @@ Security findings are in `deep-review-2026-12-24-private.md`, which git does not
 
 ## Questions
 
-Each says what I'd do, and none has been done. Four more are in the private file.
+The maintainer answered all of them on 2026-12-24, and the four in the private file.
 
-1. **LNL's own events on Money.** Ones SGA doesn't pay for count as *Charged*, though nobody is charged for them. Show them as a third part of the bar, leave them out, or keep it? I'd show a third part.
-2. **Finance's *Departments*.** The *Events* and *Income and spending* reports count outside clients in it. Rename it *Departments and external*, as in analytics? I'd rename it. The help page explains it for now.
-3. **The name *Sort the charges*.** It can read as putting them in order. Rename it *Place the charges*? I'd rename it.
-4. **The admin's event form** lists every account in eight drop-downs: 2 MB and about 2 seconds. Use typed ids with a magnifying glass, as other admin forms do? I'd change it.
-5. **The `CLAUDE.md` files.** Add these? In the root: analytics is charts and reports for officers and what charges were for, and a client category's `counts_as` decides what finance and analytics count its events as, never the price (`finance.models.client_type_answer`). In `events/`: copying a sub-rental or one-off sends `charge_copied`, and events never imports analytics. I'd add them.
-6. **Films added twice.** Should bulk add warn when the same showings are there already, as new meetings do? I'd add it with the events overhaul.
-7. **Old bill versions.** Bills saved while they lived in the events app can't be opened from the admin's history. Rewrite them with a migration, or leave the message? I'd leave it unless somebody needs one.
+1. **LNL's own events on Money** counted as *Charged*, though nobody is charged for them. Answer: a third part of the bar. Built, with a tile of its own.
+2. **Finance's *Departments*** counts outside clients. Answer: rename it *Departments and external*, as in analytics. Built, in the *Events* and *Income and spending* reports.
+3. **The name *Sort the charges*** can read as putting them in order. Answer: *Place the charges*. Built.
+4. **The admin's event form** listed every account in eight drop-downs. Answer: typed ids with a look-up. Built.
+5. **The `CLAUDE.md` files.** Answer: add the lines about analytics, `counts_as` and `charge_copied`. Added.
+6. **Films added twice.** Should bulk add warn when the same showings are there already? Answer: no.
+7. **Old bill versions** saved while bills lived in the events app can't be opened from the admin's history. Answer: leave the message.
 
 From the last review's list, the new code answers questions 2, 25, 28, 54, 61 and 78, and part of 14. Question 52 there is wrong: the survey dashboard does draw its chart.
 

@@ -617,7 +617,7 @@ def charges_report(ask):
     warnings, unsure = [], charges.to_sort(found)
     if unsure:
         if ask.user.has_perm('analytics.edit_analytics'):
-            unsure = format_html('{} <a href="{}?years={}">Sort the charges</a>', unsure, reverse('analytics:charges'),
+            unsure = format_html('{} <a href="{}?years={}">Place the charges</a>', unsure, reverse('analytics:charges'),
                                  len(ask.years))
         warnings.append(unsure)
     return _report('charges', ask, [Column('line', 'Charge')] + _year_columns(ask, Column.MONEY), [

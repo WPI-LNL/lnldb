@@ -304,9 +304,9 @@ class IncomeAndSpendingTests(CacheResetMixin, TestCase):
 
     def test_billing_is_split_by_who_was_billed(self):
         money_in = section(self.report(), 'Money in')
-        self.assertEqual(cells(money_in, 'Event billing: departments')['full'],
+        self.assertEqual(cells(money_in, 'Event billing: departments and external')['full'],
                          Decimal('1000.00'))
-        self.assertEqual(cells(money_in, 'Event billing: departments')['current'],
+        self.assertEqual(cells(money_in, 'Event billing: departments and external')['current'],
                          Decimal('250.00'))
         self.assertEqual(cells(money_in, 'Event billing: student organizations')['full'],
                          Decimal('300.00'))
@@ -554,10 +554,10 @@ class EventReportTests(TestCase):
 
     def test_events_are_grouped_by_who_they_were_for(self):
         self.assertEqual([item.title for item in self.report.sections],
-                         ['Departments', 'Student organizations'])
+                         ['Departments and external', 'Student organizations'])
 
     def test_a_billed_event(self):
-        gala = cells(section(self.report, 'Departments'), 'Gala', 'event')
+        gala = cells(section(self.report, 'Departments and external'), 'Gala', 'event')
         self.assertEqual((gala['billed'], gala['received'], gala['costs'], gala['margin'],
                           gala['margin_percent']),
                          (Decimal('1000.00'), Decimal('1000.00'), Decimal('-300.00'),
@@ -590,7 +590,7 @@ class EventReportTests(TestCase):
     def test_any_dates(self):
         report = event_report(Period(datetime.date(2026, 9, 15), datetime.date(2026, 9, 30)),
                               today=TODAY)
-        self.assertEqual([item.title for item in report.sections], ['Departments'])
+        self.assertEqual([item.title for item in report.sections], ['Departments and external'])
 
 
 # ---------------------------------------------------------------------------

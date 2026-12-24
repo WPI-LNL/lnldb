@@ -25,13 +25,14 @@ from .models import ChargeKind, EquipmentType
 
 TITLE = 'Money'
 
-CHARGED, NOT_CHARGED = 'Charged', 'SGA-funded, not charged'
+CHARGED, NOT_CHARGED, OWN = 'Charged', 'SGA-funded, not charged', "LNL's own events"
 #: What the foot of the tab says.
 NOTES = (
     *VALUE_NOTES,
     "Charged is LNL's own work that the client pays for. SGA-funded, not charged is the same work on events SGA funds, "
-    "where the client pays only for hired-in gear and one-off charges. Together they are what the work was worth.",
-    "Both come from each event's prices, not its bills or what was paid. For money billed and received, see Finance.",
+    "where the client pays only for hired-in gear and one-off charges. LNL's own events is the work on events LNL put on "
+    "itself, which nobody pays for, unless SGA funded them. Together the three are what the work was worth.",
+    "All three come from each event's prices, not its bills or what was paid. For money billed and received, see Finance.",
     "What a charge was for comes from its name, by rules edited in the admin, unless somebody said. Gear hired in is "
     "passed on at cost, so it is what clients paid for it too.",
     "Saved a year by buying is the share of the hiring a purchase would replace, less the upkeep of owning it. Years to "
@@ -69,18 +70,24 @@ def _worth(ask):
     return counting_for(ask, 'value').of
 
 
+def _part(item):
+    """Which part of the bar a show's work is in. An SGA-funded event pays for hired-in gear and one-off charges only
+    (``Event2019.cost_total``), LNL's own too, and nobody pays for the rest of LNL's own."""
+    if item.is_sga_funded:
+        return NOT_CHARGED
+    return OWN if item.client_type == ClientType.INTERNAL else CHARGED
+
+
 def by_year(loaded, ask):
-    """What the work was worth in each fiscal year, split into what was charged and what an SGA-funded event wasn't. Such
-    an event pays for hired-in gear and one-off charges only (``Event2019.cost_total``)."""
+    """What the work was worth in each fiscal year, split by whether anybody was charged for it (``_part``)."""
     worth, years = _worth(ask), ask.years
-    charged, not_charged = dict.fromkeys(years, ZERO), dict.fromkeys(years, ZERO)
+    parts = {part: dict.fromkeys(years, ZERO) for part in (CHARGED, NOT_CHARGED, OWN)}
     for item in loaded.work:
         year = fiscal_year_for(item.day)
-        if year in charged:
-            (not_charged if item.is_sga_funded else charged)[year] += worth(item)
+        if year in years:
+            parts[_part(item)][year] += worth(item)
     return Answer(year_labels(ask),
-                  [Series(CHARGED, [charged[year] for year in years], COLORS[0]),
-                   Series(NOT_CHARGED, [not_charged[year] for year in years], COLORS[1])],
+                  [Series(part, list(by_year.values()), color) for (part, by_year), color in zip(parts.items(), COLORS)],
                   'Fiscal year', unit=MONEY, spans=year_spans(ask),
                   covers="%s. Hired-in gear at cost and one-off charges aren't in it, so a bill can come to more."
                          % counting_for(ask, 'value').covers)
@@ -227,11 +234,11 @@ CHARTS = (
 
 
 def tiles(loaded, ask):
-    """What the work of this fiscal year so far was worth, and the two parts it is made of, each with the same days of
-    last year under it."""
+    """What the work of this fiscal year so far was worth, and the three parts it is made of, each with the same days
+    of last year under it."""
     worth = counting_for(ask, 'value')
 
-    def total(period, funded=None):
-        return sum((worth.of(item) for item in during(loaded.work, period) if funded in (None, item.is_sga_funded)), ZERO)
-    return [tile(ask, label, total(ask.this_year, funded), dollars(total(ask.last_year, funded)), kind=Column.MONEY)
-            for label, funded in ((worth.label, None), (CHARGED, False), (NOT_CHARGED, True))]
+    def total(period, part=None):
+        return sum((worth.of(item) for item in during(loaded.work, period) if part in (None, _part(item))), ZERO)
+    return [tile(ask, label, total(ask.this_year, part), dollars(total(ask.last_year, part)), kind=Column.MONEY)
+            for label, part in ((worth.label, None), (CHARGED, CHARGED), (NOT_CHARGED, NOT_CHARGED), (OWN, OWN))]

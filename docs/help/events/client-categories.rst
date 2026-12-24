@@ -46,8 +46,12 @@ Joke/Test                  Whatever the Workday fund says
 A client with no category goes by the Workday fund too: the student organization fund (810) is a student organization,
 and any other fund a department. With no category and no fund, its events are *Not classified*.
 
-Someone with access to the admin can add a category or change what one counts as, under `Client categories`. Leave
+Officers with access to the admin can add a category or change what one counts as, under `Client categories`. Leave
 `Counts as` empty to go by the fund.
+
+.. caution::
+    Changing what a category counts as moves every event of its clients in finance's and analytics' figures, in closed
+    years too.
 
 Count One Event as Something Else
 ---------------------------------

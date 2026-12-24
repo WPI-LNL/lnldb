@@ -5,7 +5,7 @@ The data sheets hold what the site worked out, a row for each thing. The summari
 them, with nothing newer than ``SUMIFS`` and ``COUNTIFS`` so any spreadsheet opens them: change a client's type on Clients
 or a price in a yellow cell, and they follow. Nothing goes back to the site.
 
-An event the reader can't see keeps its row, so every total holds, without its name or its client's.
+An event the reader can't see keeps its row, so every total holds, without its name, its client's or what was typed on its charges.
 """
 import io
 from collections import Counter
@@ -26,7 +26,7 @@ from . import charts
 from .charges import for_page
 from .models import ChargeKind, EquipmentType
 
-HIDDEN = 'Hidden event'
+HIDDEN, HIDDEN_CHARGE = 'Hidden event', 'Hidden charge'
 MULTI_BILL = 'Multi-bill'
 NO_CLIENT = 'No client on file'
 #: Money as finance writes it: parentheses below zero, and $0 for nothing.
@@ -202,9 +202,10 @@ def _charges_sheet(book, charges, ask):
     rows = []
     for charge in charges:
         # A multi-bill's charge is on no one event, so it names none.
-        event = MULTI_BILL if charge.event_pk is None else charge.event if ask.may_see(charge.event_pk) else HIDDEN
+        seen = charge.event_pk is None or ask.may_see(charge.event_pk)
+        event = MULTI_BILL if charge.event_pk is None else charge.event if seen else HIDDEN
         for equipment, amount in charge.parts:
-            rows.append([short_year(charge.year), charge.event_pk or '', event, charge.item,
+            rows.append([short_year(charge.year), charge.event_pk or '', event, charge.item if seen else HIDDEN_CHARGE,
                          charge.kind.name if charge.kind else '', str(equipment or ''), amount])
     return Data(book, 'Charges', ['FY', 'Event ID', 'Event', 'Charge', 'What it was for', 'Equipment type', 'Amount $'],
                 rows, widths={'Event': 36, 'Charge': 40, 'What it was for': 24, 'Equipment type': 24})
@@ -293,6 +294,6 @@ def _read_me(sheet, ask):
             'is on Events. The fee on gear hired in on a multi-bill is.',
             'Buy or rent averages the whole fiscal years. Saved a year is the hiring a purchase would replace, less the '
             'upkeep of owning it.',
-            "An event you can't see on the site is here without its name, so the totals hold."), 1):
+            "An event you can't see on the site is here without its name or its charges' names, so the totals hold."), 1):
         cell = sheet.cell(number, 1, words)
         cell.font, cell.alignment = Font(bold=number == 1, **FACE), Alignment(wrap_text=True, vertical='top')

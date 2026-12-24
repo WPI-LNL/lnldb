@@ -24,7 +24,7 @@ class MoneyTests(Shows, TestCase):
             answer = self.answer(key)
             self.assertTrue(answer.is_empty and answer.empty, key)
             json.dumps(answer.payload())
-        self.assertEqual([stat.value for stat in money.tiles(money.Loaded([], []), self.ask())], [0, 0, 0])
+        self.assertEqual([stat.value for stat in money.tiles(money.Loaded([], []), self.ask())], [0, 0, 0, 0])
 
     def test_a_year_is_split_into_what_was_charged_and_what_sga_funding_left_uncharged(self):
         funded = self.add(1, self.l2, is_sga_funded=True, uses_new_discounts=True)[0]
@@ -34,8 +34,17 @@ class MoneyTests(Shows, TestCase):
         # FY26: 700 less 15%, and 300. FY27: lighting 400, a film 100 and sound 300. The funded show is 400 and the
         # 15% fee on its truss, and the truss itself is in neither part.
         self.assertEqual(self.figures(answer), {'Charged': [0, Decimal('895.00'), Decimal('800.00')],
-                                                'SGA-funded, not charged': [0, 0, Decimal('430.00')]})
+                                                'SGA-funded, not charged': [0, 0, Decimal('430.00')],
+                                                "LNL's own events": [0, 0, 0]})
         self.assertEqual(self.figures(self.answer('worth', fee='without'))['SGA-funded, not charged'][-1], 400)
+
+    def test_lnls_own_events_are_a_part_of_their_own_unless_sga_funds_them(self):
+        self.add(1, self.l2, lnl_own=True)
+        self.add(1, self.s2, lnl_own=True, is_sga_funded=True)
+        parts = {label: data[-1] for label, data in self.figures(self.answer('worth')).items()}
+        self.assertEqual(parts, {'Charged': 800, 'SGA-funded, not charged': 300, "LNL's own events": 400})
+        ask = self.ask()
+        self.assertEqual([tile.value for tile in money.tiles(money.load(ask), ask)], [1500, 800, 300, 400])
 
     def test_the_parts_add_up_to_the_overview_tabs_service_value(self):
         self.add(2, self.s2, is_sga_funded=True)
@@ -44,8 +53,8 @@ class MoneyTests(Shows, TestCase):
         for index in range(3):
             self.assertEqual(sum(series.data[index] for series in self.answer('worth').series),
                              sum(series.data[index] for series in whole.series))
-        worth, charged, funded = money.tiles(money.load(ask), ask)
-        self.assertEqual(worth.value, charged.value + funded.value)
+        worth, *parts = money.tiles(money.load(ask), ask)
+        self.assertEqual(worth.value, sum(part.value for part in parts))
         self.assertEqual(worth.value, overview.tiles(overview.load(ask), ask)[1].value)
 
     def test_the_typical_event_is_the_median_and_the_middle_half(self):

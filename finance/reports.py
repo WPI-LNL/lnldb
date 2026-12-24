@@ -415,7 +415,7 @@ def _partition_words(is_projection):
 
 #: The three kinds of event billing, in the order they are listed.
 EVENT_BILLING_LINES = (
-    (ClientType.DEPARTMENT, 'Event billing: departments'),
+    (ClientType.DEPARTMENT, 'Event billing: departments and external'),
     (ClientType.STUDENT_ORG, 'Event billing: student organizations'),
     (ClientType.INTERNAL, "Event billing: LNL's own events"),
     (ClientType.UNKNOWN, 'Event billing: client not on file'),
@@ -865,7 +865,7 @@ def fund_balances(fiscal_year, today=None):
 
 #: Who an event was for, in the order the tables come.
 EVENT_SECTIONS = (
-    (ClientType.DEPARTMENT, 'Departments'),
+    (ClientType.DEPARTMENT, 'Departments and external'),
     (ClientType.STUDENT_ORG, 'Student organizations'),
     (ClientType.INTERNAL, "LNL's own events"),
     (ClientType.UNKNOWN, 'Client not on file'),

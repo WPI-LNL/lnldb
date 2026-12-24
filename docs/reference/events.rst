@@ -790,7 +790,7 @@ Client categories
 -----------------
 
 Each client has a category (``ClientCategory``): WPI Student Organization, WPI Department, External, Joke/Test or LNL
-itself to start with, edited in the admin. Officers set it on the client form; a client's own form doesn't have it. Code
+itself to start with, edited in the admin by officers who can open it (migration 0102). Officers set it on the client form; a client's own form doesn't have it. Code
 reads a category's boxes, never its name. *Expects SGA funding* warns both ways (``clients.sga_warning``): when such a client pays for an event that isn't ticked SGA-funded,
 and when an event is ticked SGA-funded but its payer's category doesn't expect it, which would charge nobody for LNL's
 services. LNL's own events, and payers with no category, are left out. The warning shows to whoever may set SGA-funded

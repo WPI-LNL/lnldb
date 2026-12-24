@@ -88,6 +88,7 @@ class EventAttachmentInline(admin.TabularInline):
 
 class EventHoursInline(admin.TabularInline):
     model = models.Hours
+    raw_id_fields = ['user']
 
 
 #: Shown on an event's fees and discounts, and set only by ``events/pricing.py``.
@@ -148,6 +149,8 @@ class EventOccurrenceInline(admin.TabularInline):
 
 #: Shown, never edited: the status changes on the event's own page, which checks the move and logs it.
 STATUS_FIELDS = ['state']
+#: Asked for by number, with a look-up beside the box: a menu of every account in each made the page slow.
+PEOPLE = ['submitted_by', 'contact', 'lnl_contact']
 
 
 class StatusChangeInline(admin.TabularInline):
@@ -180,6 +183,7 @@ class EventAdmin(VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin):
     filter_horizontal = ('crew', 'crew_chief', 'org')
     search_fields = ['event_name']
     readonly_fields = ['submitted_on', *STATUS_FIELDS]
+    raw_id_fields = PEOPLE
 
 
 class Event2019Admin(VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin):
@@ -190,6 +194,7 @@ class Event2019Admin(VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin)
     filter_horizontal = ('org',)
     search_fields = ['event_name']
     readonly_fields = ['submitted_on', *STATUS_FIELDS]
+    raw_id_fields = [*PEOPLE, 'workday_entered_by']
 
 
 class LooksLikeAnotherKind(admin.SimpleListFilter):

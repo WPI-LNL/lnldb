@@ -81,8 +81,8 @@ The figures at the top and the first two charts are what our own work was worth,
 from bills or payments. Hired-in gear and one-off charges aren't in them, so a bill can come to more. The last two
 charts are about those.
 
-- **What the work was worth** splits each fiscal year into the part clients were charged and the part they weren't
-  because SGA funds the event.
+- **What the work was worth** splits each fiscal year into the part clients were charged, the part they weren't
+  because SGA funds the event, and the work on LNL's own events.
 - **The typical event** shows what one event comes to for each client type or kind of event. The mark is the middle
   event: half came to less and half to more. The bar around it is the middle half of the events, so a few very large
   ones don't stretch it. The largest is under *Show figures*.
@@ -92,10 +92,10 @@ charts are about those.
   would cost, *Show figures* also says how many years that would take to pay off. Prices are typed in the admin, under
   *Equipment types*. The line under the chart says how much hiring is left out because nobody has said what it was.
 
-**To sort the charges:** the site works out what a charge was for from its name. When it can't tell, or one charge was
+**To place the charges:** the site works out what a charge was for from its name. When it can't tell, or one charge was
 several sorts of gear, a person has to say.
 
-#. On *Money*, click `Sort the charges`. The list opens on the ones that need you. *Show* has every charge.
+#. On *Money*, click `Place the charges`. The list opens on the ones that need you. *Show* has every charge.
 #. Click `Change` on a charge.
 #. Pick *What it was for*, and the *Equipment type* if it was gear.
 #. If one charge was several sorts of gear, click `Add a part` for each and type what it came to. If the parts don't add

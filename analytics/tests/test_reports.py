@@ -292,7 +292,7 @@ class PageTests(PageShows, ViewTestCase):
         self.allow('view_analytics')
         self.assertEqual(self.rows('charges', 'What it was for')['Not placed'].cells['y2027'], 25)
         self.assertEqual(self.rows('charges', 'Gear hired in')['Rigging, truss and drape'].cells['y2027'], 100)
-        self.assertContains(self.get('charges'), '1 charge needs to be sorted')
+        self.assertContains(self.get('charges'), '1 charge needs to be placed')
 
     def test_a_warning_links_to_where_it_is_put_right_for_whoever_may(self):
         self.allow('view_analytics')
@@ -396,6 +396,15 @@ class WorkbookTests(PageShows, ViewTestCase):
         hidden = names.index('Hidden event')
         self.assertFalse(self.column(events, 'Client')[hidden])
         self.assertEqual(sum(self.column(events, 'Service value $')), 595 + 300 + 400 + 100 + 300)
+
+    def test_a_hidden_events_charge_keeps_its_amount_and_not_what_was_typed_on_it(self):
+        EventArbitrary.objects.create(event=self.hidden, key_name='Quiet Dinner linens', key_value=Decimal('75'))
+        EventArbitrary.objects.create(event=self.film, key_name='Popcorn', key_value=Decimal('25'))
+        charges = self.download()['Charges']
+        self.assertEqual(dict(zip(self.column(charges, 'Charge'), self.column(charges, 'Amount $'))),
+                         {'Hidden charge': 75, 'Popcorn': 25})
+        self.allow('view_hidden_event')
+        self.assertIn('Quiet Dinner linens', self.column(self.download()['Charges'], 'Charge'))
 
     def test_a_multi_bills_charge_names_no_event(self):
         bill = MultiBilling.objects.create(date_billed=TODAY, amount=Decimal('200'), org=self.department)

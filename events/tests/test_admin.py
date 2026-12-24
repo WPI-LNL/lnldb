@@ -206,3 +206,30 @@ class ClientSortingTests(ViewTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(set(Organization.objects.filter(pk__in=[first.pk, second.pk])
                              .values_list('category', flat=True)), {category.pk})
+
+    def test_an_events_people_are_asked_for_by_number_and_not_in_a_menu_of_every_account(self):
+        from events.tests.generators import UserFactory
+        someone = UserFactory.create(first_name='Invented', last_name='Bystander')
+        for event, name in ((Event2019Factory.create(), 'events_event2019'), (EventFactory.create(), 'events_event')):
+            page = self.client.get(reverse('admin:%s_change' % name, args=[event.pk]))
+            for field in ('submitted_by', 'contact', 'lnl_contact', 'hours-0-user'):
+                self.assertContains(page, '<input type="text" name="%s"' % field)
+                self.assertNotContains(page, '<select name="%s"' % field)
+            if name == 'events_event2019':
+                self.assertNotContains(page, str(someone))
+
+    def test_an_officer_with_the_admin_may_say_what_a_category_counts_as(self):
+        from importlib import import_module
+        from django.apps import apps
+        from django.contrib.auth.models import Group
+        from events.models import ClientCategory
+        category, url = ClientCategory.objects.get(name='External'), 'admin:events_clientcategory_change'
+        officer = Group.objects.get_or_create(name='Officer')[0]
+        self.user.is_superuser, self.user.is_staff = False, True
+        self.user.save()
+        self.user.groups.set([officer])
+        address = reverse(url, args=[category.pk])
+        migration = import_module('events.migrations.0102_officers_edit_client_categories')
+        for step, status in ((migration.take_back, 403), (migration.let_officers, 200), (migration.take_back, 403)):
+            step(apps, None)
+            self.assertEqual(self.client.get(address).status_code, status)
