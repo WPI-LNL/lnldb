@@ -1,39 +1,30 @@
 """
 What LNL's work was worth and who it was for, read from the events app.
 
-Three layers, tested from the bottom up:
-
-* **Pricing.** A show's service value, worked out in bulk, has to equal what
-  the events app says, ``lnl_services_subtotal``, for every pricing path: price
-  lists, the original discount, the newer discounts and fees, and 2012 events.
-  Shared out across the services, it has to add back up to the cent. What a
-  show is charged, SGA-funded or not, has to equal ``cost_total``.
-* **The reports.** Student organizations against departments with the
-  external wear percentage, and activity term over term and year over year.
-* **The pages.**
+A show's service value, worked out in bulk, has to equal what
+the events app says, ``lnl_services_subtotal``, for every pricing path: price
+lists, the original discount, the newer discounts and fees, and 2012 events.
+Shared out across the services, it has to add back up to the cent. What a
+show is charged, SGA-funded or not, has to equal ``cost_total``.
+The reports made of it are analytics' (``analytics/tests/test_reports.py``).
 """
-import csv
 import datetime
-import io
 from decimal import Decimal
 
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
 from django.utils import timezone
 
 from events import terms
-from events.models import (Category, Discount, DiscountPrice, Event, EventArbitrary, Extra,
+from events.models import (Category, Discount, DiscountPrice, Event, Event2019, EventArbitrary, Extra,
                            ExtraInstance, ExtraPrice, Fee, FeePrice, Lighting, Pricelist, PullItem, Rental,
                            Service, ServiceInstance, ServicePrice, Sound, Term)
 from events.tests.generators import CategoryFactory, Event2019Factory, EventFactory, OrgFactory
-from finance import activity, reports
+from finance import activity
 from finance.activity import _allocate, load_work
 from finance.calculators import event_prices
-from finance.models import Billing, money, reset_finance_cache
-from finance.reports import Period, activity_trends, as_csv, work_split
-from finance.tests.test_views import FinanceViewTestCase
+from finance.models import Billing, client_of, money, reset_finance_cache
 
 TODAY = datetime.date(2026, 10, 2)
 
@@ -223,6 +214,18 @@ class PricingTests(Catalog, TestCase):
                              (Decimal('1650.00'), Decimal('810.00') if sga_funded
                               else Decimal('1650.00')))
 
+    def test_the_original_discount_system_charges_neither_hired_gear_nor_a_fee_on_it(self):
+        for sga_funded in (False, True):
+            event = self.book(show('Formal %s' % sga_funded, when(2026, 9, 1), uses_new_discounts=False,
+                                   is_sga_funded=sga_funded), self.l2)
+            Rental.objects.create(event=event, name='Truss', cost=Decimal('300.00'), quantity=2)
+            EventArbitrary.objects.create(event=event, key_name='Gels', key_value=Decimal('20.00'), key_quantity=1)
+            work = priced(event)
+            model = type(event).objects.get(pk=event.pk)
+            self.assertEqual((work.full_price, work.charged), (model.cost_total_pre_sga, model.cost_total))
+            self.assertEqual(work.rental_fee, 0)
+            self.assertEqual((work.full_price, work.charged), (420, 20 if sga_funded else 420))
+
 
 class EventPriceTests(Catalog, TestCase):
     """
@@ -355,82 +358,70 @@ class LoadWorkTests(Catalog, TestCase):
         self.assertEqual((work.client, work.client_type, work.billed),
                          (self.student, 'student_org', Decimal('450.00')))
 
+    def _of_both_models(self):
+        """ A 2019 event and a 2012 one, each with services and extras, and with a client but nobody to bill. """
+        self.book(self.ran, self.l2, self.s2, haze=1)
+        booked = self.book(show('Nobody To Bill', when(2026, 3, 2), None), self.dp, haze=2)
+        level = Lighting.objects.create(longname='L2', base_cost=Decimal('200.03'), addtl_cost=0, category=self.lighting)
+        old = show('Old Gala', when(2026, 3, 3), None, model=EventFactory, lighting=level)
+        old.otherservices.set([self.dp])
+        uncounted = Extra.objects.create(name='Cable', cost=Decimal('9.00'), desc='', category=self.power)
+        ExtraInstance.objects.create(event=old, extra=uncounted, quant=1)
+        for event in (booked, old):
+            event.org.set([self.department])
+
+    def test_what_a_show_booked_is_the_same_with_its_prices_or_without(self):
+        self._of_both_models()
+        expected = [{'Lighting', 'Sound'}, {'Projection', 'Lighting'}, {'Lighting', 'Projection'}]
+        self.assertEqual([{line.category_name for line in work.lines} for work in load_work(today=TODAY)], expected)
+        for priced in (True, False):
+            self.assertEqual([work.booked for work in load_work(today=TODAY, priced=priced, booked=True)], expected)
+
+    def test_everything_a_chart_reads_is_loaded_with_the_shows(self):
+        """ Only some of an event's columns are loaded, and reading any other would be a query for each event. """
+        self._of_both_models()
+        self.assertTrue(priced(self.ran).client_type)  # finance's own settings are read once and kept
+        loaded = load_work(today=TODAY, billed=False, related=('kind', 'location__building'))
+        with self.assertNumQueries(0):
+            for work in loaded:
+                self.assertIsNotNone(work.client)
+                self.assertFalse(work.is_external)
+                self.assertTrue(work.booked)
+                self.assertEqual(work.charged, work.full_price)
+                event = work.event
+                (event.pk, event.event_name, event.kind.name, event.location.building, event.submitted_on, event.state,
+                 event.datetime_start, event.datetime_end, event.time_unknown)
+
 
 # ---------------------------------------------------------------------------
-# Student organizations and departments
+# The terms of 2025 to 2026, for whoever tests by term
 # ---------------------------------------------------------------------------
 
-class WorkSplitTests(Catalog, TestCase):
-    """
-    FY26: Masque's show with lighting and sound ($595 after the 15% discount),
-    the Music Department's sound-only show ($300, billed $300), and a show with
-    no client and a projector ($100).
-    """
+class LoadAnyTests(Catalog, TestCase):
+    """ Every event and who it was for, for the menus analytics narrows a page by. """
 
     def setUp(self):
         self.build_catalog()
-        self.book(show('Masque Show', when(2026, 2, 1), self.student), self.l2, self.s2)
-        concert = self.book(show('Concert', when(2026, 3, 1), self.department), self.s2)
-        Billing.objects.create(event=concert, date_billed=datetime.date(2026, 3, 3),
-                               amount=Decimal('300.00'))
-        self.book(show('Film', when(2026, 4, 1)), self.dp)
-        self.report = work_split(Period.for_fiscal_year(2026, TODAY), TODAY)
+        self.billed = show('Billed', when(2026, 3, 1), self.department)
+        self.attached = show('Attached', when(2026, 3, 2))
+        self.attached.org.add(self.student)
+        self.nobody = show('Nobody', when(2026, 3, 3))
 
-    def stats(self):
-        return {stat.label: stat.value for stat in self.report.stats}
+    def test_a_long_list_says_who_each_event_was_for_as_one_event_does(self):
+        """ The clients are read from what was loaded with the list, and the answer is the one ``client_of`` gives an
+        event loaded alone. """
+        work = activity.load_any()
+        with self.assertNumQueries(0):
+            found = {item.event.event_name: item.client for item in work}
+        self.assertEqual(found, {'Billed': self.department, 'Attached': self.student, 'Nobody': None})
+        for event in (self.billed, self.attached, self.nobody):
+            self.assertEqual(client_of(Event2019.objects.get(pk=event.pk)), found[event.event_name])
 
-    def table(self, title):
-        return [s for s in self.report.sections if s.title == title][0]
+    def test_without_clients_it_asks_for_none(self):
+        with CaptureQueriesContext(connection) as asked:
+            activity.load_any(clients=False)
+        self.assertFalse([query['sql'] for query in asked if 'organization' in query['sql'].lower()])
 
-    def test_the_value_of_each_side(self):
-        stats = self.stats()
-        self.assertEqual(stats['Student organizations'], Decimal('595.00'))
-        self.assertEqual(stats['Departments and external'], Decimal('300.00'))
-        self.assertEqual(stats['Service value'], Decimal('995.00'))
-
-    def test_the_external_wear_percentage(self):
-        """ 300 / (595 + 300), over the work that can be placed. """
-        self.assertEqual(self.stats()['External wear percentage'], Decimal('33.5'))
-
-    def test_who_the_work_was_for(self):
-        rows = {row.cells['group']: row.cells for row in self.table('Who the work was for').rows}
-        self.assertEqual((rows['Student organizations']['events'],
-                          rows['Student organizations']['billed']), (1, Decimal('0.00')))
-        self.assertEqual(rows['Departments and external']['billed'], Decimal('300.00'))
-        self.assertEqual(rows['Not classified']['value'], Decimal('100.00'))
-
-    def test_service_by_service(self):
-        rows = {row.cells['category']: row.cells for row in self.table('By service').rows}
-        # Masque's lighting: 400 less 15% = 340; sound 300 less 15% = 255.
-        self.assertEqual((rows['Lighting']['student'], rows['Lighting']['wear']),
-                         (Decimal('340.00'), Decimal('0.0')))
-        self.assertEqual((rows['Sound']['student'], rows['Sound']['external'],
-                          rows['Sound']['wear']),
-                         (Decimal('255.00'), Decimal('300.00'), Decimal('54.1')))
-        self.assertEqual(rows['Projection']['unplaced'], Decimal('100.00'))
-        self.assertEqual(self.table('By service').total.cells['total'], Decimal('995.00'))
-
-    def test_clients_by_value(self):
-        clients = [row.cells['client'] for row in self.table('Clients').rows]
-        self.assertEqual(clients, ['Masque', 'Music Department', 'No client on file'])
-
-    def test_unplaced_work_is_a_warning_with_the_range_it_could_make(self):
-        warning = self.report.warnings[0]
-        self.assertIn('1 event worth $100.00 cannot be placed', warning)
-        # (300 + 100) / 995 and 300 / 995.
-        self.assertIn('make it 40.2%', warning)
-        self.assertIn('student organizations, 30.2%', warning)
-
-    def test_the_csv_writes_each_table_as_a_block(self):
-        rows = list(csv.reader(io.StringIO(as_csv(self.report)[1:])))
-        self.assertEqual(rows[0], ['Who the work was for'])
-        self.assertEqual(rows[1][:3], ['Client type', 'Events', 'Share of events'])
-        self.assertIn(['By service'], rows)
-
-
-# ---------------------------------------------------------------------------
-# Activity, term over term and year over year
-# ---------------------------------------------------------------------------
 
 #: Invented days of classes for 2025 to 2026. Migration 0079 seeds A26 on, so
 #: with these every day from A25 has a term.
@@ -446,145 +437,14 @@ def type_in_terms():
                             classes_end=datetime.date(year, *end))
 
 
-class ActivityTrendTests(Catalog, TestCase):
-    """
-    A25 (Sep 2025): Masque with L2 and S2, and two hazers.
-    C26 (Feb 2026): the Music Department with S2, and a hired line array.
-    A26 (Sep 2026): Masque with L2.
-    """
+class TermsInTests(TestCase):
 
     def setUp(self):
         type_in_terms()
         self.addCleanup(terms.forget)
-        self.build_catalog()
-        self.book(show('Fall Show', when(2025, 9, 10), self.student), self.l2, self.s2, haze=2)
-        concert = self.book(show('Concert', when(2026, 2, 10), self.department), self.s2)
-        Rental.objects.create(event=concert, name='Line array', cost=Decimal('500.00'),
-                              quantity=3)
-        self.book(show('Fall Show 2', when(2026, 9, 10), self.student), self.l2)
-
-    def section(self, report, title):
-        return [s for s in report.sections if s.title == title][0]
-
-    def cells(self, report, title, line):
-        for row in self.section(report, title).rows:
-            if row.cells['line'] == line:
-                return [row.cells[c.key] for c in report.columns[1:]]
-        raise AssertionError('No %r under %s' % (line, title))
-
-    def test_the_columns_are_the_terms_since_the_first_show(self):
-        report = activity_trends(2027, 'term', 'events', TODAY)
-        self.assertEqual([c.label for c in report.columns],
-                         ['Line', 'A25', 'B25', 'C26', 'D26', 'E1-26', 'E2-26', 'A26 to date',
-                          'Change from A25, same point'])
 
     def test_a_fiscal_year_holds_whole_terms_by_when_classes_start(self):
         # E2-26's classes start in July, so it opens FY27, and E1-27 closes it though it counts into July.
         self.assertEqual([term.code for term in activity.terms_in((2027,))],
                          ['E2-26', 'A26', 'B26', 'C27', 'D27', 'E1-27'])
         self.assertEqual([term.code for term in activity.terms_in((2026,))], ['A25', 'B25', 'C26', 'D26', 'E1-26'])
-
-    def test_who_it_was_for_by_term(self):
-        report = activity_trends(2027, 'term', 'events', TODAY)
-        self.assertEqual(self.cells(report, 'Who it was for', 'Student organizations'),
-                         [1, 0, 0, 0, 0, 0, 1, 0])
-        self.assertEqual(self.cells(report, 'Who it was for', 'Departments and external'),
-                         [0, 0, 1, 0, 0, 0, 0, 0])
-
-    def test_a_term_half_over_is_compared_up_to_the_same_point(self):
-        """
-        TODAY is 43 days after A26's classes began, so A25 counts up to 43 days
-        after its own: Oct 3, 2025. A show on Oct 5, 2025 is after that point.
-        """
-        show('Late Show', when(2025, 10, 5), self.student)
-        report = activity_trends(2027, 'term', 'events', TODAY)
-        self.assertEqual(self.cells(report, 'Who it was for', 'Student organizations'),
-                         [2, 0, 0, 0, 0, 0, 1, 0])
-
-    def test_days_with_no_term_have_a_column_of_their_own(self):
-        """ July 2025 is before A25, and no E-Term 2 of 2025 is typed in. """
-        show('Summer Show', when(2025, 7, 15), self.student)
-        report = activity_trends(2027, 'term', 'events', TODAY)
-        self.assertEqual([c.label for c in report.columns][-2:], ['No term', 'Change from A25, same point'])
-        self.assertEqual(self.cells(report, 'Who it was for', 'Student organizations'),
-                         [1, 0, 0, 0, 0, 0, 1, 1, 0])
-        self.assertIn('No term counts 1 event on days no term is typed in for', ' '.join(report.notes))
-
-    def test_services_count_the_events_that_used_them(self):
-        report = activity_trends(2027, 'term', 'events', TODAY)
-        self.assertEqual(self.cells(report, 'Services', 'Sound'), [1, 0, 1, 0, 0, 0, 0, -1])
-
-    def test_tiers_and_add_ons_count_what_was_booked(self):
-        report = activity_trends(2027, 'term', 'events', TODAY)
-        self.assertEqual(self.cells(report, 'Service tiers and add-ons', 'Hazer (add-on)'),
-                         [2, 0, 0, 0, 0, 0, 0, -2])
-        self.assertEqual(self.cells(report, 'Service tiers and add-ons', 'Hired-in gear (items)'),
-                         [0, 0, 3, 0, 0, 0, 0, 0])
-
-    def test_service_value_year_over_year(self):
-        report = activity_trends(2027, 'year', 'value', TODAY)
-        self.assertEqual([c.label for c in report.columns],
-                         ['Line', 'FY26', 'FY27 to date', 'Change from FY26, same dates'])
-        # FY26: (400 + 300 + 50) less 15% = 637.50, and 300. FY27: 400.
-        self.assertEqual(self.cells(report, 'Who it was for', 'Student organizations'),
-                         [Decimal('637.50'), Decimal('400.00'), Decimal('-237.50')])
-        self.assertEqual(self.cells(report, 'Services', 'Lighting'),
-                         [Decimal('382.50'), Decimal('400.00'), Decimal('17.50')])
-
-    def test_clients_beyond_the_top_are_rolled_up(self):
-        original = reports.TREND_CLIENTS
-        reports.TREND_CLIENTS = 1
-        self.addCleanup(setattr, reports, 'TREND_CLIENTS', original)
-        report = activity_trends(2027, 'term', 'events', TODAY)
-        lines = [row.cells['line'] for row in self.section(report, 'Clients').rows]
-        self.assertEqual(lines, ['Masque', '1 other clients'])
-
-    def test_the_headlines_are_the_latest_column(self):
-        report = activity_trends(2027, 'term', 'events', TODAY)
-        stats = {stat.label: (stat.value, stat.sub) for stat in report.stats}
-        self.assertEqual(stats['Events, A26 to date'], (1, '1 in A25, same point'))
-        self.assertEqual(stats['External wear percentage, A26 to date'][0], Decimal('0.0'))
-
-
-# ---------------------------------------------------------------------------
-# The pages
-# ---------------------------------------------------------------------------
-
-class ActivityPageTests(Catalog, FinanceViewTestCase):
-
-    def setUp(self):
-        super().setUp()
-        self.build_catalog()
-        self.grant('view_subledger')
-        self.book(show('Fall Show', when(2025, 9, 10), self.student), self.l2)
-
-    def test_both_reports_draw_and_download(self):
-        for slug, params in (('work-split', {'fy': '2026'}),
-                             ('activity', {'fy': '2026', 'by': 'year', 'measure': 'value'}),
-                             ('activity', {'fy': '2026'})):
-            url = reverse('finance:report', args=[slug])
-            self.assertOk(self.client.get(url, params))
-            response = self.client.get(url, dict(params, format='csv'))
-            self.assertIn('attachment; filename="lnl-%s-' % slug,
-                          response['Content-Disposition'])
-
-    def test_the_external_wear_percentage_is_on_the_page(self):
-        response = self.client.get(reverse('finance:report', args=['work-split']), {'fy': '2026'})
-        self.assertContains(response, 'External wear percentage')
-
-    def test_an_unknown_grouping_falls_back_to_terms(self):
-        response = self.client.get(reverse('finance:report', args=['activity']),
-                                   {'fy': '2026', 'by': 'decade', 'measure': 'vibes'})
-        self.assertContains(response, 'Term over term')
-
-    def test_they_are_on_the_reports_tab(self):
-        response = self.client.get(reverse('finance:reports'))
-        self.assertContains(response, 'Student organizations and departments')
-        self.assertContains(response, 'Event activity')
-
-    def test_the_grouping_names_the_file(self):
-        response = self.client.get(reverse('finance:report', args=['activity']),
-                                   {'fy': '2026', 'by': 'year', 'measure': 'value',
-                                    'format': 'csv'})
-        self.assertIn('lnl-activity-year-value-fy26.csv', response['Content-Disposition'])
-        self.assertTrue(activity.CLIENT_GROUPS)

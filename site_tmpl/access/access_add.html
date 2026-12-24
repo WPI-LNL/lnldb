@@ -47,6 +47,7 @@
     <div class="mb-3">
         <label class="form-label" for="{{ form.status.id_for_label }}">Status</label>
         {{ form.status }}
+        {% for error in form.status.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
         <div class="form-text">{{ form.status.help_text }}</div>
     </div>
     <div class="mb-3">

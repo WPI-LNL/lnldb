@@ -1733,8 +1733,10 @@ class BaseEncumbranceLineFormSet(BaseInlineFormSet):
         self.extra = 0 if self.instance.pk else 1
 
     def get_queryset(self):
-        return (super().get_queryset()
-                .filter(parent_transaction__isnull=True).order_by('pk'))
+        # Kept, as Django keeps its own: it is asked for once a line, and a new queryset would read them all again.
+        if not hasattr(self, '_open_lines'):
+            self._open_lines = super().get_queryset().filter(parent_transaction__isnull=True).order_by('pk')
+        return self._open_lines
 
     def get_form_kwargs(self, index):
         kwargs = super().get_form_kwargs(index)
@@ -2413,7 +2415,6 @@ class FRLineItemForm(forms.ModelForm):
     The page fills it in from the category the row sits under. A request's
     lines have none of the three, so they are cleared for one.
     """
-    BUDGET_ONLY = ('category_key', 'number', 'is_projection')
     #: The table's headings (partials/_fr_line_row.html).
     COLUMNS = {'number': "Request ID", 'name': "Name", 'description': "Description",
                'amount_requested': "Requested", 'amount_awarded': "Approved", 'is_projection': "Projection",

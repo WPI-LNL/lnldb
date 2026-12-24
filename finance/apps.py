@@ -34,6 +34,7 @@ class FinanceConfig(AppConfig):
         A signal only reaches the worker that saved the row. The others catch
         up when their copy expires; see ``_cached``.
         """
+        from events.models import ClientCategory
         from finance import models as finance_models
 
         # A model may back more than one cached read, and every one of them has
@@ -42,28 +43,27 @@ class FinanceConfig(AppConfig):
         # memo back into a category with.
         cached_models = {
             # A renamed code changes which fund is that account's own money.
-            'PartitionCode': ('codes', 'own_funds'),
-            'FinanceSettings': ('config',),
-            'ServiceColor': ('service_colors',),
-            'ColumnAlias': ('column_aliases',),
-            'SpendCategory': ('event_passthrough', 'category_names'),
+            finance_models.PartitionCode: ('codes', 'own_funds'),
+            finance_models.FinanceSettings: ('config',),
+            finance_models.ServiceColor: ('service_colors',),
+            finance_models.ColumnAlias: ('column_aliases',),
+            finance_models.SpendCategory: ('event_passthrough', 'category_names'),
             # A source names the fund it pays into, and a renamed or retired
             # fund changes which source that is.
-            'FundSource': ('fund_codes', 'default_fund', 'fund_tracking', 'own_funds',
-                           'revenue_by_fund'),
-            'RevenueSource': ('revenue_by_fund',),
+            finance_models.FundSource: ('fund_codes', 'default_fund', 'fund_tracking', 'own_funds',
+                                        'revenue_by_fund'),
+            finance_models.RevenueSource: ('revenue_by_fund',),
+            ClientCategory: ('client_categories',),
         }
 
-        for model_name, cache_keys in cached_models.items():
-            model = getattr(finance_models, model_name)
-
+        for model, cache_keys in cached_models.items():
             def _invalidate(sender, keys=cache_keys, **kwargs):
                 finance_models.reset_finance_cache(*keys)
 
             post_save.connect(_invalidate, sender=model, weak=False,
-                              dispatch_uid='finance.cache_save.%s' % model_name)
+                              dispatch_uid='finance.cache_save.%s' % model.__name__)
             post_delete.connect(_invalidate, sender=model, weak=False,
-                                dispatch_uid='finance.cache_delete.%s' % model_name)
+                                dispatch_uid='finance.cache_delete.%s' % model.__name__)
 
         # Billing an event fixes its prices, however the bill was made: a page, the admin or a multi-bill
         # (events/pricing.py).

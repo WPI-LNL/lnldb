@@ -60,6 +60,7 @@ Events
     events/duplicating
     events/quotes
     events/create-bill
+    events/client-categories
 
 Finance (Treasurer)
 ^^^^^^^^^^^^^^^^^^^
@@ -112,6 +113,7 @@ Analytics
     :maxdepth: 1
 
     analytics/charts
+    analytics/reports
 
 Training
 ^^^^^^^^

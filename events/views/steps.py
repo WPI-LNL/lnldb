@@ -155,8 +155,7 @@ def approval(request, id):
                 form.save()
                 cautions = workflow.warnings_for(event, State.CONFIRMED)
                 transaction.set_rollback(True)
-            ask_why = step_form.needs_reason(cautions)
-            if not ask_why:
+            if not step_form.needs_reason(cautions):
                 with transaction.atomic():
                     set_revision_comment("Approved", form)
                     # The move first, so one that is refused leaves the event as it was
@@ -164,7 +163,6 @@ def approval(request, id):
                                   keep_hidden=step_form.cleaned_data['keep_hidden'], cautions=cautions)
                     if moved:
                         form.save()
-            if not ask_why:
                 if moved:
                     # Exec are told (events/notices.py). The client isn't.
                     messages.info(request, "Confirmed. The client isn't told automatically, so tell them the good news.")

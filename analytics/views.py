@@ -1,8 +1,8 @@
-"""The analytics page: one page of charts, for people with ``analytics.view_analytics``.
+"""The analytics pages: a tab of charts for each topic, for people with ``analytics.view_analytics``.
 
-The view only reads what was asked for, loads the shows once and hands them to every chart in
-``analytics.charts.CHARTS``. A chart's drawing, its table of figures and its CSV all come from the one answer its
-function returns, so none can disagree with another. Every choice is in the address, so a view of the page can be
+One view draws every tab. It reads what was asked for, has the tab load what its charts need once, and hands that to
+every chart in the tab's ``CHARTS``. A chart's drawing, its table of figures and its CSV all come from the one answer its
+function returns, so none can disagree with another. Every choice is in the address, so a view of a page can be
 bookmarked or sent.
 """
 import csv
@@ -11,97 +11,171 @@ import io
 from django.contrib.auth.decorators import login_required, permission_required
 from django.http import Http404
 from django.shortcuts import render
-from django.utils import timezone
+from django.urls import reverse
+from django.utils.http import urlencode
 from django.views.decorators.http import require_GET
 
 from events import terms
-from events.models import BaseEvent
-from events.visibility import visible_to
-from finance.models import fiscal_year_for, money
+from events.models import Category, EventKind, Organization
+from finance.models import money
 from finance.reports import csv_cell
 from finance.views.reports import csv_response
 
-from . import charts
-from .charts import CHARTS, Ask, Select
+from . import charts, clients, crew, overview, timing
+from . import money as money_tab
+from .charts import FUNDING, TYPE, Select
+from .models import Milestone
 
-#: How many fiscal years the first chart can cover. The first is what the page opens on.
-YEARS = ('3', '5', '10')
-#: Everything the address can carry, so a form that changes one choice keeps the others.
-PARAMS = ('years', 'projection', 'count', 'split', 'per', 'term')
+#: Each tab's module, by its key in ``urls.py``. What a tab has to have is at the top of ``charts.py``.
+TABS = {'overview': overview, 'timing': timing, 'clients': clients, 'money': money_tab, 'crew': crew}
+#: What the partition switch can say (``events.models.projection_q``).
+PARTITION = ('show', 'hide', 'only')
+#: What the address carries that isn't a choice to keep.
+NOT_KEPT = ('csv',)
+#: The choices the list of events takes from the page it was reached from: every menu that narrows a tab.
+LISTED = ('building', 'funding', 'type', 'kind', 'service', 'client', 'projection')
 
 
-def _one_of(params, name, allowed, default):
-    value = params.get(name)
-    return value if value in allowed else default
+def _one_of(rows, asked_for):
+    """The first of ``(id, name)`` rows whose id the address asks for, or a pair of Nones."""
+    return next(((pk, name) for pk, name in rows if str(pk) == asked_for), (None, None))
 
 
-def _ask(params, today):
+def _more(ask, params):
+    """Narrow ``ask`` by the menus under More filters, and return them: the year the page ends at, who the events were
+    for, their kind and a service they booked. One client is asked for by a link and has a menu only then, to let go."""
+    kinds = list(EventKind.objects.values_list('pk', 'name'))
+    services = list(Category.objects.values_list('pk', 'name'))
+    ask.kind = _one_of(kinds, params.get('kind'))[0]
+    service, ask.service = _one_of(services, params.get('service'))
+    found = [charts.upto_select(ask), TYPE.select(ask),
+             Select('kind', 'Kind of event', (('', 'Every kind'), *((str(pk), name) for pk, name in kinds)),
+                    str(ask.kind or '')),
+             Select('service', 'Service', (('', 'Every service'), *((str(pk), name) for pk, name in services)),
+                    str(service or ''))]
+    if params.get('client', '').isdigit():
+        ask.client, name = _one_of(Organization.objects.filter(pk=params['client']).values_list('pk', 'name'),
+                                   params['client'])
+        if ask.client is not None:
+            found.append(Select('client', 'Client', (('', 'Every client'), (str(ask.client), name)), str(ask.client)))
+    return found
+
+
+def _ask(request, places):
     """What the address asks for. Anything it asks for wrongly falls back to what the page opens on."""
-    back = int(_one_of(params, 'years', YEARS, YEARS[0]))
-    year = fiscal_year_for(today)
-    started = charts.started_terms(today)
-    term = (next((period for period in started if period.code == params.get('term')), None)
-            or terms.term_for(today) or (started[0] if started else None))
-    return Ask(today, tuple(range(year - back + 1, year + 1)),
-               count=_one_of(params, 'count', charts.COUNTS, Ask.count),
-               split=_one_of(params, 'split', charts.SPLITS, Ask.split),
-               per=_one_of(params, 'per', charts.PER, Ask.per), term=term)
+    ask, params = charts.asked(request), request.GET
+    ask.partition = params.get('projection') if params.get('projection') in PARTITION else 'show'
+    ask.building = next((pk for pk, _ in places if str(pk) == params.get('building')), None)
+    started = charts.started_terms(ask.today)
+    ask.term = (next((period for period in started if period.code == params.get('term')), None)
+                or terms.term_for(ask.today) or (started[0] if started else None))
+    if params.get('against') in [charts.NOTHING, *(period.code for period in started if period != ask.term)]:
+        ask.against = params['against']
+    return ask
 
 
-def _visible(user, work):
-    """The ids of the loaded events this person may see by name, or None for all of them. One query."""
-    if user.has_perm('events.view_hidden_event'):
-        return None
-    ids = [item.event.pk for item in work]
-    return set(visible_to(user, BaseEvent.objects.filter(pk__in=ids)).values_list('pk', flat=True))
+def narrowed(request):
+    """What a page narrowed by the menus at the top of every tab is asked for: ``(the Ask, the Building and Funding
+    menus, the ones under More filters)``. The tabs and the list of events both ask here, so they count the same events."""
+    places = charts.buildings()
+    ask = _ask(request, places)
+    more = _more(ask, request.GET)
+    return ask, [charts.building_select(ask, places), FUNDING.select(ask)], more
+
+
+def _listed(ask, selects):
+    """What narrows the page, as the list of events takes it in its address: each menu that isn't on its first choice,
+    and the partition switch. A choice asked for wrongly narrows nothing, so it isn't passed on."""
+    kept = {select.name: select.chosen for select in selects
+            if select.name in LISTED and select.chosen != select.options[0][0]}
+    return {**kept, 'projection': ask.partition} if ask.partition != 'show' else kept
+
+
+def _event_links(kept, chart, answer, ask):
+    """Where each label of a chart of years or terms leads: the events held in its days, narrowed as the page is
+    (``kept``). None for a label with no days of its own, or days still to come."""
+    spans = answer.spans if chart.events and answer.shape != charts.RANGE else None
+    if not spans:
+        return [None] * len(answer.labels)
+    address = reverse('analytics:report', args=['events'])
+    found = [address + '?' + urlencode({**kept, 'from': first.isoformat(), 'to': last.isoformat()})
+             if first <= ask.today else None for first, last in spans]
+    return (found + [None] * len(answer.labels))[:len(answer.labels)]
 
 
 def _csv(chart, answer):
     """A chart's figures as a CSV file: the same answer the chart and its table are drawn from."""
-    def cell(value):
+    def cell(value, unit):
         if value is None:
             return ''
-        return '%.2f' % money(value) if answer.is_money else value
+        return '%.2f' % money(value) if unit == charts.MONEY else value
 
     out = io.StringIO()
     out.write('\ufeff')  # without it Excel misreads anything outside plain ASCII
     writer = csv.writer(out)
     writer.writerow([csv_cell(answer.first)] + [csv_cell(series.label) for series in answer.series])
     for label, values in answer.rows():
-        writer.writerow([csv_cell(label)] + [cell(value) for value in values])
+        writer.writerow([csv_cell(label)] + [cell(*each) for each in values])
     return csv_response(out.getvalue(), 'lnl-analytics-%s.csv' % chart.key)
+
+
+def _card(kept, chart, loaded, ask, milestones):
+    """A chart as the template draws it. ``names`` is the choices its own menus make, which its form doesn't carry along.
+    ``rows`` is its table, each label with where it leads, and ``links`` those addresses if there are any."""
+    answer = chart.answer(loaded, ask)
+    answer.mark(milestones)
+    selects = chart.selects(ask) if chart.selects else []
+    links = _event_links(kept, chart, answer, ask)
+    return {'chart': chart, 'answer': answer, 'title': answer.title or chart.title, 'selects': selects,
+            'names': [select.name for select in selects], 'links': links if any(links) else None,
+            'rows': [(label, values, link) for (label, values), link in zip(answer.rows(), links)]}
+
+
+def _warnings(request, selects):
+    """What the reader should know before reading a figure: a choice in the address that isn't one, and a setup that
+    bends every figure."""
+    found = charts.not_choices(request.GET, selects)
+    if request.GET.get('projection') and request.GET['projection'] not in PARTITION:
+        found.append('Partition "%s" is not a choice here, so this shows every event.' % request.GET['projection'])
+    own = charts.own_client_warning()
+    return [*found, own] if own else found
 
 
 @login_required
 @require_GET
 @permission_required('analytics.view_analytics', raise_exception=True)
-def page(request):
-    """The charts, or with ``?csv=`` and a chart's key, that chart's figures as a file."""
-    ask = _ask(request.GET, timezone.localdate())
+def page(request, key):
+    """A tab, or with ``?csv=`` and a chart's key, that chart's figures as a file. A key the tab doesn't have is a 404."""
+    tab = TABS[key]
+    ask, top, more = narrowed(request)
     wanted = request.GET.get('csv')
-    asked = next((chart for chart in CHARTS if chart.key == wanted), None)
+    asked = next((chart for chart in tab.CHARTS if chart.key == wanted), None)
     if wanted and asked is None:
         raise Http404
     if asked is not None and not asked.all_years:
-        # One chart's file doesn't load the older years only the first chart reads.
+        # One chart's file doesn't load the older years only another chart reads.
         ask.years = (ask.fiscal_year,)
-    work = charts.load(ask, request.GET.get('projection'))
-    ask.visible = _visible(request.user, charts.shows_this_year(work, ask))
+    loaded = tab.load(ask)
     if asked is not None:
-        return _csv(asked, asked.answer(work, ask))
+        return _csv(asked, asked.answer(loaded, ask))
 
-    cards = []
-    for chart in CHARTS:
-        answer = chart.answer(work, ask)
-        selects = chart.selects(ask) if chart.selects else []
-        cards.append({'chart': chart, 'answer': answer, 'title': answer.title or chart.title, 'selects': selects,
-                      'names': [select.name for select in selects]})
-    years = Select('years', 'Years', tuple((value, 'Last %s' % value) for value in YEARS), str(len(ask.years)))
+    milestones = list(Milestone.objects.all())
+    listed = _listed(ask, [*top, *more])
+    cards = [_card(listed, chart, loaded, ask, milestones) for chart in tab.CHARTS]
+    # The menus at the top change every chart: the tab's own, and the building and funding every tab can be narrowed to.
+    selects = [*tab.selects(ask), *top]
     return render(request, 'analytics/charts.html', {
+        'key': key,
+        'title': tab.TITLE,
         'cards': cards,
-        'tiles': charts.tiles(work, ask),
-        'years': years,
-        'page_names': [years.name],
-        'kept': [(name, request.GET[name]) for name in PARAMS if request.GET.get(name)],
-        'payload': {card['chart'].key: card['answer'].payload() for card in cards if not card['answer'].is_empty},
+        'tiles': tab.tiles(loaded, ask),
+        'notes': tab.NOTES,
+        'selects': selects,
+        'more': more,
+        'more_open': any(select.chosen != select.options[0][0] for select in more),
+        'warnings': _warnings(request, [*selects, *more, *(select for card in cards for select in card['selects'])]),
+        'page_names': [select.name for select in (*selects, *more)],
+        'kept': [(name, value) for name, value in request.GET.items() if value and name not in NOT_KEPT],
+        'payload': {card['chart'].key: {**card['answer'].payload(), 'links': card['links']}
+                    for card in cards if not card['answer'].is_empty},
     })

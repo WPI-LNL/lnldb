@@ -5,7 +5,6 @@ Crew chief pages here check that the person is a crew chief of the event (``crew
 chief can do these things for their own events only.
 """
 import logging
-from itertools import chain
 
 from django.conf import settings
 from django.contrib import messages
@@ -48,8 +47,14 @@ def mywo(request):
     """A client's workorders: the events of every client the person owns or is associated with, and the events
     they asked for or entered themselves."""
     user = request.user
-    events = {org.name: with_bills(BaseEvent.objects.filter(org=org)).select_related('location')
-              for org in chain(user.orgusers.all(), user.orgowner.all())}
+    clients = [*user.orgusers.all(), *user.orgowner.all()]
+    events = {org.name: [] for org in clients}
+    # Read in one go and shared out, so someone on many clients waits no longer than someone on one.
+    for event in (with_bills(BaseEvent.objects.filter(org__in=clients).distinct()).select_related('location')
+                  .prefetch_related('org')):
+        for org in event.org.all():
+            if org.name in events:
+                events[org.name].append(event)
     events["Requested or entered by me"] = _asked_or_entered(user)
     return render(request, 'mywo.html', {'events': events})
 

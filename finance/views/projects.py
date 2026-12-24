@@ -272,7 +272,7 @@ def funding_detail(request, pk):
     if fr.is_budget:
         return budget_detail(request, fr)
 
-    lines = []
+    lines, entries = [], entries_by_line(fr, 'pk')
     for line in fr.line_items.all():
         lines.append({
             'obj': line,
@@ -280,8 +280,7 @@ def funding_detail(request, pk):
             'remaining': line.remaining,
             'percent': line.percent_spent,
             'overspent': line.is_overspent,
-            'allocations': line.allocations.select_related(
-                'parent_transaction', 'project_tag').order_by('-effective_date'),
+            'allocations': entries.get(line.pk, []),
         })
 
     context = {
@@ -308,21 +307,26 @@ def _can_move(user):
     return user.has_perm('finance.manage_fundingrequest') and user.has_perm('finance.edit_subledger')
 
 
+def entries_by_line(fr, same_day):
+    """
+    ``{line pk: its entries, newest first}`` for a request or a budget, which
+    can run to a hundred lines: one query. ``same_day`` orders those of one day.
+    """
+    entries = {}
+    for entry in (ParsedTransaction.objects.filter(fr_line_target__funding_request=fr)
+                  .select_related('parent_transaction', 'project_tag')
+                  .order_by('-effective_date', same_day)):
+        entries.setdefault(entry.fr_line_target_id, []).append(entry)
+    return entries
+
+
 def budget_detail(request, budget):
     """
     One budget: its figures, what SGA has deposited, and its lines grouped by
     category.
-
-    A budget can run to a hundred lines, so the entries charged to them are
-    fetched in one query and handed to each line, rather than asked of each
-    line in turn as a funding request's page does.
     """
     lines = list(budget.line_items.all())
-    entries = {}
-    for entry in (ParsedTransaction.objects.filter(fr_line_target__funding_request=budget)
-                  .select_related('parent_transaction', 'project_tag')
-                  .order_by('-effective_date', '-pk')):
-        entries.setdefault(entry.fr_line_target_id, []).append(entry)
+    entries = entries_by_line(budget, '-pk')
     for line in lines:
         line.entries = entries.get(line.pk, [])
 

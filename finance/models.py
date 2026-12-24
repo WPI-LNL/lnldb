@@ -30,7 +30,7 @@ import datetime
 import hashlib
 import re
 import time
-from collections import defaultdict
+from collections import defaultdict, namedtuple
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 import reversion
@@ -272,8 +272,8 @@ class FinanceSettings(models.Model):
     student_org_workday_fund = models.PositiveIntegerField(
         default=810, verbose_name="Student organization fund",
         help_text="The Workday fund number that marks a client as a student organization "
-                  "(810 for 810-FD). Everything else billing through Workday is treated as "
-                  "a department. Drives the client-type breakdown on the dashboard.")
+                  "(810 for 810-FD), and any other fund a department. Only used when the "
+                  "client's category doesn't say what its events count as.")
     fiscal_years_back = models.PositiveSmallIntegerField(
         default=6, verbose_name="Past years in the picker",
         help_text="How many previous fiscal years the filter bar offers.")
@@ -502,7 +502,10 @@ class TransactionStatus(models.TextChoices):
 
 
 class ClientType(models.TextChoices):
-    """ Derived from the linked event and its billing org; never entered by hand. """
+    """
+    What sort of client an event was for, worked out by :func:`client_type_answer`
+    and never typed on an entry. An outside client is a department here.
+    """
     STUDENT_ORG = 'student_org', 'Student Organization'
     DEPARTMENT = 'department', 'Department'
     INTERNAL = 'internal', "LNL's own"
@@ -655,7 +658,8 @@ def default_fund_source():
 
 def student_org_workday_fund():
     """
-    The Workday fund that marks a client as a student organization (810-FD).
+    The Workday fund that marks a client as a student organization (810-FD)
+    when its category doesn't say (:func:`client_type_answer`).
 
     A :class:`FinanceSettings` field rather than a constant: it is a number
     Workday assigns, and Workday renumbers things.
@@ -672,23 +676,89 @@ def client_of(event):
     """
     if event is None:
         return None
-    return event.billing_org or event.org.first()
+    if event.billing_org_id is not None:
+        return event.billing_org
+    # A long list loads every event's clients at once (activity._load_clients).
+    # Read them where Django put them: asking event.org builds a manager for
+    # each event, which for a few thousand events took longer than the queries.
+    held = getattr(event, '_prefetched_objects_cache', {}).get('org')
+    if held is not None:
+        return next(iter(held), None)
+    return event.org.first()
+
+
+#: What sort of client an event is for: the ``group`` finance sums by (a
+#: :class:`ClientType`), whether it is an outside client, which finance counts
+#: with the departments, and in words where the answer came from.
+ClientAnswer = namedtuple('ClientAnswer', 'group external source')
+
+
+def _counts_as(category_id):
+    """ What a client category says its clients' events count as, or ``''``. """
+    from events.models import ClientCategory
+
+    if category_id is None:
+        return ''
+    held = _cached('client_categories', lambda: dict(ClientCategory.objects.values_list('pk', 'counts_as')), {})
+    if category_id not in held:  # made since, by another worker
+        return ClientCategory.objects.filter(pk=category_id).values_list('counts_as', flat=True).first() or ''
+    return held[category_id]
+
+
+def _category_answer(category_id, source):
+    """ What a client category answers, or ``None`` when it leaves it to the Workday fund. """
+    counts_as = _counts_as(category_id)
+    if not counts_as:
+        return None
+    external = counts_as == 'external'  # ClientCategory.CountsAs.EXTERNAL, the one ClientType has no word for
+    return ClientAnswer(ClientType.DEPARTMENT if external else ClientType(counts_as), external, source)
+
+
+def _org_answer(org, event_fund=None):
+    """ What a client is: its category's word, else the event's own fund, else the client's. """
+    answer = _category_answer(getattr(org, 'category_id', None), "the client's category")
+    if answer is not None:
+        return answer
+    if event_fund is not None:
+        return ClientAnswer(_client_type_of_fund(event_fund), False, "the event's Workday fund")
+    fund = getattr(org, 'workday_fund', None)
+    return ClientAnswer(_client_type_of_fund(fund), False,
+                        "the client's Workday fund" if fund is not None else 'nothing on file')
+
+
+def client_type_answer(event):
+    """
+    What sort of client an event is for, as a :data:`ClientAnswer`. In order:
+
+    1. An event ticked LNL's own is LNL's own, whatever client it is on, so one
+       of LNL's films on a student org's client never counts as a $0 student
+       org show.
+    2. A category set on the event itself, with a reason, for the one show that
+       isn't what its client is.
+    3. The payer's category, when the category says what it counts as. It comes
+       before any fund on purpose: a client can have the student org fund on
+       file and still be a department, and its fund is copied onto its events.
+    4. The event's own Workday fund: the student org fund is a student
+       organization, any other a department.
+    5. The payer's Workday fund, the same way.
+    6. Otherwise unknown, not guessed into a group: a department miscounted as
+       a student org would distort the split on the dashboard.
+
+    The payer is :func:`client_of`.
+    """
+    if event is None:
+        return ClientAnswer(ClientType.UNKNOWN, False, 'nothing on file')
+    if event.lnl_own:
+        return ClientAnswer(ClientType.INTERNAL, False, "ticked LNL's own")
+    return (_category_answer(getattr(event, 'category_override_id', None), 'set on this event')
+            or _org_answer(client_of(event), getattr(event, 'workday_fund', None)))
 
 
 def client_type_for(event):
     """
-    Classify an event's payer as a student org or a university department.
-
-    The Workday fund is the signal, and it can hang off either the event
-    (``Event2019`` carries its own) or the org billing for it, so both are
-    tried before giving up. Anything that cannot be placed is
-    :attr:`ClientType.UNKNOWN` rather than being guessed into a bucket: a
-    department miscounted as a student org would distort the revenue split on
-    the dashboard.
-
-    An event ticked as LNL's own is :attr:`ClientType.INTERNAL` before any of
-    that, whatever client it is on, so one of LNL's films on a student org's
-    client never counts as a $0 student org show.
+    Classify an event's payer: a student org, a department (outside clients
+    among them), LNL itself or unknown. The rule is
+    :func:`client_type_answer`'s.
 
     Deliberately a free function rather than a method. The same question is
     asked from two directions (of a slice, through
@@ -696,29 +766,21 @@ def client_type_for(event):
     dashboard calculators), and the dashboard and the ledger must never
     disagree about who paid for something.
     """
-    if event is None:
-        return ClientType.UNKNOWN
-    if event.lnl_own:
-        return ClientType.INTERNAL
-    fund = getattr(event, 'workday_fund', None)
-    if fund is None:
-        org = client_of(event)
-        fund = getattr(org, 'workday_fund', None) if org else None
-    return _client_type_of_fund(fund)
+    return client_type_answer(event).group
 
 
 def client_type_for_multibill(bill):
     """
     Classify a multi-bill's payer, as :func:`client_type_for` classifies an
-    event's: by the Workday fund of its *Bill to*, or, with none set, as its
-    first event's client.
+    event's: by its *Bill to*'s category, else that client's Workday fund, or,
+    with no *Bill to*, as its first event's client.
     """
     if bill is None:
         return ClientType.UNKNOWN
     if bill.org_id is None:
         events = sorted(bill.events.all(), key=lambda event: event.pk)
         return client_type_for(events[0]) if events else ClientType.UNKNOWN
-    return _client_type_of_fund(getattr(bill.org, 'workday_fund', None))
+    return _org_answer(bill.org).group
 
 
 def changes_client_type(org, fund):
@@ -726,9 +788,10 @@ def changes_client_type(org, fund):
     Whether putting ``fund`` on file for ``org`` would turn a student org into
     a department, or the other way round.
 
-    The fund on file is what classifies the client's events that have no fund
-    of their own (:func:`client_type_for`), so one show paid from another
-    department's fund must not reclassify the rest of them.
+    With no category to say, the fund on file is what classifies the client's
+    events that have none of their own (:func:`client_type_answer`), so one
+    show paid from another department's fund must not reclassify the rest of
+    them.
     """
     held = getattr(org, 'workday_fund', None)
     return (held is not None and fund is not None
@@ -3703,10 +3766,10 @@ class ParsedTransaction(models.Model):
     @property
     def client_type(self):
         """
-        Student Org vs Department, inherited from the linked event's billing
-        org rather than re-keyed by the Treasurer.
+        What sort of client the linked event was for, rather than typed again
+        by the Treasurer.
 
-        The rule itself lives in :func:`client_type_for`, so this answer and
+        The rule itself lives in :func:`client_type_answer`, so this answer and
         the dashboard's cannot drift apart. A multi-bill's payment is
         classified by the bill's client, who paid it.
         """
@@ -4221,7 +4284,7 @@ class BalanceCheckpoint(models.Model):
 
     def __str__(self):
         return "%s on %s: %s" % (self.account.code, date_format(self.as_of, 'M j, Y'),
-                                 money(self.balance))
+                                 dollars(self.balance))
 
 
 @reversion.register()
@@ -4279,7 +4342,7 @@ class FundTransfer(models.Model):
         )
 
     def __str__(self):
-        return "%s: %s from %s to %s" % (self.account.code, money(self.amount),
+        return "%s: %s from %s to %s" % (self.account.code, dollars(self.amount),
                                          self.from_fund, self.to_fund)
 
     def clean(self):

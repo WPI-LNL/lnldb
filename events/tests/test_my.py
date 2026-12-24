@@ -28,6 +28,11 @@ class MyViewTest(ViewTestCase):
         self.org2 = OrgFactory.create()
         self.org2.associated_users.add(self.user)
 
+    def test_my_wo_with_nothing_to_list(self):
+        page = self.client.get(reverse("my:workorders"))
+        self.assertContains(page, '<p class="lnl-empty">None yet.</p>', html=True)
+        self.assertNotContains(page, '<thead')
+
     def test_my_wo_blank(self):
         response = self.client.get(reverse("my:workorders"))
         self.assertNotContains(response, self.e.event_name)
@@ -56,6 +61,19 @@ class MyViewTest(ViewTestCase):
         response = self.client.get(reverse("my:workorders"))
         self.assertContains(response, self.e.event_name)
         # I see the events I submitted
+
+    def test_my_wo_reads_every_clients_events_at_once(self):
+        both = OrgFactory.create(name='Both hats', user_in_charge=self.user)
+        both.associated_users.add(self.user)
+
+        def add(n):
+            for _ in range(n):
+                client = OrgFactory.create(user_in_charge=self.user)
+                Event2019Factory.create(event_name='Shared show').org.add(client, both)
+        self.assertQueriesHold(reverse("my:workorders"), add)
+        listed = self.client.get(reverse("my:workorders")).context['events']
+        self.assertEqual(len(listed['Both hats']), 5)
+        self.assertEqual(sorted(len(events) for name, events in listed.items() if name != 'Both hats'), [0, 0, 0] + [1] * 5)
 
     def test_my_wo_requested(self):
         """ An officer enters it, and the client is who asked for it. """

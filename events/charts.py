@@ -5,8 +5,9 @@ from jchart.config import Axes, DataSet
 
 from events.models import SurveyQuestion
 
-#: The lines' colors, in the questions' order.
-COLORS = ((78, 121, 167), (242, 142, 43), (89, 161, 79), (225, 87, 89), (176, 122, 161), (118, 183, 178))
+#: The lines' colors, in the questions' order, the same as ``analytics.charts.COLORS``: the four that stand out on a
+#: light page and a dark one come first, and never purple, which is Projection's.
+COLORS = ((78, 121, 167), (156, 117, 95), (225, 87, 89), (89, 161, 79), (242, 142, 43), (118, 183, 178))
 
 
 class SurveyChart(Chart):
@@ -31,6 +32,8 @@ class SurveyChart(Chart):
             points = [{'x': event.datetime_start.isoformat(), 'y': average(self.ratings[event.pk][question])}
                       for event in self.events if self.ratings.get(event.pk, {}).get(question)]
             if points or question.active:
-                lines.append(DataSet(label=question.short_label, data=points, type='line', fill=False, lineTension=0,
-                                     color=COLORS[index % len(COLORS)]))
+                line = DataSet(label=question.short_label, data=points, type='line', fill=False, lineTension=0,
+                               color=COLORS[index % len(COLORS)])
+                line['borderColor'] = line['pointBorderColor']  # jchart makes the line half see-through
+                lines.append(line)
         return lines

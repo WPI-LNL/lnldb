@@ -71,6 +71,7 @@ class TempCardAdmin(VersionAdmin):
     """Cards are added here. Where a card is changes only on the Temp cards page and by handing one over, so each
     change is logged."""
     list_display = ('label', 'number', 'wpi_id', 'state', 'holder', 'since')
+    list_select_related = ('holder',)
     list_filter = ('state',)
     search_fields = ('label', 'number', 'wpi_id')
     readonly_fields = ('state', 'holder', 'since', 'reminded_on')
@@ -83,6 +84,7 @@ class KeyRingAdmin(VersionAdmin):
     the Keys page, so each move is logged."""
     list_display = ('label', 'order', 'owner', 'holder', 'remind_days')
     list_editable = ('order',)
+    list_select_related = ('owner', 'holder')
     raw_id_fields = ('owner',)
     readonly_fields = ('holder', 'since', 'reminded_on')
 
@@ -91,4 +93,5 @@ class KeyRingAdmin(VersionAdmin):
 class BoxEventAdmin(ReadOnlyAdmin):
     """The lockbox log, to read only: it can't be edited (A11)."""
     list_display = ('on', 'kind', 'ring', 'by', 'to')
+    list_select_related = ('ring', 'by', 'to')
     list_filter = ('kind', 'ring')

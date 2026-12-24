@@ -2817,9 +2817,10 @@ between them (:func:`~finance.billing_forms.bills_with_isd`).
   through the bill's form, else the worktag on file for the client from their
   last bill. It says which, because the Treasurer confirms every worktag with
   the client. Each submission of the client's form goes on file, unless its
-  fund is of the other kind: the fund on file says whether the client is a
-  student organization or a department (:func:`finance.models.client_type_for`),
-  so one show paid from elsewhere stays on that event alone
+  fund is of the other kind: for a client whose category doesn't say, the fund
+  on file decides whether it is a student organization or a department
+  (:func:`finance.models.client_type_answer`), so one show paid from elsewhere
+  stays on that event alone
   (:func:`finance.models.changes_client_type`).
 * **Recording the ISD** (:class:`~finance.billing_forms.BillISDForm`) ticks
   the events app's ``entered_into_workday`` on each event the bill covers, so
@@ -2880,8 +2881,10 @@ needed* with that reason (:func:`~finance.billing.sync_lnl_own`), also
 Treasurer said confirming each one isn't needed. The figures file such an
 event under its own client type, *LNL's own* (``ClientType.INTERNAL``), before
 looking at whatever client it is on, so one of LNL's films on a student
-organization's client doesn't count as a $0 student organization show. It is
-left out of the external wear percentage.
+organization's client doesn't count as a $0 student organization show. Every
+event of a client in the *LNL itself* category counts as LNL's own too, though
+that alone doesn't record *No bill needed*. Both are left out of the department
+and external share in analytics (:doc:`analytics`).
 
 **Groups.** Events in a group (``events.EventGroup``) have one payer and are
 billed together on one multi-bill, which the group's page starts with its
@@ -2962,7 +2965,9 @@ sent, its worktag or ISD, a charge, a recalculated total) is a version with
 who made it, through the revision middleware, and the bill pages name each
 change in its comment. A deleted bill or a reopened year's close keeps the
 versions it had (``Version.objects.get_deleted``), snapshot and all; the
-admin's bill and close pages show the history.
+admin's bill and close pages show the history. A bill's versions saved while
+bills were part of the events app can't be opened there, and the admin says so
+(``helpers.admin.VersionAdmin``).
 
 **What is owed.** On the unpaid tabs, each bill shows what has been received
 against it, what is still owed and for how many days
@@ -3072,9 +3077,12 @@ than netting them, so a month with heavy activity in both directions doesn't
 flatten to nothing. Months with no activity still appear, as gaps are
 themselves informative.
 
-**Client type** is never entered by hand: it is inherited from each event's
-billing organization. Non-event revenue (SGA's payments, donations) has no
-client and is excluded rather than lumped in as "Unknown".
+**Client type** is never entered on a line of the ledger: it is inherited from
+each event (:func:`finance.models.client_type_answer`), mostly from its client's
+category (:doc:`events`, "Client categories"). An outside client counts with the
+departments here; analytics shows the two apart. Non-event revenue (SGA's
+payments, donations) has no client and is excluded rather than lumped in as
+"Unknown".
 
 **Expenses and spending** count what has left the account
 (``ParsedTransaction.objects.spending()``), so an open encumbrance is on neither
@@ -3111,9 +3119,11 @@ funding requests, and what clients owe on bills sent since the books started.
    ``810-FD`` appears in two unrelated places, and conflating them is a
    mistake this module has already made once.
 
-   Here it is read off **the client's** billing organization: an org that
-   bills through fund 810 is a student organization rather than a university
-   department. That inference is sound, and the fund number is
+   Here it is read off the event, or else **the client** it is billed to, when
+   the client's category doesn't say what it counts as: a client that bills
+   through fund 810 is a student organization rather than a university
+   department. That holds for nearly every client, and a category puts right
+   the ones it doesn't. The fund number is
    :attr:`~finance.models.FinanceSettings.student_org_workday_fund` rather
    than a constant, so it can be changed when Workday renumbers.
 
@@ -3167,12 +3177,6 @@ Events                  a fiscal year, or any   Every event's billing, payments,
                         dates                   and margin, grouped by who the client was
 Owed to LNL             today                   What SGA owes on each request and each
                                                 client on each bill, and for how long
-Student organizations   a fiscal year, or any   The value of LNL's work for each kind of
-and departments         dates                   client at full rates, service by service,
-                                                and the external wear percentage
-Event activity          terms or years, up to   Who the work was for, which services,
-                        the year chosen         tiers and add-ons, and which clients, term
-                                                over term or year over year
 Funding Request Report  one funding request,    Every purchase charged to the request,
 Form                    whenever it was spent   line by line, with its receipt; also the
                                                 PDF SGA asks for
@@ -3209,9 +3213,8 @@ opening, closing and available with no Workday balance; *Owed to LNL* for a debt
 whose start, and so whose age, is not known.
 
 **The period.** The filter bar's fiscal year, cut off at today while it is still
-running, which the report calls "FY27 to date". The three reports that can cover
-any dates (*Income and spending*, *Events*, *Student organizations and
-departments*) take ``?from=`` and ``?to=`` (``YYYY-MM-DD``); dates given wrongly
+running, which the report calls "FY27 to date". The two reports that can cover
+any dates (*Income and spending* and *Events*) take ``?from=`` and ``?to=`` (``YYYY-MM-DD``); dates given wrongly
 fall back to the year and say so. The Event Production / Projection switch
 narrows *Income and spending*, *Events* and *Owed to LNL*. The other reports
 show both sides, and their printed header says nothing about a side.
@@ -3328,56 +3331,11 @@ every line with spending (``brf.all_pdfs``).
 What the work was worth
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-*Student organizations and departments* and *Event activity* read the events app, not the ledger. From FY27 an
-SGA-funded show is charged only for its rentals and one-off charges, so the ledger sees little or nothing of it, but it
-is the same work, on the same gear. These two reports price every approved show that has run, at its own prices (frozen
-once it was quoted or billed, its price list's otherwise), whether or not anybody was billed. Canceled and test events,
-and shows still to come, are left out. The Event Production / Projection switch does not apply; films count under the
-Projection service.
-
-**Service value** is what the events app would charge for LNL's own services and
-extras, after its discounts and fees: ``Event2019.lnl_services_subtotal``, and
-for a 2012 event its total less one-off charges. Hired-in gear and one-off
-charges are left out, because neither is LNL's work or LNL's gear. Pricing one
-show through the model costs a query for every service on it, so
-:mod:`finance.activity` loads every price once and works the same figures out
-in memory; ``finance.tests.test_activity`` checks it against the model for
-every pricing path. A show's discounts and fees are shared out across the
-services and extras they apply to, rounded so that each service, each
-category and each show adds up to the cent.
-
-**Who the work was for** is the client type the rest of the app uses: Workday
-fund 810, on the event or else its client, is a student organization, and any
-other fund is a department or an outside client billed at full rates. A show
-with no fund on either cannot be placed. It is listed, but left out of the
-percentage below.
-
-**The external wear percentage** is the share of the value of LNL's work (and
-so of the wear on its gear) that went to clients billed at full rates:
-
-  departments and external / (student organizations + departments and external)
-
-It is worked out for the whole period and for each service. When some shows
-cannot be placed, the report says how far they could move it, both ways.
-
-**Terms** are WPI's own, typed in on the Secretary tab and read from
-:mod:`events.terms`, as the rest of the site reads them: each counts from its
-first day of classes until the next begins, so a break goes with the term
-before it, A counts from the day after E-Term 2 ends (orientation) and C from
-January 1. *Event activity* shows every term whose classes start in the chosen
-fiscal year or the year before, or the chosen year and the four before it.
-Which terms a fiscal year holds is one function, ``finance.activity.terms_in``, which the analytics charts ask too
-(:doc:`analytics`). Columns from before the first event on file are dropped. Events on days no term
-is typed in for are counted under *No term*, so none goes missing. The last
-column is the change from the same term a year earlier (``terms.year_before``),
-and while a term is still running, only up to the same point in it, counted
-from each term's first day of classes (``terms.same_point``), so a term half
-over is compared with the same part of the one before even when the two began
-on different days. With that term not typed in there is no change column. By
-year, the change is from the same dates a year earlier. Each cell counts events or adds up their service value. Under
-services it counts the events that used each one; under service tiers and
-add-ons, how many were booked; and for hired-in gear, how many items were
-hired, or what they cost.
+Finance's reports say what money moved or is owed, read from the books. What LNL *did*, whoever paid, is in analytics'
+reports (:doc:`analytics`), read from events: *Student organizations and departments* and *Event activity* moved there, and
+their old addresses go on to them (``views.reports.MOVED``). Whoever may read finance's reports may still read those two.
+The prices behind them stay here, in :mod:`finance.activity`, checked against the events models by
+``finance.tests.test_activity``.
 
 What is editable without a deploy
 ---------------------------------
@@ -3407,7 +3365,8 @@ Table                Holds
                      treated as lookups and answer the box; *contains* is
                      treated as a guess and is only offered
 ``FinanceSettings``  One row: the month the fiscal year starts, the Workday
-                     fund that means "student organization", how many years
+                     fund that means "student organization" for a client
+                     whose category doesn't say, how many years
                      the filter bar offers, and the billing digest's two
                      limits
 ``ServiceColor``     The color of each service category on the service-mix

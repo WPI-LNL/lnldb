@@ -1049,12 +1049,14 @@ input.hidden-file-input { display: none; }
     background: var(--lnl-surface-soft);
 }
 .fin-report-muted td { color: var(--lnl-muted); font-style: italic; }
-.fin-report-notes { margin: 0; padding-left: 18px; color: var(--lnl-text-soft); font-size: var(--lnl-fs-body); }
-.fin-report-notes li { margin-bottom: 4px; }
 
 /* ---- Print mode ----------------------------------------------------------- */
 @media print {
-    .fin-report-section { page-break-inside: avoid; }
+    .fin-report-section, .fin-report-table tr { page-break-inside: avoid; }
+    /* A long table starts under its heading: kept whole, it would leave the rest of the page before it empty. */
+    .fin-report-section:has(tbody > tr:nth-child(26)) { page-break-inside: auto; }
+    .fin-report-section > .card-header { page-break-after: avoid; }
+    .fin-report-table tfoot { display: table-row-group; }  /* the total once, at the end, and not on every sheet */
     .fin-report-table td, .fin-report-table th { white-space: normal; }
     .fin-topbar, .fin-bulk-bar, .navbar, footer, .fin-readonly-banner,
     .btn, .pagination { display: none !important; }

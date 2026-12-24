@@ -58,6 +58,13 @@ Filled in during Stage 2. From the Django upgrade plan: log in and out through M
 - **Import the WPI IDs once** (decided 2026-12-19, from the directory 2026-12-20): on the server, `python manage.py import_wpi_ids`, read what it lists, then again with `--save` (as tested on the dev server, Stage 2). New accounts get theirs at their first login.
 - **Set the card reminder** (bug sweep 2, decided 2026-12-18): *Remind about cards after (days)* in Temp ID settings starts blank, which means never, so nobody is reminded to bring a physical temp card back until it is set. Set it when the cards are entered.
 - **Delete the leftover `test` group** in the admin, *Groups*, if production has one (bug sweep 2, decided 2026-12-18). Nobody should be in it.
+- **Set up analytics** (`event-analytics.md`, built 2026-12-24), while sorting the clients:
+  1. `manage.py load_terms`, if the past terms aren't in.
+  2. Put the club's own client in the category *LNL itself*, on its page. It is in the student organization one, from its fund.
+  3. `manage.py load_analytics_choices <file> --dry-run`, then without it: the private file with clients' types and two charge rules. Delete the file from the server afterward.
+  4. Give the test, joke and worksheet events named in the private addendum a kind that doesn't count.
+  5. In the admin, *Analytics*: what buying each equipment type would cost, for *Buy or rent*, and any milestones.
+  6. *Analytics*, *Money*, *Sort the charges*, and *Reports*, *To check*.
 - **Fix one seeded word in the admin** (bug sweep 2, decided 2026-12-18): the Software spend category's description still reads "Licences"; change it to "Licenses". The seed itself is put right when the hardcoded seeds come out of the migrations.
 - Close the GitHub issues the work fixed (the list is in `ui-overhaul-2.md`, with #968 and #805 added 2026-12-16; check #1033 on production first). #808 stays open.
 - **Email through a WPI Exchange SMTP relay** (#1046, decided 2026-12-16; after the deploy so it holds nothing up). Microsoft is retiring the username and password login production sends with (`smtp.office365.com`). Ask ITS's IAM team for an Exchange SMTP relay for the server's static IP; LNLDB then needs no code change, only `EMAIL_URL` pointed at the relay (`lnldb/settings.py` already reads it). Snipe and Vaultwarden on the same server use the same login and can move to the relay too. Record the setting in `docs/develop/deploy.rst`.
@@ -78,7 +85,7 @@ Filled in during Stage 2. From the Django upgrade plan: log in and out through M
 - Merge into `master` (the repository's main branch), and settle where branches come from (`CLAUDE.md` names `dev`, which GitHub does not have).
 
 ## Long-term projects, after the deploy
-Slack integration (including the old TODO to add new active members to the active channel, `accounts/views.py`), Snipe-IT integration, SharePoint integration, the event intake forms, quoting on the web, moving to PostgreSQL, and moving to RHEL 9 with a newer Python and WeasyPrint. Event analytics (`event-analytics.md`) is built on its own branch, `analytics`, off `claudes-plan` (the maintainer's decision, 2026-12-21), and is merged when the maintainer has reviewed it. Event series (`event-series.md`) stays parked.
+Slack integration (including the old TODO to add new active members to the active channel, `accounts/views.py`), Snipe-IT integration, SharePoint integration, the event intake forms, quoting on the web, moving to PostgreSQL, and moving to RHEL 9 with a newer Python and WeasyPrint. Event series (`event-series.md`) stays parked.
 
 ## Progress
 - 2026-12-16: written from the maintainer's road map.

@@ -135,7 +135,7 @@ class SettlingTakesTurnsTests(TakingTurnsTestCase):
             answer = self.client.post(reverse('finance:reconcile', args=[self.first.pk]), {
                 row + 'fund_source': fund('legacy').pk, row + 'lnl_spend_category': category('consumables').pk,
             }, headers={'x-requested-with': 'XMLHttpRequest'})
-        self.assertEqual(answer.status_code, 400)
+        self.assertEqual(answer.status_code, 409)
         self.assertEqual(self.first.allocated_amount, Decimal('-300.00'))
 
     def test_a_split_leaves_out_nothing_already_on_the_line(self):

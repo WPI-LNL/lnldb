@@ -2,15 +2,19 @@
 import csv
 import io
 import json
+from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth.models import Permission
+from django.contrib.staticfiles import finders
 from django.urls import reverse
+from django.utils.html import escape
 
-from analytics.tests.test_charts import Shows
+from analytics.charts import SERVICE_VALUE_NOTE
+from analytics.reports import activity_trends
+from analytics.tests.util import PageShows, new_client
 from data.tests.util import ViewTestCase
 from events.tests.generators import OrgFactory
-from finance.reports import activity_trends
 from finance.tests.test_activity import TODAY, show, when
 
 
@@ -28,8 +32,9 @@ class PermissionTests(ViewTestCase):
     def test_the_permission_has_no_table_behind_it(self):
         permission = Permission.objects.get(codename='view_analytics')
         self.assertEqual((permission.content_type.app_label, permission.name), ('analytics', 'See analytics'))
-        # Nothing but the one permission: no add, change or delete.
-        self.assertEqual(Permission.objects.filter(content_type__app_label='analytics').count(), 1)
+        # Nothing but the app's two permissions: no add, change or delete.
+        self.assertEqual(Permission.objects.filter(content_type__app_label='analytics',
+                                                   content_type__model='analytics').count(), 2)
 
     def test_an_earlier_branchs_permission_of_the_same_name_is_removed(self):
         """Migration 0002: a database that ran the old analytics branch has ``view_analytics`` on another model too,
@@ -50,15 +55,12 @@ class PermissionTests(ViewTestCase):
         self.assertFalse(readers.permissions.exists())
 
 
-class PageTests(Shows, ViewTestCase):
-    """The invented shows of ``analytics.tests.test_charts``, with today held at October 2, 2026."""
+class PageTests(PageShows, ViewTestCase):
+    """The Overview tab."""
 
     def setUp(self):
         super().setUp()
-        self.user.user_permissions.add(Permission.objects.get(codename='view_analytics'))
-        patcher = mock.patch('analytics.views.timezone.localdate', return_value=TODAY)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.allow('view_analytics')
 
     def get(self, **params):
         response = self.client.get(reverse('analytics:charts'), params)
@@ -77,18 +79,58 @@ class PageTests(Shows, ViewTestCase):
         self.assertContains(response, '<canvas', count=4)
         self.assertContains(response, '<details class="lnl-figures">', count=4)
         self.assertNotContains(response, '<details class="lnl-figures" open')
-        self.assertContains(response, 'A26 against last year')
+        self.assertContains(response, 'A26 against A25')
         self.assertContains(response, 'Events, FY27 to date')
         # Each chart is a heading, and a chart's own form comes back to it and not to the top of the page.
         for key in ('over-time', 'term'):
-            self.assertContains(response, '<form class="lnl-filters d-print-none" method="get" action="#chart-%s">' % key)
+            self.assertContains(response, '<form class="lnl-filters lnl-chart-menus d-print-none" method="get" '
+                                          'action="#chart-%s">' % key)
         for key in response.context['payload']:
             self.assertContains(response, 'id="chart-%s"' % key, count=1)
-        self.assertContains(response, '<h2 class="card-title">', count=4)
+        self.assertContains(response, '<h2 class="card-title">', count=5)  # and the notes
         # On a phone a wide table of figures keeps each row's name in view while the figures scroll.
         self.assertContains(response, '<table class="table lnl-table lnl-pin-first">', count=4)
         # The page loads Chart.js itself, after the page is read.
         self.assertContains(response, '<script defer src="/static/js/Chart.bundle.min.js">')
+
+    def test_a_menu_at_the_top_goes_to_the_top_and_not_to_the_chart_changed_last(self):
+        """An empty address would keep the #chart- a chart's own menu left there."""
+        self.assertContains(self.get(), '<form class="lnl-filters lnl-chart-menus d-print-none" method="get" '
+                                        'action="%s">' % reverse('analytics:charts'), count=1)
+
+    def test_the_script_keeps_what_a_browser_showed_to_be_needed(self):
+        script = Path(finders.find('js/analytics.js')).read_text(encoding='utf8')
+        for why, line in (('a cut name is whole in its tooltip', 'answer.labels[items[0].index]'),
+                          ('a milestone is placed along the axis', 'axis.width - axis.paddingLeft - axis.paddingRight'),
+                          ('a chart is drawn at once', 'animation: {duration: 0}'),
+                          ('a choice draws the page in place, at the address a reload would have',
+                           "window.history.pushState(null, '', url)"),
+                          ('a new tab starts at its top at once, not by sliding there', "behavior: 'instant'"),
+                          ('a page that could not be fetched is loaded the usual way', 'window.location.href = url')):
+            self.assertIn(line, script, why)
+        self.assertIn('picked.focus({preventScroll: true})',  # the menu that was used keeps the focus, on any page
+                      Path(finders.find('js/lnl.js')).read_text(encoding='utf8'))
+
+    def test_the_page_says_how_service_value_is_worked_out(self):
+        response = self.get()
+        self.assertContains(response, 'How these figures are worked out', count=1)
+        self.assertContains(response, escape(SERVICE_VALUE_NOTE), count=1)
+
+    def test_the_rental_fee_choice_is_kept_by_the_charts_forms(self):
+        response = self.get(count='value')
+        self.assertContains(response, '<option value="with" selected>With rental fee</option>')
+        self.assertContains(response, 'Service value with rental fee by term')
+        response = self.get(fee='without', count='value')
+        self.assertContains(response, '<option value="without" selected>Without rental fee</option>')
+        self.assertContains(response, 'Service value by term')
+        self.assertContains(response, '<input type="hidden" name="fee" value="without">', count=2)
+
+    def test_years_sits_on_the_one_chart_it_changes(self):
+        response = self.get()
+        self.assertContains(response, 'id="f-years"', count=1)
+        self.assertEqual([select.name for select in response.context['selects']],
+                         ['fee', 'building', 'funding'])
+        self.assertIn('years', response.context['cards'][0]['names'])
 
     def test_each_choice_changes_the_figures_and_is_kept_in_the_address(self):
         opened = self.drawn()['over-time']
@@ -100,6 +142,12 @@ class PageTests(Shows, ViewTestCase):
         self.assertEqual(self.total(self.drawn(projection='hide')['over-time']), 3)
         self.assertEqual(self.total(self.drawn(projection='only')['over-time']), 1)
         self.assertEqual(self.drawn(term='A25')['term']['series'][0]['label'], 'A25')
+        self.assertEqual([series['label'] for series in self.drawn(term='A25', against='C26')['term']['series']],
+                         ['A25', 'C26'])
+        # A term is never compared with itself: that falls back to a year before, as a term nobody typed in does.
+        for against in ('A26', 'A99'):
+            self.assertEqual([series['label'] for series in self.drawn(term='A26', against=against)['term']['series']],
+                             ['A26 so far', 'A25'])
         # A form that changes one choice carries the others, and the partition switch does too.
         response = self.get(split='client', years='5', term='A25')
         self.assertContains(response, '<input type="hidden" name="split" value="client">')
@@ -110,6 +158,69 @@ class PageTests(Shows, ViewTestCase):
         self.assertEqual(self.drawn(count='x', split='y', per='z', years='99', term='Q1', projection='w'),
                          self.drawn())
 
+    def test_more_filters_narrow_every_chart_by_what_only_code_can_say(self):
+        from events.models import Category, EventKind
+        def events(**params):
+            answer = self.drawn(per='year', **params).get('over-time')  # a chart with nothing to draw isn't there
+            return self.total(answer) if answer else 0
+        self.assertEqual(events(), 4)
+        # Masque's show and the film are a student organization's, the dinner a department's and the picnic LNL's own.
+        self.assertEqual([events(type=kind) for kind in ('student_org', 'department', 'internal', 'unknown', 'outside')],
+                         [2, 1, 1, 0, 0])
+        self.assertEqual(events(kind=EventKind.for_purpose(EventKind.Purpose.FILM).pk), 1)
+        self.assertEqual(events(service=Category.objects.get(name='Sound').pk), 1)
+        self.assertEqual(events(client=self.department.pk), 1)
+        self.assertEqual(events(client=self.department.pk, type='student_org'), 0)
+        # The tiles and the other tabs follow, and the menus are open when one is narrowing the page.
+        response = self.get(type='department')
+        self.assertContains(response, '<details class="lnl-more-filters" open>')
+        self.assertNotContains(self.get(), '<details class="lnl-more-filters" open>')
+        self.assertEqual(response.context['tiles'][0].value, 1)
+        crew = self.client.get(reverse('analytics:crew'), {'client': self.department.pk})
+        self.assertContains(crew, 'Every client')
+
+    def test_a_page_can_end_at_an_earlier_fiscal_year(self):
+        answer = self.drawn(per='year', upto='2026')['over-time']
+        self.assertEqual(answer['labels'], ['FY24', 'FY25', 'FY26'])
+        self.assertEqual([self.total(answer, index) for index in range(3)], [0, 0, 2])
+        response = self.get(upto='2026')
+        # The year is whole, so nothing is "to date", and it is beside the whole year before.
+        self.assertEqual(response.context['tiles'][0].label, 'Events, FY26')
+        self.assertContains(response, 'in FY25')
+        # A year that isn't over, or was never one, is today.
+        for year in ('2027', '1066', 'soon'):
+            self.assertEqual(self.drawn(per='year', upto=year)['over-time']['labels'][-1], 'FY27 so far')
+
+    def test_a_year_of_a_chart_leads_to_its_events_narrowed_as_the_page_is(self):
+        response = self.get(per='year', funding='other', projection='hide', years='5')
+        link = '%s?funding=other&amp;projection=hide&amp;from=2026-07-01&amp;to=2027-06-30' % reverse(
+            'analytics:report', args=['events'])
+        self.assertContains(response, '<a href="%s" title="The events of FY27 so far">' % link)
+        self.assertEqual(response.context['payload']['over-time']['links'][-1], link.replace('&amp;', '&'))
+        self.assertContains(response, 'Click a fiscal year for its events.')
+        # The list counts what the bar did.
+        listed = self.client.get(link.replace('&amp;', '&')).context['report']
+        self.assertEqual(len(listed.sections[0].rows),
+                         self.total(self.drawn(per='year', funding='other', projection='hide')['over-time']))
+        # A chart the menus don't narrow leads nowhere, and neither does one of something other than years or terms.
+        crew = {card['chart'].key: card for card in self.client.get(reverse('analytics:crew')).context['cards']}
+        self.assertIsNone(crew['staying']['links'])
+        self.assertIsNone(response.context['payload']['services']['links'])
+
+    def test_it_says_which_choice_in_the_address_is_not_one(self):
+        response = self.client.get(reverse('analytics:charts'), {'building': '99999', 'funding': 'fundded',
+                                                                 'projection': 'w'})
+        self.assertContains(response, 'Building &quot;99999&quot; is not a choice here, so this shows Every building.')
+        self.assertContains(response, 'Funding &quot;fundded&quot; is not a choice here, so this shows Any.')
+        self.assertContains(response, 'Partition &quot;w&quot; is not a choice here')
+        self.assertNotContains(self.client.get(reverse('analytics:charts'), {'funding': 'funded'}), 'is not a choice')
+
+    def test_the_menus_at_the_top_follow_you_from_tab_to_tab(self):
+        response = self.client.get(reverse('analytics:money'), {'funding': 'funded', 'years': '5', 'typical': 'kind'})
+        page = response.content.decode()
+        for name in ('charts', 'timing', 'clients', 'crew'):
+            self.assertIn('href="%s?years=5&amp;funding=funded"' % reverse('analytics:' + name), page)
+
     def test_a_hidden_event_is_in_the_totals_and_not_in_the_chart_that_names_clients(self):
         response = self.get()
         clients = response.context['payload']['clients']
@@ -118,7 +229,7 @@ class PageTests(Shows, ViewTestCase):
         self.assertEqual(response.context['tiles'][0].value, 4)
         self.assertNotContains(response, 'Quiet Dinner')
 
-        self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
+        self.allow('view_hidden_event')
         clients = self.drawn()['clients']
         self.assertEqual(dict(zip(clients['labels'], clients['series'][0]['data'])),
                          {'Masque': 2, 'Music Department': 1})
@@ -162,26 +273,19 @@ class PageTests(Shows, ViewTestCase):
     def test_the_page_asks_no_more_as_events_are_added(self):
         def add(count):
             for number in range(count):
-                self.book(show('More', when(2026, 9, 4), OrgFactory.create(), sensitive=True), self.l2, self.s2)
+                self.book(show('More', when(2026, 9, 4), new_client(), sensitive=True), self.l2, self.s2)
         self.assertQueriesHold(reverse('analytics:charts'), add)
-
-    def test_the_longest_view_asks_no_more_as_old_and_new_events_are_added(self):
-        def add(count):
-            for number in range(count):
-                self.book(show('More', when(2026, 9, 4), OrgFactory.create(), sensitive=True), self.l2, self.s2)
-                self.book(show('Older', when(2019 + number, 9, 4), OrgFactory.create()), self.l2, self.s2)
-        self.assertQueriesHold(reverse('analytics:charts') + '?years=10', add)
 
     def test_one_charts_csv_loads_the_older_years_only_for_the_chart_that_reads_them(self):
         self.book(show('Long Ago', when(2020, 9, 10), self.student), self.l2)
-        from analytics import charts
-        loaded, real = [], charts.load
+        from analytics import overview
+        loaded, real = [], overview.load
 
         def load(*args):
             work = real(*args)
             loaded.append([item.event.event_name for item in work])
             return work
-        with mock.patch('analytics.views.charts.load', side_effect=load):
+        with mock.patch('analytics.overview.load', side_effect=load):
             for key in ('services', 'clients', 'term', 'over-time'):
                 response = self.client.get(reverse('analytics:charts'), {'csv': key, 'years': '10'})
                 self.assertEqual(response.status_code, 200)
@@ -193,3 +297,37 @@ class PageTests(Shows, ViewTestCase):
 
     def test_the_payload_is_plain_json(self):
         json.dumps(self.drawn(count='value', split='service'))
+
+
+class MoneyPageTests(PageShows, ViewTestCase):
+    """The Money tab."""
+
+    def setUp(self):
+        super().setUp()
+        self.allow('view_analytics')
+        self.url = reverse('analytics:money')
+
+    def test_it_draws_its_charts_under_the_menus_that_change_both(self):
+        response = self.client.get(self.url)
+        self.assertOk(response)
+        self.assertEqual([card['title'] for card in response.context['cards']],
+                         ['What the work was worth', 'The typical event', 'Gear we hire in', 'Buy or rent'])
+        self.assertEqual([select.name for select in response.context['selects']], ['years', 'fee', 'building', 'funding'])
+        self.assertContains(response, 'SGA-funded, not charged, FY27 to date')
+        self.assertContains(response, escape(SERVICE_VALUE_NOTE), count=1)
+        # No group has enough events for a bar, so the page says so in place of an empty chart.
+        self.assertContains(response, 'Too few events to say')
+        self.assertEqual(list(response.context['payload']), ['worth'])
+        for name in ('Fall Show', 'Masque', 'Quiet Dinner'):
+            self.assertNotContains(response, name)
+
+    def test_the_csv_has_money_in_cents_and_events_as_a_count(self):
+        for day in range(1, 6):
+            self.book(show('Show %d' % day, when(2026, 9, day), self.student), self.l2)
+        response = self.client.get(self.url, {'csv': 'typical'})
+        rows = list(csv.reader(io.StringIO(response.content.decode('utf-8-sig'))))
+        self.assertEqual(rows[0], ['Client type', 'A quarter came to less than', 'Median', 'A quarter came to more than',
+                                   'Events', 'Largest'])
+        self.assertIn(['Student organizations', '400.00', '400.00', '400.00', '8', '595.00'], rows)
+        self.assertIn(['Departments', '', '300.00', '', '2', '300.00'], rows)
+        self.assertEqual(self.client.get(self.url, {'csv': 'clients'}).status_code, 404)

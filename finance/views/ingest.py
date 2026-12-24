@@ -712,6 +712,31 @@ def _mark_multibill_paid_on_filing(request, entry):
             % bill.display_name)
 
 
+def _entry_refused(request, txn, form, posted):
+    """
+    Say what is wrong with a queue row's form: to the page's script as JSON,
+    keyed by field so it can put each message beside the input that caused it,
+    and without JavaScript as banners.
+    """
+    checks = unique_checks(take_checks(form))
+    if _wants_json(request):
+        payload = {
+            'ok': False,
+            'reference': txn.reference,
+            'errors': {name: [str(e) for e in errors] for name, errors in form.errors.items()},
+        }
+        if checks:
+            payload['checks'] = checks_payload(checks, posted, form.errors)
+        return JsonResponse(payload, status=400)
+    for field, errors in form.errors.items():
+        for error in errors:
+            messages.error(request, "%s: %s" % (txn.reference, error))
+    for tripped in checks:
+        messages.error(request, "%s: %s Open the line to save past this." % (
+            txn.reference, tripped.message))
+    return _back_to_queue(request)
+
+
 @login_required
 @permission_required(EDIT_BOOKS, raise_exception=True)
 @require_POST
@@ -726,6 +751,9 @@ def reconcile(request, pk):
     form submits, redirects and reports as banners.
     """
     txn = get_object_or_404(WorkdayTransaction, pk=pk)
+    if not txn.unallocated_amount:  # nearly always pressed twice, or settled by somebody else since
+        return _refuse_line(request, txn, "%s already has entries for its whole amount, so there is nothing left to "
+                                          "settle. Open the line to change how it is split." % txn.reference, status=409)
     form = ReconcileForm(request.POST, parent_transaction=txn, prefix='txn%s' % txn.pk)
     wants_json = _wants_json(request)
     # The row's own Save anyway box (finance.checks), drawn by queue.js.
@@ -733,26 +761,7 @@ def reconcile(request, pk):
     acknowledge([form.instance], posted.acknowledged())
 
     if not form.is_valid():
-        checks = unique_checks(take_checks(form))
-        if wants_json:
-            payload = {
-                'ok': False,
-                'reference': txn.reference,
-                # Keyed by field so the page can put each message beside the
-                # input that caused it rather than in a banner up the top.
-                'errors': {name: [str(e) for e in errors]
-                           for name, errors in form.errors.items()},
-            }
-            if checks:
-                payload['checks'] = checks_payload(checks, posted, form.errors)
-            return JsonResponse(payload, status=400)
-        for field, errors in form.errors.items():
-            for error in errors:
-                messages.error(request, "%s: %s" % (txn.reference, error))
-        for tripped in checks:
-            messages.error(request, "%s: %s Open the line to save past this." % (
-                txn.reference, tripped.message))
-        return _back_to_queue(request)
+        return _entry_refused(request, txn, form, posted)
 
     # The double-count guard (decision 7): a bill the report puts exactly on a
     # PO line with money still encumbered is matched, not settled again,

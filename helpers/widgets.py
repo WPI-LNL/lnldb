@@ -63,8 +63,15 @@ def pickers_take_only_row_ids():
     """Make every name picker (django-ajax-selects) read only what could be a row's id (``helpers.util.row_id``) from
     what was sent. The picker's script only ever sends ids. Anything else, which takes a hand-altered post, is read as
     nothing picked, so the form answers as for an empty box. Left alone, the widget raises when the form is drawn
-    again, and the forms that read a list of ids raise on the first word."""
-    from ajax_select.fields import AutoCompleteSelectMultipleWidget, AutoCompleteSelectWidget
+    again, and the forms that read a list of ids raise on the first word.
+
+    A row deleted while the form was open is an error on a picker that takes one, and its box comes back empty. A picker
+    that takes several goes on without it."""
+    from ajax_select import registry
+    from ajax_select.fields import (AutoCompleteSelectField, AutoCompleteSelectMultipleField,
+                                    AutoCompleteSelectMultipleWidget, AutoCompleteSelectWidget)
+    draw, clean_one, clean_several = (
+        AutoCompleteSelectWidget.render, AutoCompleteSelectField.clean, AutoCompleteSelectMultipleField.clean)
 
     def one(self, data, files, name):
         value = data.get(name)
@@ -73,5 +80,30 @@ def pickers_take_only_row_ids():
     def several(self, data, files, name):
         return [pk for pk in str(data.get(name) or '').split('|') if row_id(pk) is not None]
 
+    def draw_one(self, name, value, *args, **kwargs):
+        try:
+            return draw(self, name, value, *args, **kwargs)
+        except Exception as error:
+            if not isinstance(error.__cause__, IndexError):  # the widget's own "cannot find object"
+                raise
+            return draw(self, name, None, *args, **kwargs)
+
+    def still_there(self, value):
+        try:
+            return clean_one(self, value)
+        except forms.ValidationError:
+            if value:
+                raise forms.ValidationError("That one has been deleted. Pick another.")
+            raise
+
+    def those_still_there(self, value):
+        if value:
+            found = {str(row.pk) for row in registry.get(self.channel).get_objects(value)}
+            value = [pk for pk in value if str(pk) in found]
+        return clean_several(self, value)
+
     AutoCompleteSelectWidget.value_from_datadict = one
+    AutoCompleteSelectWidget.render = draw_one
+    AutoCompleteSelectField.clean = still_there
     AutoCompleteSelectMultipleWidget.value_from_datadict = several
+    AutoCompleteSelectMultipleField.clean = those_still_there

@@ -307,8 +307,8 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
             'txn%s-fund_source' % self.txn.pk: fund('legacy').pk,
             'txn%s-lnl_spend_category' % self.txn.pk: category('consumables').pk,
         }, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
-        self.assertEqual(response.status_code, 400)
-        self.assertIn('nothing left', str(response.json()['errors']))
+        self.assertEqual(response.status_code, 409)
+        self.assertIn('nothing left', response.json()['message'])
         self.assertEqual(self.txn.slices.count(), 2)
         self.assertEqual(self.txn.unallocated_amount, Decimal('0.00'))
 

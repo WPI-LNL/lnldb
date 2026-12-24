@@ -1,43 +1,51 @@
-{# The analytics page. Every card is one row of analytics.charts.CHARTS, drawn from its answer by analytics.js. #}
+{# An analytics tab. Every card is one row of the tab's CHARTS, drawn by analytics.js. #}
 {% extends 'base_admin.html' %}
 {% load static append_get finance_extras %}
-{% block title %}Analytics | Lens and Lights at WPI{% endblock %}
-{% block page_title %}Analytics{% endblock %}
+{% block title %}{{ title }} | Analytics | Lens and Lights at WPI{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block page_actions %}{% if key == 'money' and perms.analytics.edit_analytics %}<a class="btn btn-outline-secondary" href="{% url 'analytics:charges' %}">What charges were for</a>{% endif %}{% endblock %}
 
 {% block page %}
-<form class="lnl-filters d-print-none" method="get" action="">
+{# Its own address, not an empty one: that would keep the #chart the last choice left, and jump down to it. #}
+<form class="lnl-filters lnl-chart-menus d-print-none" method="get" action="{{ request.path }}">
     {% for name, value in kept %}{% if name not in page_names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
-    {% include 'analytics/_select.html' with select=years %}
-    <button class="btn btn-outline-secondary" type="submit">Show</button>
+    {% for select in selects %}{% include 'analytics/_select.html' %}{% endfor %}
+    <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>
     <div class="lnl-filter ms-md-auto">
         {% include 'partials/_projection_filter.html' %}
     </div>
+    {# Open when one of them is narrowing the page, so nothing that changes a figure is out of sight. #}
+    <details class="lnl-more-filters"{% if more_open %} open{% endif %}>
+        <summary>More filters</summary>
+        <div class="lnl-filters lnl-chart-menus">{% for select in more %}{% include 'analytics/_select.html' %}{% endfor %}</div>
+    </details>
 </form>
 
+{% for warning in warnings %}<div class="alert alert-warning" role="status">{{ warning }}</div>{% endfor %}
 {% include 'partials/_stats.html' with stats=tiles %}
 
 <div class="row g-3">
 {% for card in cards %}
     <div class="{% if card.chart.wide %}col-12{% else %}col-lg-6{% endif %}">
-    <div class="card h-100" id="chart-{{ card.chart.key }}">
+    <div class="card h-100 mb-0" id="chart-{{ card.chart.key }}">
         <div class="card-header"><h2 class="card-title">{{ card.title }}</h2></div>
         <div class="card-body">
             {% if card.selects %}
                 {# The address it sends ends at this card, so the chart that was changed is the one in view. #}
-                <form class="lnl-filters d-print-none" method="get" action="#chart-{{ card.chart.key }}">
+                <form class="lnl-filters lnl-chart-menus d-print-none" method="get" action="#chart-{{ card.chart.key }}">
                     {% for name, value in kept %}{% if name not in card.names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
                     {% for select in card.selects %}{% include 'analytics/_select.html' %}{% endfor %}
-                    <button class="btn btn-outline-secondary" type="submit">Show</button>
+                    <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>
                 </form>
             {% endif %}
             {% if card.answer.is_empty %}
                 <p class="lnl-empty">{{ card.answer.empty }}</p>
             {% else %}
                 {# A canvas can't be read aloud or copied, so the same figures are in the table under it. #}
-                <div class="lnl-chart">
+                <div class="lnl-chart{% if card.answer.height %} {{ card.answer.height }}{% elif card.chart.tall %} is-tall{% endif %}">
                     <canvas data-lnl-chart="{{ card.chart.key }}" role="img" aria-label="{{ card.title }}. The figures are under Show figures."></canvas>
                 </div>
-                {% if card.answer.covers %}<p class="lnl-chart-covers">{{ card.answer.covers }}</p>{% endif %}
+                {% if card.answer.covers or card.links %}<p class="lnl-chart-covers">{{ card.answer.covers }}{% if card.links %} Click a {{ card.answer.first|lower }} for its events.{% endif %}</p>{% endif %}
                 <details class="lnl-figures">
                     <summary>Show figures</summary>
                     <div class="lnl-table-wrap">
@@ -49,10 +57,10 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for label, values in card.answer.rows %}
+                                {% for label, values, link in card.rows %}
                                     <tr>
-                                        <th scope="row">{{ label }}</th>
-                                        {% for value in values %}<td class="lnl-num">{% if value is None %}<span class="lnl-na" title="Not reached yet">&mdash;</span>{% elif card.answer.is_money %}{{ value|money }}{% else %}{{ value }}{% endif %}</td>{% endfor %}
+                                        <th scope="row">{% if link %}<a href="{{ link }}" title="The events of {{ label }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</th>
+                                        {% for value, unit in values %}<td class="lnl-num">{% if value is None %}<span class="lnl-na" title="{{ card.answer.missing }}">&mdash;</span>{% elif unit == 'money' %}{{ value|money }}{% else %}{{ value }}{% if unit == 'percent' %}%{% endif %}{% endif %}</td>{% endfor %}
                                     </tr>
                                 {% endfor %}
                             </tbody>
@@ -65,6 +73,7 @@
     </div>
     </div>
 {% endfor %}
+    <div class="col-12">{% include 'partials/_notes.html' %}</div>
 </div>
 {% endblock %}
 

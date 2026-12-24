@@ -56,13 +56,21 @@ class ClientCategoryTests(ViewTestCase):
     def test_a_category_that_disagrees_with_the_fund_is_flagged(self):
         self.assertIsNone(clients.fund_mismatch(self.org))
         self.org.workday_fund = 110
-        self.assertIn('department', clients.fund_mismatch(self.org))
+        self.assertIn('Finance counts it as a student organization, from the category', clients.fund_mismatch(self.org))
         self.org.category = ClientCategory.objects.get(name='WPI Department')
         self.assertIsNone(clients.fund_mismatch(self.org))
         self.org.workday_fund = 810
-        self.assertIn('student organization', clients.fund_mismatch(self.org))
+        self.assertIn('Finance counts it as a department, from the category', clients.fund_mismatch(self.org))
+        ClientCategory.objects.update(counts_as='')
+        self.org.category.refresh_from_db()
+        self.assertIn('Finance counts it as a student organization, from the fund', clients.fund_mismatch(self.org))
         self.org.category = None
         self.assertIsNone(clients.fund_mismatch(self.org))
+
+    def test_a_warning_reads_right_for_any_category(self):
+        outside = OrgFactory.create(name='Touring Company', category=ClientCategory.objects.get(name='External'))
+        event = Event2019Factory.create(billing_org=outside, is_sga_funded=True)
+        self.assertIn('Touring Company is down as External, but', clients.sga_warning(event))
 
     def test_the_clients_page_filters_by_category(self):
         self.user.is_superuser = True

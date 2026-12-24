@@ -1,0 +1,66 @@
+{# The Reports tab: every report, what it answers and what it covers. #}
+{% extends 'base_admin.html' %}
+{% load finance_extras %}
+{% block title %}Reports | Analytics | Lens and Lights at WPI{% endblock %}
+{% block extras %}<link href="{% asset 'css/finance.css' %}" rel="stylesheet" type="text/css">{% endblock %}
+{% block page_title %}Reports{% endblock %}
+
+{% block page %}
+<div class="card">
+    <div class="lnl-table-wrap">
+        <table class="table table-hover lnl-table lnl-stack-table fin-reports-table">
+            <tbody>
+                {% for slug, item in reports %}
+                    <tr>
+                        <td data-col="title" class="fin-report-name"><a href="{% url 'analytics:report' slug %}"><strong>{{ item.title }}</strong></a></td>
+                        <td data-col="note">{{ item.summary }}<div class="text-body-secondary">{{ item.covers }}</div></td>
+                        <td data-col="actions" class="text-nowrap fin-report-actions">
+                            <a href="{% url 'analytics:report' slug %}" class="btn btn-outline-secondary">View</a>
+                            <a href="{% url 'analytics:report' slug %}?format=csv" class="btn btn-outline-secondary"><span class="bi bi-download" aria-hidden="true"></span> CSV</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+                {% if workbook %}
+                    <tr>
+                        <td data-col="title" class="fin-report-name"><strong>{{ workbook.title }}</strong></td>
+                        <td data-col="note">{{ workbook.summary }}<div class="text-body-secondary">{{ workbook.covers }}</div></td>
+                        <td data-col="actions" class="text-nowrap fin-report-actions">
+                            <div class="btn-group">
+                                <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><span class="bi bi-download" aria-hidden="true"></span> Excel</button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    {% for number in years %}<li><a class="dropdown-item" href="{% url 'analytics:workbook' %}?years={{ number }}">Last {{ number }} years</a></li>{% endfor %}
+                                </ul>
+                            </div>
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% if copies %}
+<div class="card mt-3">
+    <div class="card-header"><h2 class="card-title">Kept copies</h2></div>
+    <div class="lnl-table-wrap">
+        <table class="table table-hover lnl-table">
+            <thead><tr><th>Report</th><th>Covers</th><th>Kept</th><th>By</th><th></th></tr></thead>
+            <tbody>
+                {% for copy in copies %}
+                    <tr>
+                        <td>{{ copy.title }}{% if copy.note %}<div class="text-body-secondary">{{ copy.note }}</div>{% endif %}</td>
+                        <td>{{ copy.period }}</td>
+                        <td class="text-nowrap">{{ copy.kept_on|date:"M j, Y" }}</td>
+                        <td>{{ copy.kept_by.name|default:"Somebody who has left" }}</td>
+                        <td class="text-end text-nowrap">
+                            <a href="{% url 'analytics:report' copy.slug %}{% if copy.address %}?{{ copy.address }}{% endif %}" class="btn btn-outline-secondary">As it is now</a>
+                            <a href="{% url 'analytics:kept' copy.pk %}" class="btn btn-outline-secondary"><span class="bi bi-download" aria-hidden="true"></span> CSV</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% if perms.finance.view_subledger %}<p class="text-body-secondary mt-3">These say what LNL did. What was billed, paid, spent and owed is in <a href="{% url 'finance:reports' %}">Finance's reports</a>.</p>{% endif %}
+{% endblock %}

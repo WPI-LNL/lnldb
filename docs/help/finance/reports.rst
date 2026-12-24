@@ -34,11 +34,6 @@ Owed to LNL                             today               What SGA owes on eac
                                                             on each bill, and for how long: 0-30, 31-60, 61-90 and over
                                                             90 days. Each bill shows its stage, and the
                                                             :doc:`Billing page <billing>` shows the same days.
-Student organizations and departments   a fiscal year, or   The value of LNL's work for each kind of client at full
-                                        any dates           rates, whether billed or not, service by service: the
-                                                            *external wear percentage*.
-Event activity                          terms or years      What LNL is doing more or less of, term over term or year
-                                                            over year: who for, which services and which clients.
 Funding Request Report Form             one funding         What SGA asks for before it pays a funding request back:
                                         request             every purchase charged to it, line by line, with its
                                                             receipt. Downloads as the PDF to submit. See below.
@@ -64,14 +59,14 @@ While a year is still running, the report covers it up to today and calls it, fo
 On the *Events* and *Owed to LNL* reports, `Projection` shows the films and `Event Production` every other event, each
 with all its payments and costs, whichever account they went through.
 
+The type of client comes from the client's category. *Departments and external* has outside clients in it too. See
+:doc:`/help/events/client-categories`.
+
 Reports that can cover any dates have **From** and **To** boxes on the report page. Leave them blank for the whole
 fiscal year.
 
-*Event activity* has its own choices on the page: whether to compare terms or years, and whether to count events or add
-up what the work was worth. Its terms are WPI's own dates, as the Secretary types them in under *Terms and meetings*.
-Events on days with no term typed in are counted under *No term*, and the change from last year needs last year's
-term to be typed in. *Student organizations and departments* and *Event activity* are worked out from the events
-app, not the ledger, so they include every approved show that ran, whether or not anyone was billed.
+*Event activity* and *Student organizations and departments* are under :doc:`Analytics' Reports </help/analytics/reports>`
+now. They say what LNL did, whoever paid, where the reports here say what money moved. An old link to one goes there.
 
 
 Print, Save as PDF, or Download

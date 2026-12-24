@@ -14,7 +14,7 @@ from reversion.models import Version
 
 from events.models import Category, EventKind, EventSubtype, ServiceInstance
 
-from .generators import Event2019Factory, ServiceFactory
+from .generators import Event2019Factory, OrgFactory, ServiceFactory
 
 
 class ProjectionCleanupTests(TestCase):
@@ -55,6 +55,13 @@ class ProjectionCleanupTests(TestCase):
         self.run_command('list', self.file)
         self.assertEqual([row['name'] for row in self.rows()], ['Film on the quad', 'Talk', 'Changed'])
         self.assertTrue(all(row['move'] == '' for row in self.rows()))
+
+    def test_names_are_text_in_a_spreadsheet(self):
+        self.talk.event_name = '=1+1'
+        self.talk.billing_org = OrgFactory.create(name='@Example')
+        self.talk.save()
+        self.run_command('list', self.file)
+        self.assertEqual((self.rows()[1]['name'], self.rows()[1]['client']), ("'=1+1", "'@Example"))
 
     def test_an_evening_event_is_listed_on_its_own_day(self):
         evening = timezone.make_aware(datetime.datetime(2026, 1, 9, 21))

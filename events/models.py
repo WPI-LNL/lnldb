@@ -413,6 +413,10 @@ class BaseEvent(PolymorphicModel):
     lnl_contact = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, verbose_name="LNL Contact", related_name="lnl_contact")
     org = models.ManyToManyField('Organization', blank=True, verbose_name="Client", related_name='events')
     billing_org = models.ForeignKey('Organization', on_delete=models.PROTECT, null=True, blank=True, verbose_name="Payer", related_name="billedevents")
+    category_override = models.ForeignKey(
+        'ClientCategory', on_delete=models.PROTECT, null=True, blank=True, editable=False, related_name='+',
+        verbose_name='counts as', help_text="The category this one event counts under, over its client's.")
+    category_reason = models.CharField(max_length=200, blank=True, editable=False, verbose_name='why it counts as that')
     lnl_own = models.BooleanField(
         "LNL's own event", default=False,
         help_text="LNL is putting this on itself, so nobody is billed, whatever client it is on.")
@@ -1916,15 +1920,24 @@ class ClientCategory(models.Model):
     """What sort of client one is, such as a WPI student organization or someone from outside WPI. Edited in the admin,
     and seeded by migration 0072.
 
-    Code reads the boxes, never the name. It is for people to read and filter by, and for the SGA warning: finance's
-    student organization or department (``finance.models.client_type_for``) still comes from the Workday fund, which is
-    what Workday bills through.
+    Code reads the boxes, never the name. ``counts_as`` is what finance and analytics count its clients' events as
+    (``finance.models.client_type_answer``), before any Workday fund: a client can have the student organization fund on
+    file and still be a department. It never decides what an event is charged, which is ``is_sga_funded``'s.
     """
+    class CountsAs(models.TextChoices):
+        STUDENT_ORG = 'student_org', 'Student organization'
+        DEPARTMENT = 'department', 'Department'
+        EXTERNAL = 'external', 'Outside client'
+        INTERNAL = 'internal', "LNL's own"
+
     name = models.CharField(max_length=64, unique=True)
     order = models.PositiveSmallIntegerField(default=0, help_text="Where it comes in lists; lowest first.")
     expects_sga_funding = models.BooleanField(
         default=False, verbose_name="expects SGA funding",
         help_text="Warn when an event it pays for isn't ticked SGA-funded, as SGA usually pays for these clients.")
+    counts_as = models.CharField(
+        max_length=16, choices=CountsAs.choices, blank=True,
+        help_text="What finance and analytics count its clients' events as. Leave empty to go by the Workday fund.")
 
     class Meta:
         ordering = ['order', 'name']

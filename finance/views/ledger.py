@@ -191,6 +191,42 @@ def ledger_order(column, direction):
     return order
 
 
+def _narrowed(qs, params):
+    """
+    ``qs`` narrowed by the search box and the dropdowns in ``params``:
+    ``(the entries, the words searched for, {dropdown: what it is set to})``.
+    """
+    query = (params.get('q') or '').strip()
+    if query:
+        qs = qs.filter(
+            Q(description__icontains=query) |
+            Q(audit_explanation__icontains=query) |
+            Q(parent_transaction__supplier__icontains=query) |
+            Q(parent_transaction__employee__icontains=query) |
+            Q(parent_transaction__memo__icontains=query) |
+            Q(parent_transaction__operational_transaction__icontains=query) |
+            Q(linked_event__event_name__icontains=query) |
+            Q(linked_multibill__name__icontains=query) |
+            Q(project_tag__name__icontains=query))
+
+    chosen = {name: params.get(name) for name in ('status', 'category', 'fund', 'project', 'kind')}
+    if chosen['status'] in dict(TransactionStatus.choices):
+        qs = qs.filter(status=chosen['status'])
+    # By slug rather than primary key, so links stay readable and survive the
+    # rows being reordered or renamed in the admin.
+    if chosen['category']:
+        qs = qs.filter(lnl_spend_category__slug=chosen['category'])
+    if chosen['fund']:
+        qs = qs.filter(fund_source__slug=chosen['fund'])
+    if chosen['project'] and chosen['project'].isdecimal():
+        qs = qs.filter(project_tag_id=int(chosen['project']))
+    # Each type is exactly the rows whose Type column says it: "Expense"
+    # leaves out refunds and encumbrances, which have types of their own.
+    if chosen['kind'] in ParsedTransaction.ENTRY_TYPE_LABELS:
+        qs = qs.of_type(chosen['kind'])
+    return qs, query, chosen
+
+
 @login_required
 @permission_required('finance.view_subledger', raise_exception=True)
 def ledger(request):
@@ -225,46 +261,7 @@ def ledger(request):
     else:
         qs = state.apply(base)
 
-    # -- text search --------------------------------------------------------
-    query = (request.GET.get('q') or '').strip()
-    if query:
-        qs = qs.filter(
-            Q(description__icontains=query) |
-            Q(audit_explanation__icontains=query) |
-            Q(parent_transaction__supplier__icontains=query) |
-            Q(parent_transaction__employee__icontains=query) |
-            Q(parent_transaction__memo__icontains=query) |
-            Q(parent_transaction__operational_transaction__icontains=query) |
-            Q(linked_event__event_name__icontains=query) |
-            Q(linked_multibill__name__icontains=query) |
-            Q(project_tag__name__icontains=query))
-
-    # -- facet filters ------------------------------------------------------
-    status = request.GET.get('status')
-    if status in dict(TransactionStatus.choices):
-        qs = qs.filter(status=status)
-
-    # Filtered by slug rather than primary key so links stay readable and
-    # survive the rows being reordered or renamed in the admin.
-    category = request.GET.get('category')
-    if category:
-        qs = qs.filter(lnl_spend_category__slug=category)
-
-    fund = request.GET.get('fund')
-    if fund:
-        qs = qs.filter(fund_source__slug=fund)
-
-    project = request.GET.get('project')
-    if project and project.isdecimal():
-        qs = qs.filter(project_tag_id=int(project))
-
-    # Each type is exactly the rows whose Type column says it: "Expense"
-    # leaves out refunds and encumbrances, which have types of their own.
-    kind = request.GET.get('kind')
-    if kind in ParsedTransaction.ENTRY_TYPE_LABELS:
-        qs = qs.of_type(kind)
-
-    # -- sorting ------------------------------------------------------------
+    qs, query, chosen = _narrowed(qs, request.GET)
     sort, direction = ledger_sort(request.GET)
     qs = qs.order_by(*ledger_order(sort, direction))
 
@@ -316,11 +313,8 @@ def ledger(request):
         'category_choices': [(c.slug, c.name) for c in SpendCategory.objects.active()],
         'fund_choices': [(f.slug, f.name) for f in FundSource.objects.active()],
         'projects': ProjectTag.objects.filter(archived=False),
-        'active_filters': {
-            'status': status, 'category': category, 'fund': fund,
-            'project': project, 'kind': kind,
-        },
-        'filters_on': sum(map(bool, (query, status, category, fund, project, kind))),
+        'active_filters': chosen,
+        'filters_on': sum(map(bool, (query, *chosen.values()))),
         'event_filter': event,
         'event_clear_querystring': _without(params, 'event'),
         'multibill_filter': multibill,

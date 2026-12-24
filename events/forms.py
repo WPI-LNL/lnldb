@@ -32,8 +32,8 @@ from accounts.lookups import load_picked
 from data.forms import (DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, SavedLinesFirst, Section,
                         SplitDateTimeField, form_footer)
 from events.fields import GroupedModelChoiceField
-from events.models import (BaseEvent, CalendarNote, Category, CCReport, CrewNote, CrewSignup, Discount, Event,
-                           Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
+from events.models import (BaseEvent, CalendarNote, Category, CCReport, ClientCategory, CrewNote, CrewSignup,
+                           Discount, Event, Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
                            EventSubtype, Extra, ExtraInstance, Fee, Hours, Location, LocationRole, OfficeHour,
                            Organization, OrganizationTransfer, OrgBillingVerificationEvent, Position,
                            Program, PullItem, Rental, Service, ServiceAnswer, ServiceInstance, StatusChange,
@@ -247,6 +247,27 @@ class IOrgForm(FieldAccessForm):
             lambda user, instance: user.has_perm("events.edit_org", instance),
             enable=('name', 'category', 'exec_email', 'address', 'phone', 'associated_orgs')
         )
+
+
+class CountsAsForm(forms.Form):
+    """Count one event under another category than its client's, with the reason, or clear it to count as its client does.
+    LNL's own categories aren't offered: the event's LNL's own box says that."""
+    category = forms.ModelChoiceField(queryset=None, required=False, empty_label="As its client", label="Counts as",
+                                      widget=forms.Select(attrs={'class': 'form-select'}))
+    reason = forms.CharField(max_length=200, required=False, label="Why",
+                             widget=forms.TextInput(attrs={'class': 'form-control'}))
+
+    def __init__(self, *args, event, **kwargs):
+        kwargs.setdefault('initial', {'category': event.category_override_id, 'reason': event.category_reason})
+        super().__init__(*args, prefix='counts', **kwargs)
+        self.fields['category'].queryset = ClientCategory.objects.exclude(counts_as='').exclude(
+            counts_as=ClientCategory.CountsAs.INTERNAL)
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('category') is not None and not cleaned.get('reason'):
+            self.add_error('reason', "Say why this event doesn't count as its client does.")
+        return cleaned
 
 
 class IOrgVerificationForm(forms.ModelForm):

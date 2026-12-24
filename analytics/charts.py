@@ -1,62 +1,106 @@
-"""The charts: what each one counts, and the answer the page, the table under it and its CSV are all drawn from.
+"""What every analytics tab is built from: what a chart's answer is, what a page can be asked for, and the shows the
+charts read.
 
-Each is one function and one row in ``CHARTS``, as an event list is one row in ``events/lists.py``. The function takes
-the shows the page loaded (``finance.activity.Work`` rows, from ``load``) and what the page was asked for (an ``Ask``),
-and returns an ``Answer``: the labels, the series, the unit and the shape. The drawing, the table of figures, the CSV
-and the empty state all follow from that answer, so a new chart needs no view, template or script of its own. To add
-one, write its function and add it to ``CHARTS`` (docs/reference/analytics.rst, "Adding a chart").
+A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``money.py``, ``crew.py``) and a row in ``views.TABS``.
+``views.page`` draws any of them from these names, which every tab has:
+
+- ``TITLE``: the page's heading.
+- ``selects(ask)``: the menus at the top that are the tab's own, each a ``Select``. The view adds building and funding.
+- ``load(ask)``: everything the tab's charts read, from the database once. Only the tab looks inside what it returns.
+- ``CHARTS``: a ``Chart`` for each chart, in the order the page shows them.
+- ``tiles(loaded, ask)``: the figures across the top, each a finance ``Stat`` (``tile``).
+- ``NOTES``: how the figures are worked out, for the foot of the page.
+
+A chart is a function and a row in its tab's ``CHARTS``. The function takes what the tab loaded and what the page was asked
+for (an ``Ask``), and returns an ``Answer``: the labels, the series, the unit and the shape. The drawing, the table of
+figures, the CSV and the empty state all follow from that answer, so a new chart needs no view, template or script of its
+own (docs/reference/analytics.rst, "Adding a chart").
 
 Nothing here keeps a rule of its own. Prices and client types are finance's (``finance/activity.py``), terms are
 ``events/terms.py``'s, fiscal years are finance's, and which events are films is ``events.models``'s. Nothing here
 reads the Workday ledger (docs/plans/event-analytics.md, D6 and D7).
 """
 import datetime
-from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
-from django.db.models import Q
+from django.db.models import Min, Prefetch, Q
+from django.utils import timezone
 
 from events import terms
-from events.models import EventKind, projection_q
+from events.models import BaseEvent, Building, Event2019, projection_q
+from events.visibility import visible_to
 from finance import activity
-from finance.models import ZERO, ClientType, dollars, fiscal_year_bounds, fiscal_year_for, started_between
-from finance.reports import Column, Period, Stat
+from finance.models import ZERO, ClientType, fiscal_year_bounds, fiscal_year_for, started_between
+from finance.reports import Column, Period, Stat, date_words, short_year
 
 #: What a series counts.
-COUNT, MONEY = 'count', 'money'
-#: How a chart is drawn: bars stacked into a whole, lines, or one horizontal bar for each label.
-STACKED, LINES, BARS = 'stacked', 'lines', 'bars'
-
+COUNT, MONEY, PERCENT = 'count', 'money', 'percent'
+#: How a chart is drawn: bars stacked into a whole, lines, one horizontal bar for each label, or for each label a bar
+#: from the first series to the third with a mark at the second (a middle half and its median), or a grid of cells
+#: shaded by their figure, a row for each label and a column for each series.
+STACKED, LINES, BARS, RANGE, HEAT = 'stacked', 'lines', 'bars', 'range', 'heat'
 #: The colors a series takes, in order, as names of the site's tokens (``lnl-theme.css``). The fifth chart color is
 #: left out because it reads as purple, which is Projection's alone (``DESIGN.md``, "The Purple Is Taken Rule").
-#: The four that stand out most against a white panel come first, as most charts have few series.
-COLORS = tuple('--lnl-chart-%d' % n for n in (1, 4, 8, 3, 2, 7, 6))
+#: The four that stand out most against a white panel come first, as most charts have few series, and red comes after
+#: brown because finance uses it for money out.
+COLORS = tuple('--lnl-chart-%d' % n for n in (1, 8, 4, 3, 2, 7, 6))
 #: Films, and anything that isn't known (not classified, no term) or is only there to compare against (last year).
 PURPLE, GRAY = '--lnl-projection', '--lnl-chart-quiet'
-#: A chart has at most this many series. The smallest are added up as Other.
+#: The mark at the median of a range.
+MARK = '--lnl-emphasis'
+#: A heatmap's shades, from nothing to the most, and the color of a figure on a pale one and on a strong one.
+SHADES = tuple('--lnl-heat-%d' % n for n in range(6))
+SHADE_INK = ('--lnl-heat-ink', '--lnl-heat-ink-strong')
+#: A chart of more rows than the first is drawn taller, and of more than the second taller still.
+MANY_ROWS, VERY_MANY_ROWS = 12, 30
+#: The column of days no term is typed in for.
+NO_TERM = 'No term'
+#: A chart has at most this many series, but for a heatmap. The smallest are added up as one, such as Other.
 MOST = 6
-#: How many clients "Who we work for" names.
-TOP_CLIENTS = 10
 
-#: The labels for what a chart can't place or name, and the steps either side of a term's weeks.
-NO_TERM, OTHER, NOTHING_BOOKED = 'No term', 'Other', 'Nothing booked'
-NO_CLIENT = 'No client on file'
-BEFORE_CLASSES, AFTER_CLASSES = 'Before classes', 'After classes'
+SERVICE_VALUE_NOTE = ("Service value is what the events app would charge for LNL's own "
+                      "services and extras, after its discounts and fees: what the work is "
+                      "worth at full rates, whether or not anybody was billed for it. Prices "
+                      "are the ones frozen on the event when it was quoted or billed, or else "
+                      "its price list's. Hired-in gear, one-off charges and LNL's own gear "
+                      "rented out are left out.")
+#: What the foot of a tab says about service value.
+VALUE_NOTES = (
+    SERVICE_VALUE_NOTE,
+    "With rental fee adds LNL's fee on the gear hired in for an event, a percentage of what the gear cost, on events "
+    "that were priced with one. Events on the original 15% discount were not. The gear's own cost is never counted. "
+    "The reports leave the fee out, so choose Without rental fee to compare with them.",
+    "With the rental fee, service value is close to what LNL's gross profit would be if every client were charged: "
+    "crew are volunteers, hired-in gear is passed on at cost, and supplies such as tape and batteries are overhead. "
+    "Overhead, and buying and repairing gear, still have to come out of it.",
+)
+#: What it says about which events count.
+COUNTED_NOTE = ("Every approved event that has started counts. Canceled and test events are left out, and so is any kind "
+                "of event set not to count in statistics.")
 
+
+# ---------------------------------------------------------------------------
+# A chart and its answer
+# ---------------------------------------------------------------------------
 
 @dataclass
 class Series:
-    """One line or one set of bars: a figure for each label, or None where there is none yet."""
+    """One line or one set of bars: a figure for each label, or None where there is none. ``unit`` is for a series
+    counted in something other than its chart, and one not ``drawn`` is only in the table and the CSV."""
     label: str
     data: list
     color: str
+    unit: str = ''
+    drawn: bool = True
 
 
 @dataclass
 class Answer:
     """What a chart shows. ``first`` heads the column of labels in the table. ``muted`` is the labels drawn gray.
-    ``covers`` is the line under the chart saying what it counts, and ``empty`` what to say with nothing to draw."""
+    ``covers`` is the line under the chart saying what it counts, ``empty`` what to say with nothing to draw,
+    ``missing`` why a figure in the table isn't there, ``percent`` that a count is a share of a hundred,
+    and ``spans`` the first and last day of each label, where they are terms or years, for the milestones."""
     labels: list
     series: list
     first: str
@@ -66,40 +110,112 @@ class Answer:
     title: str = ''
     muted: tuple = ()
     empty: str = 'No events'
+    spans: list = None
+    percent: bool = False
+    missing: str = 'Not reached yet'
+    marks: list = field(default_factory=list)
 
     @property
     def is_empty(self):
-        return not any(value for series in self.series for value in series.data)
+        if self.shape == RANGE:
+            return all(low is None for low in self.series[0].data)
+        return not any(value for series in self.series if series.drawn for value in series.data)
 
     @property
-    def is_money(self):
-        return self.unit == MONEY
+    def height(self):
+        """The class that makes room for every row, or '' for the usual height."""
+        rows = len(self.labels) if self.shape in (HEAT, BARS) else 0
+        return 'is-tallest' if rows > VERY_MANY_ROWS else 'is-tall' if rows > MANY_ROWS else ''
 
     def rows(self):
-        """The table: each label with its figure in each series."""
-        return [(label, [series.data[index] for series in self.series]) for index, label in enumerate(self.labels)]
+        """The table: each label with its figure in each series, and what that figure is counted in (``MONEY``,
+        ``PERCENT`` or ``COUNT``). A series with a unit of its own keeps it, so a head count beside percentages has no
+        percent sign."""
+        whole = PERCENT if self.percent else self.unit
+        return [(label, [(series.data[index], series.unit or whole) for series in self.series])
+                for index, label in enumerate(self.labels)]
+
+    def mark(self, milestones):
+        """Put the milestones that fall in this chart's days on it, and name them in the line under it."""
+        for milestone in milestones:
+            for index, (first, last) in enumerate(self.spans or ()):
+                if first <= milestone.day <= last:
+                    self.marks.append(index + (milestone.day - first).days / ((last - first).days + 1))
+                    self.covers += ' %d: %s, %s.' % (len(self.marks), milestone.label, date_words(milestone.day))
+                    break
 
     def payload(self):
-        """What the script draws, as plain JSON. ``quiet`` is the token the muted labels are drawn in."""
+        """What the script draws, as plain JSON. ``quiet`` is the token the muted labels are drawn in and ``mark`` the
+        one a range's median is. A range leaves out a label with no bar, which is only in the table."""
+        drawn = [series for series in self.series if series.drawn]
+        shown = [index for index in range(len(self.labels)) if self.shape != RANGE or drawn[0].data[index] is not None]
+        labels = [self.labels[index] for index in shown]
+
         def plain(value):
-            return float(value) if self.is_money and value is not None else value
-        return {'labels': self.labels, 'unit': self.unit, 'shape': self.shape, 'quiet': GRAY,
-                'muted': [self.labels.index(label) for label in self.muted if label in self.labels],
-                'series': [{'label': series.label, 'color': series.color, 'data': [plain(v) for v in series.data]}
-                           for series in self.series]}
+            return float(value) if self.unit == MONEY and value is not None else value
+        return {'labels': labels, 'unit': self.unit, 'shape': self.shape, 'quiet': GRAY, 'mark': MARK, 'marks': self.marks,
+                'percent': self.percent, **({'shades': SHADES, 'ink': SHADE_INK} if self.shape == HEAT else {}),
+                'muted': [labels.index(label) for label in self.muted if label in labels],
+                'series': [{'label': series.label, 'color': series.color,
+                            'data': [plain(series.data[index]) for index in shown]} for series in drawn]}
+
+
+@dataclass(frozen=True)
+class Chart:
+    """One chart on the page: its key in the address, its title, and the function that answers it. ``selects`` gives
+    the choices it offers, if any, and a ``wide`` chart takes the page's whole width. ``all_years`` says it reads every
+    fiscal year the page was asked for. A chart without it reads this year and last (and the terms Overview's ``load``
+    adds), so its CSV loads no more than that. ``tall`` matches a chart to a taller one beside it. ``events=False`` keeps
+    its years from linking to the events held in them, for a chart the menus at the top don't narrow."""
+    key: str
+    title: str
+    answer: Callable
+    selects: Callable = None
+    wide: bool = False
+    all_years: bool = False
+    tall: bool = False
+    events: bool = True
+
+
+# ---------------------------------------------------------------------------
+# What a page was asked for
+# ---------------------------------------------------------------------------
+
+#: What the second chart's term is compared with, when it isn't a term picked by its code.
+YEAR_BEFORE, NOTHING = 'year', 'none'
 
 
 @dataclass
 class Ask:
-    """What the page was asked for. ``years`` are the fiscal years the first chart covers, ``term`` the term the second
-    one follows, and ``visible`` the ids of the events this reader may see by name (None for every one)."""
+    """What the page was asked for. Whatever is picked from a fixed list is a ``Choice``, read from ``picks`` (the
+    address). The fields are the rest: what depends on the day or on what is on file.
+
+    ``today`` is the day the page is read as of: today, or the last day of an earlier fiscal year the page was asked to
+    end at (``past``). ``years`` are the fiscal years a chart of years or terms covers, in order. ``term`` is the term the
+    second chart follows and ``against`` what it is compared with (``YEAR_BEFORE``, ``NOTHING`` or a term's code).
+    ``partition`` is the Event Production and Projection switch (``show``, ``hide`` or ``only``) and ``user`` who is
+    reading. ``building``, ``kind`` and ``client`` are ids the page is narrowed to and ``service`` a category's name, each
+    None for all. ``kept`` is ``narrowing``'s own: the events the choices only code can read keep.
+
+    The last three are filled in by a tab's ``load``: ``visible`` is the ids of the events this reader may see by name (None
+    for every one), ``coming`` the shows still to come, by what to call them, and ``first_years`` each client's first fiscal
+    year."""
     today: object
     years: tuple
-    count: str = 'events'
-    split: str = 'kind'
-    per: str = 'term'
+    picks: dict = field(default_factory=dict)
+    user: object = None
+    partition: str = 'show'
+    past: bool = False
+    building: object = None
+    kind: object = None
+    service: object = None
+    client: object = None
+    kept: object = None
     term: object = None
+    against: str = YEAR_BEFORE
     visible: object = None
+    coming: dict = field(default_factory=dict)
+    first_years: dict = None
 
     @property
     def fiscal_year(self):
@@ -107,275 +223,32 @@ class Ask:
         return fiscal_year_for(self.today)
 
     @property
+    def first_day(self):
+        """The first day of the years asked for."""
+        return fiscal_year_bounds(self.years[0])[0]
+
+    @property
     def this_year(self):
         """The fiscal year so far, as finance's reports name it (FY27 to date)."""
         return Period.for_fiscal_year(self.fiscal_year, self.today)
 
+    @property
+    def last_year(self):
+        """The same days of the fiscal year before."""
+        return self.this_year.year_earlier()
 
-def stretches(ask):
-    """The days the page's charts read, as two filters on when a show started. The first is last fiscal year and this
-    one, which the tiles and every chart read. The second is what only the first two charts read, or None: the older
-    years asked for, and the term being followed and the same term a year before where they are older still. Nothing
-    between those is loaded, so following an old term costs two terms and not every year since."""
-    recent = fiscal_year_bounds(ask.fiscal_year - 1)[0]
-    opens = min(recent, fiscal_year_bounds(min(ask.years))[0])
-    older = [(opens, recent - datetime.timedelta(days=1))] if opens < recent else []
-    if ask.term is not None:
-        for period in (ask.term, terms.year_before(ask.term)):
-            if period is not None and period.first < opens:
-                older.append((period.first, min(period.last, opens - datetime.timedelta(days=1))))
-    days = Q()
-    for first, last in older:
-        days |= started_between(first, last)
-    return started_between(recent), days if older else None
-
-
-def load(ask, partition='show'):
-    """Every show the page's charts read, loaded once, without their bills or anything but their services and extras.
-    ``partition`` is the switch: ``only`` keeps the films (Projection) and ``hide`` everything else (Event Production).
-
-    The shows older than last fiscal year are loaded without their prices (their ``lines`` is None), which is most of
-    what a long list costs, unless the first chart reads prices: a count in money, or a split whose row says
-    ``priced``."""
-    side = [q for q in (projection_q(partition),) if q is not None]
-
-    def shows(days, priced=True):
-        return activity.load_work(None, None, ask.today, billed=False, costs=False, priced=priced, related=('kind',),
-                                  filters=(days, *side))
-    recent, older = stretches(ask)
-    if older is None:
-        return shows(recent)
-    if COUNTS[ask.count].unit == MONEY or SPLITS[ask.split].priced:
-        return shows(recent | older)
-    return shows(older, priced=False) + shows(recent)
-
-
-def _fy(year):
-    return 'FY%02d' % (year % 100)
-
-
-def _during(work, period):
-    return [item for item in work if period.first <= item.day <= period.last]
-
-
-def shows_this_year(work, ask):
-    """The shows of the fiscal year so far."""
-    return _during(work, ask.this_year)
-
-
-# -- The first chart's three choices -------------------------------------------------------------------------------
-
-@dataclass(frozen=True)
-class Counting:
-    """What the first chart counts: its label, how the line under the chart says it, its unit, and a show's figure."""
-    label: str
-    covers: str
-    unit: str
-    of: Callable
+    def may_see(self, event):
+        """Whether this reader may see the event with this id by name."""
+        return self.visible is None or event in self.visible
 
     @property
-    def zero(self):
-        """Nothing, in its unit, to start a sum from."""
-        return ZERO if self.unit == MONEY else 0
-
-
-@dataclass(frozen=True)
-class Split:
-    """How the first chart is split. ``parts`` gives a show's groups as ``(label, figure, color or None)``. A split whose
-    groups overlap when events are counted (one event books several services) is drawn as lines, never stacked, because
-    a stack would add up to more events than there were. A split that reads a show's ``lines`` says ``priced``, so the
-    older shows are loaded with their prices for it (``load``)."""
-    label: str
-    parts: Callable
-    overlaps: bool = False
-    priced: bool = False
-
-
-def _by_kind(item, counting):
-    kind = item.event.kind  # every event has one
-    return [(kind.name, counting.of(item), PURPLE if kind.purpose == EventKind.Purpose.FILM else None)]
-
-
-def _by_client_type(item, counting):
-    unknown = item.client_type == ClientType.UNKNOWN
-    return [(activity.CLIENT_GROUPS[item.client_type], counting.of(item), GRAY if unknown else None)]
-
-
-def _by_service(item, counting):
-    names = sorted({line.category_name for line in item.lines})
-    if not names:
-        # With no service an event has no value, so by value it is in no group: a series that is always zero.
-        return [] if counting.unit == MONEY else [(NOTHING_BOOKED, counting.of(item), GRAY)]
-    if counting.unit == MONEY:
-        return [(name, item.value_in(name), None) for name in names]
-    return [(name, 1, None) for name in names]
-
-
-#: To add a comparison or a breakdown, add a row. A split that reads prices says ``priced``.
-COUNTS = {
-    'events': Counting('Events', 'Events held', COUNT, lambda item: 1),
-    'value': Counting('Service value', 'Service value of events held', MONEY, lambda item: item.value),
-}
-SPLITS = {
-    'kind': Split('Kind of event', _by_kind),
-    'client': Split('Client type', _by_client_type),
-    'service': Split('Service', _by_service, overlaps=True, priced=True),
-}
-PER = {'term': 'Term', 'year': 'Fiscal year'}
-
-
-def _columns(work, ask):
-    """The first chart's columns: their labels, and a function placing a show in one (or None, for a show outside them)."""
-    if ask.per == 'year':
-        years = sorted(ask.years)
-        labels = [_fy(year) + (' so far' if year == ask.fiscal_year else '') for year in years]
-        place = {year: index for index, year in enumerate(years)}
-        return labels, lambda item: place.get(fiscal_year_for(item.day))
-    shown = [term for term in activity.terms_in(ask.years) if term.first <= ask.today]
-    labels = [term.code + (' so far' if term.last > ask.today else '') for term in shown]
-    place = {(term.term, term.year): index for index, term in enumerate(shown)}
-    find, opens = terms.finder(), fiscal_year_bounds(min(ask.years))[0]
-
-    def column(item):
-        term = find(item.day)
-        if term is not None:
-            return place.get((term.term, term.year))
-        # A day no term is typed in for: nothing is guessed, so it gets a column of its own.
-        return len(shown) if item.day >= opens else None
-    return labels + [NO_TERM], column
-
-
-def _add_up(work, column, split, counting, width):
-    """Each group's figure in each of ``width`` columns, its color, and its total over them all."""
-    figures, colors, totals = defaultdict(lambda: [counting.zero] * width), {}, Counter()
-    for item in work:
-        index = column(item)
-        if index is None:
-            continue
-        for label, figure, color in split.parts(item, counting):
-            figures[label][index] += figure
-            totals[label] += figure
-            colors[label] = color
-    return figures, colors, totals
-
-
-def _other(work, column, split, counting, figures, rest, overlaps):
-    """The groups too small to name (``rest``), added up as one figure for each column."""
-    width = len(figures[rest[0]])
-    if not overlaps:
-        return [sum((figures[label][index] for label in rest), counting.zero) for index in range(width)]
-    # An event under two of the groups being added up is still one event.
-    other = [0] * width
-    for item in work:
-        index = column(item)
-        if index is not None and any(part[0] in rest for part in split.parts(item, counting)):
-            other[index] += 1
-    return other
-
-
-def _notes(counting, split, per, overlaps):
-    """The line under the first chart: what it counts, and what a reader could otherwise take wrongly."""
-    notes = ['%s, by %s.' % (counting.covers, split.label.lower())]
-    if overlaps:
-        notes.append('An event counts under each service it booked.')
-    if per == 'term':
-        notes.append('Each term is whole, in the fiscal year its classes start in, so a few days of July count in the '
-                     'E-Term before, and those of the first year shown are left out.')
-    return ' '.join(notes)
-
-
-def over_time(work, ask):
-    """Events by term: what LNL did in each term or fiscal year, counted or priced, split one way."""
-    counting, split = COUNTS[ask.count], SPLITS[ask.split]
-    overlaps = split.overlaps and counting.unit == COUNT
-    labels, column = _columns(work, ask)
-    figures, colors, totals = _add_up(work, column, split, counting, len(labels))
-
-    ranked = sorted(figures, key=lambda label: (-totals[label], label))
-    kept, rest = (ranked, []) if len(ranked) <= MOST else (ranked[:MOST - 1], ranked[MOST - 1:])
-    palette = iter(COLORS)
-    series = [Series(label, figures[label], colors[label] or next(palette)) for label in kept]
-    if rest:
-        series.append(Series(OTHER, _other(work, column, split, counting, figures, rest, overlaps), next(palette)))
-    if ask.per == 'term' and not any(row[-1] for row in figures.values()):
-        # Every show has a term, so the No term column is left out.
-        labels = labels[:-1]
-        for each in series:
-            each.data = each.data[:-1]
-    return Answer(labels, series, PER[ask.per], counting.unit, LINES if overlaps else STACKED,
-                  _notes(counting, split, ask.per, overlaps),
-                  title='%s by %s' % (counting.label, PER[ask.per].lower()), muted=(NO_TERM,))
-
-
-# -- The other three -----------------------------------------------------------------------------------------------
-
-def this_term(work, ask):
-    """This term against last year: events so far, adding up week by week through the term. Last year's line runs its
-    whole term and this year's stops at today, so a term still running is labeled *so far* and is not cut to match.
-    The days before the week classes start in are one step and the days
-    after the week they end in another, so a break is a step and not a run of empty weeks."""
-    term = ask.term
-    if term is None:
-        return Answer([], [], 'Week', shape=LINES, empty='No term typed in')
-    before = terms.year_before(term)
-    weeks = max(terms.weeks_in(period) for period in (term, before) if period is not None)
-    labels = [BEFORE_CLASSES] + ['Week %d' % week for week in range(1, weeks + 1)] + [AFTER_CLASSES]
-
-    def step(period, day):
-        week = terms.week_of(period, day)
-        return week if week <= terms.weeks_in(period) else weeks + 1
-
-    def line(period):
-        steps = Counter(step(period, item.day) for item in _during(work, period))
-        reached = step(period, ask.today) if period.last > ask.today else len(labels) - 1
-        total, data = 0, []
-        for index in range(len(labels)):
-            total += steps[index]
-            data.append(total if index <= reached else None)
-        return data
-
-    running = term.last > ask.today
-    series = [Series(term.code + (' so far' if running else ''), line(term), COLORS[0])]
-    if before is not None:
-        series.append(Series(before.code, line(before), GRAY))
-    return Answer(labels, series, 'Week', shape=LINES,
-                  covers='Events held, added up through the term.' + ('' if before is not None
-                                                                     else ' No term typed in a year before.'),
-                  title='%s against last year' % term.code)
-
-
-def services(work, ask):
-    """What people book: the events using each service this fiscal year, beside the same days of last year."""
-    this = ask.this_year
-    last = this.year_earlier()
-    series, names = [], set()
-    for period, color in ((this, COLORS[0]), (last, GRAY)):
-        used = Counter(name for item in _during(work, period) for name in {line.category_name for line in item.lines})
-        names.update(used)
-        series.append((period.label, used, color))
-    order = activity.category_names()
-    labels = sorted(names, key=lambda name: (-series[0][1][name], order.index(name) if name in order else len(order)))
-    return Answer(labels, [Series(label, [used[name] for name in labels], color) for label, used, color in series],
-                  'Service', shape=BARS, covers='Events that booked each service. An event counts under each.')
-
-
-def clients(work, ask):
-    """Who we work for: the clients with the most events this fiscal year. LNL's own events are left out, and so is any
-    event the reader may not see, because this chart names clients."""
-    held = [item for item in _during(work, ask.this_year) if item.client_type != ClientType.INTERNAL]
-    seen = [item for item in held if ask.visible is None or item.event.pk in ask.visible]
-    counts, names = Counter(), {}
-    for item in seen:
-        key = item.client.pk if item.client is not None else None
-        counts[key] += 1
-        names[key] = item.client.name if item.client is not None else NO_CLIENT
-    top = sorted(counts, key=lambda key: (-counts[key], names[key]))[:TOP_CLIENTS]
-    hidden = len(held) - len(seen)
-    covers = "Events held, %s. LNL's own events are left out." % ask.this_year.label
-    if hidden:
-        covers += ' %d %s you can\'t see %s left out.' % (hidden, *(('event', 'is') if hidden == 1 else ('events', 'are')))
-    return Answer([names[key] for key in top], [Series('Events', [counts[key] for key in top], COLORS[0])], 'Client',
-                  shape=BARS, covers=covers, empty="No events you can see. %d left out." % hidden if hidden else 'No events')
+    def compared(self):
+        """The term the second chart's is compared with, or None for none."""
+        if self.term is None or self.against == NOTHING:
+            return None
+        if self.against == YEAR_BEFORE:
+            return terms.year_before(self.term)
+        return next((period for period in started_terms(self.today) if period.code == self.against), None)
 
 
 @dataclass(frozen=True)
@@ -387,10 +260,74 @@ class Select:
     chosen: str
 
 
-def _over_time_selects(ask):
-    return [Select('count', 'Count', tuple((key, row.label) for key, row in COUNTS.items()), ask.count),
-            Select('split', 'Split by', tuple((key, row.label) for key, row in SPLITS.items()), ask.split),
-            Select('per', 'Per', tuple(PER.items()), ask.per)]
+@dataclass(frozen=True)
+class Choice:
+    """One of a tab's own choices: its name in the address, its label and its options as ``(value, words)``. The first
+    is what the page opens on, and what anything asked for wrongly falls back to."""
+    name: str
+    label: str
+    options: tuple
+
+    def picked(self, picks):
+        """The value an address (``picks``) asks for."""
+        values = [value for value, _ in self.options]
+        return picks.get(self.name) if picks.get(self.name) in values else values[0]
+
+    def of(self, ask):
+        """The value that was asked for."""
+        return self.picked(ask.picks)
+
+    def words(self, ask):
+        """The one that was asked for, as the menu says it."""
+        return dict(self.options)[self.of(ask)]
+
+    def select(self, ask):
+        return Select(self.name, self.label, self.options, self.of(ask))
+
+
+#: How many fiscal years a chart or a report covers.
+YEARS = Choice('years', 'Years', (('3', 'Last 3'), ('5', 'Last 5'), ('10', 'Last 10')))
+#: What a chart has a column for.
+PER = Choice('per', 'Per', (('term', 'Term'), ('year', 'Fiscal year')))
+#: Whether service value has LNL's fee on hired-in gear added.
+FEE = Choice('fee', 'Service value', (('with', 'With rental fee'), ('without', 'Without rental fee')))
+#: Every tab can be narrowed to events SGA funds, or to the rest.
+FUNDING = Choice('funding', 'Funding', (('all', 'Any'), ('funded', 'SGA-funded'), ('other', 'Not SGA-funded')))
+
+
+def asked(request):
+    """What any page of analytics is asked for: the day it is read as of, the last few years up to it, who is reading and
+    the address. With ``?upto=`` an earlier fiscal year, that day is the year's last, so every chart, tile and report
+    reads the year as it stood then with nothing else changed."""
+    today = timezone.localdate()
+    upto = request.GET.get('upto', '')
+    past = upto.isdigit() and 1990 < int(upto) < fiscal_year_for(today)
+    if past:
+        today = fiscal_year_bounds(int(upto))[1]
+    this = fiscal_year_for(today)
+    years = tuple(range(this - int(YEARS.picked(request.GET)) + 1, this + 1))
+    return Ask(today, years, picks=request.GET, user=request.user, past=past)
+
+
+def upto_select(ask):
+    """The fiscal year a page ends at: the one that is on, or any earlier one with an event on file."""
+    now = fiscal_year_for(timezone.localdate())
+    first = BaseEvent.objects.aggregate(first=Min('datetime_start'))['first']
+    oldest = min(fiscal_year_for(day_of(first)), now) if first is not None else now
+    return Select('upto', 'Up to', (('', 'Today'), *((str(year), short_year(year)) for year in range(now - 1, oldest - 1, -1))),
+                  str(ask.fiscal_year) if ask.past else '')
+
+
+def building_select(ask, places):
+    """The building every tab can be narrowed to: any of ``places`` (``buildings``)."""
+    return Select('building', 'Building', (('', 'Every building'), *((str(pk), name) for pk, name in places)),
+                  str(ask.building or ''))
+
+
+def buildings():
+    """Every building with an event in it, as ``(id, name)``, under the name it has on file. One query."""
+    used = BaseEvent.objects.filter(location__isnull=False).order_by().values('location__building')
+    return list(Building.objects.filter(pk__in=used).values_list('pk', 'name'))
 
 
 def started_terms(today):
@@ -398,54 +335,261 @@ def started_terms(today):
     return [period for period in terms.all_terms() if period.first <= today]
 
 
-def _term_selects(ask):
-    codes = tuple((period.code, period.code) for period in started_terms(ask.today))
-    return [Select('term', 'Term', codes, ask.term.code)] if ask.term is not None else []
+# ---------------------------------------------------------------------------
+# The shows
+# ---------------------------------------------------------------------------
+
+def stretches(ask, followed=()):
+    """The days a page's charts read, as two filters on when a show started. The first is last fiscal year and this
+    one, which the tiles and every chart read. The second is what only some charts read, or None: the older years asked
+    for, and the terms ``followed`` where they are older still. Nothing between those is loaded, so following an old term
+    costs two terms and not every year since."""
+    recent = fiscal_year_bounds(ask.fiscal_year - 1)[0]
+    opens = min(recent, ask.first_day)
+    older = [(opens, recent - datetime.timedelta(days=1))] if opens < recent else []
+    for period in followed:
+        if period.first < opens:
+            older.append((period.first, min(period.last, opens - datetime.timedelta(days=1))))
+    days = Q()
+    for first, last in older:
+        days |= started_between(first, last)
+    return started_between(recent), days if older else None
+
+
+def narrowing(ask):
+    """What narrows every load on a page, as filters on events: the partition switch, a building, a kind of event, SGA
+    funding, and the events ``_kept`` by the choices only code can read. They cut the events before any chart sees them,
+    so no chart knows about them."""
+    found = [projection_q(ask.partition)]
+    if ask.building is not None:
+        found.append(Q(location__building=ask.building))
+    if ask.kind is not None:
+        found.append(Q(kind=ask.kind))
+    if ask.client is not None:
+        found.append(Q(billing_org=ask.client) | Q(org=ask.client))
+    if FUNDING.of(ask) != 'all':
+        # Only a 2019 event has the box, and this is asked of 2012 ones too.
+        funded = Q(pk__in=Event2019.objects.filter(is_sga_funded=True).values('pk'))
+        found.append(funded if FUNDING.of(ask) == 'funded' else ~funded)
+    found = [q for q in found if q is not None]
+    kept = _kept(ask, found)
+    return found if kept is None else [*found, Q(pk__in=kept)]
+
+
+def _kept(ask, found):
+    """The ids of the events kept by what no query can say: who an event counts as being for, which service categories
+    it booked and who its client is (``finance.activity.Work``). None with none of those picked. Every year is read, so a
+    chart of any term is narrowed the same, and once a page."""
+    of_type = TYPE.of(ask) != 'all' and TYPE.words(ask)
+    if not of_type and ask.service is None and ask.client is None:
+        return None
+    if ask.kept is None:
+        who = bool(of_type) or ask.client is not None
+        ask.kept = [item.event.pk for item in activity.load_any(found, booked=ask.service is not None, clients=who)
+                    if (not of_type or client_group(item) == of_type)
+                    and (ask.service is None or ask.service in item.booked)
+                    and (ask.client is None or item.client is not None and item.client.pk == ask.client)]
+    return ask.kept
+
+
+def _hired(ask, priced):
+    """What to load with every show. Only the hired gear, in the form ``Work.rental_fee`` reads it: ``costs=True`` would
+    load every other charge as well."""
+    return ('kind', *([Prefetch('rentals', to_attr='priced_rentals')] if FEE.of(ask) == 'with' and priced else []))
+
+
+def load(ask, priced=False, recent_priced=True, related=(), booked=False, clients=True, followed=()):
+    """Every show the page's charts read, loaded once, without their bills or anything but their services and extras
+    (and the gear hired in for them, when service value has the rental fee added), and ``related`` besides.
+
+    The shows older than last fiscal year are loaded without their prices (their ``lines`` is None), which is most of
+    what a long list costs, unless the tab says a chart reads them (``priced``). A tab that only counts events asks for
+    none at all (``recent_priced=False``). ``booked`` loads which services each booked where the prices aren't
+    (``Work.booked``), at a fraction of what those take, and ``clients=False`` leaves out who the shows were for.
+    ``followed`` is terms to load whatever years were asked for."""
+
+    def shows(days, prices=True):
+        return activity.load_work(None, None, ask.today, billed=False, costs=False, priced=prices, booked=booked,
+                                  clients=clients, related=(*_hired(ask, prices), *related), filters=(days, *narrowing(ask)))
+    recent, older = stretches(ask, followed)
+    if older is None:
+        return shows(recent, recent_priced)
+    if priced == recent_priced:
+        return shows(recent | older, priced)
+    return shows(older, priced) + shows(recent, recent_priced)
+
+
+def load_coming(ask, states, priced):
+    """The shows still to come in these states, narrowed as ``load``'s are."""
+    return activity.load_coming(states, ask.today, _hired(ask, priced), priced, narrowing(ask))
+
+
+def visible(user, events):
+    """Which of the events with these ids this person may see by name. One query."""
+    return set(visible_to(user, BaseEvent.objects.filter(pk__in=events)).values_list('pk', flat=True))
+
+
+def seen_by(user, work):
+    """The ids of these shows this person may see the client of, or None for every one."""
+    if user is None or user.has_perm('events.view_hidden_event'):
+        return None
+    return visible(user, [item.event.pk for item in work])
+
+
+def find_visible(ask, work):
+    """Find out which of these shows the reader may see the client of, for ``Ask.may_see``."""
+    if ask.user is not None:
+        ask.visible = seen_by(ask.user, work)
+
+
+def day_of(moment):
+    """The day a time falls on here."""
+    return timezone.localtime(moment).date()
+
+
+def during(work, period):
+    return [item for item in work if period.first <= item.day <= period.last]
+
+
+def in_years(work, ask):
+    """The shows of the fiscal years asked for."""
+    return [item for item in work if fiscal_year_for(item.day) in ask.years]
+
+
+def served(work):
+    """The shows done for a client other than LNL itself."""
+    return [item for item in work if item.client is not None and item.client_type != ClientType.INTERNAL]
+
+
+#: Who a show was for, as the charts group them: finance's groups, with outside clients apart from departments.
+OUTSIDE = 'Outside clients'
+CLIENT_GROUPS = {**activity.CLIENT_GROUPS, ClientType.DEPARTMENT: 'Departments'}
+
+
+def client_group(item):
+    return OUTSIDE if item.is_external else CLIENT_GROUPS[item.client_type]
+
+
+#: Every tab can be narrowed to the events for one of the groups.
+TYPE = Choice('type', 'Client type', (('all', 'Any'), *((kind.value, label) for kind, label in CLIENT_GROUPS.items()),
+                                      ('outside', OUTSIDE)))
 
 
 @dataclass(frozen=True)
-class Chart:
-    """One chart on the page: its key in the address, its title, and the function that answers it. ``selects`` gives
-    the choices it offers, if any, and a ``wide`` chart takes the page's whole width. ``all_years`` says it reads every
-    fiscal year the page was asked for. A chart without it reads this year and last (and the terms ``stretches``
-    adds), so its CSV loads no more than that."""
-    key: str
-    title: str
-    answer: Callable
-    selects: Callable = None
-    wide: bool = False
-    all_years: bool = False
+class Counting:
+    """What the first chart counts: its label, how the line under the chart says it, its unit, and a show's figure.
+    ``rental_fee`` says the figure has LNL's fee on hired-in gear in it, which belongs to no service."""
+    label: str
+    covers: str
+    unit: str
+    of: Callable
+    rental_fee: bool = False
+
+    @property
+    def zero(self):
+        """Nothing, in its unit, to start a sum from."""
+        return ZERO if self.unit == MONEY else 0
 
 
-#: Every chart, in the order the page shows them.
-CHARTS = (
-    Chart('over-time', 'Events by term', over_time, _over_time_selects, wide=True, all_years=True),
-    Chart('term', 'This term against last year', this_term, _term_selects, wide=True),
-    Chart('services', 'What people book', services),
-    Chart('clients', 'Who we work for', clients),
-)
+#: What the first chart can count. To add a comparison, add a row. One in ``MONEY`` has the older shows loaded with prices.
+COUNTS = {
+    'events': Counting('Events', 'Events held', COUNT, lambda item: 1),
+    'value': Counting('Service value', 'Service value of events held', MONEY, lambda item: item.value),
+}
+#: Service value with LNL's fee on hired-in gear added, in place of ``COUNTS['value']`` when the page asks for it.
+VALUE_WITH_FEE = Counting('Service value with rental fee', 'Service value of events held, with the rental fee', MONEY,
+                          lambda item: item.value + item.rental_fee, rental_fee=True)
 
 
-def tiles(work, ask):
-    """The three figures across the top: events, service value and clients this fiscal year so far, each with the same
-    days of last year under it. They count every event, seen or not, and name none. The clients tile counts clients
-    other than LNL itself, as *Who we work for* does, so an event with no client or one of LNL's own adds to the first
-    two tiles and not to the third."""
-    this = ask.this_year
-    last = this.year_earlier()
-    now, then = _during(work, this), _during(work, last)
+def counting_for(ask, count):
+    """What ``count`` counts. Service value is the one the page's rental fee choice changes."""
+    return VALUE_WITH_FEE if count == 'value' and FEE.of(ask) == 'with' else COUNTS[count]
 
-    def value(items):
-        return sum((item.value for item in items), ZERO)
 
-    def served(items):
-        return len({item.client.pk for item in items if item.client is not None
-                    and item.client_type != ClientType.INTERNAL})
+# ---------------------------------------------------------------------------
+# Labels, columns and sentences
+# ---------------------------------------------------------------------------
 
-    def earlier(figure):
-        return '%s in %s' % (figure, last.label)
-    return [
-        Stat('Events, %s' % this.label, len(now), earlier(len(then)), kind=Column.NUMBER),
-        Stat('Service value, %s' % this.label, value(now), earlier(dollars(value(then)))),
-        Stat('Clients, %s' % this.label, served(now), earlier(served(then)), kind=Column.NUMBER),
-    ]
+def year_spans(ask):
+    """The days of each fiscal year asked for, for a chart of years (``Answer.spans``)."""
+    return [fiscal_year_bounds(year) for year in ask.years]
+
+
+def year_labels(ask, unfinished=' so far'):
+    """A label for each fiscal year asked for, the one that is on marked as part of a year."""
+    return [short_year(year) + (unfinished if year == ask.fiscal_year and not ask.past else '') for year in ask.years]
+
+
+def span(years):
+    """A run of fiscal years in words."""
+    return '%s to %s' % (short_year(years[0]), short_year(years[-1]))
+
+
+def columns(ask):
+    """The columns of a chart of terms or fiscal years, whichever ``PER`` says: their labels, the days of each,
+    and a function placing anything with a ``day`` in one (or None, for a day outside them)."""
+    if PER.of(ask) == 'year':
+        place = {year: index for index, year in enumerate(ask.years)}
+        return year_labels(ask), year_spans(ask), lambda item: place.get(fiscal_year_for(item.day))
+    booked = [item.day for shows in ask.coming.values() for item in shows]
+    shown = [term for term in activity.terms_in(ask.years)
+             if term.first <= ask.today or any(term.first <= day <= term.last for day in booked)]
+    labels = [term.code + (' to come' if term.first > ask.today else ' so far' if term.last > ask.today else '')
+              for term in shown]
+    place = {(term.term, term.year): index for index, term in enumerate(shown)}
+    find, opens, closes = terms.finder(), ask.first_day, fiscal_year_bounds(ask.fiscal_year)[1]
+
+    def column(item):
+        term = find(item.day)
+        if term is not None:
+            return place.get((term.term, term.year))
+        # A day no term is typed in for: nothing is guessed, so it gets a column of its own.
+        return len(shown) if opens <= item.day <= closes else None
+    return labels + [NO_TERM], [(term.first, term.last) for term in shown], column
+
+
+def drop_empty_no_term(ask, labels, series):
+    """The labels of a chart of terms, without the No term column when every figure has a term. The series lose it too."""
+    if PER.of(ask) == 'year' or any(each.data[-1] for each in series):
+        return labels
+    for each in series:
+        each.data = each.data[:-1]
+    return labels[:-1]
+
+
+def biggest(ranked, most=MOST):
+    """The groups to name, of some already in order, and the rest, which are added up as one so there are at most ``most``."""
+    return (ranked, []) if len(ranked) <= most else (ranked[:most - 1], ranked[most - 1:])
+
+
+def none_seen(hidden):
+    """What a chart that names clients says with nothing to draw, when ``hidden`` events are left out of it."""
+    return 'No events you can see. %d left out.' % hidden if hidden else 'No events'
+
+
+def own_client_warning():
+    """What to say when no client is in a category that counts as LNL's own. The club's own client then counts as its
+    fund says, and its events are a student organization's or a department's on every page. '' when one is."""
+    from events.models import ClientCategory, Organization
+    if Organization.objects.filter(category__counts_as=ClientCategory.CountsAs.INTERNAL).exists():
+        return ''
+    return ("No client is in a category that counts as LNL's own, so events for the club's own client count as another "
+            "client's. Set its category to LNL itself on the client's page.")
+
+
+def not_choices(picks, selects):
+    """What an address asks for that isn't a choice, as sentences. A link with a mistyped or outdated value would
+    otherwise show everything and say nothing."""
+    found = []
+    for select in selects:
+        asked_for = picks.get(select.name)
+        if asked_for and asked_for not in [value for value, _ in select.options]:
+            found.append('%s "%s" is not a choice here, so this shows %s.'
+                         % (select.label, asked_for, dict(select.options)[select.chosen]))
+    return found
+
+
+def tile(ask, label, now, then, kind=Column.NUMBER):
+    """A figure of this fiscal year so far, with the one of the same days of last year (``then``, if any) under it."""
+    return Stat('%s, %s' % (label, ask.this_year.label), now,
+                '%s in %s' % (then, ask.last_year.label) if then is not None else '', kind=kind)

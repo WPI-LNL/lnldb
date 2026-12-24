@@ -9,10 +9,9 @@ import datetime
 from django.contrib import admin, messages
 from django.db.models import Q
 from polymorphic.admin import PolymorphicChildModelAdmin, PolymorphicParentModelAdmin
-from reversion.admin import VersionAdmin
 
 from finance.models import Billing
-from helpers.admin import ReadOnlyAdmin
+from helpers.admin import ReadOnlyAdmin, VersionAdmin
 from . import models
 
 
@@ -89,6 +88,7 @@ class EventAttachmentInline(admin.TabularInline):
 
 class EventHoursInline(admin.TabularInline):
     model = models.Hours
+    raw_id_fields = ['user']
 
 
 #: Shown on an event's fees and discounts, and set only by ``events/pricing.py``.
@@ -111,19 +111,35 @@ class EventDiscountInline(admin.TabularInline):
     readonly_fields = FROZEN_PERCENT
 
 
-class ServicePriceInline(admin.TabularInline):
+class PriceInline(admin.TabularInline):
+    """Prices on a price list. Each line is named after the list and what it prices, so both come with it, and what
+    there is to price is read once for the page, not once a line."""
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related()
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        field = super().formfield_for_foreignkey(db_field, request, **kwargs)
+        read = request.__dict__.setdefault('_price_choices', {})  # Django builds these fields several times a page
+        if db_field not in read:
+            read[db_field] = list(field.choices)
+        field.choices = read[db_field]
+        return field
+
+
+class ServicePriceInline(PriceInline):
     model = models.ServicePrice
 
 
-class ExtraPriceInline(admin.TabularInline):
+class ExtraPriceInline(PriceInline):
     model = models.ExtraPrice
 
 
-class FeePriceInline(admin.TabularInline):
+class FeePriceInline(PriceInline):
     model = models.FeePrice
 
 
-class DiscountPriceInline(admin.TabularInline):
+class DiscountPriceInline(PriceInline):
     model = models.DiscountPrice
 
 
@@ -133,6 +149,8 @@ class EventOccurrenceInline(admin.TabularInline):
 
 #: Shown, never edited: the status changes on the event's own page, which checks the move and logs it.
 STATUS_FIELDS = ['state']
+#: Asked for by number, with a look-up beside the box: a menu of every account in each made the page slow.
+PEOPLE = ['submitted_by', 'contact', 'lnl_contact']
 
 
 class StatusChangeInline(admin.TabularInline):
@@ -165,6 +183,7 @@ class EventAdmin(VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin):
     filter_horizontal = ('crew', 'crew_chief', 'org')
     search_fields = ['event_name']
     readonly_fields = ['submitted_on', *STATUS_FIELDS]
+    raw_id_fields = PEOPLE
 
 
 class Event2019Admin(VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin):
@@ -175,6 +194,7 @@ class Event2019Admin(VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin)
     filter_horizontal = ('org',)
     search_fields = ['event_name']
     readonly_fields = ['submitted_on', *STATUS_FIELDS]
+    raw_id_fields = [*PEOPLE, 'workday_entered_by']
 
 
 class LooksLikeAnotherKind(admin.SimpleListFilter):
@@ -272,6 +292,7 @@ class SurveyAnswersAdmin(ReadOnlyAdmin):
     """What clients answered on the survey: read here, never added or changed. Unlike the other logs, a row can still
     be deleted by someone with the permission, as it always could."""
     has_delete_permission = admin.ModelAdmin.has_delete_permission
+    list_select_related = ('event', 'person')  # a row is named after both
 
 
 class SurveyQuestionAdmin(admin.ModelAdmin):
@@ -316,6 +337,7 @@ class OfficeHourAdmin(admin.ModelAdmin):
     """Every officer's office hours, by term. Officers set their own on the Office hours page."""
     list_display = ('officer', 'term', 'day', 'hour_start', 'hour_end', 'location')
     list_filter = ('term',)
+    list_select_related = ('officer', 'term', 'location')
     search_fields = ('officer__first_name', 'officer__last_name', 'officer__username')
     raw_id_fields = ('officer',)
 
@@ -357,8 +379,8 @@ class CategoryAdmin(admin.ModelAdmin):
 
 class ClientCategoryAdmin(admin.ModelAdmin):
     """What sort of client one is. Code reads the boxes, never the name."""
-    list_display = ('name', 'order', 'expects_sga_funding')
-    list_editable = ('order', 'expects_sga_funding')
+    list_display = ('name', 'order', 'counts_as', 'expects_sga_funding')
+    list_editable = ('order', 'counts_as', 'expects_sga_funding')
 
 
 class OrgAdmin(VersionAdmin):
@@ -366,9 +388,17 @@ class OrgAdmin(VersionAdmin):
     list_filter = ('category', 'archived')
     # Sorting clients after the deploy: a page of categories set at once, then Save, and Archive as an action.
     list_editable = ('category',)
+    list_select_related = ('category', 'user_in_charge')
     filter_horizontal = ('associated_users', 'associated_orgs')
     search_fields = ['name', 'shortname', 'email', 'exec_email', 'worktag']
     actions = [client_archive, client_unarchive]
+
+    def get_changelist_formset(self, request, **kwargs):
+        """The categories are read once for the list, not once a client."""
+        formset = super().get_changelist_formset(request, **kwargs)
+        category = formset.form.base_fields['category']
+        category.choices = list(category.choices)
+        return formset
 
 
 class OTAdmin(admin.ModelAdmin):
@@ -390,8 +420,17 @@ class ExtraAdmin(admin.ModelAdmin):
 
 def by_number(*names):
     """Admin options that ask for these by number, with a look-up beside the box: a menu of every event there is takes
-    the page minutes."""
-    return type('ByNumberAdmin', (admin.ModelAdmin,), {'raw_id_fields': names})
+    the page minutes. The list names its rows after them, so they are loaded with it."""
+    return type('ByNumberAdmin', (admin.ModelAdmin,), {'raw_id_fields': names, 'list_select_related': names})
+
+
+class ExtraInstanceAdmin(admin.ModelAdmin):
+    """An extra on an event. The list shows its price, which only the event itself can tell: loaded by a join, a 2019
+    event would come without its price list."""
+    raw_id_fields = ('event',)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('extra').prefetch_related('event')
 
 
 admin.site.register(models.Hours, by_number('event', 'user'))
@@ -406,7 +445,7 @@ admin.site.register(models.ClientCategory, ClientCategoryAdmin)
 admin.site.register(models.Organization, OrgAdmin)
 admin.site.register(models.OrganizationTransfer, OTAdmin)
 admin.site.register(models.Extra, ExtraAdmin)
-admin.site.register(models.ExtraInstance, by_number('event'))
+admin.site.register(models.ExtraInstance, ExtraInstanceAdmin)
 admin.site.register(models.Lighting)
 admin.site.register(models.Sound)
 admin.site.register(models.Projection)

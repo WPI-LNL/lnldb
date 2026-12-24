@@ -6,12 +6,14 @@ from unittest import mock
 
 import reversion
 from django.contrib.admin import site
+from django.contrib.contenttypes.models import ContentType
 from django.test import SimpleTestCase
 from django.urls import reverse
+from reversion.models import Version
 
 from data.tests.util import ViewTestCase
 from events.models import Event, Event2019, Pricelist, ServicePrice
-from events.tests.generators import Event2019Factory, EventFactory, ServiceFactory
+from events.tests.generators import Event2019Factory, EventFactory, OrgFactory, ServiceFactory
 from finance.models import Billing
 
 
@@ -47,6 +49,39 @@ class EventAdminHistoryTests(ViewTestCase):
 
     def test_an_old_style_event(self):
         self.check_history(EventFactory.create(event_name='Sample event'), 'events_event')
+
+
+class OldVersionTests(ViewTestCase):
+    """ A version of a record that has since moved or gone says so. It gave an error page. """
+
+    def setUp(self):
+        super().setUp()
+        self.user.is_superuser = True
+        self.user.save()
+
+    def opens(self, version, name, *args):
+        response = self.client.get(reverse('admin:%s' % name, args=[*args, version.pk]), follow=True)
+        return 'be opened. It was saved with' not in response.content.decode()
+
+    def test_a_deleted_bill_saved_before_bills_moved_to_finance(self):
+        with reversion.create_revision():
+            bill = Billing.objects.create(event=Event2019Factory.create(), date_billed=datetime.date(2026, 1, 5), amount=100)
+        bill.delete()
+        version = Version.objects.get_deleted(Billing).get()
+        self.assertTrue(self.opens(version, 'finance_billing_recover'))
+        version.serialized_data = version.serialized_data.replace('finance.billing', 'events.billing')
+        version.save()
+        self.assertFalse(self.opens(version, 'finance_billing_recover'))
+
+    def test_a_version_saved_with_a_model_that_is_gone(self):
+        with reversion.create_revision():
+            org = OrgFactory.create()
+        version = Version.objects.get_for_object(org).get()
+        self.assertTrue(self.opens(version, 'events_organization_revision', org.pk))
+        gone = ContentType.objects.create(app_label='events', model='gone')
+        version.revision.version_set.create(content_type=gone, object_id='1', db='default', format='json',
+                                            serialized_data='[{"model": "events.gone", "pk": 1, "fields": {}}]')
+        self.assertFalse(self.opens(version, 'events_organization_revision', org.pk))
 
 
 class VisibilityTests(SimpleTestCase):
@@ -171,3 +206,30 @@ class ClientSortingTests(ViewTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(set(Organization.objects.filter(pk__in=[first.pk, second.pk])
                              .values_list('category', flat=True)), {category.pk})
+
+    def test_an_events_people_are_asked_for_by_number_and_not_in_a_menu_of_every_account(self):
+        from events.tests.generators import UserFactory
+        someone = UserFactory.create(first_name='Invented', last_name='Bystander')
+        for event, name in ((Event2019Factory.create(), 'events_event2019'), (EventFactory.create(), 'events_event')):
+            page = self.client.get(reverse('admin:%s_change' % name, args=[event.pk]))
+            for field in ('submitted_by', 'contact', 'lnl_contact', 'hours-0-user'):
+                self.assertContains(page, '<input type="text" name="%s"' % field)
+                self.assertNotContains(page, '<select name="%s"' % field)
+            if name == 'events_event2019':
+                self.assertNotContains(page, str(someone))
+
+    def test_an_officer_with_the_admin_may_say_what_a_category_counts_as(self):
+        from importlib import import_module
+        from django.apps import apps
+        from django.contrib.auth.models import Group
+        from events.models import ClientCategory
+        category, url = ClientCategory.objects.get(name='External'), 'admin:events_clientcategory_change'
+        officer = Group.objects.get_or_create(name='Officer')[0]
+        self.user.is_superuser, self.user.is_staff = False, True
+        self.user.save()
+        self.user.groups.set([officer])
+        address = reverse(url, args=[category.pk])
+        migration = import_module('events.migrations.0102_officers_edit_client_categories')
+        for step, status in ((migration.take_back, 403), (migration.let_officers, 200), (migration.take_back, 403)):
+            step(apps, None)
+            self.assertEqual(self.client.get(address).status_code, status)

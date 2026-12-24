@@ -11,8 +11,8 @@ download cannot disagree about a figure.
 
 The figures come from the same places the rest of the app takes them:
 :mod:`finance.balances` for what each fund holds, :mod:`finance.calculators`
-for events and what LNL is owed, :mod:`finance.activity` for the work LNL did
-(read from the events app, not the ledger), :mod:`finance.frrf` for a funding
+for events and what LNL is owed, :mod:`finance.activity` for events' prices,
+:mod:`finance.frrf` for a funding
 request's purchases and their receipts, which it also makes into the PDF SGA
 asks for. The one report that groups
 ledger entries itself, :func:`income_and_spending`, does so by the rules the
@@ -22,7 +22,9 @@ spent.
 
 To add a report: write a function here that returns a :class:`Report`, list
 it in :data:`REPORTS`, and give it a branch in
-:func:`finance.views.reports.report`.
+:func:`finance.views.reports.report`. A report of what LNL did, whoever paid,
+is analytics' (``analytics/reports.py``), which builds its own from
+:class:`Report` too.
 """
 import csv
 import datetime
@@ -35,7 +37,6 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
-from events import terms
 
 from finance import activity, balances, brf, frrf
 from finance.billing import STAGES, stage_of
@@ -277,7 +278,7 @@ def short_year(fiscal_year):
     return 'FY%02d' % (fiscal_year % 100)
 
 
-def _day(value):
+def date_words(value):
     """ A date as the app writes it everywhere else. """
     return date_format(value, 'M j, Y')
 
@@ -337,7 +338,7 @@ class Period:
         """ The first and last day, or nothing for every year. """
         if not self.is_bounded:
             return ''
-        return '%s – %s' % (_day(self.first), _day(self.last))
+        return '%s – %s' % (date_words(self.first), date_words(self.last))
 
     @property
     def file_part(self):
@@ -414,7 +415,7 @@ def _partition_words(is_projection):
 
 #: The three kinds of event billing, in the order they are listed.
 EVENT_BILLING_LINES = (
-    (ClientType.DEPARTMENT, 'Event billing: departments'),
+    (ClientType.DEPARTMENT, 'Event billing: departments and external'),
     (ClientType.STUDENT_ORG, 'Event billing: student organizations'),
     (ClientType.INTERNAL, "Event billing: LNL's own events"),
     (ClientType.UNKNOWN, 'Event billing: client not on file'),
@@ -647,10 +648,10 @@ def income_and_spending(period, is_projection=None, fund=None):
         for _, stretch in periods[1:]:
             if stretch.is_bounded and stretch.first < start:
                 warnings.append("The ledger starts on %s, so the %s column has nothing "
-                                "from before then." % (_day(start), stretch.label))
+                                "from before then." % (date_words(start), stretch.label))
     if skipped:
         notes.append("Nothing is compared with %s: the ledger starts on %s, after it ended."
-                     % (' or '.join(stretch.label for stretch in skipped), _day(start)))
+                     % (' or '.join(stretch.label for stretch in skipped), date_words(start)))
 
     return Report('income-and-spending', 'Income and spending', period.label, period.dates,
                   period.file_part + (('-' + fund.slug) if fund is not None else ''),
@@ -662,7 +663,7 @@ def _dollars(value):
     return dollars(money(value))
 
 
-def _plural(count, one, many):
+def plural(count, one, many):
     """ ``"1 event"``, ``"3 events"``. """
     return '%s %s' % (count, one if count == 1 else many)
 
@@ -738,7 +739,7 @@ def _account_checks(account):
                         "opening and closing, and the account total, are unknown. Its "
                         "movements are still right." % account.code)
     for checkpoint in account.checkpoints:
-        said, on = _dollars(checkpoint.checkpoint.balance), _day(checkpoint.checkpoint.as_of)
+        said, on = _dollars(checkpoint.checkpoint.balance), date_words(checkpoint.checkpoint.as_of)
         if checkpoint.difference:
             warnings.append("%s: Workday said %s on %s, but the ledger makes it %s, %s "
                             "apart. Lines are missing or were imported twice."
@@ -820,7 +821,7 @@ def fund_balances(fiscal_year, today=None):
         sections.append(_account_section(account))
         if account.cash_known:
             stats.append(Stat('%s cash' % account.code, account.closing_cash,
-                              'on %s' % _day(account.last)))
+                              'on %s' % date_words(account.last)))
         account_notes, account_warnings = _account_checks(account)
         notes += account_notes
         warnings += account_warnings
@@ -836,8 +837,8 @@ def fund_balances(fiscal_year, today=None):
                         "paid for, marked No bill needed, or closed. Billed, not paid is what "
                         "bills not yet paid still owe; free once paid adds it to what is free "
                         "and takes off the costs waiting for those same events."
-                     % (_day(year.books_start),
-                        " The newest imported line is from %s." % _day(year.latest_line_date)
+                     % (date_words(year.books_start),
+                        " The newest imported line is from %s." % date_words(year.latest_line_date)
                         if year.latest_line_date else ''))
     if year.unassigned_lines:
         warnings.append("%s imported line%s carr%s no account code lnldb knows, so %s left "
@@ -849,7 +850,7 @@ def fund_balances(fiscal_year, today=None):
     close = FiscalYearClose.objects.filter(fiscal_year=fiscal_year).first()
     if close is not None:
         changes = balances.drift(close, year)
-        notes.append("%s was closed on %s." % (short_year(fiscal_year), _day(close.closed_on)))
+        notes.append("%s was closed on %s." % (short_year(fiscal_year), date_words(close.closed_on)))
         for code, what, then, now in changes:
             warnings.append("Changed since %s was closed: %s %s was %s, now %s."
                             % (short_year(fiscal_year), code, what, _dollars(then), _dollars(now)))
@@ -864,7 +865,7 @@ def fund_balances(fiscal_year, today=None):
 
 #: Who an event was for, in the order the tables come.
 EVENT_SECTIONS = (
-    (ClientType.DEPARTMENT, 'Departments'),
+    (ClientType.DEPARTMENT, 'Departments and external'),
     (ClientType.STUDENT_ORG, 'Student organizations'),
     (ClientType.INTERNAL, "LNL's own events"),
     (ClientType.UNKNOWN, 'Client not on file'),
@@ -984,7 +985,7 @@ def event_report(period, is_projection=None, today=None):
              "only for its sub-rentals and one-off charges."]
     if start is not None:
         notes.append("Events before the books start (%s) are left out: their payments were "
-                     "never imported." % _day(start))
+                     "never imported." % date_words(start))
     if is_projection is not None:
         notes.append("Only films. Every entry linked to one counts, on either side." if is_projection else
                      "Films are left out. Every entry linked to the other events counts, on either side.")
@@ -1096,11 +1097,11 @@ def owed_to_lnl(is_projection=None, today=None):
 
     notes = ["As of %s. SGA is aged from the oldest spending it has not yet paid for, since "
              "it repays spending in order; a client from the day the bill went out."
-             % _day(today)]
+             % date_words(today)]
     start = books_start_date()
     if start is not None:
         notes.append("Bills for events before the books start (%s) are left out: their "
-                     "payments were never imported." % _day(start))
+                     "payments were never imported." % date_words(start))
     if _partition_words(is_projection):
         notes.append(_partition_words(is_projection))
     warnings = []
@@ -1116,451 +1117,8 @@ def owed_to_lnl(is_projection=None, today=None):
                         % (_dollars(receivables['owed'] - receivables['overpaid']),
                            _dollars(receivables['fund_owed'])))
 
-    return Report('owed-to-lnl', 'Owed to LNL', 'As of %s' % _day(today), '',
+    return Report('owed-to-lnl', 'Owed to LNL', 'As of %s' % date_words(today), '',
                   today.isoformat(), columns, sections, stats, notes, warnings)
-
-
-# ---------------------------------------------------------------------------
-# Student organizations and departments
-#
-# Both reports below read the events app, not the ledger: what LNL did and
-# what it was worth at full rates, whether or not anybody paid for it. See
-# finance.activity for how a show is priced.
-# ---------------------------------------------------------------------------
-
-SERVICE_VALUE_NOTE = ("Service value is what the events app would charge for LNL's own "
-                      "services and extras at the event's price list, after its discounts "
-                      "and fees: what the work is worth at full rates, whether or not "
-                      "anybody was billed for it. Hired-in gear and one-off charges are left "
-                      "out: neither is LNL's work or LNL's gear.")
-CLIENT_TYPE_NOTE = ("A client whose Workday fund is 810 is a student organization; any other "
-                    "fund is a department or an outside client, billed at full rates. The "
-                    "fund is read from the event, or else from its client.")
-EVENTS_COUNTED_NOTE = ("Every approved event that ran, up to today; canceled and test events "
-                       "are left out. The Event Production / Projection switch does not apply: "
-                       "films count under the Projection service.")
-
-
-def _client_label(org):
-    return org.name if org is not None else 'No client on file'
-
-
-def _share(part, whole):
-    """ ``part`` as a percentage of ``whole``, or ``None`` when there is no whole to take it of. """
-    return percent(part, whole) if whole else None
-
-
-def _work_groups(work):
-    """
-    ``(by client type, by service, by client)``: what the shows in ``work``
-    come to, added up once each way.
-    """
-    groups = OrderedDict((kind, {'events': 0, 'value': ZERO, 'billed': ZERO})
-                         for kind in activity.CLIENT_GROUPS)
-    by_category = OrderedDict((name, defaultdict(lambda: ZERO))
-                              for name in activity.category_names())
-    clients = OrderedDict()
-    for item in work:
-        key = item.client.pk if item.client is not None else None
-        client = clients.setdefault(key, {'client': item.client, 'type': item.client_type,
-                                          'events': 0, 'value': ZERO, 'billed': ZERO})
-        for entry in (groups[item.client_type], client):
-            entry['events'] += 1
-            entry['value'] += item.value
-            entry['billed'] += item.billed or ZERO
-        for line in item.lines:
-            by_category.setdefault(line.category_name, defaultdict(lambda: ZERO))
-            by_category[line.category_name][item.client_type] += line.net
-    return groups, by_category, clients
-
-
-def _services_section(groups, by_category, wear):
-    """
-    Each service's value by who used it. LNL's own shows and those with no
-    client type get a column only when they come to something.
-    """
-    columns = [Column('category', 'Service'),
-               Column('student', 'Student organizations', Column.MONEY),
-               Column('external', 'Departments and external', Column.MONEY)]
-    if groups[ClientType.INTERNAL]['value']:
-        columns.append(Column('internal', "LNL's own", Column.MONEY))
-    if groups[ClientType.UNKNOWN]['value']:
-        columns.append(Column('unplaced', 'Not classified', Column.MONEY))
-    columns += [Column('total', 'Total', Column.MONEY),
-                Column('wear', 'External wear %', Column.PERCENT,
-                       title="Departments and external, over student organizations and "
-                             "departments together")]
-    kinds = {'student': ClientType.STUDENT_ORG, 'external': ClientType.DEPARTMENT,
-             'internal': ClientType.INTERNAL, 'unplaced': ClientType.UNKNOWN}
-    rows, totals = [], defaultdict(lambda: ZERO)
-    for name, values in by_category.items():
-        cells = {key: values[kind] for key, kind in kinds.items()}
-        cells['total'] = sum(cells.values(), ZERO)
-        if not cells['total']:
-            continue
-        for key, amount in cells.items():
-            totals[key] += amount
-        rows.append(Row(dict(cells, category=name,
-                             wear=_share(cells['external'], cells['student'] + cells['external']))))
-    return Section('By service', rows, Row(dict(totals, category='All services', wear=wear)),
-                   columns=columns, empty="No services booked.")
-
-
-def work_split(period, today=None):
-    """
-    How LNL's work divides between student organizations and departments (with
-    outside clients), by the value of what each used rather than by what was
-    billed. From FY27 an SGA-funded show is charged only for its sub-rentals and
-    one-off charges, but it wears the gear like any other.
-
-    The *external wear percentage* is the departmental and outside share of
-    that value, over the work that can be placed:
-    departments and external / (student organizations + departments and
-    external).
-    """
-    today = today or timezone.localdate()
-    work = activity.load_work(period.first, period.last, today)
-    groups, by_category, clients = _work_groups(work)
-    student, external = groups[ClientType.STUDENT_ORG], groups[ClientType.DEPARTMENT]
-    unplaced = groups[ClientType.UNKNOWN]
-    events = len(work)
-    value = sum((group['value'] for group in groups.values()), ZERO)
-    placed = student['value'] + external['value']
-    wear = _share(external['value'], placed)
-
-    who = [Column('group', 'Client type'), Column('events', 'Events', Column.NUMBER),
-           Column('events_share', 'Share of events', Column.PERCENT),
-           Column('value', 'Service value', Column.MONEY),
-           Column('value_share', 'Share of value', Column.PERCENT),
-           Column('billed', 'Billed', Column.MONEY,
-                  title="The latest bill for each event, or its share of a multi-bill")]
-    who_rows = [Row({'group': label, 'events': groups[kind]['events'],
-                     'events_share': _share(groups[kind]['events'], events),
-                     'value': groups[kind]['value'],
-                     'value_share': _share(groups[kind]['value'], value),
-                     'billed': groups[kind]['billed']})
-                for kind, label in activity.CLIENT_GROUPS.items()
-                if groups[kind]['events'] or kind not in (ClientType.INTERNAL, ClientType.UNKNOWN)]
-    who_total = Row({'group': 'All events', 'events': events, 'value': value,
-                     'billed': sum((group['billed'] for group in groups.values()), ZERO)})
-
-    client_columns = [Column('client', 'Client'), Column('type', 'Type'),
-                      Column('events', 'Events', Column.NUMBER),
-                      Column('value', 'Service value', Column.MONEY),
-                      Column('billed', 'Billed', Column.MONEY),
-                      Column('share', 'Share of value', Column.PERCENT)]
-    ordered = sorted(clients.values(),
-                     key=lambda c: (-c['value'], -c['events'], _client_label(c['client'])))
-    client_rows = [Row({'client': _client_label(entry['client']),
-                        'type': activity.CLIENT_GROUPS[entry['type']], 'events': entry['events'],
-                        'value': entry['value'], 'billed': entry['billed'],
-                        'share': _share(entry['value'], value)},
-                       url=(reverse('orgs:detail', args=[entry['client'].pk])
-                            if entry['client'] is not None else None))
-                   for entry in ordered]
-
-    sections = [Section('Who the work was for', who_rows, who_total, columns=who),
-                _services_section(groups, by_category, wear),
-                Section('Clients', client_rows, columns=client_columns,
-                        empty="No events in this period.")]
-
-    def described(group):
-        return '%s, %s billed' % (_plural(group['events'], 'event', 'events'), _dollars(group['billed']))
-
-    stats = [
-        Stat('Service value', value, _plural(events, 'event', 'events')),
-        Stat('Student organizations', student['value'], described(student)),
-        Stat('Departments and external', external['value'], described(external)),
-        Stat('External wear percentage', wear,
-             'departments and external, over all the work that can be placed',
-             kind=Column.PERCENT),
-    ]
-
-    warnings = []
-    if unplaced['events']:
-        count, amount = unplaced['events'], unplaced['value']
-        everything = placed + amount
-        warning = ("%s worth %s cannot be placed: neither the event nor its client "
-                   "has a Workday fund on file, so %s left out of the external wear "
-                   "percentage." % (_plural(count, 'event', 'events'), _dollars(amount),
-                                    'it is' if count == 1 else 'they are'))
-        if amount and everything:
-            warning += (" Counting them all as departmental would make it %s%%; all as "
-                        "student organizations, %s%%. Setting the client's Workday fund in "
-                        "lnldb places them."
-                        % (percent(external['value'] + amount, everything),
-                           percent(external['value'], everything)))
-        elif not amount:
-            warning += " None of them has a service booked, so the percentage is the same."
-        warnings.append(warning)
-
-    notes = [SERVICE_VALUE_NOTE, CLIENT_TYPE_NOTE,
-             "Each show's discounts and fees are shared out across the services they "
-             "apply to, so the services add up to the show's value to the cent.",
-             "Billed is the events app's latest bill for each event. From FY27 an "
-             "SGA-funded show is charged only for its sub-rentals and one-off charges.",
-             EVENTS_COUNTED_NOTE]
-    return Report('work-split', 'Student organizations and departments', period.label,
-                  period.dates, period.file_part, who, sections, stats, notes, warnings)
-
-
-# ---------------------------------------------------------------------------
-# Event activity, term over term and year over year
-# ---------------------------------------------------------------------------
-
-#: How the columns are cut, and what each cell counts.
-TREND_GROUPINGS = OrderedDict((('term', 'Term over term'), ('year', 'Year over year')))
-TREND_MEASURES = OrderedDict((('events', 'How many'), ('value', 'Service value')))
-
-#: How many clients are listed before the rest are rolled up.
-TREND_CLIENTS = 15
-
-
-def _trend_periods(fiscal_year, by, today):
-    """
-    The columns: the selected fiscal year and the four before it, or every term
-    of the selected year and the one before, never past today.
-
-    Terms are the ones typed in, each whole, in the fiscal year its classes
-    start in (:func:`finance.activity.terms_in`).
-    """
-    if by == 'year':
-        return [Period.for_fiscal_year(year, today)
-                for year in range(fiscal_year - 4, fiscal_year + 1)
-                if fiscal_year_bounds(year)[0] <= today]
-    periods = []
-    for term in activity.terms_in((fiscal_year - 1, fiscal_year)):
-        if term.first > today:
-            continue
-        partial = term.last > today
-        periods.append(Period(term.first, min(term.last, today), to_date=partial,
-                              name=term.code + (' to date' if partial else '')))
-    return periods
-
-
-def _comparison(latest, by):
-    """
-    What the latest column is measured against: the same dates a year before,
-    or the same term a year before, up to the same point in it while the
-    latest term is still running. ``None`` when that term isn't typed in.
-    """
-    if by == 'year':
-        first, last = _year_back(latest.first), _year_back(latest.last)
-        return Period(first, last, name=short_year(latest.fiscal_year - 1)
-                      + (', same dates' if latest.to_date else ''))
-    term = terms.term_for(latest.first)
-    before = terms.year_before(term) if term is not None else None
-    if before is None:
-        return None
-    if not latest.to_date:
-        return Period(before.first, before.last, name=before.code)
-    return Period(before.first, terms.same_point(term, latest.last, before),
-                  name='%s, same point' % before.code)
-
-
-def _item_label(line):
-    """ How a service or an extra reads as a row. """
-    item = line.item
-    if line.kind == activity.Line.EXTRA:
-        return '%s (add-on)' % item.name
-    return item.longname
-
-
-class _Trends:
-    """
-    What LNL did in each stretch of days, counted or added up by the row it
-    goes on, and the rows drawn from that.
-
-    A row's key is ``('all',)``, ``('group', client type)``, ``('category',
-    name)``, ``('item', kind, pk)`` for one service or extra, ``('rentals',)``
-    or ``('client', pk)``. ``columns`` is a list of shows for each column. The
-    change column sets the ``latest`` of them against the shows in
-    ``compared``, when that isn't ``None``.
-    """
-
-    def __init__(self, columns, latest, compared, counting):
-        self.counting = counting
-        self.zero = 0 if counting else ZERO
-        self.categories = activity.category_names()
-        #: What each service or extra is called, and where it sorts, by its key.
-        self.labels, self.order = {}, {}
-        self.clients = {}
-        self.columns = [self._tally(shows) for shows in columns]
-        self.latest = latest
-        self.compared = self._tally(compared) if compared is not None else None
-
-    def _tally(self, shows):
-        out = defaultdict(lambda: self.zero)
-        for show in shows:
-            weight = 1 if self.counting else show.value
-            out[('all',)] += weight
-            out[('group', show.client_type)] += weight
-            client = show.client.pk if show.client is not None else None
-            self.clients[client] = show.client
-            out[('client', client)] += weight
-            for line in show.lines:
-                self._name(line)
-                out[('item',) + line.key] += line.quantity if self.counting else line.net
-                if not self.counting:
-                    out[('category', line.category_name)] += line.net
-            if self.counting:
-                # A service counts the shows that used it, however much of it each did.
-                for name in {line.category_name for line in show.lines}:
-                    out[('category', name)] += 1
-            out[('rentals',)] += show.rental_items if self.counting else show.rental_cost
-        return out
-
-    def _name(self, line):
-        label, category = _item_label(line), line.category_name
-        rank = self.categories.index(category) if category in self.categories else len(self.categories)
-        self.labels[line.key] = label
-        self.order[line.key] = (rank, line.kind != activity.Line.SERVICE, label)
-
-    def row(self, label, key, url=None, note=''):
-        """ One line of a table: ``key``'s figure in each column, and the change. """
-        cells = {'line': label}
-        for index, counts in enumerate(self.columns):
-            cells['p%s' % index] = counts.get(key, self.zero)
-        if self.compared is not None:
-            cells['change'] = cells['p%s' % self.latest] - self.compared.get(key, self.zero)
-        return Row(cells, url=url, note=note)
-
-    def total(self):
-        return self.row('All events', ('all',))
-
-    @staticmethod
-    def busy(rows):
-        """ The rows with a figure in any column. """
-        return [row for row in rows if any(value for key, value in row.cells.items() if key != 'line')]
-
-    def sections(self):
-        """ The report's tables: who it was for, services, their tiers and add-ons, and clients. """
-        who = [self.row(label, ('group', kind)) for kind, label in activity.CLIENT_GROUPS.items()]
-        busy = self.busy(who)
-        who = [row for row in who if row in busy or row.cells['line'] != 'Not classified']
-
-        names = self.categories + sorted({key[1] for counts in self.columns for key in counts
-                                          if key[0] == 'category' and key[1] not in self.categories})
-        services = [self.row(name, ('category', name)) for name in names]
-
-        tiers = [self.row(self.labels[key], ('item',) + key)
-                 for key in sorted(self.order, key=self.order.get)]
-        tiers.append(self.row('Hired-in gear' + (' (items)' if self.counting else ', at cost'), ('rentals',),
-                              note='' if self.counting else 'not part of service value'))
-        return [
-            Section('Who it was for', who, self.total(), empty="No events in these periods."),
-            Section('Services', self.busy(services), self.total(), empty="No services booked."),
-            Section('Service tiers and add-ons', self.busy(tiers),
-                    empty="Nothing was booked in these periods."),
-            Section('Clients', self._client_rows(), self.total(), empty="No events in these periods."),
-        ]
-
-    def _client_rows(self):
-        """ The busiest clients across every column, and the rest of them on one line. """
-        ranked = sorted(self.clients, key=lambda client: (
-            -sum(counts.get(('client', client), 0) for counts in self.columns),
-            _client_label(self.clients[client])))
-        shown = self.busy(
-            self.row(_client_label(self.clients[client]), ('client', client),
-                     url=reverse('orgs:detail', args=[client]) if client is not None else None)
-            for client in ranked[:TREND_CLIENTS])
-        rest = [self.row('', ('client', client)) for client in ranked[TREND_CLIENTS:]]
-        if rest:
-            cells = {key: sum((row.cells[key] for row in rest), self.zero)
-                     for key in rest[0].cells if key != 'line'}
-            shown.append(Row(dict(cells, line='%s other clients' % len(rest))))
-        return shown
-
-
-def _trend_stats(latest, compared, shows, before):
-    """ The headline figures for the latest column, beside the same stretch a year before. """
-    def earlier(text):
-        return '%s in %s' % (text, compared.label) if compared is not None else ''
-
-    def value_of(items):
-        return sum((item.value for item in items), ZERO)
-
-    placed = [item for item in shows if item.client_type not in (ClientType.UNKNOWN, ClientType.INTERNAL)]
-    external = [item for item in placed if item.client_type == ClientType.DEPARTMENT]
-    return [
-        Stat('Events, %s' % latest.label, len(shows), earlier(len(before)), kind=Column.NUMBER),
-        Stat('Service value, %s' % latest.label, value_of(shows), earlier(_dollars(value_of(before)))),
-        Stat('External wear percentage, %s' % latest.label,
-             _share(value_of(external), value_of(placed)),
-             'departments and external, over work that can be placed', kind=Column.PERCENT),
-    ]
-
-
-def activity_trends(fiscal_year, by='term', measure='events', today=None):
-    """
-    What LNL has been doing more or less of, term over term or year over year:
-    who it worked for, which services, which service tiers and add-ons, which
-    clients. ``measure`` is ``'events'`` to count (events, bookings, items)
-    or ``'value'`` for the service value of each.
-    """
-    today = today or timezone.localdate()
-    counting = measure != 'value'
-    periods = _trend_periods(fiscal_year, by, today)
-    started = activity.earliest_event_date()
-    if started is not None:
-        kept = [p for p in periods if p.last >= started]
-        periods = kept or periods[-1:]
-    latest = periods[-1] if periods else None
-    compared = _comparison(latest, by) if latest is not None else None
-    if compared is not None and (started is None or compared.last < started):
-        compared = None
-    # By term, the events of the two years on days no term is typed in for get a
-    # column of their own, so none goes missing.
-    span = None
-    if by == 'term':
-        span = Period(fiscal_year_bounds(fiscal_year - 1)[0],
-                      min(fiscal_year_bounds(fiscal_year)[1], today))
-
-    stretches = periods + [p for p in (compared, span) if p is not None]
-    work = (activity.load_work(min(p.first for p in stretches), max(p.last for p in stretches),
-                               today) if stretches else [])
-
-    def during(stretch):
-        return [item for item in work if stretch.first <= item.day <= stretch.last]
-
-    untermed = ([item for item in during(span) if terms.term_for(item.day) is None]
-                if span is not None else [])
-    before = during(compared) if compared is not None else None
-    trends = _Trends([during(p) for p in periods] + ([untermed] if untermed else []),
-                     latest=len(periods) - 1, compared=before, counting=counting)
-
-    kind = Column.NUMBER if counting else Column.MONEY
-    columns = [Column('line', 'Line')]
-    columns += [Column('p%s' % index, period.label, kind) for index, period in enumerate(periods)]
-    if untermed:
-        columns.append(Column('p%s' % len(periods), 'No term', kind,
-                              title="Days no term is typed in for"))
-    if compared is not None:
-        columns.append(Column('change', 'Change from %s' % compared.label, kind, signed=True,
-                              title="The latest column less the same stretch a year before"))
-
-    counted = ("Each cell counts events; under Services, the events that used it; under "
-               "service tiers and add-ons, how many were booked; for hired-in gear, how many "
-               "items were hired." if counting else
-               "Each cell is service value, except hired-in gear, which is what it cost.")
-    notes = [counted, SERVICE_VALUE_NOTE, CLIENT_TYPE_NOTE, EVENTS_COUNTED_NOTE]
-    if by == 'term':
-        notes.append("Terms are WPI's own dates, typed in under Terms and meetings on the "
-                     "Secretary tab. Each counts from its first day of classes until the next "
-                     "begins, so a break goes with the term before it; A counts from the day "
-                     "after E-Term 2 ends, so orientation is A, and C from January 1. Each term "
-                     "is in the fiscal year its classes start in.")
-        if untermed:
-            notes.append("No term counts %s on days no term is typed in for."
-                         % _plural(len(untermed), 'event', 'events'))
-    if compared is not None:
-        notes.append("The change compares %s with %s." % (latest.label, compared.label))
-    return Report('activity', 'Event activity', TREND_GROUPINGS.get(by, ''),
-                  '%s to %s' % (periods[0].label, periods[-1].label) if periods else '',
-                  '%s-%s-%s' % (by, 'count' if counting else 'value', short_year(fiscal_year).lower()),
-                  columns, trends.sections(),
-                  _trend_stats(latest, compared, during(latest), before or []) if latest is not None else [],
-                  notes)
 
 
 # ---------------------------------------------------------------------------
@@ -1606,7 +1164,7 @@ def _unsettled_warning(lines, what):
     """ The spending still in the queue, which won't be on the form until it is settled. """
     one = len(lines) == 1
     return ("%s %s %s still in the queue, %s in all. Settle %s, or %s won't be on the form."
-            % (_plural(len(lines), 'Workday line', 'Workday lines'), what, 'is' if one else 'are',
+            % (plural(len(lines), 'Workday line', 'Workday lines'), what, 'is' if one else 'are',
                _dollars(-sum((money(txn.net_amount) for txn in lines), ZERO)),
                'it' if one else 'them', 'it' if one else 'they'))
 
@@ -1639,13 +1197,13 @@ def fr_report_form(fr):
         Stat('Request ID', fr.reference or None,
              sub='Not numbered by SGA' if fr.is_unnumbered else fr.approving_body,
              kind=Column.TEXT),
-        Stat('Date approved', _day(fr.date_approved) if fr.date_approved else None,
+        Stat('Date approved', date_words(fr.date_approved) if fr.date_approved else None,
              kind=Column.TEXT),
         Stat('Amount approved', fr.total_awarded),
         Stat('Total spent', form.total_spent, sub='what SGA is asked to pay back'),
         Stat('Receipts', len(form.receipts), kind=Column.NUMBER,
              sub='%s of %s with one' % (len(purchases) - len(form.missing),
-                                        _plural(len(purchases), 'purchase', 'purchases')),
+                                        plural(len(purchases), 'purchase', 'purchases')),
              tone='text-danger' if form.missing else ''),
     ]
 
@@ -1654,7 +1212,7 @@ def fr_report_form(fr):
         warnings.append(
             "%s no receipt, %s in all, marked in red below. SGA doesn't fund an item without "
             "proof of purchase: attach one on each entry's page."
-            % (_plural(len(form.missing), 'purchase has', 'purchases have'),
+            % (plural(len(form.missing), 'purchase has', 'purchases have'),
                _dollars(sum((purchase.amount for purchase in form.missing), ZERO))))
     if not fr.reference:
         warnings.append("The request has no SGA reference number, which SGA's form asks for. "
@@ -1720,7 +1278,7 @@ def _budget_line_section(item):
         title += ' (%s)' % line.category.name
     return Section(title, rows, Row({
         'description': 'Last spent %s · %s undergraduates%s' % (
-            _day(item.last_date) if item.last_date else '—',
+            date_words(item.last_date) if item.last_date else '—',
             line.undergraduates if line.undergraduates is not None else '?',
             ' · approved %s' % _dollars(line.amount_awarded)
             if line.amount_awarded is not None else ''),
@@ -1736,25 +1294,25 @@ def _budget_warnings(form):
         warnings.append(
             "%s nothing spent on %s, so no payment request can be made for %s, and SGA cuts a "
             "line with none from next year's budget: %s."
-            % (_plural(len(form.unspent), 'approved line has', 'approved lines have'), pronoun, pronoun,
+            % (plural(len(form.unspent), 'approved line has', 'approved lines have'), pronoun, pronoun,
                ', '.join(item.line.label for item in form.unspent)))
     missing = [p for item in form.lines for p in item.missing]
     if missing:
         warnings.append(
             "%s no receipt, %s in all, marked in red below. SGA needs receipts matching the money "
             "spent: attach one on each entry's page."
-            % (_plural(len(missing), 'purchase has', 'purchases have'),
+            % (plural(len(missing), 'purchase has', 'purchases have'),
                _dollars(sum((p.amount for p in missing), ZERO))))
     no_count = [item for item in form.spent_lines if item.line.undergraduates is None]
     if no_count:
         warnings.append("%s say how many undergraduates benefited, which SGA asks for: %s."
-                        % (_plural(len(no_count), "line doesn't", "lines don't"),
+                        % (plural(len(no_count), "line doesn't", "lines don't"),
                            ', '.join(item.line.label for item in no_count)))
     unnumbered = [item for item in form.spent_lines if not item.line.number]
     if unnumbered:
         warnings.append("%s no Request ID, which SGA's form names the line by: %s. Add it on "
                         "the budget's Edit page."
-                        % (_plural(len(unnumbered), 'line with spending has',
+                        % (plural(len(unnumbered), 'line with spending has',
                                    'lines with spending have'),
                            ', '.join(item.line.name for item in unnumbered)))
     elsewhere = [p for item in form.lines for p in item.mismatched]
@@ -1762,7 +1320,7 @@ def _budget_warnings(form):
         warnings.append("%s a receipt that also covers money charged to something else, so it "
                         "won't match the SGA money and group funds on the form. Say so to SGA, "
                         "or attach a receipt for this part only."
-                        % _plural(len(elsewhere), 'purchase has', 'purchases have'))
+                        % plural(len(elsewhere), 'purchase has', 'purchases have'))
     for item in form.lines:
         for receipt in item.receipts:
             if not receipt.kind:
@@ -1828,7 +1386,7 @@ def budget_report_form(budget, form=None):
              tone='text-danger' if form.unspent else ''),
         Stat('Receipts', form.receipt_count, kind=Column.NUMBER,
              sub='%s of %s with one' % (len(purchases) - len(missing),
-                                        _plural(len(purchases), 'purchase', 'purchases')),
+                                        plural(len(purchases), 'purchase', 'purchases')),
              tone='text-danger' if missing else ''),
     ]
 
@@ -1950,11 +1508,11 @@ def overrides_report():
 
 #: ``slug: (title, what it answers, what period it takes)``. The period is
 #: ``'range'`` for a fiscal year or any dates, ``'year'`` for a fiscal year
-#: only, ``'today'`` for a report that is always as of today, ``'trend'``
-#: for the terms or years up to a fiscal year, and ``'request'`` for one
-#: funding request, whenever its spending was, and ``'budget'`` for one
-#: budget, the same way.
-#: The order here is the order the Reports tab lists them in.
+#: only, ``'today'`` for a report that is always as of today, ``'request'``
+#: for one funding request, whenever its spending was, and ``'budget'`` for
+#: one budget, the same way.
+#: The order here is the order the Reports tab lists them in. What LNL did, whoever paid, is in analytics' reports
+#: (``analytics/reports.py``), and the two that were here send people there (``views.reports.MOVED``).
 REPORTS = OrderedDict((
     ('income-and-spending', ("Income and spending",
                              "What came in and what went out, beside the same dates a year "
@@ -1966,12 +1524,6 @@ REPORTS = OrderedDict((
                 "Each event's billing, payments, costs and margin, by client type.", 'range')),
     ('owed-to-lnl', ("Owed to LNL",
                      "What SGA and each client owe, and for how long.", 'today')),
-    ('work-split', ("Student organizations and departments",
-                    "LNL's work for each side at full rates, billed or not: the external wear "
-                    "percentage.", 'range')),
-    ('activity', ("Event activity",
-                  "What LNL did more or less of: who for, which services and which clients.",
-                  'trend')),
     ('fr-report-form', ("Funding Request Report Form",
                         "Every purchase charged to a request, with its receipt, as the PDF SGA "
                         "asks for.", 'request')),

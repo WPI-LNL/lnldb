@@ -211,6 +211,31 @@ def transfer_delete(request, pk):
     return HttpResponseRedirect(_balances_url(year))
 
 
+def _save_opening(form, start, user):
+    """ Put a valid opening form in place of the opening balances and split on file. """
+    night_before = start - ONE_DAY
+    with transaction.atomic(), reversion.create_revision():
+        reversion.set_user(user)
+        for account, own, cash, amounts in form.section_values():
+            if cash is not None:
+                BalanceCheckpoint.objects.update_or_create(
+                    account=account, as_of=night_before,
+                    defaults={'balance': cash, 'entered_by': user, 'note': 'Opening balance'})
+            else:
+                # Cleared: the box shows the balance on file for that night.
+                BalanceCheckpoint.objects.filter(account=account, as_of=night_before).delete()
+            FundTransfer.objects.filter(account=account, kind=FundTransfer.OPENING).delete()
+            for fund, amount in amounts.items():
+                if not amount:
+                    continue
+                source, target = (own, fund) if amount > 0 else (fund, own)
+                FundTransfer.objects.create(
+                    account=account, date=start, amount=abs(amount), from_fund=source,
+                    to_fund=target, kind=FundTransfer.OPENING, created_by=user,
+                    description="Opening balance: %s held %s when the books started"
+                                % (fund, dollars(amount)))
+
+
 @login_required
 @permission_required(EDIT_BOOKS, raise_exception=True)
 @locks_books
@@ -247,28 +272,7 @@ def opening_balances(request):
 
     form = OpeningBalancesForm(request.POST or None, books_start=start, accounts=accounts)
     if request.method == 'POST' and form.is_valid():
-        with transaction.atomic(), reversion.create_revision():
-            reversion.set_user(request.user)
-            for account, own, cash, amounts in form.section_values():
-                if cash is not None:
-                    BalanceCheckpoint.objects.update_or_create(
-                        account=account, as_of=night_before,
-                        defaults={'balance': cash, 'entered_by': request.user,
-                                  'note': 'Opening balance'})
-                else:
-                    # Cleared: the box shows the balance on file for that night.
-                    BalanceCheckpoint.objects.filter(account=account, as_of=night_before).delete()
-                FundTransfer.objects.filter(account=account,
-                                            kind=FundTransfer.OPENING).delete()
-                for fund, amount in amounts.items():
-                    if not amount:
-                        continue
-                    source, target = (own, fund) if amount > 0 else (fund, own)
-                    FundTransfer.objects.create(
-                        account=account, date=start, amount=abs(amount), from_fund=source,
-                        to_fund=target, kind=FundTransfer.OPENING, created_by=request.user,
-                        description="Opening balance: %s held %s when the books started"
-                                    % (fund, dollars(amount)))
+        _save_opening(form, start, request.user)
         messages.success(request, "Opening balances saved.")
         return HttpResponseRedirect(_balances_url(fiscal_year_for(start)))
 

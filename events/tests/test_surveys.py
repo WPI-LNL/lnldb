@@ -252,6 +252,10 @@ class ResultTests(ViewTestCase):
         self.assertEqual(page.context['response_rate'], 50)
         self.assertEqual([area['average'] for area in page.context['areas']], [None, 2.5, None, 1])
         self.assertNotContains(page, 'Secret Show')
+        # Solid lines: the chart library draws them half see-through, too pale for a white page or a dark one.
+        lines = [line for area in page.context['areas'] for line in area['chart'].get_datasets()]
+        self.assertTrue(lines)
+        self.assertEqual([line['borderColor'] for line in lines if not line['borderColor'].endswith(',1)')], [])
         self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
         self.assertContains(self.client.get(reverse('survey-dashboard')), 'Secret Show')
 

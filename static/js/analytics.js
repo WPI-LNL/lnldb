@@ -1,14 +1,19 @@
 /* The analytics page's charts, drawn by Chart.js 2.4, which the page loads first.
-   One function draws any chart from its answer (analytics/charts.py, Answer.payload): stacked bars, lines or
-   horizontal bars. The answers arrive in a json_script block, so nothing is escaped by hand. A series names its color
-   as one of the site's tokens, which is read again when the page switches between light and dark. */
+   One function draws any chart from its answer (analytics/charts.py, Answer.payload): stacked bars, lines,
+   horizontal bars, ranges (a bar from the first series to the third, with a mark at the second) or a heatmap (a row
+   for each label, a cell for each series). The answers arrive in a json_script block, so nothing is escaped by hand.
+   A series names its color as one of the site's tokens, which is read again when the page switches between light and
+   dark. */
 (function () {
     'use strict';
 
+    /* Back to a page the browser kept whole: its menus go back to what the page shows. */
+    window.addEventListener('pageshow', function (event) {
+        if (!event.persisted) { return; }
+        document.querySelectorAll('form.lnl-chart-menus').forEach(function (form) { form.reset(); });
+    });
+
     if (typeof Chart === 'undefined') { return; }
-    var payload = document.getElementById('analytics-charts');
-    if (!payload) { return; }
-    var answers = JSON.parse(payload.textContent);
     var drawn = [];
 
     function token(name) { return window.lnlCssVar ? window.lnlCssVar(name) : ''; }
@@ -30,6 +35,10 @@
     var NARROW = 480;
     var SHORT_LABEL = 14;
     var LONG_LABEL = 24;
+    /* How wide the mark at a range's median is. */
+    var MARK = 3;
+    /* Milestones nearer than this have their numbers one under the other, each this far down. */
+    var NEAR = 14;
 
     /* A series in its color. The labels the answer calls muted (a day no term covers) are gray, the token the answer
        names as quiet: gray bars, and for lines the gray points of the series' second dataset (apart). */
@@ -48,10 +57,46 @@
         });
     }
 
+    /* The most a heatmap's cell has, found once: every cell asks for it each time the chart is drawn. */
+    function mostIn(answer) {
+        return Math.max.apply(null, answer.series.map(function (series) { return Math.max.apply(null, series.data); }));
+    }
+
+    /* How strong a heatmap's cell is, from 0 for nothing to 5 for the most there is. */
+    function strength(answer, value) {
+        if (answer.most === undefined) { answer.most = mostIn(answer); }
+        return value ? Math.ceil(value / answer.most * (answer.shades.length - 1)) : 0;
+    }
+
+    function paintCells(dataset, series, answer) {
+        var shades = answer.shades.map(token);
+        dataset.backgroundColor = series.data.map(function (value) {
+            return value === null ? 'transparent' : shades[strength(answer, value)];
+        });
+        dataset.borderColor = token('--bs-body-bg');
+    }
+
     /* The datasets of an answer: one for each series. Lines with muted labels get a second one for each series,
        after all the first ones, holding only the muted points and no line. A line would join the last term to a
        column that is no term at all. */
     function datasets(answer) {
+        if (answer.shape === 'range') {
+            /* This Chart.js has no floating bars, so each bar is stacked on a clear one that reaches its low end. */
+            var low = answer.series[0];
+            var bar = {label: low.label, borderWidth: 0, data: answer.series[2].data.map(function (high, index) {
+                return high - low.data[index];
+            })};
+            paint(bar, low, answer);
+            return [{data: low.data, borderWidth: 0, backgroundColor: 'transparent', clear: true}, bar];
+        }
+        if (answer.shape === 'heat') {
+            /* Every cell is as wide as the next, so it is a bar of 1 in a row that is always full. */
+            return answer.series.map(function (series) {
+                var dataset = {label: series.label, borderWidth: 1, data: series.data.map(function () { return 1; })};
+                paintCells(dataset, series, answer);
+                return dataset;
+            });
+        }
         var lines = answer.shape === 'lines';
         function unplaced(index) { return answer.muted.indexOf(index) !== -1; }
         function one(series, place, apart) {
@@ -73,72 +118,369 @@
         return first.concat(answer.series.map(function (series, place) { return one(series, place, true); }));
     }
 
-    function draw(canvas, answer) {
+    /* The mark at the median, drawn over each bar once the bars are. It is the page's text color, so it shows on the
+       bar in both modes. */
+    Chart.plugins.register({
+        afterDatasetsDraw: function (chart) {
+            var answer = chart.options.range;
+            if (!answer) { return; }
+            var context = chart.chart.ctx;
+            context.save();
+            context.fillStyle = token(answer.mark);
+            chart.getDatasetMeta(1).data.forEach(function (bar, index) {
+                var x = chart.scales['x-axis-0'].getPixelForValue(answer.series[1].data[index]);
+                var tall = bar._view.height + 6;
+                context.fillRect(x - MARK / 2, bar._view.y - tall / 2, MARK, tall);
+            });
+            context.restore();
+        }
+    });
+
+    /* The milestones: a dashed line on its day, with the number it has in the words under the chart. A chart of bars has
+       a column for each label, and a chart of lines a point, at the middle of its days. The labels don't always reach the
+       edges of the drawing, so the line is placed along the axis and not across the whole width. */
+    Chart.plugins.register({
+        afterDatasetsDraw: function (chart) {
+            var answer = chart.options.milestones;
+            if (!answer) { return; }
+            var context = chart.chart.ctx;
+            var area = chart.chartArea;
+            var axis = chart.scales['x-axis-0'];
+            var many = answer.labels.length;
+            var from = axis.left + axis.paddingLeft;
+            var wide = axis.width - axis.paddingLeft - axis.paddingRight;
+            var before = -NEAR;
+            var down = 0;
+            context.save();
+            context.strokeStyle = context.fillStyle = token(answer.mark);
+            context.lineWidth = 1;
+            context.setLineDash([4, 3]);
+            context.font = Chart.defaults.global.defaultFontSize + 'px ' + Chart.defaults.global.defaultFontFamily;
+            context.textBaseline = 'top';
+            answer.marks.forEach(function (at, index) {
+                var along = answer.shape === 'lines' ? (at - 0.5) / Math.max(many - 1, 1) : at / many;
+                var x = from + wide * Math.min(Math.max(along, 0), 1);
+                var room = x + 3 + context.measureText(index + 1).width <= chart.chart.width;
+                context.beginPath();
+                context.moveTo(x, area.top);
+                context.lineTo(x, area.bottom);
+                context.stroke();
+                down = x - before < NEAR ? down + NEAR : 0;
+                before = x;
+                context.textAlign = room ? 'left' : 'right';
+                context.fillText(index + 1, room ? x + 3 : x - 3, area.top + down);
+            });
+            context.restore();
+        }
+    });
+
+    /* A heatmap's figures, written on their cells where they fit. */
+    Chart.plugins.register({
+        afterDatasetsDraw: function (chart) {
+            var answer = chart.options.heat;
+            if (!answer) { return; }
+            var context = chart.chart.ctx;
+            var ink = answer.ink.map(token);
+            context.save();
+            context.textAlign = 'center';
+            context.textBaseline = 'middle';
+            context.font = Chart.defaults.global.defaultFontSize - 1 + 'px ' + Chart.defaults.global.defaultFontFamily;
+            answer.series.forEach(function (series, column) {
+                chart.getDatasetMeta(column).data.forEach(function (cell, row) {
+                    var value = series.data[row];
+                    var words = String(value) + (answer.percent ? '%' : '');
+                    var from = cell._view.base;
+                    if (!value || context.measureText(words).width + 2 > cell._view.x - from || cell._view.height < 12) { return; }
+                    context.fillStyle = ink[strength(answer, value) > 3 ? 1 : 0];
+                    context.fillText(words, (from + cell._view.x) / 2, cell._view.y);
+                });
+            });
+            context.restore();
+        }
+    });
+
+    /* Whether an answer's labels go down the side and its figures along the bottom. */
+    function isAcross(answer) { return ['bars', 'range', 'heat'].indexOf(answer.shape) !== -1; }
+
+    /* How an answer's figures are written: money, a percentage or a plain count. */
+    function writer(answer) {
+        return answer.unit === 'money' ? money : function (value) { return value + (answer.percent ? '%' : ''); };
+    }
+
+    /* The axis of figures. */
+    function figuresAxis(answer) {
+        if (answer.shape === 'heat') { return columnsAxis(answer); }
+        var axis = {ticks: {beginAtZero: true, callback: writer(answer)}};
+        if (answer.unit !== 'money') {
+            /* A count's axis has no half events on it, and no line for one. */
+            axis.afterBuildTicks = function (scale) {
+                scale.ticks = scale.ticks.filter(function (value) { return value % 1 === 0; });
+            };
+        }
+        return axis;
+    }
+
+    /* A heatmap's axis along the bottom, where a column's name stands under the middle of its cells. */
+    function columnsAxis(answer) {
+        return {
+            ticks: {min: 0, max: answer.series.length, stepSize: 0.5, autoSkip: false, maxRotation: 60,
+                callback: function (value) { return value % 1 ? answer.series[Math.floor(value)].label : ''; }},
+            /* Chart.js tilts the names by the room between two ticks, which here is half a cell. */
+            afterCalculateTickRotation: function (scale) {
+                var widest = Math.max.apply(null, answer.series.map(function (series) {
+                    return scale.ctx.measureText(series.label).width;
+                }));
+                if (widest + 6 <= 2 * (scale.getPixelForTick(1) - scale.getPixelForTick(0))) { scale.labelRotation = 0; }
+            }
+        };
+    }
+
+    /* The axis of names down the side of a chart that goes across. A long name would be cut off at the canvas's edge,
+       and on a phone would leave the bars little room. The table under the chart has it whole. */
+    function namesAxis(canvas, answer) {
+        var axis = {ticks: {callback: function (label) {
+            var most = canvas.clientWidth < NARROW ? SHORT_LABEL : LONG_LABEL;
+            return String(label).length > most ? String(label).slice(0, most - 1) + '\u2026' : label;
+        }}};
+        /* A heatmap's rows touch, with no line between them. */
+        return answer.shape !== 'heat' ? axis :
+            Object.assign(axis, {categoryPercentage: 1, barPercentage: 1, gridLines: {display: false}});
+    }
+
+    /* A swatch is its series' own color, also where its first bar is a gray one, and for a line its points' shape.
+       Pressing one hides the series, with its muted points. A range and a heatmap have no legend. */
+    function legend(answer) {
         var lines = answer.shape === 'lines';
-        var across = answer.shape === 'bars';
-        var stacked = answer.shape === 'stacked';
-        var tick = answer.unit === 'money' ? money : function (value) { return value; };
-        /* A count's axis has no half events on it. */
-        var figures = {beginAtZero: true, callback: function (value) {
-            return answer.unit === 'money' || value % 1 === 0 ? tick(value) : '';
-        }};
-        var chart = new Chart(canvas, {
-            type: lines ? 'line' : (across ? 'horizontalBar' : 'bar'),
-            data: {
-                labels: answer.labels,
-                datasets: datasets(answer)
-            },
-            options: {
-                maintainAspectRatio: false,
-                /* A swatch is its series' own color, also where its first bar is a gray one, and for a line its
-                   points' shape. Pressing one hides the series, with its muted points. */
-                legend: {display: answer.series.length > 1, position: 'bottom',
-                    onClick: function (event, item) {
-                        var chart = this.chart;
-                        var hide = chart.isDatasetVisible(item.datasetIndex);
-                        chart.data.datasets.forEach(function (dataset, index) {
-                            if (index % answer.series.length === item.datasetIndex) {
-                                chart.getDatasetMeta(index).hidden = hide;
-                            }
-                        });
-                        chart.update();
-                    },
-                    labels: {usePointStyle: lines, generateLabels: function (chart) {
-                        return answer.series.map(function (series, index) {
-                            return {text: series.label, fillStyle: token(series.color), strokeStyle: token(series.color),
-                                    lineWidth: lines ? 2 : 0, pointStyle: SHAPES[index % SHAPES.length],
-                                    hidden: !chart.isDatasetVisible(index), datasetIndex: index};
-                        });
-                    }}},
-                tooltips: {mode: lines || stacked ? 'index' : 'nearest', intersect: false, callbacks: {
-                    label: function (item, data) {
-                        return data.datasets[item.datasetIndex].label + ': ' + tick(across ? item.xLabel : item.yLabel);
+        var none = answer.shape === 'range' || answer.shape === 'heat';
+        return {
+            display: answer.series.length > 1 && !none,
+            position: 'bottom',
+            onClick: function (event, item) {
+                var chart = this.chart;
+                var hide = chart.isDatasetVisible(item.datasetIndex);
+                chart.data.datasets.forEach(function (dataset, index) {
+                    if (index % answer.series.length === item.datasetIndex) {
+                        chart.getDatasetMeta(index).hidden = hide;
                     }
-                }},
+                });
+                chart.update();
+            },
+            labels: {usePointStyle: lines, generateLabels: function (chart) {
+                if (none) { return []; }  // asked for even with no legend, and its series are one bar
+                return answer.series.map(function (series, index) {
+                    return {text: series.label, fillStyle: token(series.color), strokeStyle: token(series.color),
+                            lineWidth: lines ? 2 : 0, pointStyle: SHAPES[index % SHAPES.length],
+                            hidden: !chart.isDatasetVisible(index), datasetIndex: index};
+                });
+            }}
+        };
+    }
+
+    /* The words beside the pointer. */
+    function tooltip(answer) {
+        var range = answer.shape === 'range';
+        var heat = answer.shape === 'heat';
+        var across = isAcross(answer);
+        var written = writer(answer);
+        function words(item, data) {
+            var dataset = data.datasets[item.datasetIndex];
+            if (heat) {
+                var value = answer.series[item.datasetIndex].data[item.index];
+                return dataset.label + ': ' + (value === null ? 'none' : written(value));
+            }
+            if (range) {
+                return dataset.clear ? [] : 'Median ' + written(answer.series[1].data[item.index]) + ', middle half ' +
+                    written(answer.series[0].data[item.index]) + ' to ' + written(answer.series[2].data[item.index]);
+            }
+            /* A figure there isn't, such as a price nobody typed in, is not $0. */
+            if (dataset.data[item.index] === null) { return dataset.label + ': none'; }
+            return dataset.label + ': ' + written(across ? item.xLabel : item.yLabel);
+        }
+        return {
+            /* Sideways bars go by the row under the pointer. The nearest bar can be one of another row. */
+            mode: heat ? 'nearest' : (across ? 'y' : 'index'),
+            intersect: heat,
+            displayColors: !range && !heat,
+            callbacks: {
+                /* The whole name, where the axis may have cut it. */
+                title: function (items) { return items.length ? answer.labels[items[0].index] : ''; },
+                label: words
+            }
+        };
+    }
+
+    /* A bar or point of a chart of years or terms opens the events held in it. The table under the chart has the same
+       links, for a keyboard. */
+    function opens(canvas, answer) {
+        function link(elements) { return answer.links && elements && elements.length ? answer.links[elements[0]._index] : null; }
+        return {
+            onClick: function (event, elements) { if (link(elements)) { window.location.href = link(elements); } },
+            /* Chart.js hands the elements over last, whatever comes before them. */
+            onHover: function () { canvas.style.cursor = link(arguments[arguments.length - 1]) ? 'pointer' : ''; }
+        };
+    }
+
+    function draw(canvas, answer) {
+        var leads = opens(canvas, answer);
+        var across = isAcross(answer);
+        var stacked = ['stacked', 'range', 'heat'].indexOf(answer.shape) !== -1;
+        var bottom = across ? figuresAxis(answer) : {};
+        var side = across ? namesAxis(canvas, answer) : figuresAxis(answer);
+        var chart = new Chart(canvas, {
+            type: answer.shape === 'lines' ? 'line' : (across ? 'horizontalBar' : 'bar'),
+            data: {labels: answer.labels, datasets: datasets(answer)},
+            options: {
+                /* What the three plugins above draw from, for the charts that have it. */
+                range: answer.shape === 'range' ? answer : null,
+                heat: answer.shape === 'heat' ? answer : null,
+                milestones: answer.marks.length ? answer : null,
+                maintainAspectRatio: false,
+                /* Drawn at once. Bars that grow for a second make every choice feel slow. */
+                animation: {duration: 0},
+                onClick: leads.onClick,
+                hover: {onHover: leads.onHover},
+                legend: legend(answer),
+                tooltips: tooltip(answer),
                 scales: {
-                    xAxes: [{stacked: stacked, ticks: across ? figures : {}}],
-                    /* A long name would be cut off at the canvas's edge, and on a phone would leave the bars little
-                       room. The table under the chart has it whole. */
-                    yAxes: [{stacked: stacked, ticks: across ? {callback: function (label) {
-                        var most = canvas.clientWidth < NARROW ? SHORT_LABEL : LONG_LABEL;
-                        return String(label).length > most ? String(label).slice(0, most - 1) + '\u2026' : label;
-                    }} : figures}]
+                    xAxes: [Object.assign({stacked: stacked, gridLines: {display: answer.shape !== 'heat'}}, bottom)],
+                    yAxes: [Object.assign({stacked: stacked}, side)]
                 }
             }
         });
         drawn.push({chart: chart, answer: answer});
     }
 
+    /* Every chart on the page, from the answers in ``payload`` (the json_script block, this page's or a fetched one's).
+       The charts drawn before are let go first. */
+    function drawAll(payload) {
+        var answers = payload ? JSON.parse(payload.textContent) : {};
+        drawn.forEach(function (each) { each.chart.destroy(); });
+        drawn = [];
+        Array.prototype.forEach.call(document.querySelectorAll('canvas[data-lnl-chart]'), function (canvas) {
+            var answer = answers[canvas.getAttribute('data-lnl-chart')];
+            if (answer) { draw(canvas, answer); }
+        });
+    }
+
     /* Before the charts are made, so their tooltips get the page's font as well. */
     if (window.lnlThemeCharts) { window.lnlThemeCharts(); }
-    Array.prototype.forEach.call(document.querySelectorAll('canvas[data-lnl-chart]'), function (canvas) {
-        var answer = answers[canvas.getAttribute('data-lnl-chart')];
-        if (answer) { draw(canvas, answer); }
+    drawAll(document.getElementById('analytics-charts'));
+
+    /* ---- The page drawn again in place -----------------------------------
+       A menu, the partition switch and a tab fetch the page they lead to and put its content where this page's is. The
+       page never goes blank and stays where the reader had scrolled to, and the scripts and styles are not read again.
+       The address changes as it would have, so Back, a bookmark and a reload work as before. Anything that goes wrong
+       follows the link the usual way. */
+    var CONTENT = '.container-fluid.content';
+    var TABS = '.lnl-tabs-wrap a[href]';
+    var LINKS = TABS + ', .lnl-partition a[href]';
+    /* A page fetched when the pointer rested on its link is used if it is asked for within this long. */
+    var FRESH = 10000;
+    var REST = 80;
+    var ahead = {};
+    var turn = 0;
+    var resting;
+
+    function page(url) {
+        if (ahead.url !== url || Date.now() - ahead.at > FRESH) {
+            ahead = {url: url, at: Date.now(), text: fetch(url, {credentials: 'same-origin'}).then(function (response) {
+                /* Signed out since: the sign-in page is not this page's content. */
+                if (!response.ok || response.redirected) { throw new Error('not the page'); }
+                return response.text();
+            })};
+        }
+        return ahead.text;
+    }
+
+    /* The tabs keep the choices in their addresses, so each takes the new page's address and whether it is open. */
+    function retab(next) {
+        var old = document.querySelectorAll(TABS);
+        var now = next.querySelectorAll(TABS);
+        if (old.length !== now.length) { throw new Error('other tabs'); }
+        Array.prototype.forEach.call(old, function (link, index) {
+            link.setAttribute('href', now[index].getAttribute('href'));
+            link.className = now[index].className;
+            if (now[index].hasAttribute('aria-current')) { link.setAttribute('aria-current', 'page'); }
+            else { link.removeAttribute('aria-current'); }
+        });
+    }
+
+    /* What the reader had opened (Show figures, More filters), by where it is on the page. */
+    function opened() {
+        return Array.prototype.map.call(document.querySelectorAll(CONTENT + ' details'), function (each) { return each.open; });
+    }
+
+    function go(url, how) {
+        var mine = ++turn;
+        var content = document.querySelector(CONTENT);
+        content.setAttribute('aria-busy', 'true');
+        page(url).then(function (text) {
+            if (mine !== turn) { return; }
+            var next = new DOMParser().parseFromString(text, 'text/html');
+            var fresh = next.querySelector(CONTENT);
+            if (!fresh) { throw new Error('no content'); }
+            var same = next.title === document.title;
+            var open = opened();
+            retab(next);
+            ahead = {};
+            content.replaceWith(fresh);
+            document.title = next.title;
+            if (how.push) { window.history.pushState(null, '', url); }
+            /* The same tab has the same cards in the same places, so what was open stays open. */
+            if (same) {
+                Array.prototype.forEach.call(document.querySelectorAll(CONTENT + ' details'), function (each, index) {
+                    if (open[index]) { each.open = true; }
+                });
+            }
+            drawAll(next.getElementById('analytics-charts'));
+            /* At once: the site scrolls smoothly, which here would be the old place sliding away under a new page. */
+            if (how.top) { window.scrollTo({top: 0, behavior: 'instant'}); }
+            var used = how.focus && document.getElementById(how.focus);
+            if (used) { used.focus({preventScroll: true}); }
+        }).catch(function () {
+            if (mine === turn) { window.location.href = url; }
+        });
+    }
+
+    /* A menu's own onchange would send its form. This is heard first, on the way down, and stops it there. */
+    document.addEventListener('change', function (event) {
+        var menu = event.target;
+        if (!menu.form || !menu.matches('form.lnl-chart-menus select')) { return; }
+        event.stopPropagation();
+        /* The site's note of which menu to give the focus back to after a reload (lnl.js): there is no reload. */
+        try { sessionStorage.removeItem('lnl-picked'); } catch (e) { /* no storage, so no note */ }
+        var asked = new URLSearchParams(new FormData(menu.form)).toString();
+        go(window.location.pathname + (asked ? '?' + asked : ''), {push: true, focus: menu.id});
+    }, true);
+
+    function linked(event) { return event.target.closest ? event.target.closest(LINKS) : null; }
+
+    document.addEventListener('click', function (event) {
+        var link = linked(event);
+        /* A new tab or window, or a download, is the browser's to open. */
+        if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey ||
+                event.altKey || link.target || link.origin !== window.location.origin) { return; }
+        event.preventDefault();
+        go(link.href, {push: true, top: link.matches(TABS)});
     });
+
+    /* The page is on its way by the time a link the pointer rests on is pressed. Not where the reader asked their
+       browser to save data. */
+    document.addEventListener('mouseover', function (event) {
+        var link = linked(event);
+        clearTimeout(resting);
+        if (!link || link.href === window.location.href || (navigator.connection && navigator.connection.saveData)) { return; }
+        resting = setTimeout(function () { page(link.href); }, REST);
+    });
+
+    /* Back and Forward between the pages drawn in place. */
+    window.addEventListener('popstate', function () { go(window.location.href, {}); });
 
     document.addEventListener('lnl:theme', function () {
         drawn.forEach(function (each) {
             each.chart.data.datasets.forEach(function (dataset, index) {
+                if (dataset.clear) { return; }
+                if (each.answer.shape === 'heat') { paintCells(dataset, each.answer.series[index], each.answer); return; }
                 paint(dataset, each.answer.series[index % each.answer.series.length], each.answer);
             });
             each.chart.update();

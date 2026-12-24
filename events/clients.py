@@ -24,23 +24,27 @@ def sga_warning(event):
     if payer is None or payer.category is None or event.is_sga_funded == payer.category.expects_sga_funding:
         return None
     if event.is_sga_funded:
-        return "%s is a %s, but this event is ticked SGA-funded, so LNL's services are charged to nobody. Unless SGA " \
+        return "%s is down as %s, but this event is ticked SGA-funded, so LNL's services are charged to nobody. Unless SGA " \
                "really is paying, untick SGA-funded under Billing." % (payer, payer.category)
-    return "%s is a %s, but this event isn't SGA-funded. If SGA is paying, tick SGA-funded under Billing." % (
+    return "%s is down as %s, but this event isn't SGA-funded. If SGA is paying, tick SGA-funded under Billing." % (
         payer, payer.category)
 
 
 def fund_mismatch(org):
     """What to say when a client's category and its Workday fund disagree about whether it is a student organization,
-    else None. Finance goes by the fund (``finance.models.client_type_for``), so the page says which one counts."""
+    else None. Its events count as the category says, or as the fund does when the category doesn't say
+    (``finance.models.client_type_answer``), so the page says which."""
     from finance.models import student_org_workday_fund
-    if org.category is None or org.workday_fund is None:
+    category = org.category
+    if category is None or org.workday_fund is None or category.counts_as == category.CountsAs.INTERNAL:
         return None
     fund_says = org.workday_fund == student_org_workday_fund()
-    if fund_says == org.category.expects_sga_funding:
+    category_says = (category.counts_as == category.CountsAs.STUDENT_ORG if category.counts_as
+                     else category.expects_sga_funding)
+    if fund_says == category_says:
         return None
-    if fund_says:
-        return "It is a %s, but its Workday fund (%s) is the student organization fund. Finance counts it as a " \
-               "student organization, from the fund." % (org.category, org.workday_fund)
-    return "It is a %s, but its Workday fund (%s) isn't the student organization fund. Finance counts it as a " \
-           "department, from the fund." % (org.category, org.workday_fund)
+    counts = category.get_counts_as_display().lower() if category.counts_as else (
+        'student organization' if fund_says else 'department')
+    return "It is down as %s, but its Workday fund (%s) %s the student organization fund. Finance counts it as %s %s, from the " \
+           "%s." % (category, org.workday_fund, 'is' if fund_says else "isn't", 'an' if counts[0] in 'aeiou' else 'a',
+                    counts, 'category' if category.counts_as else 'fund')

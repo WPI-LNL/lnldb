@@ -59,6 +59,7 @@ class Command(BaseCommand):
         return self.move(file, yes)
 
     def write_list(self, file):
+        from finance.reports import csv_cell  # finance imports the events models
         count = 0
         with open(file, 'w', newline='') as out:
             writer = csv.writer(out)
@@ -66,7 +67,8 @@ class Command(BaseCommand):
             for event in candidates():
                 client = getattr(event, 'org_to_be_billed', None) or ''
                 day = timezone.localtime(event.datetime_start).date() if event.datetime_start else ''
-                writer.writerow([event.pk, day, event.event_name, event.kind, services_of(event), client, '', version_of(event)])
+                writer.writerow([event.pk, day, csv_cell(event.event_name), event.kind, services_of(event),
+                                 csv_cell(str(client)), '', version_of(event)])
                 count += 1
         self.stdout.write("Listed %d events in %s. Put an x in the move column of each film, then run move." % (
             count, file))

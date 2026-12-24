@@ -13,6 +13,7 @@ names back into the labels a Treasurer actually recognizes.
 """
 import mimetypes
 import os
+from itertools import zip_longest
 
 import reversion
 from django.contrib import messages
@@ -89,6 +90,14 @@ def _snapshot(version):
         return None
 
 
+def _changed_fields(before, after):
+    """ ``(field, old, new)`` for each field two snapshots differ in; none when either can't be read. """
+    if before is None or after is None:
+        return []
+    return [(key, before.get(key), value) for key, value in after.items()
+            if key not in ('id', 'updated_on', 'created_on') and before.get(key) != value]
+
+
 def _audit_trail(instance, name_files=False, limit=50):
     """
     Human-readable change history from django-reversion.
@@ -115,29 +124,18 @@ def _audit_trail(instance, name_files=False, limit=50):
     files = {field.attname for field in instance._meta.concrete_fields if isinstance(field, FileField)}
     linked = {}
 
-    for index, version in enumerate(versions):
-        previous = versions[index + 1] if index + 1 < len(versions) else None
-        changes = []
+    for version, previous in zip_longest(versions, versions[1:]):
         current_data = _snapshot(version)
         previous_data = _snapshot(previous) if previous is not None else None
-        if previous_data is not None and current_data is not None:
-            for key, new_value in current_data.items():
-                if key in ('id', 'updated_on', 'created_on'):
-                    continue
-                old_value = previous_data.get(key)
-                if old_value != new_value:
-                    if key in files:
-                        old_value, new_value = [
-                            (os.path.basename(str(value)) if name_files else 'a file') if value else None
-                            for value in (old_value, new_value)]
-                    changes.append({
-                        'key': key,
-                        'field': field_labels.get(key, key.replace('_', ' ').title()),
-                        'old': old_value,
-                        'new': new_value,
-                    })
-                    if key in links:
-                        linked.setdefault(links[key], set()).update({old_value, new_value} - {None})
+        changes = []
+        for key, old, new in _changed_fields(previous_data, current_data):
+            if key in files:
+                old, new = [(os.path.basename(str(value)) if name_files else 'a file') if value else None
+                            for value in (old, new)]
+            elif key in links:
+                linked.setdefault(links[key], set()).update({old, new} - {None})
+            changes.append({'key': key, 'field': field_labels.get(key, key.replace('_', ' ').title()),
+                            'old': old, 'new': new})
         entries.append({
             'version': version,
             'user': version.revision.user,

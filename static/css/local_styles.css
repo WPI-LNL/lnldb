@@ -236,8 +236,23 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
 
 /* Analytics: the box a chart is drawn in, the line under it saying what it counts, and the figures folded under that. */
 .lnl-chart { position: relative; height: 20rem; }
+.lnl-chart.is-tall { height: 30rem; }
+.lnl-chart.is-tallest { height: 60rem; }
+/* On a phone a chart's menus and the page's sit two to a line, each under its label. */
+@media screen and (max-width: 575.98px) {
+    .lnl-chart-menus { gap: .5rem .75rem; }
+    .lnl-chart-menus > .lnl-filter { flex: 1 1 40%; flex-direction: column; align-items: stretch; gap: .25rem; }
+    .lnl-chart-menus > .lnl-filter:has(> .lnl-partition) { flex-basis: 100%; }
+}
+/* While a choice's page is on its way (analytics.js) the page it replaces fades, after a moment so a quick one never does. */
+.content[aria-busy="true"] { opacity: .55; transition: opacity .15s linear .2s; }
 .lnl-chart-covers { margin: .5rem 0; font-size: var(--lnl-fs-caption); color: var(--bs-secondary-color); }
 .lnl-figures > summary { cursor: pointer; color: var(--bs-link-color); }
+/* The menus used less often, on a line of their own under the rest. */
+.lnl-more-filters { flex-basis: 100%; }
+.lnl-more-filters > summary { width: fit-content; cursor: pointer; color: var(--bs-link-color); }
+.lnl-more-filters[open] > summary { margin-bottom: .5rem; }
+.lnl-more-filters > .lnl-filters { margin-bottom: 0; }
 .lnl-figures[open] > summary { margin-bottom: .5rem; }
 .lnl-figures > .lnl-table-wrap { margin-bottom: .5rem; }
 /* A series' name can be long (FY26, same dates), so the headings wrap before the table has to scroll. */

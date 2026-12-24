@@ -102,6 +102,7 @@ urlpatterns = [
     re_path(r'^extras/(?P<id>[0-9]+)/$', flow_views.extras, name="extras"),
     re_path(r'^oneoff/(?P<id>[0-9]+)/$', flow_views.oneoff, name="oneoffs"),
     re_path(r'^rentals/(?P<id>[0-9]+)/$', flow_views.rentals, name="rentals"),
+    re_path(r'^view/(?P<id>[0-9]+)/counts-as/$', flow_views.set_counts_as, name="counts-as"),
     re_path(r'^occurrences/(?P<id>[0-9]+)/$', flow_views.occurrences, name="occurrences"),
     re_path(r'^places/(?P<id>[0-9]+)/$', flow_views.places, name="places"),
     re_path(r'^groups/(?P<id>[0-9]+)/positions/$', crew_views.group_positions, name="group-positions"),

@@ -73,6 +73,19 @@ class NoNumberTests(TestCase):
         self.assertTrue(form.is_valid())
         self.assertEqual((form.cleaned_data['requester'], form.cleaned_data['crew']), (person, [str(person.pk)]))
 
+    def test_someone_deleted_while_the_form_was_open(self):
+        class Form(PickerForm):
+            trainees = AutoCompleteSelectMultipleField('Users')
+
+        person, gone = [get_user_model().objects.create(username=name) for name in ('pat', 'sam')]
+        gone_id = gone.pk
+        gone.delete()
+        form = Form({'requester': gone_id, 'crew': '|%d|%d|' % (person.pk, gone_id), 'trainees': '|%d|' % gone_id})
+        self.assertEqual(form.errors, {'requester': ['That one has been deleted. Pick another.'],
+                                       'trainees': ['This field is required.']})
+        self.assertEqual(form.cleaned_data['crew'], [str(person.pk)])
+        self.assertIn('pat', form.as_p())
+
 
 class PickerTests(TestCase):
 

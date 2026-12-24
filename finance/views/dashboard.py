@@ -87,7 +87,7 @@ def _funding_burndowns(state):
 def dashboard(request):
     """ The *Dashboard* tab: the year at a glance. """
     state = get_filter_state(request)
-    projection_flag = state.projection_flag
+    fy, proj = state.fiscal_year, state.projection_flag
 
     # -- action banner: what still needs a human -----------------------------
     # Reconciliation state is resolved in SQL rather than by asking each row.
@@ -106,7 +106,6 @@ def dashboard(request):
 
     # -- what clients owe -----------------------------------------------------
     # First, as it prices the most events, and what follows shares the prices.
-    fy, proj = state.fiscal_year, projection_flag
     prices = Prices()
     unpaid_bills = billing_totals(is_projection=proj, since=books_start_date(), prices=prices)
 
