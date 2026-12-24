@@ -105,7 +105,8 @@ def _parts_dont_add_up(splits, amount):
 
 
 def _save(form, splits, user):
-    """Save what a person said, and the parts if it is gear. Nothing else has parts, so any it had go."""
+    """Save what a person said, and the parts if it is gear. Nothing else has parts, so any it had go. The parts sent are
+    all there are: ones saved since the page was opened go too, or a form sent twice would have each part twice."""
     with reversion.create_revision():
         reversion.set_user(user)
         saved = form.save(commit=False)
@@ -114,6 +115,7 @@ def _save(form, splits, user):
         if saved.kind.takes_equipment:
             splits.instance = saved
             splits.save()
+            saved.splits.exclude(pk__in=[form.instance.pk for form in splits.forms if form.instance.pk]).delete()
         else:
             saved.splits.all().delete()
     return saved

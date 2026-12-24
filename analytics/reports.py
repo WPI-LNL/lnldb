@@ -27,8 +27,8 @@ from finance.models import ZERO, ClientType, dollars, fiscal_year_bounds, fiscal
 from finance.reports import Column, Period, Report, Row, Section, Stat, parse_period, percent, plural, short_year
 
 from . import charges, crew
-from .charts import (COUNTED_NOTE, SERVICE_VALUE_NOTE, YEARS, Choice, client_group, day_of, find_visible, span,
-                     year_labels)
+from .charts import (COUNTED_NOTE, SERVICE_VALUE_NOTE, YEARS, Choice, client_group, day_of, find_visible, seen_by,
+                     span, year_labels)
 
 CLIENT_TYPE_NOTE = ("An event ticked LNL's own is LNL's own. Any other counts as its own category says, or else "
                     "its client's. With no category that says, Workday fund 810 is a student organization and any "
@@ -39,6 +39,8 @@ EVENTS_COUNTED_NOTE = ("Every approved event that ran, up to today; canceled and
                        "films count under the Projection service.")
 #: What a report writes for an event nobody is the client of.
 NO_CLIENT = 'No client on file'
+#: What stands for every client of an event the reader may not see, in place of a client's id, and what its line says.
+HIDDEN, HIDDEN_LINE = 'hidden', "Events you can't see"
 
 
 def _client_label(org):
@@ -50,10 +52,11 @@ def _share(part, whole):
     return percent(part, whole) if whole else None
 
 
-def _work_groups(work):
+def _work_groups(work, seen=None):
     """
     ``(by client type, by service, by client)``: what the shows in ``work``
-    come to, added up once each way.
+    come to, added up once each way. The shows not in ``seen`` (ids, or None
+    for every one may be seen) are one client, ``HIDDEN``.
     """
     groups = OrderedDict((kind, {'events': 0, 'value': ZERO, 'billed': ZERO})
                          for kind in activity.CLIENT_GROUPS)
@@ -61,7 +64,8 @@ def _work_groups(work):
                               for name in activity.category_names())
     clients = OrderedDict()
     for item in work:
-        key = item.client.pk if item.client is not None else None
+        key = (HIDDEN if seen is not None and item.event.pk not in seen
+               else item.client.pk if item.client is not None else None)
         client = clients.setdefault(key, {'client': item.client, 'type': item.client_type,
                                           'events': 0, 'value': ZERO, 'billed': ZERO})
         for entry in (groups[item.client_type], client):
@@ -106,7 +110,7 @@ def _services_section(groups, by_category, wear):
                    columns=columns, empty="No services booked.")
 
 
-def work_split(period, today=None):
+def work_split(period, today=None, user=None):
     """
     How LNL's work divides between student organizations and departments (with
     outside clients), by the value of what each used rather than by what was
@@ -117,10 +121,14 @@ def work_split(period, today=None):
     that value, over the work that can be placed:
     departments and external / (student organizations + departments and
     external).
+
+    The clients of events ``user`` may not see are on one line without a name.
+    With no ``user`` every client is named.
     """
     today = today or timezone.localdate()
     work = activity.load_work(period.first, period.last, today)
-    groups, by_category, clients = _work_groups(work)
+    groups, by_category, clients = _work_groups(work, seen_by(user, work))
+    hidden = clients.pop(HIDDEN, None)
     student, external = groups[ClientType.STUDENT_ORG], groups[ClientType.DEPARTMENT]
     unplaced = groups[ClientType.UNKNOWN]
     events = len(work)
@@ -158,6 +166,9 @@ def work_split(period, today=None):
                        url=(reverse('orgs:detail', args=[entry['client'].pk])
                             if entry['client'] is not None else None))
                    for entry in ordered]
+    if hidden is not None:
+        client_rows.append(Row({'client': HIDDEN_LINE, 'events': hidden['events'], 'value': hidden['value'],
+                                'billed': hidden['billed'], 'share': _share(hidden['value'], value)}))
 
     sections = [Section('Who the work was for', who_rows, who_total, columns=who),
                 _services_section(groups, by_category, wear),
@@ -275,11 +286,13 @@ class _Trends:
     name)``, ``('item', kind, pk)`` for one service or extra, ``('rentals',)``
     or ``('client', pk)``. ``columns`` is a list of shows for each column. The
     change column sets the ``latest`` of them against the shows in
-    ``compared``, when that isn't ``None``.
+    ``compared``, when that isn't ``None``. The shows not in ``seen`` (ids, or
+    ``None`` for every one may be seen) go under the client ``HIDDEN``.
     """
 
-    def __init__(self, columns, latest, compared, counting):
+    def __init__(self, columns, latest, compared, counting, seen=None):
         self.counting = counting
+        self.seen = seen
         self.zero = 0 if counting else ZERO
         self.categories = activity.category_names()
         #: What each service or extra is called, and where it sorts, by its key.
@@ -295,8 +308,11 @@ class _Trends:
             weight = 1 if self.counting else show.value
             out[('all',)] += weight
             out[('group', show.client_type)] += weight
-            client = show.client.pk if show.client is not None else None
-            self.clients[client] = show.client
+            if self.seen is not None and show.event.pk not in self.seen:
+                client = HIDDEN
+            else:
+                client = show.client.pk if show.client is not None else None
+                self.clients[client] = show.client
             out[('client', client)] += weight
             for line in show.lines:
                 self._name(line)
@@ -356,7 +372,7 @@ class _Trends:
         ]
 
     def _client_rows(self):
-        """ The busiest clients across every column, and the rest of them on one line. """
+        """ The busiest clients across every column, the rest of them on one line, and the ones the reader can't see. """
         ranked = sorted(self.clients, key=lambda client: (
             -sum(counts.get(('client', client), 0) for counts in self.columns),
             _client_label(self.clients[client])))
@@ -369,7 +385,7 @@ class _Trends:
             cells = {key: sum((row.cells[key] for row in rest), self.zero)
                      for key in rest[0].cells if key != 'line'}
             shown.append(Row(dict(cells, line='%s other clients' % len(rest))))
-        return shown
+        return shown + self.busy([self.row(HIDDEN_LINE, ('client', HIDDEN))])
 
 
 def _trend_stats(latest, compared, shows, before):
@@ -391,12 +407,14 @@ def _trend_stats(latest, compared, shows, before):
     ]
 
 
-def activity_trends(fiscal_year, by='term', measure='events', today=None):
+def activity_trends(fiscal_year, by='term', measure='events', today=None, user=None):
     """
     What LNL has been doing more or less of, term over term or year over year:
     who it worked for, which services, which service tiers and add-ons, which
     clients. ``measure`` is ``'events'`` to count (events, bookings, items)
-    or ``'value'`` for the service value of each.
+    or ``'value'`` for the service value of each. The clients of events ``user``
+    may not see are on one line without a name, and with no ``user`` every
+    client is named.
     """
     today = today or timezone.localdate()
     counting = measure != 'value'
@@ -427,7 +445,7 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None):
                 if span is not None else [])
     before = during(compared) if compared is not None else None
     trends = _Trends([during(p) for p in periods] + ([untermed] if untermed else []),
-                     latest=len(periods) - 1, compared=before, counting=counting)
+                     latest=len(periods) - 1, compared=before, counting=counting, seen=seen_by(user, work))
 
     kind = Column.NUMBER if counting else Column.MONEY
     columns = [Column('line', 'Line')]
@@ -481,10 +499,6 @@ def _report(slug, ask, columns, sections, **more):
     return Report(slug, REPORTS[slug].title, years, '', years.lower().replace(' ', '-'), columns, sections, **more)
 
 
-#: What stands for every client the reader may not see, in place of a client's id.
-HIDDEN = 'hidden'
-
-
 def clients_report(ask):
     """Every client LNL worked for, with its events and their service value each year. Only events whose client the reader
     may see, and the rest on one line without a name."""
@@ -499,7 +513,7 @@ def clients_report(ask):
 
     def row(key, figures):
         if key == HIDDEN:
-            return _year_row("Events you can't see", figures, ask)
+            return _year_row(HIDDEN_LINE, figures, ask)
         client = about[key].client
         if client is None:
             return _year_row(NO_CLIENT, figures, ask)
@@ -689,14 +703,14 @@ def _fiscal_year(ask):
 
 def _activity(ask):
     year = _fiscal_year(ask)
-    return Opened(activity_trends(int(year.chosen), BY.of(ask), MEASURE.of(ask), ask.today),
+    return Opened(activity_trends(int(year.chosen), BY.of(ask), MEASURE.of(ask), ask.today, ask.user),
                  [year, BY.select(ask), MEASURE.select(ask)])
 
 
 def _work_split(ask):
     year = _fiscal_year(ask)
     period, error = parse_period(int(year.chosen), ask.picks.get('from'), ask.picks.get('to'), ask.today)
-    return Opened(work_split(period, ask.today), [year], error)
+    return Opened(work_split(period, ask.today, ask.user), [year], error)
 
 
 def by_year(build):

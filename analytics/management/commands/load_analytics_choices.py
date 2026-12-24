@@ -13,6 +13,7 @@ It can also have ``rules``: charge rules that go by a real name, each ``{"priori
 import json
 
 import reversion
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
@@ -77,13 +78,19 @@ class Command(BaseCommand):
 
     @staticmethod
     def add_rule(row):
-        """Add a rule unless there is one with its pattern. Returns whether it did."""
+        """Add a rule unless there is one with its pattern. Returns whether it did. It is checked as the admin checks one,
+        because a pattern that can't be read would stop every page that places charges."""
         column = 'event_pattern' if row.get('match_on') == 'event' else 'pattern'
         if ChargeRule.objects.filter(**{column: row['pattern']}).exists():
             return False
         kind = ChargeKind.objects.filter(name=KINDS.get(row['kind'], row['kind'])).first()
         if kind is None:
             raise CommandError('No such kind of charge: %s.' % row['kind'])
-        ChargeRule.objects.create(order=row.get('priority', 100), kind=kind, notes=row.get('notes', '')[:200],
-                                  **{column: row['pattern']})
+        rule = ChargeRule(order=row.get('priority', 100), kind=kind, notes=row.get('notes', '')[:200],
+                          **{column: row['pattern']})
+        try:
+            rule.full_clean()
+        except ValidationError as error:
+            raise CommandError("Couldn't add the rule %s: %s" % (row['pattern'], ' '.join(error.messages)))
+        rule.save()
         return True

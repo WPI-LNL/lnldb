@@ -13,7 +13,7 @@ Security findings are in `deep-review-2026-12-24-private.md`, which git does not
 - Sweep 2, speed: done. Two readers measured every analytics page and 617 pages of the rest of the site, before and after, on a copy of the database. 4,231 tests, the same three failing. No migration.
 - Sweep 3, structure: done. Two readers went over the analytics app, which was written in one night, and everything else that changed since the last review with the longest and most deeply nested functions left. 4,225 tests, the same three failing. No migration. Nothing people see or do changed: 2,248 analytics answers for six sorts of reader, 492 drawn charts and 281 answers from the rest of the site were compared before and after.
 - Sweep 4, documentation: done. Two readers checked every statement about analytics, and everything the new work made untrue in the rest of the docs, docstrings, help text and pages. 4,225 tests, the same three failing. The docs build with their one known warning. One migration, `finance` 0024, which changes help text only and was taken forward and back on SQLite and an empty MariaDB.
-- Sweep 5, security and permissions: not started.
+- Sweep 5, security and permissions: done. Two readers tried every address as every kind of user, on a copy, and read what changed since the last review. Nothing critical, high or medium was found outside what the earlier reviews list. The details and four questions are in a private file that is never committed (`deep-review-2026-12-24-private.md`, on the maintainer's machine only). 4,238 tests, the same three failing. No migration.
 - Sweep 6, everything else: not started.
 
 ## Summary
@@ -94,6 +94,14 @@ To be written when the six sweeps are done.
 - **Notes on the pages:** the rental fee, a purchase's years to pay off, client types and what the workbook does with an event's own client type are put right, and repeats are gone.
 - **The map in `architecture.rst`,** the README and the developer data page describe the app as it is now.
 
+### Sweep 5: security
+
+- Seven small fixes, each with a test. Their details are in the private file.
+- **Analytics:** every address is tested against each kind of reader (`analytics/tests/test_access.py`), and matches the menus and the docs.
+- **Two reports:** *Event activity* and *Student organizations and departments* put the events you can't see on one line without a client's name, as the *Clients* report does. Totals are the same.
+- **Workbook:** a multi-bill's charge says *Multi-bill* under Event, and a name with a character Excel can't hold no longer stops the download.
+- **Sort the charges:** a form sent twice saves its parts once.
+
 ## Left alone
 
 ### Sweep 1: UI
@@ -119,3 +127,7 @@ To be written when the six sweeps are done.
 ### Sweep 4: documentation
 
 - The root, `events/` and `finance/` `CLAUDE.md` files. Nothing in them is untrue, but a few lines would help (question below).
+
+### Sweep 5: security
+
+- What was found and left on purpose is in the private file.

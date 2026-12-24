@@ -16,7 +16,7 @@ from data.tests.util import ViewTestCase
 from events import terms
 from events.models import EventArbitrary, EventKind, Hours, Rental
 from events.tests.generators import OrgFactory, UserFactory
-from finance.models import Billing
+from finance.models import Billing, MultiBilling, MultiBillingCharge
 from finance.reports import Period, as_csv
 from finance.tests.test_activity import TODAY, Catalog, show, type_in_terms, when
 
@@ -248,6 +248,46 @@ class PageTests(PageShows, ViewTestCase):
         self.allow('view_hidden_event')
         self.assertEqual(self.rows('clients', 'Events')['Music Department'].cells['y2027'], 1)
 
+    def test_every_report_with_clients_puts_the_ones_not_seen_on_one_line(self):
+        """For either permission that opens them, on the page and in the file, with the totals as they were."""
+        unseen = {'activity': {'by': 'year'}, 'work-split': {'fy': '2027'}, 'clients': {}}
+        self.allow('view_hidden_event', 'view_analytics')
+        # A client with an event anyone sees and one only officers do counts under its name for the first alone.
+        self.book(show('Quiet Rehearsal', when(2026, 9, 16), self.student, sensitive=True), self.l2)
+        whole = {slug: self.get(slug, **params).context['report'] for slug, params in unseen.items()}
+        for permission in ('view_analytics', 'view_subledger'):
+            self.user.user_permissions.clear()
+            self.allow(permission)
+            for slug, params in unseen.items():
+                if permission == 'view_subledger' and not REPORTS[slug].books:
+                    continue
+                with self.subTest(slug, permission=permission):
+                    report = self.get(slug, **params).context['report']
+                    section, full = (next(section for section in each.sections if section.title in ('Clients', 'Events'))
+                                     for each in (report, whole[slug]))
+                    name, *_ = (column.key for column in section.columns or report.columns)
+                    figure = {'activity': 'p1', 'work-split': 'events', 'clients': 'y2027'}[slug]
+                    count = {row.cells[name]: row.cells[figure] for row in section.rows}
+                    self.assertEqual(section.rows[-1].cells[name], "Events you can't see")
+                    self.assertIsNone(section.rows[-1].url)
+                    self.assertEqual((count["Events you can't see"], count['Masque']), (2, 3))
+                    self.assertEqual(sum(count.values()), sum(row.cells[figure] for row in full.rows))
+                    self.assertEqual({row.cells[name]: row.cells[figure] for row in full.rows}['Masque'], 4)
+                    self.assertEqual([(stat.value, stat.sub) for stat in report.stats],
+                                     [(stat.value, stat.sub) for stat in whole[slug].stats])
+
+    def test_a_client_with_no_event_the_reader_sees_is_named_nowhere(self):
+        self.book(show('Quiet Gala', when(2026, 9, 17), OrgFactory.create(name='Example Donors', workday_fund=110),
+                       sensitive=True), self.s2)
+        addresses = [(reverse('analytics:report', args=[slug]), {'format': form, 'by': by})
+                     for slug in REPORTS for form in ('page', 'csv') for by in ('term', 'year')]
+        self.allow('view_analytics')
+        for address, params in addresses:
+            self.assertNotIn('Example Donors', self.client.get(address, params).content.decode(), (address, params))
+        self.allow('view_hidden_event')
+        for slug in ('activity', 'work-split', 'clients'):
+            self.assertContains(self.get(slug, format='csv'), 'Example Donors')
+
     def test_charges_by_kind_and_type(self):
         self.allow('view_analytics')
         self.assertEqual(self.rows('charges', 'What it was for')['Not placed'].cells['y2027'], 25)
@@ -356,6 +396,22 @@ class WorkbookTests(PageShows, ViewTestCase):
         hidden = names.index('Hidden event')
         self.assertFalse(self.column(events, 'Client')[hidden])
         self.assertEqual(sum(self.column(events, 'Service value $')), 595 + 300 + 400 + 100 + 300)
+
+    def test_a_multi_bills_charge_names_no_event(self):
+        bill = MultiBilling.objects.create(date_billed=TODAY, amount=Decimal('200'), org=self.department)
+        bill.events.set([self.hidden])
+        MultiBillingCharge.objects.create(multibilling=bill, kind='rental', description='Stage', quantity=1,
+                                          unit_price=Decimal('200'), rental_fee_percent=Decimal('15'))
+        for _ in range(2):
+            book = self.download()
+            self.assertEqual(self.column(book['Charges'], 'Event'), ['Multi-bill', 'Multi-bill'])
+            self.allow('view_hidden_event')
+        self.assertIn('Quiet Dinner', self.column(book['Events'], 'Event'))
+
+    def test_a_name_with_a_character_excel_cant_hold_loses_only_that(self):
+        show('Pasted\x0bShow', when(2026, 9, 3), self.student)
+        self.allow('view_hidden_event')
+        self.assertIn('PastedShow', self.column(self.download()['Events'], 'Event'))
 
     def test_the_summary_is_formulas_over_the_data(self):
         cells = [cell for row in self.download()['Summary'].iter_rows(min_row=2, min_col=2) for cell in row

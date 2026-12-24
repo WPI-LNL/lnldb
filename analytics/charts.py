@@ -379,10 +379,17 @@ def visible(user, events):
     return set(visible_to(user, BaseEvent.objects.filter(pk__in=events)).values_list('pk', flat=True))
 
 
+def seen_by(user, work):
+    """The ids of these shows this person may see the client of, or None for every one."""
+    if user is None or user.has_perm('events.view_hidden_event'):
+        return None
+    return visible(user, [item.event.pk for item in work])
+
+
 def find_visible(ask, work):
     """Find out which of these shows the reader may see the client of, for ``Ask.may_see``."""
-    if ask.user is not None and not ask.user.has_perm('events.view_hidden_event'):
-        ask.visible = visible(ask.user, [item.event.pk for item in work])
+    if ask.user is not None:
+        ask.visible = seen_by(ask.user, work)
 
 
 def day_of(moment):

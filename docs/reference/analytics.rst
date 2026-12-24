@@ -155,8 +155,9 @@ a real event or client is added on the site and never committed. Only gear has a
 *Sort the charges* on the Money tab (``/db/analytics/charges/``, ``analytics/charge_views.py``) opens on the ones no
 rule placed and the mixed ones, the largest first. *Show* has every charge, or the ones somebody set. An event the
 reader can't see is listed without its name. The page takes ``analytics.edit_analytics``. Parts that don't add up save
-only with a reason. *Let the rules decide* takes back what a person said, parts and all. A copied event keeps what a
-person said about its charges (``events.copying.charge_copied``).
+only with a reason, and the parts saved take the place of any there were. *Let the rules decide* takes back what a
+person said, parts and all. A copied event keeps what a person said about its charges
+(``events.copying.charge_copied``).
 
 The Crew tab
 ------------
@@ -200,7 +201,8 @@ Each is a function in ``analytics/reports.py`` that returns a finance ``Report``
 ``analytics/report_views.py`` works out what was asked for and draws the page or the CSV. ``analytics.view_analytics``
 opens all of them. The first two were finance's, so ``finance.view_subledger`` opens those two as well.
 
-*Clients* and *To check* name only the events and clients the reader may see.
+No report names an event the reader can't see, or its client. In *Event activity*, *Student organizations and
+departments* and *Clients*, what those events come to is on one line without a name, so the totals still hold.
 
 *To check* lists events that are over and that nobody confirmed, events held whose client nothing classifies, rows of
 hours far longer than the event, and, for whoever may see events' billing, bills below zero.
@@ -209,7 +211,8 @@ hours far longer than the event, and, for whoever may see events' billing, bills
 ``analytics.view_analytics``: a sheet each for events, charges, services and clients, *Summary* and *Buy or rent*, which
 are formulas over them, and *Read me*. Changing a client's type or a price there changes the summaries and nothing on
 the site. The type is picked from a list, because the summaries look for its exact words. Anything a person typed is
-written as text, so it can't run as a formula. An event the reader can't see keeps its row, without its name or client.
+written as text, so it can't run as a formula. An event the reader can't see keeps its row, without its name or client,
+and a multi-bill's charge says *Multi-bill* and names no event.
 
 What the work was worth
 ~~~~~~~~~~~~~~~~~~~~~~~

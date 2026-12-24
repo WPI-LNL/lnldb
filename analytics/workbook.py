@@ -12,6 +12,7 @@ from collections import Counter
 from copy import copy
 
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
@@ -26,6 +27,7 @@ from .charges import for_page
 from .models import ChargeKind, EquipmentType
 
 HIDDEN = 'Hidden event'
+MULTI_BILL = 'Multi-bill'
 NO_CLIENT = 'No client on file'
 #: Money as finance writes it: parentheses below zero, and $0 for nothing.
 MONEY = '$#,##0.00;($#,##0.00);$0'
@@ -41,7 +43,8 @@ class Formula(str):
 
 
 def _write(cell, value):
-    cell.value = value
+    # A name pasted from elsewhere can have a character Excel has no way to hold, and openpyxl refuses the whole file for it.
+    cell.value = ILLEGAL_CHARACTERS_RE.sub('', value) if isinstance(value, str) else value
     if isinstance(value, str) and not isinstance(value, Formula):
         cell.data_type = 's'
 
@@ -198,10 +201,10 @@ def _charges_sheet(book, charges, ask):
     """A row for each part of each charge."""
     rows = []
     for charge in charges:
-        # A multi-bill's charge is on no one event.
-        seen = charge.event_pk is None or ask.may_see(charge.event_pk)
+        # A multi-bill's charge is on no one event, so it names none.
+        event = MULTI_BILL if charge.event_pk is None else charge.event if ask.may_see(charge.event_pk) else HIDDEN
         for equipment, amount in charge.parts:
-            rows.append([short_year(charge.year), charge.event_pk or '', charge.event if seen else HIDDEN, charge.item,
+            rows.append([short_year(charge.year), charge.event_pk or '', event, charge.item,
                          charge.kind.name if charge.kind else '', str(equipment or ''), amount])
     return Data(book, 'Charges', ['FY', 'Event ID', 'Event', 'Charge', 'What it was for', 'Equipment type', 'Amount $'],
                 rows, widths={'Event': 36, 'Charge': 40, 'What it was for': 24, 'Equipment type': 24})

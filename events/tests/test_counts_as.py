@@ -84,10 +84,31 @@ class CountsAsTests(ViewTestCase):
         self.event.refresh_from_db()
         self.assertEqual((self.event.category_override, self.event.category_reason), (None, ''))
 
+    def test_it_is_for_events_the_person_can_open(self):
+        address = reverse('events:counts-as', args=[self.event.pk])
+        data = {'counts-category': self.external.pk, 'counts-reason': 'Their alumni paid for it'}
+        self.event.visibility = 'officers'
+        self.event.save()
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('edit_event_fund', 'view_events')))
+        self.assertEqual(self.client.post(address, data).status_code, 403)
+        self.event.refresh_from_db()
+        self.assertIsNone(self.event.category_override)
+        self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
+        self.assertEqual(self.client.post(address, data).status_code, 302)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.category_override, self.external)
+
     def test_a_client_cant_change_its_own_category(self):
         self.org.user_in_charge = self.user
         self.org.save()
         self.assertEqual(self.client.get(reverse('orgs:edit', args=[self.org.pk])).status_code, 403)
+        self.org.category = self.student
+        self.org.save()
+        self.client.post(reverse('my:org-edit', args=[self.org.pk]), {
+            'exec_email': 'club@example.com', 'address': '1 Example Street', 'phone': '(555) 010 0100',
+            'associated_users': [str(self.user.pk)], 'category': self.external.pk})
+        self.org.refresh_from_db()
+        self.assertEqual((self.org.exec_email, self.org.category), ('club@example.com', self.student))
 
 
 class LoadChoicesTests(ViewTestCase):

@@ -561,6 +561,7 @@ def set_counts_as(request, id):
     if not request.user.has_perm('events.edit_event_fund'):
         raise PermissionDenied
     event = get_object_or_404(BaseEvent, pk=id)
+    check_can_view(request.user, event)
     back = reverse('events:detail', args=[event.pk]) + '#billing'
     if event.lnl_own:
         messages.error(request, "This event is ticked LNL's own, so it counts as LNL's own. Untick that first.")

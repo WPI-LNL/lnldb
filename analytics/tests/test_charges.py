@@ -251,6 +251,30 @@ class SortingTests(Charges, PageShows, ViewTestCase):
         self.assertEqual([(str(kind), amount) for kind, amount in self.found()['Something odd'].parts],
                          [('Lighting', 60), ('Sound and backline', 30), ('Lighting', 10)])
 
+    def test_a_form_sent_twice_saves_its_parts_once(self):
+        self.allow('edit_analytics')
+        data = self.data([(self.lighting_type, '60'), (EquipmentType.objects.get(name='Sound and backline'), '40')])
+        for _ in range(2):
+            self.assertRedirects(self.client.post(self.address, data), reverse('analytics:charges'))
+        self.assertEqual([part.amount for part in ChargeChoice.objects.get().splits.all()], [60, 40])
+        # Changing the parts from the page keeps the ones it still has.
+        first, second = ChargeChoice.objects.get().splits.all()
+        data.update({'parts-INITIAL_FORMS': 2, 'parts-0-id': first.pk, 'parts-0-amount': '100',
+                     'parts-1-id': second.pk, 'parts-1-DELETE': 'on'})
+        self.assertRedirects(self.client.post(self.address, data), reverse('analytics:charges'))
+        self.assertEqual([(part.pk, part.amount) for part in ChargeChoice.objects.get().splits.all()], [(first.pk, 100)])
+
+    def test_another_charges_parts_cant_be_changed_from_this_one(self):
+        self.allow('edit_analytics')
+        other = ChargeChoice.objects.create(oneoff=self.charge('Another oddity', '50'), kind=self.hired,
+                                            equipment=self.lighting_type)
+        part = other.splits.create(equipment=self.lighting_type, amount=Decimal('50'))
+        data = self.data([(self.lighting_type, '100')], **{'parts-INITIAL_FORMS': 1, 'parts-0-id': part.pk})
+        self.client.post(self.address, data)
+        part.refresh_from_db()
+        self.assertEqual((part.choice, part.amount), (other, 50))
+        self.assertEqual(other.splits.count(), 1)
+
     def test_a_copy_keeps_what_a_person_said(self):
         self.allow('edit_analytics')
         self.client.post(self.address, self.data([(self.lighting_type, '100')]))
