@@ -361,9 +361,12 @@ class LoadTests(Shows, TestCase):
         self.assertEqual([item.event.event_name for item in work][:2], ['Long Ago', 'Fall Show'])
         self.assertIsNone(work[0].lines)
         self.assertTrue(all(item.lines is not None for item in work[1:]))
-        for count, split in (('value', 'kind'), ('events', 'service'), ('value', 'service')):
-            priced = overview.load(Ask(TODAY, years, count=count, split=split))
+        for split in ('kind', 'service'):
+            priced = overview.load(Ask(TODAY, years, count='value', split=split))
             self.assertEqual(priced[0].value, Decimal('340.00') + Decimal('255.00'))
+        # Counting events by service reads what was booked, and no price.
+        booked = overview.load(Ask(TODAY, years, split='service'))
+        self.assertEqual((booked[0].lines, booked[0].booked), (None, {'Lighting', 'Sound'}))
         # Every choice the first chart offers draws on the shows loaded for it.
         for count in charts.COUNTS:
             for split in overview.SPLITS:
@@ -402,14 +405,15 @@ class LoadTests(Shows, TestCase):
         # Split by service it is a group of its own, since it belongs to none of the services.
         self.assertEqual(sum(figures['Rental fee']), fee)
 
-    def test_a_row_says_whether_it_reads_prices_and_no_choice_is_named_for_it(self):
+    def test_a_row_says_whether_it_reads_prices_or_what_was_booked_and_no_choice_is_named_for_it(self):
         self.book(show('Long Ago', when(2020, 9, 10), self.student), self.l2, self.s2)
         years = tuple(range(2018, 2028))
-        added = {'gear': overview.Split('Gear', overview._by_service, priced=True)}
+        added = {'gear': overview.Split('Gear', overview._by_service, booked=True)}
         with mock.patch.dict(overview.SPLITS, added):
             ask = Ask(TODAY, years, split='gear')
             work = overview.load(ask)
-            self.assertIsNotNone(work[0].lines)
+            self.assertEqual(work[0].booked, {'Lighting', 'Sound'})
+            self.assertIsNone(work[0].lines)
             self.assertFalse(overview.over_time(work, ask).is_empty)
         counted = {'dollars': charts.Counting('Dollars', 'Dollars', charts.MONEY, lambda item: item.value)}
         with mock.patch.dict(charts.COUNTS, counted):

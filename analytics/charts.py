@@ -158,7 +158,9 @@ class Ask:
     ``visible`` is the ids of the events this reader may see by name (None for every one), ``rental_fee`` whether
     service value has LNL's fee on hired-in gear added to it. ``partition`` is the Event Production and Projection
     switch (``show``, ``hide`` or ``only``), ``user`` who is reading, ``picks`` the address, for a tab's own ``Choice``
-    rows, ``building`` the building the page is narrowed to (its id, or None), and ``coming`` the shows still to come that a tab loaded, by what to call them."""
+    rows, ``building`` the building the page is narrowed to (its id, or None), ``coming`` the shows still to
+    come that a tab loaded, by what to call them, and ``first_years`` each client's first fiscal year, once the Clients tab
+    has asked for it."""
     today: object
     years: tuple
     count: str = 'events'
@@ -173,6 +175,7 @@ class Ask:
     picks: dict = field(default_factory=dict)
     building: object = None
     coming: dict = field(default_factory=dict)
+    first_years: dict = None
 
     @property
     def fiscal_year(self):
@@ -273,17 +276,18 @@ def _hired(ask, priced):
     return ('kind', *([Prefetch('rentals', to_attr='priced_rentals')] if ask.rental_fee and priced else []))
 
 
-def load(ask, priced=False, recent_priced=True, related=()):
+def load(ask, priced=False, recent_priced=True, related=(), booked=False, clients=True):
     """Every show the page's charts read, loaded once, without their bills or anything but their services and extras
     (and the gear hired in for them, when service value has the rental fee added), and ``related`` besides.
 
     The shows older than last fiscal year are loaded without their prices (their ``lines`` is None), which is most of
     what a long list costs, unless the tab says a chart reads them (``priced``). A tab that only counts events asks for
-    none at all (``recent_priced=False``)."""
+    none at all (``recent_priced=False``). ``booked`` loads which services each booked where the prices aren't
+    (``Work.booked``), at a fraction of what those take, and ``clients=False`` leaves out who the shows were for."""
 
     def shows(days, prices=True):
-        return activity.load_work(None, None, ask.today, billed=False, costs=False, priced=prices,
-                                  related=(*_hired(ask, prices), *related), filters=(days, *narrowing(ask)))
+        return activity.load_work(None, None, ask.today, billed=False, costs=False, priced=prices, booked=booked,
+                                  clients=clients, related=(*_hired(ask, prices), *related), filters=(days, *narrowing(ask)))
     recent, older = stretches(ask)
     if older is None:
         return shows(recent, recent_priced)

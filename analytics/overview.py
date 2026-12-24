@@ -37,12 +37,12 @@ BEFORE_CLASSES, AFTER_CLASSES = 'Before classes', 'After classes'
 class Split:
     """How the first chart is split. ``parts`` gives a show's groups as ``(label, figure, color or None)``. A split whose
     groups overlap when events are counted (one event books several services) is drawn as lines, never stacked, because
-    a stack would add up to more events than there were. A split that reads a show's ``lines`` says ``priced``, so the
-    older shows are loaded with their prices for it (``load``)."""
+    a stack would add up to more events than there were. A split that reads what a show ``booked`` says so, and
+    the older shows are loaded with it (``load``)."""
     label: str
     parts: Callable
     overlaps: bool = False
-    priced: bool = False
+    booked: bool = False
 
 
 def _by_kind(item, counting):
@@ -56,7 +56,7 @@ def _by_client_type(item, counting):
 
 
 def _by_service(item, counting):
-    names = sorted({line.category_name for line in item.lines})
+    names = sorted(item.booked)
     if counting.unit == MONEY:
         # With no service an event has no value, so by value it is in no group: a series that is always zero.
         fee = [(RENTAL_FEE, rental_fee_of(item), None)] if counting.rental_fee and rental_fee_of(item) else []
@@ -69,7 +69,7 @@ def _by_service(item, counting):
 SPLITS = {
     'kind': Split('Kind of event', _by_kind),
     'client': Split('Client type', _by_client_type),
-    'service': Split('Service', _by_service, overlaps=True, priced=True),
+    'service': Split('Service', _by_service, overlaps=True, booked=True),
 }
 #: What the first chart shows of events still to come, apart from the ones held.
 COMING = Choice('coming', 'Still to come', (('booked', 'Booked'), ('all', 'Booked and not confirmed'),
@@ -209,7 +209,7 @@ def services(work, ask):
     last = this.year_earlier()
     series, names = [], set()
     for period, color in ((this, COLORS[0]), (last, GRAY)):
-        used = Counter(name for item in during(work, period) for name in {line.category_name for line in item.lines})
+        used = Counter(name for item in during(work, period) for name in item.booked)
         names.update(used)
         series.append((period.label, used, color))
     order = activity.category_names()
@@ -255,9 +255,9 @@ def _term_selects(ask):
 
 def load(ask):
     """The shows, and which of this year's this reader may see the client of. The older ones have their prices only when
-    the first chart reads them: a count in money, or a split that says ``priced``."""
-    priced = COUNTS[ask.count].unit == MONEY or SPLITS[ask.split].priced
-    work = charts.load(ask, priced=priced)
+    the first chart counts money, and what they booked only when it is split by it."""
+    priced = COUNTS[ask.count].unit == MONEY
+    work = charts.load(ask, priced=priced, booked=SPLITS[ask.split].booked)
     stages = {'booked': ['Booked'], 'all': list(STAGES), 'none': []}[COMING.of(ask)]
     coming = charts.load_coming(ask, [state for stage in stages for state in STAGES[stage][0]], priced) if stages else []
     ask.coming = {stage: [item for item in coming if item.event.state in STAGES[stage][0]] for stage in stages}

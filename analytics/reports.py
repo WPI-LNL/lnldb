@@ -18,7 +18,7 @@ from events.models import BaseEvent, Hours
 from events.states import UNDECIDED
 from events.visibility import visible_to
 from finance import activity
-from finance.models import ZERO, ClientType, fiscal_year_bounds, fiscal_year_for
+from finance.models import ZERO, ClientType, fiscal_year_bounds, fiscal_year_for, started_between
 from finance.reports import (Column, Period, Report, Row, Section, Stat, _dollars, _plural, _year_back, percent,
                              short_year)
 
@@ -530,9 +530,10 @@ def crew(ask, user):
         departments[row.department][year] += row.hours
         term = find(row.day)
         if term is not None:
-            by_term[term][0] += row.hours
-            by_term[term][1].add(row.person)
-            by_term[term][2].add(row.event)
+            totals = by_term[term]
+            totals[0] += row.hours
+            totals[1].add(row.person)
+            totals[2].add(row.event)
     for each in loaded.checkins:
         people[fiscal_year_for(each.day)].add(each.person)
         if find(each.day) is not None:
@@ -618,15 +619,14 @@ def checks(ask, user):
     from finance.models import Billing
     first = fiscal_year_bounds(min(ask.years))[0]
     events = visible_to(user, BaseEvent.objects.all())
+    recent = events.filter(started_between(first))
 
     def linked(pk, name, start, note='', address='events:detail'):
         return Row({'event': name, 'day': timezone.localtime(start).date()}, url=reverse(address, args=[pk]), note=note,
                    event_id=pk)
     about = [Column('event', 'Event'), Column('day', 'Date', Column.DATE)]
-    late = events.filter(state__in=UNDECIDED, datetime_end__lt=timezone.now(), datetime_start__gte=first,
-                         kind__counts_in_stats=True).order_by('datetime_start')
-    impossible = Hours.objects.filter(event__in=events.filter(datetime_start__gte=first),
-                                      event__kind__counts_for_activity=True, hours__gt=0).order_by('event__datetime_start')
+    late = recent.filter(state__in=UNDECIDED, datetime_end__lt=timezone.now(), kind__counts_in_stats=True).order_by('datetime_start')
+    impossible = Hours.objects.filter(event__in=recent, event__kind__counts_for_activity=True, hours__gt=0).order_by('event__datetime_start')
     unplaced = [item for item in activity.load_work(first, ask.today, ask.today, billed=False, priced=False, costs=False)
                 if item.client_type == ClientType.UNKNOWN]
     seen = set(events.filter(pk__in=[item.event.pk for item in unplaced]).values_list('pk', flat=True))
@@ -644,7 +644,7 @@ def checks(ask, user):
             if crew_tab.is_impossible(hours, start, end)], columns=about, empty='None'),
     ]
     if user.has_perm('events.view_event_billing'):
-        below = Billing.objects.filter(amount__lt=0, event__in=events.filter(datetime_start__gte=first)).order_by('pk')
+        below = Billing.objects.filter(amount__lt=0, event__in=recent).order_by('pk')
         sections.append(Section('A bill below zero', [
             linked(pk, name, start) for pk, name, start in below.values_list(
                 'event', 'event__event_name', 'event__datetime_start')], columns=about, empty='None'))

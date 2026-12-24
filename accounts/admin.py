@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.contrib.admin.utils import unquote
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
 from django.contrib.auth.forms import UserChangeForm
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import PermissionDenied
 from django.utils.translation import gettext_lazy as _
 
@@ -79,6 +79,11 @@ class SuperuserAdmin(admin.ModelAdmin):
 
     fields = ["is_superuser", "user_permissions"]
 
+    def formfield_for_manytomany(self, db_field, request, **kwargs):
+        if db_field.name == 'user_permissions':  # each is named after its model
+            kwargs['queryset'] = Permission.objects.select_related('content_type')
+        return super().formfield_for_manytomany(db_field, request, **kwargs)
+
     def has_view_permission(self, request, obj=None):
         return request.user.is_superuser
 
@@ -134,6 +139,7 @@ class RadioAdmin(admin.ModelAdmin):
     list_display = ('__str__', 'owner', 'status', 'mdc', 'checkout', 'holder', 'notes')
     list_filter = ('status', 'checkout')
     search_fields = ('name', 'mdc', 'serial', 'manufacturer', 'radio_model')
+    list_select_related = ('owner', 'holder')
     raw_id_fields = ('owner', 'transfer_to')
     readonly_fields = ('holder', 'since')
 
@@ -149,6 +155,7 @@ class RadioAdmin(admin.ModelAdmin):
 class RadioChangeAdmin(ReadOnlyAdmin):
     """The member radio log, to read only: it can't be edited."""
     list_display = ('on', 'kind', 'radio', 'by', 'to')
+    list_select_related = ('radio', 'by', 'to')
     list_filter = ('kind',)
 
 
@@ -156,6 +163,7 @@ class RadioChangeAdmin(ReadOnlyAdmin):
 class RadioMoveAdmin(ReadOnlyAdmin):
     """The radio log, to read only: it can't be edited."""
     list_display = ('on', 'kind', 'radio', 'by', 'to')
+    list_select_related = ('radio', 'by', 'to')
     list_filter = ('kind', 'radio')
 
 

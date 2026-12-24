@@ -128,17 +128,23 @@ def _on_multibills(events):
     first = dict(MultiBilling.objects.filter(charges__isnull=False).order_by().annotate(
         first=Min('events__datetime_start')).values_list('pk', 'first'))
     held = dict(events.filter(multibillings__in=first).values_list('multibillings', 'event_name'))
-    totals = {}
-    for row in MultiBillingCharge.objects.filter(multibilling__in=held).select_related('multibilling'):
-        bill = row.multibilling
-        if row.kind == row.PERCENT and bill.pk not in totals:
-            from finance.calculators import event_prices
-            pks = list(bill.events.values_list('pk', flat=True))
-            prices = event_prices(pks, None)
-            totals[bill.pk] = sum((prices.get(pk, ZERO) for pk in pks), ZERO)
-        amount, fee = row.amounts(totals.get(bill.pk, ZERO))
+    rows = list(MultiBillingCharge.objects.filter(multibilling__in=held))
+    totals = _bill_totals({row.multibilling_id for row in rows if row.kind == row.PERCENT})
+    for row in rows:
+        bill = row.multibilling_id
+        amount, fee = row.amounts(totals.get(bill, ZERO))
         source = 'rental' if row.kind == row.RENTAL else 'multibill'
-        yield Charge(source, row.pk, row.description, amount, held[bill.pk], None, _day(first[bill.pk])), fee
+        yield Charge(source, row.pk, row.description, amount, held[bill], None, _day(first[bill])), fee
+
+
+def _bill_totals(bills):
+    """What the events on each of these multi-bills come to, which a percentage on it is of. Priced all at once."""
+    from finance.calculators import event_prices
+    on = list(MultiBilling.objects.filter(pk__in=bills).order_by().values_list('pk', 'events')) if bills else []
+    prices, totals = event_prices({event for _, event in on if event is not None}), Counter()
+    for bill, event in on:
+        totals[bill] += prices.get(event, ZERO)
+    return totals
 
 
 def load(first, last, narrowed=(), rules=None):

@@ -33,6 +33,7 @@ class ChargeRuleAdmin(VersionAdmin):
     """How a charge is placed by its name. A change shows on the charts at once: nothing is saved on the charges."""
     list_display = ('order', 'pattern', 'event_pattern', 'source', 'kind', 'equipment', 'is_word', 'active')
     list_display_links = ('pattern', 'event_pattern')
+    list_select_related = ('kind', 'equipment')
     list_editable = ('order', 'active')
     list_filter = ('active', 'kind', 'equipment')
     search_fields = ('pattern', 'event_pattern', 'notes')

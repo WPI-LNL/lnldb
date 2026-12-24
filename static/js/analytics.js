@@ -53,15 +53,21 @@
         });
     }
 
+    /* The most a heatmap's cell has, found once: every cell asks for it each time the chart is drawn. */
+    function mostIn(answer) {
+        return Math.max.apply(null, answer.series.map(function (series) { return Math.max.apply(null, series.data); }));
+    }
+
     /* How strong a heatmap's cell is, from 0 for nothing to 5 for the most there is. */
     function strength(answer, value) {
-        var most = Math.max.apply(null, answer.series.map(function (series) { return Math.max.apply(null, series.data); }));
-        return value ? Math.ceil(value / most * (answer.shades.length - 1)) : 0;
+        if (answer.most === undefined) { answer.most = mostIn(answer); }
+        return value ? Math.ceil(value / answer.most * (answer.shades.length - 1)) : 0;
     }
 
     function paintCells(dataset, series, answer) {
+        var shades = answer.shades.map(token);
         dataset.backgroundColor = series.data.map(function (value) {
-            return value === null ? 'transparent' : token(answer.shades[strength(answer, value)]);
+            return value === null ? 'transparent' : shades[strength(answer, value)];
         });
         dataset.borderColor = token('--bs-body-bg');
     }
@@ -170,6 +176,7 @@
             var answer = chart.options.heat;
             if (!answer) { return; }
             var context = chart.chart.ctx;
+            var ink = answer.ink.map(token);
             context.save();
             context.textAlign = 'center';
             context.textBaseline = 'middle';
@@ -180,7 +187,7 @@
                     var words = String(value) + (answer.percent ? '%' : '');
                     var from = cell._view.base;
                     if (!value || context.measureText(words).width + 2 > cell._view.x - from || cell._view.height < 12) { return; }
-                    context.fillStyle = token(answer.ink[strength(answer, value) > 3 ? 1 : 0]);
+                    context.fillStyle = ink[strength(answer, value) > 3 ? 1 : 0];
                     context.fillText(words, (from + cell._view.x) / 2, cell._view.y);
                 });
             });

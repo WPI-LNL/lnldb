@@ -346,6 +346,40 @@ class LoadWorkTests(Catalog, TestCase):
         self.assertEqual((work.client, work.client_type, work.billed),
                          (self.student, 'student_org', Decimal('450.00')))
 
+    def _of_both_models(self):
+        """ A 2019 event and a 2012 one, each with services and extras, and with a client but nobody to bill. """
+        self.book(self.ran, self.l2, self.s2, haze=1)
+        booked = self.book(show('Nobody To Bill', when(2026, 3, 2), None), self.dp, haze=2)
+        level = Lighting.objects.create(longname='L2', base_cost=Decimal('200.03'), addtl_cost=0, category=self.lighting)
+        old = show('Old Gala', when(2026, 3, 3), None, model=EventFactory, lighting=level)
+        old.otherservices.set([self.dp])
+        uncounted = Extra.objects.create(name='Cable', cost=Decimal('9.00'), desc='', category=self.power)
+        ExtraInstance.objects.create(event=old, extra=uncounted, quant=1)
+        for event in (booked, old):
+            event.org.set([self.department])
+
+    def test_what_a_show_booked_is_the_same_with_its_prices_or_without(self):
+        self._of_both_models()
+        expected = [{'Lighting', 'Sound'}, {'Projection', 'Lighting'}, {'Lighting', 'Projection'}]
+        self.assertEqual([{line.category_name for line in work.lines} for work in load_work(today=TODAY)], expected)
+        for priced in (True, False):
+            self.assertEqual([work.booked for work in load_work(today=TODAY, priced=priced, booked=True)], expected)
+
+    def test_everything_a_chart_reads_is_loaded_with_the_shows(self):
+        """ Only some of an event's columns are loaded, and reading any other would be a query for each event. """
+        self._of_both_models()
+        self.assertTrue(priced(self.ran).client_type)  # finance's own settings are read once and kept
+        loaded = load_work(today=TODAY, billed=False, related=('kind', 'location__building'))
+        with self.assertNumQueries(0):
+            for work in loaded:
+                self.assertIsNotNone(work.client)
+                self.assertFalse(work.is_external)
+                self.assertTrue(work.booked)
+                self.assertEqual(work.charged, work.full_price)
+                event = work.event
+                (event.pk, event.event_name, event.kind.name, event.location.building, event.submitted_on, event.state,
+                 event.datetime_start, event.datetime_end, event.time_unknown)
+
 
 # ---------------------------------------------------------------------------
 # The terms of 2025 to 2026, for whoever tests by term

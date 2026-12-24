@@ -3,7 +3,9 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth.models import Permission
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from analytics import gear, money
@@ -91,6 +93,28 @@ class RulesTests(Charges, TestCase):
         self.assertEqual([(charge.source, charge.amount, charge.year) for charge in charges],
                          [('rental', Decimal('200.00'), 2026), ('fee', Decimal('30.00'), 2026)])
         self.assertEqual(charges[0].equipment.name, 'Staging')
+
+    def test_a_percentage_is_of_its_own_bill_and_more_of_them_ask_nothing_more(self):
+        def bill(number):
+            event = show('Run %d' % number, when(2026, 9, 1), self.student)
+            self.charge('Set of masks', 100 * number, event=event)
+            made = MultiBilling.objects.create(date_billed=TODAY, amount=Decimal('500'), org=self.student)
+            made.events.set([event])
+            MultiBillingCharge.objects.create(multibilling=made, kind='percent', description='Percent %d' % number,
+                                              percent=Decimal('10'))
+
+        def ask():
+            with CaptureQueriesContext(connection) as queries:
+                found = self.found()
+            return len(queries), found
+        bill(1)
+        ask()
+        one, _ = ask()
+        bill(2)
+        bill(3)
+        three, found = ask()
+        self.assertEqual([found['Percent %d' % number].amount for number in (1, 2, 3)], [10, 20, 30])
+        self.assertEqual(three, one)
 
     def test_canceled_events_and_ones_to_come_have_no_charges(self):
         self.rent('Truss', '10', event=show('Next Month', when(2026, 11, 1), self.student))

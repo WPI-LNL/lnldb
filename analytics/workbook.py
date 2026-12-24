@@ -9,6 +9,7 @@ An event the reader can't see keeps its row, so every total holds, without its n
 """
 import io
 from collections import Counter
+from copy import copy
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -67,10 +68,14 @@ class Data:
             cell.font, cell.fill = HEAD, HEAD_FILL
             sheet.column_dimensions[get_column_letter(column)].width = (widths or {}).get(header, max(
                 14, len(header) + 5))  # room for the filter's arrow
+        looks = {}  # A column looks the same all the way down, and working a look out for each cell takes as long as the rest.
         for number, row in enumerate(rows, 2):
             for column, value in enumerate(row, 1):
                 cell = sheet.cell(number, column)
                 _write(cell, value)
+                if column in looks:
+                    cell._style = copy(looks[column])
+                    continue
                 header = headers[column - 1]
                 if header.endswith('$'):
                     cell.number_format = MONEY
@@ -80,6 +85,7 @@ class Data:
                     cell.alignment = Alignment(horizontal='left')  # clear of the name after it
                 if header in editable:
                     cell.fill = EDIT_FILL
+                looks[column] = cell._style
         sheet.freeze_panes = 'A2'
         sheet.auto_filter.ref = 'A1:%s%d' % (get_column_letter(len(headers)), self.last)
 

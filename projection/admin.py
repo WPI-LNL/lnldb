@@ -39,6 +39,7 @@ class NightInline(admin.TabularInline):
 @admin.register(FilmShowing)
 class FilmShowingAdmin(admin.ModelAdmin):
     list_display = ('title', 'year', 'format', 'presents', 'advertised')
+    list_select_related = ('format',)
     list_filter = ('advertised',)
     search_fields = ('title',)
     inlines = (NightInline,)

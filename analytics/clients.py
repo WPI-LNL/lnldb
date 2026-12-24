@@ -32,7 +32,7 @@ def load(ask):
     """The shows of the years asked for and the last two, with what each booked, and which of them this reader may see
     the client of."""
     ask.term = None
-    work = charts.load(ask, priced=True, related=('location__building',))
+    work = charts.load(ask, recent_priced=False, booked=True, related=('location__building',))
     if ask.user is not None:
         ask.visible = charts.visible(ask, in_years(work, ask))
     return work
@@ -47,17 +47,20 @@ def _served(work):
     return [item for item in work if item.client is not None and item.client_type != ClientType.INTERNAL]
 
 
-def first_years(clients):
+def first_years(ask):
     """The fiscal year of each client's first event on file, by its id, as the one billed or as a client on it. Two
-    queries, however many there are."""
+    queries, for every client there is: naming the ones wanted took the database ten times as long. A page asks once."""
+    if ask.first_years is not None:
+        return ask.first_years
     held = Q(WENT_AHEAD, kind__counts_in_stats=True, datetime_start__lte=timezone.now())
     first = {}
     for field in ('billing_org', 'org'):
-        for pk, start in (BaseEvent.objects.filter(held, **{field + '__in': clients}).order_by().values(field)
+        for pk, start in (BaseEvent.objects.filter(held, **{field + '__isnull': False}).order_by().values(field)
                           .annotate(first=Min('datetime_start')).values_list(field, 'first')):
             if pk not in first or start < first[pk]:
                 first[pk] = start
-    return {pk: fiscal_year_for(timezone.localtime(start).date()) for pk, start in first.items()}
+    ask.first_years = {pk: fiscal_year_for(timezone.localtime(start).date()) for pk, start in first.items()}
+    return ask.first_years
 
 
 def new_and_returning(work, ask):
@@ -65,7 +68,7 @@ def new_and_returning(work, ask):
     years, by_year = sorted(ask.years), defaultdict(set)
     events = Counter()
     served = _served(in_years(work, ask))
-    first = first_years({item.client.pk for item in served})
+    first = first_years(ask)
     for item in served:
         year = fiscal_year_for(item.day)
         by_year[year].add(item.client.pk)
@@ -123,7 +126,7 @@ def building_services(work, ask):
     for item in shows:
         name = _building(item)
         totals[name] += 1
-        for service in {line.category_name for line in item.lines}:
+        for service in item.booked:
             grid[name, service] += 1
     top = sorted(totals, key=lambda name: (-totals[name], name))[:TOP_BUILDINGS]
     services = [name for name in activity.category_names() if any(grid[building, name] for building in top)]
@@ -148,7 +151,7 @@ def tiles(work, ask):
     last = this.year_earlier()
     now, then = during(work, this), during(work, last)
     clients = [{item.client.pk for item in _served(items)} for items in (now, then)]
-    first = first_years(clients[0] | clients[1])
+    first = first_years(ask)
     new = [sum(1 for pk in found if first.get(pk) == year)
            for found, year in zip(clients, (ask.fiscal_year, ask.fiscal_year - 1))]
     places = [len({_building(item) for item in items} - {NO_BUILDING}) for items in (now, then)]

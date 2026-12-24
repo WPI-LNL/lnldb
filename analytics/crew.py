@@ -94,16 +94,23 @@ def load(ask):
     counting = Hours.objects.filter(event__kind__counts_for_activity=True, hours__gt=0).order_by()
     names = dict(Category.objects.values_list('pk', 'name'))
     crew = Crew()
-    for event, person, hours, own, service, start, end in counting.filter(in_years, **here).values_list(
-            'event', 'user', 'hours', 'category', 'service__category', 'event__datetime_start', 'event__datetime_end'):
+    rows = list(counting.filter(in_years, **here).values_list('event', 'user', 'hours', 'category', 'service__category'))
+    everyone = list(counting.values_list('user', 'event'))
+    # Each event's times once: there are several rows of hours to an event, and reading a time costs more than the rest.
+    # They come last, so hours put in a moment ago have theirs.
+    times = {event: (start, end, _day(start)) for event, start, end in counting.values_list(
+        'event', 'event__datetime_start', 'event__datetime_end').distinct()}
+    for event, person, hours, own, service in rows:
+        start, end, day = times[event]
         if is_impossible(hours, start, end):
             crew.impossible += 1
         else:
-            crew.worked.append(Worked(event, person, _day(start), hours, names.get(own or service, GENERAL)))
+            crew.worked.append(Worked(event, person, day, hours, names.get(own or service, GENERAL)))
     crew.checkins = [CheckedIn(person, _day(start)) for person, start in CrewAttendanceRecord.objects.filter(
         in_years, event__kind__counts_for_activity=True, **here).order_by().values_list('user', 'event__datetime_start')]
-    for person, start in counting.values_list('user', 'event__datetime_start'):
-        crew.years.setdefault(person, set()).add(fiscal_year_for(_day(start)))
+    years = {event: fiscal_year_for(day) for event, (_, _, day) in times.items()}
+    for person, event in everyone:
+        crew.years.setdefault(person, set()).add(years[event])
     chiefs = Position.objects.filter(tier=Position.CHIEF, person__isnull=False, event__isnull=False,
                                      event__datetime_start__lte=timezone.now()).order_by()
     for person, start in chiefs.values_list('person', 'event__datetime_start'):

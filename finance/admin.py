@@ -518,6 +518,7 @@ class RuleOverrideAdmin(admin.ModelAdmin):
     """
     list_display = ('created_on', 'rule', 'content_type', 'object_id', 'reason', 'created_by',
                     'cleared_on')
+    list_select_related = ('content_type', 'created_by')
     list_filter = ('rule',)
     search_fields = ('reason', 'message')
     readonly_fields = ('content_type', 'object_id', 'rule', 'message', 'fingerprint', 'reason',

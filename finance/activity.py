@@ -28,7 +28,7 @@ import datetime
 import decimal
 from collections import OrderedDict
 
-from django.db.models import Prefetch, Q
+from django.db.models import Prefetch, Q, prefetch_related_objects
 from django.utils import timezone
 from django.utils.functional import cached_property
 
@@ -102,34 +102,99 @@ def _as_lists(*names):
     return [Prefetch(name, to_attr='priced_%s' % name) for name in names]
 
 
-def priced_shows(*filters, related=(), priced=True, costs=True):
+#: The columns of an event that a price, :class:`Work` or a chart reads. An event has three times as many, and a long list
+#: spent most of its time loading them. Any other is still there, at a query for each event that asks, so add it here.
+EVENT_COLUMNS = ('polymorphic_ctype', 'kind', 'event_name', 'location', 'submitted_on', 'datetime_start', 'datetime_end',
+                 'time_unknown', 'state', 'billing_org', 'lnl_own', 'category_override')
+COLUMNS_2019 = ('workday_fund', 'is_sga_funded', 'pricelist', 'uses_new_discounts', 'frozen_rental_fee_percent')
+LEVELS_2012 = ('lighting', 'sound', 'projection')
+
+#: The categories of the extras a 2012 event counts.
+LEGACY_EXTRA_CATEGORIES = ('Lighting', 'Sound', 'Projection', 'Misc')
+
+
+def _put_rows(shows, name, rows, *columns):
+    """
+    Give each show a plain list named ``name``: the ``columns`` of its rows in
+    ``rows``, as tuples. A model instance for every service booked, each with
+    its own service looked up, took longer than all the arithmetic.
+    """
+    held = {show.pk: [] for show in shows}
+    if held:
+        for event, *values in rows.filter(event__in=held).values_list('event', *columns):
+            held[event].append(values)
+    for show in shows:
+        setattr(show, name, held[show.pk])
+
+
+def _load_booked(new, old, adjusted):
+    """
+    What 2019 events (``new``) and 2012 ones (``old``) booked, as lists on
+    each: ``priced_services`` of ``(service, frozen price)`` and
+    ``priced_extras`` of ``(extra, how many, frozen price)``. ``adjusted`` adds
+    the 2019 events' ``priced_discounts`` and ``priced_fees``, each of
+    ``(its pk, frozen percent, the pks of its categories)``.
+    """
+    from events.models import Discount, Event, EventDiscount, EventFee, Extra, ExtraInstance, Fee, Service, ServiceInstance
+
+    _put_rows(new, 'priced_services', ServiceInstance.objects, 'service', 'frozen_unit_price')
+    _put_rows(new + old, 'priced_extras', ExtraInstance.objects, 'extra', 'quant', 'frozen_unit_price')
+    if old:
+        _put_rows(old, 'priced_services', Event.otherservices.through.objects.order_by('service'), 'service')
+    # After what was booked, so nothing booked a moment ago is missing from them.
+    services = {row.pk: row for row in Service.objects.select_related('category').defer('help_desc')}
+    extras = {row.pk: row for row in Extra.objects.select_related('category').defer('desc')}
+    for show in new:
+        show.priced_services = [(services[pk], frozen) for pk, frozen in show.priced_services]
+    for show in new + old:
+        show.priced_extras = [(extras[pk], quantity, frozen) for pk, quantity, frozen in show.priced_extras]
+    for show in old:
+        levels = [getattr(show, level + '_id') for level in LEVELS_2012]
+        show.priced_services = [(services[pk], None) for pk in levels if pk is not None] + [
+            (services[pk], None) for pk, in show.priced_services]
+    if adjusted:
+        for name, rows, model in (('priced_discounts', EventDiscount.objects, Discount),
+                                  ('priced_fees', EventFee.objects, Fee)):
+            field = model._meta.model_name
+            _put_rows(new, name, rows, field, 'frozen_percent')
+            covered = {}
+            for pk, category in model.categories.through.objects.values_list(field, 'category'):
+                covered.setdefault(pk, set()).add(category)
+            for show in new:
+                setattr(show, name, [(pk, frozen, covered.get(pk, ())) for pk, frozen in getattr(show, name)])
+
+
+def _load_clients(shows):
+    """ The client on each show that names nobody to bill, which is when :func:`client_of` asks for it. """
+    prefetch_related_objects([show for show in shows if show.billing_org_id is None], 'org')
+
+
+def priced_shows(*filters, related=(), priced=True, costs=True, booked=False):
     """
     Every show matching ``filters``, 2019 events and then 2012 ones, each with
     what its price is worked out from loaded, and ``related`` besides: what
     :func:`event_price` and :class:`Work` read.
 
-    ``priced=False`` leaves out the services, extras, discounts and fees, and
+    ``priced=False`` leaves out the services, extras, discounts and fees
+    (``booked=True`` still loads the first two, for ``Work.booked``), and
     ``costs=False`` the hired gear, one-off charges and pull list, for a
     reader that never asks for those figures. Each is several queries and most
     of the time a long list takes.
     """
     from events.models import Event, Event2019
 
-    new, old = Event2019.objects.filter(*filters), Event.objects.filter(*filters)
+    new = Event2019.objects.filter(*filters).only(*EVENT_COLUMNS, *COLUMNS_2019)
+    old = Event.objects.filter(*filters).select_related(None).only(*EVENT_COLUMNS, *LEVELS_2012)
     new_loads, old_loads = list(related), list(related)
     if priced:
-        new = new.select_related('pricelist')
-        old = old.select_related('lighting__category', 'sound__category', 'projection__category')
-        new_loads += [*_as_lists('serviceinstance_set', 'extrainstance_set', 'discount_rows', 'fee_rows'),
-                      'priced_serviceinstance_set__service__category', 'priced_extrainstance_set__extra__category',
-                      'priced_discount_rows__discount__categories', 'priced_fee_rows__fee__categories']
-        old_loads += [*_as_lists('otherservices', 'extrainstance_set'),
-                      'priced_otherservices__category', 'priced_extrainstance_set__extra__category']
+        new_loads.append('pricelist')
     if costs:
         new_loads += _as_lists('rentals', 'arbitraryfees', 'pull_list')
         old_loads += _as_lists('rentals', 'arbitraryfees')
-    yield from new.prefetch_related(*new_loads)
-    yield from old.prefetch_related(*old_loads)
+    new, old = list(new.prefetch_related(*new_loads)), list(old.prefetch_related(*old_loads))
+    if priced or booked:
+        _load_booked(new, old, adjusted=priced)
+    return new + old
 
 
 class Line:
@@ -194,21 +259,16 @@ def _lines_2019(event, book):
     """ A 2019 event's services and extras, priced and with discounts and fees shared out. A frozen price wins. """
     pricelist = event.pricelist_id
     lines = []
-    for instance in event.priced_serviceinstance_set:
-        service = instance.service
-        cost = instance.frozen_unit_price
+    for service, cost in event.priced_services:
         if cost is None and pricelist:
             cost = book.services.get((service.pk, pricelist))
         lines.append(Line(Line.SERVICE, service, service.category, 1,
                           service.base_cost if cost is None else cost))
-    for instance in event.priced_extrainstance_set:
-        extra = instance.extra
-        cost = instance.frozen_unit_price
+    for extra, quantity, cost in event.priced_extras:
         if cost is None and pricelist:
             cost = book.extras.get((extra.pk, pricelist))
         cost = extra.cost if cost is None else cost
-        lines.append(Line(Line.EXTRA, extra, extra.category, instance.quant,
-                          instance.quant * cost))
+        lines.append(Line(Line.EXTRA, extra, extra.category, quantity, quantity * cost))
 
     if not event.uses_new_discounts:
         # Event2019.discount_applied and discount_value.
@@ -223,21 +283,30 @@ def _lines_2019(event, book):
 
     # Event2019.get_discount_values and get_fee_values: each one only with a
     # frozen rate or a price list that gives it one, over the categories it names.
-    for rows, rates, sign in ((event.priced_discount_rows, book.discounts, -1),
-                              (event.priced_fee_rows, book.fees, 1)):
-        for row in rows:
-            adjustment, percent = row.item, row.frozen_percent
+    for rows, rates, sign in ((event.priced_discounts, book.discounts, -1),
+                              (event.priced_fees, book.fees, 1)):
+        for adjustment, percent, categories in rows:
             if percent is None and pricelist:
-                percent = rates.get((adjustment.pk, pricelist))
+                percent = rates.get((adjustment, pricelist))
             if percent is None:
                 continue
-            categories = {category.pk for category in adjustment.categories.all()}
             covered = [line for line in lines if line.category is not None and
                        line.category.pk in categories]
             total = sum((line.amount for line in covered), ZERO)
             if total:
                 _share_out(covered, _percent_of(total, percent), sign)
     return lines
+
+
+def _legacy_extras(event):
+    """ The extras a 2012 event counts, as ``(extra, how many)``. """
+    return [(extra, quantity) for extra, quantity, _ in event.priced_extras
+            if extra.category.name in LEGACY_EXTRA_CATEGORIES]
+
+
+def _lighting_and_sound(event):
+    """ The two services of a 2012 event with both, which are its first two and get 15% off, else none. """
+    return [service for service, _ in event.priced_services[:2]] if event.lighting_id and event.sound_id else []
 
 
 def _lines_legacy(event):
@@ -247,16 +316,12 @@ def _lines_legacy(event):
     lighting and sound services when the show has both.
     """
     lines = [Line(Line.SERVICE, service, service.category, 1, service.base_cost)
-             for service in (event.lighting, event.sound, event.projection)
-             if service is not None]
-    lines += [Line(Line.SERVICE, service, service.category, 1, service.base_cost)
-              for service in event.priced_otherservices]
-    lines += [Line(Line.EXTRA, instance.extra, instance.extra.category, instance.quant,
-                   instance.quant * instance.extra.cost)
-              for instance in event.priced_extrainstance_set
-              if instance.extra.category.name in ('Lighting', 'Sound', 'Projection', 'Misc')]
-    if event.lighting is not None and event.sound is not None:
-        discount = money((event.lighting.base_cost + event.sound.base_cost) * OLD_DISCOUNT_RATE)
+             for service, _ in event.priced_services]
+    lines += [Line(Line.EXTRA, extra, extra.category, quantity, quantity * extra.cost)
+              for extra, quantity in _legacy_extras(event)]
+    both = _lighting_and_sound(event)
+    if both:
+        discount = money(sum(service.base_cost for service in both) * OLD_DISCOUNT_RATE)
         _share_out(lines[:2], discount, -1)
     return lines
 
@@ -293,15 +358,9 @@ def event_price(event, book):
             return before_sga - services - gear - rental_fee
         return before_sga
     if isinstance(event, Event):
-        total = sum((service.base_cost for service in (event.lighting, event.sound, event.projection)
-                     if service is not None), ZERO)
-        total += sum((service.base_cost for service in event.priced_otherservices), ZERO)
-        total += sum((instance.quant * instance.extra.cost for instance in event.priced_extrainstance_set
-                      if instance.extra.category.name in ('Lighting', 'Sound', 'Projection', 'Misc')),
-                     ZERO)
-        if event.lighting is not None and event.sound is not None:
-            total -= (decimal.Decimal(event.sound.base_cost + event.lighting.base_cost)
-                      * OLD_DISCOUNT_RATE)
+        total = sum((service.base_cost for service, _ in event.priced_services), ZERO)
+        total += sum((quantity * extra.cost for extra, quantity in _legacy_extras(event)), ZERO)
+        total -= sum((service.base_cost for service in _lighting_and_sound(event)), ZERO) * OLD_DISCOUNT_RATE
         return total + oneoffs
     return getattr(event, 'cost_total', ZERO)
 
@@ -326,10 +385,33 @@ class Work:
         self.lines = lines
         self.billed = billed
         self.day = timezone.localtime(event.datetime_start).date()
-        self.client = client_of(event)
-        answer = client_type_answer(event)
-        self.client_type, self.is_external = answer.group, answer.external
         self.is_sga_funded = getattr(event, 'is_sga_funded', False)
+
+    @cached_property
+    def client(self):
+        return client_of(self.event)
+
+    @cached_property
+    def _answer(self):
+        return client_type_answer(self.event)
+
+    @property
+    def client_type(self):
+        return self._answer.group
+
+    @property
+    def is_external(self):
+        return self._answer.external
+
+    @cached_property
+    def booked(self):
+        """
+        The names of the service categories the show has a service or an extra
+        in. It needs no price, only what was booked (:func:`load_work` with
+        ``booked=True`` where ``priced`` is off).
+        """
+        extras = (_legacy_extras(self.event) if not hasattr(self.event, 'pricelist_id') else self.event.priced_extras)
+        return {item.category.name for item, *_ in (*self.event.priced_services, *extras)}
 
     @cached_property
     def rental_items(self):
@@ -406,7 +488,8 @@ def _rental_fee(event, rentals):
     return (applicable * decimal.Decimal(percent) / 100).quantize(CENT, rounding=decimal.ROUND_DOWN)
 
 
-def load_work(first=None, last=None, today=None, billed=True, related=(), priced=True, costs=True, filters=()):
+def load_work(first=None, last=None, today=None, billed=True, related=(), priced=True, costs=True, filters=(),
+              booked=False, clients=True):
     """
     Every approved show that ran between ``first`` and ``last`` (and has
     started by now, since a show still to come is a booking, not work done)
@@ -423,9 +506,12 @@ def load_work(first=None, last=None, today=None, billed=True, related=(), priced
     ``costs=False`` leaves out the hired gear, one-off charges and pull list,
     when only the service lines and their value are read. ``priced=False``
     leaves the prices out as well, for shows that are only counted: their
-    ``Work.lines`` is ``None``. What was billed needs both.
+    ``Work.lines`` is ``None``. What was billed needs both. ``booked=True``
+    with it loads what each show booked all the same, for ``Work.booked``.
+    ``clients=False`` leaves out who the shows were for, for a reader that
+    never asks: ``Work.client`` and ``client_type`` would each be a query.
     """
-    from events.models import Event2019
+    from events.models import BaseEvent, Event2019
 
     from finance.calculators import event_billed, price_multibilled
 
@@ -435,9 +521,14 @@ def load_work(first=None, last=None, today=None, billed=True, related=(), priced
         # A show later today is still to come. A day in the past, as a report or a test passes, is whole.
         filters = (*filters, Q(datetime_start__lte=timezone.now()))
 
-    bills = ('billings', 'multibillings__events') if billed else ()
-    shows = list(priced_shows(started_between(first, last), WENT_AHEAD, Q(kind__counts_in_stats=True), *filters,
-                              related=('billing_org', 'org', *bills, *related), priced=priced, costs=costs))
+    # Sharing out a multi-bill needs to know which events are on it, and nothing else about them.
+    on_bill = Prefetch('multibillings__events', BaseEvent.objects.non_polymorphic().only('pk'))
+    bills = ('billings', on_bill) if billed else ()
+    shows = priced_shows(started_between(first, last), WENT_AHEAD, Q(kind__counts_in_stats=True), *filters,
+                         related=(*(('billing_org',) if clients else ()), *bills, *related), priced=priced, costs=costs,
+                         booked=booked)
+    if clients:
+        _load_clients(shows)
     prices = Prices()
     if billed:
         price_multibilled(shows, prices, loaded=shows)
@@ -466,9 +557,10 @@ def load_coming(states, today=None, related=(), priced=True, filters=()):
               else started_between(today + datetime.timedelta(days=1)))
     book = PriceBook() if priced else None
     shows = [event for event in priced_shows(starts, Q(state__in=states, costs_billed=False, kind__counts_in_stats=True),
-                                             *filters, related=('billing_org', 'org', *related), priced=priced,
+                                             *filters, related=('billing_org', *related), priced=priced,
                                              costs=False)
              if isinstance(event, Event2019)]
+    _load_clients(shows)
     out = [Work(event, _lines_2019(event, book) if priced else None, None) for event in shows]
     out.sort(key=lambda work: (work.event.datetime_start, work.event.pk))
     return out

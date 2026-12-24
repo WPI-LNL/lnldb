@@ -24,8 +24,8 @@ How it works
   chart.
 - It loads only the days a chart reads (``charts.stretches``): last fiscal year and this one, the older years asked
   for, and the two terms of the second chart where those are older still. Shows older than last fiscal year are loaded
-  without their prices (their ``lines`` is ``None``) unless the first chart counts service value or is split by
-  service. The Projection switch is a filter on the load. A chart's CSV loads the older years only for a chart marked
+  without their prices (their ``lines`` is ``None``) unless the first chart counts service value. Split by service, or on
+  *Clients*, a show is loaded with what it booked and no prices (``Work.booked``). The Projection switch is a filter on the load. A chart's CSV loads the older years only for a chart marked
   ``all_years`` in ``CHARTS``, so mark a new chart that reads ``ask.years``.
 - Tests, called-off events and events still to come are left out, as in finance's reports, except where a chart shows what
   is booked. An event later today is still to come.
@@ -283,8 +283,8 @@ needs no view, template or script.
    empty database, on invented events and for the number of queries.
 
 A comparison or a breakdown for the first chart is a row in ``COUNTS``, ``SPLITS`` or ``PER`` in the same file. A split
-that reads a show's priced lines says ``priced=True``, so the shows older than last fiscal year are loaded with their
-prices for it; a count in ``MONEY`` gets them without being told. A chart
+that reads which services a show booked says ``booked=True``, so the shows older than last fiscal year are loaded with
+those for it; a count in ``MONEY`` gets them without being told. A chart
 that offers a choice of its own gives ``Chart`` a ``selects`` function, and reads the choice from the ``Ask``.
 
 ``static/js/analytics.js`` draws any answer with Chart.js, in the site's colors in both modes. A series names its

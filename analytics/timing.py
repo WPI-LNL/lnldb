@@ -1,5 +1,5 @@
 """The Timing tab: when LNL is busy and how far ahead people ask. It counts events and never reads a price."""
-from collections import Counter
+from collections import Counter, defaultdict
 
 from django.utils import timezone
 
@@ -30,7 +30,7 @@ NOTES = (
 
 def load(ask):
     ask.term = None
-    return charts.load(ask, recent_priced=False)
+    return charts.load(ask, recent_priced=False, clients=False)
 
 
 def selects(ask):
@@ -116,9 +116,10 @@ def at_once(work):
 
 def overlaps(work, ask):
     """How many days had two events running at once, and three or more, each year."""
-    years, found = sorted(ask.years), {}
-    for year in years:
-        found[year] = at_once([item for item in work if fiscal_year_for(item.day) == year])
+    years, by_year = sorted(ask.years), defaultdict(list)
+    for item in work:
+        by_year[fiscal_year_for(item.day)].append(item)
+    found = {year: at_once(by_year[year]) for year in years}
     two = [sum(1 for most in found[year][1].values() if most == 2) for year in years]
     more = [sum(1 for most in found[year][1].values() if most > 2) for year in years]
     return Answer(year_labels(ask), [Series('Two at once', two, COLORS[0]), Series('Three or more', more, COLORS[1]),

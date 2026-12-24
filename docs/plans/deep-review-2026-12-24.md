@@ -10,7 +10,7 @@ Security findings are in `deep-review-2026-12-24-private.md`, which git does not
 
 - Baseline (d7df900e): 4,203 tests, with only the three that always fail on Windows. `flake8 --select F,E722` clean outside old migrations. `makemigrations --check` clean. The migrations the branch adds pass forward and back on SQLite and MariaDB.
 - Sweep 1, UI: done. Three readers photographed the analytics tabs, the reports and charges, and one page of each kind in the rest of the site, at phone, tablet and desktop width in both color modes, as an ordinary officer, a member and signed out. 4,218 tests, the same three failing.
-- Sweep 2, speed: not started.
+- Sweep 2, speed: done. Two readers measured every analytics page and 617 pages of the rest of the site, before and after, on a copy of the database. 4,231 tests, the same three failing. No migration.
 - Sweep 3, structure: not started.
 - Sweep 4, documentation: not started.
 - Sweep 5, security and permissions: not started.
@@ -27,6 +27,10 @@ To be written when the six sweeps are done.
 ### Sweep 1: UI
 
 - (UI) *Sort the charges* can read as putting them in order. Rename it *Place the charges*? I'd rename it. Left as it is.
+
+### Sweep 2: speed
+
+- (Speed) The admin's event form lists every account in eight drop-downs: 2 MB and about 2 seconds. Use typed ids with a magnifying glass, as other admin forms do, or leave it? I'd change it. Left, because it would look different.
 
 ## Fixed
 
@@ -53,6 +57,17 @@ To be written when the six sweeps are done.
 - **Finance:** the dashboard's note about client types was out of date, and undoing one entry asked to "Remove all 1 entry".
 - **Top bar:** with every area shown it was wider than the page at about 1000 pixels. The search box is narrower there.
 
+### Sweep 2: speed
+
+- **Analytics:** an event is loaded with only the columns something reads, what it booked comes as plain rows, and clients and prices are loaded only where a chart asks. Processor time for a page, three years then ten: Overview 169 to 120 ms and 354 to 201, Timing 111 to 70 and 328 to 141, Clients 272 to 130 and 609 to 286, Money 156 to 125 and 531 to 359, Crew 240 to 182 and 474 to 396.
+- **Analytics:** percentage charges on multi-bills are priced together. Money over ten years went from 472 queries to 101 with 46 such charges, and the charges list from 440 to 77.
+- **Analytics:** when a client was new is one query with no list of clients in it, 106 ms to 6 ms. The workbook works a cell's style out once a column, 1607 to 1083 ms over ten years. Heatmaps read the page's colors once a drawing and not once a cell.
+- **Analytics:** 730 answers (410 mixes of choices, every CSV, every report and the workbook, for three sorts of reader) were compared before and after, and none differs.
+- **Admin lists:** hours, crew chief reports, extras and surveys asked three queries a row (309 to about 10, 230 ms to 50). The people list asked 821 and asks 9, price lists 213 to 27, clients 136 to 14. Quotes, survey responses, radios and their logs, temp cards, key rings, the lockbox log, film showings, rule overrides and charge rules had the same fault.
+- **My workorders:** a query for each client someone is on (a page that took 700 ms takes 460 for someone on many).
+- **Finance:** a query for each line on a funding request's page and on the encumbrance form.
+- **Client categories:** reading them costs finance's pages no query a row and at most one a page.
+
 ## Left alone
 
 ### Sweep 1: UI
@@ -61,3 +76,10 @@ To be written when the six sweeps are done.
 - *Event activity* and *Charges* keep one heading for the first column of every table, because their CSV is one table to filter.
 - Finance's report pages keep their choices in a panel and not in the filter row. It is older than this branch and works.
 - The 500 page is always light, on purpose.
+
+### Sweep 2: speed
+
+- Finance's Events page and Billing's Paid tab for all years are slow to draw (questions 15 and 16 of the last review).
+- The crew chief report rule (`events.reports.duties`) loads whole people and events, about a fifth of the Crew tab's time over ten years. The Hall of Shame and the reminders read the same rows, so naming the columns needs care for a small gain.
+- `icons.css` lists every icon, because a quick link can use any of them.
+- Django's own delete pages in the admin ask thousands of queries for a category. Nobody opens them often.

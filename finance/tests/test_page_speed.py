@@ -134,6 +134,27 @@ class PageQueryTests(SeasonFixture, CacheResetMixin, FinanceViewTestCase):
                 few, many = [self.queries(reverse('finance:%s' % name, args=[made.pk])) for made in (two, five)]
                 self.assertLessEqual(many, few)
 
+    def test_a_request_and_an_encumbrance_read_their_lines_once(self):
+        held = encumbrance('A big order', PAID_IN)
+        pages = [reverse('finance:fr-detail', args=[self.request.pk]), reverse('finance:encumbrance-edit', args=[held.pk])]
+        counts = []
+        for more in (2, 3):
+            for number in range(more):
+                line = FRLineItem.objects.create(
+                    funding_request=self.request, name='Line %s.%s' % (more, number),
+                    amount_requested=Decimal('100.00'), amount_awarded=Decimal('100.00'))
+                ParsedTransaction.objects.create(
+                    parent_transaction=self.make_txn('LINE-%s-%s' % (more, number), '-5.00', date=PAID_IN),
+                    amount=Decimal('-5.00'), effective_date=PAID_IN, status=TransactionStatus.SETTLED,
+                    fr_line_target=line, fund_source=fund('legacy'), lnl_spend_category=category())
+                ParsedTransaction.objects.create(
+                    encumbrance=held, amount=Decimal('-30.00'), effective_date=PAID_IN, description='Part %s' % number,
+                    fund_source=fund('legacy'), lnl_spend_category=category())
+            for page in pages:
+                self.queries(page)
+            counts.append([self.queries(page) for page in pages])
+        self.assertEqual(*counts)
+
     def test_a_split_reads_its_dropdowns_once(self):
         lines = []
         for op, parts in (('SPLIT-2', 2), ('SPLIT-5', 5)):
