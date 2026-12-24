@@ -105,8 +105,8 @@ Things that look odd
 
 - **A gray *No term* bar** holds events on days no term is typed in for. Terms are typed in on the
   :doc:`Terms and meetings </help/meetings/term-meetings>` page.
-- **Gray *Not classified*** is events whose client has no Workday fund on file, so the site can't tell a student
-  organization from a department.
+- **Gray *Not classified*** is events whose client has no category and no Workday fund, so the site can't tell a
+  student organization from a department. Give the client a category on its page to fix it.
 - **The services add up to more than the events**, because an event that books lighting and sound counts under both.
 - ***So far*** after a term or a year means it is still running. In the first two charts it stands beside whole terms,
   so expect it to be lower.

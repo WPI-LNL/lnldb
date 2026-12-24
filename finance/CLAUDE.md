@@ -17,7 +17,7 @@ The Treasurer's books: Workday exports are imported into a queue, and every line
 - **Revenue can link to a multi-bill; expenses can't.** Any per-event revenue figure must include the `calculators.multibill_income` shares.
 - **Billing an event freezes its prices** (`events/pricing.py`, connected in `finance/apps.py`), and `finance/activity.py` reads the frozen price first. A correction bill freezes what changed since.
 - **A second bill for an event is always a correction.** Payments are measured against `latest_bill`.
-- `Event2019.is_sga_funded` decides what a show is charged: rentals and one-offs only if it is SGA-funded, otherwise the full price. The client's type never decides it. An event ticked "LNL's own event" is `ClientType.INTERNAL` whatever client it is on.
+- `Event2019.is_sga_funded` decides what a show is charged: rentals and one-offs only if it is SGA-funded, otherwise the full price. The client's type never decides it. What an event *counts* as is `models.client_type_answer`: LNL's own box, the event's own category, the client's category, then the funds. An event ticked "LNL's own event" is `ClientType.INTERNAL` whatever client it is on.
 
 ## More rules that are easy to break
 

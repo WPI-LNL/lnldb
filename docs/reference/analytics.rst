@@ -49,7 +49,7 @@ The Overview tab
   under it. *Clients* counts clients other than LNL itself, so LNL's own events and events with no client are in the
   first two tiles and not in the third.
 - **Events by term.** *Years* is how many fiscal years it covers. It opens as events, by kind, per term. *Count* is events or service value, *Split by* is the
-  kind of event, the client type or the service, and *Per* is the term or the fiscal year. A term is whole and in the
+  kind of event, the client type (outside clients apart from departments) or the service, and *Per* is the term or the fiscal year. A term is whole and in the
   fiscal year its classes start in (``finance.activity.terms_in``), so it agrees with finance's *Event activity*
   report. *Still to come* adds the confirmed events that haven't started (*Booked*) as a paler part of the bar, whatever
   the split, and the ones not confirmed yet if they are asked for (``finance.activity.load_coming``). Nothing else on

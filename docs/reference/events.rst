@@ -784,19 +784,25 @@ order set on the categories in the admin. A service's short name (L1, S2) is an 
 Client categories
 -----------------
 
-Each client has a category (``ClientCategory``): WPI Student Organization, WPI Department, External or Joke/Test to start
-with, edited in the admin. Officers set it on the client form. Code reads its box, never its name. *Expects SGA
+Each client has a category (``ClientCategory``): WPI Student Organization, WPI Department, External, Joke/Test or LNL
+itself to start with, edited in the admin. Officers set it on the client form. Code reads its box, never its name. *Expects SGA
 funding* warns both ways (``clients.sga_warning``): when such a client pays for an event that isn't ticked SGA-funded,
 and when an event is ticked SGA-funded but its payer's category doesn't expect it, which would charge nobody for LNL's
 services. LNL's own events, and payers with no category, are left out. The warning shows to whoever may set SGA-funded
 (``edit_event_fund``) after saving an event and on its Billing tab, and to everyone at Confirm, which still goes ahead,
 because a student organization can pay from its own money and SGA can pay for something unusual.
 
-The category doesn't decide anything about money. Finance's student organization or department still comes from the
-Workday fund (``finance.models.client_type_for``), which is what Workday bills through. When the two disagree, the
+The category never decides what an event is charged; *SGA-funded* does. It does decide what finance and analytics count
+the event as: student organization, department, outside client or LNL's own (*Counts as* on the category, edited in the
+admin). The order is ``finance.models.client_type_answer``: the event's LNL's own box, a category set on the event itself,
+the client's category, the event's Workday fund, the client's Workday fund, else not classified. A category comes before
+any fund on purpose, because a client can have the student organization fund on file and still be a department. One that
+says nothing (Joke/Test) leaves it to the fund. Whoever may set an event's funding (``edit_event_fund``) sees the answer and
+where it came from on the event's Billing tab, and can count that one event as something else there, with a reason. When a
+client's category and fund disagree, the
 client's page says so to those who can see its billing (``clients.fund_mismatch``). Migration 0072 filled in existing
 clients: Personal ones became External, fund 810 a student organization and any other fund a department, and the rest
-were left blank.
+were left blank. ``manage.py load_analytics_choices <file>`` fills in the blank ones from a private list of clients.
 
 The Clients page lists clients that aren't archived, filtered by category. Whoever may archive a client
 (``deprecate_org``, officers) also gets a switch to the archived ones. Archiving and unarchiving are actions in the

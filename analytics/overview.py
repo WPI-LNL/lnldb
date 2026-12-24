@@ -12,7 +12,7 @@ from finance.reports import Column, Stat
 
 from . import charts
 from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, COUNTS, GRAY, LINES, MONEY, MOST, NO_TERM, NOTHING, PER, PURPLE,
-                     STACKED, VALUE_NOTES, YEAR_BEFORE, Answer, Chart, Choice, Select, Series, columns, counting_for,
+                     STACKED, VALUE_NOTES, YEAR_BEFORE, Answer, Chart, Choice, Select, Series, client_group, columns, counting_for,
                      during, per_select, rental_fee_of, shows_this_year, started_terms, years_select)
 
 TITLE = 'Analytics'
@@ -52,7 +52,7 @@ def _by_kind(item, counting):
 
 def _by_client_type(item, counting):
     unknown = item.client_type == ClientType.UNKNOWN
-    return [(activity.CLIENT_GROUPS[item.client_type], counting.of(item), GRAY if unknown else None)]
+    return [(client_group(item), counting.of(item), GRAY if unknown else None)]
 
 
 def _by_service(item, counting):

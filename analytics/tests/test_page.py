@@ -262,7 +262,7 @@ class MoneyPageTests(Shows, ViewTestCase):
         self.assertEqual(rows[0], ['Client type', 'A quarter came to less than', 'Median', 'A quarter came to more than',
                                    'Events', 'Largest'])
         self.assertIn(['Student organizations', '400.00', '400.00', '400.00', '8', '595.00'], rows)
-        self.assertIn(['Departments and external', '', '300.00', '', '2', '300.00'], rows)
+        self.assertIn(['Departments', '', '300.00', '', '2', '300.00'], rows)
         self.assertEqual(self.client.get(self.url, {'csv': 'clients'}).status_code, 404)
 
     def test_it_asks_no_more_as_events_are_added(self):

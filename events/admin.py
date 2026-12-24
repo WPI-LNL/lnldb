@@ -357,8 +357,8 @@ class CategoryAdmin(admin.ModelAdmin):
 
 class ClientCategoryAdmin(admin.ModelAdmin):
     """What sort of client one is. Code reads the boxes, never the name."""
-    list_display = ('name', 'order', 'expects_sga_funding')
-    list_editable = ('order', 'expects_sga_funding')
+    list_display = ('name', 'order', 'counts_as', 'expects_sga_funding')
+    list_editable = ('order', 'counts_as', 'expects_sga_funding')
 
 
 class OrgAdmin(VersionAdmin):

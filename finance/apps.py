@@ -54,8 +54,10 @@ class FinanceConfig(AppConfig):
             'RevenueSource': ('revenue_by_fund',),
         }
 
-        for model_name, cache_keys in cached_models.items():
-            model = getattr(finance_models, model_name)
+        from events.models import ClientCategory
+
+        for model_name, cache_keys in {**cached_models, 'ClientCategory': ('client_categories',)}.items():
+            model = ClientCategory if model_name == 'ClientCategory' else getattr(finance_models, model_name)
 
             def _invalidate(sender, keys=cache_keys, **kwargs):
                 finance_models.reset_finance_cache(*keys)

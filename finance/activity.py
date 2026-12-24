@@ -35,7 +35,7 @@ from django.utils.functional import cached_property
 from events import terms
 from events.states import WENT_AHEAD
 
-from finance.models import (ZERO, ClientType, client_of, client_type_for, fiscal_year_for, money,
+from finance.models import (ZERO, ClientType, client_of, client_type_answer, fiscal_year_for, money,
                             started_between)
 
 #: Who a show was for, as the reports group them. A client on the student
@@ -43,7 +43,7 @@ from finance.models import (ZERO, ClientType, client_of, client_type_for, fiscal
 #: student organization; any other fund is a department or an outside client
 #: billed at full rates; no fund on the event or its client cannot be placed.
 #: An event LNL put on itself is neither, whatever client it is on.
-#: See :func:`finance.models.client_type_for`.
+#: Its client's category says so first. See :func:`finance.models.client_type_answer`.
 CLIENT_GROUPS = OrderedDict((
     (ClientType.STUDENT_ORG, 'Student organizations'),
     (ClientType.DEPARTMENT, 'Departments and external'),
@@ -327,7 +327,8 @@ class Work:
         self.billed = billed
         self.day = timezone.localtime(event.datetime_start).date()
         self.client = client_of(event)
-        self.client_type = client_type_for(event)
+        answer = client_type_answer(event)
+        self.client_type, self.is_external = answer.group, answer.external
         self.is_sga_funded = getattr(event, 'is_sga_funded', False)
 
     @cached_property

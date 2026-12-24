@@ -21,7 +21,7 @@ from events import terms
 from events.models import BaseEvent, Building, Event2019, projection_q
 from events.visibility import visible_to
 from finance import activity
-from finance.models import ZERO, fiscal_year_bounds, fiscal_year_for, started_between
+from finance.models import ZERO, ClientType, fiscal_year_bounds, fiscal_year_for, started_between
 from finance.reports import SERVICE_VALUE_NOTE, Period
 from finance.reports import _day as date_words
 
@@ -329,6 +329,15 @@ def columns(ask):
         # A day no term is typed in for: nothing is guessed, so it gets a column of its own.
         return len(shown) if item.day >= opens else None
     return labels + [NO_TERM], [(term.first, term.last) for term in shown], column
+
+
+#: Who a show was for, as the charts group them: finance's groups, with outside clients apart from departments.
+OUTSIDE = 'Outside clients'
+CLIENT_GROUPS = {**activity.CLIENT_GROUPS, ClientType.DEPARTMENT: 'Departments'}
+
+
+def client_group(item):
+    return OUTSIDE if item.is_external else CLIENT_GROUPS[item.client_type]
 
 
 def in_years(work, ask):

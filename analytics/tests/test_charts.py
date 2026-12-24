@@ -145,7 +145,7 @@ class OverTimeTests(Shows, TestCase):
         answer = self.answer('over-time', split='client')
         figures = self.figures(answer)
         self.assertEqual(figures['Student organizations'][-1], 2)
-        self.assertEqual(figures['Departments and external'][-1], 1)
+        self.assertEqual(figures['Departments'][-1], 1)
         self.assertEqual(figures["LNL's own events"][-1], 1)
         self.assertEqual(figures['Not classified'][-1], 1)
         self.assertEqual({series.label: series.color for series in answer.series}['Not classified'], GRAY)

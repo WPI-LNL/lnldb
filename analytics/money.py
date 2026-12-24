@@ -7,12 +7,12 @@ cost (hired-in gear) and one-off charges are in none of it, so the parts of a ba
 import statistics
 from collections import defaultdict
 
-from finance import activity
 from finance.models import ZERO, ClientType, dollars, fiscal_year_for, money
 from finance.reports import Stat
 
 from . import charts
-from .charts import (COLORS, COUNT, COUNTED_NOTE, MONEY, RANGE, VALUE_NOTES, Answer, Chart, Choice, Series, counting_for,
+from .charts import (CLIENT_GROUPS, COLORS, COUNT, COUNTED_NOTE, MONEY, RANGE, VALUE_NOTES, Answer, Chart, Choice, Series, client_group,
+                     counting_for,
                      during, span, year_labels, year_spans, years_select)
 
 TITLE = 'Money'
@@ -55,7 +55,7 @@ def by_year(work, ask):
 
 
 def _group(item, by):
-    return activity.CLIENT_GROUPS[item.client_type] if by == 'client' else item.event.kind.name
+    return client_group(item) if by == 'client' else item.event.kind.name
 
 
 def typical(work, ask):
@@ -87,7 +87,7 @@ def typical(work, ask):
                            Series('Events', events, COLORS[0], unit=COUNT, drawn=False),
                            Series('Largest', largest, COLORS[0], drawn=False)],
                   dict(TYPICAL.options)[by], unit=MONEY, shape=RANGE, covers=covers,
-                  muted=(activity.CLIENT_GROUPS[ClientType.UNKNOWN],), missing='Fewer than %d events' % FEWEST,
+                  muted=(CLIENT_GROUPS[ClientType.UNKNOWN],), missing='Fewer than %d events' % FEWEST,
                   empty='Too few events to say' if groups else 'No events')
 
 

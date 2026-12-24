@@ -29,7 +29,7 @@ from reversion.models import Version
 from data.views import serve_file
 from data.forms import LinesInlineFormSet
 from emails.generators import EventEmailGenerator
-from events.forms import (AttachmentForm, CrewAssign, EventLocationForm, EventLocationFormSet, EventOccurrenceForm,
+from events.forms import (AttachmentForm, CountsAsForm, CrewAssign, EventLocationForm, EventLocationFormSet, EventOccurrenceForm,
                           ExtraForm, HoursFormSet, MKHoursForm, PullItemForm, RentalForm, WorkdayForm)
 from events.notices import tell_crew
 from events import checkin as checkin_rules
@@ -544,7 +544,38 @@ def _billing_tab(user, event):
                'price_problems': pricing.problems(event), 'loose_lines': pricing.loose_lines(event)}
     if user.has_perm('events.edit_event_fund'):
         context['sga_warning'] = clients.sga_warning(event)
+        from finance.models import client_type_answer  # finance imports the events models
+        context['counts_as'] = client_type_answer(event)
+        if not event.lnl_own:
+            context['counts_as_form'] = CountsAsForm(event=event)
     return context
+
+
+@login_required
+@require_POST
+def set_counts_as(request, id):
+    """Count one event under another client category, with a reason, or clear it. From its Billing tab.
+
+    Allowed on a closed event: it changes no money and nothing about what happened, only which figures it is added up
+    in, as its client's own category does for closed events."""
+    if not request.user.has_perm('events.edit_event_fund'):
+        raise PermissionDenied
+    event = get_object_or_404(BaseEvent, pk=id)
+    back = reverse('events:detail', args=[event.pk]) + '#billing'
+    if event.lnl_own:
+        messages.error(request, "This event is ticked LNL's own, so it counts as LNL's own. Untick that first.")
+        return HttpResponseRedirect(back)
+    form = CountsAsForm(request.POST, event=event)
+    if not form.is_valid():
+        messages.error(request, ' '.join(error for errors in form.errors.values() for error in errors))
+        return HttpResponseRedirect(back)
+    category = form.cleaned_data['category']
+    event.category_override = category
+    event.category_reason = form.cleaned_data['reason'] if category else ''
+    set_revision_comment('Counts as: %s' % (category or 'as its client'), None)
+    event.save(update_fields=['category_override', 'category_reason'])
+    messages.success(request, 'This event now counts as %s.' % (category or 'its client does'))
+    return HttpResponseRedirect(back)
 
 
 class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):

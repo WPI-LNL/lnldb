@@ -91,7 +91,9 @@ def copy_event(event, days, what, user, name=None, location=None, group=None, re
             datetime_start=shifted(event.datetime_start, days), datetime_end=shifted(event.datetime_end, days),
             datetime_setup_complete=shifted(event.datetime_setup_complete, days) if what.times else None,
             time_unknown=event.time_unknown or not what.times, send_survey=event.send_survey,
-            is_sga_funded=event.is_sga_funded, copied_from=event, rescheduled=rescheduled)
+            is_sga_funded=event.is_sga_funded, copied_from=event, rescheduled=rescheduled,
+            # A copy is the same arrangement with the same client, so it counts as the same thing.
+            category_override=event.category_override, category_reason=event.category_reason)
         prepare(copy, user, what.ip)
         visibility = hidden_by_hand(event) if what.visibility == AS_IT_WAS else what.visibility
         if visibility:

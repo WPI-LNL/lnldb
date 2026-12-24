@@ -3111,8 +3111,8 @@ funding requests, and what clients owe on bills sent since the books started.
    ``810-FD`` appears in two unrelated places, and conflating them is a
    mistake this module has already made once.
 
-   Here it is read off **the client's** billing organization: an org that
-   bills through fund 810 is a student organization rather than a university
+   Here it is read off **the client's** billing organization, when its
+   category doesn't say what it counts as: an org that bills through fund 810 is a student organization rather than a university
    department. That inference is sound, and the fund number is
    :attr:`~finance.models.FinanceSettings.student_org_workday_fund` rather
    than a constant, so it can be changed when Workday renumbers.
@@ -3346,10 +3346,11 @@ every pricing path. A show's discounts and fees are shared out across the
 services and extras they apply to, rounded so that each service, each
 category and each show adds up to the cent.
 
-**Who the work was for** is the client type the rest of the app uses: Workday
-fund 810, on the event or else its client, is a student organization, and any
-other fund is a department or an outside client billed at full rates. A show
-with no fund on either cannot be placed. It is listed, but left out of the
+**Who the work was for** is the client type the rest of the app uses
+(``models.client_type_answer``): what the client's category counts as, or with
+no category, Workday fund 810, on the event or else its client, is a student
+organization, and any other fund is a department or an outside client billed at
+full rates. A show with none of these cannot be placed. It is listed, but left out of the
 percentage below.
 
 **The external wear percentage** is the share of the value of LNL's work (and

@@ -66,7 +66,7 @@ class MoneyTests(Shows, TestCase):
         self.assertTrue(self.answer('typical').is_empty)
         self.add(3, self.l2)
         answer = self.answer('typical')
-        self.assertEqual(sorted(answer.labels), ['Departments and external', 'Student organizations'])
+        self.assertEqual(sorted(answer.labels), ['Departments', 'Student organizations'])
         payload = answer.payload()
         self.assertEqual(payload['labels'], ['Student organizations'])
         self.assertEqual([len(series['data']) for series in payload['series']], [1, 1, 1])

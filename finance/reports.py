@@ -1134,9 +1134,9 @@ SERVICE_VALUE_NOTE = ("Service value is what the events app would charge for LNL
                       "are the ones frozen on the event when it was quoted or billed, or else "
                       "its price list's. Hired-in gear, one-off charges and LNL's own gear "
                       "rented out are left out.")
-CLIENT_TYPE_NOTE = ("A client whose Workday fund is 810 is a student organization; any other "
-                    "fund is a department or an outside client, billed at full rates. The "
-                    "fund is read from the event, or else from its client.")
+CLIENT_TYPE_NOTE = ("A client counts as its category says. With no category, one whose Workday fund is 810 "
+                    "is a student organization and any other fund is a department or an outside client, "
+                    "billed at full rates. The fund is read from the event, or else from its client.")
 EVENTS_COUNTED_NOTE = ("Every approved event that ran, up to today; canceled and test events "
                        "are left out. The Event Production / Projection switch does not apply: "
                        "films count under the Projection service.")
@@ -1281,14 +1281,14 @@ def work_split(period, today=None):
     if unplaced['events']:
         count, amount = unplaced['events'], unplaced['value']
         everything = placed + amount
-        warning = ("%s worth %s cannot be placed: neither the event nor its client "
-                   "has a Workday fund on file, so %s left out of the external wear "
+        warning = ("%s worth %s cannot be placed: the client has no category that says, and neither "
+                   "it nor the event has a Workday fund, so %s left out of the external wear "
                    "percentage." % (_plural(count, 'event', 'events'), _dollars(amount),
                                     'it is' if count == 1 else 'they are'))
         if amount and everything:
             warning += (" Counting them all as departmental would make it %s%%; all as "
-                        "student organizations, %s%%. Setting the client's Workday fund in "
-                        "lnldb places them."
+                        "student organizations, %s%%. Giving the client a category "
+                        "places them."
                         % (percent(external['value'] + amount, everything),
                            percent(external['value'], everything)))
         elif not amount:

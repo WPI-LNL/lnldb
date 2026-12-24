@@ -219,6 +219,8 @@ None is scheduled (D1). They are in the order this plan would suggest, but any c
 
 ### Phase 4: client types
 
+**Built 2026-12-24,** on the client categories the site already had. See Progress for what that changed.
+
 It also takes LNL itself out of *Who we work for*: its events aren't ticked *LNL's own*, and the type set on the client is the fix chosen on 2026-12-23. Until then the bar stays.
 
 The one phase that changes events and finance. It moves finance's figures, so read `docs/plans/events-overhaul-dependencies.md` first and report what moved.
@@ -393,3 +395,10 @@ On 2026-12-23 the maintainer answered the rest: D12 to D17, A6, C3, C7 and C8, w
 - 2026-12-24: **Phase 5 built,** the *Clients* tab: new and returning clients, the busiest clients year by year as a heatmap, events per building beside last year, and what each building books. Only the heatmap of clients names anyone, and it follows the same rule as *Who we work for*.
 - 2026-12-24: **Phases 10 and 11 built** together. *Building* and *Funding* are at the top of every tab and are filters on the load. `Milestone` (migration 0003) is edited in the admin, and each chart of terms or years marks it with a numbered dashed line, named in the words under the chart.
 - 2026-12-24: **Phase 7 built,** the *Crew* tab: hours by department or people by term, how the work is shared, who stays as a heatmap, new people, events with no crew chief, and reports written and missing. Not built: trainings and PIT levels passed (the Secretary's and the Head Projectionist's pages have them) and the share of hours with a check-in. Projection hours are the *Projection* department on the first chart.
+- 2026-12-24: **Phase 4 built,** but on `ClientCategory`, which the events overhaul had added since this phase was written, and not on a second list of types beside it.
+  - A category says what it *counts as* (events 0099 and 0100). Finance's one rule, `client_type_answer`, reads the event's LNL's own box, then a category set on the event with a reason, then the client's category, then the funds. Finance still sums outside clients with departments; analytics shows them apart.
+  - A new category, *LNL itself*, takes a client's events out of *Who we work for*. The client for LNL has to be put in it by hand, on its page.
+  - `load_analytics_choices` fills in clients that have no category from the private file, and never changes one a person chose unless told to (`--replace`). It has been run only on a copy.
+  - What moved in finance's figures on that copy: one event, from departments to student organizations, whose client's category and fund disagree. Outside clients leave *not classified* once they are given the External category.
+  - Not needed, so not built: a second permission to edit types. A category is set by whoever may edit clients, and an event's by whoever sets its funding.
+  - The client form still never switches a client between the student organization fund and another one, as before.
