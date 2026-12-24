@@ -264,6 +264,8 @@ The one phase that changes events and finance. It moves finance's figures, so re
 
 ### Phase 8: hired-in gear, and buy or rent
 
+**Built 2026-12-24,** on the *Money* tab. See Progress for what is simpler than what follows.
+
 By far the largest piece. Needs the addendum.
 
 - **Shows:** rented-in spend by equipment type and year; transport, LNL's rental fee, LNL gear rented out and film rights by year; buy or rent for each equipment type (average yearly rental spend beside a typed purchase price, yearly upkeep and the share a purchase would replace, giving the payback in years).
@@ -402,3 +404,9 @@ On 2026-12-23 the maintainer answered the rest: D12 to D17, A6, C3, C7 and C8, w
   - What moved in finance's figures on that copy: one event, from departments to student organizations, whose client's category and fund disagree. Outside clients leave *not classified* once they are given the External category.
   - Not needed, so not built: a second permission to edit types. A category is set by whoever may edit clients, and an event's by whoever sets its funding.
   - The client form still never switches a client between the student organization fund and another one, as before.
+- 2026-12-24: **Phase 8 built,** simpler than planned (migrations analytics 0004 to 0006).
+  - Two charts on *Money*: gear hired in by type (or every charge by what it was for), and buy or rent. *Sort the charges* is the list for people with `analytics.edit_analytics`.
+  - The rules place a charge whenever a page needs it, in memory, so only what a person says is saved. That made the stored automatic rows, the command that kept them in step and the signals on every save unnecessary.
+  - The lists (kinds, equipment types with their prices, rules) are edited in the admin (A6), so there are no pages for them.
+  - Not built: `EventExclusion` (A7). The three events it was for get a kind that doesn't count, as decided on 2026-12-13. Until that is done on a database, their charges stand out on *Every charge by what it was for*.
+  - Checked on a copy: FY25's rental fees match the addendum to the cent.

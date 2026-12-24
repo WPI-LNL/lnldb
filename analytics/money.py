@@ -7,10 +7,12 @@ cost (hired-in gear) and one-off charges are in none of it, so the parts of a ba
 import statistics
 from collections import defaultdict
 
+from django.db.models import Prefetch
+
 from finance.models import ZERO, ClientType, dollars, fiscal_year_for, money
 from finance.reports import Stat
 
-from . import charts
+from . import charts, gear
 from .charts import (CLIENT_GROUPS, COLORS, COUNT, COUNTED_NOTE, MONEY, RANGE, VALUE_NOTES, Answer, Chart, Choice, Series, client_group,
                      counting_for,
                      during, span, year_labels, year_spans, years_select)
@@ -24,6 +26,9 @@ NOTES = (
     "Charged is LNL's own work that the client pays for. SGA-funded, not charged is the same work on events SGA funds, "
     "where the client pays only for hired-in gear and one-off charges. Together they are what the work was worth.",
     "Both come from each event's prices, not its bills or what was paid. For money billed and received, see Finance.",
+    "What a charge was for comes from its name, by rules edited in the admin, unless somebody said. Gear hired in is "
+    "passed on at cost, so it is what clients paid for it too. Years to pay off is the price to buy, over what hiring "
+    "costs a year less the upkeep of owning it.",
     COUNTED_NOTE,
 )
 #: A group with fewer priced events than this has no bar: the middle half of three events says nothing.
@@ -37,9 +42,10 @@ def _worth(ask):
     return counting_for(ask, 'value').of
 
 
-def by_year(work, ask):
+def by_year(data, ask):
     """What the work was worth in each fiscal year, split into what was charged and what an SGA-funded event wasn't. Such
     an event pays for hired-in gear and one-off charges only (``Event2019.cost_total``)."""
+    work, _ = data
     worth, years = _worth(ask), sorted(ask.years)
     charged, not_charged = dict.fromkeys(years, ZERO), dict.fromkeys(years, ZERO)
     for item in work:
@@ -58,9 +64,10 @@ def _group(item, by):
     return client_group(item) if by == 'client' else item.event.kind.name
 
 
-def typical(work, ask):
+def typical(data, ask):
     """What a typical event is worth in each group: the median and the middle half, which a few large shows don't move as
     they would an average. An event with nothing priced on it is left out, and the line under the chart counts them."""
+    work, _ = data
     worth, by, groups, unpriced = _worth(ask), TYPICAL.of(ask), defaultdict(list), 0
     for item in work:
         if fiscal_year_for(item.day) in ask.years:
@@ -92,9 +99,12 @@ def typical(work, ask):
 
 
 def load(ask):
-    """The shows of the years asked for and the last two, all with their prices. No term is followed here."""
+    """The shows of the years asked for and the last two, all with their prices, and the charges on them. No term is
+    followed here."""
     ask.term = None
-    return charts.load(ask, priced=True)
+    # What was hired in for each show is wanted whether or not service value has the fee on it.
+    hired = () if ask.rental_fee else (Prefetch('rentals', to_attr='priced_rentals'),)
+    return charts.load(ask, priced=True, related=hired), gear.for_page(ask)
 
 
 def selects(ask):
@@ -105,12 +115,14 @@ def selects(ask):
 CHARTS = (
     Chart('worth', 'What the work was worth', by_year, wide=True, all_years=True),
     Chart('typical', 'The typical event', typical, lambda ask: [TYPICAL.select(ask)], wide=True, all_years=True),
+    *gear.CHARTS,
 )
 
 
-def tiles(work, ask):
+def tiles(data, ask):
     """What the work of this fiscal year so far was worth, and the two parts it is made of, each with the same days of
     last year under it."""
+    work, _ = data
     this = ask.this_year
     last = this.year_earlier()
     worth = counting_for(ask, 'value')

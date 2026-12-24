@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 
 from django.core.files.base import ContentFile
 from django.db import transaction
+from django.dispatch import Signal
 from django.utils import timezone
 
 from events import crew
@@ -25,6 +26,9 @@ from events.tell import link_to, tell as send
 from events.visibility import is_hidden
 from events.workflow import move
 
+#: Sent with ``original`` and ``copy`` for each sub-rental and one-off charge copied, so an app that keeps something about a
+#: charge (analytics: what it was for) can keep it for the copy. Events never imports such an app.
+charge_copied = Signal()
 #: The same weekday next year.
 YEAR = datetime.timedelta(weeks=52)
 #: The most copies one go can make.
@@ -146,11 +150,13 @@ def _copy_lines(event, copy):
     for line in event.extrainstance_set.all():
         ExtraInstance.objects.create(event=copy, extra=line.extra, quant=line.quant, order=line.order)
     for rental in event.rentals.all():
-        Rental.objects.create(event=copy, name=rental.name, cost=rental.cost, quantity=rental.quantity,
-                              rental_fee_applied=rental.rental_fee_applied)
+        new = Rental.objects.create(event=copy, name=rental.name, cost=rental.cost, quantity=rental.quantity,
+                                    rental_fee_applied=rental.rental_fee_applied)
+        charge_copied.send(sender=Rental, original=rental, copy=new)
     for oneoff in event.arbitraryfees.all():
-        EventArbitrary.objects.create(event=copy, key_name=oneoff.key_name, key_value=oneoff.key_value,
-                                      key_quantity=oneoff.key_quantity)
+        new = EventArbitrary.objects.create(event=copy, key_name=oneoff.key_name, key_value=oneoff.key_value,
+                                            key_quantity=oneoff.key_quantity)
+        charge_copied.send(sender=EventArbitrary, original=oneoff, copy=new)
     copy.applied_fees.add(*event.applied_fees.all())
     copy.applied_discounts.add(*[row.discount for row in event.discount_rows.filter(automatic=False)])
 

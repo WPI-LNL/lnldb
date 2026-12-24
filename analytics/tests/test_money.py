@@ -28,7 +28,7 @@ class MoneyTests(Shows, TestCase):
             answer = self.answer(key)
             self.assertTrue(answer.is_empty and answer.empty, key)
             json.dumps(answer.payload())
-        self.assertEqual([stat.value for stat in money.tiles([], self.ask())], [0, 0, 0])
+        self.assertEqual([stat.value for stat in money.tiles(([], []), self.ask())], [0, 0, 0])
 
     def test_a_year_is_split_into_what_was_charged_and_what_sga_funding_left_uncharged(self):
         funded = self.add(1, self.l2, is_sga_funded=True, uses_new_discounts=True)[0]

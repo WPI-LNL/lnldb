@@ -106,6 +106,36 @@ bills, so every show is loaded with its prices.
   half of its events and a mark at the median. An event with nothing priced is left out and counted under the chart. A
   group with fewer than five priced events (``money.FEWEST``) is in the table and has no bar.
 
+- **Gear we hire in.** What it cost each year by equipment type, or every charge by what it was for. Credits are only in
+  the table.
+- **Buy or rent.** What hiring each type costs in an average whole year. With a purchase price typed in for a type, also
+  what buying it would save a year (the share of the hiring it would replace, less its upkeep) and how many years it takes
+  to pay off.
+
+What charges are for
+--------------------
+
+A charge is anything on an event or a bill that isn't a service or an extra: a sub-rental (``events.Rental``), a one-off
+charge (``EventArbitrary``), a charge on a multi-bill (``finance.MultiBillingCharge``, counted once, in the year of the
+bill's first event) and a priced line of a pull list. LNL's fee on hired-in gear is worked out and never stored.
+
+``analytics/gear.py`` says what each was for. Nothing is saved: the rules are read whenever a page needs them, so a change
+to one shows at once. In order:
+
+1. What a person said (``ChargeChoice``), with the parts of a mixed charge (``ChargeSplit``).
+2. On an event whose kind is priced by its gear, LNL's own gear rented out.
+3. The first ``ChargeRule`` that matches and names a kind, else the kind marked *Charges no rule places*.
+4. For a kind that is gear, the equipment type: the first rule that decides alone, else the words that match, gathered.
+   Several types make it *Mixed package*, unless the others go with the first.
+
+``ChargeKind``, ``EquipmentType`` (with its purchase price, upkeep and how much of the hiring it would replace) and
+``ChargeRule`` are lists edited in the admin, seeded by migration 0005 with words any club would use. A rule that names a
+real event or client is added on the site and never committed.
+
+*Sort the charges* on the Money tab (``/db/analytics/charges/``, ``analytics/sorting.py``) lists the ones nobody has placed
+and the mixed ones first. It takes ``analytics.edit_analytics``, which the Officer group has. Parts that don't add up save
+only with a reason. A copied event keeps what a person said about its charges (``events.copying.charge_copied``).
+
 The Crew tab
 ------------
 
@@ -223,6 +253,13 @@ The Money tab's charts
 .. automodule:: analytics.money
     :members:
     :undoc-members:
+
+.. automodule:: analytics.gear
+    :members:
+    :undoc-members:
+
+.. automodule:: analytics.sorting
+    :members:
 
 -----
 

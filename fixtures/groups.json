@@ -151,6 +151,11 @@
         "analytics"
       ],
       [
+        "edit_analytics",
+        "analytics",
+        "analytics"
+      ],
+      [
         "retrieve_admin_password",
         "devices",
         "laptop"

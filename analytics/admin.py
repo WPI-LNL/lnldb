@@ -2,7 +2,7 @@
 from django.contrib import admin
 from reversion.admin import VersionAdmin
 
-from .models import Milestone
+from .models import ChargeKind, ChargeRule, EquipmentType, Milestone
 
 
 @admin.register(Milestone)
@@ -11,3 +11,28 @@ class MilestoneAdmin(VersionAdmin):
     list_display = ('label', 'day')
     date_hierarchy = 'day'
     search_fields = ('label', 'notes')
+
+
+@admin.register(ChargeKind)
+class ChargeKindAdmin(VersionAdmin):
+    """What a charge can be for."""
+    list_display = ('name', 'order', 'takes_equipment', 'purpose')
+    list_editable = ('order',)
+
+
+@admin.register(EquipmentType)
+class EquipmentTypeAdmin(VersionAdmin):
+    """The sorts of gear LNL hires in, with what buying each would cost, for the Buy or rent chart."""
+    list_display = ('name', 'order', 'purchase_price', 'yearly_upkeep', 'replace_percent', 'purpose')
+    list_editable = ('order', 'purchase_price', 'yearly_upkeep', 'replace_percent')
+    filter_horizontal = ('goes_with',)
+
+
+@admin.register(ChargeRule)
+class ChargeRuleAdmin(VersionAdmin):
+    """How a charge is placed by its name. A change shows on the charts at once: nothing is saved on the charges."""
+    list_display = ('order', 'pattern', 'event_pattern', 'source', 'kind', 'equipment', 'is_word', 'active')
+    list_display_links = ('pattern', 'event_pattern')
+    list_editable = ('order', 'active')
+    list_filter = ('active', 'kind', 'equipment')
+    search_fields = ('pattern', 'event_pattern', 'notes')

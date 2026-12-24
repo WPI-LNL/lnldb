@@ -3,6 +3,7 @@
 {% load static append_get finance_extras %}
 {% block title %}{% if title != 'Analytics' %}{{ title }} | {% endif %}Analytics | Lens and Lights at WPI{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
+{% block page_actions %}{% if title == 'Money' and perms.analytics.edit_analytics %}<a class="btn btn-outline-secondary" href="{% url 'analytics:charges' %}">Sort the charges</a>{% endif %}{% endblock %}
 
 {% block page %}
 <form class="lnl-filters d-print-none" method="get" action="">

@@ -64,6 +64,14 @@ What is on Money
   event: half came to less and half to more. The bar around it is the middle half of the events, so a few very large
   ones don't stretch it. The largest is under *Show figures*.
 
+- **Gear we hire in** shows what sub-rentals cost each year, by sort of gear. Under *Split by* you can see every charge
+  that isn't a service, by what it was for.
+- **Buy or rent** shows what hiring each sort of gear costs in a usual year. Once somebody types in what buying it would
+  cost, it also says how many years that would take to pay off.
+
+The site works out what a charge was for from its name. When it can't tell, or one charge was several sorts of gear,
+*Sort the charges* lists it. Open one, say what it was, and split it into parts if you need to.
+
 These come from the prices on each event, not from bills or payments. Hired-in gear and one-off charges aren't in them,
 so a bill can come to more.
 

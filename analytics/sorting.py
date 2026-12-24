@@ -1,0 +1,164 @@
+"""Saying what a charge was for: the list of charges, and the page for one. For ``analytics.edit_analytics``.
+
+The rules place every charge without saving anything (``gear.py``). Saving here makes a ``ChargeChoice``, which no rule
+changes, and *Go by the rules* takes it back.
+"""
+import reversion
+from django import forms
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required, permission_required
+from django.core.paginator import Paginator
+from django.forms import inlineformset_factory
+from django.http import Http404, HttpResponseRedirect
+from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.utils import timezone
+
+from data.forms import LinesInlineFormSet
+from events.models import BaseEvent, EventArbitrary, Rental
+from events.visibility import visible_to
+from finance.models import ZERO, MultiBillingCharge, dollars, fiscal_year_bounds, fiscal_year_for, money
+
+from .charts import YEARS, Ask, Choice, years_select
+from .gear import Charge, Rules, load
+from .models import ChargeChoice, ChargeKind, ChargeSplit
+
+PAGE = 50
+#: The three tables a charge can be in, by the name it has in an address and on ``ChargeChoice``.
+TABLES = {'rental': Rental, 'oneoff': EventArbitrary, 'multibill': MultiBillingCharge}
+SHOW = Choice('show', 'Show', (('unsure', 'Not placed or mixed'), ('all', 'Every charge'), ('person', 'Set by somebody')))
+
+
+class ChoiceForm(forms.ModelForm):
+    """What one charge was for."""
+
+    class Meta:
+        model = ChargeChoice
+        fields = ('kind', 'equipment', 'split_note')
+        widgets = {'kind': forms.Select(attrs={'class': 'form-select'}),
+                   'equipment': forms.Select(attrs={'class': 'form-select'}),
+                   'split_note': forms.TextInput(attrs={'class': 'form-control'})}
+        labels = {'kind': 'What it was for'}
+        help_texts = {'equipment': 'Only for gear.', 'split_note': "Only when the parts don't come to the charge."}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['kind'].queryset = ChargeKind.objects.exclude(purpose=ChargeKind.Purpose.UNKNOWN)
+
+    def clean(self):
+        cleaned = super().clean()
+        kind = cleaned.get('kind')
+        if kind is not None and not kind.takes_equipment:
+            cleaned['equipment'] = None
+        elif kind is not None and cleaned.get('equipment') is None:
+            self.add_error('equipment', 'Say what sort of gear it was.')
+        return cleaned
+
+
+Splits = inlineformset_factory(
+    ChargeChoice, ChargeSplit, formset=LinesInlineFormSet, fields=('equipment', 'amount'),
+    widgets={'equipment': forms.Select(attrs={'class': 'form-select'}),
+             'amount': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'})})
+
+
+@login_required
+@permission_required('analytics.edit_analytics', raise_exception=True)
+def charges(request):
+    """Every charge of the years asked for and what it was for, the ones nobody has placed first."""
+    today = timezone.localdate()
+    back = int(request.GET['years'] if request.GET.get('years') in YEARS else YEARS[0])
+    year = fiscal_year_for(today)
+    ask = Ask(today, tuple(range(year - back + 1, year + 1)), picks=request.GET)
+    show = SHOW.of(ask)
+    found = [charge for charge in load(fiscal_year_bounds(ask.years[0])[0], today) if charge.pk is not None and (
+        show == 'all' or (charge.unsure if show == 'unsure' else charge.chosen))]
+    found.sort(key=lambda charge: (-abs(charge.amount), charge.day))
+    page = Paginator(found, PAGE).get_page(request.GET.get('page'))
+    seen = _may_see(request.user, {charge.event_pk for charge in page} - {None})
+    return render(request, 'analytics/charges.html', {
+        'page': page, 'count': len(found), 'seen': seen, 'selects': [SHOW.select(ask), years_select(ask)]})
+
+
+def _may_see(user, events):
+    """The ids of the events this person may see by name."""
+    return set(visible_to(user, BaseEvent.objects.filter(pk__in=events)).values_list('pk', flat=True))
+
+
+def _about(source, row):
+    """``(its name, what it comes to, its event or None)``. A percentage on a multi-bill has no amount of its own."""
+    if source == 'rental':
+        return row.name, money(row.totalcost), row.event
+    if source == 'oneoff':
+        return row.key_name, money(row.totalcost), row.event
+    return row.description, row.amounts(ZERO)[0], None
+
+
+def _by_the_rules(source, name, amount, event):
+    """What the rules make of a charge, to start its form on. Nothing is saved until a person saves it."""
+    found = Charge(source, None, name, amount, event.event_name if event is not None else '', None, None,
+                   event is not None and event.kind.priced_by_gear)
+    Rules().place(found)
+    unknown = found.kind is None or found.kind.purpose == ChargeKind.Purpose.UNKNOWN
+    return {'kind': None if unknown else found.kind.pk, 'equipment': found.equipment.pk if found.equipment else None}
+
+
+def _parts_dont_add_up(splits, amount):
+    """How far the parts typed in are from the charge, or 0 with none."""
+    parts = [form.cleaned_data['amount'] for form in splits.forms
+             if form.cleaned_data.get('amount') is not None and not form.cleaned_data.get('DELETE')]
+    return amount - sum(parts, ZERO) if parts else ZERO
+
+
+@login_required
+@permission_required('analytics.edit_analytics', raise_exception=True)
+def charge(request, source, pk):
+    """Say what one charge was for, and split a mixed one into its sorts of gear. Parts that don't add up save only with a
+    reason, and what is left over stays under the charge's own type."""
+    if source not in TABLES:
+        raise Http404
+    row = get_object_or_404(TABLES[source], pk=pk)
+    name, amount, event = _about(source, row)
+    choice = ChargeChoice.objects.filter(**{source: row}).first()
+    back = reverse('analytics:charges')
+    if request.method == 'POST' and 'rules' in request.POST:
+        if choice is not None:
+            with reversion.create_revision():
+                reversion.set_user(request.user)
+                choice.delete()
+        messages.success(request, '%s goes by the rules again.' % name)
+        return HttpResponseRedirect(back)
+    editing = choice or ChargeChoice(**{source: row})
+    initial = None if choice else _by_the_rules('rental' if getattr(row, 'kind', '') == 'rental' else source, name, amount,
+                                                event)
+    form = ChoiceForm(request.POST or None, instance=editing, initial=initial)
+    splits = Splits(request.POST or None, instance=editing, prefix='parts')
+    if request.method == 'POST' and form.is_valid() and splits.is_valid():
+        gap = _parts_dont_add_up(splits, amount)
+        if gap and not form.cleaned_data['split_note']:
+            form.add_error('split_note', "The parts come to %s %s than the charge. Fix them, or say why." % (
+                dollars(abs(gap)), 'less' if gap > 0 else 'more'))
+        else:
+            with reversion.create_revision():
+                reversion.set_user(request.user)
+                saved = form.save(commit=False)
+                saved.chosen_by = request.user
+                saved.save()
+                splits.instance = saved
+                splits.save()
+            messages.success(request, '%s is saved as %s.' % (name, saved.equipment or saved.kind))
+            return HttpResponseRedirect(back)
+    return render(request, 'analytics/charge.html', {
+        'form': form, 'splits': splits, 'name': name, 'amount': amount, 'choice': choice,
+        'event': event if event is not None and event.pk in _may_see(request.user, {event.pk}) else None})
+
+
+def keep_on_copy(sender, original, copy, **kwargs):
+    """Give a copied charge what a person said about the original, its parts too."""
+    column = 'rental' if sender is Rental else 'oneoff'
+    kept = ChargeChoice.objects.filter(**{column: original}).prefetch_related('splits').first()
+    if kept is None:
+        return
+    new = ChargeChoice.objects.create(kind=kept.kind, equipment=kept.equipment, split_note=kept.split_note,
+                                      chosen_by=kept.chosen_by, **{column: copy})
+    ChargeSplit.objects.bulk_create(ChargeSplit(choice=new, equipment=part.equipment, amount=part.amount)
+                                    for part in kept.splits.all())

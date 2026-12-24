@@ -29,9 +29,9 @@ class PermissionTests(ViewTestCase):
     def test_the_permission_has_no_table_behind_it(self):
         permission = Permission.objects.get(codename='view_analytics')
         self.assertEqual((permission.content_type.app_label, permission.name), ('analytics', 'See analytics'))
-        # Nothing but the one permission: no add, change or delete.
+        # Nothing but the app's two permissions: no add, change or delete.
         self.assertEqual(Permission.objects.filter(content_type__app_label='analytics',
-                                                   content_type__model='analytics').count(), 1)
+                                                   content_type__model='analytics').count(), 2)
 
     def test_an_earlier_branchs_permission_of_the_same_name_is_removed(self):
         """Migration 0002: a database that ran the old analytics branch has ``view_analytics`` on another model too,
@@ -244,7 +244,7 @@ class MoneyPageTests(Shows, ViewTestCase):
         response = self.client.get(self.url)
         self.assertOk(response)
         self.assertEqual([card['title'] for card in response.context['cards']],
-                         ['What the work was worth', 'The typical event'])
+                         ['What the work was worth', 'The typical event', 'Gear we hire in', 'Buy or rent'])
         self.assertEqual([select.name for select in response.context['selects']], ['years', 'fee', 'building', 'funding'])
         self.assertContains(response, 'SGA-funded, not charged, FY27 to date')
         self.assertContains(response, escape(SERVICE_VALUE_NOTE), count=1)
