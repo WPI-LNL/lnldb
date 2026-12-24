@@ -9,6 +9,7 @@
 {% block page %}
 {% for org, events in events.items %}
     <h2 class="lnl-section-title{% if not forloop.first %} mt-4{% endif %}">{{ org }}</h2>
+    {% if events %}
     <div class="lnl-table-wrap">
         <table class="table lnl-table lnl-stack-table">
             <thead>
@@ -39,7 +40,8 @@
             </tbody>
         </table>
     </div>
-{% empty %}
-    <p class="lnl-empty-state">No workorders yet. Events show here once a client you belong to has one.</p>
+    {% else %}
+        <p class="lnl-empty">None yet.</p>
+    {% endif %}
 {% endfor %}
 {% endblock %}

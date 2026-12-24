@@ -28,6 +28,11 @@ class MyViewTest(ViewTestCase):
         self.org2 = OrgFactory.create()
         self.org2.associated_users.add(self.user)
 
+    def test_my_wo_with_nothing_to_list(self):
+        page = self.client.get(reverse("my:workorders"))
+        self.assertContains(page, '<p class="lnl-empty">None yet.</p>', html=True)
+        self.assertNotContains(page, '<thead')
+
     def test_my_wo_blank(self):
         response = self.client.get(reverse("my:workorders"))
         self.assertNotContains(response, self.e.event_name)

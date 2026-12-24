@@ -67,6 +67,11 @@ class ClientCategoryTests(ViewTestCase):
         self.org.category = None
         self.assertIsNone(clients.fund_mismatch(self.org))
 
+    def test_a_warning_reads_right_for_any_category(self):
+        outside = OrgFactory.create(name='Touring Company', category=ClientCategory.objects.get(name='External'))
+        event = Event2019Factory.create(billing_org=outside, is_sga_funded=True)
+        self.assertIn('Touring Company is down as External, but', clients.sga_warning(event))
+
     def test_the_clients_page_filters_by_category(self):
         self.user.is_superuser = True
         self.user.save()

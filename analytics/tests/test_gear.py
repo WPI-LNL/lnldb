@@ -121,6 +121,9 @@ class ChartsTests(Charges, TestCase):
         figures = {name: data[-1] for name, data in self.figures(answer).items()}
         self.assertEqual(figures, {'Hired in': 100, "LNL's rental fee": 15, 'Credits': -40})
         self.assertEqual([series.label for series in answer.series if not series.drawn], ['Credits'])
+        self.assertIn('Credits are in the table', answer.covers)
+        EventArbitrary.objects.all().delete()
+        self.assertNotIn('Credits', self.answer('charges', charges='kind').covers)
 
     def test_buy_or_rent_goes_by_whole_years_and_says_when_buying_pays_off(self):
         self.rent('Truss', '9999')  # this year is still running, so it isn't in the average
@@ -196,6 +199,34 @@ class SortingTests(Charges, ViewTestCase):
         self.assertContains(self.client.post(self.address, self.data(equipment='')), 'Say what sort of gear it was')
         self.client.post(self.address, self.data(kind=ChargeKind.objects.get(name='Film rights').pk))
         self.assertIsNone(ChargeChoice.objects.get().equipment)
+
+    def test_a_charge_that_isnt_gear_keeps_no_parts(self):
+        """The page hides them for such a kind, so they are never saved, nor in the way when half filled in."""
+        self.allow()
+        self.client.post(self.address, self.data([(self.lighting_type, '100')]))
+        rights = ChargeKind.objects.get(name='Film rights').pk
+        data = self.data([(self.lighting_type, '')], kind=rights, split_note='Left over')
+        self.assertRedirects(self.client.post(self.address, data), reverse('analytics:charges'))
+        choice = ChargeChoice.objects.get()
+        self.assertEqual((choice.kind_id, choice.equipment, choice.split_note, choice.splits.count()), (rights, None, '', 0))
+        page = self.client.get(self.address)
+        self.assertContains(page, 'data-shown-for="%s"' % page.context['form'].for_gear)
+
+    def test_saving_goes_back_to_the_same_list(self):
+        self.allow()
+        listed = reverse('analytics:charges') + '?show=all&years=10'
+        self.assertContains(self.client.get(listed), self.address + '?show=all&amp;years=10')
+        address = self.address + '?show=all&years=10'
+        self.assertContains(self.client.get(address), 'href="%s"' % listed.replace('&', '&amp;'))
+        self.assertRedirects(self.client.post(address, self.data()), listed)
+        self.assertRedirects(self.client.post(address, {'rules': '1'}), listed)
+
+    def test_a_films_charge_has_the_projection_bar(self):
+        self.allow()
+        self.assertNotContains(self.client.get(reverse('analytics:charges')), 'lnl-row-projection')
+        self.event.kind = self.event.kind.__class__.objects.get(purpose='film')
+        self.event.save()
+        self.assertContains(self.client.get(reverse('analytics:charges')), 'lnl-row-projection')
 
     def test_parts_that_dont_add_up_need_a_reason(self):
         self.allow()

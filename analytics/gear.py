@@ -225,7 +225,8 @@ def spending(data, ask):
     unsure = sum(1 for charge in charges if charge.unsure and (
         by == 'kind' or charge.kind.purpose == ChargeKind.Purpose.HIRED))
     covers = ('What hired-in gear cost, passed on to clients at that price.' if by == 'equipment' else
-              'Every charge that is not a service or an extra. Credits are in the table.')
+              'Every charge that is not a service or an extra.' + (
+                  ' Credits are in the table.' if any(credits.values()) else ''))
     if unsure:
         covers += ' %d %s to be sorted by a person.' % (unsure, 'charge needs' if unsure == 1 else 'charges need')
     series = [each for each in _grouped(groups, years, {})]
@@ -270,7 +271,7 @@ def buy_or_rent(data, ask):
                    Series('Saved a year by buying', [row[3] for row in rows], GRAY, drawn=False),
                    Series('Years to pay off', [row[4] for row in rows], GRAY, unit='count', drawn=False)],
                   'Equipment type', unit=MONEY, shape=BARS, covers=covers, missing='No price typed in, or it never pays off',
-                  empty='No gear hired in a whole year')
+                  empty='No gear hired in before this year')
 
 
 #: The two charts the Money tab adds, each given the shows and the charges.

@@ -24,9 +24,9 @@ def sga_warning(event):
     if payer is None or payer.category is None or event.is_sga_funded == payer.category.expects_sga_funding:
         return None
     if event.is_sga_funded:
-        return "%s is a %s, but this event is ticked SGA-funded, so LNL's services are charged to nobody. Unless SGA " \
+        return "%s is down as %s, but this event is ticked SGA-funded, so LNL's services are charged to nobody. Unless SGA " \
                "really is paying, untick SGA-funded under Billing." % (payer, payer.category)
-    return "%s is a %s, but this event isn't SGA-funded. If SGA is paying, tick SGA-funded under Billing." % (
+    return "%s is down as %s, but this event isn't SGA-funded. If SGA is paying, tick SGA-funded under Billing." % (
         payer, payer.category)
 
 
@@ -45,6 +45,6 @@ def fund_mismatch(org):
         return None
     counts = category.get_counts_as_display().lower() if category.counts_as else (
         'student organization' if fund_says else 'department')
-    return "It is a %s, but its Workday fund (%s) %s the student organization fund. Finance counts it as %s %s, from the " \
+    return "It is down as %s, but its Workday fund (%s) %s the student organization fund. Finance counts it as %s %s, from the " \
            "%s." % (category, org.workday_fund, 'is' if fund_says else "isn't", 'an' if counts[0] in 'aeiou' else 'a',
                     counts, 'category' if category.counts_as else 'fund')

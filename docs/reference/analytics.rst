@@ -132,6 +132,8 @@ to one shows at once. In order:
 ``ChargeRule`` are lists edited in the admin, seeded by migration 0005 with words any club would use. A rule that names a
 real event or client is added on the site and never committed.
 
+Only gear has an equipment type or parts. *Let the rules decide* takes back what a person said, parts and all.
+
 *Sort the charges* on the Money tab (``/db/analytics/charges/``, ``analytics/sorting.py``) lists the ones nobody has placed
 and the mixed ones first. It takes ``analytics.edit_analytics``, which the Officer group has. Parts that don't add up save
 only with a reason. A copied event keeps what a person said about its charges (``events.copying.charge_copied``).
@@ -179,7 +181,8 @@ events and clients the reader may see.
 
 *Yearly workbook* is the same figures as an Excel file (``analytics/workbook.py``): a sheet each for events, charges,
 services and clients, and two of formulas over them, *Summary* and *Buy or rent*. Changing a client's type or a price there
-changes the summaries and nothing on the site. Anything a person typed is written as text, so it can't run as a formula. An
+changes the summaries and nothing on the site. The type is picked from a list, because the
+summaries look for its exact words. Anything a person typed is written as text, so it can't run as a formula. An
 event the reader can't see keeps its row, without its name or client.
 
 What the work was worth

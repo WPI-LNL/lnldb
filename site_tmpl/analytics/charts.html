@@ -6,7 +6,8 @@
 {% block page_actions %}{% if title == 'Money' and perms.analytics.edit_analytics %}<a class="btn btn-outline-secondary" href="{% url 'analytics:charges' %}">Sort the charges</a>{% endif %}{% endblock %}
 
 {% block page %}
-<form class="lnl-filters d-print-none" method="get" action="">
+{# Its own address, not an empty one: that would keep the #chart the last choice left, and jump down to it. #}
+<form class="lnl-filters lnl-chart-menus d-print-none" method="get" action="{{ request.path }}">
     {% for name, value in kept %}{% if name not in page_names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
     {% for select in selects %}{% include 'analytics/_select.html' %}{% endfor %}
     <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>
@@ -20,12 +21,12 @@
 <div class="row g-3">
 {% for card in cards %}
     <div class="{% if card.chart.wide %}col-12{% else %}col-lg-6{% endif %}">
-    <div class="card h-100" id="chart-{{ card.chart.key }}">
+    <div class="card h-100 mb-0" id="chart-{{ card.chart.key }}">
         <div class="card-header"><h2 class="card-title">{{ card.title }}</h2></div>
         <div class="card-body">
             {% if card.selects %}
                 {# The address it sends ends at this card, so the chart that was changed is the one in view. #}
-                <form class="lnl-filters d-print-none" method="get" action="#chart-{{ card.chart.key }}">
+                <form class="lnl-filters lnl-chart-menus d-print-none" method="get" action="#chart-{{ card.chart.key }}">
                     {% for name, value in kept %}{% if name not in card.names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
                     {% for select in card.selects %}{% include 'analytics/_select.html' %}{% endfor %}
                     <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>

@@ -1,7 +1,7 @@
 """Saying what a charge was for: the list of charges, and the page for one. For ``analytics.edit_analytics``.
 
 The rules place every charge without saving anything (``gear.py``). Saving here makes a ``ChargeChoice``, which no rule
-changes, and *Go by the rules* takes it back.
+changes, and *Let the rules decide* takes it back.
 """
 import reversion
 from django import forms
@@ -39,17 +39,20 @@ class ChoiceForm(forms.ModelForm):
                    'equipment': forms.Select(attrs={'class': 'form-select'}),
                    'split_note': forms.TextInput(attrs={'class': 'form-control'})}
         labels = {'kind': 'What it was for'}
-        help_texts = {'equipment': 'Only for gear.', 'split_note': "Only when the parts don't come to the charge."}
+        help_texts = {'split_note': "Only when the parts don't add up to the charge."}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['kind'].queryset = ChargeKind.objects.exclude(purpose=ChargeKind.Purpose.UNKNOWN)
+        kinds = self.fields['kind'].queryset = ChargeKind.objects.exclude(purpose=ChargeKind.Purpose.UNKNOWN)
+        #: The kinds that are gear, as data-shown-for reads them: the only ones with an equipment type and parts.
+        self.for_gear = 'kind:' + ','.join(str(kind.pk) for kind in kinds if kind.takes_equipment)
+        self.fields['equipment'].widget.attrs['data-shown-for'] = self.for_gear
 
     def clean(self):
         cleaned = super().clean()
         kind = cleaned.get('kind')
         if kind is not None and not kind.takes_equipment:
-            cleaned['equipment'] = None
+            cleaned['equipment'], cleaned['split_note'] = None, ''
         elif kind is not None and cleaned.get('equipment') is None:
             self.add_error('equipment', 'Say what sort of gear it was.')
         return cleaned
@@ -75,6 +78,8 @@ def charges(request):
     found.sort(key=lambda charge: (-abs(charge.amount), charge.day))
     page = Paginator(found, PAGE).get_page(request.GET.get('page'))
     seen = _may_see(request.user, {charge.event_pk for charge in page} - {None})
+    for charge in page:
+        charge.event_id = charge.event_pk if charge.event_pk in seen else None  # what projection_marks reads
     return render(request, 'analytics/charges.html', {
         'page': page, 'count': len(found), 'seen': seen, 'selects': [SHOW.select(ask), years_select(ask)]})
 
@@ -113,13 +118,14 @@ def _parts_dont_add_up(splits, amount):
 @permission_required('analytics.edit_analytics', raise_exception=True)
 def charge(request, source, pk):
     """Say what one charge was for, and split a mixed one into its sorts of gear. Parts that don't add up save only with a
-    reason, and what is left over stays under the charge's own type."""
+    reason, and what is left over stays under the charge's own type. Only gear has parts. The address keeps the list's filters, so
+    saving goes back to the same list."""
     if source not in TABLES:
         raise Http404
     row = get_object_or_404(TABLES[source], pk=pk)
     name, amount, event = _about(source, row)
     choice = ChargeChoice.objects.filter(**{source: row}).first()
-    back = reverse('analytics:charges')
+    back = reverse('analytics:charges') + ('?' + request.GET.urlencode() if request.GET else '')
     if request.method == 'POST' and 'rules' in request.POST:
         if choice is not None:
             with reversion.create_revision():
@@ -132,8 +138,9 @@ def charge(request, source, pk):
                                                 event)
     form = ChoiceForm(request.POST or None, instance=editing, initial=initial)
     splits = Splits(request.POST or None, instance=editing, prefix='parts')
-    if request.method == 'POST' and form.is_valid() and splits.is_valid():
-        gap = _parts_dont_add_up(splits, amount)
+    is_gear = form.is_valid() and form.cleaned_data['kind'].takes_equipment
+    if request.method == 'POST' and form.is_valid() and (not is_gear or splits.is_valid()):
+        gap = _parts_dont_add_up(splits, amount) if is_gear else ZERO
         if gap and not form.cleaned_data['split_note']:
             form.add_error('split_note', "The parts come to %s %s than the charge. Fix them, or say why." % (
                 dollars(abs(gap)), 'less' if gap > 0 else 'more'))
@@ -143,12 +150,15 @@ def charge(request, source, pk):
                 saved = form.save(commit=False)
                 saved.chosen_by = request.user
                 saved.save()
-                splits.instance = saved
-                splits.save()
+                if is_gear:
+                    splits.instance = saved
+                    splits.save()
+                else:
+                    saved.splits.all().delete()
             messages.success(request, '%s is saved as %s.' % (name, saved.equipment or saved.kind))
             return HttpResponseRedirect(back)
     return render(request, 'analytics/charge.html', {
-        'form': form, 'splits': splits, 'name': name, 'amount': amount, 'choice': choice,
+        'form': form, 'splits': splits, 'back': back, 'name': name, 'amount': amount, 'choice': choice,
         'event': event if event is not None and event.pk in _may_see(request.user, {event.pk}) else None})
 
 

@@ -42,6 +42,8 @@ class CrewTests(Shows, TestCase):
         CrewAttendanceRecord.objects.create(event=self.film, user=self.ada)
         answer = self.answer('crew-hours', per='year', picks={'crew': 'people'})
         self.assertEqual(self.figures(answer), {'People who worked': [0, 1, 3]})
+        self.assertIn('worked in two years counts in both', answer.covers)
+        self.assertIn('worked in two terms counts in both', self.answer('crew-hours', picks={'crew': 'people'}).covers)
 
     def test_impossible_hours_are_left_out_and_counted(self):
         # The film ran three hours, so 75 is the most anyone could have.
@@ -67,6 +69,13 @@ class CrewTests(Shows, TestCase):
         self.assertEqual((rows['FY25'][:3], rows['FY26'][:2]), ([100, 0, None], [100, None]))
         self.assertEqual(rows['FY26'][-1], 1)
         self.assertEqual(self.figures(self.answer('newcomers'))['Worked for the first time'], [1, 1, 1])
+
+    def test_the_charts_the_menus_dont_narrow_say_so_when_the_page_is_narrowed(self):
+        for key in ('staying', 'newcomers'):
+            self.assertNotIn('Every event counts', self.answer(key).covers)
+            narrowed = self.answer(key, picks={'funding': 'funded'})
+            self.assertIn('Every event counts, whatever building, funding or partition is picked.', narrowed.covers)
+            self.assertFalse(narrowed.is_empty)
 
     def test_events_with_no_chief_and_reports_missing(self):
         kind = self.film.kind.__class__.objects.get(pk=self.last_fall.kind_id)

@@ -16,7 +16,7 @@ from analytics.reports import REPORTS, activity_trends, work_split
 from analytics.tests.test_charts import Shows, new_client
 from data.tests.util import ViewTestCase
 from events import terms
-from events.models import EventArbitrary, Hours, Rental
+from events.models import EventArbitrary, EventKind, Hours, Rental
 from events.tests.generators import OrgFactory, UserFactory
 from finance.models import Billing
 from finance.reports import Period, as_csv
@@ -262,6 +262,38 @@ class PageTests(Shows, ViewTestCase):
         self.assertEqual(self.rows('charges', 'Gear hired in')['Rigging, truss and drape'].cells['y2027'], 100)
         self.assertContains(self.get('charges'), '1 charge needs to be sorted')
 
+    def test_a_warning_links_to_where_it_is_put_right_for_whoever_may(self):
+        self.allow('view_analytics')
+        address = reverse('analytics:charges') + '?years=5'
+        self.assertNotContains(self.get('charges', years='5'), address)
+        self.allow('edit_analytics')
+        self.assertContains(self.get('charges', years='5'), 'href="%s"' % address)
+        Hours.objects.create(event=self.film, user=UserFactory.create(), hours=Decimal('5000'))
+        self.assertContains(self.get('crew'), 'href="%s?years=3"' % reverse('analytics:report', args=['checks']))
+        self.allow('view_hidden_event')
+        self.assertContains(self.get('checks'), '5,000 hours on one row')
+
+    def test_a_films_row_has_the_projection_bar_and_its_word(self):
+        self.allow('view_analytics', 'view_hidden_event')
+        self.film.kind = EventKind.objects.get(purpose='film')
+        self.film.save()
+        Hours.objects.create(event=self.film, user=UserFactory.create(), hours=Decimal('5000'))
+        self.assertContains(self.get('checks'), 'lnl-row-projection', count=1)
+        self.assertContains(self.get('checks'), 'visually-hidden')
+
+    def test_picking_a_year_lets_go_of_the_dates(self):
+        """Dates win over the year, so they are never sent with it."""
+        self.allow('view_analytics')
+        page = self.get('work-split', fy='2026', **{'from': '2025-09-01', 'to': '2025-10-01'}).content.decode()
+        years = page[page.index('<select id="f-fy"'):]
+        self.assertNotIn('name="from"', years[:years.index('</form>')])
+        self.assertIn('href="?fy=2026"', page)
+
+    def test_every_table_is_under_a_heading(self):
+        self.allow('view_analytics')
+        self.assertContains(self.get('crew'), '<h2 class="card-title">Hours by department</h2>', html=True)
+        self.assertContains(self.get('clients'), 'data-lnl-find="#report-tables"')
+
     def test_crew_by_year_and_term_names_nobody(self):
         self.allow('view_analytics')
         rows = self.rows('crew', 'Each year')
@@ -342,6 +374,21 @@ class WorkbookTests(Shows, ViewTestCase):
         self.assertGreater(len(cells), 30)
         for cell in cells:
             self.assertRegex(cell.value, r"^=(COUNTIFS|SUMIFS)\('(Events|Services|Charges)'!")
+
+    def test_a_client_type_is_picked_from_the_words_the_summary_looks_for(self):
+        book = self.download()
+        rule = book['Clients'].data_validations.dataValidation[0]
+        offered = rule.formula1.strip('"').split(',')
+        self.assertLessEqual(set(self.column(book['Clients'], 'Client type')), set(offered))
+        labels = [row[0] for row in book['Summary'].values]
+        for name in offered:
+            self.assertIn(name, labels)
+
+    def test_it_says_which_year_isnt_over_and_prints_one_page_wide(self):
+        book = self.download()
+        self.assertEqual([cell.value for cell in book['Summary'][1]], ['Events', 'FY25', 'FY26', 'FY27 to date'])
+        for title in ('Summary', 'Buy or rent', 'Events'):
+            self.assertTrue(book[title].sheet_properties.pageSetUpPr.fitToPage)
 
     def test_what_people_type_is_never_a_formula(self):
         odd = show('=HYPERLINK("http://example.com")', when(2026, 9, 3), OrgFactory.create(name='=1+1', workday_fund=810))

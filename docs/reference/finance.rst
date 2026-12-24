@@ -3072,8 +3072,8 @@ than netting them, so a month with heavy activity in both directions doesn't
 flatten to nothing. Months with no activity still appear, as gaps are
 themselves informative.
 
-**Client type** is never entered by hand: it is inherited from each event's
-billing organization. Non-event revenue (SGA's payments, donations) has no
+**Client type** is never entered on a line of the ledger: it is inherited from
+each event (``client_type_answer``), mostly from its client's category. Non-event revenue (SGA's payments, donations) has no
 client and is excluded rather than lumped in as "Unknown".
 
 **Expenses and spending** count what has left the account

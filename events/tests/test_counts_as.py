@@ -77,6 +77,8 @@ class CountsAsTests(ViewTestCase):
         self.event.refresh_from_db()
         self.assertEqual((self.event.category_override, self.event.category_reason),
                          (self.external, 'Their alumni paid for it'))
+        self.assertContains(self.client.get(reverse('events:detail', args=[self.event.pk])),
+                            '(set on this event: Their alumni paid for it)')
         self.client.post(address, {'counts-category': self.lnl.pk, 'counts-reason': 'x'})
         self.client.post(address, {'counts-category': '', 'counts-reason': 'left over'})
         self.event.refresh_from_db()

@@ -8,8 +8,10 @@ import statistics
 from collections import Counter, OrderedDict, defaultdict
 from decimal import Decimal
 
+from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 
 from events import terms
 from events.models import BaseEvent, Hours
@@ -559,12 +561,15 @@ def crew(ask, user):
                 if fiscal_year_for(term.classes_start) in ask.years]
     warnings = []
     if loaded.impossible:
-        warnings.append('%s left out, with far more hours than the event lasted. To check lists them.' % _plural(
-            loaded.impossible, 'row of hours is', 'rows of hours are'))
+        warnings.append(format_html(
+            '{} left out, with far more hours than the event lasted. <a href="{}?years={}">To check</a> lists them.',
+            _plural(loaded.impossible, 'row of hours is', 'rows of hours are'),
+            reverse('analytics:report', args=['checks']), len(ask.years)))
     return _report('crew', ask, [Column('line', 'Crew')] + _year_columns(ask), [
         Section('Each year', rows),
         Section('Hours by department', [_year_row(name, {year: tenth(departments[name][year]) for year in years}, ask)
-                                        for name in sorted(departments)], empty='No hours'),
+                                        for name in sorted(departments)],
+                columns=[Column('line', 'Department')] + _year_columns(ask), empty='No hours'),
         Section('Each term', [Row({'term': term.code, 'hours': tenth(by_term[term][0]), 'people': len(by_term[term][1]),
                                    'events': len(by_term[term][2])}) for term in in_years],
                 columns=term_columns, empty='No hours'),
@@ -586,8 +591,13 @@ def charges(ask, user):
     for figures in types.values():
         total.update(figures)
     unsure = sum(1 for charge in found if charge.unsure)
-    warnings = ['%s to be sorted by a person, under Sort the charges on the Money tab.' % _plural(
-        unsure, 'charge needs', 'charges need')] if unsure else []
+    warnings = []
+    if unsure:
+        words = '%s to be sorted by a person.' % _plural(unsure, 'charge needs', 'charges need')
+        if user.has_perm('analytics.edit_analytics'):
+            words = format_html('{} <a href="{}?years={}">Sort the charges</a>', words, reverse('analytics:charges'),
+                                len(ask.years))
+        warnings.append(words)
     return _report('charges', ask, [Column('line', 'Charge')] + _year_columns(ask, Column.MONEY), [
         Section('What it was for', [_year_row(kind.name, kinds[kind], ask)
                                     for kind in sorted(kinds, key=lambda kind: (kind.order, kind.name))], empty='No charges'),
@@ -610,7 +620,8 @@ def checks(ask, user):
     events = visible_to(user, BaseEvent.objects.all())
 
     def linked(pk, name, start, note='', address='events:detail'):
-        return Row({'event': name, 'day': timezone.localtime(start).date()}, url=reverse(address, args=[pk]), note=note)
+        return Row({'event': name, 'day': timezone.localtime(start).date()}, url=reverse(address, args=[pk]), note=note,
+                   event_id=pk)
     about = [Column('event', 'Event'), Column('day', 'Date', Column.DATE)]
     late = events.filter(state__in=UNDECIDED, datetime_end__lt=timezone.now(), datetime_start__gte=first,
                          kind__counts_in_stats=True).order_by('datetime_start')
@@ -627,7 +638,7 @@ def checks(ask, user):
                                           item.client.name if item.client is not None else 'No client on file')
                                    for item in unplaced if item.event.pk in seen], columns=about, empty='None'),
         Section('Far more hours than the event lasted', [
-            linked(pk, name, start, '%s hours on one row' % hours, 'events:add-bulk-crew')
+            linked(pk, name, start, '%s hours on one row' % floatformat(hours, '-2g'), 'events:add-bulk-crew')
             for pk, name, start, end, hours in impossible.values_list(
                 'event', 'event__event_name', 'event__datetime_start', 'event__datetime_end', 'hours')
             if crew_tab.is_impossible(hours, start, end)], columns=about, empty='None'),

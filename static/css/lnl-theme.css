@@ -103,7 +103,8 @@
     /* A series that is only there to compare against (last year), or can't be placed. It stays behind the others,
        so it is darker on a dark page. */
     --lnl-chart-quiet: var(--lnl-muted);
-    /* Events still to come: booked, and not confirmed yet. Paler than what has happened. */
+    /* Events still to come: booked, and not confirmed yet. Nearer the page than what has happened: paler on a light
+       page, darker on a dark one. */
     --lnl-chart-booked: #a0cbe8;
     --lnl-chart-unsure: #f3d9a4;
     /* A heatmap's cells, from nothing to the most, and the figure written on a pale cell and on a strong one. */
@@ -128,6 +129,8 @@
     --lnl-icon-time: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23a3adb8'%3e%3cpath d='M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z'/%3e%3cpath d='M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0'/%3e%3c/svg%3e");
     --lnl-faint: #66717d;
     --lnl-chart-quiet: #66717d;
+    --lnl-chart-booked: #35597d;
+    --lnl-chart-unsure: #7d6636;
     --lnl-heat-0: #2a3138;
     --lnl-heat-1: #243f59;
     --lnl-heat-2: #2a5177;
@@ -595,6 +598,11 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     color: var(--lnl-navbar-faint); pointer-events: none;
 }
 .lnl-search .form-control { padding-left: 1.9rem; min-width: 14rem; }
+/* Every area and the search box have to fit beside each other where the bar has only just stopped folding. */
+@media print, (min-width: 992px) and (max-width: 1199.98px) {
+    .lnl-search .form-control { min-width: 0; width: 9rem; }
+    .lnl-search kbd { display: none; }
+}
 
 .lnl-areabar {
     background-color: var(--bs-body-bg);

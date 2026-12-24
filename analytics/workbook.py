@@ -13,6 +13,8 @@ from collections import Counter
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.worksheet.properties import PageSetupProperties
 
 from finance import activity
 from finance.models import ZERO, fiscal_year_bounds, fiscal_year_for
@@ -26,7 +28,9 @@ NO_CLIENT = 'No client on file'
 #: Money as finance writes it: parentheses below zero, and $0 for nothing.
 MONEY = '$#,##0.00;($#,##0.00);$0'
 DATE = 'yyyy-mm-dd'
-HEAD, HEAD_FILL = Font(bold=True, color='FFFFFF'), PatternFill('solid', fgColor='1F3864')
+#: Every font names its face: a font without one is drawn in another face than the cells around it.
+FACE = {'name': 'Calibri', 'size': 11}
+HEAD, HEAD_FILL = Font(bold=True, color='FFFFFF', **FACE), PatternFill('solid', fgColor='1F3864')
 BAND_FILL, EDIT_FILL = PatternFill('solid', fgColor='D9E1F2'), PatternFill('solid', fgColor='FFF2CC')
 
 
@@ -44,16 +48,25 @@ def _quoted(words):
     return '"%s"' % str(words).replace('"', '""')
 
 
+def _prints_across(sheet, head=None):
+    """Print a sheet sideways and one page wide, with its heading row on every page."""
+    sheet.page_setup.orientation, sheet.sheet_properties.pageSetUpPr = 'landscape', PageSetupProperties(fitToPage=True)
+    sheet.page_setup.fitToHeight = 0
+    sheet.print_title_rows = head
+
+
 class Data:
     """A sheet of rows, which knows the range each of its columns is in."""
 
     def __init__(self, book, title, headers, rows, widths=None, editable=()):
         self.title, self.headers, self.last = title, headers, max(len(rows) + 1, 2)
-        sheet = book.create_sheet(title)
+        sheet = self.sheet = book.create_sheet(title)
+        _prints_across(sheet, '1:1')
         for column, header in enumerate(headers, 1):
             cell = sheet.cell(1, column, header)
             cell.font, cell.fill = HEAD, HEAD_FILL
-            sheet.column_dimensions[get_column_letter(column)].width = (widths or {}).get(header, 14)
+            sheet.column_dimensions[get_column_letter(column)].width = (widths or {}).get(header, max(
+                14, len(header) + 5))  # room for the filter's arrow
         for number, row in enumerate(rows, 2):
             for column, value in enumerate(row, 1):
                 cell = sheet.cell(number, column)
@@ -63,6 +76,8 @@ class Data:
                     cell.number_format = MONEY
                 elif header == 'Date':
                     cell.number_format = DATE
+                if header in ('Event ID', 'Date'):
+                    cell.alignment = Alignment(horizontal='left')  # clear of the name after it
                 if header in editable:
                     cell.fill = EDIT_FILL
         sheet.freeze_panes = 'A2'
@@ -89,14 +104,17 @@ class Sums:
     def __init__(self, book, title):
         self.sheet, self.at = book.create_sheet(title), 1
         self.sheet.column_dimensions['A'].width = 34
+        self.sheet.freeze_panes = 'B1'
+        _prints_across(self.sheet)
 
     def heading(self, words, labels):
         if self.at > 1:
             self.at += 1
         for column, value in enumerate([words, *labels], 1):
             cell = self.sheet.cell(self.at, column, value)
-            cell.font, cell.fill = Font(bold=True), BAND_FILL
+            cell.font, cell.fill = Font(bold=True, **FACE), BAND_FILL
             if column > 1:
+                cell.alignment = Alignment(horizontal='right')  # over its figures
                 self.sheet.column_dimensions[get_column_letter(column)].width = 16
         self.at += 1
 
@@ -160,42 +178,48 @@ def build(ask, user):
         [short_year(fiscal_year_for(item.day)), item.event.pk, line.category_name,
          line.item.name if line.kind == line.EXTRA else line.item.longname, line.quantity, line.net]
         for item in work for line in item.lines], widths={'Service': 20, 'Booked': 36})
-    Data(book, 'Clients', ['Client', 'Client type'], client_sheet_rows, widths={'Client': 36, 'Client type': 24},
-         editable=('Client type',))
+    client_sheet = Data(book, 'Clients', ['Client', 'Client type'], client_sheet_rows,
+                        widths={'Client': 36, 'Client type': 24}, editable=('Client type',))
 
     labels = [short_year(year) for year in years]
+    heads = [label + (' to date' if year == ask.fiscal_year else '') for label, year in zip(labels, years)]
     groups = [*dict.fromkeys([charts.CLIENT_GROUPS[key] for key in charts.CLIENT_GROUPS] + [charts.OUTSIDE])]
-    summary.heading('Events', labels)
+    # The summaries match a type word for word, so it is picked and not typed.
+    pick = DataValidation(type='list', formula1=_quoted(','.join(groups)), allow_blank=False, showErrorMessage=True,
+                          errorTitle='Client type', error='Pick one of the types in the list.')
+    pick.add('B2:B%d' % client_sheet.last)
+    client_sheet.sheet.add_data_validation(pick)
+    summary.heading('Events', heads)
     summary.row('Events held', [events.count(FY=label) for label in labels], money=False)
     summary.row('SGA-funded', [events.count(FY=label, **{'SGA-funded': 'Yes'}) for label in labels], money=False)
-    summary.heading('Money', labels)
+    summary.heading('Money', heads)
     for words, header in (('Service value', 'Service value $'), ("LNL's rental fee", 'Rental fee $'),
                           ('Full price', 'Full price $'), ('Charged', 'Charged $')):
         summary.row(words, [events.add_up(header, FY=label) for label in labels])
-    summary.heading('Events by client type', labels)
+    summary.heading('Events by client type', heads)
     for group in groups:
         summary.row(group, [events.count(FY=label, Client_type=group) for label in labels], money=False)
-    summary.heading('Service value by client type', labels)
+    summary.heading('Service value by client type', heads)
     for group in groups:
         summary.row(group, [events.add_up('Service value $', FY=label, Client_type=group) for label in labels])
-    summary.heading('Service value by service', labels)
+    summary.heading('Service value by service', heads)
     for name in activity.category_names():
         summary.row(name, [booked.add_up('Value $', FY=label, Service=name) for label in labels])
-    summary.heading('Charges by what they were for', labels)
+    summary.heading('Charges by what they were for', heads)
     for kind in ChargeKind.objects.all():
         summary.row(kind.name, [lines.add_up('Amount $', FY=label, What_it_was_for=kind.name) for label in labels])
-    _buy_or_rent(buying, lines, labels, whole=[year < ask.fiscal_year for year in years])
+    _buy_or_rent(buying, lines, labels, heads, whole=[year < ask.fiscal_year for year in years])
     _read_me(readme, labels)
     out = io.BytesIO()
     book.save(out)
     return out.getvalue()
 
 
-def _buy_or_rent(sheet, lines, labels, whole):
+def _buy_or_rent(sheet, lines, labels, heads, whole):
     """What each type costs to hire, by year, and when buying it would pay off, by the prices in the yellow cells."""
     hired = ChargeKind.objects.filter(purpose=ChargeKind.Purpose.HIRED).first()
     types = list(EquipmentType.objects.all())
-    sheet.heading('Gear hired in', labels)
+    sheet.heading('Gear hired in', heads)
     first = sheet.at
     for equipment in types:
         sheet.row(equipment.name, [lines.add_up('Amount $', FY=label, What_it_was_for=hired.name if hired else '',
@@ -231,5 +255,5 @@ def _read_me(sheet, labels):
             'upkeep of owning it.',
             "An event you can't see on the site is here without its name, so the totals hold."), 1):
         cell = sheet.cell(number, 1, words)
-        cell.font, cell.alignment = Font(bold=number == 1), Alignment(wrap_text=True, vertical='top')
+        cell.font, cell.alignment = Font(bold=number == 1, **FACE), Alignment(wrap_text=True, vertical='top')
 

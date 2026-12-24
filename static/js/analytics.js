@@ -33,6 +33,8 @@
     var LONG_LABEL = 24;
     /* How wide the mark at a range's median is. */
     var MARK = 3;
+    /* Milestones nearer than this have their numbers one under the other, each this far down. */
+    var NEAR = 14;
 
     /* A series in its color. The labels the answer calls muted (a day no term covers) are gray, the token the answer
        names as quiet: gray bars, and for lines the gray points of the series' second dataset (apart). */
@@ -125,28 +127,38 @@
     });
 
     /* The milestones: a dashed line on its day, with the number it has in the words under the chart. A chart of bars has
-       a column for each label, and a chart of lines a point, at the middle of its days. */
+       a column for each label, and a chart of lines a point, at the middle of its days. The labels don't always reach the
+       edges of the drawing, so the line is placed along the axis and not across the whole width. */
     Chart.plugins.register({
         afterDatasetsDraw: function (chart) {
             var answer = chart.options.milestones;
             if (!answer) { return; }
             var context = chart.chart.ctx;
             var area = chart.chartArea;
+            var axis = chart.scales['x-axis-0'];
             var many = answer.labels.length;
-            var wide = area.right - area.left;
+            var from = axis.left + axis.paddingLeft;
+            var wide = axis.width - axis.paddingLeft - axis.paddingRight;
+            var before = -NEAR;
+            var down = 0;
             context.save();
             context.strokeStyle = context.fillStyle = token(answer.mark);
+            context.lineWidth = 1;
             context.setLineDash([4, 3]);
-            context.textAlign = 'left';
+            context.font = Chart.defaults.global.defaultFontSize + 'px ' + Chart.defaults.global.defaultFontFamily;
             context.textBaseline = 'top';
             answer.marks.forEach(function (at, index) {
                 var along = answer.shape === 'lines' ? (at - 0.5) / Math.max(many - 1, 1) : at / many;
-                var x = area.left + wide * Math.min(Math.max(along, 0), 1);
+                var x = from + wide * Math.min(Math.max(along, 0), 1);
+                var room = x + 3 + context.measureText(index + 1).width <= chart.chart.width;
                 context.beginPath();
                 context.moveTo(x, area.top);
                 context.lineTo(x, area.bottom);
                 context.stroke();
-                context.fillText(index + 1, x + 3, area.top);
+                down = x - before < NEAR ? down + NEAR : 0;
+                before = x;
+                context.textAlign = room ? 'left' : 'right';
+                context.fillText(index + 1, room ? x + 3 : x - 3, area.top + down);
             });
             context.restore();
         }
@@ -167,7 +179,7 @@
                     var value = series.data[row];
                     var words = String(value) + (answer.percent ? '%' : '');
                     var from = cell._view.base;
-                    if (!value || context.measureText(words).width + 4 > cell._view.x - from || cell._view.height < 12) { return; }
+                    if (!value || context.measureText(words).width + 2 > cell._view.x - from || cell._view.height < 12) { return; }
                     context.fillStyle = token(answer.ink[strength(answer, value) > 3 ? 1 : 0]);
                     context.fillText(words, (from + cell._view.x) / 2, cell._view.y);
                 });
@@ -183,14 +195,22 @@
         var across = answer.shape === 'bars' || range || heat;
         var stacked = answer.shape === 'stacked' || range || heat;
         var tick = answer.unit === 'money' ? money : function (value) { return value + (answer.percent ? '%' : ''); };
-        /* A count's axis has no half events on it. */
-        var figures = {beginAtZero: true, callback: function (value) {
-            return answer.unit === 'money' || value % 1 === 0 ? tick(value) : '';
+        var figures = {beginAtZero: true, callback: tick};
+        /* A count's axis has no half events on it, and no line for one. */
+        var scale = answer.unit === 'money' ? {} : {afterBuildTicks: function (axis) {
+            axis.ticks = axis.ticks.filter(function (value) { return value % 1 === 0; });
         }};
         if (heat) {
             /* A column's name stands under the middle of its cells. */
             figures = {min: 0, max: answer.series.length, stepSize: 0.5, autoSkip: false, maxRotation: 60, callback: function (value) {
                 return value % 1 ? answer.series[Math.floor(value)].label : '';
+            }};
+            /* Chart.js tilts the names by the room between two ticks, which here is half a cell. */
+            scale = {afterCalculateTickRotation: function (axis) {
+                var widest = Math.max.apply(null, answer.series.map(function (series) {
+                    return axis.ctx.measureText(series.label).width;
+                }));
+                if (widest + 6 <= 2 * (axis.getPixelForTick(1) - axis.getPixelForTick(0))) { axis.labelRotation = 0; }
             }};
         }
         var rows = heat ? {categoryPercentage: 1, barPercentage: 1, gridLines: {display: false}} : {};
@@ -228,7 +248,9 @@
                     }}},
                 /* Sideways bars go by the row under the pointer. The nearest bar can be one of another row. */
                 tooltips: {mode: heat ? 'nearest' : (across ? 'y' : 'index'), intersect: heat, displayColors: !range && !heat,
-                    callbacks: {label: function (item, data) {
+                    /* The whole name, where the axis may have cut it. */
+                    callbacks: {title: function (items) { return items.length ? answer.labels[items[0].index] : ''; },
+                    label: function (item, data) {
                         if (heat) {
                             var value = answer.series[item.datasetIndex].data[item.index];
                             return data.datasets[item.datasetIndex].label + ': ' + (value === null ? 'none' : tick(value));
@@ -242,13 +264,14 @@
                     }}
                 },
                 scales: {
-                    xAxes: [{stacked: stacked, ticks: across ? figures : {}, gridLines: {display: !heat}}],
+                    xAxes: [Object.assign({stacked: stacked, ticks: across ? figures : {}, gridLines: {display: !heat}},
+                        across ? scale : {})],
                     /* A long name would be cut off at the canvas's edge, and on a phone would leave the bars little
                        room. The table under the chart has it whole. */
                     yAxes: [Object.assign({stacked: stacked, ticks: across ? {callback: function (label) {
                         var most = canvas.clientWidth < NARROW ? SHORT_LABEL : LONG_LABEL;
                         return String(label).length > most ? String(label).slice(0, most - 1) + '\u2026' : label;
-                    }} : figures}, rows)]
+                    }} : figures}, across ? rows : scale)]
                 }
             }
         });

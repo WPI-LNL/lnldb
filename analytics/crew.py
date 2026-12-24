@@ -121,6 +121,11 @@ def selects(ask):
     return [years_select(ask)]
 
 
+def _not_narrowed(ask):
+    """What to say under a chart that follows people through every event, when the rest of the page is narrowed."""
+    return ' Every event counts, whatever building, funding or partition is picked.' if narrowing(ask) else ''
+
+
 def _whole(hours):
     return int(hours.quantize(Decimal('1')))
 
@@ -134,7 +139,8 @@ def by_term(crew, ask):
             if column(each) is not None:
                 people[column(each)].add(each.person)
         series = [Series('People who worked', [len(found) for found in people], COLORS[0])]
-        covers = 'People with hours or a check-in. Someone who worked in two terms counts in both.'
+        covers = ('People with hours or a check-in. Someone who worked in two %s counts in both.'
+                  % ('years' if ask.per == 'year' else 'terms'))
     else:
         figures, totals = defaultdict(lambda: [ZERO] * len(labels)), Counter()
         for row in crew.worked:
@@ -183,7 +189,7 @@ def sharing(crew, ask):
     series.append(Series('% of hours by the busiest ten', busiest, GRAY, drawn=False))
     covers = 'People by how many hours they worked that year.'
     if busiest[-1] is not None:
-        covers += ' The ten with the most did %s%% of them in %s.' % (busiest[-1], year_labels(ask)[-1])
+        covers += ' The ten with the most did %s%% of the hours in %s.' % (busiest[-1], year_labels(ask)[-1])
     return Answer(year_labels(ask), series, 'Fiscal year', shape=STACKED, covers=covers, empty='No hours',
                   spans=year_spans(ask))
 
@@ -207,7 +213,7 @@ def staying(crew, ask):
                   + [Series('New people', [len(cohorts[year]) for year in rows], GRAY, drawn=False)],
                   'First year', shape=HEAT, percent=True, missing='Not reached yet', empty='No hours',
                   covers='The share of each year\'s new people who worked again later. %s is still running.'
-                         % fy(ask.fiscal_year))
+                         % fy(ask.fiscal_year) + _not_narrowed(ask))
 
 
 def newcomers(crew, ask):
@@ -218,7 +224,7 @@ def newcomers(crew, ask):
     return Answer(year_labels(ask), [Series('Worked for the first time', [first[year] for year in years], COLORS[0]),
                                      Series('Crew chief for the first time', [chiefs[year] for year in years], COLORS[1])],
                   'Fiscal year', shape=LINES, empty='Nobody new', spans=year_spans(ask),
-                  covers='Their first hours, or first event as crew chief, on file.')
+                  covers='Their first hours, or first event as crew chief, on file.' + _not_narrowed(ask))
 
 
 def _yes_or_no(rows, ask, yes, no, covers, empty):

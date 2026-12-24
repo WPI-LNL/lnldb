@@ -2,9 +2,11 @@
 import csv
 import io
 import json
+from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth.models import Permission
+from django.contrib.staticfiles import finders
 from django.urls import reverse
 from django.utils.html import escape
 
@@ -84,7 +86,8 @@ class PageTests(Shows, ViewTestCase):
         self.assertContains(response, 'Events, FY27 to date')
         # Each chart is a heading, and a chart's own form comes back to it and not to the top of the page.
         for key in ('over-time', 'term'):
-            self.assertContains(response, '<form class="lnl-filters d-print-none" method="get" action="#chart-%s">' % key)
+            self.assertContains(response, '<form class="lnl-filters lnl-chart-menus d-print-none" method="get" '
+                                          'action="#chart-%s">' % key)
         for key in response.context['payload']:
             self.assertContains(response, 'id="chart-%s"' % key, count=1)
         self.assertContains(response, '<h2 class="card-title">', count=5)  # and the notes
@@ -92,6 +95,19 @@ class PageTests(Shows, ViewTestCase):
         self.assertContains(response, '<table class="table lnl-table lnl-pin-first">', count=4)
         # The page loads Chart.js itself, after the page is read.
         self.assertContains(response, '<script defer src="/static/js/Chart.bundle.min.js">')
+
+    def test_a_menu_at_the_top_goes_to_the_top_and_not_to_the_chart_changed_last(self):
+        """An empty address would keep the #chart- a chart's own menu left there."""
+        self.assertContains(self.get(), '<form class="lnl-filters lnl-chart-menus d-print-none" method="get" '
+                                        'action="%s">' % reverse('analytics:charts'), count=1)
+
+    def test_the_script_keeps_what_a_browser_showed_to_be_needed(self):
+        script = Path(finders.find('js/analytics.js')).read_text(encoding='utf8')
+        for why, line in (('a cut name is whole in its tooltip', 'answer.labels[items[0].index]'),
+                          ('a milestone is placed along the axis', 'axis.width - axis.paddingLeft - axis.paddingRight')):
+            self.assertIn(line, script, why)
+        self.assertIn('picked.focus({preventScroll: true})',  # the menu that was used keeps the focus, on any page
+                      Path(finders.find('js/lnl.js')).read_text(encoding='utf8'))
 
     def test_the_page_says_how_service_value_is_worked_out(self):
         response = self.get()

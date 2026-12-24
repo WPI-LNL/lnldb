@@ -117,8 +117,8 @@
                     {% include 'finance/partials/_doughnut.html' with rows=client_types canvas_id='fin-chart-clienttypes' empty_text='No event revenue linked yet.' %}
                     {% if client_types %}
                         <p class="fin-chart-note">
-                            Event revenue only. Client type comes from each event&rsquo;s billing
-                            org; Workday fund 810-FD is a student organization.
+                            Event revenue only. A client counts as its category says, or by its Workday
+                            fund when it has no category.
                         </p>
                     {% endif %}
                 </div>

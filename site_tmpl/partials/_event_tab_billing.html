@@ -1,3 +1,4 @@
+{% load crispy_forms_tags %}
 {% load finance_extras %}
 {% load lnldb_tags %}
 {% load markdown_deux_tags %}
@@ -157,14 +158,17 @@
     {% if counts_as %}
         {# Which figures the event is added up in, never what it is charged. For whoever sets its funding. #}
         <div class="lnl-section-head"><h2 class="lnl-section-title">Counts as</h2></div>
-        <p>{% if counts_as.external %}Outside client{% else %}{{ counts_as.group.label }}{% endif %} <span class="text-body-secondary">in finance's and analytics' figures, from {{ counts_as.source }}{% if event.category_reason %}: {{ event.category_reason }}{% endif %}.</span></p>
+        <p>{% if counts_as.external %}Outside client{% else %}{{ counts_as.group.label }}{% endif %} <span class="text-body-secondary">in finance's and analytics' figures ({{ counts_as.source }}{% if event.category_reason %}: {{ event.category_reason }}{% endif %}).</span></p>
         {% if counts_as_form %}
             <details class="lnl-fold">
                 <summary><span class="lnl-fold-sum">Count it as something else</span><span class="lnl-fold-show">Change</span><span class="lnl-fold-hide">Hide</span></summary>
-                <div class="lnl-fold-body"><form method="post" action="{% url 'events:counts-as' event.pk %}" class="lnl-form-inline">
+                <div class="lnl-fold-body"><form method="post" action="{% url 'events:counts-as' event.pk %}">
                     {% csrf_token %}
-                    {% for box in counts_as_form %}<div class="mb-3">{{ box.label_tag }} {{ box }}</div>{% endfor %}
-                    <button type="submit" class="btn btn-outline-secondary">Save</button>
+                    <div class="row">
+                        <div class="col-md-4">{{ counts_as_form.category|as_crispy_field }}</div>
+                        <div class="col-md-8">{{ counts_as_form.reason|as_crispy_field }}</div>
+                    </div>
+                    <button type="submit" class="btn btn-outline-secondary">Save changes</button>
                 </form></div>
             </details>
         {% endif %}

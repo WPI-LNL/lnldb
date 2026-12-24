@@ -1,8 +1,8 @@
 {# What one charge was for, and the parts of a mixed one (analytics.sorting.charge). #}
 {% extends 'base_admin.html' %}
-{% load finance_extras lnldb_tags %}
+{% load crispy_forms_tags finance_extras lnldb_tags %}
 {% block title %}{{ name }} | Analytics | Lens and Lights at WPI{% endblock %}
-{% block page_back %}<a class="lnl-page-back" href="{% url 'analytics:charges' %}">&larr; Charges</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ back }}">&larr; Charges</a>{% endblock %}
 {% block page_title %}{{ name }}{% endblock %}
 {% block page_sub %}{{ amount|money }}{% if event %} &middot; <a href="{% url 'events:detail' event.pk %}">{{ event }}</a>{% endif %}{% if choice.chosen_by %} &middot; Set by {{ choice.chosen_by.name }}{% endif %}{% endblock %}
 
@@ -10,25 +10,24 @@
 <form method="post">
     {% csrf_token %}
     {{ form.non_field_errors }}
-    <div class="row g-3 mb-3">
-        {% for box in form %}
-            <div class="col-md-4">
-                <label class="form-label" for="{{ box.id_for_label }}">{{ box.label }}</label>
-                {{ box }}
-                {% if box.help_text %}<div class="form-text">{{ box.help_text }}</div>{% endif %}
-                {% for error in box.errors %}<div class="text-danger" role="alert">{{ error }}</div>{% endfor %}
-            </div>
-        {% endfor %}
+    <div class="row">
+        <div class="col-md-6">{{ form.kind|as_crispy_field }}</div>
+        <div class="col-md-6">{{ form.equipment|as_crispy_field }}</div>
     </div>
-    <div class="lnl-section-head"><h2 class="lnl-section-title">Parts</h2></div>
-    <p class="text-body-secondary">For one charge that was several sorts of gear. Leave it empty for anything else.</p>
-    {% formset_table splits add_label="Add a part" equipment="Equipment type" amount="Amount" %}
+    {# The parts and their reason show only for a kind that is gear (lnl.js hides what holds the marked line). #}
+    <div>
+        <div class="lnl-section-head"><h2 class="lnl-section-title">Parts</h2></div>
+        <p class="text-body-secondary" data-shown-for="{{ form.for_gear }}">Only for one charge that was several sorts of gear.</p>
+        {% formset_table splits add_label="Add a part" equipment="Equipment type" amount="Amount" %}
+        {{ form.split_note|as_crispy_field }}
+    </div>
     <div class="lnl-form-actions">
         <button type="submit" class="btn btn-primary">Save changes</button>
-        <a class="btn btn-link" href="{% url 'analytics:charges' %}">Cancel</a>
+        <a class="btn btn-outline-secondary" href="{{ back }}">Cancel</a>
     </div>
 </form>
 {% if choice %}
-    <form method="post">{% csrf_token %}<button type="submit" name="rules" value="1" class="btn btn-link text-danger">Go by the rules</button></form>
+    <form method="post">{% csrf_token %}<button type="submit" name="rules" value="1" class="btn btn-link text-danger"
+        data-confirm="Clear what was said about this charge, its parts too, and place it by the rules?" data-confirm-button="Let the rules decide" data-confirm-danger>Let the rules decide</button></form>
 {% endif %}
 {% endblock %}

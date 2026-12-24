@@ -345,7 +345,8 @@ AREAS = [
         Tab('Overview', 'analytics:charts', 'analytics.view_analytics'),
         Tab('Timing', 'analytics:timing', 'analytics.view_analytics'),
         Tab('Clients', 'analytics:clients', 'analytics.view_analytics'),
-        Tab('Money', 'analytics:money', 'analytics.view_analytics'),
+        Tab('Money', 'analytics:money', 'analytics.view_analytics',
+            paths=('/db/analytics/money/', '/db/analytics/charges/')),
         Tab('Crew', 'analytics:crew', 'analytics.view_analytics'),
         # Two of them were finance's, and whoever reads those may still read these two.
         Tab('Reports', 'analytics:reports', ('analytics.view_analytics', 'finance.view_subledger'),
@@ -516,6 +517,7 @@ SYNONYMS = {
     'SGA Funding': ('fr', 'funding request', 'sga', 'budget'),
     'Reports': ('report',),
     'Dashboard': ('finance', 'treasurer'),
+    'Overview': ('charts', 'graphs'),
     'Clients': ('organizations', 'orgs', 'groups'),
     'Surveys': ('survey', 'feedback'),
     'Members': ('people', 'roster', 'crew', 'members'),

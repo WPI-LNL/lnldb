@@ -149,6 +149,11 @@ def over_time(work, ask):
     series = [Series(label, figures[label], colors[label] or next(palette)) for label in kept]
     if rest:
         series.append(Series(OTHER, _other(work, column, split, counting, figures, rest, overlaps), next(palette)))
+    if overlaps:
+        # A line of what was held stops at today. Running on to a term still to come, it would fall to nothing there.
+        for each in series:
+            each.data = [None if index < len(spans) and spans[index][0] > ask.today else figure
+                         for index, figure in enumerate(each.data)]
     series += coming
     if ask.per == 'term' and not any(each.data[-1] for each in series):
         # Every show has a term, so the No term column is left out.

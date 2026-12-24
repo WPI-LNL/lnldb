@@ -89,13 +89,15 @@ def regulars(work, ask):
         totals[item.client.pk] += 1
     top = sorted(totals, key=lambda pk: (-totals[pk], names[pk]))[:TOP_CLIENTS]
     covers = 'Events held each year for the clients with the most.'
-    if len(served) > len(seen):
-        covers += " %d you can't see left out." % (len(served) - len(seen))
+    hidden = len(served) - len(seen)
+    if hidden:
+        covers += " %d you can't see left out." % hidden
     return Answer([names[pk] for pk in top],
                   [Series(label, [counts[pk, year] for pk in top], COLORS[0])
                    for label, year in zip(year_labels(ask), sorted(ask.years))]
                   + [Series('All of them', [totals[pk] for pk in top], GRAY, drawn=False)],
-                  'Client', shape=HEAT, covers=covers, empty='No events you can see')
+                  'Client', shape=HEAT, covers=covers,
+                  empty='No events you can see. %d left out.' % hidden if hidden else 'No events')
 
 
 def _building(item):

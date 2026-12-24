@@ -27,6 +27,9 @@ class ClientsTests(Shows, TestCase):
         answer = self.answer('regulars', visible={self.film.pk})
         self.assertEqual(answer.labels, ['Masque'])
         self.assertIn("4 you can't see left out", answer.covers)
+        self.assertEqual(self.answer('regulars', visible=set()).empty, 'No events you can see. 5 left out.')
+        # With nothing left out, seeing has nothing to do with it.
+        self.assertEqual(self.answer('regulars', picks={'funding': 'funded'}).empty, 'No events')
 
     def test_buildings_count_events_and_what_was_booked_in_them(self):
         hall = LocationFactory.create(building=BuildingFactory.create(name='Example Hall'))

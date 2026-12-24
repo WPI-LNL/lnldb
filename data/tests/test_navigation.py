@@ -11,6 +11,7 @@ from django.urls import resolve, reverse
 from django.utils.http import urlencode
 from urllib.parse import parse_qsl
 
+from data import search
 from data.navigation import AREAS, build_shell, destinations, find_area, find_tab
 
 #: Every link the drop-down menus offered before the shell replaced them
@@ -92,6 +93,12 @@ class ShellTests(TestCase):
                 self.assertIn('<a class="dropdown-item" href="%s">%s</a>' % (a.url, a.label), page)
             if 'Admin site' not in labels:
                 self.assertNotIn('>Admin site<', page)
+
+    def test_go_to_finds_the_analytics_pages_by_what_people_call_them(self):
+        """ Its first tab was called Charts, so that word still opens it, for whoever may see it. """
+        pages = search.KINDS_BY_KEY['pages']
+        self.assertEqual([h.obj.url for h in pages.search(self.admin, ['charts'], {})], [reverse('analytics:charts')])
+        self.assertEqual(pages.search(self.crew, ['charts'], {}), [])
 
     def test_member_without_permissions_sees_only_home(self):
         shell = _shell_for(self.crew, reverse('home'))

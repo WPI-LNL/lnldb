@@ -1,6 +1,6 @@
 {# Every charge on events and what it was for (analytics.sorting.charges). One opens to be changed. #}
 {% extends 'base_admin.html' %}
-{% load finance_extras lnldb_tags %}
+{% load finance_extras lnldb_tags projection_marks %}
 {% block title %}Charges | Analytics | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'analytics:money' %}">&larr; Money</a>{% endblock %}
 {% block page_title %}Charges <span class="lnl-count">{{ count }}</span>{% endblock %}
@@ -15,15 +15,16 @@
     <table class="table lnl-table lnl-stack-table">
         <thead><tr><th>Charge</th><th>Event</th><th>Date</th><th class="lnl-num">Amount</th><th>What it was for</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
         <tbody>
+            {% projection_rows page as films %}
             {% for charge in page %}
-                <tr>
-                    <td data-label="Charge">{{ charge.item }}</td>
+                <tr class="{{ charge|projection_class:films }}">
+                    <td data-col="title">{{ charge.item }}{{ charge|projection_word:films }}</td>
                     <td data-label="Event">{% if charge.event_pk is None %}<span class="lnl-tag">Multi-bill</span>{% elif charge.event_pk in seen %}<a href="{% url 'events:detail' charge.event_pk %}">{{ charge.event }}</a>{% else %}<span class="text-body-secondary">Hidden event</span>{% endif %}</td>
                     <td data-label="Date" class="text-nowrap">{{ charge.day }}</td>
                     <td data-label="Amount" class="lnl-num">{{ charge.amount|money }}</td>
                     <td data-label="What it was for">{{ charge.kind }}{% if charge.equipment %}, {{ charge.equipment }}{% endif %}
                         <div class="text-body-secondary">{% if charge.splits %}Split in {{ charge.splits|length }}{% elif charge.chosen %}Set by somebody{% else %}By the rules{% endif %}</div></td>
-                    <td data-col="actions"><a class="btn btn-outline-primary" href="{% url 'analytics:charge' charge.column charge.pk %}">Change</a></td>
+                    <td data-col="actions"><a class="btn btn-outline-primary" href="{% url 'analytics:charge' charge.column charge.pk %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">Change</a></td>
                 </tr>
             {% endfor %}
         </tbody>

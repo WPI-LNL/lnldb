@@ -238,6 +238,12 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
 .lnl-chart { position: relative; height: 20rem; }
 .lnl-chart.is-tall { height: 30rem; }
 .lnl-chart.is-tallest { height: 60rem; }
+/* On a phone a chart's menus and the page's sit two to a line, each under its label. */
+@media screen and (max-width: 575.98px) {
+    .lnl-chart-menus { gap: .5rem .75rem; }
+    .lnl-chart-menus > .lnl-filter { flex: 1 1 40%; flex-direction: column; align-items: stretch; gap: .25rem; }
+    .lnl-chart-menus > .lnl-filter:has(> .lnl-partition) { flex-basis: 100%; }
+}
 .lnl-chart-covers { margin: .5rem 0; font-size: var(--lnl-fs-caption); color: var(--bs-secondary-color); }
 .lnl-figures > summary { cursor: pointer; color: var(--bs-link-color); }
 .lnl-figures[open] > summary { margin-bottom: .5rem; }

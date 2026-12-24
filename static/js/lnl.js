@@ -932,3 +932,21 @@
         });
     });
 })();
+
+/* A menu that loads the page again as soon as it is picked from (analytics, the clients list). The menu that was used
+   gets the focus back, so someone on a keyboard goes on from it and not from the top of the page. */
+(function () {
+    'use strict';
+
+    var PICKED = 'lnl-picked';
+    try {
+        var picked = document.getElementById(sessionStorage.getItem(PICKED) || '');
+        sessionStorage.removeItem(PICKED);
+        /* Once the page has loaded: going to a place in the address takes the focus away. */
+        if (picked) { window.addEventListener('load', function () { picked.focus({preventScroll: true}); }); }
+        /* As it is on its way down: the menu's own onchange sends the form at once. */
+        document.addEventListener('change', function (event) {
+            if (event.target.matches('.lnl-filters select[id][onchange]')) { sessionStorage.setItem(PICKED, event.target.id); }
+        }, true);
+    } catch (e) { /* no storage: the page starts at its top, as any other does */ }
+}());

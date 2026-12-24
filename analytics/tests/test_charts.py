@@ -471,3 +471,7 @@ class ComingTests(Shows, TestCase):
         work = overview.load(ask)
         self.assertEqual(overview.over_time(work, ask).labels[-2:], ['A26 so far', 'B26 to come'])
         self.assertEqual(overview.tiles(work, ask)[0].value, 4)
+        # Drawn as lines, what was held stops at today and doesn't fall to nothing in a term still to come.
+        for series in self.answer('over-time', split='service').series:
+            self.assertEqual(series.data[-1] is None, series.label != 'Booked', series.label)
+            self.assertIsNotNone(series.data[-2], series.label)
