@@ -312,7 +312,19 @@
         };
     }
 
+    /* A bar or point of a chart of years or terms opens the events held in it. The table under the chart has the same
+       links, for a keyboard. */
+    function opens(canvas, answer) {
+        function link(elements) { return answer.links && elements && elements.length ? answer.links[elements[0]._index] : null; }
+        return {
+            onClick: function (event, elements) { if (link(elements)) { window.location.href = link(elements); } },
+            /* Chart.js hands the elements over last, whatever comes before them. */
+            onHover: function () { canvas.style.cursor = link(arguments[arguments.length - 1]) ? 'pointer' : ''; }
+        };
+    }
+
     function draw(canvas, answer) {
+        var leads = opens(canvas, answer);
         var across = isAcross(answer);
         var stacked = ['stacked', 'range', 'heat'].indexOf(answer.shape) !== -1;
         var bottom = across ? figuresAxis(answer) : {};
@@ -326,6 +338,8 @@
                 heat: answer.shape === 'heat' ? answer : null,
                 milestones: answer.marks.length ? answer : null,
                 maintainAspectRatio: false,
+                onClick: leads.onClick,
+                hover: {onHover: leads.onHover},
                 legend: legend(answer),
                 tooltips: tooltip(answer),
                 scales: {

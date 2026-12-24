@@ -13,8 +13,9 @@ from django.views.decorators.http import require_GET
 from finance.reports import as_csv
 from finance.views.reports import csv_response, file_response
 
-from .charts import YEARS, asked, span
+from .charts import YEARS, asked, not_choices, span
 from .reports import REPORTS, WORKBOOK
+from .views import narrowed
 from .workbook import build
 
 
@@ -54,10 +55,20 @@ def report(request, slug):
         raise Http404
     if not _may_open(request.user, listed):
         raise PermissionDenied
-    built = listed.build(asked(request))
+    ask, narrow = asked(request), []
+    if listed.narrowed:
+        # The year a tab ends at isn't offered: this report's own dates say that.
+        ask, top, more = narrowed(request)
+        narrow = [*top, *more[1:]]
+    built = listed.build(ask)
     if request.GET.get('format') == 'csv':
         return csv_response(as_csv(built.report), built.report.filename)
     return render(request, 'analytics/report.html', {
         'report': built.report, 'selects': built.selects, 'error': built.error, 'takes_dates': listed.takes_dates,
+        # Each form of a narrowed report carries what the others chose (``kept``), all but what it sets itself.
+        'narrow': narrow, 'narrow_names': [select.name for select in narrow],
+        'own_names': [select.name for select in built.selects] + ['from', 'to'],
+        'kept': [(name, value) for name, value in request.GET.items() if value and name != 'format'] if narrow else [],
+        'mistyped': not_choices(request.GET, narrow),
         'printed_on': timezone.localtime(), 'range_from': request.GET.get('from', ''),
         'range_to': request.GET.get('to', '')})

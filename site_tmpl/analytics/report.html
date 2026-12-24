@@ -14,18 +14,29 @@
 {% block page %}
     <div class="lnl-filters d-print-none">
         <form class="lnl-filters mb-0" method="get" action="">
+            {% for name, value in kept %}{% if name not in own_names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
             {% for select in selects %}{% include 'analytics/_select.html' %}{% endfor %}
             <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>
         </form>
         {% if takes_dates %}
             {# A form of its own, because dates win over the year: picking a year has to let go of them. #}
             <form class="lnl-filter flex-wrap" method="get" action="">
+                {% for name, value in kept %}{% if name not in own_names and name != 'fy' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
                 <input type="hidden" name="fy" value="{{ selects.0.chosen }}">
                 <div class="lnl-filter"><label for="f-from">Or from</label><input type="date" id="f-from" name="from" value="{{ range_from }}" class="form-control"></div>
                 <div class="lnl-filter"><label for="f-to">to</label><input type="date" id="f-to" name="to" value="{{ range_to }}" class="form-control" data-not-before="f-from"></div>
                 <button class="btn btn-outline-secondary" type="submit">Show</button>
-                {% if range_from or range_to %}<a class="btn btn-link" href="?fy={{ selects.0.chosen }}">Back to the fiscal year</a>{% endif %}
+                {% if range_from or range_to %}<a class="btn btn-link" href="{% append_to_get from=None to=None fy=selects.0.chosen %}">Back to the fiscal year</a>{% endif %}
             </form>
+        {% endif %}
+        {% if narrow %}
+            {# The menus that narrow a tab, with the same names in the address, so a link from a chart lands narrowed. #}
+            <form class="lnl-filters lnl-chart-menus mb-0" method="get" action="">
+                {% for name, value in kept %}{% if name not in narrow_names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+                {% for select in narrow %}{% include 'analytics/_select.html' %}{% endfor %}
+                <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>
+            </form>
+            <div class="lnl-filter">{% include 'partials/_projection_filter.html' %}</div>
         {% endif %}
         {% if report.slug == 'clients' %}
             <div class="lnl-filter">
@@ -40,6 +51,7 @@
         <div class="text-body-secondary">Printed {{ printed_on|date:"M j, Y" }} by {{ request.user.name }}</div>
     </div>
     {% if error %}<div class="alert alert-warning" role="alert">{{ error }} Showing the fiscal year instead.</div>{% endif %}
+    {% for warning in mistyped %}<div class="alert alert-warning" role="status">{{ warning }}</div>{% endfor %}
     {% for warning in report.warnings %}<div class="alert alert-warning" role="status">{{ warning }}</div>{% endfor %}
     {% if report.stats %}{% include 'partials/_stats.html' with stats=report.stats %}{% endif %}
     <div id="report-tables">{% include 'partials/_report_tables.html' %}</div>

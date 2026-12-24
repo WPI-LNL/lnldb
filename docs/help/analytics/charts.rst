@@ -30,6 +30,7 @@ How a Tab Works
   booked one service. They stay open while one of them is narrowing the page.
 - **The menus at the top follow you** from tab to tab. To send somebody what you see, copy the address.
 - **Partition** shows everything, only *Event Production*, or only *Projection* (the films).
+- **Click a year or a term** on a chart to list the events it counted. The same links are under *Show figures*.
 - **Show figures**, under each chart, opens a table of the numbers behind it. *Download CSV* there saves them as a file
   a spreadsheet can open.
 - **How these figures are worked out**, at the foot of the tab, says what counts and what doesn't.

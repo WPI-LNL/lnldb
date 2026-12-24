@@ -296,8 +296,8 @@ CHARTS = (
     Chart('crew-hours', 'Crew-hours by term', by_term, lambda ask: [COUNTED.select(ask), PER.select(ask)], wide=True,
           all_years=True),
     Chart('sharing', 'How the work is shared', sharing, all_years=True),
-    Chart('staying', 'Who stays', staying, all_years=True),
-    Chart('newcomers', 'New people', newcomers, all_years=True),
+    Chart('staying', 'Who stays', staying, all_years=True, events=False),
+    Chart('newcomers', 'New people', newcomers, all_years=True, events=False),
     Chart('chiefs', 'Events with a crew chief', covered, all_years=True),
     Chart('reports', 'Crew chief reports', written, wide=True, all_years=True),
 )

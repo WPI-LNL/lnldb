@@ -59,3 +59,8 @@ The maintainer went through every analytics page, report and the workbook on a l
   - The *Charges* report says how many times each type was hired and who paid, by the event: its client from SGA's money, its client otherwise, or not in the event's price at all.
   - The reports of the last few years take *Up to* as well.
   - The workbook's *Events* sheet has the term, kind, building, crew-hours and days of notice.
+- 2026-12-24: **Phase 3 built.**
+  - A new report, *Events*, lists the events of a fiscal year or any dates, with every menu a tab has. It names only the events the reader may see, and the rest are one line, so its total is every event's.
+  - A year or a term of a chart leads to it, by a click on the bar and by a link under *Show figures*, narrowed as the page was. The two charts of *Crew* the menus don't narrow have no links (`Chart.events`).
+  - Each row of *Who the work was for* in the split report leads to its events.
+  - Not done: a link from one segment of a stacked bar (the list's own menus narrow it instead), and links from the rows of *Event activity*, *Clients* (a client's page already lists its events) and the tiles.

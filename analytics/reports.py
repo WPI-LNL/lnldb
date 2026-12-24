@@ -18,6 +18,7 @@ from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
+from django.utils.http import urlencode
 
 from events import terms
 from events.models import BaseEvent, Event2019, Hours, Organization
@@ -30,7 +31,7 @@ from finance.reports import Column, Period, Report, Row, Section, Stat, parse_pe
 
 from . import charges, crew
 from .charts import (CLIENT_GROUPS, COUNTED_NOTE, OUTSIDE, SERVICE_VALUE_NOTE, YEARS, Choice, client_group, day_of,
-                     find_visible, own_client_warning, seen_by, span, upto_select, year_labels)
+                     find_visible, narrowing, own_client_warning, seen_by, span, upto_select, year_labels)
 
 CLIENT_TYPE_NOTE = ("An event ticked LNL's own is LNL's own. Any other counts as its own category says, or else "
                     "its client's. With no category that says, Workday fund 810 is a student organization and any "
@@ -160,19 +161,21 @@ def work_split(period, today=None, user=None):
            Column('billed', 'Billed', Column.MONEY,
                   title="The latest bill for each event, or its share of a multi-bill")]
 
-    def who_row(label, group):
+    def who_row(label, group, kind):
+        """A group's row, leading to its events (``events_report``, narrowed to this client type)."""
         return Row({'group': label, 'events': group['events'], 'events_share': _share(group['events'], events),
                     'value': group['value'], 'value_share': _share(group['value'], value),
                     'charged': group['charged'], 'charged_share': _share(group['charged'], charged),
-                    'hired': group['hired'], 'billed': group['billed']})
+                    'hired': group['hired'], 'billed': group['billed']},
+                   url=events_address(period, type=kind) if group['events'] else None)
     who_rows = []
     for kind, label in activity.CLIENT_GROUPS.items():
         if kind == ClientType.DEPARTMENT and outside['events']:
             # Outside clients stand apart once there are any, as on the charts.
             inside = {key: external[key] - outside[key] for key in outside}
-            who_rows += [who_row(CLIENT_GROUPS[kind], inside), who_row(OUTSIDE, outside)]
+            who_rows += [who_row(CLIENT_GROUPS[kind], inside, kind.value), who_row(OUTSIDE, outside, 'outside')]
         elif groups[kind]['events'] or kind not in (ClientType.INTERNAL, ClientType.UNKNOWN):
-            who_rows.append(who_row(label, groups[kind]))
+            who_rows.append(who_row(label, groups[kind], kind.value))
     who_total = Row({'group': 'All events', 'events': events, 'value': value, 'charged': charged,
                      'hired': sum((group['hired'] for group in groups.values()), ZERO),
                      'billed': sum((group['billed'] for group in groups.values()), ZERO)})
@@ -242,6 +245,46 @@ def work_split(period, today=None, user=None):
              EVENTS_COUNTED_NOTE]
     return Report('work-split', 'Student organizations and departments', period.label,
                   period.dates, period.file_part, who, sections, stats, notes, warnings)
+
+
+# ---------------------------------------------------------------------------
+# The events behind a figure
+# ---------------------------------------------------------------------------
+
+def events_address(period, **narrowed):
+    """Where the events of a period are listed, narrowed by any of the choices a tab takes. None for all time."""
+    if not period.is_bounded:
+        return None
+    return '%s?%s' % (reverse('analytics:report', args=['events']),
+                      urlencode({'from': period.first.isoformat(), 'to': period.last.isoformat(), **narrowed}))
+
+
+def events_report(period, ask):
+    """The events behind a figure: every one held in a period, narrowed as the tabs are (``charts.narrowing``), so the
+    list is the events a chart's bar or a report's row counted. It names only the events the reader may see. The rest are
+    one line, so the total is still every event's."""
+    work = activity.load_work(period.first, period.last, ask.today, billed=False, costs=False, related=('kind',),
+                              filters=narrowing(ask))
+    find_visible(ask, work)
+    seen = [item for item in work if ask.may_see(item.event.pk)]
+    rows = [Row({'event': item.event.event_name, 'day': item.day,
+                 'client': item.client.name if item.client is not None else NO_CLIENT, 'type': client_group(item),
+                 'kind': item.event.kind.name, 'value': item.value},
+                url=reverse('events:detail', args=[item.event.pk]), event_id=item.event.pk) for item in seen]
+    hidden = len(work) - len(seen)
+    if hidden:
+        rows.append(Row({'event': "%s you can't see" % plural(hidden, 'event', 'events'),
+                         'value': sum((item.value for item in work if not ask.may_see(item.event.pk)), ZERO)},
+                        tone='muted'))
+    value = sum((item.value for item in work), ZERO)
+    columns = [Column('event', 'Event'), Column('day', 'Date', Column.DATE), Column('client', 'Client'),
+               Column('type', 'Client type'), Column('kind', 'Kind'), Column('value', 'Service value', Column.MONEY)]
+    section = Section('Events held', rows, Row({'event': plural(len(work), 'event', 'events'), 'value': value}),
+                      columns=columns, empty='No events')
+    warning = own_client_warning()
+    return Report('events', 'Events', period.label, period.dates, period.file_part, columns, [section],
+                  [Stat('Events', len(work), kind=Column.NUMBER), Stat('Service value', value)],
+                  [SERVICE_VALUE_NOTE, CLIENT_TYPE_NOTE, COUNTED_NOTE], [warning] if warning else [])
 
 
 # ---------------------------------------------------------------------------
@@ -807,6 +850,12 @@ def _work_split(ask):
     return Opened(work_split(period, ask.today, ask.user), [year], error)
 
 
+def _events(ask):
+    year = _fiscal_year(ask)
+    period, error = parse_period(int(year.chosen), ask.picks.get('from'), ask.picks.get('to'), ask.today)
+    return Opened(events_report(period, ask), [year], error)
+
+
 def by_year(build):
     """A report of the last few fiscal years, with the menu that says how many."""
     return lambda ask: Opened(build(ask), [YEARS.select(ask), upto_select(ask)])
@@ -815,14 +864,15 @@ def by_year(build):
 @dataclass(frozen=True)
 class Listed:
     """A report on the Reports tab: its title, what it answers, what it covers, and the function that takes the ``Ask``
-    and returns it ``Opened``. ``books`` lets in whoever may read finance's reports, for the two that were among them, and
-    ``takes_dates`` offers any dates (``?from=&to=``) in place of the year."""
+    and returns it ``Opened``. ``books`` lets in whoever may read finance's reports, for the two that were among them,
+    ``takes_dates`` offers any dates (``?from=&to=``) in place of the year, and ``narrowed`` the menus that narrow a tab."""
     title: str
     summary: str
     covers: str
     build: Callable = None
     books: bool = False
     takes_dates: bool = False
+    narrowed: bool = False
 
 
 LAST_FEW = '3, 5 or 10 fiscal years, up to any year'
@@ -833,6 +883,8 @@ REPORTS = OrderedDict((
     ('work-split', Listed('Student organizations and departments',
                           "LNL's work for each side at full rates, billed or not, and the share for departments and outside clients.",
                           'Fiscal year or any dates', _work_split, books=True, takes_dates=True)),
+    ('events', Listed('Events', 'The events behind a figure: every one held in a year or any dates, narrowed as the tabs are.',
+                      'Fiscal year or any dates', _events, takes_dates=True, narrowed=True)),
     ('clients', Listed('Clients', 'Every client, with its events and what they were worth each year.',
                        LAST_FEW, by_year(clients_report))),
     ('charges', Listed('Charges', 'Hired-in gear by type, and every other charge by what it was for.',

@@ -329,6 +329,40 @@ class PageTests(PageShows, ViewTestCase):
         self.assertEqual(self.rows('charges', 'Gear hired in')['Rigging, truss and drape'].cells['y2027'], 100)
         self.assertContains(self.get('charges'), '1 charge needs a person to say what it was for')
 
+    def test_the_events_behind_a_figure_are_listed_narrowed_and_only_by_name_if_you_may_see_them(self):
+        self.allow('view_analytics')
+        section = self.get('events', fy='2027').context['report'].sections[0]
+        names = [row.cells['event'] for row in section.rows]
+        # The dinner is hidden from this reader, so it is one line with no name, and still in the total.
+        self.assertNotIn('Quiet Dinner', names)
+        self.assertEqual(names[-1], "1 event you can't see")
+        self.assertEqual(section.total.cells['event'], '%d events' % len(names))
+        self.assertEqual(sum(row.cells['value'] for row in section.rows), section.total.cells['value'])
+        self.assertContains(self.get('events', fy='2027'), reverse('events:detail', args=[self.film.pk]))
+        # Any dates, and every menu a tab has.
+        def listed(**params):
+            return [row.cells['event'] for row in self.get('events', **params).context['report'].sections[0].rows]
+        self.assertEqual(listed(**{'from': '2025-09-01', 'to': '2025-09-30'}), ['Fall Show'])
+        self.assertEqual(listed(fy='2027', projection='only'), ['A Film'])
+        self.assertEqual(listed(fy='2027', type='internal'), ['Club Picnic'])
+        self.assertEqual(listed(fy='2027', client=self.department.pk), ["1 event you can't see"])
+        self.allow('view_hidden_event')
+        self.assertIn('Quiet Dinner', listed(fy='2027'))
+        response = self.get('events', fy='2027', funding='fundded')
+        self.assertContains(response, 'Funding &quot;fundded&quot; is not a choice here')
+        # Changing one menu keeps the dates and the other menus.
+        response = self.get('events', **{'from': '2025-09-01', 'to': '2025-09-30', 'type': 'student_org'})
+        self.assertContains(response, '<input type="hidden" name="from" value="2025-09-01">')
+        self.assertContains(response, '<input type="hidden" name="type" value="student_org">')
+
+    def test_a_row_of_the_split_leads_to_its_events(self):
+        report = work_split(Period.for_fiscal_year(2026, TODAY), TODAY)
+        row = next(row for row in report.sections[0].rows if row.cells['group'] == 'Student organizations')
+        self.assertEqual(row.url, '%s?from=2025-07-01&to=2026-06-30&type=student_org' % reverse(
+            'analytics:report', args=['events']))
+        self.allow('view_analytics', 'view_hidden_event')
+        self.assertEqual(len(self.client.get(row.url).context['report'].sections[0].rows), row.cells['events'])
+
     def test_hired_gear_says_how_often_and_who_paid(self):
         from events.models import Event2019
         self.allow('view_analytics')

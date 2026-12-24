@@ -11,6 +11,8 @@ import io
 from django.contrib.auth.decorators import login_required, permission_required
 from django.http import Http404
 from django.shortcuts import render
+from django.urls import reverse
+from django.utils.http import urlencode
 from django.views.decorators.http import require_GET
 
 from events import terms
@@ -30,6 +32,8 @@ TABS = {'overview': overview, 'timing': timing, 'clients': clients, 'money': mon
 PARTITION = ('show', 'hide', 'only')
 #: What the address carries that isn't a choice to keep.
 NOT_KEPT = ('csv',)
+#: The choices the list of events takes from the page it was reached from: every menu that narrows a tab.
+LISTED = ('building', 'funding', 'type', 'kind', 'service', 'client', 'projection')
 
 
 def _one_of(rows, asked_for):
@@ -70,6 +74,35 @@ def _ask(request, places):
     return ask
 
 
+def narrowed(request):
+    """What a page narrowed by the menus at the top of every tab is asked for: ``(the Ask, the Building and Funding
+    menus, the ones under More filters)``. The tabs and the list of events both ask here, so they count the same events."""
+    places = charts.buildings()
+    ask = _ask(request, places)
+    more = _more(ask, request.GET)
+    return ask, [charts.building_select(ask, places), FUNDING.select(ask)], more
+
+
+def _listed(ask, selects):
+    """What narrows the page, as the list of events takes it in its address: each menu that isn't on its first choice,
+    and the partition switch. A choice asked for wrongly narrows nothing, so it isn't passed on."""
+    kept = {select.name: select.chosen for select in selects
+            if select.name in LISTED and select.chosen != select.options[0][0]}
+    return {**kept, 'projection': ask.partition} if ask.partition != 'show' else kept
+
+
+def _event_links(kept, chart, answer, ask):
+    """Where each label of a chart of years or terms leads: the events held in its days, narrowed as the page is
+    (``kept``). None for a label with no days of its own, or days still to come."""
+    spans = answer.spans if chart.events and answer.shape != charts.RANGE else None
+    if not spans:
+        return [None] * len(answer.labels)
+    address = reverse('analytics:report', args=['events'])
+    found = [address + '?' + urlencode({**kept, 'from': first.isoformat(), 'to': last.isoformat()})
+             if first <= ask.today else None for first, last in spans]
+    return (found + [None] * len(answer.labels))[:len(answer.labels)]
+
+
 def _csv(chart, answer):
     """A chart's figures as a CSV file: the same answer the chart and its table are drawn from."""
     def cell(value, unit):
@@ -86,13 +119,16 @@ def _csv(chart, answer):
     return csv_response(out.getvalue(), 'lnl-analytics-%s.csv' % chart.key)
 
 
-def _card(chart, loaded, ask, milestones):
-    """A chart as the template draws it. ``names`` is the choices its own menus make, which its form doesn't carry along."""
+def _card(kept, chart, loaded, ask, milestones):
+    """A chart as the template draws it. ``names`` is the choices its own menus make, which its form doesn't carry along.
+    ``rows`` is its table, each label with where it leads, and ``links`` those addresses if there are any."""
     answer = chart.answer(loaded, ask)
     answer.mark(milestones)
     selects = chart.selects(ask) if chart.selects else []
+    links = _event_links(kept, chart, answer, ask)
     return {'chart': chart, 'answer': answer, 'title': answer.title or chart.title, 'selects': selects,
-            'names': [select.name for select in selects]}
+            'names': [select.name for select in selects], 'links': links if any(links) else None,
+            'rows': [(label, values, link) for (label, values), link in zip(answer.rows(), links)]}
 
 
 def _warnings(request, selects):
@@ -111,9 +147,7 @@ def _warnings(request, selects):
 def page(request, key):
     """A tab, or with ``?csv=`` and a chart's key, that chart's figures as a file. A key the tab doesn't have is a 404."""
     tab = TABS[key]
-    places = charts.buildings()
-    ask = _ask(request, places)
-    more = _more(ask, request.GET)
+    ask, top, more = narrowed(request)
     wanted = request.GET.get('csv')
     asked = next((chart for chart in tab.CHARTS if chart.key == wanted), None)
     if wanted and asked is None:
@@ -126,9 +160,10 @@ def page(request, key):
         return _csv(asked, asked.answer(loaded, ask))
 
     milestones = list(Milestone.objects.all())
-    cards = [_card(chart, loaded, ask, milestones) for chart in tab.CHARTS]
+    listed = _listed(ask, [*top, *more])
+    cards = [_card(listed, chart, loaded, ask, milestones) for chart in tab.CHARTS]
     # The menus at the top change every chart: the tab's own, and the building and funding every tab can be narrowed to.
-    selects = [*tab.selects(ask), charts.building_select(ask, places), FUNDING.select(ask)]
+    selects = [*tab.selects(ask), *top]
     return render(request, 'analytics/charts.html', {
         'key': key,
         'title': tab.TITLE,
@@ -141,5 +176,6 @@ def page(request, key):
         'warnings': _warnings(request, [*selects, *more, *(select for card in cards for select in card['selects'])]),
         'page_names': [select.name for select in (*selects, *more)],
         'kept': [(name, value) for name, value in request.GET.items() if value and name not in NOT_KEPT],
-        'payload': {card['chart'].key: card['answer'].payload() for card in cards if not card['answer'].is_empty},
+        'payload': {card['chart'].key: {**card['answer'].payload(), 'links': card['links']}
+                    for card in cards if not card['answer'].is_empty},
     })

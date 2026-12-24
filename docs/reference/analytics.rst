@@ -204,6 +204,8 @@ Event activity                          terms or years, up to  What LNL did more
                                         a fiscal year
 Student organizations and departments   a fiscal year, or any  What the work for each side was worth, and the department
                                         dates                  and external share
+Events                                  a fiscal year, or any  The events behind a figure, narrowed as the tabs are
+                                        dates
 Clients                                 3, 5 or 10 years       Every client's events and their service value each year
 Charges                                 3, 5 or 10 years       Hired-in gear by type, and every charge by what it was
                                                                for
@@ -216,7 +218,15 @@ Each is a function in ``analytics/reports.py`` that returns a finance ``Report``
 opens all of them. The first two were finance's, so ``finance.view_subledger`` opens those two as well.
 
 No report names an event the reader can't see, or its client. In *Event activity*, *Student organizations and
-departments* and *Clients*, what those events come to is on one line without a name, so the totals still hold.
+departments*, *Events* and *Clients*, what those events come to is on one line without a name, so the totals still hold.
+
+*Events* is the list behind a figure (``reports.events_report``). It is the one report marked ``narrowed`` in
+``REPORTS``: it takes the menus of a tab, by the same names in the address (``views.narrowed``), so it counts the events
+a chart did. A chart whose labels are years or terms (an ``Answer`` with ``spans``) links each to it: the label in the
+table under the chart, and the bar itself (``views._event_links``, and ``opens`` in ``analytics.js``). A chart the
+menus don't narrow says ``events=False`` in its row of ``CHARTS`` and has no links. A row of *Who the work was for* links
+there too (``reports.events_address``). To link another figure to its events, call ``events_address`` with the period
+and any of the choices a tab takes.
 
 *To check* lists events that are over and that nobody confirmed, events held whose client nothing classifies, clients
 in no category, events held that needed crew and have nobody's hours in, rows of hours far longer than the event,

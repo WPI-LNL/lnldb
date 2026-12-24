@@ -45,7 +45,7 @@
                 <div class="lnl-chart{% if card.answer.height %} {{ card.answer.height }}{% elif card.chart.tall %} is-tall{% endif %}">
                     <canvas data-lnl-chart="{{ card.chart.key }}" role="img" aria-label="{{ card.title }}. The figures are under Show figures."></canvas>
                 </div>
-                {% if card.answer.covers %}<p class="lnl-chart-covers">{{ card.answer.covers }}</p>{% endif %}
+                {% if card.answer.covers or card.links %}<p class="lnl-chart-covers">{{ card.answer.covers }}{% if card.links %} Click a {{ card.answer.first|lower }} for its events.{% endif %}</p>{% endif %}
                 <details class="lnl-figures">
                     <summary>Show figures</summary>
                     <div class="lnl-table-wrap">
@@ -57,9 +57,9 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for label, values in card.answer.rows %}
+                                {% for label, values, link in card.rows %}
                                     <tr>
-                                        <th scope="row">{{ label }}</th>
+                                        <th scope="row">{% if link %}<a href="{{ link }}" title="The events of {{ label }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</th>
                                         {% for value, unit in values %}<td class="lnl-num">{% if value is None %}<span class="lnl-na" title="{{ card.answer.missing }}">&mdash;</span>{% elif unit == 'money' %}{{ value|money }}{% else %}{{ value }}{% if unit == 'percent' %}%{% endif %}{% endif %}</td>{% endfor %}
                                     </tr>
                                 {% endfor %}

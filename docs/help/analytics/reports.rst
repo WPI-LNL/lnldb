@@ -25,6 +25,8 @@ Event activity                          terms, or five fiscal  What we did more 
 Student organizations and departments   a fiscal year, or any  What our work for each side was worth, whoever paid, and
                                         dates                  the share that went to departments and outside clients,
                                                                of the work and of what was charged.
+Events                                  a fiscal year, or any  The events behind a figure, each with its client, kind
+                                        dates                  and service value. It has the same menus as the tabs.
 Clients                                 3, 5 or 10 years       Every client, with its events and what they were worth
                                                                each year. Type in *Find a client* to jump to one.
 Charges                                 3, 5 or 10 years       What hired-in gear cost, by sort of gear, and every
@@ -34,6 +36,10 @@ Crew                                    3, 5 or 10 years       Hours, people and
 To check                                3, 5 or 10 years       Records that are probably wrong. Click one to open it and
                                                                put it right. See below.
 ======================================  =====================  =======================================================
+
+You rarely open *Events* from this list. Click a year or a term on a chart, or under *Show figures*, and it opens on
+the events that bar counted, narrowed the way the tab was. A row of *Student organizations and departments* leads to
+its events the same way. An event you can't see is counted and not named.
 
 #. Click a report's name, or `View`.
 #. Pick what it covers from the menus at the top. For *Student organizations and departments* you can type two dates

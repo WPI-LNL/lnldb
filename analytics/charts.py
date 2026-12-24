@@ -165,7 +165,8 @@ class Chart:
     """One chart on the page: its key in the address, its title, and the function that answers it. ``selects`` gives
     the choices it offers, if any, and a ``wide`` chart takes the page's whole width. ``all_years`` says it reads every
     fiscal year the page was asked for. A chart without it reads this year and last (and the terms Overview's ``load``
-    adds), so its CSV loads no more than that. ``tall`` matches a chart to a taller one beside it."""
+    adds), so its CSV loads no more than that. ``tall`` matches a chart to a taller one beside it. ``events=False`` keeps
+    its years from linking to the events held in them, for a chart the menus at the top don't narrow."""
     key: str
     title: str
     answer: Callable
@@ -173,6 +174,7 @@ class Chart:
     wide: bool = False
     all_years: bool = False
     tall: bool = False
+    events: bool = True
 
 
 # ---------------------------------------------------------------------------

@@ -186,6 +186,22 @@ class PageTests(PageShows, ViewTestCase):
         for year in ('2027', '1066', 'soon'):
             self.assertEqual(self.drawn(per='year', upto=year)['over-time']['labels'][-1], 'FY27 so far')
 
+    def test_a_year_of_a_chart_leads_to_its_events_narrowed_as_the_page_is(self):
+        response = self.get(per='year', funding='other', projection='hide', years='5')
+        link = '%s?funding=other&amp;projection=hide&amp;from=2026-07-01&amp;to=2027-06-30' % reverse(
+            'analytics:report', args=['events'])
+        self.assertContains(response, '<a href="%s" title="The events of FY27 so far">' % link)
+        self.assertEqual(response.context['payload']['over-time']['links'][-1], link.replace('&amp;', '&'))
+        self.assertContains(response, 'Click a fiscal year for its events.')
+        # The list counts what the bar did.
+        listed = self.client.get(link.replace('&amp;', '&')).context['report']
+        self.assertEqual(len(listed.sections[0].rows),
+                         self.total(self.drawn(per='year', funding='other', projection='hide')['over-time']))
+        # A chart the menus don't narrow leads nowhere, and neither does one of something other than years or terms.
+        crew = {card['chart'].key: card for card in self.client.get(reverse('analytics:crew')).context['cards']}
+        self.assertIsNone(crew['staying']['links'])
+        self.assertIsNone(response.context['payload']['services']['links'])
+
     def test_it_says_which_choice_in_the_address_is_not_one(self):
         response = self.client.get(reverse('analytics:charts'), {'building': '99999', 'funding': 'fundded',
                                                                  'projection': 'w'})
