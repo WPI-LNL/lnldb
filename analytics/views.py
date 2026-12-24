@@ -21,7 +21,8 @@ from finance.views.reports import csv_response
 
 from . import charts, clients, overview, timing
 from . import money as money_tab
-from .charts import YEARS, Ask, Select
+from .charts import FUNDING, YEARS, Ask, Select
+from .models import Milestone
 
 #: Each tab's charts, by its key in ``urls.py``.
 TABS = {'overview': overview, 'timing': timing, 'clients': clients, 'money': money_tab}
@@ -36,7 +37,7 @@ def _one_of(params, name, allowed, default):
     return value if value in allowed else default
 
 
-def _ask(request, today):
+def _ask(request, today, places):
     """What the address asks for. Anything it asks for wrongly falls back to what the page opens on."""
     params = request.GET
     back = int(_one_of(params, 'years', YEARS, YEARS[0]))
@@ -44,6 +45,7 @@ def _ask(request, today):
     started = charts.started_terms(today)
     term = (next((period for period in started if period.code == params.get('term')), None)
             or terms.term_for(today) or (started[0] if started else None))
+    building = _one_of(params, 'building', [str(pk) for pk, _ in places], None)
     others = [period.code for period in started if period != term]
     return Ask(today, tuple(range(year - back + 1, year + 1)),
                count=_one_of(params, 'count', charts.COUNTS, Ask.count),
@@ -51,7 +53,7 @@ def _ask(request, today):
                per=_one_of(params, 'per', overview.PER, Ask.per), term=term,
                against=_one_of(params, 'against', [charts.NOTHING, *others], charts.YEAR_BEFORE),
                rental_fee=params.get('fee') != 'without', partition=params.get('projection') or 'show',
-               user=request.user, picks=params)
+               user=request.user, picks=params, building=int(building) if building else None)
 
 
 def _csv(chart, answer):
@@ -70,12 +72,13 @@ def _csv(chart, answer):
     return csv_response(out.getvalue(), 'lnl-analytics-%s.csv' % chart.key)
 
 
-def _selects(tab, ask):
-    """The choices at the top of a tab, which change every chart on it: its own, then the rental fee where it shows
-    money."""
+def _selects(tab, ask, places):
+    """The choices at the top of a tab, which change every chart on it: its own, the rental fee where it shows money, and
+    the building and funding every tab can be narrowed to."""
     own = tab.selects(ask) if hasattr(tab, 'selects') else []
     fee = [Select('fee', 'Service value', FEES, 'with' if ask.rental_fee else 'without')]
-    return [*own, *(fee if charts.VALUE_NOTES[0] in tab.NOTES else [])]
+    return [*own, *(fee if charts.VALUE_NOTES[0] in tab.NOTES else []), charts.building_select(ask, places),
+            FUNDING.select(ask)]
 
 
 @login_required
@@ -84,7 +87,8 @@ def _selects(tab, ask):
 def page(request, key):
     """A tab, or with ``?csv=`` and a chart's key, that chart's figures as a file. A key the tab doesn't have is a 404."""
     tab = TABS[key]
-    ask = _ask(request, timezone.localdate())
+    places = charts.buildings()
+    ask = _ask(request, timezone.localdate(), places)
     wanted = request.GET.get('csv')
     asked = next((chart for chart in tab.CHARTS if chart.key == wanted), None)
     if wanted and asked is None:
@@ -96,13 +100,14 @@ def page(request, key):
     if asked is not None:
         return _csv(asked, asked.answer(loaded, ask))
 
-    cards = []
+    cards, milestones = [], list(Milestone.objects.all())
     for chart in tab.CHARTS:
         answer = chart.answer(loaded, ask)
+        answer.mark(milestones)
         offered = chart.selects(ask) if chart.selects else []
         cards.append({'chart': chart, 'answer': answer, 'title': answer.title or chart.title, 'selects': offered,
                       'names': [select.name for select in offered]})
-    selects = _selects(tab, ask)
+    selects = _selects(tab, ask, places)
     return render(request, 'analytics/charts.html', {
         'title': tab.TITLE,
         'cards': cards,

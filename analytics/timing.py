@@ -9,7 +9,7 @@ from finance.reports import Column, Stat, percent
 
 from . import charts
 from .charts import (COLORS, COUNTED_NOTE, GRAY, HEAT, SHADES, STACKED, Answer, Chart, Series, during, in_years, span, year_labels,
-                     years_select)
+                     year_spans, years_select)
 
 TITLE = 'Timing'
 #: How far ahead a request came: ``(words, under this many days)``.
@@ -95,7 +95,7 @@ def notice(work, ask):
         counts[fiscal_year_for(item.day), _notice(item.event)] += 1
     names = [(words, SHADES[-1 - index]) for index, (words, _) in enumerate(NOTICE)] + [(ENTERED_AFTER, GRAY)]
     return Answer(year_labels(ask), [Series(name, [counts[year, name] for year in years], color) for name, color in names],
-                  'Fiscal year', shape=STACKED, covers='Events held, by how long before they started they were put in.')
+                  'Fiscal year', shape=STACKED, spans=year_spans(ask), covers='Events held, by how long before they started they were put in.')
 
 
 def at_once(work):
@@ -123,7 +123,7 @@ def overlaps(work, ask):
     more = [sum(1 for most in found[year][1].values() if most > 2) for year in years]
     return Answer(year_labels(ask), [Series('Two at once', two, COLORS[0]), Series('Three or more', more, COLORS[1]),
                                       Series('Most at once', [found[year][0] for year in years], COLORS[0], drawn=False)],
-                  'Fiscal year', shape=STACKED, empty='No two events at once',
+                  'Fiscal year', shape=STACKED, spans=year_spans(ask), empty='No two events at once',
                   covers='Days with events running at the same time, from each one\'s start to its end.')
 
 

@@ -1,4 +1,5 @@
 """What holds for every tab and every chart on it, so a new one is checked without a test of its own."""
+import datetime
 import json
 from unittest import mock
 
@@ -6,11 +7,12 @@ from django.contrib.auth.models import Permission
 from django.urls import reverse
 
 from analytics import charts
+from analytics.models import Milestone
 from analytics.tests.test_charts import Shows
 from analytics.views import TABS
 from data.navigation import AREAS
 from data.tests.util import ViewTestCase
-from events.tests.generators import OrgFactory
+from events.tests.generators import BuildingFactory, LocationFactory, OrgFactory
 from finance.tests.test_activity import TODAY, show, when
 
 
@@ -81,3 +83,32 @@ class TabTests(Shows, ViewTestCase):
             for select in [*context['selects'], *(each for card in context['cards'] for each in card['selects'])]:
                 for value, _ in select.options:
                     self.assertOk(self.client.get(address(key), {select.name: value}))
+
+    def test_every_tab_can_be_narrowed_to_a_building_and_to_funding(self):
+        hall = LocationFactory.create(building=BuildingFactory.create(name='Example Hall'))
+        for event, fields in ((self.film, {'location': hall}), (self.hidden, {'is_sga_funded': True})):
+            for name, value in fields.items():
+                setattr(event, name, value)
+            event.save()
+        for key in TABS:
+            for params, options in (({'building': hall.building.pk}, 1), ({'funding': 'funded'}, 1),
+                                    ({'funding': 'other', 'building': hall.building.pk}, 1), ({'building': '999'}, 4)):
+                if key in ('overview', 'timing'):
+                    response = self.client.get(address(key), params)
+                    self.assertEqual(response.context['tiles'][0].value, options, (key, params))
+            response = self.client.get(address(key), {'building': hall.building.pk, 'funding': 'other'})
+            self.assertContains(response, '<option value="%d" selected>Example Hall</option>' % hall.building.pk)
+            self.assertContains(response, '<option value="other" selected>Not SGA-funded</option>')
+
+    def test_a_milestone_is_on_every_chart_of_terms_or_years_that_has_its_day(self):
+        Milestone.objects.create(day=datetime.date(2026, 7, 1), label='New price list', notes='Kept to the admin')
+        Milestone.objects.create(day=datetime.date(2010, 7, 1), label='Long before')
+        for key in TABS:
+            response = self.client.get(address(key))
+            for card in response.context['cards']:
+                self.assertEqual(len(card['answer'].marks), 1 if card['answer'].spans else 0, card['chart'].key)
+            self.assertNotContains(response, 'Long before')
+            self.assertNotContains(response, 'Kept to the admin')
+        self.assertContains(self.client.get(address('money')), '1: New price list, Jul 1, 2026.')
+        # The first day of FY27 is where the third of three years begins.
+        self.assertEqual(self.client.get(address('money')).context['payload']['worth']['marks'], [2])

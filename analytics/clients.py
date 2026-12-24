@@ -12,7 +12,7 @@ from finance.reports import Column, Stat
 
 from . import charts
 from .charts import (BARS, COLORS, COUNTED_NOTE, GRAY, HEAT, STACKED, Answer, Chart, Series, during, in_years, span,
-                     year_labels, years_select)
+                     year_labels, year_spans, years_select)
 
 TITLE = 'Clients'
 #: How many clients and buildings a chart names.
@@ -74,7 +74,7 @@ def new_and_returning(work, ask):
     return Answer(year_labels(ask), [Series('Returning', [len(by_year[year]) - count for year, count in zip(years, new)],
                                             COLORS[0]), Series('New', new, COLORS[1]),
                                      Series('Events for new clients', [events[year] for year in years], GRAY, drawn=False)],
-                  'Fiscal year', shape=STACKED, empty='No clients',
+                  'Fiscal year', shape=STACKED, empty='No clients', spans=year_spans(ask),
                   covers='Clients with an event held that year. New is their first event on file.')
 
 

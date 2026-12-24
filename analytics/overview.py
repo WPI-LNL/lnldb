@@ -13,7 +13,8 @@ from finance.reports import Column, Stat
 from . import charts
 from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, COUNTS, GRAY, LINES, MONEY, MOST, NOTHING, PURPLE, STACKED,
                      VALUE_NOTES, YEAR_BEFORE, Answer, Chart, Choice, Select, Series, rental_fee_of, counting_for, during,
-                     shows_this_year, started_terms, year_labels, years_select)
+                     shows_this_year, started_terms, year_labels, year_spans,
+                     years_select)
 
 TITLE = 'Analytics'
 #: What the foot of the tab says.
@@ -80,11 +81,11 @@ STAGES = {'Booked': ((State.CONFIRMED,), '--lnl-chart-booked'), 'Not confirmed y
 
 
 def _columns(work, ask):
-    """The first chart's columns: their labels, and a function placing a show in one (or None, for a show outside them)."""
+    """The first chart's columns: their labels, the days of each, and a function placing a show in one (or None, for a show outside them)."""
     if ask.per == 'year':
         years = sorted(ask.years)
         place = {year: index for index, year in enumerate(years)}
-        return year_labels(ask), lambda item: place.get(fiscal_year_for(item.day))
+        return year_labels(ask), year_spans(ask), lambda item: place.get(fiscal_year_for(item.day))
     booked = [item.day for shows in ask.coming.values() for item in shows]
     shown = [term for term in activity.terms_in(ask.years)
              if term.first <= ask.today or any(term.first <= day <= term.last for day in booked)]
@@ -99,7 +100,7 @@ def _columns(work, ask):
             return place.get((term.term, term.year))
         # A day no term is typed in for: nothing is guessed, so it gets a column of its own.
         return len(shown) if item.day >= opens else None
-    return labels + [NO_TERM], column
+    return labels + [NO_TERM], [(term.first, term.last) for term in shown], column
 
 
 def _add_up(work, column, split, counting, width):
@@ -162,7 +163,7 @@ def over_time(work, ask):
     """Events by term: what LNL did in each term or fiscal year, counted or priced, split one way."""
     counting, split = counting_for(ask, ask.count), SPLITS[ask.split]
     overlaps = split.overlaps and counting.unit == COUNT
-    labels, column = _columns(work, ask)
+    labels, spans, column = _columns(work, ask)
     figures, colors, totals = _add_up(work, column, split, counting, len(labels))
 
     ranked = sorted(figures, key=lambda label: (-totals[label], label))
@@ -181,7 +182,7 @@ def over_time(work, ask):
             each.data = each.data[:-1]
     return Answer(labels, series, PER[ask.per], counting.unit, LINES if overlaps else STACKED,
                   _notes(counting, split, ask.per, overlaps, coming),
-                  title='%s by %s' % (counting.label, PER[ask.per].lower()), muted=(NO_TERM,))
+                  title='%s by %s' % (counting.label, PER[ask.per].lower()), muted=(NO_TERM,), spans=spans)
 
 
 def this_term(work, ask):

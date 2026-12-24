@@ -30,7 +30,8 @@ class PermissionTests(ViewTestCase):
         permission = Permission.objects.get(codename='view_analytics')
         self.assertEqual((permission.content_type.app_label, permission.name), ('analytics', 'See analytics'))
         # Nothing but the one permission: no add, change or delete.
-        self.assertEqual(Permission.objects.filter(content_type__app_label='analytics').count(), 1)
+        self.assertEqual(Permission.objects.filter(content_type__app_label='analytics',
+                                                   content_type__model='analytics').count(), 1)
 
     def test_an_earlier_branchs_permission_of_the_same_name_is_removed(self):
         """Migration 0002: a database that ran the old analytics branch has ``view_analytics`` on another model too,
@@ -108,7 +109,8 @@ class PageTests(Shows, ViewTestCase):
     def test_years_sits_on_the_one_chart_it_changes(self):
         response = self.get()
         self.assertContains(response, 'id="f-years"', count=1)
-        self.assertEqual([select.name for select in response.context['selects']], ['fee'])
+        self.assertEqual([select.name for select in response.context['selects']],
+                         ['fee', 'building', 'funding'])
         self.assertIn('years', response.context['cards'][0]['names'])
 
     def test_each_choice_changes_the_figures_and_is_kept_in_the_address(self):
@@ -243,7 +245,7 @@ class MoneyPageTests(Shows, ViewTestCase):
         self.assertOk(response)
         self.assertEqual([card['title'] for card in response.context['cards']],
                          ['What the work was worth', 'The typical event'])
-        self.assertEqual([select.name for select in response.context['selects']], ['years', 'fee'])
+        self.assertEqual([select.name for select in response.context['selects']], ['years', 'fee', 'building', 'funding'])
         self.assertContains(response, 'SGA-funded, not charged, FY27 to date')
         self.assertContains(response, escape(SERVICE_VALUE_NOTE), count=1)
         # No group has enough events for a bar, so the page says so in place of an empty chart.

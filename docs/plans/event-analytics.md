@@ -281,11 +281,15 @@ By far the largest piece. Needs the addendum.
 
 ### Phase 10: milestones
 
+**Built 2026-12-24.**
+
 - **Shows:** a line on every chart of years or terms for a day that matters, such as a new price list, named in words under the chart.
 - **Adds:** `analytics.Milestone` (a day, a label, notes), edited in the admin, registered with reversion, starting empty (C2).
 - **Port from:** `analytics/migrations/0005_milestones.py`, the plugin in `static/js/analytics.js`.
 
 ### Phase 11: filters on every chart
+
+**Built 2026-12-24.**
 
 Asked back into the plan on 2026-12-21.
 
@@ -385,3 +389,4 @@ On 2026-12-23 the maintainer answered the rest: D12 to D17, A6, C3, C7 and C8, w
 - 2026-12-23: **Phase 2 built,** the *Timing* tab: busy weeks and starting hours as heatmaps, notice, and days with events at once. The app became a module for each tab with one view and one template, and `test_tabs.py` checks every tab and chart. A heatmap is stacked bars in the site's own Chart.js, because the libraries that draw one need a newer Chart.js that can't share a page with it (C8 expected a new library).
 - 2026-12-24: **Phase 3 built.** *Still to come* on the first chart: booked events as one paler part of each bar, whatever the split (a paler shade of every group would have doubled the legend), and the ones not confirmed yet when asked for. A term with only bookings gets a column, *C27 to come*. `finance.activity.load_coming` reads them; the tiles and every other chart still count held events only. A past event nobody confirmed is a data problem and is on no chart.
 - 2026-12-24: **Phase 5 built,** the *Clients* tab: new and returning clients, the busiest clients year by year as a heatmap, events per building beside last year, and what each building books. Only the heatmap of clients names anyone, and it follows the same rule as *Who we work for*.
+- 2026-12-24: **Phases 10 and 11 built** together. *Building* and *Funding* are at the top of every tab and are filters on the load. `Milestone` (migration 0003) is edited in the admin, and each chart of terms or years marks it with a numbered dashed line, named in the words under the chart.

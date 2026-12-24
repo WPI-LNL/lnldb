@@ -74,6 +74,8 @@ Narrowing it down
 - *Years* sets how many fiscal years are shown: on the first chart of *Overview*, and on all of *Money*.
 - *Service value* at the top adds LNL's fee on hired-in gear to service value, or leaves it out. The page opens with it. Choose *Without rental fee* to compare with finance's reports, which
   never have it. Older events, on the original 15% discount, were never charged the fee, so they add none.
+- *Building* and *Funding* keep only the events in one building, or only the ones SGA funds (or doesn't). They are at
+  the top of every tab.
 - *Partition* shows everything, only *Event Production*, or only *Projection* (the films).
 
 The page changes as soon as you pick something. Every choice is kept in the page's address, so you can bookmark what you are looking at or send it to someone.
@@ -99,6 +101,8 @@ Things that look odd
 - **A line stops** at today for a term still running. The other term's line runs to its end.
 - **A mark with no bar** in *The typical event* means at least half the events came to the same price, as films do.
 - **A group missing from** *The typical event* had fewer than five events with a price. It is under *Show figures*.
+- **A dashed line with a number** marks a day that explains a change, such as a new price list. The words under the chart
+  say what it is. The webmaster adds them in the admin.
 - ***Before classes* and *After classes*** are one step each, however long the break is.
 - ***Other*** is the smallest groups added up, once there are more than six.
 - **Gray *Nothing booked*** is events with no service on them. They have no value, so it is only there when events

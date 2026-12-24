@@ -29,7 +29,8 @@ How it works
 - Tests, called-off events and events still to come are left out, as in finance's reports, except where a chart shows what
   is booked. An event later today is still to come.
 - Every choice is in the address (``years``, ``projection``, ``count``, ``split``, ``per``, ``term``,
-  ``against``, ``fee``, ``typical``), so a view of the
+  ``against``, ``fee``, ``building``,
+  ``funding`` and a tab's own), so a view of the
   page can be bookmarked or sent. A choice the address gets wrong falls back to what the page opens on.
 
 The Overview tab
@@ -103,6 +104,20 @@ bills, so every show is loaded with its prices.
 - **The typical event.** For each client type or kind of event (*Split by*), over the years chosen, a bar for the middle
   half of its events and a mark at the median. An event with nothing priced is left out and counted under the chart. A
   group with fewer than five priced events (``money.FEWEST``) is in the table and has no bar.
+
+What every tab can be narrowed to
+---------------------------------
+
+*Building* and *Funding* are at the top of every tab, beside the Event Production and Projection switch. All three are
+filters on the load (``charts.narrowing``), so they cut the events before any chart sees them and no chart knows about
+them. A building has the name it has on file, and only one with an event in it is offered.
+
+Milestones
+----------
+
+A ``Milestone`` is a day that explains a change in the figures, such as a new price list. Every chart of terms or years
+draws a dashed line on it and names it in the words under the chart (``Answer.mark``). The list is edited in the admin and
+starts empty. A chart gets them by giving its ``Answer`` the first and last day of each label (``spans``).
 
 Rules every chart keeps
 -----------------------

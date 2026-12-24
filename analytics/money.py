@@ -13,7 +13,7 @@ from finance.reports import Stat
 
 from . import charts
 from .charts import (COLORS, COUNT, COUNTED_NOTE, MONEY, RANGE, VALUE_NOTES, Answer, Chart, Choice, Series, counting_for,
-                     during, span, year_labels, years_select)
+                     during, span, year_labels, year_spans, years_select)
 
 TITLE = 'Money'
 
@@ -49,7 +49,7 @@ def by_year(work, ask):
     return Answer(year_labels(ask),
                   [Series(CHARGED, [charged[year] for year in years], COLORS[0]),
                    Series(NOT_CHARGED, [not_charged[year] for year in years], COLORS[1])],
-                  'Fiscal year', unit=MONEY,
+                  'Fiscal year', unit=MONEY, spans=year_spans(ask),
                   covers="%s. Hired-in gear at cost and one-off charges aren't in it, so a bill can come to more."
                          % counting_for(ask, 'value').covers)
 

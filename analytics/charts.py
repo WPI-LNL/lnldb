@@ -18,11 +18,12 @@ from typing import Callable
 from django.db.models import Prefetch, Q
 
 from events import terms
-from events.models import BaseEvent, projection_q
+from events.models import BaseEvent, Building, Event2019, projection_q
 from events.visibility import visible_to
 from finance import activity
 from finance.models import ZERO, fiscal_year_bounds, fiscal_year_for, started_between
 from finance.reports import SERVICE_VALUE_NOTE, Period
+from finance.reports import _day as date_words
 
 #: What a series counts.
 COUNT, MONEY = 'count', 'money'
@@ -79,7 +80,8 @@ class Series:
 class Answer:
     """What a chart shows. ``first`` heads the column of labels in the table. ``muted`` is the labels drawn gray.
     ``covers`` is the line under the chart saying what it counts, ``empty`` what to say with nothing to draw,
-    ``missing`` why a figure in the table isn't there, and ``percent`` that a count is a share of a hundred."""
+    ``missing`` why a figure in the table isn't there, ``percent`` that a count is a share of a hundred,
+    and ``spans`` the first and last day of each label, where they are terms or years, for the milestones."""
     labels: list
     series: list
     first: str
@@ -89,8 +91,10 @@ class Answer:
     title: str = ''
     muted: tuple = ()
     empty: str = 'No events'
+    spans: list = None
     percent: bool = False
     missing: str = 'Not reached yet'
+    marks: list = field(default_factory=list)
 
     @property
     def is_empty(self):
@@ -109,6 +113,15 @@ class Answer:
         return [(label, [(series.data[index], (series.unit or self.unit) == MONEY) for series in self.series])
                 for index, label in enumerate(self.labels)]
 
+    def mark(self, milestones):
+        """Put the milestones that fall in this chart's days on it, and name them in the line under it."""
+        for milestone in milestones:
+            for index, (first, last) in enumerate(self.spans or ()):
+                if first <= milestone.day <= last:
+                    self.marks.append(index + (milestone.day - first).days / ((last - first).days + 1))
+                    self.covers += ' %d: %s, %s.' % (len(self.marks), milestone.label, date_words(milestone.day))
+                    break
+
     def payload(self):
         """What the script draws, as plain JSON. ``quiet`` is the token the muted labels are drawn in and ``mark`` the
         one a range's median is. A range leaves out a label with no bar, which is only in the table."""
@@ -118,7 +131,7 @@ class Answer:
 
         def plain(value):
             return float(value) if self.unit == MONEY and value is not None else value
-        return {'labels': labels, 'unit': self.unit, 'shape': self.shape, 'quiet': GRAY, 'mark': MARK,
+        return {'labels': labels, 'unit': self.unit, 'shape': self.shape, 'quiet': GRAY, 'mark': MARK, 'marks': self.marks,
                 'percent': self.percent, **({'shades': SHADES, 'ink': SHADE_INK} if self.shape == HEAT else {}),
                 'muted': [labels.index(label) for label in self.muted if label in labels],
                 'series': [{'label': series.label, 'color': series.color,
@@ -136,7 +149,7 @@ class Ask:
     ``visible`` is the ids of the events this reader may see by name (None for every one), ``rental_fee`` whether
     service value has LNL's fee on hired-in gear added to it. ``partition`` is the Event Production and Projection
     switch (``show``, ``hide`` or ``only``), ``user`` who is reading, ``picks`` the address, for a tab's own ``Choice``
-    rows, and ``coming`` the shows still to come that a tab loaded, by what to call them."""
+    rows, ``building`` the building the page is narrowed to (its id, or None), and ``coming`` the shows still to come that a tab loaded, by what to call them."""
     today: object
     years: tuple
     count: str = 'events'
@@ -149,6 +162,7 @@ class Ask:
     partition: str = 'show'
     user: object = None
     picks: dict = field(default_factory=dict)
+    building: object = None
     coming: dict = field(default_factory=dict)
 
     @property
@@ -171,6 +185,48 @@ class Ask:
         return next((period for period in started_terms(self.today) if period.code == self.against), None)
 
 
+@dataclass(frozen=True)
+class Select:
+    """One choice a chart offers: the name it has in the address, its label, its options and the one chosen."""
+    name: str
+    label: str
+    options: tuple
+    chosen: str
+
+
+@dataclass(frozen=True)
+class Choice:
+    """One of a tab's own choices: its name in the address, its label and its options as ``(value, words)``. The first
+    is what the page opens on, and what anything asked for wrongly falls back to."""
+    name: str
+    label: str
+    options: tuple
+
+    def of(self, ask):
+        """The one that was asked for."""
+        values = [value for value, _ in self.options]
+        return ask.picks.get(self.name) if ask.picks.get(self.name) in values else values[0]
+
+    def select(self, ask):
+        return Select(self.name, self.label, self.options, self.of(ask))
+
+
+#: Every tab can be narrowed to events SGA funds, or to the rest.
+FUNDING = Choice('funding', 'Funding', (('all', 'Any'), ('funded', 'SGA-funded'), ('other', 'Not SGA-funded')))
+
+
+def building_select(ask, places):
+    """The building every tab can be narrowed to: any of ``places`` (``buildings``)."""
+    return Select('building', 'Building', (('', 'Every building'), *((str(pk), name) for pk, name in places)),
+                  str(ask.building or ''))
+
+
+def buildings():
+    """Every building with an event in it, as ``(id, name)``, under the name it has on file. One query."""
+    used = BaseEvent.objects.filter(location__isnull=False).order_by().values('location__building')
+    return list(Building.objects.filter(pk__in=used).values_list('pk', 'name'))
+
+
 def stretches(ask):
     """The days the page's charts read, as two filters on when a show started. The first is last fiscal year and this
     one, which the tiles and every chart read. The second is what only the first two charts read, or None: the older
@@ -189,9 +245,17 @@ def stretches(ask):
     return started_between(recent), days if older else None
 
 
-def _side(ask):
-    """What narrows every load on a page, as filters on events."""
-    return [q for q in (projection_q(ask.partition),) if q is not None]
+def narrowing(ask):
+    """What narrows every load on a page, as filters on events: the partition switch, a building and SGA funding. They
+    cut the events before any chart sees them, so no chart knows about them."""
+    found = [projection_q(ask.partition)]
+    if ask.building is not None:
+        found.append(Q(location__building=ask.building))
+    if FUNDING.of(ask) != 'all':
+        # Only a 2019 event has the box, and this is asked of 2012 ones too.
+        funded = Q(pk__in=Event2019.objects.filter(is_sga_funded=True).values('pk'))
+        found.append(funded if FUNDING.of(ask) == 'funded' else ~funded)
+    return [q for q in found if q is not None]
 
 
 def _hired(ask, priced):
@@ -210,7 +274,7 @@ def load(ask, priced=False, recent_priced=True, related=()):
 
     def shows(days, prices=True):
         return activity.load_work(None, None, ask.today, billed=False, costs=False, priced=prices,
-                                  related=(*_hired(ask, prices), *related), filters=(days, *_side(ask)))
+                                  related=(*_hired(ask, prices), *related), filters=(days, *narrowing(ask)))
     recent, older = stretches(ask)
     if older is None:
         return shows(recent, recent_priced)
@@ -221,7 +285,7 @@ def load(ask, priced=False, recent_priced=True, related=()):
 
 def load_coming(ask, states, priced):
     """The shows still to come in these states, narrowed as ``load``'s are."""
-    return activity.load_coming(states, ask.today, _hired(ask, priced), priced, _side(ask))
+    return activity.load_coming(states, ask.today, _hired(ask, priced), priced, narrowing(ask))
 
 
 def visible(ask, work):
@@ -243,6 +307,11 @@ def during(work, period):
 def in_years(work, ask):
     """The shows of the fiscal years asked for."""
     return [item for item in work if fiscal_year_for(item.day) in ask.years]
+
+
+def year_spans(ask):
+    """The days of each fiscal year asked for, for a chart of years (``Answer.spans``)."""
+    return [fiscal_year_bounds(year) for year in sorted(ask.years)]
 
 
 def year_labels(ask):
@@ -296,34 +365,8 @@ def counting_for(ask, count):
     return VALUE_WITH_FEE if count == 'value' and ask.rental_fee else COUNTS[count]
 
 
-@dataclass(frozen=True)
-class Select:
-    """One choice a chart offers: the name it has in the address, its label, its options and the one chosen."""
-    name: str
-    label: str
-    options: tuple
-    chosen: str
-
-
 def years_select(ask):
     return Select('years', 'Years', tuple((value, 'Last %s' % value) for value in YEARS), str(len(ask.years)))
-
-
-@dataclass(frozen=True)
-class Choice:
-    """One of a tab's own choices: its name in the address, its label and its options as ``(value, words)``. The first
-    is what the page opens on, and what anything asked for wrongly falls back to."""
-    name: str
-    label: str
-    options: tuple
-
-    def of(self, ask):
-        """The one that was asked for."""
-        values = [value for value, _ in self.options]
-        return ask.picks.get(self.name) if ask.picks.get(self.name) in values else values[0]
-
-    def select(self, ask):
-        return Select(self.name, self.label, self.options, self.of(ask))
 
 
 def started_terms(today):

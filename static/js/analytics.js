@@ -124,6 +124,34 @@
         }
     });
 
+    /* The milestones: a dashed line on its day, with the number it has in the words under the chart. A chart of bars has
+       a column for each label, and a chart of lines a point, at the middle of its days. */
+    Chart.plugins.register({
+        afterDatasetsDraw: function (chart) {
+            var answer = chart.options.milestones;
+            if (!answer) { return; }
+            var context = chart.chart.ctx;
+            var area = chart.chartArea;
+            var many = answer.labels.length;
+            var wide = area.right - area.left;
+            context.save();
+            context.strokeStyle = context.fillStyle = token(answer.mark);
+            context.setLineDash([4, 3]);
+            context.textAlign = 'left';
+            context.textBaseline = 'top';
+            answer.marks.forEach(function (at, index) {
+                var along = answer.shape === 'lines' ? (at - 0.5) / Math.max(many - 1, 1) : at / many;
+                var x = area.left + wide * Math.min(Math.max(along, 0), 1);
+                context.beginPath();
+                context.moveTo(x, area.top);
+                context.lineTo(x, area.bottom);
+                context.stroke();
+                context.fillText(index + 1, x + 3, area.top);
+            });
+            context.restore();
+        }
+    });
+
     /* A heatmap's figures, written on their cells where they fit. */
     Chart.plugins.register({
         afterDatasetsDraw: function (chart) {
@@ -161,7 +189,7 @@
         }};
         if (heat) {
             /* A column's name stands under the middle of its cells. */
-            figures = {min: 0, max: answer.series.length, stepSize: 0.5, callback: function (value) {
+            figures = {min: 0, max: answer.series.length, stepSize: 0.5, autoSkip: false, maxRotation: 60, callback: function (value) {
                 return value % 1 ? answer.series[Math.floor(value)].label : '';
             }};
         }
@@ -175,6 +203,7 @@
             options: {
                 range: range ? answer : null,
                 heat: heat ? answer : null,
+                milestones: answer.marks.length ? answer : null,
                 maintainAspectRatio: false,
                 /* A swatch is its series' own color, also where its first bar is a gray one, and for a line its
                    points' shape. Pressing one hides the series, with its muted points. */
