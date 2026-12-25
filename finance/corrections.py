@@ -62,7 +62,7 @@ class LineRemoval:
     def _why_not(self, user):
         if not (user.has_perm('finance.import_workdaytransaction')
                 and user.has_perm('finance.edit_subledger')):
-            return "Removing a Workday line needs permission to import Workday exports."
+            return "Removing a Workday line needs permission to import Workday exports and to edit the ledger."
         if self.settled and not user.has_perm('finance.settle_subledger'):
             return ("This line is settled, and you don't have permission to unsettle it, which "
                     "removing it would do.")
@@ -103,7 +103,7 @@ def remove_workday_line(txn, reason, user):
     :returns: what to tell the person, as a list of sentences.
     """
     from finance.billing import bills_paid_from, unpay_uncovered
-    from finance.encumbrances import withdraw_entry
+    from finance.encumbrances import credit_spent_since, withdraw_entry
 
     notes = []
     with transaction.atomic():
@@ -126,6 +126,7 @@ def remove_workday_line(txn, reason, user):
             elif taken:
                 notes.append("%s is no longer encumbered on “%s”: this credit had put it back there."
                              % (dollars(taken), header.description))
+            notes.extend(filter(None, [credit_spent_since(entry, taken)]))
         WorkdayTransaction.objects.filter(pk=txn.pk).hard_delete()
         notes.extend(unpay_uncovered(paid, user))
     return notes

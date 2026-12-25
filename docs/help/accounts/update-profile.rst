@@ -24,6 +24,7 @@ You can fill in your WPI ID while it's blank. Once it's there, only an officer c
 
 .. note::
     Only officers can edit `Membership`, except your radio ID (`MDC`) and your answer to the repeater guidelines, which
-    the Repeater Manager can change too. If yours is wrong, write to the Secretary.
+    take the *Change the MDC of a user* permission. The Repeater Manager has it. If yours is wrong, write to the
+    Secretary.
 
 `Last Modified: December 25, 2026`

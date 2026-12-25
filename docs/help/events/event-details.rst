@@ -46,7 +46,7 @@ Services and extras
 -------------------
 
 .. caution::
-    **Permission Required:** Adjust event charges (Officers and Crew Chiefs)
+    **Permission Required:** Add charges and change event type (Officers and Crew Chiefs)
 
     Choosing services and extras takes permission to adjust event charges, which officers and the event's crew chiefs
     have. Anyone who can edit the event's text, its client included, can answer each service's questions.
@@ -71,7 +71,7 @@ Add One-Off Charges
 -------------------
 
 .. caution::
-    **Permission Required:** Adjust event charges (Officers and Crew Chiefs)
+    **Permission Required:** Add charges and change event type (Officers and Crew Chiefs)
 
     To add extras or one-off charges to an event, you must have been assigned a role that gives you permission
     to adjust event charges. By default, only Officers and the event Crew Chiefs will have this permission.

@@ -16,7 +16,11 @@
     </div>
     {% include 'partials/_crew_rows.html' with rows=chief_rows event=event perms=perms checkin_open=checkin_open empty="No crew chief yet." only %}
     <div class="lnl-section-head"><h2 class="lnl-section-title">Assigned crew</h2></div>
-    {% include 'partials/_crew_rows.html' with rows=assigned_rows event=event perms=perms checkin_open=checkin_open empty="Nobody assigned yet. Add an LD, A1 or anyone else needed on Edit crew." only %}
+    {% permission request.user has 'events.assign_positions' of event %}
+        {% include 'partials/_crew_rows.html' with rows=assigned_rows event=event perms=perms checkin_open=checkin_open empty="Nobody assigned yet. Add an LD, A1 or anyone else needed on Edit crew." only %}
+    {% else %}
+        {% include 'partials/_crew_rows.html' with rows=assigned_rows event=event perms=perms checkin_open=checkin_open empty="Nobody assigned yet." only %}
+    {% endpermission %}
     {% if stagehand_rows or can_sign_up %}
         <div class="lnl-section-head">
             <h2 class="lnl-section-title">Stagehands <span class="lnl-count">{{ stagehand_rows|length }}</span></h2>

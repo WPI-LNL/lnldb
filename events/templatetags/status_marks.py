@@ -16,7 +16,9 @@ register = template.Library()
 
 @register.filter
 def off_mark(event):
-    """The slashed circle, held to the word after it, when the event was canceled or declined; nothing otherwise."""
+    """The slashed circle, held to the word after it, when the event was canceled or declined; nothing otherwise. A
+    canceled event whose costs are billed has a status that says where its bill is, so the word Canceled goes first."""
+    mark = '<span class="bi bi-slash-circle lnl-off-mark" aria-hidden="true"></span>&nbsp;'
     if getattr(event, 'state', None) in OFF:
-        return mark_safe('<span class="bi bi-slash-circle lnl-off-mark" aria-hidden="true"></span>&nbsp;')
-    return ''
+        return mark_safe(mark)
+    return mark_safe(mark + 'Canceled · ') if getattr(event, 'costs_billed', False) else ''

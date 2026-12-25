@@ -224,7 +224,7 @@ class OwedToLNLWordingTests(CacheResetMixin, TestCase):
             ('Over 90 days', '600.00', '', 'text-danger')])
         self.assertEqual(report.notes, [
             "As of Oct 1, 2026. SGA is aged from the oldest spending it has not yet paid for, since it repays spending "
-            "in order; a client from the day the bill went out.",
+            "in order; a client from the date on the bill.",
             "Bills for events before the books start (Jul 1, 2025) are left out: their payments were never imported."])
         self.assertEqual(report.warnings, [
             "SGA has paid $50.00 more than was spent on F.26.6 Film rights. LNL may be asked to return it."])

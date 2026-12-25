@@ -22,7 +22,7 @@ Billing a Client
 ----------------
 
 .. caution::
-    **Permission Required:** Bill event
+    **Permission Required:** Send bills and mark event paid
 
     No `Create bill` button? Your role doesn't let you bill events.
 
@@ -75,4 +75,4 @@ Otherwise, click `Mark paid…` beside the bill on the `Billing` tab. The button
 `Events` > `Open`. It opens a form asking the day the bill was paid. If no
 payment received in Workday covers the bill, it also asks how it was paid, such as a check or cash.
 
-`Last Modified: December 22, 2026`
+`Last Modified: December 25, 2026`

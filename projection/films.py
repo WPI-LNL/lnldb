@@ -60,7 +60,8 @@ def on_show(film_showings, now=None):
         elif mine:
             last = mine[-1].event.datetime_start
             period = terms.term_for(last)
-            entries.append(OnShow(film_showing, mine, "%s %d" % (period.label, period.year) if period else str(last.year)))
+            entries.append(OnShow(film_showing, mine, "%s %d" % (period.label, period.year) if period
+                                  else str(timezone.localtime(last).year)))
     return entries
 
 

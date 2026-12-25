@@ -10,7 +10,9 @@ site menu, where the events app's billing lists gave way to the page.
 """
 import datetime
 import re
+import unittest
 from decimal import Decimal
+from unittest import mock
 
 import reversion
 from django.contrib.auth.models import Permission
@@ -32,12 +34,18 @@ TODAY = timezone.localdate()
 
 
 def days_ago(days):
-    return TODAY - datetime.timedelta(days=days)
+    return timezone.localdate() - datetime.timedelta(days=days)
 
 
 def evening(day):
     """ 7pm on ``day``, local time, so it is that day wherever it is read. """
     return timezone.make_aware(datetime.datetime(day.year, day.month, day.day, 19, 0))
+
+
+def setUpModule():
+    """ ``TODAY`` is read once, so it stays today for a run that goes past midnight. Modules using it import this. """
+    now, last = timezone.now, timezone.make_aware(datetime.datetime.combine(TODAY, datetime.time.max))
+    unittest.enterModuleContext(mock.patch('django.utils.timezone.now', lambda: min(now(), last)))
 
 
 def film_kind():
@@ -625,7 +633,8 @@ class MultiBillFromTickedEventsTests(ViewTestCase):
         show('Film 3', self.soccomm, billed_in_bulk=True)
         resp = self.client.get('%s?events=%s&events=%s' % (reverse('finance:multibill-new'), films[0].pk, films[1].pk))
         self.assertOk(resp)
-        self.assertEqual(resp.context['form'].initial['events'], [str(films[0].pk), str(films[1].pk)])
+        self.assertEqual({box.data['value'].value for box in resp.context['form']['events'] if box.data['selected']},
+                         {film.pk for film in films})
         self.assertFalse(resp.context['include_unmarked'])
 
     def test_an_event_not_marked_for_bulk_widens_the_list_and_still_saves(self):

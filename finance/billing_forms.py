@@ -28,11 +28,23 @@ from events.states import State
 from finance.checks import check_form, note_override, trip
 from finance.forms import finance_form_helper
 from finance.models import (ISD_NUMBER_FORMAT, ZERO, Billing, BillingEmail, MultiBilling, MultiBillingCharge,
-                            MultiBillingEmail, NoBillNeeded, default_rental_fee_percent, money,
+                            MultiBillingEmail, NoBillNeeded, default_rental_fee_percent, dollars, money,
                             normalize_isd_number)
+from helpers.util import row_id, row_ids
 
 
-class CustomOrganizationEmailModelMultipleChoiceField(forms.ModelMultipleChoiceField):
+class TickedRowsField(forms.ModelMultipleChoiceField):
+    """ Rows ticked by id. A number longer than any id is no row's, and is told so as a word is: SQLite raises on one. """
+
+    def clean(self, value):
+        for pk in value if isinstance(value, (list, tuple)) else ():
+            if row_id(str(pk)) is None:
+                raise ValidationError(self.error_messages['invalid_pk_value'], code='invalid_pk_value',
+                                      params={'pk': pk})
+        return super().clean(value)
+
+
+class CustomOrganizationEmailModelMultipleChoiceField(TickedRowsField):
     """ Each client labeled with the address its copy of the bill goes to. """
 
     def label_from_instance(self, org):
@@ -146,7 +158,17 @@ def client_tally(events):
     return Counter(org for org in clients if org is not None).most_common()
 
 
-class BillableEventField(forms.ModelMultipleChoiceField):
+def too_much(total):
+    """
+    Why a multi-bill can't be saved at ``total``, or ``None`` when it can. It would have more digits than are kept:
+    MySQL refuses it, and SQLite keeps it and then stops every page that reads the bill.
+    """
+    if abs(total) < 1000000:    # MultiBilling.amount's max_digits
+        return None
+    return "That would bring the bill to %s. A bill can't come to $1,000,000 or more." % dollars(total)
+
+
+class BillableEventField(TickedRowsField):
     """ Each event labeled with who it would be billed to and when it ran. """
 
     def label_from_instance(self, event):
@@ -221,7 +243,7 @@ class MultiBillForm(forms.ModelForm):
             chosen = self.initial.get('events') or []
             return client_tally(self.fields['events'].queryset.filter(pk__in=chosen)) if chosen else []
         submitted = self.fields['events'].widget.value_from_datadict(self.data, self.files, self.add_prefix('events'))
-        pks = [pk for pk in (submitted or []) if str(pk).isdecimal()]
+        pks = row_ids(map(str, submitted or []))
         return client_tally(self.fields['events'].queryset.filter(pk__in=pks)) if pks else []
 
     def clean(self):
@@ -247,6 +269,11 @@ class MultiBillForm(forms.ModelForm):
                               % ', '.join(org.retname for org, _ in tally),
                               fingerprint=','.join(str(pk) for pk in sorted(org.pk for org, _ in tally)),
                               reason="Ticked “Bill these together”")
+        events_total = sum((money(event.cost_total) for event in events), ZERO)
+        charges = self.instance.charges.all() if self.instance.pk else ()
+        over = too_much(events_total + sum(sum(charge.amounts(events_total)) for charge in charges))
+        if over:
+            self.add_error(None, over)
         return cleaned
 
     def save(self, commit=True):
@@ -313,6 +340,7 @@ class MultiBillChargeForm(forms.ModelForm):
             cleaned['unit_price'] = None
             cleaned['quantity'] = 1
             cleaned['add_rental_fee'] = False
+            unused = ('unit_price', 'quantity')
         elif kind:
             if cleaned.get('unit_price') is None:
                 if 'unit_price' not in self.errors:
@@ -326,6 +354,12 @@ class MultiBillChargeForm(forms.ModelForm):
             cleaned['percent'] = None
             if kind != MultiBillingCharge.RENTAL:
                 cleaned['add_rental_fee'] = False
+            unused = ('percent',)
+        else:
+            unused = ()
+        # A box this kind doesn't use is off the screen and cleared above, so what it held can't stop the save.
+        for name in unused:
+            self.errors.pop(name, None)
         return cleaned
 
     def save(self, commit=True):

@@ -62,7 +62,7 @@ class Command(BaseCommand):
     def write_list(self, file):
         from finance.reports import csv_cell  # finance imports the events models
         count = 0
-        with open(file, 'w', newline='') as out:
+        with open(file, 'w', newline='', encoding='utf-8-sig') as out:
             writer = csv.writer(out)
             writer.writerow(COLUMNS)
             for event in candidates():

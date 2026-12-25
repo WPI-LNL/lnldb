@@ -146,6 +146,8 @@ def _before_review(event):
                              True))
     elif event.datetime_end > timezone.now():
         found.append(Caution("This event hasn't happened yet.", True))
+    elif checkin.last_end(event) > timezone.now():
+        found.append(Caution("This event isn't over yet: its last part is still to come or still going.", True))
     missing = 0 if cancelled else event.num_crew_needing_reports
     if missing:
         found.append(Caution('%d CC report%s missing.' % (missing, '' if missing == 1 else 's'), False))

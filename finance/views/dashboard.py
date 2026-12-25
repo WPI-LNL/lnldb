@@ -165,7 +165,9 @@ def dashboard(request):
         'billing_kept': event_billing_kept(fiscal_year=fy, is_projection=proj),
         'retention': retention,
         'funds_now': funds_now,
-        'owed_by_sga': receivables['owed'],
+        # Narrowed to the side chosen, as the clients' figure beside it and the report both link to are.
+        'owed_by_sga': sum((row['awaiting'] for row in receivables['rows'] if row['awaiting'] > 0
+                            and proj in (None, row['request'].is_projection)), ZERO),
         'owed_by_clients': unpaid_bills['owed'],
         'owed_by_clients_count': unpaid_bills['unpaid'],
         'oldest_bill_days': unpaid_bills['oldest'],

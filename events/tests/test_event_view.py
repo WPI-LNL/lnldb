@@ -1546,23 +1546,14 @@ class EventListBasicViewTest(ViewTestCase):
 
     @mock.patch('django.utils.timezone.now', return_value=timezone.now())
     def test_ical_generation(self, now):  # the clock held, as each file carries the second it was made
-        # Check timezone
-        if settings.TIME_ZONE == "UTC":
-            tz = b''
-            start = timezone.make_aware(timezone.datetime(2019, 12, 31, 11, 59)).strftime('%Y%m%dT%H%M%SZ')\
-                .encode('utf-8')
-            end = timezone.make_aware(timezone.datetime(2020, 1, 1)).strftime('%Y%m%dT%H%M%SZ').encode('utf-8')
-        else:
-            tz = b'TZID=' + settings.TIME_ZONE.encode('utf-8')
-            start = timezone.make_aware(timezone.datetime(2019, 12, 31, 11, 59)).strftime('%Y%m%dT%H%M%S')\
-                .encode('utf-8')
-            end = timezone.make_aware(timezone.datetime(2020, 1, 1)).strftime('%Y%m%dT%H%M%S').encode('utf-8')
+        # 11:59 and midnight in Worcester. In UTC, so the file names no time zone it would then have to describe
+        start, end = b'20191231T165900Z', b'20200101T050000Z'
         
         # Test with no attendees
         now = timezone.now().strftime('%Y%m%dT%H%M%SZ').encode('utf-8')
         expected = b'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//WPI Lens and Lights//LNLDB//EN\r\n' \
-                   b'METHOD:PUBLISH\r\nBEGIN:VEVENT\r\nSUMMARY:Test Event\r\nDTSTART;' + tz + b':' + \
-                   start + b'\r\nDTEND;' + tz + b':' + end + b'\r\nDTSTAMP:' + now + \
+                   b'METHOD:PUBLISH\r\nBEGIN:VEVENT\r\nSUMMARY:Test Event\r\nDTSTART:' + \
+                   start + b'\r\nDTEND:' + end + b'\r\nDTSTAMP:' + now + \
                    b'\r\nUID:event1@lnldb\r\nDESCRIPTION:http://lnl.wpi.edu/db/events/view/1/\r\nLOCATION:\r\n' \
                    b'URL:http://lnl.wpi.edu/db/events/view/1/\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
         output = cal.generate_ics([self.e], None)
@@ -1571,8 +1562,8 @@ class EventListBasicViewTest(ViewTestCase):
         # Test response when set to generate a request
         now = timezone.now().strftime('%Y%m%dT%H%M%SZ').encode('utf-8')
         expected = b'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//WPI Lens and Lights//LNLDB//EN\r\n' \
-                   b'METHOD:REQUEST\r\nBEGIN:VEVENT\r\nSUMMARY:Test Event\r\nDTSTART;' + tz + b':' + \
-                   start + b'\r\nDTEND;' + tz + b':' + end + b'\r\nDTSTAMP:' + now + \
+                   b'METHOD:REQUEST\r\nBEGIN:VEVENT\r\nSUMMARY:Test Event\r\nDTSTART:' + \
+                   start + b'\r\nDTEND:' + end + b'\r\nDTSTAMP:' + now + \
                    b'\r\nUID:event1@lnldb\r\nDESCRIPTION:http://lnl.wpi.edu/db/events/view/1/\r\nLOCATION:\r\n' \
                    b'URL:http://lnl.wpi.edu/db/events/view/1/\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
         output = cal.generate_ics([self.e], None, True)
@@ -1587,8 +1578,8 @@ class EventListBasicViewTest(ViewTestCase):
         attendee3 = cal.EventAttendee(self.e2, self.user)
         now = timezone.now().strftime('%Y%m%dT%H%M%SZ').encode('utf-8')
         expected = b'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//WPI Lens and Lights//LNLDB//EN\r\n' \
-                   b'METHOD:PUBLISH\r\nBEGIN:VEVENT\r\nSUMMARY:Test Event\r\nDTSTART;' + tz + b':' + \
-                   start + b'\r\nDTEND;' + tz + b':' + end + b'\r\nDTSTAMP:' + now + \
+                   b'METHOD:PUBLISH\r\nBEGIN:VEVENT\r\nSUMMARY:Test Event\r\nDTSTART:' + \
+                   start + b'\r\nDTEND:' + end + b'\r\nDTSTAMP:' + now + \
                    b'\r\nUID:event1@lnldb\r\nATTENDEE;CN="Test User";ROLE=REQ-PARTICIPANT;' \
                    b'RSVP=FALSE:MAILTO:abc@foo.com\r\nATTENDEE;CN="Test User";ROLE=OPT-PARTICIPANT;' \
                    b'RSVP=FALSE:MAILTO:abc@foo.com\r\nDESCRIPTION:http://lnl.wpi.edu/db/events/view/1/\r\nLOCATION:\r\n' \

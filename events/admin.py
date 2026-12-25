@@ -11,7 +11,7 @@ from django.db.models import Q
 from polymorphic.admin import PolymorphicChildModelAdmin, PolymorphicParentModelAdmin
 
 from finance.models import Billing
-from helpers.admin import ReadOnlyAdmin, VersionAdmin
+from helpers.admin import ReadOnlyAdmin, VersionAdmin, cannot_open
 from . import models
 
 
@@ -227,7 +227,21 @@ class SeesAllOfAnEvent:
         return request.user.has_perms(self.SEES_ALL) and super().has_delete_permission(request, obj)
 
 
-class EventAdmin(SeesAllOfAnEvent, VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin):
+class EventVersionAdmin(VersionAdmin):
+    """An event's history is to read. A version holds none of its crew, services or log, so only a deleted event is put
+    back, and the page says what doesn't come with it."""
+    goes_back_with = ('extrainstance_set', 'arbitraryfees')
+
+    def go_back(self, request, version):
+        if models.BaseEvent.objects.filter(pk=version.object_id).exists():
+            raise cannot_open("An older version of an event doesn't hold its crew, services or log. "
+                              "Make the change by hand.")
+        super().go_back(request, version)
+        messages.warning(request, "Only the event's details, clients, extras and one-off charges come back. "
+                                  "Its crew, services, bills, files and log don't.")
+
+
+class EventAdmin(SeesAllOfAnEvent, VisibilityByHand, PolymorphicChildModelAdmin, EventVersionAdmin):
     # django-polymorphic's child admin picks its own history templates, ending in Django's,
     # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
     object_history_template = "reversion/object_history.html"
@@ -238,7 +252,7 @@ class EventAdmin(SeesAllOfAnEvent, VisibilityByHand, PolymorphicChildModelAdmin,
     raw_id_fields = [*PEOPLE, 'crew', 'crew_chief']
 
 
-class Event2019Admin(SeesAllOfAnEvent, VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin):
+class Event2019Admin(SeesAllOfAnEvent, VisibilityByHand, PolymorphicChildModelAdmin, EventVersionAdmin):
     # django-polymorphic's child admin picks its own history templates, ending in Django's,
     # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
     object_history_template = "reversion/object_history.html"
@@ -292,7 +306,7 @@ def change_kind(kind):
     return action
 
 
-class BaseEventAdmin(SeesAllOfAnEvent, VersionAdmin, PolymorphicParentModelAdmin):
+class BaseEventAdmin(SeesAllOfAnEvent, EventVersionAdmin, PolymorphicParentModelAdmin):
     """The admin's event list. Opening an event shows the admin for its own model, 2012 or 2019."""
     child_models = models.Event, models.Event2019
     list_display = ('event_name', 'kind', 'state', 'visibility', 'datetime_start')

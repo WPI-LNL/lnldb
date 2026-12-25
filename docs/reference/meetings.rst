@@ -25,14 +25,16 @@ How it works
   made later. A deactivated account gets none. Someone who may not see meetings (``meetings.view_mtg``) gets them only
   for kinds on the public calendar (``MeetingType.public_calendar``), without the agenda. Nothing is sent when nobody is
   subscribed. New sends them after the meetings are saved, over one mail connection (``meetings.views.send_invites``);
-  if a send fails, the meetings stay and the page warns which ones got no invite. An address the mail server refuses is
-  logged and left out, and the rest still go. A meeting that is already over sends nothing when it is added, corrected
+  if a send fails, the meetings stay and the page warns which ones got no invite. An address the mail server refuses,
+  or one that can't be written out at all (``name@``), is logged and left out, and the rest still go. An invite's times
+  are in UTC (``events.cal.generate_ics``), the same for a meeting just saved as for one read back, so the file names no time
+  zone it would have to describe. A meeting that is already over sends nothing when it is added, corrected
   or deleted. Saving a new date, time or room sends an update, and ``DeleteMeeting.form_valid`` sends the cancellation, so a
   meeting is deleted only by posting that form.
   Calendar files carry a link back to the page (``events.cal.generate_ics``, shared with events).
 - **Closed minutes and closed attachments** need ``meetings.view_mtg_closed`` everywhere: on the meeting's page and its
   edit form, in search, to open, change or remove a file, and in the admin, which leaves them out for anyone else. The
-  unused django-watson index (``apps.py``) takes a meeting's other words and never its closed minutes.
+  django-watson index (``apps.py``), which nothing uses, holds meetings without their closed minutes.
 - **An attachment's own page** (``forms.MtgAttachmentEditForm``) renames it, replaces its file, and opens or closes it.
   It names the file as it was uploaded, as a link to its download page, never by where it is stored, and an empty file
   box keeps the file. A replacement can be as large as a file added on the meeting's form (20 MB), and no larger.
@@ -47,11 +49,13 @@ How it works
   with the time set to 32 hours before the meeting. A scheduled notice keeps its time in ``send_at`` and shows on the
   meeting page as *Scheduled*, with *Edit* and *Cancel*, until the ``send-meeting-notices`` job sends it (within 15
   minutes of its time). The job first takes it off the list (``send_at`` emptied), so a run cut short can't send it
-  twice, and puts it back if sending fails. Saving or canceling a waiting notice takes it the same way before it is
+  twice, and puts it back if sending fails; the rest that are due, notices and crew lists alike, still go in that
+  run. Saving or canceling a waiting notice takes it the same way before it is
   changed, sent or deleted, so a notice the job has just taken answers 404 there and goes once. *Send now* joins the same list
   when the mail server can't be reached. Once
   the meeting has started it stops trying: the notice is recorded as not sent, the meeting page shows *Not sent*, and
-  the Secretary's list is emailed, so a time after the meeting starts is refused. It goes with the events that were
+  the Secretary's list is emailed, so a time less than 15 minutes before the meeting (``notices.SENT_EVERY``), which the
+  job could miss, or after it starts is refused. It goes with the events that were
   ticked, as they are when it sends; to change which, edit it. A crew list's ``sent_at`` is when it went, and a meeting
   notice's sends are in ``AnnounceSend``. The time starts blank when 32 hours before the meeting has passed. Moving a
   meeting (*Edit*, or moving a term's meetings) doesn't change a waiting notice, which was written with the old day and
@@ -62,7 +66,8 @@ How it works
   subject and message start from its letter (:doc:`emails`). Lists are made only in the admin, never by code.
 - **24 hours' notice:** the bylaws ask for a meeting notice at least 24 hours before General and Exec meetings, the
   types with ``MeetingType.notice_required`` (*Needs 24 hours' notice* in the admin). A notice for one that goes out
-  later is saved and sent with a warning, never refused. 48 hours before such a meeting with no meeting notice written
+  later is saved and sent with a warning, never refused. A crew list is not that notice, and often goes after the
+  meeting: its form and page say nothing of the 24 hours. 48 hours before such a meeting with no meeting notice written
   or scheduled, the ``nudge-meeting-notices`` job emails the Secretary's list (``EMAIL_TARGET_S``) once
   (``Meeting.notice_nudged``), and again if the meeting is put off to more than 48 hours away.
 - **Active members**: the meeting page says "N of M active members came" once someone has signed in, and the list has

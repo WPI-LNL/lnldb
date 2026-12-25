@@ -24,7 +24,7 @@ Borrow a radio
 #. When you bring it back, click `Check in` and tick what is in the charger again.
 
 To give the radio to someone else, click `Hand off` and pick them. There is nothing to tick, since you aren't at the
-charger. The radio log at the bottom shows every move; click a radio or a name to see only theirs.
+charger. The radio log at the bottom shows the last 100 moves; click a radio or a name to see only theirs.
 
 Use your own radio
 ------------------
@@ -54,4 +54,4 @@ For the Repeater Manager
   and officers` or `Alumni`, once you click `Show`. LNL's own radios are always in them.
 - **Checkout** has `Edit radios`, for adding LNL's radios and ticking the ones that `Can be checked out`.
 
-`Last Modified: December 22, 2026`
+`Last Modified: December 25, 2026`

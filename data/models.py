@@ -153,7 +153,8 @@ class QuickLink(models.Model):
 
     @property
     def external(self):
-        return not self.url.startswith('/')
+        # "//host/page" is another site too: a browser reads it as that host, not as a path here.
+        return not self.url.startswith('/') or self.url.startswith('//')
 
 
 #: Every section Home can show: (key, name in the admin, where it sits, default order). Each is drawn by code in

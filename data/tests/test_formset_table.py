@@ -223,6 +223,18 @@ class FormsetPageTests(ViewTestCase):
                              fetch_redirect_response=False)
         self.assertEqual(list(self.event.arbitraryfees.all()), [kept])
 
+    def test_a_saved_line_someone_else_removed_says_what_to_do(self):
+        gone = EventArbitrary.objects.create(event=self.event, key_name='Typo', key_value=1)
+        url = reverse('events:oneoffs', args=[self.event.pk])
+        prefix, pk = self.client.get(url).context['formset'].prefix, gone.pk
+        gone.delete()
+        data = {'TOTAL_FORMS': 1, 'INITIAL_FORMS': 1, '0-id': pk, '0-key_name': 'Typo', '0-key_value': 1, '0-key_quantity': 1}
+        page = self.client.post(url, {'%s-%s' % (prefix, name): value for name, value in data.items()})
+        self.assertContains(page, 'Someone else removed it. Take the line out with its red ×.')
+        self.assertNotContains(page, 'Select a valid choice')
+        self.client.post(url, {'%s-%s' % (prefix, name): value for name, value in dict(data, **{'0-DELETE': 'on'}).items()})
+        self.assertFalse(self.event.arbitraryfees.exists())
+
     def test_removing_office_hours_and_a_pit(self):
         hour = OfficeHour.objects.create(officer=self.user, term=term_around(timezone.localdate(), test=self), day=2,
                                          location=LocationFactory.create(setup_only=True),

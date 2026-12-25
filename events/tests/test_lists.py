@@ -56,7 +56,7 @@ class ListTests(ViewTestCase):
             'open': {'Confirmed', 'Late confirmed', 'Happened', 'Reviewed'},
             'pending-review': {'Happened', 'Late confirmed'},
             'closed': {'Closed'},
-            'called-off': {'Canceled', 'Declined'},
+            'called-off': {'Canceled', 'Declined', 'Costs owed'},
             'never-settled': {'Old request'},
         }
         for status, names in wanted.items():

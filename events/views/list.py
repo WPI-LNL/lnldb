@@ -119,7 +119,7 @@ def _opening(request, asked):
 def _remember_projection(request, response):
     """Keep the Projection choice in this address in a cookie, for ``_remembered_projection`` to bring back next time."""
     chosen = request.GET.get('projection')
-    if chosen and chosen != request.COOKIES.get('projection'):
+    if chosen in ('show', 'hide', 'only') and chosen != request.COOKIES.get('projection'):
         response.set_cookie('projection', chosen)
     return response
 
@@ -154,6 +154,7 @@ def event_list(request):
         + (request.GET.get('projection') in ('hide', 'only'))
     return _remember_projection(request, render(request, 'events.html', {
         'filters_on': filters_on,
+        'own_clients': set(request.user.all_orgs.values_list('pk', flat=True)),  # whose page they can open as its people
         'h2': which.title, 'cols': which.columns, 'hidden_cols': which.hidden, 'list_key': key,
         'terms': terms.all_terms(), 'term': request.GET.get('term', '').strip().upper() if term else '',
         'events': paginate_helper(events, request.GET.get('page'), sort),

@@ -21,8 +21,9 @@
 <div class="lnl-form-with-nav">
     {% include 'partials/_form_nav.html' %}
 
-    <form method="post" class="lnl-event-form" novalidate{% if new %} data-new{% endif %}{% if form.is_bound %} data-sent-back{% endif %}>
+    <form method="post" class="lnl-event-form" novalidate{% if new %} data-new{% endif %}{% if form.is_bound or changed_since %} data-sent-back{% endif %}>
         {% csrf_token %}
+        {% if not new %}{% include 'partials/_since_opened.html' %}{% endif %}
         {% if to_fix or form.non_field_errors %}
             <div class="alert alert-danger" role="alert">
                 <strong>The event isn't saved yet.</strong>

@@ -29,9 +29,9 @@ from finance.calculators import latest_bill
 from finance.filters import back_to, filter_context, get_filter_state
 from finance.checks import (OverrideForm, acknowledge, checks_payload, note_override, overrides_for,
                             record_overrides, saved_past, stopped_page, take_checks, unique_checks)
-from finance.encumbrances import (charged_to, draw_from_encumbrance, draw_message, draw_po_line,
-                                  draw_whole_encumbrance, guarding_match, po_draw_message, total_drawn,
-                                  whole_draw_message, withdraw_entry)
+from finance.encumbrances import (charged_to, credit_spent_since, draw_from_encumbrance, draw_message, draw_po_line,
+                                  draw_whole_encumbrance, guarding_match, keep_po_line, po_draw_message,
+                                  total_drawn, whole_draw_message, withdraw_entry)
 from finance.forms import (BulkEncumbranceForm, BulkReconcileForm, EncumbranceForm,
                            EncumbranceLineFormSet, POEncumbranceLineForm, ReconcileForm,
                            WorkdayCSVUploadForm, cross_year_problem, rows_and_blank, share_row_choices,
@@ -48,6 +48,7 @@ from finance.purchase_orders import (POLineIndex, apply_review, build_review, en
 from finance.suggestions import (SUGGESTED_FIELDS, Candidates, active_suggestion_rules, encumbrance_match_options,
                                  open_encumbrances, suggest_all, suggest_description, suggest_refund_targets)
 from finance.views.shared import EDIT_BOOKS, SETTLE_BOOKS, name_a_few, say_form_errors, say_refused
+from helpers.util import row_id, row_ids
 
 #: Where a staged upload's details live between the two halves of an import.
 #: The session, not a hidden form field, so a token cannot be replayed by
@@ -254,11 +255,11 @@ def _report_import(request, result, dry_run=False):
     if unmapped:
         messages.warning(
             request,
-            "No spend category rule covers %s. Add one under Finance → Spend Category "
-            "Suggestion Rules and those lines will fill themselves in: %s"
+            "No spend category rule covers %s. Add one under Spend Category Suggestion "
+            "Rules in the admin and those lines will fill themselves in: %s"
             % ("these Workday categories" if len(unmapped) > 1 else "this Workday category",
-               ", ".join("%s (%s line%s)" % (name, count, '' if count == 1 else 's')
-                         for name, count in unmapped[:PREVIEW_ROWS])))
+               name_a_few(("%s (%s line%s)" % (name, count, '' if count == 1 else 's')
+                           for name, count in unmapped), PREVIEW_ROWS)))
 
     if result.unmapped_headers:
         messages.info(
@@ -684,10 +685,10 @@ def _mark_paid_on_filing(request, entry):
     """
     if not request.user.has_perm('events.bill_event'):
         return ''
-    if entry.linked_multibill_id or request.POST.get('mark_multibill_paid', '').isdecimal():
+    if entry.linked_multibill_id or row_id(request.POST.get('mark_multibill_paid')) is not None:
         return _mark_multibill_paid_on_filing(request, entry)
-    ticked = request.POST.get('mark_bill_paid', '')
-    if ticked.isdecimal():
+    ticked = row_id(request.POST.get('mark_bill_paid'))
+    if ticked is not None:
         bill = Billing.objects.select_related('event').filter(pk=ticked).first()
         linked = bill is not None and entry.linked_event_id == bill.event_id and not entry.refund_of_id
         return mark_paid_on_settling(bill, linked, "the payment was linked to another event")
@@ -706,8 +707,8 @@ def _mark_multibill_paid_on_filing(request, entry):
     was ticked and the payment was linked to it, or say when what has come in
     now covers it and no box was offered.
     """
-    ticked = request.POST.get('mark_multibill_paid', '')
-    if ticked.isdecimal():
+    ticked = row_id(request.POST.get('mark_multibill_paid'))
+    if ticked is not None:
         bill = MultiBilling.objects.filter(pk=ticked).prefetch_related('events').first()
         linked = bill is not None and entry.linked_multibill_id == bill.pk
         return mark_paid_on_settling(bill, linked, "the payment was not linked to it")
@@ -944,6 +945,7 @@ def encumbrance(request, pk=None):
             if instance is None:
                 header.created_by = request.user
             header.save()
+            before = list(header.open_lines().select_related('po_line'))
             formset.instance = header
             for line in formset.save(commit=False):
                 line.encumbrance = header
@@ -953,6 +955,7 @@ def encumbrance(request, pk=None):
                 line.save()
             for line in formset.deleted_objects:
                 line.delete()
+            keep_po_line(before, formset.new_objects)
             # A line nobody touched still follows a new description when it
             # only ever had the old one.
             if old_description is not None and old_description != header.description:
@@ -1114,17 +1117,18 @@ def _chosen_encumbrance(raw):
     """
     raw = (raw or '').strip()
     kind, dash, number = raw.rpartition('-')
-    if not number.isdecimal() or (dash and kind not in ('all', 'po')):
+    number = row_id(number)
+    if number is None or (dash and kind not in ('all', 'po')):
         return None, []
     lines = (ParsedTransaction.objects
              .filter(parent_transaction__isnull=True, status=TransactionStatus.PENDING)
              .select_related('encumbrance', 'po_line__purchase_order').order_by('pk'))
     if kind == 'po':
-        lines = lines.filter(po_line_id=int(number), amount__lt=0)
+        lines = lines.filter(po_line_id=number, amount__lt=0)
     elif kind == 'all':
-        lines = lines.filter(encumbrance_id=int(number))
+        lines = lines.filter(encumbrance_id=number)
     else:
-        lines = lines.filter(pk=int(number))
+        lines = lines.filter(pk=number)
     return kind, list(lines)
 
 
@@ -1195,7 +1199,7 @@ def unreconcile(request, pk):
                             % (txn.reference, len(refunded), 'has' if one else 'have', 'it' if one else 'them'),
                             status=409)
 
-    restored, taken_back = {}, {}
+    restored, taken_back, spent = {}, {}, []
     paid = bills_paid_from(slices)
     try:
         with transaction.atomic(), reversion.create_revision():
@@ -1208,14 +1212,15 @@ def unreconcile(request, pk):
                     restored[header] = restored.get(header, ZERO) + put_back
                 elif taken:
                     taken_back[header] = taken_back.get(header, ZERO) + taken
+                spent.extend(filter(None, [credit_spent_since(entry, taken)]))
             unpaid = unpay_uncovered(paid, request.user)
     except ValidationError as exc:                          # pragma: no cover
         return _refuse_line(request, txn, "%s could not be undone: %s"
                             % (txn.reference, " ".join(exc.messages)), status=409)
 
     txn.refresh_from_db()
-    message = _undone_message(txn, restored, taken_back, unpaid)
-    warn = bool(restored or unpaid or taken_back)
+    message = _undone_message(txn, restored, taken_back, spent + unpaid)
+    warn = bool(restored or unpaid or taken_back or spent)
     if _wants_json(request):
         return JsonResponse({
             'ok': True,
@@ -1228,11 +1233,12 @@ def unreconcile(request, pk):
     return _back_to_queue(request)
 
 
-def _undone_message(txn, restored, taken_back, unpaid):
+def _undone_message(txn, restored, taken_back, notes):
     """
     What undoing ``txn`` did. Money encumbered again, or a bill marked unpaid,
     is a second change and easy to miss when you only meant the first, so each
-    is named. ``restored`` and ``taken_back`` are ``{encumbrance: amount}``.
+    is named. ``restored`` and ``taken_back`` are ``{encumbrance: amount}``, and
+    ``notes`` whatever else to say, a sentence each.
     """
     to_settle = dollars(abs(txn.unallocated_amount))
     if restored:
@@ -1248,7 +1254,7 @@ def _undone_message(txn, restored, taken_back, unpaid):
         message += (" %s is no longer encumbered on %s: the credit had put it back there."
                     % (dollars(sum(taken_back.values(), ZERO)),
                        name_a_few("“%s”" % header.description for header in taken_back)))
-    return " ".join([message] + unpaid)
+    return " ".join([message] + notes)
 
 
 @login_required
@@ -1549,7 +1555,7 @@ def bulk_match_purchase_orders(request):
     the order the money left. Each uses the same draw, stretch and warnings as
     a single *Match & settle*, and each can be undone on its own.
     """
-    ids = [int(pk) for pk in (request.POST.get('selected') or '').split(',') if pk.strip().isdecimal()]
+    ids = row_ids((request.POST.get('selected') or '').split(','))
     if not ids:
         messages.warning(request, "Nothing was listed to match.")
         return _back_to_queue(request)

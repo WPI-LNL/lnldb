@@ -96,15 +96,19 @@ def _top(rows):
 
 
 def _my_next_events(user, now):
-    """ Events this person chiefs or crews that have not ended yet, their strike included, soonest first. """
+    """ Events this person chiefs, crews or signed up for that have not ended yet, their strike included, soonest
+    first. """
     events = BaseEvent.objects.filter(NOT_OFF, Q(datetime_end__gte=now) | Q(occurrences__end__gte=now))\
-        .exclude(state=State.CLOSED).filter(Q(positions__person=user) | Q(hours__user=user)).distinct()\
+        .exclude(state=State.CLOSED).filter(
+            Q(positions__person=user) | Q(hours__user=user) | Q(signups__person=user)).distinct()\
         .select_related('location', 'kind').order_by('datetime_start')
     first = _first(events)
     rows = []
     jobs = {}
     for position in user.positions.filter(event__in=first['rows']):  # someone in two departments has two rows
         jobs.setdefault(position.event_id, []).append(position.job)
+    for event_id in user.crew_signups.filter(event__in=first['rows']).values_list('event', flat=True):
+        jobs.setdefault(event_id, ['Stagehand'])  # as My calls says it
     for event in first['rows']:
         rows.append({'event': event, 'role': ', '.join(dict.fromkeys(jobs.get(event.pk, ['Crew']))),
                      'on_now': event.datetime_start <= now})
@@ -121,7 +125,9 @@ def _owed_after_events(user, now):
     for duty in reports.missing(person=user, event__state=State.HAPPENED):
         rows[duty.event.pk if duty.event else duty.group] = {
             'event': duty.event, 'group': duty.group, 'report': duty.url, 'hours': False, 'ended': duty.ended}
-    led = BaseEvent.objects.filter(state=State.HAPPENED, positions__tier=Position.CHIEF, positions__person=user) \
+    # Only where the reminders ask for hours too (events.jobs): a kind that needs crew, and not a test
+    led = BaseEvent.objects.filter(state=State.HAPPENED, positions__tier=Position.CHIEF, positions__person=user,
+                                   kind__needs_crew=True).exclude(kind__purpose=EventKind.Purpose.TEST) \
         .annotate(worked=Count('hours', filter=Q(hours__hours__gt=0), distinct=True)).filter(worked=0).distinct()
     for event in led:
         rows.setdefault(event.pk, {'event': event, 'group': None, 'report': None, 'ended': event.datetime_end})

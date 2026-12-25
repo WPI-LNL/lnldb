@@ -137,6 +137,14 @@ class ReviewTests(InAGroup, TestCase):
         for event, billed in ((happened, True), (coming, True), (setup, False), (off, False)):
             self.assertEqual('events=%d' % event.pk in address, billed)
 
+    def test_an_event_left_off_the_groups_bill_can_still_be_billed(self):
+        first, second, left = self.put(show(), show('Session 2'), show('Session 3'))
+        groups.review(self.group, self.user, 'Paid from one request')
+        self.bill(first, second)
+        self.assertEqual(groups.bill_address(self.group), reverse('finance:multibill-new') + '?events=%d' % left.pk)
+        self.bill(left)
+        self.assertIsNone(groups.bill_address(self.group))
+
     def test_an_event_lnl_has_not_agreed_to_holds_it_up(self):
         self.put(show(), show('Session 2', State.REQUESTED))
         with self.assertRaisesMessage(Refused, 'only requested'):

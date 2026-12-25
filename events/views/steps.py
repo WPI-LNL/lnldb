@@ -19,6 +19,7 @@ from django.utils import timezone
 from reversion import create_revision
 
 from events import clients, pricing, workflow
+from events.checkin import last_end
 from events.forms import CancelForm, EventApprovalForm, EventDenialForm, EventReviewForm, ReopenForm, StepForm
 from events.models import BaseEvent, Event2019, StatusChange
 from events.reports import WHO_OWES, with_departments
@@ -90,7 +91,7 @@ def buttons(user, event):
     main, more = [], []
     can = {to for to in workflow.moves(event) if workflow.allowed(user, event, to)}
     state = event.state
-    over = event.datetime_end < timezone.now()
+    over = last_end(event) < timezone.now()
     answers = more if event.not_ours else main  # nobody is waiting for an answer about one LNL isn't doing
     if state in UNDECIDED and State.CONFIRMED in can:
         answers.append(button('Confirm', page('approve'), 'btn-primary'))
@@ -179,11 +180,19 @@ def approval(request, id):
     if request.method == 'POST':
         form = EventApprovalForm(request.POST, instance=event)
         step_form = StepForm(request.POST, confirming=event)
+        if form.is_valid() and form.held_back(request):
+            event = context['event'] = BaseEvent.objects.get(pk=event.pk)  # as saved, without what was typed
+            again = EventApprovalForm(instance=event)
+            context.update(form=again, step_form=step_form, changed_since=again.put_back(form),
+                           cautions=workflow.warnings_for(event, State.CONFIRMED))
+            return render(request, 'form_crispy_approval.html', context, status=409)
         if form.is_valid() and step_form.is_valid():
             cautions = _cautions_once_saved(event, form)  # asked again, now that the form may name the clients
             if not step_form.needs_reason(cautions):
                 return _confirm(request, event, form, step_form, cautions)
             context['cautions'] = cautions
+        else:  # the warnings stay on the page while a box is being fixed
+            context['cautions'] = workflow.warnings_for(event, State.CONFIRMED)
         # What to fix can be far down the page, which opens again at its top.
         messages.warning(request, 'Not confirmed yet. Check the form and try again.')
     else:
@@ -268,7 +277,13 @@ def review(request, id):
     cautions = workflow.warnings_for(event, State.REVIEWED)
     form = EventReviewForm(request.POST or None, instance=event, event=event, cautions=cautions)
     free = event.kind.billable and event.cost_total == 0
-    if request.method == 'POST' and form.is_valid():
+    changed_since = None
+    if request.method == 'POST' and form.is_valid() and form.held_back(request):
+        event = BaseEvent.objects.get(pk=event.pk)  # as saved, without what was typed
+        pricing.load([event])
+        sent, form = form, EventReviewForm(instance=event, event=event, cautions=cautions)
+        changed_since = form.put_back(sent)
+    elif request.method == 'POST' and form.is_valid():
         if cancelled and free:
             messages.info(request, "Nothing is owed on it, so it stays canceled.")
             return _detail(event, '#billing')
@@ -287,7 +302,8 @@ def review(request, id):
     return render(request, 'event_review.html', {
         'h2': "Bill cancellation costs" if cancelled else "Review event for billing", 'event': event,
         'reports': with_departments(event.submitted_reports),
-        'formset': form, 'cautions': cautions, 'free': free and not event.group_id, 'cancelled': cancelled})
+        'formset': form, 'cautions': cautions, 'free': free and not event.group_id, 'cancelled': cancelled,
+        'changed_since': changed_since}, status=409 if changed_since else 200)
 
 
 @login_required

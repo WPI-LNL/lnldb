@@ -1169,9 +1169,7 @@ def revenue_by_source(fiscal_year=None, is_projection=None):
             'taken_back': ZERO, 'entries': row['n'],
             'source': row['non_event_revenue_type']}
 
-    for row in (entries.filter(amount__lt=0, refund_of__isnull=True,
-                               funding_request__isnull=False)
-                .values('funding_request__kind').annotate(t=Sum('amount'))):
+    for row in entries.taken_back_by_sga().values('funding_request__kind').annotate(t=Sum('amount')):
         taken = -money(row['t'])
         undone = source_given_back(row['funding_request__kind'])
         if undone is not None:

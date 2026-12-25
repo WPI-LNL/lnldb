@@ -106,12 +106,13 @@ Take a Copy of the Books
 ------------------------
 
 **Books transfers** > **Export the books** downloads the whole of the books as one zip of spreadsheets (CSV files):
-every Workday line and entry, funding request, encumbrance, bill and multi-bill, with each one's history, and the
-receipts unless you untick them (they need the permission to view uploaded receipts). Excel, Numbers or Google Sheets
+every Workday line and entry, funding request, encumbrance, bill and multi-bill, with each one's history and the
+receipts, unless you untick either (the receipts need the permission to view uploaded receipts). Excel, Numbers or
+Google Sheets
 can open each file, and its README says what every column means. Keep it as private as the books: it has every client's
 billing in it. Each copy taken is listed there, with who took it and when.
 
 Bringing a copy back in (**Import a books file**) is for the webmaster, who checks it first: it only goes into empty
 books, or replaces them.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 25, 2026`

@@ -27,8 +27,8 @@ from reversion.models import Version
 
 from finance.checks import inherit_overrides, record_overrides
 from finance.models import ZERO, ParsedTransaction, TransactionStatus, dollars, money
-from finance.purchase_orders import (POLineIndex, encumbrance_date, open_po_lines, over_order_warning,
-                                     take_back_from_encumbrance)
+from finance.purchase_orders import (POLineIndex, encumbrance_date, keep_encumbered_on, open_po_lines,
+                                     over_order_warning, take_back_from_encumbrance)
 from finance.suggestions import ENCUMBRANCE_CLOSE_ENOUGH, suggest_description
 
 
@@ -145,14 +145,19 @@ def draw_from_encumbrance(entry, txn, user, stretch=True, limit=None):
     Raises ``ValidationError`` if the result would not be a legal entry, having
     written nothing: the caller runs inside an atomic revision.
 
-    ``limit`` caps what this line may take, for a charge divided between
-    several lines (:func:`draw_po_line`); otherwise it may take all it has left.
+    ``limit`` is what this line takes of a charge divided between several
+    lines (:func:`draw_po_line`), a stretch over it included; otherwise it may
+    take all it has left.
 
     :returns: ``(drawn, exhausted)``; how much this line took, and whether the
         encumbrance is now closed.
     """
-    remaining = txn.unallocated_amount if limit is None else limit
-    draw, exhausted = encumbrance_draw(entry.amount, remaining, stretch=stretch)
+    if limit is None:
+        draw, exhausted = encumbrance_draw(entry.amount, txn.unallocated_amount, stretch=stretch)
+    else:
+        # Whoever divided the charge decided how far it stretches. Judged again a share at a time, a cent of
+        # rounding could leave one line's share in the queue.
+        draw, exhausted = money(limit), abs(money(entry.amount)) <= abs(money(limit))
 
     if not exhausted:
         # The encumbrance outlives this line, so the line gets a copy and the
@@ -163,6 +168,7 @@ def draw_from_encumbrance(entry, txn, user, stretch=True, limit=None):
         inherit_overrides(slice_, entry)
         slice_.full_clean()
         slice_.save()
+        keep_encumbered_on(slice_, entry)
         record_overrides([slice_], '', user, rules=())
         entry.amount = money(entry.amount) - money(draw)
         entry.full_clean()
@@ -206,6 +212,32 @@ def draw_whole_encumbrance(lines, txn, user):
                                                  stretch=index == len(lines) - 1)
         results.append((line, drawn, exhausted))
     return results
+
+
+def keep_po_line(before, added):
+    """
+    Put the PO line on lines ``added`` to an encumbrance to divide one of its
+    lines, so charges and later reports count the parts together. ``before`` is
+    the encumbrance's open lines as they were.
+
+    A line added for something else has no PO line of its own: only money taken
+    off one, and off that one alone, says which it is.
+    """
+    held, now = {}, {}
+    for line in before:
+        if line.po_line_id:
+            held[line.po_line_id] = held.get(line.po_line_id, ZERO) + abs(money(line.amount))
+    for line in ParsedTransaction.objects.filter(pk__in=[line.pk for line in before]):
+        now[line.po_line_id] = now.get(line.po_line_id, ZERO) + abs(money(line.amount))
+    moved = sum((abs(money(line.amount)) for line in added), ZERO)
+    fits = [pk for pk, amount in held.items() if amount - now.get(pk, ZERO) >= moved]
+    if not added or len(fits) != 1:
+        return
+    source = next(line for line in before if line.po_line_id == fits[0])
+    for line in added:
+        line.po_line = source.po_line
+        line.save(update_fields=['po_line'])
+        keep_encumbered_on(line, source)
 
 
 def draw_po_line(lines, txn, user):
@@ -349,6 +381,20 @@ def withdraw_entry(entry):
     taken, header = take_back_from_encumbrance(entry)
     entry.delete()
     return ZERO, taken, header
+
+
+def credit_spent_since(entry, taken):
+    """
+    What to say when ``entry``, a credit just undone, had put more on its
+    encumbrance than the ``taken`` that was still there to come off, or ``''``.
+    A later bill drew the rest, and undoing that bill puts it back.
+    """
+    gone = money(entry.returned_to_encumbrance) - taken
+    if gone <= 0 or entry.refund_of is None or entry.refund_of.encumbrance is None:
+        return ''
+    return ("%s that the credit had put on “%s” has been used or released since. If you undo the bill that used it, "
+            "that much too much is encumbered, so take it off by hand."
+            % (dollars(gone), entry.refund_of.encumbrance.description))
 
 
 # ---------------------------------------------------------------------------

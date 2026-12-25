@@ -131,6 +131,11 @@ def is_tbd(name):
     return bool(_TBD.match(name or ''))
 
 
+def waits_for_title(name):
+    """Whether an event is named as a placeholder, on the films page or not: ``Film TBD #1`` or ``CS Social Movie: TBD``."""
+    return is_tbd(name) or series_placeholder(name) is not None
+
+
 def new_run(name):
     """A new, unsaved film for one run of the title typed in ``name``, read as ``read_name`` reads an event's name. A
     title shown before starts with its last run's year, blurb, rating and runtime; the poster, format and presents line
@@ -192,7 +197,7 @@ def placeholders(user, now=None):
         .exclude(state__in=SETTLED)).select_related('location').order_by('datetime_start', 'pk')
     weeks = {}
     for event in events:
-        if is_tbd(event.event_name) or series_placeholder(event.event_name):
+        if waits_for_title(event.event_name):
             weeks.setdefault(event.group_id or 'e%d' % event.pk, []).append(event)
     return list(weeks.values())
 
@@ -201,7 +206,7 @@ def fill_in(events, title, editor=None):
     """Give a week's placeholders their title: a new film showing for the run (``run_for``), its nights attached and
     named from it. A week not on the films page (``CS Social Movie: TBD``) gets one that is not advertised, presented
     by its name. Returns the film showing, or None when no event was a placeholder."""
-    waiting = [event for event in events if is_tbd(event.event_name) or series_placeholder(event.event_name)]
+    waiting = [event for event in events if waits_for_title(event.event_name)]
     if not waiting:
         return None
     film_showing = run_for(title, series_placeholder(waiting[0].event_name))
@@ -235,15 +240,19 @@ def next_number(film_showing):
 
 def rename_nights(film_showing, before):
     """Name each of the film's showings from it, numbered soonest first (``LNL Presents: Jaws in 35mm #2``; one alone
-    has no number), and its week's group with the title (after the series, if it had one) when the group was named for the film's old title (``before``)
-    or the event's. Called when the film is saved with *Rename its nights to match* ticked. An event closed or billed
-    keeps its name. Returns how many were renamed."""
+    has no number), and its week's group with the title (after the series, if it had one) when the group was named for
+    the film's old title (``before``) or the event's. The showing rights on its bill take the title too, while they are
+    named for the old one. Called when the film is saved with *Rename its nights to match* ticked. An event closed or
+    billed keeps its name and its bill. Returns how many were renamed."""
     n = 0
     nights = list(nights_of(film_showing).select_related('event__group'))
     for number, night in enumerate(nights, start=1):
         event = night.event
+        if _settled(event):
+            continue
+        event.rentals.filter(name=rights_name(before)).update(name=rights_name(film_showing))
         name = night_name(film_showing, number if len(nights) > 1 else None)
-        if event.event_name == name or _settled(event):
+        if event.event_name == name:
             continue
         old_title = read_name(event.event_name)['title']
         event.event_name = name
@@ -269,14 +278,14 @@ def base_name(name):
 
 def siblings(user, event):
     """The events near ``event`` with its name but for the showing number, that ``user`` may see and that show no
-    film yet, soonest first. ``event`` itself is among them. Every week without a film has the same name (*Film TBD*),
-    so for one of those it is only its own week's, which are in its group."""
+    film yet, soonest first. ``event`` itself is among them. Every week without a film has the same name (*Film TBD*,
+    or *CS Social Movie: TBD* in its series), so for one of those it is only its own week's, which are in its group."""
     near = (event.datetime_start - datetime.timedelta(days=SIBLING_DAYS),
             event.datetime_start + datetime.timedelta(days=SIBLING_DAYS))
     base = base_name(event.event_name)
     found = visible_to(user, BaseEvent.objects.filter(datetime_start__range=near, event_name__startswith=base,
                                                        night__isnull=True))
-    if is_tbd(event.event_name):
+    if waits_for_title(event.event_name):
         found = found.filter(Q(pk=event.pk) | Q(group__isnull=False, group=event.group_id))
     return [e for e in found.order_by('datetime_start') if base_name(e.event_name) == base]
 

@@ -194,6 +194,10 @@ class SettlingTakesTurnsTests(TakingTurnsTestCase):
         # Taking the line off is done already, so a second click on that is fine.
         self.assertEqual(self.client.post(url, dict(page, **{'lines-0-DELETE': 'on'})).status_code, 302)
         self.assertEqual(self.total(), Decimal('-500.00'))
+        # A line someone deleted is marked itself.
+        answer = self.client.post(url, dict(page, **{'lines-0-id': '0'}))
+        self.assertContains(answer, 'This line: Someone else removed it. Take the line out with its red ×.')
+        self.assertNotContains(answer, 'Select a valid choice')
 
 
 class BillPagesTakeTurnsTests(TakingTurnsTestCase):

@@ -128,7 +128,7 @@
     var ANSWER_MS = 30000;
     var NO_ANSWER = 'No answer from the server. Check the connection and try again.';
 
-    function undoButton($row, pk) {
+    function undoButton($row, pk, settled) {
         var $note = $row.find('.fin-queue-note');
         var $undo = $('<button type="button" class="fin-queue-undo">Undo</button>');
         $undo.appendTo($note);
@@ -160,13 +160,14 @@
                     rowMessage($row, data.message, 'warning');
                 }
                 $row.find('button[type="submit"]').prop('disabled', false).removeClass('fin-busy');
-                updateCounts(1);
+                if (settled) { updateCounts($row, 1); }
+                setLeft($row, $row.find('.fin-queue-amount').text());
             }).fail(function (xhr) {
                 var data = xhr.responseJSON;
                 if (!xhr.status) {
                     // Offline or too slow: Undo is offered again, for as long as it was.
                     rowMessage($row, NO_ANSWER, 'error');
-                    undoButton($row, pk);
+                    undoButton($row, pk, settled);
                     return;
                 }
                 rowMessage($row, (data && data.message) ||
@@ -270,7 +271,29 @@
         $form.prepend($box);
     }
 
-    function updateCounts(delta) {
+    function cents(text) {
+        return Math.round(Number(text.replace(/[^0-9.]/g, '')) * 100) || 0;
+    }
+
+    /* As finance.models.dollars writes a figure that isn't below zero. */
+    function dollars(sum) {
+        return sum > 0 ? '$' + (sum / 100).toLocaleString('en-US', {
+            minimumFractionDigits: 2, maximumFractionDigits: 2
+        }) : '$0';
+    }
+
+    /* What the row's Settle button would settle: all that is left on its line.
+       The tag beside the payee said what was left when the page was drawn. */
+    function setLeft($row, left) {
+        $row.find('.fin-queue-left').remove();
+        $row.find('.fin-allocate').text('Settle ' + dollars(cents(left)));
+    }
+
+    /* A row settled (-1) or undone (+1): the tile's count, and the total under it, which adds up whole lines. */
+    function updateCounts($row, delta) {
+        var $total = $('#fin-queue-total');
+        var total = cents($total.text()) + delta * cents($row.find('.fin-queue-amount').text());
+        $total.text(dollars(total) + ' in the queue');
         var $count = $('.lnl-stat-value').first();
         var current = parseInt($count.text().replace(/[^0-9-]/g, ''), 10);
         if (!isNaN(current)) {
@@ -311,8 +334,9 @@
                 $row.addClass('fin-queue-done');
                 // A match whose charge was more than was encumbered warns.
                 rowMessage($row, data.message, data.warning ? 'warning' : 'success');
-                updateCounts(-1);
-                undoButton($row, pk);
+                // Without the permission to settle, the entry is saved and the line waits in the queue.
+                if (data.settled) { updateCounts($row, -1); }
+                undoButton($row, pk, data.settled);
                 $(document).trigger('fin:row-done', [pk]);
             } else {
                 // Settling part of a line leaves work behind, so the row stays and
@@ -322,9 +346,10 @@
                 if (data.warning) {
                     rowMessage($row, data.message, 'warning');
                 } else {
-                    rowMessage($row, data.message + ' ' + data.unallocated + ' left to settle.',
+                    rowMessage($row, data.message + ' ' + dollars(cents(data.unallocated)) + ' left to settle.',
                                'success');
                 }
+                setLeft($row, data.unallocated);
                 $form[0].reset();
             }
         }).fail(function (xhr) {

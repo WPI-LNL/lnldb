@@ -17,6 +17,7 @@ from django.urls import reverse
 from data.forms import FieldAccessForm, FieldAccessLevel
 from events.models import Event2019
 from events.tests.generators import Event2019Factory
+from helpers.widgets import UNPICKED
 from .util import ViewTestCase
 
 
@@ -87,6 +88,37 @@ class NoNumberTests(TestCase):
                                        'trainees': ['This field is required.']})
         self.assertEqual(form.cleaned_data['crew'], [str(person.pk)])
         self.assertIn('pat', form.as_p())
+
+
+class TypedOnlyTests(TestCase):
+    """A name typed in a picker and never picked from its list."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.pat = get_user_model().objects.create_user('pat', first_name='Pat', last_name='Example')
+
+    def test_it_is_an_error_and_comes_back_in_its_box(self):
+        form = PickerForm({'requester': '', 'requester_text': 'Sam "Q"', 'crew': '|%d|' % self.pat.pk, 'crew_text': 'Rob'})
+        self.assertEqual(form.errors, {'requester': [UNPICKED], 'crew': [UNPICKED]})
+        html = form.as_p()
+        self.assertRegex(html, r'<input type="text" name="requester_text"[^>]* value="Sam &quot;Q&quot;"')
+        self.assertRegex(html, r'<input type="text" name="crew_text"[^>]* value="Rob"')
+        self.assertIn('Pat', html)  # the one who was picked is still there
+
+    def test_a_form_with_nothing_left_in_a_box_is_not_refused(self):
+        pat, several = str(self.pat.pk), '|%d|' % self.pat.pk
+        for sent in ({}, {'requester': '', 'requester_text': '', 'crew': '|', 'crew_text': '  '}, {'requester': pat, 'crew': several},
+                     {'requester': pat, 'requester_text': 'Pat', 'crew': several, 'crew_text': str(self.pat)}):
+            form = PickerForm(sent)
+            self.assertTrue(form.is_valid(), (sent, form.errors))
+            self.assertEqual(form.cleaned_data['requester'], self.pat if sent.get('requester') else None)
+
+    def test_a_new_row_with_only_that_in_it_is_not_dropped(self):
+        rows = forms.formset_factory(PickerForm, extra=2)
+        for sent in ({'form-0-requester_text': 'Sam'}, {'form-1-crew_text': 'Sam'}):
+            formset = rows(dict(sent, **{'form-TOTAL_FORMS': 2, 'form-INITIAL_FORMS': 0}))
+            self.assertFalse(formset.is_valid(), sent)
+            self.assertEqual(formset.total_error_count(), 1)
 
 
 class PickerTests(TestCase):

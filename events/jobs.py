@@ -17,7 +17,7 @@ from events.crew import leave_unanswered
 from events.live25 import LookupFailed, find_event_id
 from events.models import BaseEvent, CrewAttendanceRecord, Event2019, Hours, ReportReminder, get_host
 from events.progress import plural
-from events.reminders import remind
+from events.reminders import Unreachable, remind
 from events.states import OVER, State
 from events.tell import line_about, tell_exec_now, tell_hp_now, tell_now, ways
 from events.workflow import Refused, move
@@ -203,7 +203,10 @@ def report_reminders():
         if not due or ended < since or ReportReminder.objects.filter(
                 event=owed.event, group=owed.group, crew_chief=owed.person, sent__gte=midnight(due[-1])).exists():
             return False
-        remind(owed.person, event=owed.event, group=owed.group, report=owed.report, hours=owed.hours)
+        try:
+            remind(owed.person, event=owed.event, group=owed.group, report=owed.report, hours=owed.hours)
+        except Unreachable:  # no reason to call the whole run failed; the next run tries again
+            return False
         return True
 
     sent = each(_owed(since), send)

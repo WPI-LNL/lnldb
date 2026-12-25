@@ -1,6 +1,6 @@
 {% load lnldb_tags letters %}{% autoescape off %}{% get_base_url as base %}{{ subject }}
 
-{% if position.is_chief %}You've been added as a crew chief to {{ event.event_name }}. You're in charge{% if position.departments %} of {{ position.departments }}{% endif %}.{% else %}You've been added to the crew of {{ event.event_name }}: {{ position.job }}{% if position.departments %}, {{ position.departments }}{% endif %}.{% endif %}{% if position.call_time %} Be there at {{ position.call_time }}.{% endif %}
+{% if position.is_chief %}You've been added as a crew chief to {{ event.event_name }}. You're in charge{% if position.departments %} of {{ position.departments }}{% endif %}.{% else %}You've been added to the crew of {{ event.event_name }}: {{ position.job }}{% if position.departments %}, {{ position.departments }}{% endif %}.{% endif %}{% if position.call_time %} Be there at {{ position.call_time|when }}.{% endif %}
 
 The workorder attached lists every service for the event, not just yours.
 

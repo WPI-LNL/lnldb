@@ -71,9 +71,13 @@ class RadioFormSet(LinesModelFormSet):
         super().clean()
         rows = [(form, mdc_key(form.cleaned_data['mdc']), form.cleaned_data.get('name') or 'Another radio')
                 for form in self.forms if form not in self.deleted_forms and form.cleaned_data.get('mdc')]
+        # A radio added since this table was opened isn't one of its rows, and its MDC is taken all the same.
+        held = [form.instance.pk for form in self.forms if form.instance.pk]
+        rows += [(None, mdc_key(mdc), name or 'Another radio') for name, mdc in
+                 Radio.objects.lnl().exclude(pk__in=held).values_list('name', 'mdc') if mdc_key(mdc)]
         for form, key, name in rows:
             others = [other_name for other, other_key, other_name in rows if other is not form and other_key == key]
-            if others:
+            if form and others:
                 form.add_error('mdc', "%s has %s too. Radios only read the first four characters." % (
                     ' and '.join(others), key))
         kept = [form.instance.name for form in self.deleted_forms
@@ -210,7 +214,8 @@ class UserEditForm(FieldAccessForm):
       and their email when ``User.may_change_login`` allows it (a superuser's or an officer's is theirs or a superuser's
       to change);
     - ``accounts.change_membership``: groups, away date and officer title;
-    - ``accounts.edit_mdc``: the radio ID and the repeater guidelines answer (the Repeater Manager).
+    - ``accounts.edit_mdc``: the radio ID and the repeater guidelines answer (the Repeater Manager). Neither opens a
+      locked person's own.
 
     On someone else's profile, a person with only the last two gets only the fields they may change. A username shows and
     nobody but a superuser changes it. People outside LNL never see the student and internal fields. Choosing an officer
@@ -295,11 +300,13 @@ class UserEditForm(FieldAccessForm):
             enable=('email',)
         )
         edit_groups = FieldAccessLevel(
-            lambda user, instance: user.has_perm('accounts.change_membership', instance),
+            lambda user, instance: not (user == instance and user.locked) and
+            user.has_perm('accounts.change_membership', instance),
             enable=('groups', 'away_exp', 'title')
         )
         edit_mdc = FieldAccessLevel(
-            lambda user, instance: user.has_perm('accounts.edit_mdc', instance),
+            lambda user, instance: not (user == instance and user.locked) and
+            user.has_perm('accounts.edit_mdc', instance),
             enable=('mdc', 'repeater_agreement')
         )
         edit_student_id = FieldAccessLevel(

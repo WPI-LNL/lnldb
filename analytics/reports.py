@@ -655,6 +655,11 @@ def _year_row(label, figures, ask, **about):
     return Row({'line': label, **{'y%d' % year: figures.get(year, nothing) for year in ask.years}}, **about)
 
 
+def _same_years(ask):
+    """What an address needs for its page to cover the years this one does."""
+    return urlencode({'years': len(ask.years), **({'upto': ask.fiscal_year} if ask.past else {})})
+
+
 def _report(slug, ask, columns, sections, **more):
     years = span(ask.years)
     return Report(slug, REPORTS[slug].title, years, '', years.lower().replace(' ', '-'), columns, sections, **more)
@@ -704,9 +709,9 @@ def crew_report(ask):
     warnings = []
     if loaded.impossible:
         warnings.append(format_html(
-            '{} left out, with far more hours than the event lasted. <a href="{}?years={}">To check</a> lists them.',
+            '{} left out, with far more hours than the event lasted. <a href="{}?{}">To check</a> lists them.',
             plural(loaded.impossible, 'row of hours is', 'rows of hours are'),
-            reverse('analytics:report', args=['checks']), len(ask.years)))
+            reverse('analytics:report', args=['checks']), _same_years(ask)))
     return _report('crew', ask, [Column('line', 'Crew')] + _year_columns(ask),
                    [_crew_each_year(loaded, ask), _crew_by_department(loaded, ask), *_crew_worth(loaded, ask),
                     _crew_training(loaded, ask), _crew_each_term(loaded, ask)],
@@ -820,8 +825,8 @@ def charges_report(ask):
     warnings, unsure = [], charges.to_sort(found)
     if unsure:
         if ask.user.has_perm('analytics.edit_analytics'):
-            unsure = format_html('{} <a href="{}?years={}">What charges were for</a>', unsure, reverse('analytics:charges'),
-                                 len(ask.years))
+            unsure = format_html('{} <a href="{}?{}">What charges were for</a>', unsure, reverse('analytics:charges'),
+                                 _same_years(ask))
         warnings.append(unsure)
     return _report('charges', ask, [Column('line', 'Charge')] + _year_columns(ask, Column.MONEY), [
         Section('What it was for', [
@@ -865,11 +870,12 @@ def _who_paid(found, ask):
 # ---------------------------------------------------------------------------
 
 def checks_report(ask):
-    """Records that are probably wrong and bend a figure, each with a link to where it is put right."""
+    """Records that are probably wrong and bend a figure, each with a link to where it is put right. Up to an earlier year,
+    only that year's and the ones before it, like every other report."""
     from finance.models import Billing
     about = [Column('event', 'Event'), Column('day', 'Date', Column.DATE)]
     events = visible_to(ask.user, BaseEvent.objects.all())
-    recent = events.filter(started_between(ask.first_day))
+    recent = events.filter(started_between(ask.first_day, ask.today if ask.past else None))
 
     def table(title, found, address='events:detail'):
         """A row for each event of ``found``: its id, name and start, and a note if it has one."""

@@ -120,7 +120,7 @@
     {% endif %}
 
     {% for account in year.accounts %}
-        {% with slug=account.code|slugify own=account.own_row waiting=account.waiting_row %}
+        {% with slug=account.code|slugify own=account.own_row %}
         <div class="card fin-anchor" id="fin-account-{{ slug }}">
             <div class="card-header">
                 <span>
@@ -165,7 +165,7 @@
                             <div class="lnl-stat-label">Billed, not paid</div>
                             <div class="lnl-stat-value"><a href="#fin-unpaid-{{ slug }}">{{ account.billed|figure }}</a></div>
                             <div class="lnl-stat-sub">
-                                {{ account.unpaid_bills|length }} bill{{ account.unpaid_bills|length|pluralize }}
+                                {{ account.unpaid_bills|length }} event{{ account.unpaid_bills|length|pluralize }}
                                 {% if own.free_once_paid is not None %}&middot; <span title="Free now, plus what these bills still owe, less the event costs and encumbrances waiting for the same events, which move into {{ own.name }} when each is paid">{{ own.free_once_paid|figure }} free once paid</span>{% endif %}
                             </div>
                         </div>

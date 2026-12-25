@@ -49,12 +49,14 @@ def membership_changes():
     entries of hours and came to fewer than 4 General meetings. Someone in no group with any hours or meeting in those
     weeks is suggested for associate.
 
-    Hours and attendance are counted apart: in one query each meeting would be joined to every hour.
+    Hours and attendance are counted apart: in one query each meeting would be joined to every hour. A row with no hours
+    in it, as an old check-in left, is no work and counts for nothing.
     """
     semester_ago = timezone.now() - timedelta(weeks=17)
     term_ago = timezone.now() - timedelta(weeks=8)
 
-    hours = Hours.objects.filter(event__kind__counts_for_activity=True)
+    worked = Hours.objects.filter(hours__gt=0)
+    hours = worked.filter(event__kind__counts_for_activity=True)
     attended = Meeting.attendance.through.objects
 
     activation_candidates = get_user_model().objects.filter(
@@ -81,7 +83,7 @@ def membership_changes():
                                                      meeting__meeting_type__name='General'), 'meeting')).order_by('pk')
     members_to_associate = get_user_model().objects.filter(
         groups=None, pk__in={*attended.filter(meeting__datetime__gte=term_ago).values_list('user', flat=True),
-                             *Hours.objects.filter(event__datetime_start__gte=term_ago).values_list('user', flat=True)})
+                             *worked.filter(event__datetime_start__gte=term_ago).values_list('user', flat=True)})
     members_on_away = get_user_model().objects.filter(groups__name='Away').order_by('away_exp', 'pk')
 
     return {'members_to_activate': members_to_activate, 'members_waiting_on_pit1': members_waiting_on_pit1,

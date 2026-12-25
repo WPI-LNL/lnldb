@@ -10,7 +10,7 @@ Log one whenever you commit to spending money that won't show up in Workday for 
 booked for a show, an invoice on its way.
 
 .. caution::
-    **Permission Required:** Edit subledger
+    **Permission Required:** Create and edit subledger entries
 
     Officers can add encumbrances. If you do not see `Add encumbrance` at the right of the Finance tabs, your role
     does not allow it.
@@ -121,10 +121,14 @@ fills them in.
    A line with a charge still waiting in the queue is left alone until you match the charge: matching it draws on the
    encumbrance, and until then the line looks charged twice.
 
-   If a purchase order with money encumbered isn't in the report at all, a warning under the lists names it. Check
+   If a purchase order with money encumbered isn't in the report at all, or one of its lines is gone, a warning under
+   the lists names it. Check
    the report was run for the whole fiscal year.
 #. Change any box you need to, untick anything you don't want, and click the button. It says what it will do, for
    example `Encumber $1,100.00 and apply 2 changes`. Nothing is saved until you click it.
+
+   With nothing ticked, or nothing to tick, the button says `Save the purchase orders`. Click it all the same: the
+   report's invoice numbers are what match the charges in the queue to their orders.
 
    Click it once. It grays out while the page works, which can take a few seconds for a long report. If you click
    twice anyway, or apply the same report in two tabs, each line is still encumbered only once: the second click
@@ -139,7 +143,8 @@ with what lnldb has encumbered for them, and says where they differ: lines left 
 newer than the report. It also gives what is encumbered by hand for things not on a purchase order.
 
 **If you click** `Cancel`, nothing is saved at all, and the next upload of the report shows everything again. **If you
-leave a line unticked** and save the rest, that line isn't remembered either: the next upload offers it again. **If a
+leave a line unticked** and save the rest, that line isn't remembered either: the next upload offers it again. A cut
+in Workday's amount comes back unticked, since you left it out once. **If a
 line changes somewhere else** (matched in the queue, or edited in another tab) after the page was drawn, it is left
 alone and named in a warning, as the page showed it (for example *26000002-PO · line 2*), so upload the report again
 to see it.
@@ -211,8 +216,11 @@ memo, lnldb knows exactly which encumbrance it is:
 - If you split the order line between funds (two thirds SGA, the rest Legacy) every charge is divided the same way.
 - If the report you uploaded is older than the charge, so its invoice isn't listed yet, the order line is offered first
   in the list but not chosen. Check it is the same order, or upload a newer report.
+- If the charge was already imported when you encumbered the order, the encumbrance is only for what was still to come.
+  Its order line is in the list but not chosen: settle the charge the ordinary way.
 
-**You can't settle such a charge the ordinary way** while its encumbrance is open: that would count the purchase twice,
+**You can't settle a charge the ordinary way** when lnldb has chosen its encumbrance: that would count the purchase
+twice,
 and saving is refused with a message saying so. If the charge really isn't that encumbrance, tick `Settle anyway` (on
 the row, or on the split page) and save again. The entry's history records that you did. `Settle selected` skips such
 charges and names them.
@@ -260,4 +268,4 @@ purchase order's line the day the order was raised, so undoing a match never mov
 of a purchase order line that comes back on its own is still that order's line, and the next report upload treats it
 as one.
 
-`Last Modified: December 22, 2026`
+`Last Modified: December 25, 2026`

@@ -286,6 +286,8 @@ class CalendarNote(models.Model):
     def clean(self):
         if self.start and self.end and self.end < self.start:
             raise ValidationError({'end': "The last day can't be before the first."})
+        if self.end and self.end.year == datetime.MAXYEAR:  # it has no day after it, for ``cal_end``
+            raise ValidationError({'end': "Check the year."})
 
     @classmethod
     def for_user(cls, user):
@@ -537,6 +539,9 @@ class BaseEvent(PolymorphicModel):
         or None. Going back to one, such as reopening a closed event, isn't it. Prefetch ``status_changes`` to ask many
         events."""
         def forward(change):
+            if change.to_state in OFF:
+                # Undoing the review of a canceled event's costs puts it back, and isn't calling it off
+                return change.from_state != State.REVIEWED
             return not (change.from_state in PATH and change.to_state in PATH
                         and PATH.index(change.from_state) >= PATH.index(change.to_state))
         return next((change for change in self.status_changes.all()
@@ -2068,7 +2073,8 @@ class OrganizationTransfer(models.Model):
         """True once the transfer is done or its link has run out."""
         if self.completed:
             return True
-        elif datetime.datetime.now(datetime.timezone.utc) > self.expiry:
+        # No expiry, which the admin allows, counts as run out, never as a link that works for good
+        elif self.expiry is None or datetime.datetime.now(datetime.timezone.utc) > self.expiry:
             return True
         return False
 

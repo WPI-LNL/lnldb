@@ -11,10 +11,13 @@ refuses whoever may not search.
 and throws away what it returns, so a check that returns ``False`` protects
 nothing. ``finance/lookups.py`` has the longer story.
 """
+from collections import Counter
+
 from ajax_select import LookupChannel
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q, Count, prefetch_related_objects
+from django.db.models import Q, Count, Exists, OuterRef, prefetch_related_objects
 from django.utils.html import format_html
 
 from data.search import text_matches
@@ -48,6 +51,19 @@ def load_picked(forms, name):
         if person is not None:
             form.initial[name] = Picked(person.pk)
             form.initial[name].person = person
+
+
+def tell_apart(people):
+    """The people a picker found, with those who share a name marked to be shown with their usernames (``shown_name``)."""
+    names = Counter(map(str, people))
+    for person in people:
+        person.shares_a_name = names[str(person)] > 1
+    return people
+
+
+def shown_name(person):
+    """What a picker calls someone: their name, with their username when another person found has the same one."""
+    return '%s [%s]' % (person, person.username) if getattr(person, 'shares_a_name', False) else str(person)
 
 
 def require_member(request):
@@ -86,7 +102,7 @@ class UserLookup(LookupChannel):
             order_by("-is_prioritized", "last_name", "first_name", "class_year").\
             prefetch_related('groups').distinct()[:LIMIT]
         if results or search_ldap is False or len(q.strip()) < DIRECTORY_MIN_LENGTH:
-            return results
+            return tell_apart(results)
         if request.headers.get('X-Requested-With') != 'XMLHttpRequest':
             return results  # only a picker's own request, which jQuery marks so, makes accounts
 
@@ -108,8 +124,8 @@ class UserLookup(LookupChannel):
     def format_item_display(self, obj):
         groups = ", ".join(map(str, obj.groups.all()))
         if groups:
-            return format_html('&nbsp;<strong>{}</strong> <i>({})</i>', self.get_result(obj), groups)
-        return format_html('&nbsp;<strong>{}</strong>', self.get_result(obj))
+            return format_html('&nbsp;<strong>{}</strong> <i>({})</i>', shown_name(obj), groups)
+        return format_html('&nbsp;<strong>{}</strong>', shown_name(obj))
 
 
 class AttendeeLookup(UserLookup):
@@ -137,12 +153,12 @@ class AttendeeLookup(UserLookup):
             .order_by("-is_prioritized", "first_name", "last_name", "class_year") \
             .prefetch_related('groups').distinct()[:LIMIT]
         # Read once: asking first whether anyone matches was a second query for every pause in the typing
-        return results if results else super().get_query(q, request, search_ldap)
+        return tell_apart(results) if results else super().get_query(q, request, search_ldap)
 
 
 class MemberLookup(LookupChannel):
-    """``Members``: Active members, officers and alumni, by every word typed. The pickers below it look in other
-    ``groups``."""
+    """``Members``: Active members, officers and alumni, by every word typed, Active members first. The pickers below
+    it look in other ``groups``."""
     model = get_user_model()
     groups = ('Alumni', 'Active', 'Officer')
     min_length = MIN_LENGTH
@@ -152,16 +168,21 @@ class MemberLookup(LookupChannel):
         require_member(request)
 
     def get_query(self, q, request):
-        """People in this picker's groups matching every word typed. Nothing typed finds nobody."""
+        """People in this picker's groups matching every word typed, Active members first, as the Users picker has
+        them: with two letters typed, alumni and associates alone can fill the list. Nothing typed finds nobody."""
         terms = q.split()
         people = get_user_model().objects.filter(groups__name__in=self.groups).distinct()
-        return text_matches(people, terms, NAME_FIELDS)[:LIMIT] if terms else people.none()
+        if not terms:
+            return people.none()
+        active = Group.objects.filter(user=OuterRef('pk'), name='Active')
+        return tell_apart(text_matches(people, terms, NAME_FIELDS).annotate(is_prioritized=Exists(active)).order_by(
+            '-is_prioritized', 'last_name', 'first_name', 'class_year')[:LIMIT])
 
     def format_match(self, obj):
         return self.format_item_display(obj)
 
     def format_item_display(self, obj):
-        return format_html('&nbsp;<strong>{}</strong>', self.get_result(obj))
+        return format_html('&nbsp;<strong>{}</strong>', shown_name(obj))
 
 
 class OfficerLookup(MemberLookup):

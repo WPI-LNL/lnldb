@@ -1,5 +1,6 @@
 /* The event form's fees and discounts follow its price list: choosing another list hides the ones it doesn't have and
-   unticks them. The list's choices come from load_pricelist (events/views/mkedrm.py), whose address is on the element
+   unticks them. Opening the page only hides the empty ones, so one that has since left the list stays on the event
+   until someone unticks it. The list's choices come from load_pricelist (events/views/mkedrm.py), whose address is on the element
    with data-load-pricelist-url. Services are chosen on the services page, at the event's price list, so they aren't here. */
 document.addEventListener('DOMContentLoaded', function () {
     const pricelistSelect = document.getElementById('id_pricelist');
@@ -10,11 +11,11 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!pricelistSelect || !holder) return;
     const loadPricelistUrl = holder.dataset.loadPricelistUrl;
 
-    function refreshCheckboxes(allowedList, container) {
+    function refreshCheckboxes(allowedList, container, opening) {
         if (!container) return;
         const checkboxes = container.querySelectorAll('input[type="checkbox"]');
         checkboxes.forEach(checkbox => {
-            const isAllowed = allowedList.some(item => item.id === parseInt(checkbox.value, 10));
+            const isAllowed = allowedList.some(item => item.id === parseInt(checkbox.value, 10)) || (opening && checkbox.checked);
             const listItem = checkbox.closest('div');
 
             if (!isAllowed)  {
@@ -34,7 +35,7 @@ document.addEventListener('DOMContentLoaded', function () {
         failed.textContent = words;
         failed.classList.toggle('d-block', Boolean(words));
     }
-    function changePricelist(newPricelistId) {
+    function changePricelist(newPricelistId, opening) {
         const chosen = () => pricelistSelect.value === String(newPricelistId);  // not one chosen since
         fetch(`${loadPricelistUrl}?pricelist=${newPricelistId}`)
             .then(response => {
@@ -44,8 +45,8 @@ document.addEventListener('DOMContentLoaded', function () {
             .then(data => {
                 if (!chosen()) return;
                 say('');
-                refreshCheckboxes(data.fees, feesContainer);
-                refreshCheckboxes(data.discounts, discountsContainer);
+                refreshCheckboxes(data.fees, feesContainer, opening);
+                refreshCheckboxes(data.discounts, discountsContainer, opening);
             })
             .catch(() => { if (chosen()) say("Couldn't load this price list's fees and discounts. Choose another, then this one again."); });
     }
@@ -55,6 +56,6 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     if (pricelistSelect.value) {
-        changePricelist(pricelistSelect.value);
+        changePricelist(pricelistSelect.value, true);
     }
 });

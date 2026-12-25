@@ -10,7 +10,8 @@ the loop::
             <td>{{ event.event_name }}{{ event|projection_word:films }}</td>
 
 A row can be an event, anything pointing at one (a crew chief record, hours, a report, a dict with an ``event``), one
-of finance's billing items, or a search result.
+of finance's billing items, or a search result. A multi-bill is Projection's when every event on it is a film, the rule
+of finance's filter (``finance.billing.filter_items``).
 """
 from django import template
 from django.utils.safestring import mark_safe
@@ -52,15 +53,20 @@ def projection_rows(rows):
     return films | events_with_projection(ids)
 
 
+def _is_projections(row, projection):
+    ids = _event_ids(row) if projection else set()
+    return bool(ids) and ids <= projection
+
+
 @register.filter
 def projection_class(row, projection):
     """``lnl-row-projection``, the class that draws the bar, if the row's event has projection."""
-    return 'lnl-row-projection' if projection and _event_ids(row) & projection else ''
+    return 'lnl-row-projection' if _is_projections(row, projection) else ''
 
 
 @register.filter
 def projection_word(row, projection):
     """The word Projection for screen readers, who can't see the bar. Goes after the event's name."""
-    if projection and _event_ids(row) & projection:
+    if _is_projections(row, projection):
         return mark_safe('<span class="visually-hidden"> (Projection)</span>')
     return ''

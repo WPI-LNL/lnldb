@@ -16,6 +16,6 @@
         <button type="button" class="btn btn-link text-danger lnl-x fin-cat-remove"
                 title="Remove this category. Its lines move to No category."
                 aria-label="Remove this category">&times;</button>
-        {% for errors in cf.errors.values %}{% for error in errors %}<span class="text-danger small ms-2">{{ error }}</span>{% endfor %}{% endfor %}
+        {% if cf.id.errors %}<span class="text-danger small ms-2">Someone deleted this category while the form was open. Remove it here too.</span>{% else %}{% for errors in cf.errors.values %}{% for error in errors %}<span class="text-danger small ms-2">{{ error }}</span>{% endfor %}{% endfor %}{% endif %}
     </td>
 </tr>

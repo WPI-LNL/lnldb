@@ -7,7 +7,8 @@ Workday gives one balance per account. The `Balances` tab splits each account's 
 Workday's figure. At the end of June it is also where the fiscal year is closed.
 
 .. caution::
-    **Permission Required:** Edit subledger, Close fiscal year
+    **Permission Required:** Create and edit subledger entries, Close a fiscal year and record its year-end
+    transfers
 
     Recording Workday balances, opening balances and transfers needs permission to edit the subledger. Closing and
     reopening a year needs permission to close fiscal years. Officers have both.

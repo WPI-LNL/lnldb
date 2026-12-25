@@ -1,6 +1,7 @@
 """The analytics lists people edit in the Django admin."""
 from django.contrib import admin
-from reversion.admin import VersionAdmin
+
+from helpers.admin import VersionAdmin
 
 from .models import ChargeKind, ChargeRule, EquipmentType, HourValue, KeptReport, Milestone
 

@@ -8,6 +8,7 @@ from django import forms
 from django.utils import timezone
 
 from events.crew import chiefs_of
+from events.lists import still_on
 from events.models import BaseEvent
 from events.states import NOT_OFF
 from helpers.moves import TickedMoveForm
@@ -211,8 +212,7 @@ class TempIDForm(forms.ModelForm):
     def __init__(self, *args, person, ask_for_others=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['events'].queryset = BaseEvent.objects.filter(
-            NOT_OFF, pk__in=chiefs_of(person).values('event'),
-            datetime_end__gte=timezone.now()).order_by('datetime_start')
+            NOT_OFF, still_on(), pk__in=chiefs_of(person).values('event')).order_by('datetime_start')
         if not self.fields['events'].queryset.exists():
             self.fields['events'].help_text = "No events coming up as crew chief."
         self.fields['events'].label_from_instance = lambda event: '%s (%s)' % (event.event_name, event.datetime_nice)

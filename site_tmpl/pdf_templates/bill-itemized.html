@@ -2,6 +2,7 @@
 {% load static %}
 {% load tz %}
 {% load lnldb_tags %}
+{% load subtract %}
 {% block body %}
 {% comment %}
     Drawn by xhtml2pdf, which supports only a small part of HTML and CSS: keep selectors to one element, and lay
@@ -117,6 +118,15 @@
                 </tr>
         </table><hr>
         {% endif %}
+        {# An SGA-funded event isn't charged for LNL's own work, so the lines above would come to more than the total. #}
+        {% if is_event2019 and event.is_sga_funded %}
+        <table class="line-items">
+                <tr>
+                    <td>SGA-funded Student Organization</td>
+                    <td width="50" class="align-right">-$ {{ event.cost_total_pre_sga|sub:event.cost_total|floatformat:2 }}</td>
+                </tr>
+        </table><hr>
+        {% endif %}
         <table class="line-items">
                  <tr>
                     <td><b>***EVENT TOTAL***</b></td>
@@ -126,7 +136,8 @@
         <hr>
 <table class="center">
 {% if event.reviewed %}
-    <tr><td>Visit <a class="unstyled" href="{% get_base_url %}{% url 'events:worktag-form' event.pk %}">{% get_base_url %}{% url 'events:worktag-form' event.pk %}</a> to pay this invoice.</td></tr>
+    {# Only a 2019 event has the Workday form: the link on a 2012 event's invoice led nowhere. #}
+    {% if is_event2019 %}<tr><td>Visit <a class="unstyled" href="{% get_base_url %}{% url 'events:worktag-form' event.pk %}">{% get_base_url %}{% url 'events:worktag-form' event.pk %}</a> to pay this invoice.</td></tr>{% endif %}
     <tr><td><p>If you have any questions concerning this invoice, contact our treasurer at <a class="unstyled" href="mailto:lnl-t@wpi.edu">lnl-t@wpi.edu</a>.</td></tr>
 {% else %}
     <tr><td>

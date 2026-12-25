@@ -20,7 +20,7 @@ from finance.models import (Billing, FundTransfer, MultiBilling, MultiBillingCha
 from finance.suggestions import suggest_all
 from finance.tests.test_balances import LedgerFixture, account
 from finance.tests.test_billing import blank_page, multibill as priced_multibill, priced_event
-from finance.tests.test_billing_page import TODAY, bill, days_ago, multibill, show
+from finance.tests.test_billing_page import TODAY, bill, days_ago, multibill, setUpModule, show  # noqa: F401
 from finance.tests.test_bill_payments import payment
 from finance.tests.test_budgets import workday
 from finance.tests.test_checks import EntryWorld

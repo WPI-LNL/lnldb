@@ -238,6 +238,11 @@ class Ask:
         """The same days of the fiscal year before."""
         return self.this_year.year_earlier()
 
+    @property
+    def whole_years(self):
+        """Those of ``years`` that are over: all of them for a page ending at an earlier year, else all but this one."""
+        return [year for year in self.years if self.past or year < self.fiscal_year]
+
     def may_see(self, event):
         """Whether this reader may see the event with this id by name."""
         return self.visible is None or event in self.visible
@@ -296,25 +301,32 @@ FEE = Choice('fee', 'Service value', (('with', 'With rental fee'), ('without', '
 FUNDING = Choice('funding', 'Funding', (('all', 'Any'), ('funded', 'SGA-funded'), ('other', 'Not SGA-funded')))
 
 
-def asked(request):
+def asked(request, narrows=False):
     """What any page of analytics is asked for: the day it is read as of, the last few years up to it, who is reading and
     the address. With ``?upto=`` an earlier fiscal year, that day is the year's last, so every chart, tile and report
-    reads the year as it stood then with nothing else changed."""
+    reads the year as it stood then with nothing else changed.
+
+    Only a page with the menus that narrow it ``narrows``. On any other, funding or a client type typed into the address
+    is left out, or it would cut the figures with nothing on the page to say so."""
     today = timezone.localdate()
     upto = request.GET.get('upto', '')
-    past = upto.isdigit() and 1990 < int(upto) < fiscal_year_for(today)
+    # isdecimal, not isdigit: a superscript two is a digit that int() can't read.
+    past = upto.isdecimal() and 1990 < int(upto) < fiscal_year_for(today)
     if past:
         today = fiscal_year_bounds(int(upto))[1]
     this = fiscal_year_for(today)
     years = tuple(range(this - int(YEARS.picked(request.GET)) + 1, this + 1))
-    return Ask(today, years, picks=request.GET, user=request.user, past=past)
+    picks = request.GET if narrows else {name: value for name, value in request.GET.items()
+                                         if name not in (FUNDING.name, TYPE.name)}
+    return Ask(today, years, picks=picks, user=request.user, past=past)
 
 
 def upto_select(ask):
-    """The fiscal year a page ends at: the one that is on, or any earlier one with an event on file."""
+    """The fiscal year a page ends at: the one that is on, or any earlier one with an event on file. A year from before
+    the first event, asked for by hand, is on the menu while the page ends at it."""
     now = fiscal_year_for(timezone.localdate())
     first = BaseEvent.objects.aggregate(first=Min('datetime_start'))['first']
-    oldest = min(fiscal_year_for(day_of(first)), now) if first is not None else now
+    oldest = min(fiscal_year_for(day_of(first)) if first is not None else now, ask.fiscal_year)
     return Select('upto', 'Up to', (('', 'Today'), *((str(year), short_year(year)) for year in range(now - 1, oldest - 1, -1))),
                   str(ask.fiscal_year) if ask.past else '')
 
@@ -380,7 +392,9 @@ def _asked_of_the_database(ask):
     if ask.kind is not None:
         found.append(Q(kind=ask.kind))
     if ask.client is not None:
-        found.append(Q(billing_org=ask.client) | Q(org=ask.client))
+        # Asked of the clients' own table: joined to the events, one billed to this client came once for each client on it.
+        on = BaseEvent.org.through.objects.filter(organization=ask.client).values('baseevent')
+        found.append(Q(billing_org=ask.client) | Q(pk__in=on))
     if FUNDING.of(ask) != 'all':
         # Only a 2019 event has the box, and this is asked of 2012 ones too.
         funded = Q(pk__in=Event2019.objects.filter(is_sga_funded=True).values('pk'))

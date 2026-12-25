@@ -111,8 +111,8 @@ def _email(addresses, subject, body):
 
 
 def slack(person, text, **details):
-    """Send someone a Slack message, if they are on it. ``details`` can hold its blocks (``content``)."""
+    """Send someone a Slack message, if they are on it, and return whether Slack took it. ``details`` can hold its blocks
+    (``content``)."""
     from slack.api import lookup_user, slack_post
     user = lookup_user(person.email)
-    if user:
-        slack_post(user, text=text, **details)
+    return bool(user and slack_post(user, text=text, **details).get('ok'))

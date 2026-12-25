@@ -16,13 +16,17 @@ from django.db.models import prefetch_related_objects
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
+from django.utils import timezone
+from django.utils.html import format_html, format_html_join
 
-from events import clients
+from events import clients, workflow
 from events.edits import tell_of_edit
 from events.forms import AddToClientsForm, InternalEventForm, InternalEventForm2019
 from events.groups import join
 from events.making import default_pricelist, prepare, settle
 from events.models import BaseEvent, Discount, Event2019, EventGroup, EventKind, Fee, Pricelist, Program
+from events.progress import plural
+from events.states import OFF, State
 from events.views.access import check_can_view, closed
 from finance.billing import sync_lnl_own
 from helpers.revision import changed_labels, set_revision_comment
@@ -81,6 +85,10 @@ def _edit(request, event):
         raise PermissionDenied  # they may only read it, so there is nothing to save and nobody to tell
     if not form.is_valid():
         return _page(request, form, event)
+    if form.held_back(request):
+        event = BaseEvent.objects.get(pk=event.pk)  # as saved: checking the form put what was typed on the other one
+        again = form_class(request_user=request.user, instance=event)
+        return _page(request, again, event, changed_since=again.put_back(form))
     set_revision_comment('Edited', form)
     if 'reference_code' in form.changed_data:
         event.event_id = None  # a scheduled job finds the new code's event in 25Live
@@ -91,7 +99,43 @@ def _edit(request, event):
     sync_lnl_own(event, request.user)
     if not was_test:
         tell_of_edit(event, request.user, form.changed_data, had_projection, changed_labels(form))
+    _say_what_stayed(request, form, event)
     return _done(request, form, event)
+
+
+def _say_what_stayed(request, form, event):
+    """Saving a new day moves only the event's own start and end. Says what didn't move with them, each a link to where
+    this person can change it: its parts, its crew's call times, the times stagehands gave, and a status that says it
+    happened when it is now still to come."""
+    moved = [name for name in ('datetime_start', 'datetime_end') if name in form.changed_data
+             and timezone.localdate(form.initial[name]) != timezone.localdate(getattr(event, name))]
+    if not moved or event.state in OFF:
+        return
+    page = event.get_absolute_url()
+    stayed = []
+    if 'datetime_start' in moved:
+        def left(rows, *times):
+            """How many rows are nearer the old start than the new one. The rest were moved first, or are right again."""
+            was, now = form.initial['datetime_start'], event.datetime_start
+            return sum(any(at and abs(at - was) < abs(at - now) for at in row) for row in rows.values_list(*times))
+
+        if request.user.has_perm('events.edit_event_times', event):
+            stayed.append((reverse('events:occurrences', args=[event.pk]), left(event.occurrences, 'start'), 'part'))
+        if request.user.has_perm('events.assign_positions', event):
+            stayed.append((reverse('events:chiefs', args=[event.pk]), left(event.positions, 'call_time'), 'call time'))
+            stayed.append((page + '#crew', left(event.signups, 'arrives', 'leaves'), 'stagehand time'))
+    links = [(url, plural(count, what)) for url, count, what in stayed if count]
+    said = []
+    if links:
+        said.append(format_html('Still at their old times: {}.', format_html_join(
+            ', ', '<a class="alert-link text-decoration-underline" href="{}">{}</a>', links)))
+    if (event.state == State.HAPPENED and event.datetime_end > timezone.now()
+            and workflow.allowed(request.user, event, State.CONFIRMED)):
+        said.append(format_html(
+            'It still says Happened: put it <a class="alert-link text-decoration-underline" href="{}">back to confirmed</a>.',
+            reverse('events:step', args=[event.pk, State.CONFIRMED.value])))
+    if said:
+        messages.warning(request, format_html('The event moved. {}', format_html_join(' ', '{}', ((each,) for each in said))))
 
 
 def _starting_values(request):
@@ -109,14 +153,15 @@ def _starting_values(request):
     return values
 
 
-def _page(request, form, event=None):
-    """The New or Edit page."""
+def _page(request, form, event=None, changed_since=None):
+    """The New or Edit page. ``changed_since`` is what others saved while it was open (``forms.SinceOpened``)."""
     is_event2019 = event is None or isinstance(event, Event2019)
     context = {'form': form, 'msg': "Edit event" if event else "New event", 'new': event is None, 'event': event,
+               'changed_since': changed_since,
                'is_event2019': is_event2019, 'kinds': _kinds(new=event is None),
                'programs': _programs() if event is None else None,
                'shows_client_details': request.user.has_perm('events.view_org') and 'org' in form.fields}
-    status = 400 if request.method == 'POST' else 200
+    status = 409 if changed_since else 400 if request.method == 'POST' else 200
     if not is_event2019:
         return render(request, 'form_crispy_event.html', context, status=status)
     context['sections'] = _sections(form)

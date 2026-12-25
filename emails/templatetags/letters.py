@@ -18,9 +18,8 @@ def letter(context, key, part='html', **values):
     words = (context.get('letter_words') or {}).get(key) or letters.words(key)
     if part == 'html':
         # The values are what people typed, such as an event's name, so they are text, never Markdown
-        body = letters.fill(words[1], {name: letters.escape_markdown(value) for name, value in values.items()})
-        return mark_safe(letters.to_html(body))
-    return letters.to_text(letters.fill(words[1], values))
+        return mark_safe(letters.to_html(letters.fill(words[1], letters.typed(values))))
+    return letters.text_of(words[1], values)
 
 
 @register.filter

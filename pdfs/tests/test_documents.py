@@ -8,7 +8,7 @@ from django.urls import reverse
 from pypdf import PdfReader, PdfWriter
 
 from events import documents
-from events.models import Document, Organization
+from events.models import Document, EventGroup, Organization
 from events.tests.generators import Event2019Factory, UserFactory, mark
 
 
@@ -31,6 +31,17 @@ class SentDocumentTests(TestCase):
         response = self.client.get(self.many)
         self.assertEqual(response.status_code, 200)
         self.assertEqual([tuple(page.mediabox)[2:] for page in PdfReader(BytesIO(response.content)).pages], [(100, 200)])
+
+    def test_a_groups_document_is_there_once_for_all_of_its_events(self):
+        group = EventGroup.objects.create(name="Invented Series")
+        Document.objects.update(event=None, group=group)
+        other = Event2019Factory.create(event_name="Invented Encore", group=group)
+        mark(other, approved=True)
+        other.save()
+        other.org.set(self.event.org.all())
+        type(self.event).objects.filter(pk=self.event.pk).update(group=group)
+        many = reverse('events:bill-pdf-multi', args=['%d,%d' % (self.event.pk, other.pk)])
+        self.assertEqual(len(PdfReader(BytesIO(self.client.get(many).content)).pages), 1)
 
     def test_the_documents_own_rule_is_asked(self):
         with mock.patch('events.views.documents.can_read', return_value=False) as asked:

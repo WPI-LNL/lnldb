@@ -36,7 +36,7 @@ deleting a meeting that is already over sends nothing.
 #. The page has a section each for when and where, attendance, the agenda, the minutes (open and closed) and files.
    For attendance, see :ref:`Update Attendance <Update Attendance>`.
 #. Click `Save changes`. If you changed the date, the times or the room, everyone who gets invites for that kind of
-   meeting gets an updated one.
+   meeting gets an updated one. If you changed the type, nobody is told, so tell people yourself.
 
 Once someone has signed in, the meeting page shows how many active members came, out of all active members (the Active
 group as it is today).

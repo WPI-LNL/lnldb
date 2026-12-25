@@ -182,7 +182,7 @@ class CCReportFactory(DjangoModelFactory):
     class Meta:
         model = CCReport
 
-    event = SubFactory(Event)
+    event = SubFactory(Event2019Factory)
     crew_chief = SubFactory(UserFactory)
 
 

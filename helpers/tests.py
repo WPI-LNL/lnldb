@@ -1,9 +1,12 @@
 """``helpers/util.py``: following only this site's addresses, reading an id, and filling in a form class's arguments.
+``helpers/challenges.py``: who counts as an officer or a site admin.
 ``helpers/admin.py``: which saved versions the admin opens."""
 import json
 
 import reversion
 from django import forms
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory, SimpleTestCase
 from django.urls import reverse
 from reversion.models import Version
@@ -12,6 +15,7 @@ from data.tests.util import ViewTestCase
 from events.tests.generators import OrgFactory, UserFactory
 
 from .admin import _readable
+from .challenges import is_officer_or_superuser
 from .util import curry_class, own_page, row_id, row_ids
 
 
@@ -23,7 +27,7 @@ class OwnRecordTests(ViewTestCase):
         self.user.is_superuser = True
         self.user.save()
         with reversion.create_revision():
-            self.client_row = OrgFactory.create(name='Chess Club')
+            self.client_row = OrgFactory.create(name='Paper Lantern Society')
         self.version = Version.objects.get_for_object(self.client_row).get()
         self.own = json.loads(self.version.serialized_data)
 
@@ -49,7 +53,7 @@ class OwnRecordTests(ViewTestCase):
             self.assertFalse(self.opens())
 
     def test_one_that_holds_another_record_of_its_kind_does_not(self):
-        other = OrgFactory.create(name='Glee Club')
+        other = OrgFactory.create(name='Kite Repair Society')
         self.assertFalse(_readable(self.holding([dict(self.own[0], pk=other.pk)])))
         self.assertFalse(self.opens())
 
@@ -65,6 +69,16 @@ class OwnPageTests(SimpleTestCase):
                                   ('https://example.com/db/', '/db/'), ('//example.com', '/db/'), ('', '/db/'),
                                   (None, '/db/')):
             self.assertEqual(own_page(request, address, '/db/'), expected, address)
+        secure = RequestFactory().get('/', secure=True)
+        self.assertEqual(own_page(secure, 'http://testserver/db/events/', '/db/'), '/db/')
+        self.assertEqual(own_page(secure, 'https://testserver/db/events/', '/db/'), 'https://testserver/db/events/')
+
+
+class WhoTests(SimpleTestCase):
+    def test_a_site_admin_need_not_be_in_the_officer_group(self):
+        self.assertTrue(is_officer_or_superuser(get_user_model()(is_superuser=True)))
+        self.assertFalse(is_officer_or_superuser(AnonymousUser()))
+        self.assertFalse(is_officer_or_superuser(None))
 
 
 class RowIdTests(SimpleTestCase):

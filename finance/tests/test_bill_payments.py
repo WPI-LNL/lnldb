@@ -31,7 +31,7 @@ from finance.billing_forms import BillingUpdateForm, BillPaidForm
 from finance.models import ZERO, Billing, MultiBilling, ParsedTransaction, TransactionStatus, WorkdayTransaction
 from finance.reports import owed_to_lnl
 from finance.suggestions import EXPORT, isd_number_of, suggest_all
-from finance.tests.test_billing_page import TODAY, bill, days_ago, multibill, show
+from finance.tests.test_billing_page import TODAY, bill, days_ago, multibill, setUpModule, show  # noqa: F401
 from finance.tests.test_revenue_sources import MAIN, CacheResetMixin, event_income
 from finance.tests.test_views import FinanceViewTestCase
 from finance.tests.util import fund

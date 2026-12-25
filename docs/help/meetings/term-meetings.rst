@@ -9,7 +9,7 @@ and warns when a term's rooms still need booking: book A and B-Term's rooms over
 B-Term.
 
 .. caution::
-    **Permission Required:** Change Membership and Edit Terms
+    **Permission Required:** Change the group membership of a user, and Can change term to edit
 
     The Secretary tab needs the permission to change membership. Changing a term's meetings or days of classes also
     needs the permission to edit terms, which officers have. Making a term's meetings needs the permission to create a

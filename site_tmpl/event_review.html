@@ -8,6 +8,7 @@
 {% block page_sub %}{{ event.location }} · {{ event.datetime_nice }}{% endblock %}
 
 {% block page %}
+{% include 'partials/_changed_since.html' %}
 {% include 'partials/_cautions.html' %}
 {% if event.group and event.kind.billable and not cancelled %}
     <div class="alert alert-info" role="alert">This event is in the group <a class="alert-link" href="{{ event.group.get_absolute_url }}">{{ event.group }}</a>, which is billed together.{% if not event.group.reviewed_on %} Reviewing it here leaves the rest to do. <a class="alert-link" href="{% url 'events:group-review' event.group_id %}">Review the whole group</a> instead?{% endif %}</div>
@@ -39,7 +40,7 @@
     <div class="col-md-6">
         <h2 class="lnl-section-title">Reports</h2> 
         {% include 'partials/_reports.html' %}
-        {% if event.crew_needing_reports %}
+        {% if event.crew_needing_reports and not cancelled %}
             <h3 class="lnl-subsection-title">Crew needing reports</h3>
             <table class="table">
             {% for crew in event.crew_needing_reports %}

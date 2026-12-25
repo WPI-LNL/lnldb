@@ -14,8 +14,8 @@ Every word typed must be found in the record. A word is found when it is:
   words must match exactly, because a three-letter word is one typo away from
   hundreds of others, and so must numbers (2023 is not a typo of 2024).
 
-Close matches are offered for a kind of record only when nothing of that kind
-matched exactly, as Typesense and Algolia do: someone who typed "alden" and has
+Close matches are offered for a kind of record only when no name or title of
+that kind matched exactly, as Typesense and Algolia do: someone who typed "alden" and has
 Alden Hall wants it, not every Allen.
 
 Names and titles (event name, location, client, crew chiefs; a person's names,

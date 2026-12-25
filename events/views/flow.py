@@ -37,12 +37,13 @@ from events import clients, crew, documents, pricing, reports, surveys
 from events.edits import tell_of_charges, tell_of_files
 from events.places import call_rain_plan, rain_place
 from events.progress import next_step, tab_flags
-from events.states import TO_COME
+from events.states import State, TO_COME
 from events.tell import later
 from events.visibility import can_view
 from events.models import (BaseEvent, CrewNote, CrewSignup, Event,
                            Event2019, EventArbitrary, EventAttachment, EventLocation, LocationRole, ExtraInstance, Hours,
                            Position, Rental, EventOccurrence, ServiceInstance, StatusChange, rows_of, with_2012)
+from helpers.challenges import is_officer_or_superuser
 from helpers.mixins import HasPermOrTestMixin, LoginRequiredMixin
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
@@ -431,10 +432,15 @@ def viewevent(request, id):
     _load_event_page(event, sees_prices)
     context = {
         'event': event, 'next_step': next_step(event), 'steps': buttons(user, event), 'tab_flags': tab_flags(event),
+        'as_client': _as_client(user, event),
         # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
         'history': Version.objects.get_for_object(event).select_related('revision__user').defer('serialized_data'),
         **_when_and_where(user, event), **_crew_tab(user, event), **_services_tab(user, event), **_gear_tab(user, event),
         **_reports_tab(user, event), **_books(user, event)}
+    if context['as_client'] and event.state == State.REVIEWED and not event.not_ours:
+        context['next_step'], pay = _clients_step(user, event)
+        if pay:
+            context['steps']['main'].insert(0, pay)
     if sees_prices:
         context.update(_billing_tab(user, event))
     context['sees_survey'] = surveys.may_see_results(user, event)
@@ -443,6 +449,47 @@ def viewevent(request, id):
         context['survey_plan'] = surveys.plan(event)
     context['more_links'] = _more_links(user, event)
     return render(request, 'uglydetail.html', context)
+
+
+def _as_client(user, event):
+    """Whether they read the event's page as its client: someone who asked for it, or one of its clients' or payer's
+    people. Never an officer, nor anyone else who sees every event's billing, who may have entered it for its client."""
+    if is_officer_or_superuser(user) or user.has_perm('events.view_event_billing'):
+        return False
+    if user.pk in (event.contact_id, event.submitted_by_id):
+        return True
+    clients = [*event.org.all(), *([event.billing_org] if event.billing_org else [])]
+    return any(org.user_in_charge_id == user.pk or user in org.associated_users.all() for org in clients)
+
+
+def _clients_step(user, event):
+    """What ``next_step`` says once an event is reviewed, in words for its client, and a button to the Workday form for
+    whoever it is open to: ``((tone, sentence), button or None)``."""
+    from finance.billing import CREATE_ISD, PAID, READY, WAITING_ON_APPROVAL, WAITING_ON_CLIENT, stage_of
+    stage = stage_of(event)
+    # Asked as the form itself does. A multi-bill's events have no form of their own.
+    pays = isinstance(event, Event2019) and user.has_perm(WorkdayEntry.perms, event.org_to_be_billed)
+    form_open = pays and why_no_worktag(event) is None
+
+    def button(label, style):
+        return {'label': label, 'url': reverse('events:worktag-form', args=[event.pk]), 'style': style}
+
+    if stage == READY:
+        return ('waiting', "LNL is preparing the bill."), None
+    if stage == WAITING_ON_CLIENT:
+        if form_open:
+            return ('attention', "Bill sent. Enter your worktag to pay it."), button("Pay with Workday", 'btn-primary')
+        if pays:
+            return ('attention', "Bill sent, with other events on it. Contact the Treasurer to pay it."), None
+        return ('waiting', "Bill sent. Not paid yet."), None
+    if stage == CREATE_ISD:
+        return (('waiting', "Worktag received. LNL charges it in Workday next."),
+                button("Change worktag", 'btn-outline-secondary') if form_open else None)
+    if stage == WAITING_ON_APPROVAL:
+        return ('waiting', "Waiting for the Internal Service Delivery to be approved in Workday."), None
+    if stage == PAID:
+        return ('done', "Paid."), None
+    return ('done', "Nothing to pay."), None
 
 
 def _load_people(event):
@@ -608,13 +655,35 @@ def set_counts_as(request, id):
     return HttpResponseRedirect(back)
 
 
+def why_no_worktag(event):
+    """Why the event can't take a fund and worktag now, in the words the client reads, or ``None`` if it can."""
+    if event.closed:
+        return 'Event is closed.'
+    if not event.reviewed:
+        return 'Event has not been reviewed for billing.'
+    # Imported here rather than at the top: finance already imports the events models.
+    from finance.billing import isd_made
+    from finance.calculators import latest_bill
+    # A second bill is a correction, which needs a worktag whatever became of the first.
+    bill = latest_bill(event)
+    if bill is None:
+        return 'Event has not yet been billed.'
+    if bill.date_paid:
+        return 'Event has already been paid.'
+    if not event.billings.exists():
+        return 'This event is on a bill with others. Contact the Treasurer to pay it.'
+    if isd_made(event, bill):
+        return 'The Internal Service Delivery is already in Workday, so the worktag can no longer be changed here.'
+    return None
+
+
 class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
     """The client's bill payment form: which Workday fund and worktag LNL should charge for an event.
 
     Open to anyone who may edit the client's billing, or to anyone with the link the bill email carries
     (``?verification=`` plus ``Event2019.workday_form_hash``). Sending it adds
     nobody to the client. Only for an event that is reviewed and has a bill of its own, not one on a multi-bill, and is
-    not yet paid, closed or entered into Workday (``why_not``). Saving emails the Treasurer and updates the client's
+    not yet paid, closed or entered into Workday (``why_no_worktag``). Saving emails the Treasurer and updates the client's
     fund and worktag on file, unless the new fund would switch the client between student org and department.
     """
     model = Event2019
@@ -660,6 +729,10 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
         # Nothing about the event is said until it is clear they may open the form; the mixins send the rest away.
         if not (request.user.is_authenticated
                 and (request.user.has_perm(self.perms) or self.user_passes_test(request))):
+            if request.user.is_authenticated and 'verification' in request.GET:
+                # The key of a bill email, which changes once a worktag is in. Nothing about the event is said
+                return render(request, 'event_pay_link_old.html', {
+                    'status': 403, 'error_message': "Forbidden", 'treasurer': settings.EMAIL_TARGET_T}, status=403)
             return super().dispatch(request, *args, **kwargs)
         self.object = self.get_object()
         # What the client sent last time, read now: by the time form_valid runs, the form has already copied the new
@@ -668,35 +741,14 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
         self.previous = {name: getattr(self.object, name) for name in WorkdayForm.Meta.fields}
         self.previous_entered_by = self.object.workday_entered_by
         self.is_update = bool(self.object.worktag)
-        why_not = self.why_not()
+        why_not = why_no_worktag(self.object)
         if why_not:
             messages.error(request, why_not)
             return HttpResponseRedirect(self.get_success_url())
         if self.is_update and request.method == 'GET':
             messages.info(request, 'This bill payment form has already been filled out by {}. '
-                                   'You are editing it.'.format(self.object.workday_entered_by))
+                                   'You are editing it.'.format(self.object.workday_entered_by or 'someone'))
         return super().dispatch(request, *args, **kwargs)
-
-    def why_not(self):
-        """Why the event can't take a fund and worktag now, in the words the client reads, or ``None`` if it can."""
-        if self.object.closed:
-            return 'Event is closed.'
-        if not self.object.reviewed:
-            return 'Event has not been reviewed for billing.'
-        # Imported here rather than at the top: finance already imports the events models.
-        from finance.billing import isd_made
-        from finance.calculators import latest_bill
-        # A second bill is a correction, which needs a worktag whatever became of the first.
-        bill = latest_bill(self.object)
-        if bill is None:
-            return 'Event has not yet been billed.'
-        if bill.date_paid:
-            return 'Event has already been paid.'
-        if not self.object.billings.exists():
-            return 'This event is on a bill with others. Contact the Treasurer to pay it.'
-        if isd_made(self.object, bill):
-            return 'The Internal Service Delivery is already in Workday, so the worktag can no longer be changed here.'
-        return None
 
     def form_valid(self, form):
         # Imported here rather than at the top: finance already imports the events models.

@@ -14,8 +14,9 @@
 {% block page_sub %}<span class="d-none d-print-inline">{% if group %}{{ group }}{% else %}{{ about }}{% endif %}. </span>{% if group %}One report for every event in the group{% elif not own and report.pk %}By {{ report.crew_chief }}{% endif %}{% endblock %}
 
 {% block page %}
-    <form method="post" class="lnl-form-page" data-autosave="{% if draft %}server{% else %}local{% endif %}" data-me="{{ request.user.pk }}" data-local-copy="{{ local_copy }}"{% if form.is_bound %} data-typed{% endif %}>
+    <form method="post" class="lnl-form-page" data-autosave="{% if draft %}server{% else %}local{% endif %}" data-me="{{ request.user.pk }}" data-local-copy="{{ local_copy }}"{% if form.is_bound or changed_since %} data-typed{% endif %}>
         {% csrf_token %}
+        {% include 'partials/_since_opened.html' %}
         <p>What would help whoever does this next time, and whoever bills it?</p>
         {{ prompts }}
         {% crispy form %}

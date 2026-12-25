@@ -18,6 +18,10 @@ How it works
   that.
 - **Only a quote or estimate expires.** The 2025 template prints *Expires on* (seven days from the day it is drawn)
   until the event is reviewed. An invoice has no such line.
+- **The parts of a bill add up to its total.** Each category's part of a discount or fee is rounded down to the cent, so
+  the 2025 template gives any cents that leaves over to the categories with the most of it
+  (``views._category_shares``). What SGA funding takes off is a line below zero on both templates.
+- **Only a 2019 event's invoice has a link to pay it.** One from the old system has no Workday form.
 - **What a quote says about itself.** The 2025 template prints the requester (*Contact*), the event's worktag once it
   has one, and beside the date the officer who made it. A client reading their own quote is never named as its maker.
 - **Who may open one.** A workorder takes ``events.view_event_reports`` on the event, and an event's bill

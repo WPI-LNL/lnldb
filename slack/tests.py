@@ -8,6 +8,7 @@ import sys
 import time
 import zoneinfo
 import logging
+from http.client import BadStatusLine, IncompleteRead
 from unittest import mock
 
 from django.test import TestCase, override_settings
@@ -118,6 +119,44 @@ class SlackAPITests(ViewTestCase):
             self.assertOk(signed_post(self.client, event_info), 200)  # Slack's own still gets in
             post.assert_called_once()
 
+    @override_settings(SLACK_AUTO_JOIN=True)
+    def test_a_signed_request_that_cannot_be_read_is_answered_and_nothing_is_done(self):
+        # Slack sends again whatever isn't answered 200, so a body with a part missing is answered, not an error page.
+        odd = [
+            {}, [], None, "text", 7, {"type": None}, {"type": "url_verification"},
+            {"type": "event_callback"}, {"type": "event_callback", "event": None},
+            {"type": "event_callback", "event": "team_join"}, {"type": "event_callback", "event": {}},
+            {"type": "event_callback", "event": {"type": "team_join"}},
+            {"type": "event_callback", "event": {"type": "team_join", "user": "UABCD1234"}},
+            {"type": "event_callback", "event": {"type": "team_join", "user": {}}},
+            {"type": "event_callback", "event": {"type": "channel_created"}},
+            {"type": "event_callback", "event": {"type": "channel_created", "channel": "C0123"}},
+            {"type": "event_callback", "event": {"type": "channel_created", "channel": {}}},
+        ]
+        with mock.patch('slack.api._call') as call, mock.patch('slack.api.logger') as log:
+            for payload in odd:
+                with self.subTest(payload=payload):
+                    self.assertEqual(signed_post(self.client, payload).status_code, 200)
+            self.assertEqual(log.exception.call_count, len(odd) - 1)  # each is an error but the type nobody handles
+            # A body that isn't JSON at all, signed as Slack signs
+            for body in (b'', b'{', b'[1, 2'):
+                timestamp = str(int(time.time()))
+                signature = 'v0=' + hmac.new(SECRET.encode(), b'v0:' + timestamp.encode() + b':' + body,
+                                             hashlib.sha256).hexdigest()
+                with self.subTest(body=body):
+                    self.assertEqual(self.client.generic(
+                        'POST', reverse("slack:event-endpoint"), body, content_type="application/json",
+                        HTTP_X_SLACK_REQUEST_TIMESTAMP=timestamp, HTTP_X_SLACK_SIGNATURE=signature).status_code, 200)
+            call.assert_not_called()
+
+    def test_a_welcome_slack_refuses_is_logged(self):
+        joined = {"type": "event_callback", "event": {"type": "team_join", "user": {"id": "UABCD1234"}}}
+        for answer, errors in (({'ok': True}, 0), ({'ok': False, 'error': 'invalid_auth'}, 1)):
+            with self.subTest(answer=answer), mock.patch('slack.api._call', return_value=answer), \
+                    mock.patch('slack.api.logger') as log:
+                self.assertOk(signed_post(self.client, joined))
+                self.assertEqual(log.error.call_count, errors)
+
     @override_settings(SLACK_SIGNING_SECRET='')
     def test_everything_is_refused_until_the_secret_is_set(self):
         validation_info = {"type": "url_verification", "challenge": "abc"}
@@ -135,13 +174,14 @@ class ImportTests(TestCase):
 class UnreachableTests(ViewTestCase):
     @override_settings(SLACK_TOKEN='token')
     def test_pages_do_without_slack(self):
-        with mock.patch('slack_sdk.WebClient.api_call', side_effect=TimeoutError('timed out')):
-            self.assertIsNone(api.lookup_user('pat@example.test'))
-            self.assertIsNone(api.check_presence('U1'))
-            for answer in (api.user_add('C1', ['U1']), api.user_kick('C1', 'U1'),
-                           api.slack_post('U1', text='Hello')):
-                self.assertFalse(answer['ok'])
-            self.assertOk(self.client.get(reverse('accounts:detail', args=[self.user.pk])))
+        for trouble in (TimeoutError('timed out'), IncompleteRead(b'{"ok"'), BadStatusLine('nonsense')):
+            with self.subTest(trouble=trouble), mock.patch('slack_sdk.WebClient.api_call', side_effect=trouble):
+                self.assertIsNone(api.lookup_user('pat@example.test'))
+                self.assertIsNone(api.check_presence('U1'))
+                for answer in (api.user_add('C1', ['U1']), api.user_kick('C1', 'U1'),
+                               api.slack_post('U1', text='Hello')):
+                    self.assertFalse(answer['ok'])
+                self.assertOk(self.client.get(reverse('accounts:detail', args=[self.user.pk])))
 
 
 class ProfileTests(ViewTestCase):

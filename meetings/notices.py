@@ -25,6 +25,8 @@ BYLAWS_NOTICE = datetime.timedelta(hours=24)
 NUDGE_BEFORE = datetime.timedelta(hours=48)
 #: A new scheduled notice goes this long before the meeting, leaving 8 hours to spare.
 SCHEDULE_BEFORE = datetime.timedelta(hours=32)
+#: The job that sends scheduled notices runs every this many minutes (``meetings/jobs.py``), so one can go this late.
+SENT_EVERY = 15
 
 
 def offered(meeting, days_after):

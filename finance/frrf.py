@@ -37,7 +37,7 @@ from reportlab.pdfgen import canvas
 from xhtml2pdf import pisa
 
 from finance.models import ZERO, ParsedTransaction, WorkdayTransaction, money, reference_key
-from finance.suggestions import funding_request_references
+from finance.suggestions import funding_request_references, is_sga_transfer
 from pdfs.views import link_callback
 
 logger = logging.getLogger(__name__)
@@ -170,7 +170,8 @@ def unsettled_lines(fr):
     Spending in the queue that quotes the request's number and is not settled
     yet: purchases that will be missing from the form until it is.
 
-    Money coming in is left out: SGA's reimbursement quotes the number too.
+    SGA's own payments are left out, in either direction: they quote the
+    number too.
     """
     if not fr.reference:
         return []
@@ -183,7 +184,8 @@ def unsettled_lines(fr):
              .filter(net_amount__lt=0, memo__icontains=tail)
              .order_by('accounting_date', 'pk'))
     return [txn for txn in lines
-            if wanted in (reference_key(found) for found in funding_request_references(txn.memo))]
+            if wanted in (reference_key(found) for found in funding_request_references(txn.memo))
+            and not is_sga_transfer(txn)]
 
 
 def receipt_for(entry, shared):

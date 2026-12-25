@@ -378,6 +378,16 @@ class FilmsPageTests(TestCase):
         self.assertEqual(entries[0].heading, 'Coming up')
         self.assertNotEqual(entries[2].heading, 'Coming up')
 
+    def test_a_past_film_with_no_term_typed_in_goes_under_the_year_it_was_shown_in_here(self):
+        # 8 PM on December 31 is already the next year in UTC, which is how the time is stored
+        film_showing = FilmShowing.objects.create(title='New Year Film')
+        start = timezone.make_aware(datetime.datetime(2019, 12, 31, 20, 0))
+        Night.objects.create(film_showing=film_showing, event=Event2019Factory(
+            event_name='LNL Presents: New Year Film', visibility=Visibility.PUBLIC, datetime_start=start,
+            datetime_end=start + timedelta(hours=2)))
+        self.assertEqual(start.astimezone(datetime.timezone.utc).year, 2020)
+        self.assertEqual([entry.heading for entry in films.on_show(films.film_showings_on_show())], ['2019'])
+
     def test_past_showings_have_no_check_in_link(self):
         self.night(FilmShowing.objects.create(title='Past Film'), -5)
         response = self.client.get(reverse('films'))
@@ -535,6 +545,35 @@ class BulkFilmTests(ViewTestCase):
                          {'title': 'Jaws 2', 'presents': 'CS Social Movie', 'rename': 'on'})
         event = BaseEvent.objects.get(pk=made[0].pk)
         self.assertEqual((event.event_name, event.group.name), ('CS Social Movie: Jaws 2 #1', 'CS Social Movie: Jaws 2'))
+
+    def test_renaming_a_film_renames_the_rights_on_its_open_bills(self):
+        from events.tests.generators import OrgFactory, ServiceFactory
+        made = self.week('Jawz (1975)', friday=True, basics={
+            'showing': 'client', 'billing': OrgFactory(name='Film Club'), 'gets_rights': True, 'rights_cost': 100,
+            'service': ServiceFactory()})
+        friday, saturday, sunday = made
+        self.assertEqual([[r.name for r in e.rentals.all()] for e in made], [['Showing rights: Jawz (1975)'], [], []])
+        for event, name in ((saturday, 'Showing rights: Jawz (1975)'), (sunday, 'Rights, as agreed by email')):
+            event.rentals.create(name=name, cost=100, quantity=1)
+        billed(saturday)
+        self.user.user_permissions.add(Permission.objects.get(codename='change_filmshowing'))
+        self.client.post(reverse('projection:film-showing-edit', args=[friday.night.film_showing.pk]),
+                         {'title': 'Jaws', 'year': 1975, 'presents': 'LNL Presents', 'advertised': 'on', 'rename': 'on'})
+        self.assertEqual([[r.name for r in e.rentals.all()] for e in made],
+                         [['Showing rights: Jaws (1975)'], ['Showing rights: Jawz (1975)'], ['Rights, as agreed by email']])
+
+    def test_a_year_typed_wrong_is_an_error_on_the_bulk_form(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
+        from events.tests.generators import LocationFactory
+        asked = {'listing': 'listed', 'showing': 'lnl', 'contact': self.user.pk, 'days': 'friday', 'time': '20:00',
+                 'location': LocationFactory(show_in_wo_form=True).pk}
+        for first, last, wrong in (('2027-01-08', '2207-02-07', ['date_second']),  # a row a week, so thousands of them
+                                   ('0001-01-01', '0001-01-03', ['date_first', 'date_second']),
+                                   ('9999-12-30', '9999-12-31', ['date_first', 'date_second']),
+                                   ('2027-01-08', '2027-02-07', [])):
+            page = self.client.get(reverse('projection:add-films'), dict(asked, date_first=first, date_second=last))
+            self.assertEqual(page.status_code, 200)
+            self.assertEqual([name for name in getattr(page.context['form'], 'errors', {}) if name], wrong)
 
     def test_the_place_starts_as_the_last_batchs(self):
         from projection.forms import BulkCreateForm
@@ -713,6 +752,20 @@ class BulkFilmTests(ViewTestCase):
         page = self.client.get(url)
         self.assertContains(page, 'CS Social Movie: the weeks')
         self.assertEqual(page.context['form'].forms[0].fields['name'].label, 'Title')
+
+    def test_a_film_showing_made_from_a_series_placeholder_takes_only_its_own_week(self):
+        """Every week still waiting for a title in a series has the same name, as every Film TBD week does."""
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=['add_filmshowing', 'change_filmshowing', 'view_filmshowing', 'view_events', 'view_hidden_event']))
+        cs = {'series': 'CS Social Movie'}
+        first = self.week('', basics=cs)
+        self.week('', day=datetime.date(2030, 1, 12), basics=cs)
+        self.assertEqual({e.event_name for e in BaseEvent.objects.all()}, {'CS Social Movie: TBD'})
+        page = self.client.get(reverse('projection:film-showing-new') + '?from=%d' % first[0].pk)
+        self.assertEqual(page.context['form'].initial, {})
+        film_showing = FilmShowing.objects.create(title='Jaws')
+        page = self.client.get(reverse('projection:film-showing-attach', args=[film_showing.pk]) + '?suggest=%d' % first[0].pk)
+        self.assertEqual(sorted(event.pk for event in page.context['found']), sorted(event.pk for event in first))
 
     def test_a_name_only_batch_makes_film_showings_not_advertised(self):
         cs = {'series': 'CS Social Movie'}

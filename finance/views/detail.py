@@ -34,13 +34,14 @@ from finance.calculators import multibill_income, split_by_price
 from finance.filters import filter_context
 from finance.checks import (OverrideForm, acknowledge, note_override, overrides_for, record_overrides,
                             saved_past, stopped_page, take_formset_checks, unique_checks)
-from finance.encumbrances import guarding_match, withdraw_entry
+from finance.encumbrances import credit_spent_since, guarding_match, withdraw_entry
 from finance.forms import AllocationForm, SplitFormSet, rows_and_blank, unname_receipt
 from finance.locks import locks_books
 from finance.models import (ZERO, Encumbrance, MultiBilling, ParsedTransaction, TransactionStatus,
                             WorkdayTransaction, dollars, money, own_fund_for_account)
 from finance.purchase_orders import move_refunded_money
 from finance.views.shared import EDIT_BOOKS, name_a_few
+from helpers.util import row_id
 
 
 #: The models that hold a receipt, by the name the receipt page's address gives them (their ``receipt_kind``).
@@ -200,8 +201,8 @@ def transaction_detail(request, pk):
             override.missing_reason = bool(posted.ticked_without_reason and checks)
             # Not stopped_page(): a row being removed has nothing to fix.
             fixes_needed = bool(any(formset.errors) or formset.non_form_errors())
-            offered = request.POST.get('bill_offered', '')
-            if offered.isdecimal():
+            offered = row_id(request.POST.get('bill_offered'))
+            if offered is not None:
                 bill_offer = _split_bill_offer(request, txn, MultiBilling.objects.filter(pk=offered).first())
     else:
         multibill = _multibill_to_split(request, txn)
@@ -291,12 +292,13 @@ def _save_rows(request, txn, formset, past_guard, before, stay_settled):
     return gave_back, taken_back
 
 
-def _withdraw_removed(formset, taken_back):
+def _withdraw_removed(formset, taken_back, notes):
     """
     Take the rows a saved split removed off the line. An entry that came from
     an encumbrance goes back on it: returns ``{encumbrance: what was put
     back}``. What a removed credit had put on an encumbrance comes off it
-    again, and is added to ``taken_back``.
+    again, and is added to ``taken_back``; what is gone from it since is said in
+    ``notes``.
     """
     restored = {}
     for removed in formset.deleted_objects:
@@ -310,6 +312,7 @@ def _withdraw_removed(formset, taken_back):
         removed.pk = None
         if taken:
             taken_back[header] = taken_back.get(header, ZERO) + taken
+        notes.extend(filter(None, [credit_spent_since(entry, taken)]))
     return restored
 
 
@@ -341,16 +344,17 @@ def _save_split(request, txn, formset, past_guard, reason):
     paid = bills_paid_from(before)
     with transaction.atomic(), reversion.create_revision():
         reversion.set_user(request.user)
-        comment = "Split purchase across %s entries" % len(
-            [f for f in formset.forms if f.cleaned_data and not f.cleaned_data.get('DELETE')])
+        rows = len([f for f in formset.forms if f.cleaned_data and not f.cleaned_data.get('DELETE')])
+        comment = "Split purchase across %s entr%s" % (rows, 'y' if rows == 1 else 'ies')
         if past_guard is not None:
             comment += ", despite open encumbrance on %s" % past_guard.po_line.reference
         reversion.set_comment(comment)
         # Changing a settled entry doesn't unsettle it for someone who can't settle, as on its own page.
         gave_back, taken_back = _save_rows(request, txn, formset, past_guard, before,
                                            () if can_settle else was_settled)
-        restored = _withdraw_removed(formset, taken_back)
-        unpaid = unpay_uncovered(paid, request.user)
+        notes = []
+        restored = _withdraw_removed(formset, taken_back, notes)
+        notes += unpay_uncovered(paid, request.user)
         # Every check on every entry ran in this save.
         written = record_overrides([form.instance for form in formset.forms], reason, request.user)
 
@@ -376,7 +380,7 @@ def _save_split(request, txn, formset, past_guard, reason):
                             name_a_few("“%s”" % header.description for header in restored),
                             "it" if len(restored) == 1 else "them"))
     _say_credit_moved(request, gave_back, taken_back)
-    for note in unpaid:
+    for note in notes:
         messages.warning(request, note)
     marked_paid = _mark_paid_on_split(request, txn)
     if marked_paid:
@@ -435,8 +439,8 @@ def _mark_paid_on_split(request, txn):
     been received against them now covers it, dated the day the last of the
     money arrived: the rules the *Mark paid* form and the queue follow.
     """
-    ticked = request.POST.get('mark_bill_paid', '')
-    if not ticked.isdecimal() or not request.user.has_perm('events.bill_event'):
+    ticked = row_id(request.POST.get('mark_bill_paid'))
+    if ticked is None or not request.user.has_perm('events.bill_event'):
         return ''
     bill = MultiBilling.objects.filter(pk=ticked).prefetch_related('events').first()
     if bill is None or bill.date_paid or bill_closed(bill):
@@ -454,8 +458,8 @@ def _multibill_to_split(request, txn):
     over existing slices would ask the Treasurer to save a split that silently
     replaces what was already there.
     """
-    raw = request.GET.get('multibill')
-    if not raw or not raw.isdecimal() or txn.net_amount <= 0:
+    raw = row_id(request.GET.get('multibill'))
+    if raw is None or txn.net_amount <= 0:
         return None
     if txn.slices.exists():
         messages.warning(request, "This line already has entries. Undo them first to "
@@ -528,6 +532,8 @@ def entry_detail(request, pk):
                 messages.warning(request, note)
             return HttpResponseRedirect(entry.get_absolute_url())
         override, fixes_needed = stopped_page(posted, form)
+        # The form keeps what was typed. What the page says around it is what is saved.
+        entry = before
     else:
         form = AllocationForm(instance=entry, parent_transaction=entry.parent_transaction)
     can_view_receipts = request.user.has_perm('finance.view_subledger_receipts')
@@ -604,10 +610,13 @@ def _take_off_line(entry, header):
         return messages.warning, ("Entry removed, and its money put back on the encumbrance “%s”: %s is encumbered "
                                   "again. The Workday line itself is untouched."
                                   % (header.description, dollars(abs(put_back))))
+    spent = credit_spent_since(entry, taken)
     if taken:
         return messages.warning, ("Entry removed. The Workday line itself is untouched, and %s is no longer encumbered "
-                                  "on “%s”: this credit had put it back there."
-                                  % (dollars(taken), taken_from.description))
+                                  "on “%s”: this credit had put it back there. %s"
+                                  % (dollars(taken), taken_from.description, spent)).strip()
+    if spent:
+        return messages.warning, "Entry removed. The Workday line itself is untouched. " + spent
     return messages.success, "Entry removed. The Workday line itself is untouched."
 
 

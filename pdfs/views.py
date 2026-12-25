@@ -6,6 +6,7 @@ through ``write_weasyprint_pdf``. An event's estimate or quote is drawn like its
 mock WeasyPrint, which needs cairo and pango; two of this app's own draw with it, and pass only where it works (CI).
 """
 import datetime
+import decimal
 import mimetypes
 import os
 from io import BytesIO
@@ -126,6 +127,20 @@ def get_category_data(event):
     return event_data
 
 
+def _category_shares(categories, of):
+    """What each discount or fee comes to in each category, by the category's id: ``of`` is the event's
+    ``get_discount_values`` or ``get_fee_values``. Each category's part is rounded down to the cent on its own, which can
+    leave the parts a cent or two short of what the event is charged for the whole, so those cents go to the categories
+    with the most of it and the bill's parts add up to its Grand Total."""
+    shares = {category.pk: of(category=category) for category in categories}
+    for key, whole in of().items():
+        holding = sorted((pk for pk in shares if key in shares[pk]), key=lambda pk: -shares[pk][key])
+        short = int((whole - sum(shares[pk][key] for pk in holding)) * 100)
+        for pk in holding[:max(short, 0)]:
+            shares[pk][key] += decimal.Decimal('0.01')
+    return shares
+
+
 def get_quote_data(event, document=None, by=None):
     """What a quote or bill template needs: the event, and its services, extras, discounts and fees by category
     (new discount system) or its extras by category (old). A quote is good for 7 days. ``by`` is the officer who made
@@ -152,15 +167,19 @@ def get_quote_data(event, document=None, by=None):
         'expiry_date': timezone.now() + datetime.timedelta(days=7)
     }
     if is_event2019 and event.uses_new_discounts:
+        discounts = _category_shares(categories, event.get_discount_values)
+        fees = _category_shares(categories, event.get_fee_values)
         # Every one of ``categories`` has a line: they were gathered from the lines.
         for category in categories:
+            lines = sum(line.cost for line in services.get(category.pk, [])) + sum(
+                line.totalcost for line in extras.get(category.pk, []))
             event_data['categories'].append({
                 'category': category,
                 'service_instances': services.get(category.pk, []),
                 'extra_instances': extras.get(category.pk, []),
-                'discounts': event.get_discount_values(category=category),
-                'fees': event.get_fee_values(category=category),
-                'total': event.category_subtotal(category)
+                'discounts': discounts[category.pk],
+                'fees': fees[category.pk],
+                'total': lines - sum(discounts[category.pk].values()) + sum(fees[category.pk].values())
             })
     else:
         event_data['extras'] = {cat: extras[cat.pk] for cat in categories if cat.pk in extras}
@@ -263,8 +282,7 @@ def draw_document(about, kind, preview=False, by=None):
     events = events_of(about)
     pricing.load(events)
     html = render_to_string('pdf_templates/group-document.html', {
-        'group': about, 'document': word, 'events': events, 'total': total_of(about),
-        'has_sga_funded': any(event.is_sga_funded for event in events)})
+        'group': about, 'document': word, 'events': events, 'total': total_of(about)})
     writer = PdfWriter()
     writer.append(write_weasyprint_pdf(html, BytesIO()))
     for event in events:

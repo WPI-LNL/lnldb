@@ -201,7 +201,7 @@ class EmailLookTests(SimpleTestCase):
         self.assertNotIn('<em', made['letter_html'])
         self.assertIn('[Jo](https://example.com) *Lee*', made['letter_html'])
         self.assertIn('General</strong>', made['letter_html'])
-        self.assertEqual(made['letter_text'], letters.to_text(letters.fill('Hi {first_name},\n\n{meetings}', values)))
+        self.assertEqual(made['letter_text'], 'Hi [Jo](https://example.com) *Lee*,\n\n- General: Wednesdays')
         # The line for a term with no meetings is ours, and reads the same
         self.assertIn('href="https://lnl.wpi.edu/contact"', letters.context('{meetings}', letters.welcome_values(
             previews.Person(first_name='Jordan', last_name='Lee', nickname=''), []))['letter_html'])

@@ -33,7 +33,8 @@
                         {% if not event.closed and not event.cancelled and not event.over %}
                             <a class="btn btn-outline-secondary" href="{% url "my:event-attach" event.id %}"><i class="bi bi-paperclip" aria-hidden="true"></i> Attachments</a>
                         {% endif %}
-                        <a class="btn btn-outline-secondary" href="{% url 'events:pdf' event.id %}"><i class="bi bi-file-earmark" aria-hidden="true"></i> Workorder PDF</a>
+                        {# The crew's page: a client may not open it (pdfs.views.check_can_view_workorder) #}
+                        {% if perms.events.view_event_reports %}<a class="btn btn-outline-secondary" href="{% url 'events:pdf' event.id %}"><i class="bi bi-file-earmark" aria-hidden="true"></i> Workorder PDF</a>{% endif %}
                     </td>
                 </tr>
             {% endfor %}

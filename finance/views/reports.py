@@ -21,6 +21,7 @@ from django.views.decorators.http import require_POST
 from finance import brf, frrf, reports
 from finance.filters import filter_context, get_filter_state
 from finance.models import FundingRequest, FundSource, current_fiscal_year
+from helpers.util import row_id
 
 #: Reports about what LNL did, which analytics has now. Their old addresses go there with everything they asked for.
 MOVED = ('work-split', 'activity')
@@ -55,9 +56,7 @@ def report_form_request(request, fiscal_year):
     offered = list(requests.filter(fiscal_year=fiscal_year) if fiscal_year else requests)
     raw = (request.GET.get('request') or '').strip()
     if raw:
-        if not raw.isdecimal():
-            raise Http404
-        chosen = get_object_or_404(requests, pk=raw)
+        chosen = get_object_or_404(requests, pk=row_id(raw))
         if chosen not in offered:
             offered.insert(0, chosen)
         return offered, chosen
@@ -74,10 +73,7 @@ def report_form_budget(request, fiscal_year):
     budgets = list(FundingRequest.objects.budgets().with_totals().order_by('-fiscal_year'))
     raw = (request.GET.get('budget') or '').strip()
     if raw:
-        if not raw.isdecimal():
-            raise Http404
-        return budgets, get_object_or_404(FundingRequest.objects.budgets().with_totals(),
-                                          pk=raw)
+        return budgets, get_object_or_404(FundingRequest.objects.budgets().with_totals(), pk=row_id(raw))
     for budget in budgets:
         if budget.fiscal_year == fiscal_year:
             return budgets, budget
@@ -147,8 +143,7 @@ def _budget_report_form(request, state, slug, title):
         if wanted == 'zip':
             return file_response(brf.all_pdfs(budget_form, request), 'application/zip',
                                  budget_form.zip_filename, 'attachment'), extra
-        raw = (request.GET.get('line') or '').strip()
-        item = budget_form.line(int(raw)) if raw.isdecimal() else None
+        item = budget_form.line(row_id(request.GET.get('line')))
         if item is None:
             raise Http404
         return file_response(brf.line_pdf(budget_form, item, request), 'application/pdf', item.filename), extra

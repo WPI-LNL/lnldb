@@ -60,7 +60,9 @@
                     {% if item.suggest_no_bill %}
                         <a href="{% url 'finance:no-bill-needed' event.pk %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary">No bill needed</a>
                     {% endif %}
-                    {% if event.billed_in_bulk %}
+                    {% if event.group_id %}
+                        <a href="{% url 'events:group' event.group_id %}" class="btn {% if item.suggest_no_bill %}btn-outline-secondary{% else %}btn-primary{% endif %}" title="A group is billed together, on one bill">Bill with its group</a>
+                    {% elif event.billed_in_bulk %}
                         <a href="{% url 'finance:multibill-new' %}?events={{ event.pk }}" class="btn {% if item.suggest_no_bill %}btn-outline-secondary{% else %}btn-primary{% endif %}">Start a multi-bill</a>
                         <a href="{% url 'finance:bill-new' event.pk %}" class="btn btn-outline-secondary">Bill it on its own</a>
                     {% else %}

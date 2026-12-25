@@ -364,8 +364,9 @@
         var inList = first.indexOf('list') === 0;  // whether bands keep their times, as asBand draws them
         var calendar = new FullCalendar.Calendar(el, options({
             initialView: first,
-            // ?date=2027-03-14 opens at that month, as after saving a calendar note or changing a filter.
-            initialDate: asked.get('date') || undefined,
+            // ?date=2027-03-14 opens at that month, as after saving a calendar note or changing a filter. A date that
+            // can't be read opens at today.
+            initialDate: isNaN(Date.parse(asked.get('date'))) ? undefined : asked.get('date'),
             eventSources: [{id: 'feed', events: load, color: window.lnlCssVar('--lnl-cal-other'),
                             textColor: window.lnlCssVar('--lnl-on-solid')}],
             // A list says it is empty only once the feed has answered.

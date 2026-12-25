@@ -107,7 +107,7 @@
                         {% elif field.name == 'org' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-orgs">
                                 {% for org in event.org.all %}
-                                    <a href="{% url "orgs:detail" org.id %}">{{ org.name }}</a>
+                                    {% if perms.events.view_org or org.pk in own_clients %}<a href="{% url "orgs:detail" org.id %}">{{ org.name }}</a>{% else %}{{ org.name }}{% endif %}
                                 {% empty %}
                                     {{ None|or_dash }}
                                 {% endfor %}
@@ -151,7 +151,7 @@
                             <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="datetime_end">{{ None|or_dash }}</td>
 
                         {% elif field.name == 'state' %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-state text-nowrap">{{ event|off_mark }}{{ event.get_state_display }}</td>
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-state text-nowrap">{{ event|off_mark }}{{ event.status }}</td>
 
                         {% elif field.name == 'tasks' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="tasks">

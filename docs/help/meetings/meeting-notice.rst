@@ -28,7 +28,7 @@ club. The Secretary usually does.
    - **Message:** the email's body. Say when the meeting is and how to get there.
    - **Email to:** the list to send it to. It starts on LNL General Body.
    - **Events:** the events the notice lists. Those from the meeting on start ticked; untick any to leave out.
-   - **Send at:** for `Schedule`, when it goes. It starts at 32 hours before the meeting.
+   - **Send at:** for `Schedule`, when it goes, at least 15 minutes before the meeting. It starts at 32 hours before.
 
 .. image:: ../../_static/img/meetings/email-form.png
     :align: center
@@ -44,7 +44,7 @@ club. The Secretary usually does.
     before still sends, with a warning.
 
 The crew list can be scheduled the same way. Its button, `Write crew list`, shows on the `Emails` tab once the meeting
-has an email, sent or scheduled.
+has an email, sent or scheduled. The 24 hours are asked of the notice only, so a crew list sent late has no warning.
 
 .. tip::
     The `Message` box uses Markdown and shows the formatting as you type. In the row of buttons above it, the eye shows

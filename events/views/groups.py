@@ -5,13 +5,15 @@ does."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
+from django.db.models import Q, prefetch_related_objects
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from events import documents, groups, reports
+from events.checkin import last_end
 from events.forms import EventGroupForm, ProgramForm, StepForm
 from events.models import BaseEvent, EventGroup, Program
 from events.workflow import Refused
@@ -60,6 +62,7 @@ def group(request, id):
     from finance.calculators import costs_of
     item = _open(request, EventGroup, id)
     events = groups.visible_events_of(request.user, item)
+    prefetch_related_objects(events, 'occurrences')
     user = request.user
     sees_money = user.has_perm('events.view_event_billing')
     sees_all = groups.sees_all(user, item, events)
@@ -80,7 +83,8 @@ def group(request, id):
         'costs': costs_of(events) if sees_money else [], 'several': True,
         'sees_money': sees_money, 'total': groups.total(events) if sees_money else None,
         'can_review': user.has_perm('events.review_event') and not item.reviewed_on and events,
-        'review_due': bool(events) and all(event.over or event.state in SETTLED for event in events),
+        'review_due': bool(events) and all(
+            last_end(event) < timezone.now() or event.state in SETTLED for event in events),
         'bill_url': groups.bill_address(item) if user.has_perm('events.bill_event') else None})
 
 

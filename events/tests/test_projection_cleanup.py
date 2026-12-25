@@ -103,7 +103,7 @@ class ProjectionCleanupTests(TestCase):
     def test_a_list_saved_by_excel_is_read(self):
         self.run_command('list', self.file)
         self.mark('Talk')
-        text = Path(self.file).read_text()
+        text = Path(self.file).read_text(encoding='utf-8-sig')
         Path(self.file).write_text(text, encoding='utf-8-sig')  # Excel's "CSV UTF-8" starts with a byte order mark
         self.run_command('move', self.file, '--yes')
         self.talk.refresh_from_db()

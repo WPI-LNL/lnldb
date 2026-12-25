@@ -13,7 +13,7 @@ The finance app tracks each one from what LNL asked for to the last dollar: what
 line, what has been spent, and what SGA still owes or has deposited.
 
 .. caution::
-    **Permission Required:** Manage funding requests
+    **Permission Required:** Create and edit funding requests
 
     Entering and editing requests and budgets needs permission to manage funding requests, which Officers have. Only
     Officers can see them.
@@ -191,7 +191,8 @@ back money for`. It needs no spend category, because LNL didn't spend anything.
 What SGA Still Owes
 -------------------
 
-The top of the `SGA Funding` tab lists every request SGA still owes money on, from every year: what was spent in Workday,
+The top of the `SGA Funding` tab lists every request SGA still owes money on, or has paid too much for, from every
+year: what was spent in Workday,
 what SGA has paid back, what it still owes, and how long the oldest unpaid spending has been waiting. Purchases that are
 only encumbered don't count until they are spent.
 

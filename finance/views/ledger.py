@@ -38,6 +38,7 @@ from finance.models import (FundSource, MultiBilling, ParsedTransaction, Project
 from finance.reports import Period, csv_cell
 from finance.views.reports import csv_response
 from finance.views.shared import EDIT_BOOKS, say_form_errors, say_refused
+from helpers.util import row_id
 
 #: The columns that start hidden, by their ``data-col`` in the template. The
 #: site's Columns menu (lnl.js) lists the columns from the table's own
@@ -218,8 +219,9 @@ def _narrowed(qs, params):
         qs = qs.filter(lnl_spend_category__slug=chosen['category'])
     if chosen['fund']:
         qs = qs.filter(fund_source__slug=chosen['fund'])
-    if chosen['project'] and chosen['project'].isdecimal():
-        qs = qs.filter(project_tag_id=int(chosen['project']))
+    project = row_id(chosen['project'])
+    if project is not None:
+        qs = qs.filter(project_tag_id=project)
     # Each type is exactly the rows whose Type column says it: "Expense"
     # leaves out refunds and encumbrances, which have types of their own.
     if chosen['kind'] in ParsedTransaction.ENTRY_TYPE_LABELS:
@@ -330,18 +332,14 @@ def _event_filter(raw):
     """ The event an ``?event=<pk>`` names, or ``None`` for anything else. """
     from events.models import BaseEvent
 
-    raw = (raw or '').strip()
-    if not raw.isdecimal():
-        return None
-    return BaseEvent.objects.filter(pk=int(raw)).first()
+    pk = row_id(raw)
+    return BaseEvent.objects.filter(pk=pk).first() if pk is not None else None
 
 
 def _multibill_filter(raw):
     """ The multi-bill a ``?multibill=<pk>`` names, or ``None`` for anything else. """
-    raw = (raw or '').strip()
-    if not raw.isdecimal():
-        return None
-    return MultiBilling.objects.filter(pk=int(raw)).prefetch_related('events').first()
+    pk = row_id(raw)
+    return MultiBilling.objects.filter(pk=pk).prefetch_related('events').first() if pk is not None else None
 
 
 def _without(params, key):

@@ -42,7 +42,7 @@
     <tr class="fin-fr-errors lnl-row-errors"><td colspan="10" class="text-danger small">
         {% for error in f.non_field_errors %}<div>{{ error }}</div>{% endfor %}
         {% for box in f %}
-            {% for error in box.errors %}<div>{{ box.label }}: {{ error }}</div>{% endfor %}
+            {% for error in box.errors %}<div>{% if box.name == 'id' %}Someone deleted this line while the form was open. Remove it here too, or add it again.{% else %}{{ box.label }}: {{ error }}{% endif %}</div>{% endfor %}
         {% endfor %}
     </td></tr>
 {% endif %}

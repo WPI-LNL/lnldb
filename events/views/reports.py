@@ -15,7 +15,7 @@ from django.views.generic import DeleteView
 from events import reports
 from events.forms import CrewNoteForm, ReportForm, LOCAL_COPY, report_prompts
 from events.models import BaseEvent, CCReport, CrewNote, EventGroup, Position
-from events.reminders import remind
+from events.reminders import Unreachable, remind
 from events.visibility import can_view
 from helpers.mixins import HasPermOrTestMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.util import own_page
@@ -88,7 +88,13 @@ def _write(request, event=None, group=None, report=None):
     if request.method == 'POST' and ('autosave' in request.POST or 'save_draft' in request.POST):
         return _save_draft(request, event, group, drafting)
     form = ReportForm(request.POST or None, instance=report, choose=choose, someone_else=not own)
-    if request.method == 'POST' and form.is_valid():
+    changed_since = None
+    # Not on a draft, which the page itself saves as it is typed
+    if request.method == 'POST' and form.is_valid() and form.held_back(request) and not drafting:
+        report = CCReport.objects.get(pk=report.pk)  # as saved, without what was typed
+        sent, form = form, ReportForm(instance=report, choose=choose, someone_else=not own)
+        changed_since = form.put_back(sent)
+    elif request.method == 'POST' and form.is_valid():
         whose = (form.cleaned_data.get('crew_chief') if choose else None) or \
             (report.crew_chief if report.crew_chief_id else user)
         theirs = CCReport.objects.filter(event=event, group=group, crew_chief=whose).exclude(pk=report.pk)
@@ -105,7 +111,8 @@ def _write(request, event=None, group=None, report=None):
             return HttpResponseRedirect(back)
     return render(request, 'cc_report.html', {
         'form': form, 'report': report, 'about': about, 'group': group, 'draft': drafting, 'own': own,
-        'prompts': report_prompts(), 'local_copy': LOCAL_COPY, 'back_url': back})
+        'prompts': report_prompts(), 'local_copy': LOCAL_COPY, 'back_url': back, 'changed_since': changed_since},
+        status=409 if changed_since else 200)
 
 
 def _save_draft(request, event, group, drafting):
@@ -180,12 +187,16 @@ def crew_note(request, id, note_id=None):
 def _remind(request, people, event):
     """Remind some crew chiefs by hand, and say what happened: one who can't be reached doesn't stop the rest."""
     sent = skipped = failed = 0
+    unreachable = []
+    hours = event.kind.needs_crew and not event.hours.filter(hours__gt=0).exists()  # as the scheduled ones ask (jobs.py)
     for person in people:
         try:
-            if remind(person, event=event, by=request.user):
+            if remind(person, event=event, by=request.user, hours=hours):
                 sent += 1
             else:
                 skipped += 1
+        except Unreachable:
+            unreachable.append(str(person))
         except Exception:
             logger.exception('Could not remind %s about event %s', person.pk, event.pk)
             failed += 1
@@ -193,6 +204,8 @@ def _remind(request, people, event):
         messages.info(request, 'Reminder sent.' if sent == 1 else '%d reminders sent.' % sent)
     if skipped:
         messages.info(request, "You weren't reminded: you turned off messages about what you do yourself.")
+    if unreachable:
+        messages.error(request, "Not sent to %s: no email address here, or not on Slack." % ', '.join(unreachable))
     if failed:
         messages.error(request, '%s could not be sent. Try again.' % ('1 reminder' if failed == 1 else '%d reminders' % failed))
 

@@ -6,7 +6,7 @@ Once a month, bring Workday's latest lines into the finance app and say what eac
 each line for you; your job is mostly to read and confirm.
 
 .. caution::
-    **Permission Required:** Import Workday transactions, Edit subledger, Settle Workday lines
+    **Permission Required:** Import Workday CSV exports, Create and edit subledger entries, Settle Workday lines
 
     Importing needs permission to import Workday transactions, and settling lines needs permission to edit the subledger
     and settle Workday lines. Officers have both. If you do not see `Import an export` on the `Queue` tab, your role
@@ -44,7 +44,8 @@ Import the File
 #. Open the `Queue` tab and click `Import an export`, or click `Import Workday export` at the right of the Finance tabs.
 #. Drop the file onto the box, or click `browse for a file`, then click `Import`. Tick `Preview only` if you just want to
    look at what is in the file.
-#. **Check the confirmation page before going on.** It says how many new lines the file will add to the queue and
+#. **Check the confirmation page before going on.** (A file with no new lines skips it.) It says how many new lines
+   the file will add to the queue and
    their net total, and lists the first few with their dates. It also counts lines already imported, lines it couldn't
    read, and lines that look a lot like one already in the ledger. If the count or the dates look wrong (last month's
    file, or the wrong account) click `Cancel` and nothing is saved.
@@ -168,18 +169,26 @@ Tag                          What to do
 ===========================  ===========================================================================================
 Maybe encumbered             You logged a purchase in advance that might be this line. Use `Already encumbered?` on the
                              row instead of settling it the ordinary way; see :doc:`encumbrances`.
+On 26000002-PO · line 2      The charge is on a purchase order line you encumbered, and that encumbrance is already
+                             chosen. Click `Match & settle`; see :doc:`encumbrances`.
 Which event?                 The line's category is gear hired in for a show, but it doesn't say which show. Choose the
                              event under `More`. On a payment for LNL's work, no event could be found from the memo:
                              choose it under `Link to event`.
 Unknown request              The memo quotes an SGA funding request number that isn't in the app yet. Click
                              `Add F.26.195` (or whichever number) to enter it, pre-filled, then come back.
 Closed request               The memo quotes a funding request that is closed. Reopen it to charge this line to it.
+Number on 2 requests         Two funding requests have the number the memo quotes. Pick the right one by hand.
+ISD on 2 bills               The payment's ISD number is recorded on two bills. Split the payment between them.
+No FY27 budget               The line is for the SGA budget of a year the app has no budget for. Click `Add budget` to
+                             enter it, then come back.
 A.27.16 or F.27.16?          The memo's request number isn't in the app, but the same number is under another letter.
                              One of the two is probably a typo; check which, and pick the right line.
 Or split across its...       One payment for a bill that covered several shows, found by the ISD number recorded on
                              it, or by its amount. The row links it to the bill under `or multi-bill`, and each show
                              is credited with its share. To give each show an entry of its own instead, click the tag
                              to lay out the shares on the split page, check them, and save.
+$... left                    Part of the line already has entries. The boxes are for what is left; click `Split` to see
+                             the entries.
 Ready to settle              The line's entries already add up to it, but are not settled yet. The row has no boxes,
                              only one button, `Review & settle`, which opens the line. Check the entries there and
                              click `Mark settled`. If the row is also tagged `Maybe encumbered`, remove its entries
@@ -197,7 +206,7 @@ drop a row, click the X at its end. A row you added goes at once. A saved row is
 split, and its X turns into an undo arrow in case you clicked the wrong one. A row that came from an encumbrance goes
 back on the encumbrance instead of being deleted, as Undo puts it back. The parts must add up to the line exactly; the
 page tells you how much is left over. Saving settles the line and it leaves the queue. To move money between the parts
-later, change the amounts and save the split again.
+later, change the amounts and save the split again. An entry's own page takes its amount with or without a minus sign.
 
 A part paid from `SGA Funding Request` names the request line it was spent against in `SGA line`, with the request box
 above it as on a queue row. Under them, `SGA took money back?` is only for a line where SGA took money back, which names

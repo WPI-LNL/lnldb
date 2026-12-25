@@ -82,6 +82,24 @@ class ShellTests(TestCase):
                 missing.append(name)
         self.assertEqual(missing, [], 'Pages the old menus linked to that the shell no longer reaches')
 
+    def test_a_tabs_first_view_is_found_by_its_own_name(self):
+        """ The tab and its first view are one page, which search's Go to offers under the tab's name only. """
+        boss = get_user_model().objects.create_superuser('boss-goto', 'boss@example.com', 'x')
+        self.client.force_login(boss)
+        for typed, name in (('radio ids', 'accounts:mdc'), ('mdc', 'accounts:mdc'), ('card access', 'access:list'),
+                            ('who is trained', 'members:training:list')):
+            with self.subTest(typed=typed):
+                pages = self.client.get(reverse('search-quick'), {'q': typed}).json()['pages']
+                self.assertIn(reverse(name), [page['url'] for page in pages])
+        pages = self.client.get(reverse('search-quick'), {'q': 'upcoming'}).json()['pages']
+        self.assertIn(reverse('events:list') + '?status=upcoming', [page['url'] for page in pages])
+        offered = destinations(boss)
+        urls = [page.url for page in offered]
+        self.assertEqual(len(urls), len(set(urls)))
+        # A view whose name says nothing alone is offered with its tab's
+        self.assertIn('Members: All', [page.label for page in offered])
+        self.assertFalse({'All', 'Active'} & {page.label for page in offered})
+
     def test_the_account_menu_and_search_offer_the_same_pages(self):
         """ The menu under the person's name is drawn from the same list search's Go to reads. """
         for user, labels in ((self.crew, ['Profile', 'Preferences']),

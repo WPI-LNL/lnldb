@@ -47,23 +47,27 @@ Temp IDs
 A temp ID adds your WPI ID to LNL's loaner access for some dates, so your own ID opens the doors for an event you crew
 chief. Find it under **People**, **Access**, **Temp IDs**.
 
-#. Click **Ask for a temp ID**. Tick the events it's for, and the dates fill in from them, starting a few days before
-   the first and ending a couple of days after the last. Change them if you need other dates. Say why if it helps.
+#. Click **Ask for a temp ID**. Tick the events it's for, and the dates fill in from them, starting a week before
+   the first and ending two days after the last, unless the admin's *Temp ID settings* say otherwise. Change them if
+   you need other dates. Say why if it helps.
 #. Exec are told and approve it, or decline it and say why. You're told either way.
 #. Once approved, the advisor puts it into WPI's system and marks it done, and you're told it's in.
 
 When you're made crew chief of an event and your card access doesn't cover it, you're told to ask, with the form
 ready for that event. If you have Office Group and the event only needs the office, you can ignore it.
 
-Exec see the requests waiting for approval on the same page, and the crew chiefs of the next two months who have
+Exec see the requests waiting for approval on the same page (open one to **Approve** or **Decline** it), and the crew
+chiefs of the next two months who have
 neither the access nor a temp ID, with **Ask for them**. Whoever puts them in sees the approved ones, each marked
-**New**, **Extend** (with the date it ends now) or **Already covered**; **Mark put in** updates the person's card
+**New**, **Extend** (with the date it ends now) or **Already covered**; **Mark put in**, on the request's own page,
+updates the person's card
 access to match.
 
 Physical temp cards
 -------------------
 
-Physical cards are for alumni without WPI IDs, and an alum's request always gets one. Once it's approved,
+Physical cards are for alumni without WPI IDs, and an alum's request always gets one, unless they are also an active
+member or officer. Once it's approved,
 the exec member who approved it hands you a card from storage and clicks **Hand over a card**. If the officers have set a reminder, you're
 reminded to give it back some days after your dates end.
 
@@ -81,9 +85,11 @@ told about any that aren't. Do the same when you bring it back (**Check in**). I
 click **Hand off** and pick them; there's nothing to tick, since you're not at the box. Active members, officers and
 alumni can take a ring, and a ring can only be handed to one of them.
 
-The ring's owner is told when it goes out. If the owner has set a reminder, they're told who has it after that many
+The ring's owner is told when it goes out or is handed to someone else. If the owner has set a reminder, they're told
+who has it after that many
 days. Owners set their ring's reminder with **Change** in the Reminder column. Officers add rings, choose each ring's
-owner and set the order they're listed in, in the admin. The log at the bottom shows every move; click a ring or a name
+owner and set the order they're listed in, in the admin. The log at the bottom shows the last 100 moves; click a ring
+or a name
 to see only theirs.
 
 Take access away early
@@ -93,7 +99,8 @@ Access ends by itself on its end date, so there is nothing to do when someone's 
 away early when someone leaves an elected or appointed position before their term ends, or misuses their access: click
 **Change** on the row, then **Remove access**, and say why. Access WPI has becomes **To remove** and goes out in the
 next request file, with "Please remove this access level" in its notes; until it is sent, **Keep it** undoes that.
-Access never sent to WPI is removed at once.
+Access never sent to WPI is removed at once. Access that is still **Requested** can't be removed until WPI's answer
+is saved.
 
 Access that has ended, on its date or taken away, is under **Show**, **Ended**.
 
@@ -103,4 +110,4 @@ Access ending soon
 On **Card access**, **Show**, **Ending soon** lists access that ends in the next two months. After an election, check
 it for who to renew.
 
-`Last Modified: December 22, 2026`
+`Last Modified: December 25, 2026`

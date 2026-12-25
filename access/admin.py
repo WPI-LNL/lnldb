@@ -1,9 +1,8 @@
 """The admin for card access: levels, reasons, temp cards and key rings are set up here; access is mostly kept on its
 own pages."""
 from django.contrib import admin
-from reversion.admin import VersionAdmin
 
-from helpers.admin import ReadOnlyAdmin
+from helpers.admin import ReadOnlyAdmin, VersionAdmin
 
 from .models import (Access, AccessLevel, AccessReason, AccessRequest, BoxEvent, KeyRing, RequestLine,
                      TempCard, TempCardLog, TempIDRequest, TempIDSettings)
@@ -38,6 +37,7 @@ class AccessRequestAdmin(VersionAdmin):
     """Requests are made on the Requests page; this is for repairs."""
     list_display = ('made_on', 'made_by')
     inlines = (RequestLineInline,)
+    goes_back_with = ('lines',)
     raw_id_fields = ('made_by',)
 
 

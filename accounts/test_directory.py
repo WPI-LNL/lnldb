@@ -140,6 +140,21 @@ class MemberPickerTests(test.TestCase):
         self.assertEqual([list(find(typed, None)) for typed in ('pat', 'patch', 'exam pat', 'pat other', 'lot')],
                          [[pat], [pat], [pat], [], [lee]])
 
+    def test_active_members_come_before_the_alumni_who_would_fill_the_list(self):
+        """A picker answers with 30 people. With a common name typed, the Active member is among them, not past
+        the alumni whose last names sort earlier."""
+        active, alumni = (Group.objects.get_or_create(name=name)[0] for name in ('Active', 'Alumni'))
+        for number in range(lookups.LIMIT + 5):
+            alumni.user_set.add(User.objects.create(username='alum%d' % number, first_name='Sam',
+                                                    last_name='Alum %02d' % number))
+        sam = User.objects.create(username='szed', first_name='Sam', last_name='Zed')
+        active.user_set.add(sam)
+        both = User.objects.create(username='syork', first_name='Sam', last_name='York')
+        both.groups.add(active, alumni)  # in two of the picker's groups, listed once
+        found = list(lookups.MemberLookup().get_query('sam', None))
+        self.assertEqual((found[:2], len(found)), ([both, sam], lookups.LIMIT))
+        self.assertEqual([person.last_name for person in found[2:4]], ['Alum 00', 'Alum 01'])
+
 
 class DirectorySearchTests(test.TestCase):
     """``graph.search_or_create_users`` on one made-up answer: who gets an account, and what is on it."""

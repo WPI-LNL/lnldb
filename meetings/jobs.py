@@ -1,6 +1,6 @@
 """The meetings app's scheduled jobs (``data/jobs.py`` runs them): notices sent at their set time, and the Secretary
 nudged when a meeting has no notice 48 hours before it."""
-from functools import partial
+from itertools import chain
 
 from django.conf import settings
 from django.urls import reverse
@@ -47,14 +47,14 @@ def _send_due(notice, sender, now):
         raise
 
 
-@every('send-meeting-notices', minutes=15)
+@every('send-meeting-notices', minutes=notices.SENT_EVERY)
 def send_meeting_notices():
     """Meeting notices and crew lists scheduled for a time that has come are sent, with the events that were ticked."""
     now = timezone.now()
-    sent = 0
-    for model, sender in ((MeetingAnnounce, notices.send_notice), (CCNoticeSend, notices.send_crew_list)):
-        sent += each(model.objects.filter(send_at__lte=now).select_related('meeting'),
-                     partial(_send_due, sender=sender, now=now))
+    senders = {MeetingAnnounce: notices.send_notice, CCNoticeSend: notices.send_crew_list}
+    # One list of both kinds, so a notice that fails doesn't keep the crew lists waiting for the next run.
+    due = chain.from_iterable(model.objects.filter(send_at__lte=now).select_related('meeting') for model in senders)
+    sent = each(due, lambda notice: _send_due(notice, senders[type(notice)], now))
     return '%d notice%s sent.' % (sent, '' if sent == 1 else 's') if sent else ''
 
 

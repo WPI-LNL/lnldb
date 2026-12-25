@@ -154,8 +154,10 @@ SHEETS = [
     Sheet('purchase_order_lines.csv', finance.PurchaseOrderLine, [
         _id(), Col('purchase_order', how='row', to='purchase_orders.csv'), Col('line_number'), Col('item'),
         Col('memo'), Col('workday_spend_category'), Col('extended'), Col('freight'), Col('tax'), Col('other'),
-        Col('obligation'), Col('invoiced'), Col('workday_remaining'), Col('last_obligation'), Col('receipt_status'),
-        Col('payment_status'), Col('invoices'), Col('worktags'),
+        Col('obligation'), Col('invoiced'), Col('workday_remaining'),
+        Col('last_obligation', about="What was ordered before a cut in Workday that hasn't been made to the encumbrance. "
+                                     "Empty when there is none."),
+        Col('receipt_status'), Col('payment_status'), Col('invoices'), Col('worktags'),
     ], "The lines of each purchase order.", sums=('obligation', 'invoiced')),
     Sheet('encumbrances.csv', finance.Encumbrance, [
         _id(), Col('description'), Col('receipt_file', how='file'), Col('created_on'),
@@ -381,7 +383,8 @@ def encode(field, value):
 
 def decode(field, text):
     """What ``encode`` wrote, read back as the field holds it. An empty cell is '' for a text field that can't be null,
-    and None for any other field."""
+    and None for any other field. Raises ``ValueError``, ``KeyError`` or ``ArithmeticError`` for a cell that does not
+    read, which includes a number that is not one (``NaN``) or is too large to keep."""
     if text == '':
         return None if field.null or not isinstance(field, (models.CharField, models.TextField)) else ''
     if isinstance(field, models.BooleanField):
@@ -389,11 +392,19 @@ def decode(field, text):
     if isinstance(field, models.JSONField):
         return json.loads(text)
     if isinstance(field, models.DateTimeField):
-        return datetime.datetime.fromisoformat(text.replace('Z', '+00:00'))
+        value = datetime.datetime.fromisoformat(text.replace('Z', '+00:00'))
+        # The file's times are in UTC, so one typed in without a zone is too. Django would take it as local time.
+        return value if value.tzinfo is not None else value.replace(tzinfo=datetime.timezone.utc)
     if isinstance(field, models.DateField):
         return datetime.date.fromisoformat(text)
     if isinstance(field, models.DecimalField):
-        return Decimal(text)
+        value = Decimal(text)
+        if not value.is_finite():
+            raise ValueError(text)
+        return value
     if isinstance(field, (models.IntegerField, models.AutoField)):
-        return int(text)
+        value = int(text)
+        if abs(value) >= 1 << 63:  # more than any database keeps, and SQLite stops at it
+            raise ValueError(text)
+        return value
     return text

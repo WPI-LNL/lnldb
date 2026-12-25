@@ -11,7 +11,7 @@
 {% block page %}
     <form method="post" class="lnl-form-page">
         {% csrf_token %}
-        <p>{% if sent %}This goes on the next request to WPI, asking them to take the access away. Until it is sent, <em>Keep it</em> on the access undoes it.{% else %}It hasn't been sent to WPI yet, so it is removed now and nothing goes to them.{% endif %}
+        <p>{% if sent %}This goes on the next request to WPI, asking them to take the access away. Until it is sent, <em>Keep it</em> on the access undoes it.{% elif access.in_wpi %}It has ended in WPI's system, so only its new date is dropped and nothing goes to them.{% else %}It hasn't been sent to WPI yet, so it is removed now and nothing goes to them.{% endif %}
             Access that simply runs out needs nothing: it ends on its end date.</p>
         {% crispy form %}
         <div class="mb-3">

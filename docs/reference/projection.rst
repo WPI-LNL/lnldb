@@ -11,7 +11,8 @@ How it works
 - **Films** (``views.films``) lists the films, upcoming or past, on the same rule as the event list's *Projection*
   choice: the kind, whatever services are booked. An Event with a projection service isn't one. It needs
   ``events.view_events``. The events themselves belong to ``events``.
-- A **projectionist** (``Projectionist``) is a member with a license number and expiry. A license within
+- A **projectionist** (``Projectionist``) is a member's projection record: their license number and expiry, if they have
+  one, and the PIT levels they have passed. A license within
   ``EXPIRY_WARNING_DAYS`` (30) of expiring shows as expiring. Both lists are in order of last name (``views.BY_NAME``).
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``
   takes it away, and nobody then lists them as having it. Bulk entry gives a level back on the row someone has already,
@@ -20,7 +21,8 @@ How it works
   both pages share (``grid_levels``, ``holding``, ``ALUMNI``), so renaming either level in the admin takes a change there.
 - **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it. Only
   the person who asked, and whoever has ``projection.edit_pits``, can change or cancel a request. When the person who
-  asked changes the level or the time of an approved request, it goes back to waiting for approval.
+  asked changes the level or the time of an approved request, it goes back to waiting for approval, unless they can edit
+  PITs themselves.
 - **Bulk showings** (``views.bulk_projection``): step one, in three parts (``data.forms.Section``), says whether the
   showings are on the films page (``listing``: films) or not (film showings not advertised, presented by their
   ``series`` name, which is then required and otherwise dropped; ``data-shown-for`` shows the box only for that choice),
@@ -34,7 +36,8 @@ How it works
   with a day in the dates (by its Saturday, written out and sent back by a hidden box; a Sunday belongs to the Saturday
   before it) with the film and a tick for each day, Monday to Sunday, ticked as step one said when the day is within the
   dates. Every showing is at step one's time, as long as the Film kind's usual start to end (three hours if it has
-  none). A week removed with its × (the formset's ``DELETE``), or with no day ticked, makes nothing. The service is
+  none). Dates over a year apart, or in a year that can't be right, are an error (``projection.forms.MOST_DAYS``), since
+  step two draws a row for every week. A week removed with its × (the formset's ``DELETE``), or with no day ticked, makes nothing. The service is
   optional, and none is booked when it is left empty. Saving goes on to the list of what was made (``?made=1``, from the
   session), so reloading it makes nothing again.
 
@@ -81,8 +84,8 @@ How it works
   old typed formats the same way.
 - **Editing a film showing renames its nights** while *Rename its nights to match* is ticked (the default, on Edit only;
   ``film_showings.rename_nights``): each night not closed or billed is named from it, numbered soonest first, and a
-  group named for the old title, or the event's, takes the new one, after its series if it had one. Unticked, names
-  changed by hand stay.
+  group named for the old title, or the event's, takes the new one, after its series if it had one. So do the showing
+  rights on its bill, while they are named for the old title. Unticked, names changed by hand stay.
 - **Showings, on the Films tab** (``projection.view_filmshowing``; the tab's other views, Upcoming and Past, list the
   nights) lists every film showing, those still to show first, with *Show* buttons for all of them, only those
   advertised, or only those not (``?advertised=yes`` or ``no``). New,
@@ -93,15 +96,18 @@ How it works
   ``change_filmshowing``), a list of every film showing, for an event of any kind, such as a quad film, attached where
   it is booked; a night has *Change* beside its film showing. ``film_showings.attach`` renames an event still named
   ``Film TBD``, numbered one past the highest of the film showing's nights (``next_number``) and several attached at
-  once soonest first, with its group and the showing rights on its bill while they say *Film TBD* too. The Rename box
-  on Edit is the only other way a name is rewritten.
+  once soonest first, with its group and the showing rights on its bill while they say *Film TBD* too. Attaching also
+  settles the numbers (``settle_number``): a night alone under the film's name takes #1 when another joins it, and one
+  attached alone as #1 loses it, unless it is closed or billed. The Rename box on Edit is the only other way a name is
+  rewritten.
 - **Attach nights** finds events the person may see (``events.visibility.visible_to``) by words in the name and a range
   of days, newest first and at most 100 (``film_showings.MOST_FOUND``; the page says when it stopped there), and
   makes the ticked ones nights, moving any from another film showing. **One can be started
   from a film's page** (*Make a film showing from this event*): ``film_showings.read_name`` fills in the form from the
   event's name (``LNL Presents: Jaws on DCP`` gives *LNL Presents*, *Jaws* and *DCP*; ``(1979)`` is a year and ``#2``
-  is dropped), and saving lists the events within two weeks with the same name but for the number, ticked. From a
-  *Film TBD* it lists only that week's, and the title is left for you to type.
+  is dropped), and saving lists the events within two weeks with the same name but for the number, ticked. From an event
+  still waiting for its title (*Film TBD*, or *CS Social Movie: TBD* in a series) it lists only that week's, and the title
+  is left for you to type.
 - **Posters** are public files in ``MEDIA_ROOT/films/``, because the films page is public. They must be images (Pillow
   checks) under 25 MB (``POSTER_MAX_BYTES``). They are drawn at 11x17 (``aspect-ratio`` with ``object-fit: cover`` on
   ``.lnl-film-showing-poster`` and ``.lnl-film-showing-thumb``), so another shape is trimmed, not stretched. Each
@@ -115,7 +121,8 @@ How it works
   those that are Public and not called off (``events.visibility.public``), so a members-only screening never appears and
   a film with none of those is left out. Films with a showing still to come are first, soonest first, listing only those
   showings, each with *Check in on MyWPI* if it has a link and starts within a week (``CHECK_IN_DAYS``). The rest follow
-  under the term of their last showing (``events.terms.term_for``), newest first, listing all their showings, 20 films
+  under the term of their last showing (``events.terms.term_for``; its year, by the day here, where no term is typed
+  in), newest first, listing all their showings, 20 films
   to a page. It shows the film's own words and each showing's day, time and place, never an event's name or client.
   Posters lead: on the first page the next film is the feature (a 320px poster beside its blurb and showings), the rest
   still to come are a grid of 200px posters with their format, rating and runtime and their showings but no blurb, and

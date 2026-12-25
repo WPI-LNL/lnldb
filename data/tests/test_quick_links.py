@@ -56,6 +56,8 @@ class QuickLinkTests(TestCase):
     def test_outside_links_open_in_a_new_tab(self):
         self.assertTrue(self.wiki.external)
         self.assertFalse(self.hidden.external)
+        # An address with no "https:" before its two slashes is still another site's
+        self.assertTrue(QuickLink(name='Wiki', url='//wiki.example.org/page').external)
 
     def test_home_draws_the_links(self):
         self.client.force_login(_person('Officer'))

@@ -56,7 +56,8 @@ click `Change`. You can share them out again, but the total stays the same. Ask 
 If you forget to check out
 --------------------------
 
-The site closes your check-in once the event is over and asks you when you left, by email or Slack, whichever you picked
+The site closes your check-in when check-in ends, five hours after the event's last part, and asks you when you left,
+by email or Slack, whichever you picked
 in your preferences. Follow the link, or find it under `My calls`. A crew chief can answer for you. The same happens if
 your card is swiped out at the door more than a day after you came.
 

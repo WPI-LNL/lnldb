@@ -13,8 +13,9 @@ top.
 
 **Notifications** is a table with one row for each kind of message and a column each for email and Slack. Tick the
 ways you want to hear about each one. Report reminders and event changes need email, Slack or both. A grayed-out tick
-can't be changed here: `Crew chiefs needed`, LNL News (managed in Outlook, or through the opt-out link) and notices
-about your account. Slack messages go to the Slack account that uses the same email address as your LNLDB profile.
+can't be changed here: `Crew chiefs needed`, `LNL News` (managed in Outlook, or through the opt-out link) and notices
+about your account. If you're inactive, you can leave `Crew chiefs needed` the same two ways. Slack messages go to the
+Slack account that uses the same email address as your LNLDB profile.
 Turn on *Don't notify me about changes I make myself* to skip messages about your own edits.
 
 **Event changes you hear about** chooses which details of an event you are crew chief on send you a message when they
@@ -32,7 +33,8 @@ Light or dark mode isn't set here: use the switch in the top bar (see :doc:`dark
     `Manage your preferences <https://lnl.wpi.edu/my/preferences/>`_
 
 .. note::
-    No `Preferences` button on your profile? It is for LNL members. To stop LNL's messages,
+    The `Preferences` button on a profile is for LNL members. Anyone else opens the same page from the menu under
+    their name. To stop LNL's messages,
     `write to us <mailto:lnl-w@wpi.edu>`_.
 
-`Last modified: December 9, 2026`
+`Last modified: December 25, 2026`

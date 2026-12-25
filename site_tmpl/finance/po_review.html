@@ -199,7 +199,7 @@
         {% if review.missing %}
             <div class="fin-po-note is-warn">
                 <span class="bi bi-exclamation-triangle"></span>
-                {{ review.missing|length }} purchase order{{ review.missing|length|pluralize }} with money encumbered {{ review.missing|length|pluralize:"isn't,aren't" }} in this report
+                {{ review.missing|length }} purchase order{{ review.missing|length|pluralize }} or order line{{ review.missing|length|pluralize }} with money encumbered {{ review.missing|length|pluralize:"isn't,aren't" }} in this report
                 ({{ review.missing_total|money }}):
                 {% for order, held, header in review.missing %}<a href="{% url 'finance:encumbrance-edit' header %}">{{ order }}</a> {{ held|money }}{% if not forloop.last %}, {% endif %}{% endfor %}.
                 Check the report was run for the whole fiscal year. If Workday has closed one, remove what's left on its encumbrance page.
@@ -213,7 +213,8 @@
         <div class="text-end">
             <button type="submit" name="cancel" value="1" class="btn btn-outline-secondary" formnovalidate>Cancel</button>
             <button type="submit" class="btn btn-primary" id="fin-po-apply">
-                <span id="fin-po-label">{{ review.apply_label }}</span>
+                {# With nothing ticked it still saves the report: its invoice numbers are what match the charges in the queue. #}
+                <span id="fin-po-label">{% if review.ticked_total or review.ticked_changes %}{{ review.apply_label }}{% else %}Save the purchase orders{% endif %}</span>
             </button>
         </div>
     </form>

@@ -21,6 +21,7 @@
     {% include 'partials/_form_nav.html' %}
     <form method="post" class="lnl-form-parts lnl-services-form">
         {% csrf_token %}
+        {% include 'partials/_since_opened.html' %}
         {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
         {% for group in parts %}
             <section class="card mb-3" id="services-{{ group.category.pk }}" aria-labelledby="category-{{ group.category.pk }}">

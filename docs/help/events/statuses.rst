@@ -19,6 +19,9 @@ Declined                LNL said no                                             
 Canceled                Either side called it off                                       Nothing
 ======================  ==============================================================  ===============================
 
+Once an event that can be billed is reviewed, the site says where its bill is instead of *Reviewed*: *To Be Billed*,
+*Awaiting Payment*, *Paid* or *No Bill Needed*.
+
 Who can see it
 --------------
 
@@ -31,7 +34,7 @@ Who is told
 -----------
 
 - The VP list hears when an event is confirmed, and when a client cancels their own.
-- Everyone on the crew or signed up hears when an event is canceled, and if it's back on.
+- Everyone on the crew or signed up hears when an event is canceled or declined, and if it's back on.
 - The client is never emailed by the site about a confirmation, a decline or a cancellation. Tell them yourself, so they
   hear it from a person.
 - If you're on an event's crew and want to hear about every change of status, tick `Status` under event changes in your
@@ -50,10 +53,12 @@ they're paid, and the site closes the ones with nothing to bill.
 Canceling, declining and reopening
 -----------------------------------
 
-- **Decline** is for saying no before LNL has said yes. After that, use `Cancel event`, which asks who called it off.
+- **Decline** is for saying no to a *Requested* event, before LNL has said yes. After that, use `Cancel event`, which
+  asks who called it off.
 - A client can cancel their own event until it starts. The Vice President is emailed when they do. After that, an
-  officer cancels it.
-- Everyone on the crew or signed up is told when an event is canceled, and again if it is reopened, by email or Slack as
+  officer cancels it, until it is marked *Happened*. From then on, choose `More` > `Back to confirmed` first.
+- Everyone on the crew or signed up is told when an event is canceled or declined, and again if it is reopened, by
+  email or Slack as
   they picked in their preferences.
 - A canceled event leaves the public calendar. Members still see it on theirs, marked *Canceled*, and `Events` > `Called
   off` lists them with the declined ones.

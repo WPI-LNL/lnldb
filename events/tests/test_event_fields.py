@@ -430,11 +430,13 @@ class ClientEditTests(ViewTestCase):
         started = timezone.now() - datetime.timedelta(hours=3)
         Event2019.objects.filter(pk=self.event.pk).update(datetime_start=started,
                                                           datetime_end=started + datetime.timedelta(hours=8))
-        event = self.save()[1]
-        self.assertEqual((event.datetime_start, event.datetime_end), (started, local(2030, 4, 5, 21)))
-        self.assertEqual(self.save(time_unknown='on')[1].datetime_start, started)
+        day = timezone.localdate() + datetime.timedelta(days=30)
+        sent = {'datetime_start_0': day, 'datetime_end_0': day}
+        event = self.save(**sent)[1]
+        self.assertEqual((event.datetime_start, event.datetime_end), (started, local(day.year, day.month, day.day, 21)))
+        self.assertEqual(self.save(time_unknown='on', **sent)[1].datetime_start, started)
         LeadFactory.create(event=self.event, crew_chief=self.user)
-        self.assertEqual(self.save()[1].datetime_start, local(2030, 4, 5, 19))
+        self.assertEqual(self.save(**sent)[1].datetime_start, local(day.year, day.month, day.day, 19))
 
 
 class PriceFieldTests(ViewTestCase):

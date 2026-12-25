@@ -9,7 +9,7 @@
 {% block page_back %}{% back_to_tab %}{% endblock %}
 {% block page_title %}
     {% if event.icon %}<span class="bi bi-{{ event.icon }} me-2" aria-hidden="true"></span>{% endif %}{{ event }}
-    <span class="lnl-status lnl-status-{{ next_step.0 }}">{% if next_step.0 == 'off' %}<span class="bi bi-slash-circle" aria-hidden="true"></span>{% endif %}{{ event.status }}</span>
+    <span class="lnl-status lnl-status-{{ next_step.0 }}">{% if event.cancelled %}<span class="bi bi-slash-circle" aria-hidden="true"></span>{% endif %}{% if event.costs_billed %}Canceled · {% endif %}{{ event.status }}</span>
     {% if event.has_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
     {% with term=event.term %}{% if term %}<span class="lnl-tag" title="The WPI term it counts in{% if event.term_note %}, {{ event.term_note }}{% endif %}">{{ term.code }}</span>{% endif %}{% endwith %}
 {% endblock %}
@@ -17,12 +17,12 @@
     {{ event.datetime_nice }}
     · {{ event.location }}
     {% if event.group %}· <a href="{{ event.group.get_absolute_url }}">{{ event.group }}</a>{% elif event.program %}· <a href="{{ event.program.get_absolute_url }}">{{ event.program }}</a>{% endif %}
-    · {% for org in event.org.all %}<a href="{% url "orgs:detail" org.id %}">{{ org.retname }}</a>{% if org.delinquent %} <span class="lnl-tag lnl-tag-danger">Delinquent</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}No client listed{% endfor %}
+    · {% for org in event.org.all %}{% permission request.user has 'events.view_org' of org %}<a href="{% url "orgs:detail" org.id %}">{{ org.retname }}</a>{% else %}{{ org.retname }}{% endpermission %}{% if org.delinquent %} <span class="lnl-tag lnl-tag-danger">Delinquent</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}No client listed{% endfor %}
     {% if perms.projection.view_filmshowing and event.night %}<div>Night of <a href="{{ event.night.film_showing.get_absolute_url }}">{{ event.night.film_showing }}</a>{% if perms.projection.change_filmshowing %} · <a href="{% url 'projection:event-film-showing' event.pk %}">Change</a>{% endif %}</div>{% elif perms.projection.change_filmshowing %}<div><a href="{% url 'projection:event-film-showing' event.pk %}">Attach to a film showing</a>{% if perms.projection.add_filmshowing and event.has_projection %} · <a href="{% url 'projection:film-showing-new' %}?from={{ event.pk }}">Make a film showing from this event</a>{% endif %}</div>{% elif perms.projection.add_filmshowing and event.has_projection %}<div><a href="{% url 'projection:film-showing-new' %}?from={{ event.pk }}">Make a film showing from this event</a></div>{% endif %}
     {% if replaces %}<div>Rescheduled from <a href="{% url 'events:detail' replaces.pk %}">{{ replaces }}</a>, {{ replaces.datetime_nice }}</div>{% endif %}
     {% for copy in replaced_by %}<div>Rescheduled to <a href="{% url 'events:detail' copy.pk %}">{{ copy }}</a>, {{ copy.datetime_nice }}</div>{% endfor %}
-    {% if revised_quote %}<p class="lnl-next-step lnl-status-attention"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>Revised quote not yet accepted. The client said yes to an earlier one.</span></p>{% endif %}
-    {% if stale_quote %}<p class="lnl-next-step lnl-status-attention"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>The price has changed since quote {{ stale_quote.0.version }}{% if stale_quote.0.group_id %} for {{ stale_quote.0.group }}{% endif %} ({{ stale_quote.0.total|money }}, now {{ stale_quote.1|money }}). Make a new quote so the client sees it.</span></p>{% endif %}
+    {% if revised_quote %}<p class="lnl-next-step lnl-status-attention"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>Revised quote not yet accepted.{% if not as_client %} The client said yes to an earlier one.{% endif %}</span></p>{% endif %}
+    {% if stale_quote %}<p class="lnl-next-step lnl-status-attention"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>The price has changed since quote {{ stale_quote.0.version }}{% if stale_quote.0.group_id %} for {{ stale_quote.0.group }}{% endif %} ({{ stale_quote.0.total|money }}, now {{ stale_quote.1|money }}).{% if sends_documents %} Make a new quote so the client sees it.{% endif %}</span></p>{% endif %}
     <p class="lnl-next-step lnl-status-{{ next_step.0 }}"><span class="bi bi-{% if event.cancelled or next_step.0 == 'off' %}slash-circle{% elif next_step.0 == 'done' %}check-circle{% elif next_step.0 == 'waiting' %}clock{% else %}exclamation-circle{% endif %}" aria-hidden="true"></span><span><span class="visually-hidden">Next: </span>{{ next_step.1 }}</span></p>
 {% endblock %}
 {% block page_actions %}

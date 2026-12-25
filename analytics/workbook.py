@@ -18,10 +18,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.properties import PageSetupProperties
 
-from django.db.models import Sum
-
 from events import terms
-from events.models import Hours
 from finance import activity
 from finance.models import ZERO, fiscal_year_for
 from finance.reports import short_year
@@ -29,6 +26,8 @@ from finance.reports import short_year
 from . import charts
 from .charges import for_page
 from .models import ChargeKind, EquipmentType
+from .reports import hours_on
+from .timing import days_ahead
 
 HIDDEN, HIDDEN_CHARGE = 'Hidden event', 'Hidden charge'
 MULTI_BILL = 'Multi-bill'
@@ -169,7 +168,7 @@ def build(ask):
     labels = [short_year(year) for year in ask.years]
     heads = charts.year_labels(ask, ' to date')
     _summary(summary, events, charged, services, groups, labels, heads)
-    _buy_or_rent(buying, charged, labels, heads, whole=[year < ask.fiscal_year for year in ask.years])
+    _buy_or_rent(buying, charged, labels, heads, whole=[year in ask.whole_years for year in ask.years])
     _read_me(readme, ask)
     out = io.BytesIO()
     book.save(out)
@@ -189,8 +188,7 @@ def _events_sheet(book, work, clients, ask):
     """A row for each event. Its client's type is looked up on Clients, so changing it there changes it here. An event that
     counts as something else for a reason of its own has the answer typed on its row."""
     last = len(clients) + 1
-    hours = dict(Hours.objects.filter(event__in=[item.event.pk for item in work], hours__gt=0).order_by().values('event')
-                 .annotate(all=Sum('hours')).values_list('event', 'all'))
+    hours = hours_on(work)
     rows, term_of = [], terms.finder()
     for number, item in enumerate(work, 2):
         seen, group = ask.may_see(item.event.pk), charts.client_group(item)
@@ -208,13 +206,14 @@ def _events_sheet(book, work, clients, ask):
 
 
 def _about(item, hours, term):
-    """What else an event's row says: its ``term``, kind, building, the hours typed in for it and how many days before it
-    started it was put in (empty when it was put in afterward)."""
+    """What else an event's row says: its ``term``, kind, building, its crew-hours as the Crew tab counts them
+    (``reports.hours_on``) and how many whole days before it started it was put in, as Timing counts them
+    (``timing.days_ahead``, empty when it was put in afterward)."""
     event = item.event
     place = event.location.building.name if event.location is not None and event.location.building is not None else ''
-    notice = (item.day - charts.day_of(event.submitted_on)).days if event.submitted_on is not None else None
+    notice = days_ahead(event)
     return [term.code if term is not None else '', event.kind.name, place, float(hours.get(event.pk, 0)),
-            notice if notice is not None and notice >= 0 else '']
+            notice if notice is not None else '']
 
 
 def _charges_sheet(book, charges, ask):
@@ -304,8 +303,8 @@ def _read_me(sheet, ask):
             'Lens and Lights: %s' % charts.span(ask.years),
             'Events, Charges, Services and Clients are what the site worked out, a row for each. Summary and Buy or rent are '
             'formulas over them.',
-            'On Events, crew-hours are the hours typed in for the event, and days of notice how long before it started it '
-            'was put in the database.',
+            'On Events, crew-hours are the hours typed in for the event, counted as the Crew tab counts them, and days of '
+            'notice how many whole days before it started it was put in the database.',
             "Change a client's type on Clients, or a price, upkeep or percent in a yellow cell on Buy or rent, and the rest "
             'follows. An event with a client type of its own keeps it. Nothing goes back to the site.',
             charts.COUNTED_NOTE,

@@ -10,7 +10,9 @@ Slack signs every event callback with the app's signing secret. ``slack.api.hand
 its timestamp (five minutes at most) and refuses anything that doesn't verify. While ``SLACK_SIGNING_SECRET`` is not
 set it refuses every callback, so new members get no welcome until the server has it (see :doc:`../develop/deploy`).
 An event Slack sends again because our answer took over three seconds (``X-Slack-Retry-Reason: http_timeout``) is only
-answered, so nobody is welcomed twice; one sent again after an error is handled.
+answered, so nobody is welcomed twice; one sent again after an error is handled. A signed callback that can't be read
+(not JSON, or missing the part an event should have) is answered 200, because Slack sends again whatever gets any other
+answer, and logged as an error. So is a welcome or a join that Slack refuses.
 
 When ``SLACK_AUTO_JOIN`` is on (it is off unless the server sets it), the bot joins each new public channel as it is
 made (``slack.api.handle_event``).

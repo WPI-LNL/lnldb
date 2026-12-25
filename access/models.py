@@ -50,7 +50,9 @@ class AccessReason(models.Model):
         """The end date this reason suggests for ``person``, or None: never, typed, no class year to go by, or a
         graduation already past."""
         if self.ends == self.GRADUATION:
-            graduation = datetime.date(person.class_year, 5, 31) if person.class_year else None
+            # A class year no date can hold, saved before the forms checked it, suggests nothing
+            year = person.class_year if person.class_year and person.class_year <= datetime.MAXYEAR else None
+            graduation = datetime.date(year, 5, 31) if year else None
             return graduation if graduation and graduation >= today else None
         if self.ends == self.NEXT_YEAR and self.month:
             year = today.year + 1
@@ -322,12 +324,24 @@ class TempIDRequest(models.Model):
 
     @property
     def stage(self):
-        """The status in words, which for a physical card says handing over rather than putting in."""
+        """The status in words, which for a physical card says handing over rather than putting in, and then whether it
+        came back."""
         if self.physical and self.status == self.APPROVED:
             return "Approved, to hand over"
         if self.physical and self.status == self.DONE:
-            return "Card handed over"
+            return {TempCard.STORED: "Card returned", TempCard.LOST: "Card lost"}.get(
+                self._card_since(), "Card handed over")
         return self.get_status_display()
+
+    def _card_since(self):
+        """The state its card has been in since it was handed over for this request, until it next went out: from its
+        log, since the card itself says only where it is now."""
+        state = None
+        for entry in reversed(self.card.log.all() if self.card and self.put_in_on else ()):  # the log is newest first
+            if entry.state == TempCard.OUT and entry.on > self.put_in_on:
+                break  # out again, for someone else's request
+            state = entry.state
+        return state
 
     def get_absolute_url(self):
         return reverse('access:temp-id', args=[self.pk])
@@ -436,4 +450,4 @@ class BoxEvent(models.Model):
 
 for model in (AccessReason, AccessLevel, Access, AccessRequest, RequestLine, TempIDSettings, TempIDRequest,
               TempCard, TempCardLog, KeyRing, BoxEvent):
-    reversion.register(model)
+    reversion.register(model, follow=('lines',) if model is AccessRequest else ())

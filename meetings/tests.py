@@ -55,7 +55,7 @@ class MeetingsModelTest(TestCase):
         self.assertEqual(get_default_email(), news.pk)
         self.assertEqual(models.TargetEmailList.objects.count(), 2)
 
-    def test_the_unused_search_index_takes_a_meetings_open_words_only(self):
+    def test_a_meeting_is_indexed_without_its_closed_minutes(self):
         from watson import search
         with search.update_index():
             models.Meeting.objects.create(datetime=timezone.now(), meeting_type=self.meeting_type1,

@@ -431,9 +431,9 @@ class Books:
 
         The billed figure is :func:`~finance.calculators.event_billed`'s, a
         multi-bill shared out by price, so it is the bill the Owed to LNL
-        report and the event's P&L read. Canceled and test events are left
-        out, and so are events before the books start, whose payments were
-        never imported.
+        report and the event's P&L read. Test events are left out, and so are
+        canceled ones, unless their costs were billed, and events before the
+        books start, whose payments were never imported.
         """
         from events.models import BaseEvent
         from finance.activity import Prices
@@ -1013,16 +1013,16 @@ def _account_statement(books, account, first, last, year_end, year_over):
         books.funds.get(own_id))
     # An account no fund is held in and nothing has touched is a partition
     # code and nothing more; listing it would be a table of zeroes. A fund
-    # held here always has a row, so ``is_empty`` alone decides: ``held_here``
-    # never changes the answer.
-    return statement_ if not statement_.is_empty or held_here else None
+    # held here always has a row, so it is never empty.
+    return statement_ if not statement_.is_empty else None
 
 
 def statement(fiscal_year, books=None, today=None):
     """
     Every account's funds over one fiscal year: opening, movements, closing.
 
-    A year still running stops at ``today``, and says so. A year that began
+    A year still running stops at ``today``, and says so. One that has not
+    started is its first day, as things stand now. A year that began
     before the books did starts on the day they did, because nothing before
     that was filed. The bills not yet paid are found only when a reader asks
     for them (:attr:`FundRow.load_bills`).
@@ -1037,7 +1037,7 @@ def statement(fiscal_year, books=None, today=None):
                          before_books=books.start is not None)
 
     first = max(year_start, books.start)
-    last = min(year_end, today)
+    last = min(year_end, max(today, first))
     accounts = [_account_statement(books, account, first, last, year_end, year_over) for account in books.accounts]
     return Statement(fiscal_year, first, last, [account for account in accounts if account is not None], books,
                      year_over, before_books=False)

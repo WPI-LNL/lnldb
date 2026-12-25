@@ -128,7 +128,7 @@ def total(events):
 def to_review(group):
     """``(event, cautions)`` for each event a Group's review would review, and the ones it can't as plain cautions."""
     found, waiting = [], []
-    events = list(group.events.select_related('kind').prefetch_related(*WHO_OWES, 'hours').order_by('datetime_start'))
+    events = list(group.events.select_related('kind').prefetch_related(*WHO_OWES, 'hours', 'occurrences').order_by('datetime_start'))
     pricing.load(events)  # the warnings read the prices, and a review changes none
     prefetch_related_objects([event for event in events if hasattr(event, 'crew_attendance')], 'crew_attendance')
     for event in events:
@@ -162,10 +162,11 @@ def review(group, user, note=''):
 
 
 def bill_address(group):
-    """Finance's new multi-bill page with this Group's events ticked, or None before it is reviewed or once billed."""
+    """Finance's new multi-bill page with this Group's unbilled events ticked, or None before it is reviewed or when none is
+    left."""
     from finance.billing_forms import billable_events
 
-    if not group.reviewed_on or group.is_billed:
+    if not group.reviewed_on:
         return None
     events = billable_events(include_unmarked=True).filter(group=group).values_list('pk', flat=True)
     return reverse('finance:multibill-new') + '?' + '&'.join('events=%d' % pk for pk in events) if events else None

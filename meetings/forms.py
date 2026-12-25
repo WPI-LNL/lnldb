@@ -147,6 +147,13 @@ class MeetingAdditionForm(FieldAccessForm):
             self.initial.setdefault('end', timezone.localtime(self.instance.endtime).time().replace(second=0,
                                                                                                 microsecond=0))
 
+    def clean_date(self):
+        """A year typed wrong (0026) is caught here: the meeting would be on no page, or on one that can't be drawn."""
+        date = self.cleaned_data['date']
+        if date and not 1900 <= date.year <= 9000:
+            raise forms.ValidationError("Check the year.")
+        return date
+
     def _times_editable(self):
         """True if this person may change the date and times (otherwise they're read-only and not checked)."""
         return all(name in self.fields and not self.fields[name].disabled for name in ('date', 'start', 'end'))
@@ -267,7 +274,8 @@ class _SentNowOrLater(forms.ModelForm):
         if not offered:
             self.fields['events'].help_text = "None around this meeting."  # not a heading over nothing
         self.fields['send_at'].initial = self.instance.send_at or notices.default_send_at(meeting)
-        if meeting.meeting_type.notice_required:  # a tick on the type in the admin, so not named here
+        # A tick on the type in the admin, so not named here. The bylaws ask it of the meeting notice, not a crew list.
+        if meeting.meeting_type.notice_required and self._meta.model is MeetingAnnounce:
             self.fields['send_at'].help_text += " This meeting needs its notice at least 24 hours before."
         if not self.instance.pk:
             self.fields['email_to'].initial = get_default_email()
@@ -297,6 +305,10 @@ class _SentNowOrLater(forms.ModelForm):
                 raise forms.ValidationError("That time has passed. Send it now instead.")
             if when >= self.meeting.datetime:
                 raise forms.ValidationError("The meeting has started by then. Pick an earlier time.")
+            if when > self.meeting.datetime - datetime.timedelta(minutes=notices.SENT_EVERY):
+                # The job may next run once the meeting has started, and then it sends nothing
+                raise forms.ValidationError("Too close to the meeting to be sure it goes. Pick a time at least %d minutes "
+                                            "before it, or send it now." % notices.SENT_EVERY)
         return when
 
     def save(self, commit=True):

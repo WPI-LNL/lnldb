@@ -15,7 +15,8 @@ Making one
 ----------
 
 1. Check the services, extras, sub-rentals and charges on the event. `Preview` shows the PDF without keeping anything.
-2. On the `Billing` tab, click `Make a quote` or `Make an estimate`. It's kept on the event as the next version, and the
+2. On the `Billing` tab, an officer clicks `Make a quote` or `Make an estimate`. It's kept on the event as the next
+   version, and the
    PDF downloads.
 3. Attach it to your email to the client, in whatever thread you're talking to them in.
 
@@ -59,8 +60,8 @@ On a rental it also counts the weeks or days from the dates again, even where yo
 If it says a discount or fee has no percentage
 ----------------------------------------------
 
-The event's price list is missing that discount or fee, so it counts for nothing. Add it to the price list in the admin,
-or take it off the event.
+The event's price list is missing that discount or fee, so it counts for nothing. Add it to the price list in the admin
+(this takes the *Can change pricelist* permission), or take it off the event.
 
 What the client needs
 ---------------------

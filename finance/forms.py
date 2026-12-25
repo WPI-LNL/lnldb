@@ -22,6 +22,7 @@ from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Div, Layout
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.core.validators import MinValueValidator
 from django.db.models import F, Prefetch, Q, Value
 from django.forms.models import BaseInlineFormSet, ModelChoiceIterator, inlineformset_factory
 from django.forms.renderers import TemplatesSetting
@@ -49,6 +50,7 @@ from finance.models import (ZERO, BalanceCheckpoint, BudgetCategory, DrawsOn, En
                             fiscal_year_choices, fiscal_year_for, line_charge_problem, money,
                             own_fund_for_account, refund_window, summed_money)
 from finance.suggestions import AWARD, lookups_for_form, suggest_all, suggest_description
+from helpers.util import row_ids
 
 
 def finance_form_helper(**attrs):
@@ -907,7 +909,11 @@ class BaseAllocationForm(forms.ModelForm):
         payee off it, and a dropdown of forty purchases is otherwise forty
         queries.
         """
-        start, end = refund_window(self._entry_fiscal_year())
+        try:
+            start, end = refund_window(self._entry_fiscal_year())
+        except ValueError:
+            # A date in the year 1 or 9999 has no year before or after it. The page still opens, to put the date right.
+            start, end = datetime.date.max, datetime.date.min
         qs = (ParsedTransaction.objects
               .filter(amount__lt=0, parent_transaction__isnull=False)
               .annotate(_credited=summed_money('refunds__amount'))
@@ -1041,7 +1047,8 @@ class BaseAllocationForm(forms.ModelForm):
         queryset = getattr(field, 'queryset', None)
         if queryset is None:
             return True
-        return queryset.filter(pk=value).exists()
+        # Not exists(): it selects no columns, and MySQL refuses the refund picker's comparison of a total with one it can't see.
+        return queryset.filter(pk=value).first() is not None
 
     def _seed_description(self):
         """
@@ -1342,9 +1349,11 @@ class BaseAllocationForm(forms.ModelForm):
         problem = line_charge_problem(fund, line,
                                       paying_back=bool(cleaned.get('funding_request')))
         if problem and line is None:
-            what = "budget" if fund.draws_on_budget else "request"
-            problem = ("%s If SGA is taking money back, name the %s under SGA %s instead."
-                       % (problem, what, "budget" if fund.draws_on_budget else "funding request"))
+            # An encumbrance has no box for it: SGA's money has to have reached Workday.
+            if 'funding_request' in self.fields:
+                what, box = (("budget", "Returned to SGA from budget") if fund.draws_on_budget
+                             else ("request", "SGA took back money for"))
+                problem = "%s If SGA is taking money back, name the %s under “%s” instead." % (problem, what, box)
             if check_form(self, 'fr_line_target', 'sga-spending-no-line', problem,
                           fingerprint=fund.pk):
                 return
@@ -1457,14 +1466,37 @@ class AllocationForm(BaseAllocationForm):
     def _is_encumbrance(self):
         return self.instance.pk is not None and self.instance.entry_type == ParsedTransaction.ENCUMBRANCE
 
+    def _runs_with_line(self):
+        """
+        Whether the Workday line's sign settles this entry's. Not for one saved
+        the other way round (a credit netted off a bill, entered in the admin):
+        the sign typed is the only thing that says so.
+        """
+        line, entry = self.parent_transaction, self.instance
+        return line is not None and (entry.pk is None or (entry.amount > 0) == (line.net_amount > 0))
+
     def _direction(self):
-        """ An encumbrance is money going out, whichever sign was typed. """
-        return 'expense' if self._is_encumbrance() else super()._direction()
+        """
+        An encumbrance is money going out, and an entry on a Workday line runs
+        the line's way, whichever sign was typed. Read from the typed sign, an
+        expense typed without its minus came back as revenue, without its spend
+        category and line. A refund is the exception, as on the split page.
+        """
+        if self._is_encumbrance():
+            return 'expense'
+        if self._runs_with_line():
+            return 'revenue' if self.parent_transaction.net_amount > 0 and not self._refund_selected() else 'expense'
+        return super()._direction()
 
     def clean_amount(self):
-        """ An encumbrance's amount takes either sign, as on the encumbrance's own page. """
+        """
+        An encumbrance's amount takes either sign, as on the encumbrance's own
+        page, and so does an entry's on a Workday line, as on the split page.
+        """
         amount = self.cleaned_data['amount']
-        return -abs(amount) if amount is not None and self._is_encumbrance() else amount
+        if amount is None or not (self._is_encumbrance() or self._runs_with_line()):
+            return amount
+        return -abs(amount) if self._is_encumbrance() or self.parent_transaction.net_amount <= 0 else abs(amount)
 
 
 class ReconcileForm(BaseAllocationForm):
@@ -1762,7 +1794,7 @@ class POEncumbranceLineForm(EncumbranceLineForm):
             self.parent_transaction = saved
 
 
-class BaseEncumbranceLineFormSet(BaseInlineFormSet):
+class BaseEncumbranceLineFormSet(LinesInlineFormSet):
     """
     The lines of one encumbrance that are still open.
 
@@ -1973,7 +2005,7 @@ class SplitLineForm(BaseAllocationForm):
         name_boxes(self)
 
 
-class BaseSplitFormSet(BaseInlineFormSet):
+class BaseSplitFormSet(LinesInlineFormSet):
     """
     Enforces the split-purchase mandate: the slices must add up to the bank
     line to the cent. This is the formset-level guard behind the disabled
@@ -1990,8 +2022,8 @@ class BaseSplitFormSet(BaseInlineFormSet):
         self._offered = {}
         super().__init__(*args, **kwargs)
         # Two blank rows to split into; a line already split opens with its entries alone.
-        if not self.is_bound and self.initial_form_count():
-            self.extra = 0
+        if not self.is_bound and not self.initial_form_count():
+            self.extra = 2
 
     def get_form_kwargs(self, index):
         """ Pass the parent line down to each slice form. """
@@ -2176,12 +2208,11 @@ class BulkSelectionForm(forms.Form):
         """
         The ticked row ids, parsed out of the hidden field.
 
-        Non-numeric fragments are dropped rather than raising: the value is
-        assembled by JavaScript, and a malformed one should narrow the
-        selection, not 500 the page.
+        Fragments that are no row's id (words, a number longer than any id)
+        are dropped rather than raising: the value is assembled by JavaScript,
+        and a malformed one should narrow the selection, not 500 the page.
         """
-        raw = self.cleaned_data.get('selected', '')
-        return [int(pk) for pk in raw.split(',') if pk.strip().isdecimal()]
+        return row_ids(self.cleaned_data.get('selected', '').split(','))
 
 
 class BulkActionForm(BulkSelectionForm):
@@ -2419,8 +2450,7 @@ class FundingRequestForm(forms.ModelForm):
         years = [str(year) for year in (self.initial.get('fiscal_year'), self.data.get(self.add_prefix('fiscal_year')))
                  if year]
         self.fields['fiscal_year'] = forms.ChoiceField(
-            choices=fiscal_year_choices(also=[int(year) for year in years
-                                              if year.isdecimal() and plausible_year(int(year))]),
+            choices=fiscal_year_choices(also=[year for year in row_ids(years) if plausible_year(year)]),
             initial=current_fiscal_year(), label="Fiscal year")
         # Almost always zero, so a blank box means zero rather than an error.
         self.fields['owed_at_books_start'].required = False
@@ -2509,6 +2539,9 @@ class FRLineItemForm(forms.ModelForm):
         # number. The formset fills it in from row position instead.
         self.fields['sort_order'].required = False
         self.fields['sort_order'].help_text = ""
+        # The model refuses it too, but only after clean() has asked to save past a line overspent by it. No min on the
+        # box: the browser would refuse the page for a row that was removed, and is off the screen.
+        self.fields['amount_awarded'].validators.append(MinValueValidator(ZERO))
         # Each box is called what its column is, for a screen reader and in an error.
         for name, column in self.COLUMNS.items():
             self.fields[name].label = column

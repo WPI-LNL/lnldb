@@ -1,16 +1,19 @@
 """
 Reminding crew chiefs to ask for a temp ID. A chief is covered for an event when, through all its days, they hold a
 level that needs no temp ID (``TempIDSettings.covering``: Current Executive Board) or the temp ID level, or have a temp
-ID asked for, approved or put in for those days (one put in stops counting when its access is taken away early). Someone made chief of a coming event who isn't covered is told once,
-when they are put on (``signals.py``); the Temp IDs page lists the rest (``uncovered``).
+ID asked for or approved, or a physical card out, for those days. Once a temp ID is put in, its access is what counts,
+so one ended early stops covering. Someone made chief of a coming event who isn't covered is told once, when they are
+put on (``signals.py``); the Temp IDs page lists the rest (``uncovered``).
 """
 import datetime
 from collections import defaultdict
 
+from django.db.models import F, Q
 from django.urls import reverse
 from django.utils import timezone
 
-from events.models import Position, get_host
+from events.lists import still_on
+from events.models import BaseEvent, Position, get_host
 from events.states import OFF
 from events.tell import tell_always as tell
 
@@ -21,8 +24,6 @@ from .tempids import around, held, held_by, may_ask, span, what_it_does
 AHEAD = datetime.timedelta(days=60)
 #: Access that still counts while it waits to go in; not access on its way out.
 COUNTS = (Access.TO_REQUEST, Access.REQUESTED, Access.ACTIVE)
-#: Access taken away early, or on its way out.
-GONE = (Access.TO_REMOVE, Access.REMOVAL_REQUESTED, Access.REMOVED)
 
 
 def cover(people, settings):
@@ -34,10 +35,11 @@ def cover(people, settings):
             'person_id', 'ends'):
         access[person].append(ends)
     for person, starts, ends in TempIDRequest.objects.filter(
-            person__in=people, status__in=TempIDRequest.OPEN + (TempIDRequest.DONE,)).exclude(
-            # One put in whose access was taken away early covers nothing. A physical card has no access row.
-            status=TempIDRequest.DONE, access__status__in=GONE).values_list(
-            'person_id', 'starts', 'ends'):
+            # One put in counts by its access, above, whose end may have changed since. A physical card has no access
+            # row, and covers until it is given back.
+            Q(status__in=TempIDRequest.OPEN) | Q(status=TempIDRequest.DONE, physical=True) & (
+                Q(card__isnull=True) | Q(card__holder=F('person'))),
+            person__in=people).values_list('person_id', 'starts', 'ends'):
         asked[person].append((starts, ends))
     return access, asked
 
@@ -79,14 +81,14 @@ def remind(position):
 
 
 def uncovered(settings=None):
-    """Crew chiefs of events in the next two months who aren't covered for them, as (position, holds the office level),
+    """Crew chiefs of events in the next two months, or not over yet, who aren't covered for them, as (position, holds the office level),
     soonest first. Empty until temp IDs are set up."""
     settings = settings or TempIDSettings.load()
     if settings.level is None:
         return []
     now = timezone.now()
     positions = Position.objects.filter(
-        tier=Position.CHIEF, event__isnull=False, person__isnull=False, event__datetime_end__gte=now,
+        tier=Position.CHIEF, person__isnull=False, event__in=BaseEvent.objects.filter(still_on()),
         event__datetime_start__lte=now + AHEAD).exclude(event__state__in=OFF).exclude(
         event__costs_billed=True).select_related(
         'event__kind', 'person').prefetch_related('event__occurrences').order_by('event__datetime_start')

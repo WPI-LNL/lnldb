@@ -41,7 +41,7 @@
                 {% if hour_total.hours %}
                 <tr>
                     <th>Hours worked</th>
-                    <td>{{ hour_total.hours|floatformat:"0" }}</td>
+                    <td>{{ hour_total.hours|floatformat:"-2" }}</td>
                 </tr>
                 {% endif %}
                 <tr>
@@ -201,13 +201,13 @@
             {% if owned %}
                 <h3 class="lnl-subsection-title">Owner of</h3>
                 <ul class="lnl-links mb-3">
-                    {% for org in owned %}<li><a href="{% url "orgs:detail" org.pk %}">{{ org }}</a></li>{% endfor %}
+                    {% for org in owned %}<li>{% if perms.events.view_org or org.pk in own_clients %}<a href="{% url "orgs:detail" org.pk %}">{{ org }}</a>{% else %}{{ org }}{% endif %}</li>{% endfor %}
                 </ul>
             {% endif %}
             {% if joined %}
                 <h3 class="lnl-subsection-title">Member of</h3>
                 <ul class="lnl-links mb-3">
-                    {% for org in joined %}<li><a href="{% url "orgs:detail" org.pk %}">{{ org }}</a></li>{% endfor %}
+                    {% for org in joined %}<li>{% if perms.events.view_org or org.pk in own_clients %}<a href="{% url "orgs:detail" org.pk %}">{{ org }}</a>{% else %}{{ org }}{% endif %}</li>{% endfor %}
                 </ul>
             {% endif %}
         </div>

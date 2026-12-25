@@ -135,6 +135,13 @@ class OfficerAdmin(admin.ModelAdmin):
             kwargs['queryset'] = ProfilePhoto.objects.select_related('officer')
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
+    def save_model(self, request, obj, form, change):
+        """A new holder shows their own photo, or none, unless a photo was picked too: the website shows it."""
+        if 'user' in form.changed_data and 'img' not in form.changed_data:
+            obj.give_to(obj.user)
+        else:
+            super().save_model(request, obj, form, change)
+
 
 @admin.register(Radio)
 class RadioAdmin(admin.ModelAdmin):

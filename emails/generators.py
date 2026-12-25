@@ -39,7 +39,7 @@ def generate_notice_cc_email(notice):
 def generate_transfer_email(orgtransfer):
     """The email with the link that completes a client's handover (an ``OrganizationTransfer``)."""
     subject = "Client handover: %s" % orgtransfer.org.name
-    to = [email for email in (orgtransfer.old_user_in_charge.email, orgtransfer.org.exec_email) if email is not None]
+    to = [email for email in (orgtransfer.old_user_in_charge.email, orgtransfer.org.exec_email) if email]
     return _email('email_transfer', subject, to, {'object': orgtransfer, 'subject': subject},
                   bcc=[settings.EMAIL_TARGET_W])
 

@@ -46,9 +46,11 @@ document.addEventListener('DOMContentLoaded', function () {
         showRow('div_id_subtype', any);
     }
 
+    // A kind with no usual one takes back what the kind before it put in.
     function fill(id, value) {
         const box = document.getElementById(id);
-        if (!box || !value) return;
+        value = value || '';
+        if (!box || (!value && !filled[id])) return;
         const untouched = !box.value || box.value === filled[id] || (!sentBack && box.value === box.defaultValue);
         if (untouched || (!sentBack && box.tagName === 'SELECT' && filled[id] === undefined && !box.dataset.touched)) {
             box.value = value;

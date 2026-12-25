@@ -121,6 +121,10 @@ DAYS = (('monday', 'Mon', -5), ('tuesday', 'Tue', -4), ('wednesday', 'Wed', -3),
         ('friday', 'Fri', -1), ('saturday', 'Sat', 0), ('sunday', 'Sun', 1))
 
 
+#: The longest stretch of dates the bulk form takes at once.
+MOST_DAYS = datetime.timedelta(days=366)
+
+
 def term_buttons(today=None):
     """Buttons that fill the bulk form's first and last dates with a term's days of classes, to the Sunday of its last
     week, so that week's Saturday and Sunday start ticked like the rest: the term on now and the next two, A to D.
@@ -205,8 +209,13 @@ class BulkCreateForm(forms.Form):
         else:
             cleaned['listing'], cleaned['series'] = self.LISTED, ''  # films; a name typed before switching is dropped
         first, last = cleaned.get('date_first'), cleaned.get('date_second')
+        for name, date in (('date_first', first), ('date_second', last)):
+            if date and not 1900 <= date.year <= 9000:
+                self.add_error(name, "Check the year.")
         if first and last and last < first:
             self.add_error('date_second', "The last film can't come before the first.")
+        elif first and last and last - first > MOST_DAYS:  # a row for each week, so a wrong year would draw thousands
+            self.add_error('date_second', "That is more than a year of films. Check the year, or add them a year at a time.")
         if cleaned.get('showing') != self.CLIENT:
             # LNL's own bill nobody, so what was typed before switching to LNL is dropped, never put on the events.
             cleaned.update(billing=None, sga_funded=False, gets_rights=False, rights_cost=None, service=None)

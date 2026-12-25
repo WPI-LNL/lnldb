@@ -5,7 +5,7 @@ on, in the words the lists and the Billing page use. Also what is missing on eac
 from django.utils import timezone
 from django.utils.timesince import timesince, timeuntil
 
-from events.checkin import closes_at
+from events.checkin import closes_at, last_end
 from events.crew import chief_gaps, still_out
 from events.states import REVIEWABLE, SETTLED, State
 
@@ -18,19 +18,20 @@ def plural(n, word):
 def tab_flags(event, now=None):
     """
     What is missing on the event page's tabs, as short words for the tab: ``{'crew': 'chief needed'}`` while a
-    confirmed event is still to come, ``{'reports': '2 due'}`` from its end until it is reviewed, and on a rental of LNL's gear
+    confirmed event is still to come, ``{'reports': '2 due'}`` from its end (its last part's) until it is reviewed, and on a rental of LNL's gear
     ``{'gear': '3 not back'}`` once it is past its return. The first two are the same things, at the same
     times, as ``next_step`` says in its sentence.
     """
     now = now or timezone.now()
+    ends = last_end(event)
     # A rental of LNL's gear past its return with something not back, at any stage until it is closed or called off
-    if event.datetime_end <= now and event.state not in SETTLED:
+    if ends <= now and event.state not in SETTLED:
         out = sum(row.quantity for row in still_out(event))
         if out:
             return {'gear': '%d not back' % out}
     if event.state not in REVIEWABLE:
         return {}
-    if event.datetime_end > now:
+    if ends > now:
         missing = chief_gaps(event)
         return {'crew': 'chief needed'} if missing else {}
     missing = event.num_crew_needing_reports
@@ -39,8 +40,16 @@ def tab_flags(event, now=None):
 
 def next_step(event, now=None):
     """ ``(tone, sentence)``; tone is one of done, waiting, attention, for the label's color, or off for an event
-    called off, whose label is hollow so it never reads as closed. """
+    called off, whose label is hollow so it never reads as closed. A canceled event whose costs are billed says so first.
+    An event ends with its last part, such as a strike. """
     now = now or timezone.now()
+    if event.costs_billed:
+        tone, sentence = _next_step(event, now)
+        return tone, 'Canceled. ' + sentence
+    return _next_step(event, now)
+
+
+def _next_step(event, now):
     if event.state == State.CANCELLED:
         return 'off', 'Canceled.'
     if event.state == State.DECLINED:
@@ -55,7 +64,8 @@ def next_step(event, now=None):
         return 'attention', 'Requested. Needs an officer to answer.'
     if event.state == State.ACCEPTED:
         return 'waiting', 'Accepted. Waiting on the client to confirm.'
-    if event.state == State.CONFIRMED and event.datetime_end > now:
+    ends = last_end(event)
+    if event.state == State.CONFIRMED and ends > now:
         sentence = ('Confirmed. On now.' if event.datetime_start <= now
                     else 'Confirmed. Starts in %s.' % timeuntil(event.datetime_start, now))
         missing = chief_gaps(event)
@@ -65,17 +75,20 @@ def next_step(event, now=None):
         return 'waiting', sentence
     if event.state in REVIEWABLE:
         missing = event.num_crew_needing_reports
-        sentence = ('Ended %s ago. Needs billing review.' % timesince(event.datetime_end, now)
-                    if event.datetime_end < now else 'Over. Needs billing review.')
+        sentence = ('Ended %s ago. Needs billing review.' % timesince(ends, now)
+                    if ends < now else 'Over. Needs billing review.')
         if missing:
             sentence += ' %s missing.' % plural(missing, 'CC report')
         return 'attention', sentence
-    from finance.billing import NO_BILL_NEEDED, STAGE_HELP, WAITING_ON_APPROVAL, WAITING_ON_CLIENT, stage_of
+    from finance.billing import NO_BILL_NEEDED, READY, STAGE_HELP, WAITING_ON_APPROVAL, WAITING_ON_CLIENT, stage_of
+    from finance.calculators import latest_bill
     stage = stage_of(event)
     if stage == NO_BILL_NEEDED or not event.kind.billable:
         # Closed by a scheduled job (events.jobs.close_unbilled) once its crew have checked out.
         return 'waiting', "Reviewed. No bill needed; %s" % (
-            "ready to close." if closes_at(event) < now else "closes by itself once over.")
+            "ready to close." if event.costs_billed or closes_at(event) < now else "closes by itself once over.")
+    if stage == READY and latest_bill(event):
+        return 'attention', 'Bill made. Not sent yet.'
     if stage:
         # Waiting on the client or on Workday is out of the club's hands; every
         # other stage is the club's next move.

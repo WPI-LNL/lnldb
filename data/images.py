@@ -38,9 +38,15 @@ def compress(data, max_size):
         image = _opened(data)
         if image is None:
             return None
-        image = ImageOps.exif_transpose(image)
+        image.load()
     except (UnidentifiedImageError, OSError):
         return None
+    try:
+        image = ImageOps.exif_transpose(image)
+    except Exception:  # Pillow raises all kinds when the picture's own notes are damaged; the picture itself was read
+        pass
+    if image.mode.startswith('I;16'):  # 16-bit gray, whose values convert() would cut off at white
+        image = image.convert('I').point([value >> 8 for value in range(65536)], 'L')
     has_alpha = image.mode in ('RGBA', 'LA', 'PA') or (image.mode == 'P' and 'transparency' in image.info)
     image = image.convert('RGBA' if has_alpha else 'RGB')
     image.thumbnail(max_size)  # shrinks only, never enlarges

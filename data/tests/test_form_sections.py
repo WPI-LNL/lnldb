@@ -2,6 +2,8 @@
 Forms in parts (``data.forms.Section``): every part on the page under its own heading, listed at the left
 (``lnldb_tags.form_sections``, ``partials/_form_nav.html``), in place of tabs that hid them.
 """
+import logging
+
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Layout
 from django import forms
@@ -49,7 +51,11 @@ class SectionTests(SimpleTestCase):
     def test_a_removed_field_draws_nothing_and_the_rest_of_its_part_stays(self):
         form = PartsForm()
         del form.fields['email']
-        with self.assertNoLogs('crispy_forms', 'WARNING'):
+        # crispy warns on the root logger when it is handed a field the form lacks. Other test modules switch warnings
+        # off for the whole run, so they are on again for this test, or it could never fail.
+        self.addCleanup(logging.disable, logging.root.manager.disable)
+        logging.disable(logging.NOTSET)
+        with self.assertNoLogs(level='WARNING'):
             html = self.draw(form)
         self.assertIn('id="id_name"', html)
         self.assertNotIn('id="id_email"', html)

@@ -220,9 +220,8 @@ class Command(BaseCommand):
         """
         Fetch the window from ``/api/v1/events``.
 
-        A 204 means the endpoint matched nothing, which it reports with a body
-        rather than an empty list, so the status code is checked before the
-        JSON is, or an empty result looks like one event called ``204``.
+        A 204 means the endpoint matched nothing. It has no body to read as
+        JSON, so the status code is checked first.
         """
         try:
             import requests

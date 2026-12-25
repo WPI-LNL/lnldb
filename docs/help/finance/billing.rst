@@ -8,9 +8,10 @@ arrives, you mark the bill paid, and you close the event. The Billing page lists
 on, longest-waiting first, with a button for what comes next.
 
 .. caution::
-    **Permission Required:** Bill event
+    **Permission Required:** Send bills and mark event paid
 
-    Officers can use the Billing page. Find it under `Finance` > `Billing`, or click the `Billing` tab on any finance
+    Officers, and anyone else with this permission, can use the Billing page. Find it under `Finance` > `Billing`, or
+    click the `Billing` tab on any finance
     page.
 
 -----
@@ -47,7 +48,8 @@ Paid                   The bill is paid, and the event is still open.           
                                                                                      `Close ticked events`.
 =====================  ============================================================  ===============================
 
-Events appear only once they are reviewed for billing, and leave once they are closed. An event can also be closed from
+Events appear only once they are reviewed for billing, and leave once they are closed. An event in a group appears once
+the whole group is reviewed. An event can also be closed from
 its own page, which warns and asks why if its bill isn't paid.
 
 The stages are the usual order, not a rule. A bill does not have to be emailed: if you handed it over some other way,
@@ -91,7 +93,8 @@ This tab has three sections:
   `Change` there to fix the day, or `Mark not sent` on that page to undo it. You can also click `Enter worktag` for
   the worktag the client sent, or `Mark paid...` if they have paid. A day after today, or before the bill was made,
   stops the form; tick `Save anyway` and say why if it's right. `Mark paid...` does the same for a day after today.
-- **Bill on its own.** Click `Bill` to make the event's bill, as on the event page.
+- **Bill on its own.** Click `Bill` to make the event's bill, as on the event page. An event in a group has `Bill with
+  its group` instead, which opens the group's page: click `Create group bill` there.
 - **Bill in bulk.** Events marked to be billed in bulk, grouped by client. Click `Multi-bill these` to start
   a multi-bill with all of one client's events.
 
@@ -116,7 +119,8 @@ An event marked *SGA-funded* that comes to $0 is tagged *SGA-funded, $0* on the 
 needed` button is the main one, and the form opens with *SGA-funded* already chosen, saying why. Nothing is saved until
 you click the button.
 
-Events LNL puts on itself, such as its own weekend films, are ticked *LNL's own event* on the event's page. They are
+Events LNL puts on itself, such as its own weekend films, are ticked *LNL's own event* on the event's `Edit` page.
+They are
 marked *No bill needed* straight away, and reports list them apart from your clients' events.
 
 Most $0 events never wait for you. When an event that comes to $0 is reviewed, the review marks it *No bill needed*
@@ -152,7 +156,8 @@ The *Create ISD* tab shows everything to type into Workday, each with a `Copy` b
   the client was billed, unless you send them a new bill first.
 - **Worktag** and **fund**: what the client sent, with any comments they wrote. If you entered a worktag on the bill
   and the client then used the form with a different one, it says *Form says ...*: check with the client.
-- **Requester**: the event's contact, or for a multi-bill, the client's person in charge.
+- **Requester**: the event's contact, or for a multi-bill, the client's person in charge, or its first event's
+  contact if the client has none.
 - **Memo**: *Lens and Lights services for* and the event's name, or the multi-bill's name. The ingestion queue reads
   the event back out of this memo when the payment arrives, so keep it as it is.
 
@@ -220,17 +225,18 @@ the bill unpaid again when what is left received no longer covers it; a bill mar
 alone.
 
 Every change to a bill or a multi-bill (marked paid or unpaid, sent, its worktag or ISD, its charges and total) is
-kept in its history, with who made it and when. The site admin shows it.
+kept in its history, with who made it and when. The site admin shows a bill's history to whoever has the *Can view
+billing* permission. No page shows a multi-bill's: it is in the copy of the books (see :doc:`settings`).
 
-The client's own billing contacts can see an event's bills on its page, but not the buttons that change them, which
-only officers can use.
+The event's contact, whoever submitted it, its crew chiefs and the client's people can see its bills on its page, but
+not the buttons that change them, which take the *Send bills and mark event paid* permission.
 
 
 Multi-bills
 -----------
 
 A multi-bill is one row, under its name, with its events listed underneath. It goes through the same stages as a bill
-for one event: enter the worktag the client sends back, record the ISD, then split its payment across its events,
+for one event: enter the worktag the client sends back, record the ISD, then settle its payment,
 which marks it paid. Its page has the same buttons. An event on a multi-bill is billed there, so it can't also have a
 bill of its own: take it off the multi-bill first.
 
@@ -239,14 +245,14 @@ Closing Events
 --------------
 
 Closing an event is the last step. It locks the event, so nothing on it can be changed, and takes it off every list.
-Reopening it needs the *Reopen* permission, which officers have.
+Reopening it needs the *Reopen a closed, declined, or canceled event* permission, which officers have.
 
 On the *Paid* and *No bill needed* tabs, click `Close` beside an event, or tick several and click `Close ticked
 events`. The box at the top of the table ticks them all. This does exactly what the `Close` button on the event's page
 does, recording who closed it and when. Closing a multi-bill's row closes every event on it that is still open.
 
 .. caution::
-    **Permission Required:** Close event
+    **Permission Required:** Lock an event after everything is done.
 
     Officers have it. Without it, the tabs show no `Close` buttons.
 
@@ -316,4 +322,4 @@ bills open the *Mark paid* form, instead of marking the bill paid today.
     - :doc:`multibills` for billing several events at once.
     - :doc:`reports` for the *Owed to LNL* report, which shows each client's debt with its bill's stage.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 25, 2026`

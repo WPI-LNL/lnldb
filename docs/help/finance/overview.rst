@@ -20,10 +20,11 @@ This page is the map. The other finance guides each cover one job:
 - :doc:`when-things-go-differently`: saving past a check, and what to do when SGA or Workday does something unusual
 
 .. caution::
-    **Permission Required:** View subledger
+    **Permission Required:** View the financial subledger
 
-    The finance pages are for Officers, including the Treasurer, who hold every finance permission. No one else can
-    see them. If you do not see `Finance` in the navigation bar, your role does not grant you access.
+    The finance pages are for Officers, including the Treasurer. Someone with only the *Send bills and mark event paid*
+    permission sees just the `Billing` tab. If you do not see `Finance` in the navigation bar, your role does not
+    grant you access.
 
 .. seealso::
     For the reasons behind how the app works, and for webmasters looking after it, see the
@@ -167,7 +168,8 @@ Reports        Print or download reports for the board, for SGA and for budget r
 or both. Every page follows it, except where the page says it is about today (what each fund holds now, and what is
 owed).
 
-**Every page** opens the same way: its title and a line of facts about it (the year, a count) on the left, and what you
+**Every page** opens the same way: its title, often with a line of facts under it (the year, a count), on the left,
+and what you
 can do from it on the right.
 A page you reach from another has a link above the title to take you back.
 
@@ -202,4 +204,4 @@ bill paid once the payment arrives. See :doc:`events`.
     New to the role? Read this page, then :doc:`import-and-settle`. Most of the job is the monthly import, and the queue
     fills in most of each line for you.
 
-`Last Modified: December 22, 2026`
+`Last Modified: December 25, 2026`
