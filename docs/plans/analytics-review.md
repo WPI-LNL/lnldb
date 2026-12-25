@@ -1,6 +1,6 @@
 # Analytics after the maintainer's review
 
-Status: **every phase built 2026-12-24** on `analytics-phases`, a commit after each, at the maintainer's request. Waits for review. Not pushed.
+Status: **every phase built 2026-12-24** on `analytics-phases`, a commit after each, at the maintainer's request. Merged into `claudes-plan` (f14d2cea) and pushed. Waits for review.
 
 The maintainer went through every analytics page, report and the workbook on a local copy, and compared them with what exec and SGA have asked for this year. The review itself has real figures and names in it, so it is not in the repository. This plan is what it asked for, without them.
 

@@ -1609,7 +1609,7 @@ class BulkReconcileTests(FinanceViewTestCase):
         """
         The two are only answerable together, so they are on the bar together.
         routing.js folds the picker away until the fund calls for it, off the
-        ``data-requires-fr`` flag the fund option carries.
+        ``data-draws-on`` value the fund option carries beside ``data-requires-fr``.
         """
         response = self.client.get(reverse('finance:queue'))
         self.assertContains(response, 'name="fr_line_target"')
@@ -1642,15 +1642,16 @@ class AutocompleteAssetsOnPagesTests(FinanceViewTestCase):
     """
     Every finance page must be able to run ``ajax_select.js`` to completion.
 
-    Having the script on the page proves nothing. Its last line is::
+    Having the script on the page proves nothing. Its last line used to be::
 
         })(window.jQuery, window.django.jQuery);
 
     ``window.django`` is normally made by Django admin's ``jquery.init.js``,
-    which the site does not load. Without it that line throws before the module
-    body runs: the plugin is never registered and every ``data-ajax-select``
-    input stays an ordinary text box that searches nothing, with no visible
-    symptom. ``partials/_vendor_assets.html`` defines the alias right after
+    which the site does not load. Without it that line threw before the module
+    body ran: the plugin was never registered and every ``data-ajax-select``
+    input stayed an ordinary text box that searches nothing, with no visible
+    symptom. The installed copy guards that read (``window.django &&``) and only
+    loses the "add another" popup hook. ``partials/_vendor_assets.html`` defines the alias right after
     jQuery, so the condition worth testing is an ordering one: the alias, then
     exactly one ``ajax_select.js`` (a second copy binds every picker twice)
     on a page that loads jQuery once.
@@ -1702,7 +1703,7 @@ class AutocompleteAssetsOnPagesTests(FinanceViewTestCase):
         self._assert_wired('finance:entry-detail', entry.pk)
 
     def test_the_transaction_page_can_run_the_autocomplete_script(self):
-        """ The split modal has a formset, so there is no ``form`` to take media from. """
+        """ The split page has a formset, so there is no ``form`` to take media from. """
         txn = self.make_txn(op='OT-SPLIT')
         self._assert_wired('finance:txn-detail', txn.pk)
 

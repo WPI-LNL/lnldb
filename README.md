@@ -74,7 +74,7 @@ python manage.py createsuperuser
 ```
 
 - `migrate` makes the database at `runtime/lnldb.db` and applies every migration. Finance's categories, funds and rules come in with its migrations.
-- `loaddata` adds the groups and their permissions, locations, officer positions and services. Run it once, on a new database only.
+- `loaddata` adds the groups and their permissions, locations, meeting types, officer positions, PIT levels and services. Run it once, on a new database only.
 - `load_terms` adds WPI's terms from A16 on and the days that change classes.
 - `createsuperuser` makes the account you log in with.
 
@@ -120,7 +120,7 @@ Nothing is needed to run it on your own machine. Keys and server settings aren't
 python manage.py test --parallel 16 --keepdb
 ```
 
-- New code comes with tests, and GitHub runs the whole suite on every push.
+- New code comes with tests. GitHub runs the whole suite only for `master` and pull requests into it, so run it yourself first.
 - Add an app name (`python manage.py test finance ...`) to run one app's tests.
 - `--keepdb` keeps the test database in `default.sqlite3` so later runs skip about a minute of migrations. Delete that file after switching to a branch with fewer or different migrations.
 - On Windows, three tests always fail: two in `pdfs` (WeasyPrint) and one in `accounts` (path separators). Compare against a clean checkout before blaming your change.

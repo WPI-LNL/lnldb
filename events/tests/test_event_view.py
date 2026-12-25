@@ -1,5 +1,6 @@
-"""Tests of the event pages: making, editing and moving one event through its steps, the event lists and their feeds, Home,
-the template tags, the lookups and the event form's fields."""
+"""Tests of the event pages: making, editing and moving one event through its steps, its crew, hours, files, charges and
+reports, the client's Workday form, the event lists and their feeds, Home, the survey results, the template tags, the
+lookups and the event form's fields."""
 import logging
 from unittest import mock
 
@@ -333,7 +334,8 @@ class EventBasicViewTest(ViewTestCase):
         booth = models.Location.objects.create(name="Booth", building=building)
         category = models.Category.objects.create(name="Lighting")
         service = ServiceFactory.create(category=category)
-        # A crew chief books from the event's own price list. Which list that is, is for officers.
+        # Services sent to this page are ignored (they have their own), and a crew chief can't change the price list:
+        # which list it is, is for officers.
         models.ServicePrice.objects.create(pricelist=pricelist2, service=service, cost=10)
         valid_data = {
             "event_name": "Edited Event",
@@ -407,7 +409,7 @@ class EventBasicViewTest(ViewTestCase):
     def test_duplicate_event(self):
         self.setup()
         
-        # an unauthenticated user should get a permission denied error
+        # someone without the permission is refused
         self.assertOk(self.client.get(reverse('events:duplicate', args=[self.e.pk])), 403)
 
         # grant the correct permission
@@ -472,7 +474,7 @@ class EventBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="review_event")
         self.user.user_permissions.add(permission)
 
-        # This user will also need view_event permissions for redirects
+        # This user will also need view_events permissions for redirects
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -503,7 +505,7 @@ class EventBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="review_event")
         self.user.user_permissions.add(permission)
 
-        # This user will also need view_event permissions for redirects
+        # This user will also need view_events permissions for redirects
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -610,7 +612,7 @@ class EventBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="edit_event_hours")
         self.user.user_permissions.add(permission)
 
-        # Will also need view_event permission for redirect
+        # Will also need view_events permission for redirect
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -653,7 +655,7 @@ class EventBasicViewTest(ViewTestCase):
         # Adding a user as a crew chief should give them the permissions they need
         LeadFactory.create(crew_chief=self.user, event=self.e)
 
-        # Should display the Too Late error
+        # An event that ended two weeks ago still takes hours
         self.assertOk(self.client.get(reverse("events:add-bulk-crew", args=[self.e.pk])))
 
         # A closed event still takes hours
@@ -661,7 +663,7 @@ class EventBasicViewTest(ViewTestCase):
         mark(self.e, closed=True)
         self.e.save()
 
-        # Would be best to have view_event permissions for redirect
+        # Would be best to have view_events permissions for redirect
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -715,7 +717,7 @@ class EventBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="event_attachments")
         self.user.user_permissions.add(permission)
 
-        # Will need view_event permission for redirect
+        # Will need view_events permission for redirect
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -781,7 +783,7 @@ class EventBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="adjust_event_charges")
         self.user.user_permissions.add(permission)
 
-        # Will need view_event permissions for redirect
+        # Will need view_events permissions for redirect
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -823,7 +825,7 @@ class EventBasicViewTest(ViewTestCase):
         # By default, user should not have permission to adjust one-offs
         self.assertOk(self.client.get(reverse("events:oneoffs", args=[self.e.pk])), 403)
 
-        # Will need view_event permission for redirects
+        # Will need view_events permission for redirects
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -860,10 +862,10 @@ class EventBasicViewTest(ViewTestCase):
     def test_rentals(self):
         self.setup()
 
-        # By default, user should not have permission to adjust one-offs
+        # By default, user should not have permission to adjust sub-rentals
         self.assertOk(self.client.get(reverse("events:rentals", args=[self.e3.pk])), 403)
 
-        # Will need view_event permission for redirects
+        # Will need view_events permission for redirects
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -911,7 +913,7 @@ class EventBasicViewTest(ViewTestCase):
         # By default, user should not have permission to adjust event occurrences
         self.assertOk(self.client.get(reverse("events:occurrences", args=[self.e3.pk])), 403)
 
-        # Will need view_event permission for redirects
+        # Will need view_events permission for redirects
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -955,7 +957,7 @@ class EventBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="add_event_report")
         self.user.user_permissions.add(permission)
 
-        # Will need view_event permission for redirect
+        # Will need view_events permission for redirect
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -1157,7 +1159,7 @@ class EventBasicViewTest(ViewTestCase):
         self.e3.billing_org = self.org
         self.e3.save()
 
-        # Will need view_event permission for redirects
+        # Will need view_events permission for redirects
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -1307,7 +1309,7 @@ class EventListBasicViewTest(ViewTestCase):
         service = ServiceFactory.create(category=proj, base_cost=100.00)
         models.ServiceInstance.objects.create(service=service, event=self.e2019)
 
-        # all the filtering gets done by the date of the event, so it shouldn't matter that the occurences are in completely different years
+        # all the filtering gets done by the date of the event, so it shouldn't matter that the occurrences are in completely different years
         models.EventOccurrence.objects.create(event=self.e, name="first e occurrence",
                                               start=timezone.make_aware(timezone.datetime(2025, 8, 11, hour=9)),
                                               end=timezone.make_aware(timezone.datetime(2025, 8, 11, hour=11)),
@@ -1626,7 +1628,7 @@ class EventIndices(ViewTestCase):
                                               communication_responsiveness=-1, setup_on_time=-1, crew_respectfulness=-1,
                                               price_appropriate=-1, customer_would_return=-1)
 
-        # By default, use should not have permission to view the dashboard
+        # By default, user should not have permission to view the dashboard
         self.assertOk(self.client.get(reverse("survey-dashboard")), 403)
 
         permission = Permission.objects.get(codename="view_posteventsurveyresults")
@@ -1643,10 +1645,10 @@ class EventTemplateTags(TestCase):
         request.GET.update(get_dict)
         context = {'request': request}
 
-        # Test with that we don't append item if argument is None
+        # An argument of None adds nothing
         self.assertEqual(append_get.append_to_get(context, True, page=None), "?test=test-content")
 
-        # Test that replace=True overwrites existing items (if applicable)
+        # None takes away a parameter that is there
         self.assertEqual(append_get.append_to_get(context, True, test=None), "")
 
         # Test that we can append items when everything is normal
@@ -1811,7 +1813,8 @@ class EventFormFieldTests(TestCase):
 
 
 class EventPageWordsTests(ViewTestCase):
-    """What the event page, the review page and a program's page say when there is nothing, and of a declined event."""
+    """What the event page, the review page and a program's page say when there is nothing, and of a declined event; the
+    More menu left out when empty, and a phone number that can be pressed."""
     def setUp(self):
         super().setUp()
         self.user.user_permissions.add(*Permission.objects.filter(

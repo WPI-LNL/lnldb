@@ -67,6 +67,7 @@ def services(request, id):
 
 
 def _books_projection(event):
+    """Whether a projection service is booked. That doesn't make the event Projection's: only being a film does."""
     return event.serviceinstance_set.filter(service__category__is_projection=True).exists()
 
 

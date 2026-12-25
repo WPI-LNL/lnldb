@@ -4,7 +4,7 @@ scheduled jobs. It checks the move is allowed and writes the change in the statu
 Who may make a move is up to the caller, who asks ``allowed`` first; ``move`` itself only knows which moves exist. Each
 has its own permission, so one can be handed to someone without the rest. ``events/notices.py`` says who is told.
 
-Warnings never stop a move. The page shows them and asks for a reason, which goes in the log.
+Warnings never stop a move. The page shows them and, for some, asks for a reason, which goes in the log.
 """
 from collections import namedtuple
 

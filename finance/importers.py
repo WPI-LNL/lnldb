@@ -402,9 +402,9 @@ def _resolve_duplicates(candidates):
 
     The known limit: an export deliberately narrowed to a single line cannot
     add a second copy of a charge already on file; it is indistinguishable
-    from a re-upload of one line. It is skipped and reported as a duplicate,
-    with the count spelled out; an export covering a range that shows both
-    copies brings the second one in.
+    from a re-upload of one line. It is skipped and reported as a duplicate
+    (the count is spelled out once the ledger holds more than one copy); an
+    export covering a range that shows both copies brings the second one in.
 
     :param candidates: ``(line_number, transaction)`` in file order.
     :returns: ``(to_create, decisions)`` where decisions maps line number to
@@ -502,8 +502,8 @@ def _find_near_duplicates(to_create):
     if not keyed:
         return {}
 
-    # Narrowed in SQL by the two columns that are indexed and selective, then
-    # matched exactly in Python: date and amount together are cheap to filter
+    # Narrowed in SQL by date, which is indexed, and amount, then matched
+    # exactly in Python: date and amount together are cheap to filter
     # on and leave few enough rows to compare properly.
     candidates = WorkdayTransaction.objects.filter(
         accounting_date__in={key[0] for key in keyed},

@@ -12,7 +12,7 @@ Playwright drives the Chrome or Edge already on this machine. Leave out the slas
 rewrites an argument that begins with one.
 
 For each page it reports the status code, a redirect, JavaScript errors, files that failed to load, requests to other
-sites (which it blocks) and anything that makes a phone scroll sideways. It ends with exit code 1 if it found any.
+sites (which it blocks) and anything that makes the page scroll sideways. It ends with exit code 1 if it found any.
 
 The pictures go in ``runtime/checks/``. They show whatever is in your database, so never post them when that is real
 data. ``--clean`` deletes them.

@@ -1,5 +1,6 @@
 """
-The ajax-select channels behind the Event and Project pickers.
+The ajax-select channels: Events, behind the event picker, and ProjectTags,
+which no page uses since projects are picked from a dropdown.
 
 Both are registered in ``settings.AJAX_LOOKUP_CHANNELS`` and reached over HTTP
 by django-ajax-selects rather than by any view in this app, which is exactly

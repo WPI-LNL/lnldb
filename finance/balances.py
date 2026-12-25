@@ -111,7 +111,8 @@ def event_paid_days(event_ids):
     own or its multi-bill's) or, for an event that will never be paid for,
     the day it was marked *No bill needed* or closed, whichever came first. A
     bill is marked paid on the day the last of its money reached Workday, so the
-    cost and the payment covering it land in the fund together.
+    cost and the payment covering it land in the fund together. A declined
+    event never waits at all.
     """
     from events.models import BaseEvent, StatusChange
     from finance.calculators import latest_bills
@@ -128,7 +129,7 @@ def event_paid_days(event_ids):
     for event in (BaseEvent.objects.non_polymorphic().filter(pk__in=ids, state__in=LOCKED).only('state')
                   .prefetch_related(Prefetch('status_changes',
                                              StatusChange.objects.filter(to_state=State.CLOSED)))):
-        # Closed before the day was recorded: it has stopped waiting, since when is unknown.
+        # Declined, or closed before the day was recorded: it has stopped waiting, since when is unknown.
         change = event.closed_change
         days[event.pk].append(local_day(change.at) if change and change.known else datetime.date.min)
     return {event: min(found) for event, found in days.items()}
@@ -523,7 +524,7 @@ class FundRow:
     takes_income = True
 
     #: What works out :attr:`unpaid_bills` and :attr:`waiting_for_billed`, set
-    #: by :func:`statement` on the one row that has any: the own fund of the
+    #: by :func:`_account_statement` on the one row that has any: the own fund of the
     #: account event payments land in (:meth:`Books.billed_unpaid`).
     load_bills = None
 
@@ -1011,7 +1012,9 @@ def _account_statement(books, account, first, last, year_end, year_over):
         books.cash_on(code, first - ONE_DAY), books.cash_on(code, last), checkpoints,
         books.funds.get(own_id))
     # An account no fund is held in and nothing has touched is a partition
-    # code and nothing more; listing it would be a table of zeroes.
+    # code and nothing more; listing it would be a table of zeroes. A fund
+    # held here always has a row, so ``is_empty`` alone decides: ``held_here``
+    # never changes the answer.
     return statement_ if not statement_.is_empty or held_here else None
 
 

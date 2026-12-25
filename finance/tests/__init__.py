@@ -1,9 +1,8 @@
 """
 The finance test package.
 
-Importing this module installs one compatibility shim, described below, before
-any test runs. Everything else lives in the ``test_*`` modules, grouped here by
-what they cover rather than alphabetically.
+The tests live in the ``test_*`` modules, grouped here by what they cover
+rather than alphabetically.
 
 **The data model**
 
@@ -11,12 +10,12 @@ what they cover rather than alphabetically.
     Fiscal years, the money helper, entry types, the immutability guarantee,
     line identity, and every accounting rule enforced in ``Model.clean()``.
 ``test_model_details``
-    The narrower model surface the pages lean on: rollups, picker labels,
-    refundable balances, partition inheritance, and the derived properties that
-    prefer a queryset annotation and fall back to their own query.
+    The narrower model surface the pages lean on: the money helper, fiscal
+    years from the settings row, the settings cache and its fallbacks, how each
+    row reads in a picker, project rollups, client type and partition crossing.
 ``test_config``
-    The admin-editable vocabularies and settings: retiring a term, the
-    PROTECT guards, the singleton settings row, and cache invalidation.
+    The settings that moved into the admin: the singleton settings row and
+    what follows it, service colors, column aliases, and cache invalidation.
 
 **Getting data in**
 
@@ -41,6 +40,10 @@ what they cover rather than alphabetically.
     rule ordering that keeps those apart.
 ``test_calculators``
     The dashboard's numbers.
+``test_sums_and_dates``
+    Figures that have to add up (the dashboard against the Income and Spending
+    report, a payment shared across a multi-bill, a figure spread across a PO
+    line), and that today is the site's day.
 ``test_event_costs``
     Costs that belong to one event: suggesting the event on an expense, each
     event's billed / received / cost / margin figures, and the pages that show
@@ -62,6 +65,9 @@ what they cover rather than alphabetically.
     covers and what it is compared with, the income and spending, fund
     balances, events and owed-to-LNL reports against figures small enough to
     add up by hand, the CSV, and the ledger's download.
+``test_report_wording``
+    What each report says around its figures, word for word: its notes, its
+    warnings, the line under each headline and each table's total line.
 ``test_frrf``
     The Funding Request Report Form: which purchases are on it, which receipt
     backs each and how they are numbered, the report's warnings, the PDF with
@@ -106,12 +112,16 @@ what they cover rather than alphabetically.
 ``test_books_import``
     Loading a books file: it comes back the same, into empty books only, and
     the file kept from each format version in ``tests/books/`` still loads.
+``test_books_pinned``
+    What the export and import say and write that no other test read: every
+    control figure in ``totals.csv``, the hash each logs, and the import's
+    words for a file it can only partly take.
 
 **Checks and ways through**
 
 ``test_checks``
-    Checks saved past on the SGA Funding pages: the first save stops, *Save
-    anyway* needs a reason, and the override is recorded and cleared.
+    Checks saved past on the SGA Funding pages and on entries: the first save
+    stops, *Save anyway* needs a reason, and the override is recorded and cleared.
 ``test_checks_billing``
     The same on the billing, balance and encumbrance pages.
 ``test_corrections``
@@ -142,6 +152,9 @@ what they cover rather than alphabetically.
 ``test_detail``
     One bank line and one entry: splitting, deletion, and the audit trail
     reconstructed from django-reversion snapshots.
+``test_page_words``
+    What the pages that change the books say afterwards, word for word, and
+    what the queue's script is answered with.
 ``test_billing``
     Bills and multi-bills. The bill pages and the multi-bill invoice came from
     the events app with the bills, tests and all. The rest is the multi-bill's

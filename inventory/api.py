@@ -15,8 +15,13 @@ TIMEOUT = 5
 
 def api_request(method, endpoint, data=None):
     """
-    Send a request to Snipe and return the response. ``method`` is GET, POST, PUT, PATCH or DELETE, ``endpoint`` starts
-    with ``/`` (such as ``/users`` or ``/accessories/1``), and ``data`` is the JSON to send, if any.
+    Send a request to Snipe and return its answer as a dict. ``method`` is GET, POST, PUT, PATCH or DELETE,
+    ``endpoint`` starts with ``/`` (such as ``/users`` or ``/accessories/1``), and ``data`` is the JSON to send, if any.
+    ``SNIPE_URL`` has to end with a slash: the address is ``SNIPE_URL`` + ``api/v1`` + ``endpoint``.
+
+    The answer always has ``status``: ``OK`` with what Snipe sent, or ``error`` with ``messages`` when a setting is
+    missing, Snipe can't be reached within ``TIMEOUT``, it answers anything but 200, or it says so itself. Nothing
+    is raised for those.
     """
 
     if not settings.SNIPE_URL:
@@ -44,7 +49,8 @@ def api_request(method, endpoint, data=None):
 
 
 def load_rental_clients():
-    """The users in Snipe's rental group (rental clients)."""
+    """The users in Snipe's rental group (rental clients) as ``(id, name)`` pairs, or None when Snipe gives an
+    error."""
 
     response = api_request('GET', '/users?group_id=3')  # 3 is the rental clients group in LNL's Snipe-IT
 
@@ -54,7 +60,10 @@ def load_rental_clients():
 
 
 def get_item_info(tag):
-    """Details of an item in LNL's inventory, an asset or an accessory, by its asset tag (a string)."""
+    """Details of an item in LNL's inventory, an asset or an accessory, by its asset tag (a string): Snipe's answer
+    with ``resource_type`` (``asset`` or ``accessory``) and ``rental_cost`` added. A tag starting ``LNLACC`` is an
+    accessory, whose number is its Snipe ID and whose rental cost is kept in its order number. An asset's is its
+    ``Rental Price`` custom field. An accessory Snipe gives an error for comes back as that error, without them."""
 
     match = re.match('LNLACC([0-9]+)', tag)
     if match:
@@ -94,7 +103,8 @@ def checkout(item_id, renter_id, accessory=False):
 
 
 def checkedout(tag):
-    """Who an item is checked out to (its active rentals), by its asset tag (a string)."""
+    """Who an accessory is checked out to (its active rentals), by its asset tag (a string starting ``LNLACC``):
+    Snipe's rows, or its error. Raises ``ValueError`` for any other tag."""
 
     match = re.match('LNLACC([0-9]+)', tag)
     if match:

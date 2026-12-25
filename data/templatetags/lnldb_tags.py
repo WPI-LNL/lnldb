@@ -364,7 +364,7 @@ def form_sections(form):
 
 
 def record_url(obj):
-    """ The page of a saved record, when it has one. Events and people have pages but no get_absolute_url. """
+    """ The page of a saved record, when it has one. A person has a page but no get_absolute_url. """
     if obj is None or not getattr(obj, 'pk', None):
         return None
     from django.contrib.auth import get_user_model

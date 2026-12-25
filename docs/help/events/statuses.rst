@@ -31,7 +31,7 @@ Who is told
 -----------
 
 - The VP list hears when an event is confirmed or canceled.
-- Everyone on the crew or signed up hears when an event is canceled, and if it's back on.
+- Everyone on the crew or signed up hears when an event is canceled or declined, and if it's back on.
 - The client is never emailed by the site about a confirmation, a decline or a cancellation. Tell them yourself, so they
   hear it from a person.
 - The VP list also hears at once when someone changes an event's times, place or charges. Every other edit comes in one
@@ -57,7 +57,7 @@ Canceling, declining and reopening
 
 - **Decline** is for saying no before LNL has said yes. After that, use `Cancel event`, which asks who called it off.
 - Only an officer can cancel an event. A client who wants theirs called off asks LNL.
-- Everyone on the crew or signed up is told when an event is canceled, and again if it is reopened, by email or Slack as
+- Everyone on the crew or signed up is told when an event is canceled or declined, and again if it is reopened, by email or Slack as
   they picked in their preferences.
 - A canceled event leaves the public calendar. Members still see it on theirs, marked *Canceled*, and `Events` > `Called
   off` lists them with the declined ones.

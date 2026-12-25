@@ -100,9 +100,8 @@ class ProjViewTest(ViewTestCase):
 
         permission = Permission.objects.get(codename='view_pits')
         self.user.user_permissions.add(permission)
-        self.assertOk(self.client.get(reverse("projection:grid")))
+        self.assertOk(self.client.get(reverse("projection:grid")))  # blank
 
-        # blank
         proj = models.Projectionist.objects.create(user=self.user)
         proj.save()
 
@@ -528,7 +527,8 @@ class ProjViewTest(ViewTestCase):
         self.assertEqual(film.state, "requested")
 
     def test_who_is_showing(self):
-        """ LNL's own films bill nobody and book no service; another organization needs a payer and a service. """
+        """ LNL's own films bill nobody and book only their film's format (none here, as no format is typed); another
+        organization needs a payer, and its service can wait. """
         room = LocationFactory(name="Test Auditorium")
         service = ServiceFactory(category=CategoryFactory(name="Projection", is_projection=True))
         org = Organization.objects.create(name="Film Club", phone="1", user_in_charge=self.user)
@@ -566,7 +566,7 @@ class ProjViewTest(ViewTestCase):
         week = {'name': 'Dune', 'friday': 'on', 'saturday': 'on', 'sunday': 'on'}
         data = {'form-TOTAL_FORMS': 2, 'form-INITIAL_FORMS': 2, 'form-MIN_NUM_FORMS': 0, 'form-MAX_NUM_FORMS': 1000}
         data.update({'form-0-%s' % k: v for k, v in dict(week, date='2030-01-05').items()})
-        data.update({'form-1-%s' % k: v for k, v in dict(week, name='Jaws', DELETE='on').items()})  # its date is off
+        data.update({'form-1-%s' % k: v for k, v in dict(week, name='Jaws', DELETE='on').items()})  # removed, date and all
         page = self.client.get(reverse('projection:add-films') + query)
         self.assertContains(page, 'lnl-row-drop', count=3)  # the last date, a Monday, is in a third week
         self.assertNotContains(page, '>Delete<')
@@ -648,11 +648,11 @@ class ProjViewTest(ViewTestCase):
 
         data = {
             "level": str(level.pk),
-            "submitted_for": '',  # Allows empty date field
+            "submitted_for": '',  # no box of the form has this name: the date and time are left out, which is allowed
             "requested_on": timezone.now()
         }
 
-        # Only members should be able to see
+        # Takes view_pits
         res = self.client.post(reverse("projection:pit-request"), data)
         self.assertEqual(res.status_code, 403)
 
@@ -1020,7 +1020,7 @@ class FilmsTests(ViewTestCase):
 
 
 class AdminTests(ViewTestCase):
-    """ The admin's pages ask no more as there are more projectionists. """
+    """ The admin's pages ask no more as there are more projectionists, PIT requests or nights. """
 
     def test_lists_and_forms_hold(self):
         type(self.user).objects.filter(pk=self.user.pk).update(is_superuser=True)

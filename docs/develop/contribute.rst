@@ -133,13 +133,13 @@ cases used to check a couple of our more typical views:
             permission = Permission.objects.get(codename="edit_mtg")
             self.user.user_permissions.add(permission)
 
-            # Will also need view_mtg permissions for redirect
+            # The meeting's page, where it goes next, takes view_mtg_attendance
             permission = Permission.objects.get(codename="view_mtg_attendance")
             self.user.user_permissions.add(permission)
 
             self.assertOk(self.client.get(reverse("meetings:att-edit", args=[self.meeting.pk, self.attachment.pk])))
 
-            # If attachment event id does not match event id throw permission denied
+            # A file of another meeting is refused
             self.assertOk(self.client.get(reverse("meetings:att-edit", args=[self.meeting2.pk, self.attachment.pk])), 403)
 
             path = models.mtg_attachment_file_name(self, "TotallyAFile.png")
@@ -256,7 +256,7 @@ Pages
 
 This opens each page in the Chrome or Edge you already have, in light and dark mode, at desktop and phone width. It
 saves a picture of each in ``runtime/checks/`` and reports error pages, JavaScript errors, files that failed to load,
-and anything that makes a phone scroll sideways. ``--as <username>`` shows the pages as someone else sees them. Look at
+and anything that makes a page scroll sideways. ``--as <username>`` shows the pages as someone else sees them. Look at
 the pictures too: a page with no errors can still look wrong.
 
 .. warning::

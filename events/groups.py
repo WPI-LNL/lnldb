@@ -1,7 +1,8 @@
 """Programs and Groups: a Group's shared fields, reviewing it, and what its page adds up.
 
 The levels are fixed: Program, Group, Event, Occurrence. Both upper ones are optional tables of their own, so nothing
-that lists events ever meets one. A Group has exactly one payer, and its events are billed together on one multi-bill.
+that lists events ever meets one. A Group has exactly one payer, or none when it is LNL's own, and its events are billed
+together on one multi-bill.
 
 What a Group's events share is copied onto each of them (``apply``), so everything that reads an event reads the event.
 An event's payer always matches its Group's (``BaseEvent.save`` sees to that). Its place can differ. One that is closed or

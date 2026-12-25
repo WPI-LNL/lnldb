@@ -214,7 +214,7 @@ class APIViewTest(ViewTestCase):
         time_past_str = timezone.localtime(time_past).strftime("%Y-%m-%dT%H:%M:%S%z")
         time_future_str = timezone.localtime(time_future).strftime("%Y-%m-%dT%H:%M:%S%z")
 
-        # Default response should be just upcoming events that are not sensitive, canceled, or designated as a test
+        # Default response should be just the events that are not over yet (the factory makes them Public)
         default_response = '[{"id":1,"event_name":"Test Event","description":"An event","location":"CC Office",' \
                            '"datetime_start":"' + now_str + '","datetime_end":"' + time_future_str + '","time_unknown":false},' \
                            '{"id":2,"event_name":"Another Event","description":null,"location":"Dunkin Donuts",' \
@@ -451,6 +451,30 @@ class ReferencePageTests(ViewTestCase):
         self.client.logout()
         self.assertRedirects(self.client.get('/api/schema/swagger/'), '/login/?next=/api/schema/swagger/',
                              fetch_redirect_response=False)
+
+    def test_it_shows_each_answer_as_the_endpoint_gives_it(self):
+        """An example is a list of rows, never a list in a list, and has the fields the reference lists, which for the
+        sitemap are the three it answers with."""
+        schema = self.client.get('/api/schema/', {'format': 'json'}).json()
+        examples = 0
+        for address, methods in schema['paths'].items():
+            answer = methods['get']['responses']['200']['content']['application/json']
+            fields = schema['components']['schemas'][answer['schema']['items']['$ref'].split('/')[-1]]['properties']
+            for example in answer.get('examples', {}).values():
+                examples += 1
+                self.assertEqual([sorted(row) for row in example['value']], [sorted(fields)], address)
+        self.assertEqual(examples, 5)
+        ResizedRedirect.objects.create(name='Welcome Page', site=get_current_site(RequestFactory()), old_path='/test/',
+                                       new_path=reverse('home'), sitemap=True)
+        link = schema['paths']['/api/v1/sitemap']['get']['responses']['200']['content']['application/json']['schema']
+        self.assertEqual(sorted(schema['components']['schemas'][link['items']['$ref'].split('/')[-1]]['properties']),
+                         sorted(self.client.get('/api/v1/sitemap').json()[0]))
+
+    def test_the_notices_answers_to_a_request_it_cannot_take_are_listed(self):
+        answers = self.client.get('/api/schema/', {'format': 'json'}).json()['paths']['/api/v1/notifications']['get']
+        for asked, status in (('', 404), ('?project_id=other&page_id=home', 404), ('?project_id=LNL', 400)):
+            self.assertOk(self.client.get('/api/v1/notifications' + asked), status)
+            self.assertIn(str(status), answers['responses'])
 
 
 class MeetingsAPITests(ViewTestCase):

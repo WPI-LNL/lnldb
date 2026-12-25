@@ -1,5 +1,5 @@
 """
-Checks the Treasurer can save past (finance.checks), on the SGA Funding pages.
+Checks the Treasurer can save past (finance.checks), on the SGA Funding pages and on entries.
 
 A check stops a save the first time, says what is unusual, and offers *Save
 anyway* with a reason. Saved anyway, the override is recorded against the

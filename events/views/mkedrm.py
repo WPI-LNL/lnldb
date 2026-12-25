@@ -38,6 +38,8 @@ def eventnew(request, id=None):
 
 
 def _new(request):
+    """The New event page, for whoever may add events (``add_raw_event``). Saving makes a 2019 event through
+    ``making.prepare`` and ``making.settle``."""
     if not request.user.has_perm('events.add_raw_event'):
         raise PermissionDenied
     if request.method != 'POST':
@@ -56,6 +58,9 @@ def _new(request):
 
 
 def _edit(request, event):
+    """The Edit page, for anyone who can see the event, until it is closed. Each field opens by permission, and a save
+    is refused (403) when none is open to them. Saving tells whoever hears of an edit (``edits.tell_of_edit``), unless it
+    was a test event."""
     if request.method != 'POST':
         # Each field opens by a permission on the event. The rules (``events/perms.py``) read the clients and crew
         # that came with it, and ask once for each client when they didn't. Not on a save, which changes them.

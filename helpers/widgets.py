@@ -1,8 +1,9 @@
 """Native browser date and time inputs.
 
 The page sends the browser's own date and time boxes, with their values in the ISO formats the
-inputs require; Django already parses them, since they are the first entries of the default input
-formats. On a computer, lnl.js ("Dates and times") puts flatpickr's calendar and clock in their
+inputs require. Django already reads them: a date's and a time's are among the input formats (the
+site's own for a time, ``lnldb/formats/en/formats.py``), and a date with its time is ISO 8601, which
+``DateTimeField`` tries before any format. On a computer, lnl.js ("Dates and times") puts flatpickr's calendar and clock in their
 place, in the site's look; without JavaScript, and on a phone, the browser's own stay.
 
 `use_native_date_widgets()` makes them the default for every form field that doesn't name a

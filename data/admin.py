@@ -138,7 +138,7 @@ class JobRunAdmin(admin.ModelAdmin):
 
 
 def index(request, extra_context=None, _index=admin.site.index):
-    """The admin's front page, with the same warning."""
+    """The admin's front page, with the same warning for a superuser."""
     if request.user.is_superuser:
         warn_if_jobs_stopped(request)
     return _index(request, extra_context)

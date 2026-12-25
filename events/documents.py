@@ -32,8 +32,8 @@ def events_of(about, events=None):
 
 
 def can_quote(about, events=None):
-    """Whether there is anything to quote: something billable, not yet reviewed, and not LNL's own. ``events`` are all
-    of a group's events, from a caller that has read them already."""
+    """Whether there is anything to quote: something billable, not yet reviewed or called off, and not LNL's own.
+    ``events`` are all of a group's events, from a caller that has read them already."""
     if about.lnl_own:
         return False
     if isinstance(about, BaseEvent):

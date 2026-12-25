@@ -5,7 +5,7 @@ Four layers, tested from the bottom up:
 
 * **The rules.** Money coming in names the fund it adds to; an SGA request
   number is a letter for the body that approved it, the fiscal year, and a
-  sequence number, and nothing else.
+  sequence number, and nothing else but a ? or an X for a part SGA left out.
 * **The suggestions.** Workday's Tracking worktag names the fund, an account's
   own money fills in when nothing else does, a reimbursement memo files into
   the funding-request fund, and a memo quoting A.27.16 when lnldb holds F.27.16
@@ -187,7 +187,8 @@ class RevenueFundRuleTests(TestCase):
 class SGAReferenceTests(TestCase):
     """
     A, F, S or E for the body, or SGA's mistaken ?; the fiscal year; the number
-    within that body's year.
+    within that body's year. A ? or an X stands for a letter or a number SGA
+    never gave.
     """
 
     def _request(self, reference, fiscal_year=2027):
@@ -590,6 +591,16 @@ class StatementTests(LedgerFixture, TestCase):
         self.assertEqual(self.main.unfiled_closing, Decimal('-200.00'))
         self.assertEqual(self.main.funds_total, self.main.closing_cash)
         self.assertEqual(self.main.out_of_balance, Decimal('0.00'))
+
+    def test_a_pending_entry_counts_and_only_the_rest_of_its_line_is_not_settled(self):
+        """ As the Balances page's notes say: every entry on a Workday line counts, Pending ones too. """
+        filed(self.unfiled, 'legacy', amount='-150.00', lnl_spend_category=category('consumables'))
+        ParsedTransaction.objects.filter(parent_transaction=self.unfiled).update(status=TransactionStatus.PENDING)
+        year = balances.statement(FY26)
+        main = year.account('226-AG')
+        self.assertEqual(row_for(year, '226-AG', 'legacy').spent, Decimal('150.00'))
+        self.assertEqual(main.unfiled_closing, Decimal('-50.00'))
+        self.assertEqual(main.out_of_balance, Decimal('0.00'))
 
     def test_a_later_workday_balance_checks_the_arithmetic(self):
         checkpoint('226-AG', datetime.date(2026, 3, 31), '9400.00')

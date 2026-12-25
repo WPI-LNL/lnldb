@@ -2,7 +2,7 @@
 {% load crispy_forms_tags %}
 {% comment %}
     One step of checking in or out (events/views/crew.py): the form in one narrow column, sized for a phone. The view
-    gives ``form``, the title as ``msg``, the event it is about as ``sub`` and, when there is somewhere to go back to, ``back_url`` and ``back_label``.
+    gives ``form``, the title as ``msg``, the event it is about as ``sub``, and the way back as ``back_url`` and ``back_label`` (the check-in menu unless the view says otherwise).
     Bulk check-in's swipe screen is one too, with the last swipe's result above the box.
 {% endcomment %}
 

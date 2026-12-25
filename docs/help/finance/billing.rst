@@ -263,7 +263,7 @@ and closes the event once you tick `Save anyway` and say why. After that only th
 bill for an event from before the books start is closed as it is, because its payments were never imported.
 
 **An event that isn't over yet is not closed here**, such as Sunday's showing when its group was reviewed on Saturday.
-Closing it would stop its crew checking in and out. Close it once it's over, or from its own page if you have to.
+Closing it would stop its crew checking in. Close it once it's over, or from its own page if you have to.
 
 
 The Weekly Digest

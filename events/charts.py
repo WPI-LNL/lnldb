@@ -5,8 +5,8 @@ from jchart.config import Axes, DataSet
 
 from events.models import SurveyQuestion
 
-#: The lines' colors, in the questions' order, the same as ``analytics.charts.COLORS``: the four that stand out on a
-#: light page and a dark one come first, and never purple, which is Projection's.
+#: The lines' colors, in the questions' order, the first six of ``analytics.charts.COLORS``: the four that stand out on
+#: a light page and a dark one come first, and never purple, which is Projection's.
 COLORS = ((78, 121, 167), (156, 117, 95), (225, 87, 89), (89, 161, 79), (242, 142, 43), (118, 183, 178))
 
 

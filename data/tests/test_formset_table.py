@@ -1,6 +1,6 @@
 """
 The shared table of lines: the ``formset_table`` tag, and the pages outside finance that use it (an event's crew
-chiefs, hours, attachments and charges, its services, office hours and PITs). The X and the Add button themselves are
+chiefs, schedule, hours, attachments and charges, its services, office hours and PITs). The X and the Add button themselves are
 ``static/js/formset_rows.js``.
 """
 import datetime

@@ -42,6 +42,9 @@ These go in ``.env``. Left out, the site uses values meant for a developer's mac
 Three more are optional: ``EMAIL_TIMEOUT``, how many seconds to wait for a mail server that stops answering (20);
 ``STUDENT_AUTO_ID=True``, which fills in WPI IDs from WPI's directory; and ``GA_ID``, the site's Google Analytics number.
 
+``SENTRY_DSN`` sends error reports to Sentry. Set it: without it a server error is only written to the server's log and
+nobody is told, though the error page says the Webmaster has been informed.
+
 Signing in through Microsoft (``SAML2_ENABLED``) has two more, which are right as they are unless WPI's setup changes:
 
 - ``SAML2_WANT_ASSERTIONS_SIGNED`` (on): Microsoft has to sign the part of its answer that says who is signing in.
@@ -80,8 +83,8 @@ To move a server's files, as the user that owns the site, with a folder outside 
 
 Each file keeps its path, so no row changes, and going back before ``delete-public`` is only taking the line out of
 ``.env``. Open an event's file, a meeting's file and a receipt on the site before deleting the public copies.
-``orphans`` looks only at event, meeting and finance files (``eventuploads``, ``meeting_uploads`` and ``finance``), not
-at event documents or card access request files.
+``orphans`` looks in all five private folders (``eventuploads``, ``eventdocuments``, ``meeting_uploads``,
+``access-requests`` and ``finance``).
 
 Private folders
 ---------------
@@ -268,7 +271,7 @@ ended (the server restarted) is marked as failed too, with "Did not finish."
      - Monday at 8 AM
      - ``finance/jobs.py``
    * - ``remind-temp-cards``
-     - Emails whoever has a physical temp card the set number of days after its request ended, and again every that many
+     - Reminds whoever has a physical temp card the set number of days after its request ended, and again every that many
        days until it's back
      - Every day at 10 AM
      - ``access/jobs.py``

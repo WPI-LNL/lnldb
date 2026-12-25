@@ -4,8 +4,8 @@
 can't be sent is logged, and never undoes the change or breaks the page. ``tell_now``, ``tell_exec_now`` and ``tell_hp_now`` are for scheduled jobs,
 which send at once and want to know when it fails, so they can try again.
 
-Who hears about a change of status is the list in ``events/notices.py``. A crew chief's workorder and invite are in
-``events/signals.py``.
+Who hears about a change of status is the list in ``events/notices.py``. The workorder and invite sent to someone put
+on a crew, chief or assigned, are in ``events/signals.py``.
 """
 from django.conf import settings
 from django.db import transaction

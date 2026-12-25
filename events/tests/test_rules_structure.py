@@ -1,7 +1,8 @@
 """Tests that hold still what the fourth deep review's structure sweep moved in the events rules: what the permission
 rules keep on an object, whether a client's survey will go out, how a term is written, the commands that load WPI's
-terms and turn the made-up rain locations into rain plans, a group's wanted crew row, the copies of an event's files,
-what a copy's crew are told, and how long a rental's gear is flagged as not back."""
+terms and turn the made-up rain locations into rain plans, a group's wanted crew row, the warning for someone called for
+parts in different places at once, the copies of an event's files, what a copy's crew are told, and how long a rental's
+gear is flagged as not back."""
 import datetime
 from io import StringIO
 from unittest import mock

@@ -1,6 +1,6 @@
 # Emails: one new look, and the letters edited by their officers
 
-Status: **Phase 1 (the new look) built and reviewed 2026-12-17. Phase 4 (meeting notices sent at a set time, and a nudge) built 2026-12-17. Phase 2 (editable letters: the welcome email and the meeting notice's starting words) built 2026-12-17. Phase 3 (the other letters) built 2026-12-17. Phases 2, 3 and 4 reviewed 2026-12-17, and all four go out with the deploy (E11). That finishes the plan.** The meeting notice's *Add to calendar* link stays as it is, behind sign-in, beside the attached invite (maintainer's review). It goes out with the deploy; Phases 2 and 3 come after it (E11). Written 2026-12-16 on `claudes-plan`.
+Status: **Phase 1 (the new look) built and reviewed 2026-12-17. Phase 4 (meeting notices sent at a set time, and a nudge) built 2026-12-17. Phase 2 (editable letters: the welcome email and the meeting notice's starting words) built 2026-12-17. Phase 3 (the other letters) built 2026-12-17. Phases 2, 3 and 4 reviewed 2026-12-17, and all four go out with the deploy (E11). That finishes the plan.** The meeting notice's *Add to calendar* link stays as it is, behind sign-in, beside the attached invite (maintainer's review). Written 2026-12-16 on `claudes-plan`.
 
 ## Goal
 

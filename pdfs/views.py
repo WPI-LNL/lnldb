@@ -2,8 +2,8 @@
 
 Two engines draw them. xhtml2pdf draws workorders, the projectionist list and old-style bills. WeasyPrint draws bills
 on the new discount system (the 2025 invoice), the first page of a group's estimate or quote, and finance's multi-bills
-through ``write_weasyprint_pdf``. An event's estimate or quote is drawn like its bill, on the same engine. Local tests
-mock WeasyPrint, which needs cairo and pango; CI runs it for real.
+through ``write_weasyprint_pdf``. An event's estimate or quote is drawn like its bill, on the same engine. Most tests
+mock WeasyPrint, which needs cairo and pango; two of this app's own draw with it, and pass only where it works (CI).
 """
 import datetime
 import mimetypes
@@ -108,7 +108,8 @@ def workorders_data(events):
 
 
 def get_category_data(event):
-    """What an event's PDF draws: its services grouped by category, and whether it has a crew sheet and pull list."""
+    """What an event's PDF draws: its services grouped by category, whether it has a crew sheet, and its pull list by
+    place."""
     is_event2019 = isinstance(event, Event2019)
     event_data = {
         'event': event,
@@ -169,8 +170,8 @@ def get_quote_data(event, document=None, by=None):
 @login_required
 @permission_required("projection.view_pits", raise_exception=True)
 def generate_projection_pdf(request):
-    """The projectionist list as a PDF: unlicensed, licensed and alumni projectionists, with their PIT levels, in the
-    order the pages list them."""
+    """The projectionist list as a PDF: those with no license in a grid of their PIT levels, then the licensed and the
+    alumni by name, in the order the pages list them."""
     from projection.views import BY_NAME  # here, because that module's imports lead back to this one
     # The list prints each person's name and levels, and who is an alum, so all come with the rows
     people = Projectionist.objects.select_related('user').prefetch_related(
@@ -276,7 +277,8 @@ def draw_document(about, kind, preview=False, by=None):
 
 def sent_to_client(user, event):
     """The latest document a client was sent for an event, which is what they read before it is reviewed rather than a
-    price LNL hasn't sent. None for whoever can see every event's billing, once it is reviewed, and when nothing was."""
+    price LNL hasn't sent. None for whoever can see every event's billing or may not see this one's, once it is reviewed,
+    and when nothing was."""
     if event.reviewed or user.has_perm('events.view_event_billing') \
             or not user.has_perm('events.view_event_billing', event):
         return None
@@ -400,7 +402,8 @@ def generate_event_bill_pdf_multi(request, ids=None):
     """Bills for several events in one PDF.
 
     Each event needs the permission its own bill needs, and one refusal refuses them all. A client gets the latest
-    document they were sent for an event that isn't reviewed yet, as on its own page (``sent_to_client``).
+    document they were sent for an event that isn't reviewed yet, as on its own page (``sent_to_client``), once the
+    event is approved: before that this page refuses them, where the event's own page hands the document over.
     """
     if not ids:
         return HttpResponse("Should probably give some ids to return pdfs for.")

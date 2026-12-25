@@ -7,7 +7,7 @@
 - **The client's Workday form** (``WorkdayEntry``), where a client tells LNL which fund and worktag to charge.
 
 Most views check an object permission (``request.user.has_perm('events.x', event)``); the rules behind those are in
-``events/perms.py``. A closed event refuses every change except hours and reports.
+``events/perms.py``. A closed event refuses every change here except hours and what it counts as (``set_counts_as``).
 """
 import datetime
 
@@ -621,9 +621,9 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
 
     Open to anyone who may edit the client's billing, or to anyone with the link the bill email carries
     (``?verification=`` plus ``Event2019.workday_form_hash``). Sending it adds
-    nobody to the client. Only for an event that is reviewed and billed, not yet paid, and not yet entered into Workday
-    (``why_not``). Saving emails the Treasurer and updates the client's fund and worktag on
-    file, unless the new fund would switch the client between student org and department.
+    nobody to the client. Only for an event that is reviewed and has a bill of its own, not one on a multi-bill, and is
+    not yet paid, closed or entered into Workday (``why_not``). Saving emails the Treasurer and updates the client's
+    fund and worktag on file, unless the new fund would switch the client between student org and department.
     """
     model = Event2019
     form_class = WorkdayForm

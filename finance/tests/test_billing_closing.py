@@ -8,8 +8,8 @@ The end of billing: closing events from the Billing page, and the weekly digest.
   than was billed) is a check, saved past with a reason; a bill from before
   the books start has nothing filed to count, and is closed as it is.
 * **The digest.** What the ``billing_digest`` command emails the Treasurer:
-  bills the client has not answered and ISDs not yet approved, past the days
-  set in Finance Configuration, and events ready to close.
+  what is ready to bill, bills the client has not answered and ISDs not yet
+  approved past the days set in Finance Configuration, and events ready to close.
 """
 import datetime
 from decimal import Decimal

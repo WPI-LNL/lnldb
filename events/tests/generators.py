@@ -81,9 +81,8 @@ class UserFactory(DjangoModelFactory):
 
     @classmethod
     def _create(cls, model_class, *args, **kwargs):
-        """Override the default ``_create`` with our custom call."""
+        """Store the password hashed, as a real account's is, so a test can sign in with it."""
         manager = cls._get_manager(model_class)
-        # The default would use ``manager.create(*args, **kwargs)``
         kwargs['password'] = make_password(kwargs['password'])
         return manager.create(*args, **kwargs)
 
@@ -147,8 +146,8 @@ class ServiceInstanceFactory(DjangoModelFactory):
 
 
 class LeadFactory(DjangoModelFactory):
-    """A crew chief on an event: a chief crew row. ``crew_chief`` is who, and ``departments`` the categories they cover,
-    if any."""
+    """A crew chief on an event: a chief crew row. ``crew_chief`` is who, and the first of ``departments``, if any, the
+    category they cover: a row has one department."""
     class Meta:
         model = Position
 

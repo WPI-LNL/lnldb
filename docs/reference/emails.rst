@@ -32,8 +32,9 @@ How it works
   %}`` fills its HTML with the values escaped (``letters.escape_markdown``), since they are what people typed, such as
   an event's name, and must not make a link in an LNL email.
 - **The Emails page** (People, *Emails*, ``views.preview_list``) previews every email with invented data for officers.
-  A letter has *Edit* for whoever has its permission (``views.letter_edit``): the subject and body, a preview that
-  redraws a moment after you stop typing, and only for words it doesn't already show (``views.letter_draft``,
+  A letter has *Edit* for whoever has its permission (``views.letter_edit``): the subject (a part whose subject is
+  written in code has none) and body, a preview that redraws a moment after you stop typing, and only for words it
+  doesn't already show (``views.letter_draft``,
   ``static/js/letter-editor.js``), *Send me a test* to your own address, and the history with *Put this one back*.
   Placeholders a letter doesn't have, or ones it should have and lacks, stop the save until *Save anyway* is ticked.
   Help: :doc:`/help/accounts/edit-emails`.
@@ -46,7 +47,8 @@ subject as the title (an email can change its ``title`` block) and the footer, a
 in the ``unsub`` block.
 
 - **Styles are inline.** Gmail, Outlook and phone clients each drop some or all of a ``<style>`` block, so every style
-  that matters is written on the element. The block in the base only adds the phone padding and the link color.
+  that matters is written on the element. The block in the base only declares the light color scheme and adds the
+  phone padding and the link color.
   An email takes its pieces from ``site_tmpl/emails/parts/``: ``title.html``, ``heading.html``, ``button.html`` (the
   yellow button) and ``event.html`` with ``event.txt`` (an event's name, place, times, services and link; ``client``
   adds who is billed). Don't write a new style in an email's own template.
@@ -71,9 +73,13 @@ in the ``unsub`` block.
 
 **The preview**, under People, *Emails* (``/email/preview/``, any officer or superuser), draws every email with
 invented data from ``emails/previews.py``: the HTML in a frame, a link to it without its ``<style>`` block (what a
-client that drops it shows), and the text part. Nothing is sent. A new email template needs a sample there, or
-``emails.tests`` fails; the same tests check that every email renders, loads nothing from elsewhere, fits a phone and
-has a clean text part.
+client that drops it shows), and the text part. Nothing is sent. A new template named
+``site_tmpl/emails/email_*.html`` needs a sample there, or ``emails.tests`` fails (the Treasurer's billing digest, in
+``site_tmpl/finance/emails/``, is named in that test, and a template put anywhere else must be added to it by hand);
+the same tests check that every email renders, loads nothing from elsewhere, fits a phone and has a clean text part.
+The password reset email is not there: Django's password reset sends it (``accounts.views.PasswordResetView`` only
+limits the tries), as text alone, from
+``site_tmpl/registration/password_reset_email.txt`` (``accounts.urls``).
 
 Models
 ------

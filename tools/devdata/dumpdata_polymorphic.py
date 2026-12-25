@@ -57,7 +57,7 @@ def handle_m2m_field(self, obj, field):
 python_serializer.Serializer.handle_m2m_field = handle_m2m_field
 
 
-# The second fix. dumpdata reads each model through its manager, and on events
+# The first fix. dumpdata reads each model through its manager, and on events
 # every manager (the base manager too, so --all does not help) is polymorphic:
 # it hands back each row as its subclass, which serializes under the subclass's
 # label with the subclass's fields. The export then has no events.baseevent

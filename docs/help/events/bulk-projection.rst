@@ -49,7 +49,8 @@ Step one has three parts: the showings, who and billing, and when and where.
   showing them. It starts empty: leave it empty if it isn't known yet, and add services on each event later.
 - **Fill the dates with a term:** A button for the term on now and each of the next two (such as *C27*) fills both
   dates with that term's days of classes, from today for the term under way, to the Sunday of its last week. The
-  buttons come from the terms in the admin, so a term nobody has added yet has none.
+  buttons come from the terms the Secretary has typed in (`People` > `Secretary` > `Terms and meetings`), so a term
+  nobody has added yet has none.
 - **Date of first film** and **Date of last film:** The first and last dates of the series. Type a date (such as
   8/13/2026) or pick it from the calendar. The last date's calendar opens on the first date's month, and can't be
   before it.
@@ -74,7 +75,7 @@ tick for each day from Monday to Sunday, ticked as you chose in Step 1.
 
 - **You know the film:** type its title, with the format if you know it, as in *Jaws in 35mm* or *Jaws (digital)*.
   The format is booked on the showings as a service, and is in their names only for film: *LNL Presents: Jaws in 35mm
-  #1*, but *LNL Presents: Jaws #1* in digital. Type *SocComm Films presents: Jaws in 35mm* for another
+  #1*, but *LNL Presents: Jaws #1* in digital. Type *Film Society presents: Jaws in 35mm* for another
   organization's. Each week gets a film showing of its own, so a film shown again next year has its own poster. A film
   shown before starts with the last run's blurb, rating and runtime; add the poster on its page afterwards.
 - **Not chosen yet:** leave it empty. The showings are made as *Film TBD #1*, *#2* and so on, or *Film TBD* for a
@@ -85,8 +86,7 @@ Each showing is named from its film and numbered within the week, as in *LNL Pre
 to the film showing. A week with only one showing has no number: *LNL Presents: Jaws in 35mm*. Every showing is at the
 time you chose in Step 1.
 
-Leave the dates in the first column as they are, and click `Add the films`. The next page lists the events made, each
-linked to its page.
+Click `Add the films`. The next page lists the events made, each linked to its page.
 
 Each week's showings are a group, so they are reviewed and billed together. The estimate for the rights is a rental
 on the week's first showing. When the rights company sends its invoice, change it there to what they charged, before
@@ -109,4 +109,4 @@ others empty.
 
 A showing renamed by hand is no longer listed here.
 
-`Last Modified: December 22, 2026`
+`Last Modified: December 25, 2026`

@@ -58,7 +58,8 @@ class LookupTests(ViewTestCase):
 
 
 class NoNumberTests(TestCase):
-    """A picker's hidden value that isn't a number, which only a hand-altered post sends, is an error on the form."""
+    """A picker's hidden value that isn't a number, which only a hand-altered post sends, is read as nothing picked: an
+    error only where something must be picked."""
 
     def test_it_is_read_as_nothing_picked_and_the_form_draws_again(self):
         class Form(PickerForm):

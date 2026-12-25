@@ -69,7 +69,7 @@ SGA Budget                 226-AG    **Unspent money goes back to SGA.** Paid in
                                      not have an SGA budget yet, as of October 2026.
 SGA Funding Request        226-AG    **Paid back after spending.** LNL spends first and SGA reimburses what was actually
                                      spent. Until it does, SGA owes LNL the difference.
-SGA Mandatory Transfer     315-AG    **Carries forward.** Projection's yearly allocation of $6,000 from SGA. This is
+SGA Mandatory Transfer     315-AG    **Carries forward.** Projection's yearly allocation from SGA. This is
                                      not a budget so it does not roll back.
 =========================  ========  ==================================================================================
 

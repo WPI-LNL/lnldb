@@ -1,6 +1,6 @@
 # Moving lnldb to Bootstrap 5
 
-Written 2026-12-08 on branch `bootstrap-update`. Status: **done**, committed as 9906ef6 and the commits around it, plus dark mode. It lands after the finance merge (D13).
+Written 2026-12-08 on branch `bootstrap-update`. Status: **done**, committed as 9906ef6 and the commits around it, plus dark mode. It is merged into `claudes-plan` with finance, so the order D13 set no longer matters.
 
 ## Progress (2026-12-09): finished
 

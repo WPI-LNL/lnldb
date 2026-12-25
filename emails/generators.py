@@ -119,7 +119,8 @@ class CcAddEmailGenerator(DefaultLNLEmailGenerator):
 
 
 class ReportReminderEmailGenerator(DefaultLNLEmailGenerator):
-    """A reminder to write a crew chief report, from a ``ReportReminder``."""
+    """A reminder to write a crew chief report, enter the crew's hours or both, from a ``ReportReminder``. The
+    subject is the same for each."""
 
     def __init__(self, reminder, context=None, **kwargs):
         super().__init__(subject="Crew chief report reminder", to_emails=[reminder.crew_chief.email],

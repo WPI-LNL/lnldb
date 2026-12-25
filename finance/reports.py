@@ -417,7 +417,7 @@ def _partition_words(is_projection):
 # Income and spending, year over year
 # ---------------------------------------------------------------------------
 
-#: The three kinds of event billing, in the order they are listed.
+#: The kinds of event billing, by who was billed, in the order they are listed.
 EVENT_BILLING_LINES = (
     (ClientType.DEPARTMENT, 'Event billing: departments and external'),
     (ClientType.STUDENT_ORG, 'Event billing: student organizations'),
@@ -1489,7 +1489,8 @@ def _override_record(override):
 def overrides_report():
     """
     Every check a save went past, and why (:mod:`finance.checks`): first those
-    still in effect, then those a later save made unnecessary.
+    still in effect, then those a later save made unnecessary or whose record
+    is gone, and last the Workday lines that were removed, if any.
     """
     columns = [
         Column('saved', 'Saved on', Column.DATE),

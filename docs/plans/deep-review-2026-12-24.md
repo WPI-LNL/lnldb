@@ -1,6 +1,6 @@
 # Deep review, third pass (2026-12-24)
 
-Status: **all six sweeps done, and the questions answered.** Asked for by the maintainer to run once the rest of analytics was built. The second pass (`deep-review-2026-12-21-2.md`) covered the whole code base two days earlier, so this one looks hardest at what is new since: the analytics tabs, reports and workbook, what a client category counts as (events and finance), charges and the rules that sort them, and the two reports that moved from finance.
+Status: **all six sweeps done, the questions answered, and merged into `claudes-plan` with `analytics-phases` (f14d2cea).** Asked for by the maintainer to run once the rest of analytics was built. The second pass (`deep-review-2026-12-21-2.md`) covered the whole code base two days earlier, so this one looks hardest at what is new since: the analytics tabs, reports and workbook, what a client category counts as (events and finance), charges and the rules that sort them, and the two reports that moved from finance.
 
 On `analytics-phases` itself, at the maintainer's request, and not on a branch of its own. Compared with `claudes-plan` (1536f8c8).
 

@@ -24,8 +24,11 @@ class ViewTestCase(TestCase):
         self.client.force_login(self.user)
 
     def assertOk(self, response, status_code=200, binary=False):
-        """The page answered with this status, and no template used a variable it wasn't given. ``binary`` is for a file,
-        whose text isn't read."""
+        """The page answered with this status. ``binary`` is for a file, whose text isn't read.
+
+        It was also meant to fail when a template used a variable it wasn't given, and never does:
+        ``TEMPLATE_STRING_IF_INVALID`` above is a setting Django dropped in 1.10, so no page ever says
+        ``TEMPLATE_WARNING``."""
         if binary:
             return self.assertEqual(response.status_code, status_code)
         else:

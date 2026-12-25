@@ -2,7 +2,7 @@
 
 Status: **done 2026-12-22, waiting for the maintainer's review.** A second six-sweep review, asked for by the maintainer to run once analytics Phase 1 was built. The first (`deep-review.md`) was merged into `claudes-plan` earlier the same day, so this pass looks hardest at what is new since (the `analytics` app, the changes it made to `events/terms.py` and `finance/activity.py`, the fourteen open-issue fixes of 0ba2d2a8) and then goes over everything else again for what the first pass missed. What the first pass decided to leave alone, and its questions still waiting for the maintainer, are not raised again.
 
-Branch `deep-review-2026-12-21-2`, off `analytics` (b6217f7d), which is off `claudes-plan` (c103c966). Not pushed.
+Branch `deep-review-2026-12-21-2`, off `analytics` (b6217f7d), which is off `claudes-plan` (c103c966). Since merged into `claudes-plan` and pushed.
 
 Security findings are in `deep-review-2026-12-21-2-private.md`, which git does not track.
 

@@ -476,9 +476,9 @@ def multibill_shares(multibilling, prices=None):
     ``{event pk: share}`` of one multi-bill, splitting its single figure.
 
     Weighted by what each show would have been billed on its own
-    (``cost_total``), and split evenly when none of them has a price. The last
-    show takes whatever rounding is left, so the shares add up to the bill to
-    the cent. The bill's own charges are in that figure, so they are shared
+    (``cost_total``), and split evenly when none of them has a price. The cents
+    left over go to the shows that lost most to rounding, so the shares add up
+    to the bill to the cent. The bill's own charges are in that figure, so they are shared
     out the same way.
     """
     return split_by_price(multibilling, money(multibilling.amount), prices)
@@ -668,7 +668,7 @@ def payer_of(event):
 
     They differ when one multi-bill covers events booked under different
     clients: a run of films, some under "LNL" and some under "LNL +
-    SocComm Films", billed to one of them. The money came from the bill's
+    Film Society", billed to one of them. The money came from the bill's
     client, so that is who revenue by client credits.
     """
     bill = latest_bill(event)
@@ -680,7 +680,7 @@ def payer_of(event):
 def received_by_event(event_ids, prices=None, day=None):
     """
     ``{event pk: (received, last_day)}`` of the payments received against each of
-    these events, in one query. ``last_day`` is when the last of the money
+    these events, with no query for each event. ``last_day`` is when the last of the money
     reached Workday. An event with nothing filed is left out. A payment linked
     to a multi-bill counts toward each event on it by its share (see
     :func:`multibill_income`, which ``prices`` is for). ``day`` counts only
@@ -802,9 +802,9 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     """
     One event's row, from its sums and the events app's own records.
 
-    ``books_start`` is when the ledger starts accounting for every line. A bill
-    marked paid before then has no payment in the ledger to find, so it is not
-    flagged for lacking one.
+    ``books_start`` is when the ledger starts accounting for every line. An
+    event that ran before then has no payment in the ledger to find, so its
+    bill marked paid is not flagged for lacking one.
     """
     from finance.activity import CLIENT_GROUPS, _rental_fee
 

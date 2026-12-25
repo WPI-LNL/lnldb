@@ -1,6 +1,8 @@
 """Tells a person when they are put on an event's crew. Crew chiefs and assigned crew alike get an email with the workorder
 PDF and a calendar invite, a Slack message, or both, as their preferences say, since both are expected to show up. A
-place on a whole group's crew is one short message about the group, not one for each of its events."""
+place on a whole group's crew is one short message about the group, not one for each of its events.
+
+Also forgets the kept terms when a ``Term`` row changes (``forget_terms``)."""
 from django.db.models.signals import post_delete, post_save, pre_save
 from email.mime.base import MIMEBase
 from email.encoders import encode_base64

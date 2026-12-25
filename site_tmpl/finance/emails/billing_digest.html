@@ -29,7 +29,7 @@
 {% endif %}
 {% if waiting_on_client %}
     {% with n=client_days|stringformat:"s" %}{% include "emails/parts/heading.html" with text="Waiting on the client, "|add:n|add:" days or more" %}{% endwith %}
-    <p style="margin:0 0 8px;">Emailed, and no worktag has come back. <a href="{{ base }}{% url 'finance:billing' %}?stage=waiting-on-client&amp;fy=all">Email them again from the Billing page</a>.</p>
+    <p style="margin:0 0 8px;">Sent, and no worktag has come back. <a href="{{ base }}{% url 'finance:billing' %}?stage=waiting-on-client&amp;fy=all">Email them again from the Billing page</a>.</p>
     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4; margin:0 0 16px;">
         <tr>
             <th align="left" style="padding:6px 8px 6px 0; border-bottom:2px solid #1a1a1a;">Bill</th>

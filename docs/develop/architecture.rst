@@ -33,7 +33,8 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
        their checkout, members' own radios, the Secretary's pages, the new member wizard, login. See
        :doc:`../reference/accounts`.
    * - ``members``
-     - Trainings: types, sessions and each person's record.
+     - Trainings: types, sessions and each person's record, and the CPD authorization page. See
+       :doc:`../reference/members`.
    * - ``access``
      - Card access: LNL's levels in WPI's system and who holds each, why and until when; temp IDs and cards; the
        lockbox. See :doc:`../reference/access`.
@@ -78,8 +79,8 @@ From address to page
 - ``/my/...`` is a person's own pages (their events, workorders, Preferences).
 - ``/list/`` is the calendars, ``/films/`` the public films page, ``/api/`` the public API, ``/admin/`` Django's admin.
   Every API answer to a ``GET`` carries an ``ETag`` and ``Cache-Control: no-cache``, and a caller that sends the
-  ``ETag`` back in ``If-None-Match`` gets a ``304`` with no body while the answer is the same
-  (``api.views.Unchanged``).
+  ``ETag`` back in ``If-None-Match`` gets a ``304`` with no body while the answer is the same and would be a ``200`` or
+  a ``204`` (``api.views.Unchanged``).
 - The public website (the club's pages, its pictures and styles under ``/assets/``) is a separate static site in its
   own repository, served beside this one in production. LNLDB never loads anything from it.
 
@@ -90,7 +91,8 @@ the top bar, the area's tab row, and the page header. The shell comes from one m
 with the same permission the page checks. :doc:`front-end` has the details.
 
 ``data/middleware.py`` works on every request: it compresses pages, sends an old address on to its new one
-(``ResizedRedirect``, edited in the admin) and draws the page for a wrong request method.
+(``ResizedRedirect``, edited in the admin), draws the page for a wrong request method, and tells the browser to drop
+the pages it fetched ahead whenever something is sent to be saved.
 
 Who can do what
 ===============
@@ -146,7 +148,7 @@ History
 
 django-reversion keeps a history of the models registered with ``@reversion.register``. Its middleware
 (``data.middleware.UndoFailedRevisionMiddleware``) wraps every request but GET, HEAD and OPTIONS in one revision and one
-transaction, and undoes it all when the answer is an error page, so nobody has to guess what was saved. A view whose
+transaction, and undoes it all when the answer is a server error (500 and up), so nobody has to guess what was saved. A view whose
 saved work should stay when an email can't be sent catches that error and says so. Files already stored and emails
 already sent aren't undone. ``helpers.revision.set_revision_comment`` adds a comment such as "Approved - Fields changed:
 Description", naming each field by its label on the form. A model that isn't registered saves without a word and gets no
@@ -156,7 +158,8 @@ an unregistered model to a revision itself, or a registered model follows it. Ev
 How the apps depend on each other
 =================================
 
-- **Events is the hub.** Finance, meetings, accounts, pdfs, emails, slack and the API all read the events models.
+- **Events is the hub.** Finance, analytics, meetings, projection, accounts, access, pdfs, emails, slack and the API all
+  read the events models.
   Events reads finance too (Home's billing counts, the event page's money, next step and what it counts as, reviewing
   and closing an event, groups, clients), with the import inside the function, because finance already imports events. Three files
   import it at the top: ``events/admin.py``, ``events/views/mkedrm.py`` and the ``price_drift`` command.

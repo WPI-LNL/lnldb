@@ -64,7 +64,7 @@ Filled in during Stage 2. From the Django upgrade plan: log in and out through M
   3. `manage.py load_analytics_choices <file> --dry-run`, then without it: the private file with clients' types and two charge rules. Delete the file from the server afterward.
   4. Give the test, joke and worksheet events named in the private addendum a kind that doesn't count.
   5. In the admin, *Analytics*: what buying each equipment type would cost, for *Buy or rent*, and any milestones.
-  6. *Analytics*, *Money*, *Sort the charges*, and *Reports*, *To check*.
+  6. *Analytics*, *Money*, *What charges were for*, and *Reports*, *To check*.
 - **Fix one seeded word in the admin** (bug sweep 2, decided 2026-12-18): the Software spend category's description still reads "Licences"; change it to "Licenses". The seed itself is put right when the hardcoded seeds come out of the migrations.
 - Close the GitHub issues the work fixed (the list is in `ui-overhaul-2.md`, with #968 and #805 added 2026-12-16; check #1033 on production first). #808 stays open.
 - **Email through a WPI Exchange SMTP relay** (#1046, decided 2026-12-16; after the deploy so it holds nothing up). Microsoft is retiring the username and password login production sends with (`smtp.office365.com`). Ask ITS's IAM team for an Exchange SMTP relay for the server's static IP; LNLDB then needs no code change, only `EMAIL_URL` pointed at the relay (`lnldb/settings.py` already reads it). Snipe and Vaultwarden on the same server use the same login and can move to the relay too. Record the setting in `docs/develop/deploy.rst`.

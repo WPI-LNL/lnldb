@@ -151,7 +151,7 @@ class ProjectionistDelete(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, Del
 
 
 def get_saturdays_for_range(date_1, date_2):
-    """The Saturdays between two datetimes."""
+    """The Saturdays from one date to another, both counted."""
     # Each week is represented by its Saturday. Start at the first Saturday on or after date_1.
     saturdays = []
     date_1 = date_1 + datetime.timedelta(days=(5 - date_1.weekday() + 7) % 7)
@@ -280,7 +280,8 @@ def pit_schedule(request):
 @permission_required('projection.edit_pits', raise_exception=True)
 @require_POST
 def pit_complete(request, id):
-    """ Mark a PIT as complete """
+    """ Mark a requested PIT as passed: the level is recorded for the projectionist, on the day it was scheduled
+    for or else today, and the request is removed """
     pit = get_object_or_404(PitRequest, pk=id)
 
     pit.projectionist.grant(pit.level, pit.scheduled_for or timezone.now())
@@ -326,7 +327,8 @@ class CancelPITRequest(LoginRequiredMixin, HasPermMixin, DeleteView):
 @login_required
 @permission_required('projection.view_pits', raise_exception=True)
 def pit_request_update(request, id):
-    """ Edit a PIT request (accessible by the trainee who asked) """
+    """ Edit a PIT request: the trainee who asked, or whoever manages PITs. A trainee's change to an approved one
+    sends it back to be approved again """
     pit_request = get_object_or_404(PitRequest, pk=id)
     check_can_change_request(request.user, pit_request)
 
@@ -351,7 +353,8 @@ def pit_request_update(request, id):
 @login_required
 @permission_required('projection.edit_pits', raise_exception=True)
 def manage_pit_request(request, id):
-    """ Edit or approve a PIT request (not accessible by trainee) """
+    """ Edit or approve a PIT request, for whoever manages PITs (never the trainee). Saved approved, it emails the
+    trainee the day and time with links to reschedule or cancel """
     pit_request = get_object_or_404(PitRequest, pk=id)
 
     if request.method == "POST":

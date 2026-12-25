@@ -1,4 +1,6 @@
-"""Stage 1.3's fields: dates with no times, the rain plan, who an event belongs to, and LNL's own events."""
+"""Stage 1.3's fields: dates with no times, the rain plan, who an event belongs to, and LNL's own events. Also the event
+form itself: its date boxes, places taken off the forms, its sections, what a client and a crew chief can't change on
+it, and how much the event page asks the database."""
 import datetime
 import json
 from decimal import Decimal

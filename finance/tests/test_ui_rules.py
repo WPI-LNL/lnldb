@@ -148,7 +148,7 @@ class ReachTests(SimpleTestCase):
 
 
 class ColorTests(SimpleTestCase):
-    """ A burndown takes the charts' colors from finance.css, not Bootstrap's. """
+    """ A burndown takes the charts' colors from finance.css, not Bootstrap's, and a purple tag says Projection. """
 
     #: The queue's tag names the account a line was paid from, 226-AG or
     #: 315-AG, and is colored for the side that account starts it on.

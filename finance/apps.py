@@ -22,8 +22,8 @@ class FinanceConfig(AppConfig):
         codes on every save, the fiscal year on every row of every page) so
         they are held in module state (see ``_cached`` in
         :mod:`finance.models`). Without these signals an admin edit
-        would appear to do nothing until the next restart, which is a far worse
-        failure than the query it saves.
+        would appear to do nothing until the copy expires (``CACHE_SECONDS``,
+        a minute), even to the person who made it.
 
         The receivers are connected with ``weak=False``. Each is a function
         local to this method, so a weak reference would be all that held it

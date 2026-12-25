@@ -4,6 +4,8 @@ Shared plumbing for the persistent top bar (fiscal year + Event | Projection).
 Every downstream view reads its filter state through :func:`get_filter_state`,
 so the two controls behave identically on every finance page and survive
 navigation via querystring.
+
+:func:`back_to` is here too: where a finance page goes after a save.
 """
 from django.db.models import Q
 

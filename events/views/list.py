@@ -118,6 +118,7 @@ def _opening(request, asked):
 
 
 def _remember_projection(request, response):
+    """Keep the Projection choice in this address in a cookie, for ``_remembered_projection`` to bring back next time."""
     chosen = request.GET.get('projection')
     if chosen and chosen != request.COOKIES.get('projection'):
         response.set_cookie('projection', chosen)

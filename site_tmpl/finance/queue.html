@@ -94,7 +94,7 @@
     {% comment %}
         Bills the purchase order report puts exactly on a PO line that still
         has money encumbered: matched together with one click, each as Match &
-        settle would. Only exact matches are listed (decision 4).
+        settle would. Only exact matches are listed.
     {% endcomment %}
     {% if po_ready %}
         <form method="post" action="{% url 'finance:bulk-match-purchase-orders' %}" class="card fin-po-ready">
@@ -143,7 +143,8 @@
 
             <div class="fin-queue-head">
                 {% comment %}
-                    Only on expense rows. "The same settings" for money coming
+                    Only on expense rows still to fill in (a ready row's entries
+                    are already written). "The same settings" for money coming
                     in means "the same event", which is a different question and
                     is seldom true of a batch, so a revenue row has nothing to
                     offer this bar and does not pretend otherwise.
@@ -454,7 +455,7 @@
                                     The remainder rather than the full line: a
                                     part-allocated line stays in the queue and
                                     this finishes it off. Shown unsigned,
-                                    because "Settle ($26,242.55)" reads as a
+                                    because "Settle ($1,234.56)" reads as a
                                     negative button rather than an amount.
                                 {% endcomment %}
                                 <button type="submit" class="btn btn-primary fin-allocate">
@@ -464,8 +465,8 @@
                         </div>
 
                         {% comment %}
-                            Real fields, but most lines leave them alone: seven
-                            of 253 lines on a year's export carry a project, and
+                            Real fields, but most lines leave them alone: few
+                            lines on a year's export carry a project, and
                             only a cost hired in for one show needs its event.
                             Folded away so the row a Treasurer sees twenty-five
                             times reads as two boxes and a button, and opened by
@@ -585,7 +586,7 @@
                         lines delivering one encumbrance. It shares the bar and
                         the selection because the selecting is identical, and
                         posts elsewhere via formaction because the actions are
-                        not; this one takes its routing from the reservation
+                        not; this one takes its routing from the encumbrance
                         rather than from the boxes to the left.
 
                         formnovalidate because Fund above is a required field

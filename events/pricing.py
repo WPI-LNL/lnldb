@@ -102,8 +102,10 @@ def loose_lines(event):
 
 
 def problems(event):
-    """What stops the event's price from being right, as sentences. The total leaves these out, so nothing goes to a
-    client until they are put right."""
+    """What stops the event's price from being right, as sentences: services or extras booked with no price list and
+    not frozen yet, which are at their base prices, and a fee or discount with no percentage, which the total leaves
+    out. Making a quote or reviewing the event with one of these takes a reason. Only for an event on the new
+    discounts."""
     if not priced(event) or not event.uses_new_discounts:
         return []
     found = []

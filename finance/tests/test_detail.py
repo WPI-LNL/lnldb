@@ -82,7 +82,7 @@ class TransactionDetailTests(FinanceViewTestCase):
         self.assertContains(response, 'left to settle')
 
     def test_each_slice_inherits_the_bank_lines_date(self):
-        """ Typed nowhere in the modal, so it has to come from the parent. """
+        """ Typed nowhere on the split page, so it has to come from the parent. """
         self._split('-1000.00')
         self.assertEqual(self.txn.slices.get().effective_date, self.txn.accounting_date)
 
@@ -304,7 +304,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
         self.assertEqual(set(self.txn.slices.values_list('status', flat=True)),
                          {TransactionStatus.PENDING})
         self.assertTrue(self._in_queue())
-        # Waiting for a settle, not for more filing: no "Allocate $0.00".
+        # Waiting for a settle, not for more filing: no "Settle $0.00".
         queue = self._queue()
         self.assertContains(queue, 'OT-D95')
         self.assertContains(queue, 'Ready to settle')
@@ -636,7 +636,7 @@ class RemovingGuardTests(FinanceViewTestCase):
     What can't be removed, and how the page says so.
 
     A purchase with a refund against it is held in place by the database, which
-    raised a server error from both the entry page and the split's *Del* box.
+    raised a server error from both the entry page and the split's X.
     A settled entry needs the settle permission to remove, as Undo does.
     """
 

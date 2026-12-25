@@ -36,7 +36,7 @@ After that:
 - You aren't asked again when you edit something else on it. You are if you change the value the check was about.
 - If a later change puts it back to normal, the override is marked *no longer needed*.
 
-In the queue, the amber box opens inside the row. The bulk bars never save past a check: a row that trips one is left
+In the queue, the amber box opens inside the row. The bulk bars have no `Save anyway`: a row that trips one is left
 alone and named, so you can save it on its own row with a reason of its own.
 
 **The checks.** On SGA Funding:

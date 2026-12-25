@@ -35,8 +35,8 @@
         the moment it becomes relevant rather than sitting on screen always.
 
      4. Naming the purchase a credit reverses puts the routing boxes away:
-        the event, the revenue type, the fund, the SGA request, the project and
-        the Projection tick box. Money coming in is either new revenue or a
+        the event, the multi-bill, the revenue type, the fund, the SGA request,
+        the project and the Projection tick box. Money coming in is either new revenue or a
         purchase being credited back, never both, and a refund carries no
         routing of its own: the server copies it, fund included, off the entry
         being reversed (ParsedTransaction.REFUND_INHERITED).
@@ -68,14 +68,14 @@
 
     /* The controls live in different wrappers on each page: a crispy
        wrapper (.mb-3) on the entry page, a plain one in the queue and the split
-       modal. Walking up to the nearest wrapper keeps this page-agnostic. */
+       table. Walking up to the nearest wrapper keeps this page-agnostic. */
     function container($field) {
         var $wrap = $field.closest('.mb-3');
         return $wrap.length ? $wrap : $field.parent();
     }
 
     /* One entry form's routing fields. In the queue every row is its own
-       <form>; in the split modal each row shares one, so fields are matched by
+       <form>; in the split table each row shares one, so fields are matched by
        name suffix within the nearest common ancestor. */
     function scopeOf($field) {
         var $row = $field.closest('tr');
@@ -268,8 +268,8 @@
         var kept = current && f.line.find('option[value="' + current + '"]').length;
         f.line.val(kept ? current : '');
         if (current && !kept) {
-            // The line lent the category and project; one that has gone takes
-            // them back (rule 2).
+            // The line lent the category; one that has gone takes it back
+            // (rule 2).
             f.line.trigger('change');
         }
     }
@@ -285,7 +285,7 @@
         }
     }
 
-    /* A hand-edit of either target releases it from inheritance. Namespaced
+    /* A hand-edit of the category releases it from inheritance. Namespaced
        'change.fin-inherit' above is excluded so adopt() does not undo itself. */
     function watchManualEdits($any) {
         var f = fields($any);
@@ -418,7 +418,7 @@
        (partials/_autofill_caption.html).
 
        Most fields that offer a chip are a <select>: fund, spend category,
-       funding request line, project. The one exception is "Incurred for
+       funding request, funding request line. The one exception is "Incurred for
        event" on an expense, where a rental memo can only be *guessed* against
        an event: revenue's ISD memo names its event outright and is filled in
        server-side, so it never offers a chip.

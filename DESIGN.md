@@ -202,18 +202,18 @@ Below 768px the event list becomes a stack of labeled lines. Tabs and views scro
 
 ## Elevation & Depth
 
-The site is flat. Panels are told apart by a 1px border and a slightly different background. Only things that float over the page have a shadow: menus, dialogs and tooltips (Bootstrap's), the search box's list and the bar for ticked rows. A queue card has one under the pointer.
+The site is flat. Panels are told apart by a 1px border and a slightly different background. Only things that float over the page have a shadow: menus, dialogs and tooltips (Bootstrap's), the search box's list and the bar for ticked rows. A queue card has one under the pointer, and so does the card on the signed-out pages, which sits over a photo.
 
 ## Shapes
 
-Corners are nearly square: 3px on buttons, boxes and tags. Round is for the pill on the open view, a count beside a tab's name, and marks as small as a dot.
+Corners are nearly square: 3px on buttons, boxes and tags. Home's quick links are the one softer shape. Round is for the pill on the open view, a count beside a tab's name, and marks as small as a dot.
 
 ## Components
 
 - **Page header:** the way back, the title, a line of facts, and the actions on the right, over a thin line as wide as the page. `base_admin.html` draws it on every page.
 - **Panels:** a white box with a thin border, for a group of things that belong together. Its heading is a row: the title at the left, and a quiet note, a link or a compact button at the right.
 - **Stat tiles:** a label in small capitals, a figure, and a line of context under it. Red and green figures are money out and money in, or a bad and a good result.
-- **Buttons:** blue for the one main action of a group, soft blue for changing what is on the page (*Edit*, *Edit schedule*, *Add report*), soft gray for any other, and a link for quiet ones. Red has three strengths: a link removes one thing from a list, a tinted button turns something down (*Decline*), and solid is the last step of anything hard to take back. Finance's Edit buttons are still gray and are to follow. The gray one has a fill, a border and full-strength semibold words, never an empty outline, which looks thin and unfinished. A button says what it does (*Save changes*, *Send*, *Mark as reviewed*, *Add the films*), never *Submit*, *Update* or *Yes!*. The button that applies a filter says *Show*, unless another word fits better for a reason, as *Find* does where the page looks for something to add. Size comes from where the button sits: 30px, or 24px in a table row, a list row, a card heading or an alert. On a touch screen those are 44px and 38px, big enough for a thumb.
+- **Buttons:** blue for the one main action of a group, soft blue for changing what is on the page (*Edit*, *Edit schedule*, *Add report*), soft gray for any other, and a link for quiet ones. Red has three strengths: a link removes one thing from a list, a tinted button turns something down (*Decline*), and solid is the last step of anything hard to take back. Finance's Edit buttons are still gray and are to follow. The gray one has a fill, a border and full-strength semibold words, never an empty outline, which looks thin and unfinished. A button says what it does (*Save changes*, *Send*, *Mark as reviewed*, *Add the films*), never *Submit*, *Update* or *Yes!*. The button that applies a filter says *Show*, unless another word fits better for a reason, as *Find* does where the page looks for something to add. Size comes from where the button sits: 30px, or 24px in a table row, a list row, a card heading, a section heading or an alert. On a touch screen those are 44px and 38px, big enough for a thumb.
 - **Tables and row lists:** column names in small capitals on a gray band, and every second row lightly tinted. Filling a whole row with color is for a problem (an expired or delinquent record), never for a category. A list that keeps growing has the shared pager, and its search box looks through every row on the server, not only the page in sight.
 - **A record's tabs:** the event page's. Every tab starts with a section heading, its Edit button at the right. A tab's name can carry a count of what is in it, or an amber tag for what is missing (*chief needed*, *1 due*, *2 not back*), never both.
 - **A folded section:** a part of a form whose defaults are nearly always right (the event form's Billing), closed under one line that says what it holds, with *Change* to open it. It opens by itself when something in it is wrong.
@@ -266,7 +266,7 @@ A change to one document of a family is a change to all of them. Put it in the b
 
 ### Don't:
 
-- **Don't** write a color (hex, `rgb()` or `hsl()`) in a template, a script, or any stylesheet but `lnl-theme.css`, and there only to name a token. Emails, PDFs and the public pages are the exceptions.
+- **Don't** write a color (hex, `rgb()` or `hsl()`) in a template, a script, or any stylesheet but `lnl-theme.css`, and there only to name a token. Emails and PDFs are the exceptions.
 - **Don't** write a page header in a page. Fill in the header's blocks.
 - **Don't** replace the purple bar with a tinted row. It was tried: a design checker objected to side bars, the rows were filled with purple instead, and the maintainer asked for the bar back because it is quieter and easier to read. The bar is the rule, and a checker that flags it is wrong here.
 - **Don't** use a colored side bar for anything else, or put two on one row.

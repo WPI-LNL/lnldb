@@ -157,7 +157,7 @@ class BillingCreate(EventBillMixin, BillingPageMixin, SetFormMsgMixin, HasPermMi
         return context
 
     def get_form_kwargs(self):
-        # pass "user" keyword argument with the current user to your form
+        # The form fills the amount in from the event, and puts the bill on it.
         kwargs = super().get_form_kwargs()
         kwargs['event'] = self.event
         return kwargs
@@ -362,7 +362,6 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
         return super().dispatch(request, *args, **kwargs)
 
     def get_form_kwargs(self):
-        # pass "user" keyword argument with the current user to your form
         kwargs = super().get_form_kwargs()
         kwargs['billing'] = self.billing
         # The Treasurer's usual words (emails/letters.py), filled in for this bill, as a draft to change.

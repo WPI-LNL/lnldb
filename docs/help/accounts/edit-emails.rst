@@ -25,7 +25,8 @@ other emails can be looked at but not changed here.
 #. In the navigation bar, select `People`, then the `Emails` tab. It lists every email the site sends.
 #. Click `Edit` beside the letter.
 #. Change the subject and the body. The preview beside them shows the email as it would be sent, with invented names,
-   and changes a moment after you stop typing.
+   and changes a moment after you stop typing. The first-time crew chief's help and the report reminder have no
+   subject here: the site writes it.
 #. Click `Send me a test` to get it in your own inbox, with invented names. Nothing is saved.
 #. Click `Save changes`. Every email sent from then on uses the new words.
 
@@ -41,4 +42,4 @@ bold, a line starting with ``-`` is a list item, and a link is written out (``ht
 **To put back an older wording:** under `History`, click `Put this one back` beside it. The wording it replaces stays
 in the history. The last one, `As first written`, is the wording the letter started with.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 25, 2026`

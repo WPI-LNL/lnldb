@@ -69,8 +69,9 @@ How it works
   are ``Night`` rows: an event (one each, ``event.night``) and its MyWPI link. **Any kind of event can be a night.** A
   film on the quad stays an Event: attaching it books the film's format as a service (below) and changes nothing else,
   not its kind, its color, its lists or the counts of films shown, and the purple bar on a film showing's page is only
-  on its Film nights. The events app never imports this one, so a copied event (``events/copying.py``) is not a night
-  until it is attached.
+  on its Film nights. Copying an event (``events/copying.py``) copies no night, so the copy is not a night
+  until it is attached. Of the events app's modules only Home (``events/home.py``) reads film showings, for its lists
+  of films needing details and of coming films left off the films page.
 - **The format is booked on the nights** (``film_showings.book_format``): when an event is attached, made by the bulk
   form or filled in, and, when the format is changed, swapped on the nights, taking the old one off. An event that is
   closed or billed is left as it is. A format taken off the list since stays on its film showings until another is

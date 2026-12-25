@@ -11,10 +11,10 @@ It reads the whole directory and matches each account to one person, only when t
   new isn't taken for them.
 
 Anything else is listed as doubtful and left for an officer: a username or email that finds two people, a person two
-accounts reach, a last name that differs, or an ID another account already has. The person's ``employeeId`` is the
-WPI ID. Nothing is saved without ``--save``; without it the command lists every match (username and the directory's
-address, never the ID) so they can be checked first. An account that already has a different ID keeps it unless
-``--replace`` is given.
+accounts reach, or a last name that differs. An ID another account already has is left alone too, and listed apart.
+The person's ``employeeId`` is the WPI ID. Nothing is saved without ``--save``; without it the command lists each ID
+it would fill in or replace (username and the directory's address, never the ID) so they can be checked first. An
+account that already has a different ID keeps it unless ``--replace`` is given.
 """
 from collections import defaultdict
 

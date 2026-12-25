@@ -54,13 +54,13 @@ class LedgerLookup(LookupChannel):
 
 class EventLookup(LedgerLookup):
     """
-    Powers the event picker on both directions: "Link to Event" on revenue,
+    Powers the event picker on both directions: "Link to event" on revenue,
     "Incurred for event" on a cost billed straight through to one show.
     """
     model = BaseEvent
 
     def get_query(self, q, request):
-        """ Match on the event name or on any of the orgs attached to it. """
+        """ Match on the event name or on any of the orgs attached to it, among kinds that count in the stats. """
         qs = BaseEvent.objects.filter(
             Q(event_name__icontains=q) | Q(org__name__icontains=q) |
             Q(org__shortname__icontains=q) | Q(billing_org__name__icontains=q)
@@ -69,7 +69,7 @@ class EventLookup(LedgerLookup):
         return qs.order_by('-datetime_start')[:25]
 
     def format_item_display(self, obj):
-        """ Render one event as name, date and billing org. """
+        """ Render one event as name, date and billing org, or its first client when it has no billing org. """
         org = obj.billing_org or obj.org.first()
         return '&nbsp;<strong>%s</strong> <span class="text-muted">%s%s</span>' % (
             escape(obj.event_name),

@@ -59,7 +59,7 @@ A figure only shows when it applies. Underneath is a table with one row per fund
 
 A fund with nothing in it and nothing moved this year is grayed out.
 
-The **Not settled yet** row is every line still in the queue. With it, the funds always add up to the account's cash;
+The **Not settled yet** row is what lines still in the queue have no entry for yet. With it, the funds always add up to the account's cash;
 once the queue is empty it is zero.
 
 The **Event costs awaiting payment** row holds every expense on Legacy (or another fund that carries forward) that is
@@ -107,7 +107,7 @@ Workday's balance is the one figure the app can't work out for itself. Record it
    Workday.
 #. Click `Save`.
 
-The first balance you ever record is the starting point: every other day's cash is worked out from it, forwards and
+An account's earliest balance is the starting point: every other day's cash is worked out from it, forwards and
 backwards. Each later one is a check, listed under **Workday balances** with what the ledger says for the same day:
 
 - **Agrees**: all is well.
@@ -172,4 +172,4 @@ Closing records every account's cash and fund balances as they stood, and makes 
 since the close. If the new figures are right, click `Reopen` and close the year again to record them. Reopening takes
 back the year-end transfers; the Workday balances you entered stay.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 25, 2026`

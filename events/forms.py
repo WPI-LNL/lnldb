@@ -252,7 +252,7 @@ class IOrgForm(FieldAccessForm):
 
 class CountsAsForm(forms.Form):
     """Count one event under another category than its client's, with the reason, or clear it to count as its client does.
-    LNL's own categories aren't offered: the event's LNL's own box says that."""
+    A category that counts as nothing isn't offered, and nor are LNL's own: the event's LNL's own box says that."""
     category = forms.ModelChoiceField(queryset=None, required=False, empty_label="As its client", label="Counts as",
                                       widget=forms.Select(attrs={'class': 'form-select'}))
     reason = forms.CharField(max_length=200, required=False, label="Why",
@@ -329,7 +329,8 @@ class Times:
 
 
 class EventApprovalForm(Times, forms.ModelForm):
-    """What the VP can change while confirming: description, notes, times, clients and bulk billing, plus the
+    """What the VP can change while confirming: description, notes, times, clients, the LNL contact, and the payer and
+    bulk billing unless the event's group decides them, plus the
     service levels on a 2012 event. A 2019 event's services are listed on the page, which links to their own."""
 
     def __init__(self, *args, **kwargs):
@@ -896,7 +897,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
 
     Fields open up by permission (``FieldAccess``): the kind, visibility, price list, fees, discounts and SGA-funded for
     officers, times and the 25Live code with ``edit_event_times`` (and see ``may_move``), the payer with ``edit_event_fund``, the Workday flag with the site-wide
-    ``bill_event``, the survey switch until the survey is sent, and the cancellation reason once the event is canceled, for whoever sees the internal notes.
+    ``bill_event``, the survey switch until the survey is sent, and the cancellation reason once the event is canceled, with the site-wide ``cancel_event`` (whoever sees the internal notes can read it).
     """
 
     # The sections of the page (site_tmpl/event_form.html), in order, and the fields in each. The page draws them; the
@@ -924,7 +925,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         if self.instance.pk:
             self.fields.pop('starts_as', None)  # its status changes on the event's page from here on
         else:
-            self.fields.pop('entered_into_workday', None)  # only the Treasurer's, once there is a bill
+            self.fields.pop('entered_into_workday', None)  # the Treasurer's, and a new event has nothing to enter yet
         if not self.instance.cancelled:
             self.fields.pop('cancelled_reason', None)
         if self.instance.group_id:
@@ -1072,7 +1073,8 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         choices=((State.REQUESTED.value, "Yes, it is requested"), (State.EXPECTED.value, "Not yet, but we expect it")))
     lnl_contact = AutoCompleteSelectField(
         'Members', label="LNL contact", required=False, show_help_text=False,
-        help_text="Responsible for the whole event. Left empty on a new event, it's the officer its kind names.")
+        help_text="Responsible for the whole event. Left empty on a new event, it's the one its program names, or the "
+                  "officer its kind names.")
     org = CustomAutoCompleteSelectMultipleField(
         'Orgs', required=False, label="Clients", show_help_text=False,
         help_text="The organizations it is for. Type a name and pick it from the list.")
@@ -2183,7 +2185,8 @@ class NewServiceForm(forms.ModelForm):
 
 
 class EventOccurrenceForm(forms.ModelForm):
-    """One part of a multi-part event: name, start, end, and whether it shows on calendars."""
+    """One part of a multi-part event: name, start, end, a place of its own if it has one, and whether it shows on
+    calendars."""
 
     class Meta:
         model = EventOccurrence
@@ -2268,7 +2271,8 @@ class OfficeHoursForm(forms.ModelForm):
 
 
 class CrewCheckinForm(forms.Form):
-    """Pick the event to check in to, from the events on now. With one, it is already picked."""
+    """Pick the event to check in to, or to open bulk check-in for (``title`` says which, and names the button), from
+    the events on now. With one, it is already picked."""
 
     def __init__(self, *args, events, title, **kwargs):
         super().__init__(*args, **kwargs)

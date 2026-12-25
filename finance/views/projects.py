@@ -131,7 +131,7 @@ def project_explorer(request, pk=None):
 @permission_required(('finance.view_subledger', 'finance.manage_projecttag'), raise_exception=True)
 def project_edit(request, pk=None):
     """
-    Create or rename a project tag.
+    Create or change a project tag.
 
     ``pk`` is ``None`` on the "new tag" route and set on the edit route; the
     two share a template because the only difference is the heading.

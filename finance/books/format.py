@@ -16,6 +16,8 @@ How a link is written depends on what it points at (``Col.how``):
   it is the same one.
 - ``user``: a username, listed in ``people.csv``. Nothing else about a person is in the file.
 - ``file``: a stored file's name, kept under ``files/`` in the zip at that name.
+- ``category``: one of the events app's service categories, by its name.
+- ``record``: the record an override is on, by the name of the file its row is in.
 """
 import datetime
 import hashlib
@@ -47,7 +49,7 @@ class Sheet:
 
     ``key`` names the column other files link to this one by, for reference data matched by slug or code; every other
     sheet is linked to by ``id``. ``model`` is None for the sheets the export writes itself (the events, clients and
-    people the books mention, and what billing wrote on events).
+    people the books mention, what billing wrote on events, and the history).
     """
 
     def __init__(self, name, model, cols, about, key=None, order=('pk',), sums=(), retired=()):
@@ -356,7 +358,8 @@ def encode(field, value):
     """
     A value as text in a cell: dates as ``YYYY-MM-DD``, times in UTC, money as a plain decimal (``-25.00``), ``true`` and
     ``false``, JSON as compact JSON, and an empty cell for no value. ``field`` is the model field it comes from, or None
-    for a value that is already text or a number.
+    when the caller has none to give (a sum, a value from a model outside the sheet); a decimal then keeps the places it
+    has.
     """
     if value is None:
         return ''
@@ -377,7 +380,8 @@ def encode(field, value):
 
 
 def decode(field, text):
-    """What ``encode`` wrote, read back as the field holds it. An empty cell is None if the field allows it, else ''."""
+    """What ``encode`` wrote, read back as the field holds it. An empty cell is '' for a text field that can't be null,
+    and None for any other field."""
     if text == '':
         return None if field.null or not isinstance(field, (models.CharField, models.TextField)) else ''
     if isinstance(field, models.BooleanField):

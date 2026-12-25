@@ -436,7 +436,8 @@ def billing_next_step(context, event):
     """
     The event page's *Next step* box: the stage the event's bill is at, and a
     button for what comes next. Nothing for an event with no stage: one not
-    yet reviewed for billing, which is the VP's, or one already closed.
+    yet reviewed for billing, which is the VP's, one already closed, or one of
+    a kind that is never billed.
 
     The stage comes from :mod:`finance.billing`, the same place the Billing
     page reads it, so the two cannot disagree. So do what an unpaid bill has

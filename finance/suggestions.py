@@ -110,14 +110,14 @@ class Suggestion:
         """
         Whether this may fill the form in, rather than only offer itself.
 
-        True for any of the four sources that fill a box in. The forms and
+        True for any of the sources in :data:`FILLS_IN`. The forms and
         templates ask this question, not which source it was.
         """
         return self.source in FILLS_IN
 
     @property
     def css_class(self):
-        """ The Bootstrap suffix for this suggestion's confidence badge. """
+        """ The end of the chip's class for this confidence: ``fin-suggest-success``, ``-info`` or ``-default``. """
         return {HIGH: 'success', MEDIUM: 'info', LOW: 'default'}.get(self.confidence, 'default')
 
 
@@ -313,7 +313,7 @@ def suggest_description(txn):
     Empty when the memo is empty, deliberately, and callers that need a label
     whatever happens fall back themselves. Reaching for the payee here would
     put "B&H Photo" in a Description column on a row that already says B&H
-    Photo, and, worse, would make a blank spare row in the split modal look
+    Photo, and, worse, would make a blank spare row on the split page look
     like one somebody had filled in.
 
     Cut to the 255 characters a description holds: a memo can be longer, and
@@ -419,8 +419,10 @@ def match_fr_line(funding_request, hint, fields=None):
        shares the most words with the description and hint together. See
        :func:`_line_by_wording`.
 
-    A request with a single line falls through to that line whatever the hint
-    said: there is nowhere else the money could have come from.
+    Only the lines SGA approved money for are looked at
+    (:func:`chargeable_lines`). A request with a single one falls through to
+    that line whatever the hint said: there is nowhere else the money could
+    have come from.
     """
     # ``.all()`` rather than a fresh ``select_related``, so a caller that
     # prefetched the lines (:func:`suggest_funding_request` does, once per
@@ -728,8 +730,8 @@ def match_budget_line(budget, fields):
 def _charged_to_quoted_line(budget, line, fields):
     """
     ``(request, line, warning, label)`` for a memo quoting the Request ID of
-    ``line``. Not filled in when SGA hasn't approved the line, and a guess to
-    check when the memo's words name something else.
+    ``line``. Not filled in when SGA hasn't approved the line, and filled in
+    as one to check when the memo's words name something else.
     """
     number = fields.budget_line
     fr_request = Suggestion(budget.pk, HIGH, 'Memo quotes Request ID %s' % number,
@@ -781,8 +783,8 @@ def _budget_spending(txn, fields, rules, candidates=None):
     money is the budget's. Either is enough to fill the fund and the budget
     in. The line is filled from the Request ID, and without one only when the
     memo's words point to a single line. Saying so out loud: a Request ID the
-    year's budget doesn't have, a line SGA hasn't approved, a budget that has
-    been closed, or a year with no budget in lnldb.
+    year's budget doesn't have or two lines share, a line SGA hasn't approved,
+    a budget that has been closed, or a year with two budgets or none in lnldb.
     """
     tracked = _tracked_to_budget(txn)
     number = fields.budget_line
@@ -1063,7 +1065,8 @@ def suggest_multibill(txn, linked_event=None, candidates=None):
     * the event the memo names was billed on a multi-bill for exactly this
       amount: the memo said which bill, in effect, so this is a lookup;
     * otherwise one multi-bill, and only one, for exactly this amount, sent in
-      the year before the money arrived: a resemblance, offered as a guess.
+      the year before the money arrived or up to a week after it: a
+      resemblance, offered as a guess.
 
     The first fills in the queue's *Linked multi-bill* box and the second is a
     chip beside it (see :func:`_multibill_suggestion`). The queue also offers to
@@ -1672,7 +1675,7 @@ def suggest_expense_event(txn, spend_category=None, candidates=None):
     Two answers, and they are not the same kind of thing:
 
     * **An exact name.** A bracketed segment, the description, or the memo
-      whole matching an event's name outright, case-insensitively and without
+      whole matching an event's name outright, case-insensitively, with or without
       the term code. That is somebody writing down which show the money was for,
       so it fills the box in, the same as an ISD memo does for revenue.
     * **A resemblance.** On a line that looks like an event cost (filed to the

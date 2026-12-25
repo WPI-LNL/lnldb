@@ -36,8 +36,8 @@ def _files_of(event):
 
 
 def _pull_list_editor(request, id):
-    """The event, if the person can change its pull list now. Anyone on the crew can, and whoever can change what the
-    client pays, until the event is closed (``crew.on_crew``)."""
+    """The event, if the person can change its pull list now. Anyone on the crew can, and whoever can change the crew or
+    what the client pays, until the event is closed (``crew.on_crew``)."""
     event = get_object_or_404(BaseEvent, pk=id)
     if not crew.on_crew(request.user, event) or not can_view(request.user, event):
         raise PermissionDenied

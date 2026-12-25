@@ -1,5 +1,5 @@
-"""The "My" pages (``/my/...``): a person's own events, clients, crew chief reports, hours, office hours and the
-client's post-event survey.
+"""The "My" pages (``/my/...``): a person's own workorders, events, clients, the hours of events they chief, office
+hours and the client's post-event survey. Their crew chief reports are in ``reports.py`` and their calls in ``crew.py``.
 
 Crew chief pages here check that the person is a crew chief of the event (``crew.chief_event``) rather than a permission, so a
 chief can do these things for their own events only.

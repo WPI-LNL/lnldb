@@ -4,8 +4,8 @@ What each event made or lost.
 The question a Treasurer gets asked after a big show is "we hired a video wall
 for that, did we come out ahead?" This page answers it for every event in the
 selected year at once, from the entries linked to each event and its bill.
-The arithmetic, and the three decisions inside it, live in
-:func:`finance.calculators.event_pnl_rows`.
+The arithmetic is :func:`finance.calculators.event_pnl_rows`, and the decisions
+inside it are in the comment above ``_EVENT_REVENUE`` in that module.
 """
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import Paginator

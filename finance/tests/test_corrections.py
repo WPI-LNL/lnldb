@@ -208,7 +208,7 @@ class MoveToTheOtherSideTests(CacheResetMixin, FinanceViewTestCase):
         self.assertFalse(from_315.is_projection)
         self.assertIn('SGA moved it to Event Production', from_315.audit_explanation)
         self.assertEqual([o.rule for o in stored_overrides(from_315)], ['partition-crossed'])
-        # The entry's own page saves without asking for an explanation again.
+        # The entry's own page still opens.
         self.assertEqual(self.client.get(reverse('finance:entry-detail', args=[from_315.pk])).status_code, 200)
 
     def test_a_closed_year_is_warned_about(self):

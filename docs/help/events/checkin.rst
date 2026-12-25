@@ -28,8 +28,8 @@ confirmed. Pick the parts you'll be there for, such as setup or strike, and say 
 late, leaving early, or both, with the time. Leave the crew chiefs a note if you need to. It only tells them who to
 expect, and you can change it any time; your hours still come from checking in and out.
 
-`Home` > `My calls` lists where you're expected: the events you're crew on, with your call time if you were given one,
-and the confirmed ones you signed up for.
+`Home` > `My calls` lists where you're expected, once an event is confirmed: the ones you're crew on, with your call
+time if you were given one, and the ones you signed up for.
 
 Check in
 --------
@@ -89,7 +89,7 @@ For exec
 
 On `Open positions`, `interested` beside a job shows who asked, how often they've done it, what else they're on that
 week and their trainings. Pick someone and click `Give it to them`. They're told, and everyone else's asking is closed.
-Someone already on the event's crew keeps their row, which gets the new job added.
+Someone already on the event's crew in that department keeps their row, which gets the new job added.
 
 An event needs a chief while it has none, books a department no chief covers, or has a chief still wanted. Every morning
 the VP list (the Head Projectionist's for films) gets the confirmed events in the next week that need one, and which

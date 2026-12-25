@@ -1,6 +1,6 @@
 """
-Phase 2 of the UI overhaul: every long list pages the same way, every form has a
-way out, and the event lists show what each list is for.
+Phase 2 of the UI overhaul's second part (``docs/plans/ui-overhaul-2.md``): every long list pages the same way, every
+form has a way out, the event lists sort by a column, and the bugs fixed with them (#329, #582, #724, #1033).
 """
 import datetime
 

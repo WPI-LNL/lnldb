@@ -4,8 +4,8 @@ Each is a function that returns a finance ``Report`` (``finance/reports.py``), s
 come from the same rows. They read events, their prices, their charges and the crew's hours, never the ledger. Two read
 bills as well: the Billed columns of the split, and the bills below zero in To check.
 
-A new one is a function that takes the ``Ask`` and a row in ``REPORTS``, with ``by_year`` around the function if it covers
-the last few fiscal years, or ``dated`` if it covers one fiscal year or any dates.
+A new one is a function and a row in ``REPORTS``. One that covers the last few fiscal years takes the ``Ask`` and goes in
+``by_year``. One of a fiscal year or any dates takes the period and the ``Ask`` and goes in ``dated``.
 """
 import statistics
 from collections import Counter, OrderedDict, defaultdict
@@ -951,7 +951,7 @@ class Opened(NamedTuple):
 
 
 def _fiscal_year(ask):
-    """The menu of the fiscal years with an event on file, the latest first. It opens on the one that is on."""
+    """The menu of every fiscal year since the first event on file, the latest first. It opens on the one that is on."""
     first = BaseEvent.objects.order_by('datetime_start').values_list('datetime_start', flat=True).first()
     oldest = min(fiscal_year_for(day_of(first)), ask.fiscal_year) if first is not None else ask.fiscal_year
     years = tuple((str(year), short_year(year)) for year in range(ask.fiscal_year, oldest - 1, -1))
@@ -965,7 +965,8 @@ def _activity(ask):
 
 
 def by_year(build):
-    """A report of the last few fiscal years, with the menu that says how many."""
+    """A report of the last few fiscal years, with the menu that says how many and the one that says which year they
+    end at."""
     return lambda ask: Opened(build(ask), [YEARS.select(ask), upto_select(ask)])
 
 
@@ -1008,7 +1009,7 @@ REPORTS = OrderedDict((
                       'Fiscal year or any dates', dated(events_report), takes_dates=True, narrowed=True)),
     ('clients', Listed('Clients', 'Every client, with its events and what they were worth each year.',
                        LAST_FEW, by_year(clients_report))),
-    ('charges', Listed('Charges', 'Hired-in gear by type, and every other charge by what it was for.',
+    ('charges', Listed('Charges', 'Hired-in gear by type, and every charge by what it was for.',
                        LAST_FEW, by_year(charges_report))),
     ('crew', Listed('Crew', 'Hours, people and crew chief reports each year and term.',
                     LAST_FEW, by_year(crew_report))),

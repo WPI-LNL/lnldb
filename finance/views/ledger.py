@@ -12,8 +12,8 @@ starts hidden, an entry in ``SORTABLE`` if it sorts, and a line in
 here too, since it operates on exactly the rows the ledger's checkboxes select.
 
 ``?format=csv`` downloads every row the filters select rather than the page of
-them on screen, with :data:`LEDGER_CSV_COLUMNS`: every column, since a
-spreadsheet is where hidden columns get used.
+them on screen, with :data:`LEDGER_CSV_COLUMNS`: the hidden columns too, since
+a spreadsheet is where they get used, but for Services and the receipt.
 """
 import csv
 import io

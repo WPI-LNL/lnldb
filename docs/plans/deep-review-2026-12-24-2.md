@@ -27,6 +27,7 @@ Eight readers, one for each part of the code, in every sweep. Each reads everyth
 - Sweep 1, UI: done. 4,365 tests, the same three failing. The docs build with their one known warning. No migration.
 - Sweep 2, speed: done. 4,494 tests, the same three failing. `flake8` clean, the docs build with their one known warning. No migration. Nothing ran on MySQL (no server on the review machine).
 - Sweep 3, structure: done. 4,658 tests, the same three failing. `flake8` clean, the docs build with their one known warning. No migration.
+- Sweep 4, documentation: done. 4,665 tests, the same three failing. `flake8` clean, the docs build with their one known warning and no broken source link (262 before). No migration.
 
 ## Summary
 
@@ -83,6 +84,13 @@ The list so far, in the order found. It is numbered and put in order of importan
 - **Split `finance/models.py`?** It is 4,929 lines. Already on the maintainer's list; left for after the merge.
 - **Five Slack settings no code reads** (`SLACK_TARGET_GENERAL`, `_ACTIVE`, `_WEBDEV`, `_TESTING`, `_WEBMASTER`). The comment beside them says they wait for the Slack work. Keep or drop? Kept.
 - **`import_real_events` turns any error from its download into one message.** Narrowing it to network errors would show a developer the real failure. Kept as it is.
+
+- **Two statements in the finance reference that no code can confirm:** "LNL has no SGA budget yet" (Year over year, Known limits) and "The events app holds no bills from before FY25" (Known limits; an earlier review speaks of bills from 2014 and 2015). Keep, reword or drop? Recommended: drop the FY25 line (the comparison it limits moved to analytics) and reword the budget lines once you say whether FY27 has a budget. Nothing changed.
+- **"Filed" in the finance reference's prose** (about six places), though its glossary says the site never says filed. A by-hand pass after the branches are merged? Left.
+- **A help page names a meeting location with an en dash** ("Zoom – Virtual Meeting", `docs/help/meetings/meeting-details.rst`). If the location's real name has a plain hyphen the page should match. Left.
+- **A client asking for several bills in one PDF before approval is refused (403)**, where the event's own page hands that client the quote. No page offers that address to a client. Recommended: leave it. The PDF reference now says what the code does.
+- **Dependabot targets a branch that does not exist** (`.github/dependabot.yml`, `dev`), so it can open no pull request, and CI runs only for `master` and `dev`, so nothing checks `claudes-plan`. Choices: point both at `claudes-plan` until the deploy (recommended), at `master`, or leave. Left as it is.
+- **Six sentences people read were corrected with no test pinning the new words:** two notes on Balances and the Record a balance intro, the purchase order page's note ("the blue button"), the weekly billing digest's "Sent" for "Emailed", and two form messages about a side that can't change here. The API docs page's description now says read-only. Worth a look.
 
 ## Fixed
 
@@ -293,6 +301,59 @@ The reviewers then made 175 deliberate one-line mistakes in the moved code, to t
 **Left for after the merge with `agent-docs`** (each is in a file that branch changes): the find box written out in ten templates; a `grant` helper written seven times across test files; the same location field defined five times in `events/forms.py`; the notice card and crew list card of a meeting's page, the same 27 lines twice; three repeats in `finance/suggestions.py`; the day and date block of a Home section; `finance/models.py` at 4,929 lines.
 
 **Left alone:** `reports.work_split` (130 lines) and `activity_trends` (74), settled by an earlier review and now pinned whole by six tests; the long but flat `workflow.move`, `copy_event`, `next_step` and `duties`; finance's money-moving views nested four deep (try, with, for, if); the broad `except` around each scheduled job and email, which is deliberate; the multi-bill invoice's column headings, which would need the 2025 bill's partial in a file with different line endings.
+
+### Sweep 4: Documentation
+
+Eight readers checked everything written about the site against the code as it is now: every reference page and help page sentence by sentence, and every docstring and comment in every module, template, stylesheet, script, command and test. About 15,000 claims were looked up. Around 650 were wrong or left something out and are corrected. The help pages were followed on a scratch copy as each kind of person they are written for. Almost everything changed is words; the few changes to code are listed first.
+
+**Code that changed**
+
+- **The People area claimed an address nothing serves** (`/slack/moderate/`, from the Slack message reports removed long ago). Dropped, with a test that every address an area or tab covers is served.
+- **263 "source" links in the built docs led nowhere.** Sphinx filed a forms module's source under the first views module that showed one of its classes. One setting in `docs/conf.py`; none is broken now, and no source page was lost.
+- **The API's own documentation** showed examples as a list inside a list, listed the wrong fields for the sitemap, and left out two answers the notifications address gives (400 and 404). Corrected, with two tests. Its description said "most of our endpoints" and "connect apps and services"; it is six read-only addresses and says so.
+- **Samples on the email preview page** showed a pay link to an address the site doesn't have and a sample of an email the site never sends. Corrected, with three tests.
+
+**Words people read**
+
+- Balances: "Not settled yet" is what queue lines have no entry for yet; an account's cash is counted from its earliest balance, not the first one typed in; event costs wait until the event is paid, marked No bill needed or closed.
+- The purchase order page said "until you click *Encumber*", but the button can read "Apply 2 changes". It says "the blue button".
+- The weekly billing digest said "Emailed" for a bill that may have been marked sent by hand. It says "Sent".
+- A funding request's or encumbrance's side "can't change" now says it can't change here, and where to move it from.
+- The office hours page and its help page said hours show on the club's website on each day of the term's classes. The website and the profile show the set of the term that is on, so between terms the next term's.
+- Two admin actions named a "workorder form" that is gone.
+- The Reports tab's line for Charges said "every other charge by what it was for"; the table has hired gear in it.
+
+**Help pages** (each followed on a copy)
+
+- Three screenshots still showed the old site (2021 and 2023). Replaced with new ones on invented data.
+- Events and clients, 17 pages, 10 corrections: a draft report saves three seconds after the last key, not "every few seconds"; My calls waits for the event to be confirmed; someone already on the crew in another department gets a second row; the pull list's place starts at the last line's, whoever added it; an empty LNL contact gets the program's first; a copied group leaves declined events behind too.
+- Finance, 11 pages, 9 corrections: what the import's confirmation page shows and what its button says; *Settle selected* has no *Save anyway*; the tick box is *SGA-funded*; *Charge another year*; the ledger download has no Services or receipt column.
+- Analytics: Money has four figures, not three; three reports take dates, not one; a renamed building can't cause the yellow line.
+- People and meetings: a client's Edit profile has two parts where a member's has four; terms are typed in by the Secretary, not in the admin; bulk add has no date box in its first column.
+
+**Reference pages**
+
+- `events.rst` (1,140 lines): 39 sentences corrected and rows added to its table of pages. Among them: a stagehand's time goes on the days of the parts they ticked; the rain plan can be called only while the event is to come; confirming warns about the payer only when there is no client or several; the 20,000 character limit goes by permission, not by who the client is; what the payer's people can do with a bill; the feed leaves terms out; three permissions are checked nowhere.
+- `finance.rst` (4,258 lines): 31 corrected. Among them: a shared bill's odd cents go to the shows that lost most to rounding, not the last show; seven reports, not nine; a side can be moved; a declined event's costs never wait; kept reads last a minute, not until a restart; a staged books upload is removed when the next is uploaded, not within a day; pointers to a numbered plan that is in no file are gone.
+- `analytics.rst`, `emails.rst`, `pdfs.rst`, the API overview: 20 corrected, and the overview gained the six addresses, their status codes and the unchanged-answer behavior from sweep 2.
+- `access.rst`, `slack.rst`, `meetings.rst`, `projection.rst`, `inventory.rst`, `data.rst`: 6 corrected and 4 things added (the Slack auto-join setting, which events a notice's pickers offer, pictures and phone numbers in `data`). `projection.rst` said the events app never imports projection; Home does.
+- `docs/develop/`: there is no `dev` branch (four places, the README too); CI does not run on every push; `private_files orphans` walks all five folders, not three; `SENTRY_DSN` was documented nowhere; django-reversion wraps every request but GET, HEAD and OPTIONS; seven shared pieces in `front-end.rst`.
+
+**Docstrings and comments:** about 450 corrected across 250 files. The common kinds: a function that was split and still described the whole; a count ("three things", "four warnings") that is one short; a permission named in words that is not the one the next line checks; a comment describing a bug that is fixed; a test's docstring describing what an older version tested. Five names are now marked unused where they read as live (`Call.key`, `Extra.formfield`, `Organization.eventcount`, `Event.ccs_needed`, `copying.YEAR`). Every tracked module has a docstring again.
+
+**Plans:** six status lines were behind (three plans are merged, one's cleanup command is written, one contradicted its own decision). Corrected; the history under them is untouched.
+
+**Checked by two reviewers** who had not seen the work. They checked about 500 of the changed statements against the code and found six wrong or nearly right, all corrected (for example a help page said three Crew charts don't change with the menus, when *Years* and *Up to* move them). Every changed Python file was parsed with its docstrings stripped and compared with the commit before: 144 of 160 are identical, and each of the 16 that differ is one of the code or wording changes above. Every stylesheet and script is identical with its comments stripped. The readers' six new tests each fail on the old code. Nothing true was removed.
+
+They also sampled about 150 statements nobody had changed and found five wrong, now corrected. One was on a page: the warning before closing an event that isn't over said nobody could check out afterwards. A closed event does take a check-out, and the warning says so. That is about one in thirty, so some wrong statements are certainly left.
+
+**A documented rule is wrong.** The root `CLAUDE.md` says saving a model through a view fails with `RegistrationError` unless the model is registered with django-reversion. A test through the site's own middleware shows it saves and gets no history, with no error; what raises is putting an unregistered model in a revision by hand. `docs/develop/architecture.rst` says so now, and the correction to the agent file went to its owner.
+
+**Not checked:** nothing on the server (Apache lines, cache lifetimes); figures measured once and quoted in comments; what the comments say Workday and SGA do; outside links; the pages in a real browser beyond the events help pages and three new screenshots (most were fetched and read, so what a script changes after load was not seen); PDFs, since WeasyPrint does not run here. Parts of the finance help pages (budgets, a new bill, No bill needed, reopening a year, the purchase order review and the import's confirmation) were checked from templates and code only, because the copy has no rows for them.
+
+**For the other branch.** The agent files (`CLAUDE.md` in each area, `DESIGN.md`, the skills) belong to the session working on `agent-docs`. They were checked line by line and 38 wrong or incomplete lines were sent to it, with the places where the two branches' docs will conflict and which side is true.
+
+**Sent on to later sweeps:** 4 privacy leads to sweep 5 and about 45 places where the docs were right and the code looks wrong to sweep 6 (for example: the yearly workbook's crew-hours and days of notice count differently from the charts; a crew list form shows the meeting notice's 24-hour warning; nobody is emailed about a server error unless Sentry is set up, though the error page says the Webmaster hears).
 
 ## Left alone
 

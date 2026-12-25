@@ -1,5 +1,6 @@
 """Analytics' reports: Event activity and the split between student organizations and departments, which were finance's,
-clients, charges and crew by year, what to check, and the tab they are on."""
+clients, charges and crew by year, what to check, the tab they are on with its list of events, SGA-funded work and kept
+copies, and the yearly workbook."""
 import csv
 import datetime
 import io

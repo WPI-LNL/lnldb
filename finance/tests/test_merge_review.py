@@ -1,5 +1,5 @@
 """
-The problems the review before merging found, one test class for each.
+The problems the review before merging found, each with a test class or two.
 
 Most of them don't show in ordinary use or on the development setup. Client
 text in a message, a value retired after it was chosen, a bulk draw undone, an
@@ -77,7 +77,7 @@ def formset_data(formset):
 
 
 class Entry:
-    """ A settled $100 purchase on a bank line, for the tests to change around it. """
+    """ A $100 purchase entered on a bank line and not yet settled, for the tests to change around it. """
 
     def entry(self, amount='-100.00', **routing):
         routing.setdefault('fund_source', fund('legacy'))
@@ -125,7 +125,7 @@ class MessagesAreEscapedTests(FinanceViewTestCase):
         self.assertContains(response, '&lt;img src=x')
 
     def test_a_message_that_means_its_link_keeps_it_after_being_stored(self):
-        """ Spotify's. Messages are stored between requests, and a link has to survive that. """
+        """ As ``meetings/notices.py`` writes one. Messages are stored between requests, and a link has to survive that. """
         stored = MessageEncoder().encode(Message(message_levels.WARNING, format_html('<a href="{}">{}</a>', '/x', '<b>')))
         html = Template('{{ message }}').render(Context({'message': MessageDecoder().decode(stored)}))
         self.assertEqual(html, '<a href="/x">&lt;b&gt;</a>')
@@ -370,8 +370,8 @@ class EventDatesTests(FinanceViewTestCase):
 
     def test_finance_does_not_use_date_lookups_on_datetimes(self):
         """
-        The filters that came with this branch silently matched nothing on a
-        MySQL without time-zone tables, which no SQLite test can show.
+        A ``__date`` lookup on a datetime silently matches nothing on a MySQL
+        without time-zone tables, which no SQLite test can show.
         """
         folder = pathlib.Path(apps.get_app_config('finance').path)
         pattern = re.compile(r'datetime_(start|end)__date')
@@ -733,7 +733,7 @@ class FormulaCellsTests(Entry, FinanceViewTestCase):
 
 
 class SmallerProblemsTests(Entry, FinanceViewTestCase):
-    """ The ones below the cut: a 500 each, and a label. """
+    """ The ones below the cut: a 500 each, a label, and where a page goes back to. """
 
     def test_a_csv_too_broken_to_read_says_so(self):
         raw = (CSV_HEADER + '\n"' + 'x' * 200000 + '\n').encode('utf-8')

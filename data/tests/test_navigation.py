@@ -1,14 +1,15 @@
 """
-The app shell (data/navigation.py): every page the old menus reached is still one
-click from the shell, and permissions still decide who sees what.
+The app shell (data/navigation.py): every page the old menus reached is still reached
+from the shell, by its tabs, views and actions, and permissions still decide who sees what.
 """
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.db import connection
-from django.test import Client, RequestFactory, TestCase
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
-from django.urls import resolve, reverse
+from django.urls import URLPattern, get_resolver, resolve, reverse
 from django.utils.http import urlencode
+import re
 from unittest import mock
 from urllib.parse import parse_qsl
 
@@ -131,7 +132,7 @@ class ShellTests(TestCase):
         self.assertEqual([q['sql'] for q in queries if 'accounts_officer' in q['sql']], [])
 
     def test_the_menus_ask_for_each_permission_once(self):
-        # The map names the same thirty permissions about 140 times, and each ask goes through every backend.
+        # A page's menus ask about the same thirty permissions about 140 times, and each ask goes through every backend.
         asked, real = [], get_user_model().has_perm
 
         def has_perm(user, perm, obj=None):
@@ -300,3 +301,22 @@ class LinkPermissionTests(TestCase):
                 if client.get(link.url()).status_code == 403:
                     refused.append('%s (%s)' % (link.label, ', '.join(sorted(set(perms) | set(extra)))))
         self.assertEqual(refused, [], 'Links shown for a permission whose page refuses it')
+
+
+def _routes(patterns, before=''):
+    """Every address the site serves, each up to its first changing part."""
+    for entry in patterns:
+        here = before + str(entry.pattern).lstrip('^').rstrip('$')
+        if isinstance(entry, URLPattern):
+            yield '/' + re.split(r'[(<\[\\?*+]', here)[0]
+        else:
+            yield from _routes(entry.url_patterns, here)
+
+
+class PathTests(SimpleTestCase):
+    def test_every_address_an_area_or_tab_covers_is_served(self):
+        """ A prefix left in the map after its pages are removed lights up a part of the site for nothing. """
+        served = set(_routes(get_resolver().url_patterns))
+        gone = [(owner.label, prefix) for area in AREAS for owner in [area] + list(area.tabs)
+                for prefix in owner.paths if not any(route.startswith(prefix) for route in served)]
+        self.assertEqual(gone, [])

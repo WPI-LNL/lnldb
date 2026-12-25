@@ -8,13 +8,14 @@
 
 {% block extras %}
     {% comment %}
-        ?v= busts the browser cache on deploy. This project serves static files
-        from unhashed URLs, so without it a change can sit invisible behind a
-        cached copy. It used to be the git SHA, which does not change between
+        ?v= busts the browser cache in development, where static files keep
+        their names, so without it a change can sit invisible behind a cached
+        copy. It used to be the git SHA, which does not change between
         commits and so hid every edit made under one: including a script whose
         absence looks exactly like a button that does nothing. finance_extras.asset
-        stamps the file's own modification time in development instead, and the
-        release SHA in production, where files only change when a deploy does.
+        stamps the file's own modification time instead. In production the
+        name itself changes with the file, so there is no stamp; the release
+        SHA stands in only until collectstatic has named the file.
     {% endcomment %}
     <link href="{% asset 'css/finance.css' %}" rel="stylesheet" type="text/css">
     {% comment %}

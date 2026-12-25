@@ -480,8 +480,8 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     'TITLE': 'WPI Lens and Lights API',
-    'DESCRIPTION': 'The LNL API is a simple REST API which can be used to connect apps and services with the LNL '
-                   'Database (LNLDB). This guide provides some basic documentation for most of our endpoints.',
+    'DESCRIPTION': 'The LNL API is a simple, read-only REST API which apps and services can use to read from the LNL '
+                   'Database (LNLDB). This guide provides some basic documentation for each of our endpoints.',
     'VERSION': '1.0.0',
     'CONTACT': {
         'name': 'LNL Webmaster',
@@ -495,7 +495,7 @@ SPECTACULAR_SETTINGS = {
     'SWAGGER_UI_FAVICON_HREF': 'SIDECAR',
 }
 
-# How far ahead Home's "coming up" section looks, in hours.
+# Home's "coming up" section runs from today to the end of the day this many hours from now.
 LANDING_TIMEDELTA = 72
 
 # Email addresses the site sends from and to.
@@ -570,8 +570,8 @@ MARKDOWN_DEUX_STYLES["notes"] = dict(
         (_BARE_LINK, lambda m: m.group(0) if m.group(0).startswith("http") else "https://" + m.group(0))],
     extras=dict(MARKDOWN_DEUX_STYLES["default"]["extras"], breaks={"on_newline": True}),
 )
-# A letter's body in an email (emails/letters.py): no @ links, which point into the site, but bare links and email
-# addresses become links, and a new line shows as one.
+# A letter's body in an email (emails/letters.py), and the message typed for a meeting notice or a crew list: no @
+# links, which point into the site, but bare links and email addresses become links, and a new line shows as one.
 _BARE_ADDRESS = re.compile(r"\b[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+\b")
 MARKDOWN_DEUX_STYLES["email"] = dict(
     MARKDOWN_DEUX_STYLES["default"],

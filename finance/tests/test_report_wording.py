@@ -198,7 +198,7 @@ class EventReportWordingTests(TestCase):
 
 
 class OwedToLNLWordingTests(CacheResetMixin, TestCase):
-    """ SGA owes on one request and has overpaid another; one client owes on a bill for an event since closed. """
+    """ SGA owes on one request, a closed one, and has overpaid another; an event with no client owes on a bill. """
 
     def setUp(self):
         super().setUp()

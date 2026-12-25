@@ -95,8 +95,6 @@
 .fin-unknown { font-weight: 600; cursor: help; }
 
 .fin-howto { margin-top: 6px; font-size: var(--lnl-fs-body); }
-/* Bootstrap's normalize makes summary a block, which hides the arrow that
-   says it opens. */
 .fin-howto > summary { display: list-item; cursor: pointer; color: var(--lnl-accent); }
 .fin-howto > ul { margin: 6px 0 0; padding-left: 18px; color: var(--lnl-text-soft); }
 .fin-howto > ul > li { margin-bottom: 4px; }
@@ -114,7 +112,6 @@
     cursor: pointer;
 }
 .lnl-table > tbody > tr.fin-fold-row > td { display: table-cell; }
-/* Bootstrap draws 2px between tbodies; the fold's divider is the usual 1px. */
 .lnl-table > tbody.fin-fold-body { border-top: 0; }
 .fin-fold-row > td::before { content: "\25B8\00A0"; }
 .fin-fold-row:not(.collapsed) > td::before { content: "\25BE\00A0"; }
@@ -477,8 +474,6 @@ body:has(.fin-bulk-bar.is-visible) { padding-bottom: 8rem; }
 .fin-dropzone-hint { font-size: var(--lnl-fs-caption); margin-top: 3px; }
 .fin-dropzone-hint a { color: var(--lnl-edit); }  /* the usual link blue is under 4.5:1 on this gray */
 .fin-dropzone-file { margin-top: 8px; font-weight: 600; color: var(--lnl-text); }
-/* Named with its element: Bootstrap shows every input[type="file"], and that
-   selector outranks a bare class. */
 input.hidden-file-input { display: none; }
 
 .fin-import-actions {
@@ -822,7 +817,7 @@ input.hidden-file-input { display: none; }
 .fin-partition-reason { display: none; }
 .fin-partition-reason.is-needed { display: block; }
 
-/* ---- Split modal ---------------------------------------------------------- */
+/* ---- Split form ----------------------------------------------------------- */
 .fin-split-summary {
     background: var(--lnl-surface-soft);
     border: 1px solid var(--lnl-border);
@@ -1006,7 +1001,7 @@ input.hidden-file-input { display: none; }
 .fin-project { margin-bottom: 14px; }
 .fin-project:last-child { margin-bottom: 0; }
 
-/* The stack's own width encodes the project's share of total project spend,
+/* The stack's own width is the project's spend against the largest project's,
    so bars are comparable across projects; segments divide it by child asset. */
 .fin-stack {
     display: flex;

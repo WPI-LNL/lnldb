@@ -35,7 +35,7 @@ class SplitFormSetTests(TestCase):
     """
     The split mandate: the slices sum to the bank line, to the cent.
 
-    This is the server-side half of the disabled Save button in the modal, and
+    This is the server-side half of the disabled Save button on the split page, and
     the only half that holds when the script does not run.
     """
 
@@ -140,7 +140,7 @@ class SplitFormSetTests(TestCase):
         self.assertTrue(formset.is_valid(), formset.errors or formset.non_form_errors())
 
     def test_an_untouched_blank_row_is_ignored(self):
-        """ The modal ships two spare rows; leaving one alone is the normal case. """
+        """ The split page ships two spare rows; leaving one alone is the normal case. """
         formset = self._formset('-1000.00', '',
                                 **{'slices-1-description': '',
                                    'slices-1-fund_source': '',
@@ -176,7 +176,7 @@ class DirectionRuleTests(TestCase):
     def test_an_event_may_be_named_on_either_side(self):
         """
         On revenue it means "this is what the show earned"; on an expense, "this
-        cost was incurred for it" -- a sub-rental billed straight through.
+        cost was incurred for it": a sub-rental billed straight through.
         """
         expense = ReconcileForm(parent_transaction=bank(op='OT-F4', amount='-500.00'),
                                 prefix='t')
@@ -441,7 +441,7 @@ class BulkReconcileFundingRequestTests(TestCase):
     def test_every_open_year_is_offered(self):
         """
         A selection has no one fiscal year to narrow to, so the picker offers
-        them all and each label leads with its year. The view checks the year
+        them all and each request's heading leads with its year. The view checks the year
         row by row.
         """
         old = FundingRequest.objects.create(name='Last Year', reference='F.25.1',

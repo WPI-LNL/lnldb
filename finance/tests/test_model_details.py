@@ -156,7 +156,7 @@ class SettingsCacheTests(TestCase):
         self.assertNotIn('anything', _CACHE)
 
     def test_editing_a_partition_code_invalidates_the_cache(self):
-        """ Otherwise an admin edit takes effect only after a restart. """
+        """ Otherwise an admin edit takes effect only when the copy expires, a minute later. """
         from finance.models import partition_codes
         before = {entry['code'] for entry in partition_codes()}
         PartitionCode.objects.create(code='999-AG', is_projection=True,

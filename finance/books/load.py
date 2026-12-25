@@ -3,7 +3,8 @@ Reading a books file back in: check it, then load it into empty books, in one tr
 
 ``check`` and ``load`` run the same code; a check rolls everything back and only reports. Nothing is guessed: a link
 the import cannot follow (an event, a client, a person, a multi-bill) stops it, with a list, before anything is kept.
-The figures in ``totals.csv`` must come out the same, or the import rolls back. The plan is
+The counts and sums in ``totals.csv`` must come out the same, or the import rolls back; its Balances are only compared
+and listed. The plan is
 ``docs/plans/finance-books-transfer.md``; how it works is in ``docs/reference/finance.rst``, "The books file".
 
 It loads settings, reference data, projects, funding requests and budgets, the ledger, overrides and their history.
@@ -48,7 +49,8 @@ LEDGER = [finance.ParsedTransaction, finance.Encumbrance, finance.PurchaseOrderL
           finance.WorkdayTransaction, finance.FRLineItem, finance.BudgetCategory, finance.FundingRequest,
           finance.FundTransfer, finance.FiscalYearClose, finance.BalanceCheckpoint]
 
-#: The sheets loaded with their ids: everything up to and including the overrides that is not billing.
+#: The sheets loaded with their ids: everything after the reference data, up to and including the overrides, that is
+#: not billing. Reference data (``REFERENCE``) is matched by slug or code instead.
 LOADED = ['projects.csv', 'funding_requests.csv', 'budget_categories.csv', 'funding_request_lines.csv',
           'workday_lines.csv', 'purchase_orders.csv', 'purchase_order_lines.csv', 'encumbrances.csv', 'entries.csv',
           'checkpoints.csv', 'year_closes.csv', 'transfers.csv', 'overrides.csv']
@@ -470,7 +472,9 @@ class Loader:
         raise ValueError('Unknown column kind %r' % col.how)
 
     def file(self, field, name):
-        """A stored file from the zip, saved into the target's storage, and the name it was saved under."""
+        """A stored file from the zip, saved into the target's storage, and the name it was saved under. A check saves
+        nothing and gives the name back. A file the zip does not have keeps its name if the target's storage already
+        has it and the books are not being replaced; otherwise the row has none, and the file is noted as missing."""
         data = self.books.stored(name)
         if data is None:
             if not self.options.replace and field.storage.exists(name):
@@ -605,9 +609,11 @@ class Loader:
         Write the file's bills, multi-bills, their charges and emails, No bill needed, what billing wrote on events and
         frozen prices over the target's. For the one move off the Treasurer's laptop: its database is a copy of
         production, so a bill has the same id on both, and billing is frozen in production for the move, so the file is
-        right. Rows the target has and the file does not (made in production since the copy) are kept, and listed.
-        Written with ``update`` and ``bulk_create``, so no signal freezes prices or sends anything; the frozen prices
-        come from the file.
+        right. Bills and multi-bills the target has and the file does not (made in production since the copy) are kept,
+        and counted in a warning; a charge only the target has on one of the file's multi-bills is removed, and the
+        links of the file's multi-bills and emails (events, people, clients) are replaced by the file's. Written with
+        ``update`` and ``bulk_create``, so no signal freezes prices or sends anything; the frozen prices come from the
+        file.
         """
         for name in TAKEN:
             if name == 'no_bill_needed.csv':
@@ -800,8 +806,8 @@ class Loader:
     def load_history(self):
         """
         Each loaded record's past versions, attached to its id here, in revisions of their own with their dates, people
-        and comments. The row numbers inside a stored row are pointed at the rows here where the field still exists;
-        a version that cannot be is kept as it was.
+        and comments. The row numbers inside a stored row are pointed at the rows here where the field still exists
+        (``rewrite``). A link that cannot be pointed here keeps the number it had, and the version is counted in a note.
         """
         from reversion.models import Revision, Version
         rows = self.books.sheets['revisions.csv']
@@ -858,9 +864,10 @@ class Loader:
                                      "they were." % kept_as_it_was)
 
     def rewrite(self, text, form, people):
-        """A stored row with its own id and its links pointed at the rows here. Returns the text and True if it was
-        rewritten, False if a link could not be pointed here, or None if it is of a model that no longer goes by that
-        name, which is kept as it is."""
+        """A stored row with its own id and its links pointed at the rows here. Returns the text and True if every link
+        was pointed here; False if one could not be, which keeps the number it had while the rest are still pointed
+        here (a row that is not JSON, or of a model the import did not load, is kept as it is); or None if it is of a
+        model that no longer goes by that name, which is kept as it is."""
         if form != 'json':
             return text, False
         try:
@@ -961,8 +968,8 @@ class Loader:
         self.compare_balances(wanted)
 
     def compare_balances(self, wanted):
-        """This year's Balances as the file had them, against what they come to here. Reported, never a stop: they
-        depend on which events are paid, and the bills are the target's own."""
+        """The Balances of the year the file was exported in, as the file had them, against what they come to here.
+        Reported, never a stop: they depend on which events are paid, and the bills are the target's own."""
         years = {figure for figure, _ in wanted if figure.startswith(fmt.BALANCES)}
         for label in sorted(years):
             try:

@@ -63,7 +63,7 @@
             <ul class="nav nav-tabs lnl-scroll-tabs">
                 <li class="nav-item"><a class="nav-link active" href="#home" data-bs-toggle="tab">Detail</a></li>
                 <li class="nav-item"><a class="nav-link" href="#schedule" data-bs-toggle="tab">Schedule</a></li>
-                {# A kind priced item by item (a rental of LNL's gear) has no crew, reports, files or survey: its pull list is on the Gear tab #}
+                {# A kind priced item by item (a rental of LNL's gear) has no services, crew, reports, files or survey: its pull list is on the Gear tab #}
                 {% if priced_by_gear %}
                     <li class="nav-item"><a class="nav-link" href="#gear" data-bs-toggle="tab">Gear{% if tab_flags.gear %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.gear }}</span>{% elif event.gear_lines %} <span class="lnl-count">{{ event.gear_lines|length }}</span>{% endif %}</a></li>
                 {% else %}

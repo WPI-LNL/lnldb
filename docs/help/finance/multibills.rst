@@ -23,7 +23,7 @@ Create a Multi-bill
    never listed, so it cannot be billed twice.
 #. **Bill to** is the client who pays. Leave it blank to bill the client most of the events are for.
 #. Give it a **Name**, such as *Fall films*, and a **Description** if it helps. Both show on the invoice, and the name
-   is in the email's subject. With no name, it is called something like *3 events for SocComm*.
+   is in the email's subject. With no name, it is called something like *3 events for Film Society*.
 #. Tick **Add each event's invoice** if the client should get each event's itemized invoice as well (see
    `The Invoice`_).
 #. Click `Create`, or `Create and email` to go straight to the email.
@@ -31,7 +31,7 @@ Create a Multi-bill
 There is no total to type. The bill comes to what each event would be billed on its own, plus any charges you add.
 
 **Events for different clients.** Events booked under different clients can share a bill: for example films booked
-partly under "LNL" and partly under "LNL + SocComm Films". When the events you tick are for different clients, the form
+partly under "LNL" and partly under "LNL + Film Society". When the events you tick are for different clients, the form
 lists them and asks you to tick a box to bill them together. The bill goes to the client under **Bill to**. Ticking the
 box is listed on the **Overrides** report, so it's clear later that it was meant.
 

@@ -1,8 +1,8 @@
 /* Site-wide behavior shared by every page. Each part has a heading below: color mode, chart colors, printing, tabs kept
    across reloads, the find box, search's drop-down, the Columns menu, Markdown boxes, Cancel beside Save, phone
    numbers, pickers, dates and times, the confirmation dialog, a form sent once, forms in parts, an email's preview,
-   a row of tabs that scrolls sideways, a document just made and a tag's note. "On load" at the end starts them, and
-   tooltips. */
+   a row of tabs that scrolls sideways, a document just made and a tag's note. "On load" starts them, with tooltips and
+   popovers. After it, a menu that loads the page again as soon as it is picked from. */
 (function () {
     'use strict';
 
@@ -131,9 +131,10 @@
 
     /* ---- Find in a list ------------------------------------------------------
        <input data-lnl-find="#some-table"> hides the table's body rows that don't
-       contain what was typed, and says how many are left in the element named by
-       data-lnl-find-count. Without JavaScript the box does nothing and every row
-       stays on screen, so nothing is ever out of reach. */
+       contain what was typed, says how many are left in the element named by
+       data-lnl-find-count, and shows the one named by data-lnl-find-none while
+       none is. Without JavaScript the box does nothing and every row stays on
+       screen, so nothing is ever out of reach. */
     function findIn(input) {
         var table = document.querySelector(input.getAttribute('data-lnl-find'));
         if (!table) { return; }
@@ -716,6 +717,7 @@
     }
 
     // A button that fills two date boxes: data-fill-dates="<first box id> <last box id> <first date> <last date>".
+    // One box named twice, with one date twice, fills that box alone (access/access_add.html).
     function fillDates(button) {
         var parts = button.getAttribute('data-fill-dates').split(' ');
         button.addEventListener('click', function () {
@@ -882,8 +884,9 @@
     }
 
     /* ---- A row of tabs that scrolls sideways ----------------------------------
-       On a narrow screen the shell's tab and view rows scroll (lnl-theme.css), and
-       the open one may start out of sight. Scroll the row, not the page, to it. */
+       On a narrow screen the shell's tab and view rows scroll (lnl-theme.css), as do
+       a record's tabs, search's scopes and finance's billing stages, and the open
+       one may start out of sight. Scroll the row, not the page, to it. */
     function showOpenTab(row) {
         var open = row.querySelector('.active');
         if (!open || row.scrollWidth <= row.clientWidth) { return; }
@@ -970,8 +973,9 @@
     });
 })();
 
-/* A menu that loads the page again as soon as it is picked from (analytics, the clients list). The menu that was used
-   gets the focus back, so someone on a keyboard goes on from it and not from the top of the page. */
+/* A menu that loads the page again as soon as it is picked from (analytics, the clients list, the Secretary's terms).
+   The menu that was used gets the focus back, so someone on a keyboard goes on from it and not from the top of the
+   page. */
 (function () {
     'use strict';
 

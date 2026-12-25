@@ -31,7 +31,7 @@ from events.workflow import move
 #: Sent with ``original`` and ``copy`` for each sub-rental and one-off charge copied, so an app that keeps something about a
 #: charge (analytics: what it was for) can keep it for the copy. Events never imports such an app.
 charge_copied = Signal()
-#: The same weekday next year.
+#: The same weekday next year. Unused: the Duplicate form works out its own 52 weeks (``forms.CopyForm``).
 YEAR = datetime.timedelta(weeks=52)
 #: The most copies one go can make.
 MOST = 30
@@ -44,7 +44,8 @@ AS_IT_WAS, USUAL = 'as-it-was', ''
 
 @dataclass
 class What:
-    """What to copy besides the event's name, kind, clients and description."""
+    """What to copy besides what every copy gets: the event's name, description, kind, requester, clients, payer and
+    program."""
     times: bool = True
     places: bool = True
     lines: bool = True
@@ -259,7 +260,8 @@ def copy_group(group, days, what, user, name):
 
 
 def series(first, every_days, times):
-    """How many days after the first copy each one in a series falls."""
+    """How many days after the original each copy in a series falls: the first ``first`` days after it, then one every
+    ``every_days``, ``times`` of them and never more than ``MOST``."""
     return [first + every_days * number for number in range(max(1, min(times, MOST)))]
 
 

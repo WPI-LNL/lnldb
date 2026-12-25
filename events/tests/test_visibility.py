@@ -1,4 +1,4 @@
-"""Event kinds, and who can see an event."""
+"""Event kinds, who can see an event, and calendar notes."""
 import datetime
 import json
 
@@ -196,7 +196,7 @@ class ActingOnEventsTests(ViewTestCase):
 
 
 class NewEventTests(TestCase):
-    """ What an event starts as, when it opens up, and the old flags staying in step. """
+    """ What an event starts as, and when it opens up. """
 
     def test_starts_hidden_and_opens_up_by_kind(self):
         for name, visibility in (('Event', 'public'), ('Film', 'public'), ('Rental', 'members'),

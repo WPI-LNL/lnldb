@@ -16,9 +16,10 @@ How it works
 - It reads events, their prices and charges, and the crew's hours, check-ins and reports. It never reads the Workday
   ledger. Every figure comes from the place the rest of the site takes it: prices and client types from
   ``finance/activity.py``, fiscal years from finance, terms from ``events/terms.py``, and which events are films from
-  ``events.models``. Nothing imports ``analytics``.
+  ``events.models``. No app's code imports ``analytics`` (one test in ``events`` does).
 - Nothing worked out is saved to be read back. The database holds only what people typed or chose to keep: milestones,
-  the lists that sort charges, what somebody said a charge was for, and the reports somebody kept a copy of.
+  the lists that sort charges, what somebody said a charge was for, what an hour of a volunteer's work is valued at,
+  and the reports somebody kept a copy of.
 - A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``money.py``, ``crew.py``) with a ``TITLE``,
   ``selects``, a ``load``, its ``CHARTS``, ``tiles`` and ``NOTES``. ``analytics/charts.py`` says what each is, and has
   what the tabs share. One view (``analytics.views.page``) and one template draw them all, from ``views.TABS``.
@@ -44,13 +45,15 @@ The menus
 
 A menu sits with what it changes: at the top of a tab when it changes every chart there, else on its chart. The page is
 drawn again as soon as one is picked. Each is a ``charts.Choice``, except the ones made from what is on file (the
-building and the terms).
+building, the kind of event, the service, the client, the year a page ends at and the terms), which are a
+``charts.Select`` made where they are read.
 
 A menu, the *Partition* switch and a tab draw the page in place (``go`` in ``analytics.js``): the script fetches the
-page the choice leads to, puts its content where this page's is and draws its charts. The page never goes blank and
-stays where the reader had scrolled to, what they had opened (*Show figures*, *More filters*) stays open, and the
-address changes as a reload would have left it, so Back, a bookmark and a link sent to somebody work the same. A page
-the pointer rests on a tab for is fetched before the press. Without the script, or when the fetch fails, the form or the
+page the choice leads to, puts its content where this page's is and draws its charts. The page never goes blank. After
+a menu or the switch it stays where the reader had scrolled to and what they had opened (*Show figures*, *More
+filters*) stays open; another tab opens at its top. The address changes as a reload would have left it, so Back, a
+bookmark and a link sent to somebody work the same. A page the pointer rests on a tab or the switch for is fetched
+before the press. Without the script, or when the fetch fails, the form or the
 link loads the page the usual way, so a chart's menu still sends ``#chart-<key>`` in its address. Anything new on these
 pages that a script has to set up when the page loads needs setting up again in ``go``.
 
@@ -71,7 +74,7 @@ opens on everything. *Projection* keeps the films and *Event Production* everyth
 *Client type*, *Kind of event* and *Service*, and one client when a link asks for it (``?client=``). All of them are
 filters on the load (``charts.narrowing``), so they cut the events before any chart sees them. A building has the name
 it has on file, and only one with an event in it is offered. The two charts of *Crew* that follow people through every
-event aren't narrowed, and say so.
+event, and *Projectionist training*, aren't narrowed, and say so.
 
 Who an event counts as being for, what it booked and who its client is are things only code can say
 (``finance.activity.Work``). For those, ``narrowing`` reads the events once without their prices
@@ -157,8 +160,8 @@ prices and never bills. The last two are the charges that aren't in it.
   one-off charges. Any other event that counts as LNL's own is *LNL's own events*, which nobody pays for, and the rest
   are *Charged*. Hired-in gear and one-off charges aren't in the bar, so the three parts always add up to the service
   value on the Overview tab. It is not ``Work.charged``, which has the hired-in gear in it.
-- **The typical event.** For each client type or kind of event (*Split by*), over the years chosen, a bar for the middle
-  half of its events and a mark at the median. An event with nothing priced is left out and counted under the chart. A
+- **The typical event.** For each client type, kind of event or fiscal year (*Split by*), over the years chosen, a bar
+  for the middle half of its events and a mark at the median. An event with nothing priced is left out and counted under the chart. A
   group with fewer than five priced events (``money.FEWEST``) is in the table and has no bar.
 - **Gear we hire in.** What it cost each year by equipment type, or every charge by what it was for, with LNL's rental
   fee beside them. Credits are only in the table.
@@ -251,31 +254,33 @@ Each is a function in ``analytics/reports.py`` that returns a finance ``Report``
 opens all of them. The first two were finance's, so ``finance.view_subledger`` opens those two as well.
 
 No report names an event the reader can't see, or its client. In *Event activity*, *Student organizations and
-departments*, *Events* and *Clients*, what those events come to is on one line without a name, so the totals still hold.
+departments*, *SGA-funded work*, *Events* and *Clients*, what those events come to is on one line without a name, so the
+totals still hold.
 
 *SGA-funded work* (``reports.sga_report``) is every SGA-funded event of a period (``Work.is_sga_funded``, the box on the
 event) by client. *Charged* is ``Work.charged``, *Not charged* the full price less that, and crew-hours the hours typed
 in, less the rows the Crew tab leaves out (``reports.hours_on``).
 
 **A kept copy** (``analytics.models.KeptReport``) is a report's CSV as it was when somebody clicked `Keep a copy`
-(``report_views.keep``, a POST to the report's own address), with who and when. Nothing reads one to work anything out.
+(``report_views.keep``, a POST to ``keep/`` under the report's address, with the same choices), with who and when. Nothing reads one to work anything out.
 A report shows more to a reader who may see hidden events or events' billing, and a copy is what its keeper saw, so it
 is opened by its keeper or by somebody with both permissions (``KeptReport.may_read``). It keeps the tables, not the
-headline figures or the warnings. Copies are renamed and deleted in the admin.
+headline figures or the warnings. In the admin a copy is given a note, which the list shows under its title, or
+deleted. Nothing else about it can be changed.
 
 *Events* is the list behind a figure (``reports.events_report``). It is the one report marked ``narrowed`` in
 ``REPORTS``: it takes the menus of a tab, by the same names in the address (``views.narrowed``), so it counts the events
 a chart did. A chart whose labels are years or terms (an ``Answer`` with ``spans``) links each to it: the label in the
 table under the chart, and the bar itself (``views._event_links``, and ``opens`` in ``analytics.js``). A chart the
-menus don't narrow says ``events=False`` in its row of ``CHARTS`` and has no links. A row of *Who the work was for* links
-there too (``reports.events_address``). To link another figure to its events, call ``events_address`` with the period
+menus don't narrow says ``events=False`` in its row of ``CHARTS`` and has no links. A row of *Who the work was for*
+links there too, and so does a client's row of *SGA-funded work* (``reports.events_address``). To link another figure to its events, call ``events_address`` with the period
 and any of the choices a tab takes.
 
 *To check* lists events that are over and that nobody confirmed, events held whose client nothing classifies, clients
 in no category, events held that needed crew and have nobody's hours in, rows of hours far longer than the event,
 equipment types with no purchase price, and, for whoever may see events' billing, bills below zero. Each is put right by
-a person, where its link leads. It also warns, as every tab and the split report do, while no client is in a category
-that counts as LNL's own (``charts.own_client_warning``).
+a person, where its link leads. It also warns, as every tab, the split report and *Events* do, while no client is in a
+category that counts as LNL's own (``charts.own_client_warning``).
 
 A choice in the address that isn't one (a mistyped or outdated link) is said at the top of the page
 (``charts.not_choices``), and the page shows what it opens on. The menus at the top of a tab follow to the next tab, in
@@ -423,7 +428,7 @@ Adding a report
 ---------------
 
 1. Write a function in ``analytics/reports.py`` that returns a ``Report``. One that covers the last few fiscal years
-   takes the ``Ask`` and goes in ``by_year``, which adds the *Years* menu. One of a fiscal year or any dates takes the
+   takes the ``Ask`` and goes in ``by_year``, which adds the *Years* and *Up to* menus. One of a fiscal year or any dates takes the
    period and the ``Ask`` and goes in ``dated``, which adds the menu of years and reads the dates. Any other takes the
    ``Ask`` and returns an ``Opened``: the report, its menus and what was wrong with the dates asked for, if anything.
 2. Add a ``Listed`` row to ``REPORTS``: its title, what it answers, what it covers and the function.

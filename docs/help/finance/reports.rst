@@ -80,7 +80,7 @@ Print, Save as PDF, or Download
   is not known yet, or doesn't apply, is an empty cell.
 
 The **Ledger** downloads too: filter it however you like, and the download has every entry those filters select, with
-every column.
+every column but *Services* and the receipt.
 
 
 The Funding Request Report Form
@@ -163,4 +163,4 @@ Reading a Report
 - **Fund balances adds up across.** As on the *Balances* tab, *Money out* and *Encumbrances* are in parentheses, so
   Opening + Money in + Money out + Transfers is the Closing, and Closing + Encumbrances is what is Available.
 
-`Last Modified: December 22, 2026`
+`Last Modified: December 25, 2026`

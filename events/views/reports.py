@@ -76,8 +76,8 @@ def my_group_report(request, group_id):
 
 
 def _write(request, event=None, group=None, report=None):
-    """The page. A draft of your own saves itself every few seconds (``autosave``) until it is handed in; anything else
-    changes only when it is saved, and the browser keeps a copy until then (``js/report_autosave.js``)."""
+    """The page. A draft of your own saves itself three seconds after the last key (``autosave``) until it is handed in;
+    anything else changes only when it is saved, and the browser keeps a copy until then (``js/report_autosave.js``)."""
     user = request.user
     about = event or group
     back = (reverse('events:detail', args=[event.pk]) if event is not None else group.get_absolute_url()) + '#reports'

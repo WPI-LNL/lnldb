@@ -8,8 +8,9 @@ Run once on production after the deploy, then delete this command and its test::
     (the Head Projectionist, with the VP, puts an x in the move column of each film)
     python manage.py projection_cleanup move events.csv    # shows what it will do, then asks
 
-It changes only the kind, never what a kind sets on a new event (LNL's own event, visibility, LNL Contact, price
-list), and each change is in the event's history. A row not marked, or an event changed since the list was made
+It changes only the kind, and takes off a sub-type that belongs to the old kind. It never changes what a kind sets on a
+new event (LNL's own event, visibility, LNL Contact, price list), and each change is in the event's history. A row not
+marked, or an event changed since the list was made
 (its history moved on, or it isn't an Event that books projection any more), is left alone. The file holds real
 event and client names: keep it off the repository and delete it when done.
 """

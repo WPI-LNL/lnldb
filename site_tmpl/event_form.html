@@ -5,7 +5,7 @@
 {% comment %}
     New event and Edit event (events.views.mkedrm), for a 2019 event. One page, no tabs, in the order a request comes
     in: the event, when and where, people, billing, then who can see it and the notes. Services are on a page of their own
-    (event_services.html), which a new event goes on to. Each field is here only
+    (event_services.html), which a new event goes on to (a rental of LNL's gear goes on to its pull list). Each field is here only
     if the person may see it (the form's FieldAccess), and a section with nothing in it isn't drawn. The list at the
     left jumps to a section and says which ones need fixing. Billing is folded on a new event, under a line saying what
     it will use (static/js/event-form.js writes that line). A 2012 event keeps form_crispy_event.html.

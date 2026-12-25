@@ -58,7 +58,7 @@ def ask_url(event, person=None):
 
 def remind(position):
     """Tell a newly made crew chief of a coming event to ask for a temp ID, unless they are covered or can't ask. Says
-    whether it would be new or an extension, and when they hold the office level."""
+    when it would extend one they have, and when they hold the office level."""
     event, person = position.event, position.person
     settings = TempIDSettings.load()
     days = span([event])

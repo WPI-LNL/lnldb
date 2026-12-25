@@ -59,6 +59,8 @@ def _digest():
     client = NS(retname="Students' Activities Board")
     return {
         'today': today, 'client_days': 30, 'approval_days': 14,
+        'ready_to_bill': [NS(name='Homecoming concert', url='/db/events/view/1237/', client=client,
+                             amount=Decimal('300.00'), not_sent=False, days=3)],
         'waiting_on_client': [NS(name='Spring Fling', url='/db/events/view/1234/', client=client,
                                  amount=Decimal('450.00'), received=None, days=41,
                                  last_sent=today - datetime.timedelta(days=41))],
@@ -103,9 +105,10 @@ SAMPLES = {sample.key: sample for sample in (
            'Event edited: Spring Fling & Battle of the Bands',
            lambda: {'event': _event(), 'body': 'Riley Moss edited this event.'}),
     Sample('generic', 'Any other message (status notices, crew and exec, PITs, invites)', 'emails/email_generic',
-           "We can't do your event",
-           lambda: {'body': "Hi,\n\nWe're sorry, but we can't do Spring Fling & Battle of the Bands.\n\n"
-                            "See it at https://lnl.wpi.edu/db/events/view/1234/"}),
+           "Event declined: Spring Fling & Battle of the Bands",
+           lambda: {'body': 'LNL has declined "Spring Fling & Battle of the Bands", on %s. You are still listed on it '
+                            "in case it is reopened.\n\nhttps://lnl.wpi.edu/db/events/view/1234/"
+                            % date_format(_event().datetime_start, 'l, F j, Y')}),
     Sample('meeting-notice', 'Meeting notice', 'emails/email_notice', 'Meeting notice',
            lambda: {'object': _notice()}),
     Sample('crew-list', 'Crew chief meeting crew list', 'emails/email_notice_cc', 'Crew list',
@@ -118,7 +121,7 @@ SAMPLES = {sample.key: sample for sample in (
            lambda: {'user': _member(), 'submitted_ip': '192.0.2.1', 'client_name': 'Chess & Go Club',
                     'email': 'chess@example.com', 'address': '100 Example Road', 'phone': '555-0100'}),
     Sample('billing-digest', "The Treasurer's billing digest", 'finance/emails/billing_digest',
-           'Billing digest: 3 to look at', _digest),
+           'Billing digest: 1 ready to bill, 1 waiting on the client, 1 waiting on approval, 1 to close', _digest),
 )}
 
 

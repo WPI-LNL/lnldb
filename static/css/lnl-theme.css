@@ -119,7 +119,7 @@
     --lnl-ok-strong: #59a14f;
     --lnl-alert-strong: #e15759;
 
-    --lnl-highlight-bg: #fff3b0;      /* a row linked to with #id, a found search term */
+    --lnl-highlight-bg: #fff3b0;      /* a row linked to with #id, selected text */
 }
 [data-bs-theme="dark"] {
     --lnl-text: #dde3e9;
@@ -321,7 +321,7 @@ code {
 
      Standard, 30px: page actions, form footers, filter bars, banners.
      Compact, 24px: inside running content (a table row, a row of a list, a card's
-     heading, an alert), where a taller button would push the line apart.
+     heading, an alert, a section's heading), where a taller button would push the line apart.
 
    btn-sm and btn-lg are folded into these two, so a stray one can't make a size of
    its own. The navbar keeps its own buttons. */
@@ -373,7 +373,7 @@ code {
     --bs-btn-hover-bg: var(--lnl-edit-bg-hover);
     --bs-btn-hover-border-color: var(--lnl-edit);
 }
-/* The same button for a step that turns something down (Deny). */
+/* The same button for a step that turns something down (Decline, I can't make it). */
 .btn-outline-danger {
     --bs-btn-color: var(--lnl-alert);
     --bs-btn-bg: var(--lnl-alert-bg);
@@ -1005,7 +1005,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     .lnl-film-showing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .lnl-film-showing-grid-past { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-/* ---- Email preview (site_tmpl/emails/preview.html) ------
+/* ---- Email preview (site_tmpl/emails/preview.html, and letter_edit.html beside the letter being written) ------
    The email in a frame as wide as a mail client's reading pane, and its plain-text part. The email draws its own
    colors, always light, so the frame is not themed. */
 .lnl-email-frame { display: block; width: 100%; max-width: 760px; height: 80vh; margin-bottom: 1.5rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); }
@@ -1064,8 +1064,8 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
     white-space: nowrap;
 }
 .lnl-page-title .lnl-status, .lnl-page-title .lnl-tag { vertical-align: .3em; }
-/* First in a table cell (a status column) a tag lines up with the column. */
 .table > tbody > tr > td > :is(p, ul, ol):last-child { margin-bottom: 0; }  /* Markdown in a cell */
+/* First in a table cell (a status column) a tag lines up with the column. */
 .table td > .lnl-tag:first-child, .table td > .lnl-status:first-child,
 .table td > a:first-child > .lnl-tag:first-child { margin-left: 0; }
 .lnl-status-attention { background: var(--lnl-warn-bg); color: var(--lnl-warn); border-color: var(--lnl-warn-border); }
@@ -1148,7 +1148,7 @@ tr.lnl-row-projection > *::after {
     pointer-events: none;
 }
 
-/* Bootstrap badges written by older templates and filters take the same shape. */
+/* No template writes a Bootstrap badge now (the tests ask for lnl-tag). One that comes back takes the same shape. */
 .badge {
     --bs-badge-font-size: var(--lnl-fs-label);
     --bs-badge-font-weight: 600;
@@ -1182,7 +1182,7 @@ tr.lnl-row-projection > *::after {
 .lnl-footer p { margin: 0; }
 
 /* ---- Icons -------------------------------------------------------------------
-   Bootstrap Icons sit a little low next to 14px text; this lines them up with it. */
+   Bootstrap Icons sit a little low next to the words beside them; this lines them up. */
 .bi { vertical-align: -0.1em; }
 
 /* ---- Labels --------------------------------------------------------------------
@@ -1399,8 +1399,8 @@ span.flatpickr-weekday {
 .flatpickr-time input, .flatpickr-time .flatpickr-time-separator, .flatpickr-time .flatpickr-am-pm { color: var(--bs-body-color); }
 .flatpickr-time input:hover, .flatpickr-time input:focus,
 .flatpickr-time .flatpickr-am-pm:hover, .flatpickr-time .flatpickr-am-pm:focus { background: var(--lnl-surface-tint); }
-/* The box flatpickr shows: the browser's calendar or clock icon at its right, so it reads as a date or a time even
-   empty. An error's own icon takes its place. */
+/* The box flatpickr shows: a calendar or clock icon at its right (--lnl-icon-date, --lnl-icon-time), as the browser's
+   own box has, so it reads as a date or a time even empty. An error's own icon takes its place. */
 .lnl-when { padding-right: 2rem; background-repeat: no-repeat; background-position: right .625rem center; background-size: .875rem; }
 .lnl-when-date { background-image: var(--lnl-icon-date); }
 .lnl-when-time { background-image: var(--lnl-icon-time); }
@@ -1414,7 +1414,7 @@ span.flatpickr-weekday {
 }
 .lnl-when-foot .btn-link { text-decoration: none; }
 
-/* EasyMDE (meeting minutes, agendas) */
+/* EasyMDE (every Markdown box: an event's description and notes, minutes and agendas, crew chief reports, letters) */
 /* Its toolbar names Font Awesome icons (fa fa-bold), and would fetch Font Awesome from a CDN to draw them. The site
    loads nothing from a CDN (EASYMDE_OPTIONS turns the fetch off), so the same classes are drawn here with the
    Bootstrap Icons font every page already has, each the code point of the Bootstrap icon named beside it.
@@ -1693,9 +1693,10 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
 }
 .lnl-cal-chip:hover { border-color: var(--lnl-button-border-hover); background: var(--lnl-button-bg-hover); }
 .lnl-cal-chip .form-check-input { margin: 0; cursor: pointer; }
-/* Events is a split chip: its tick box, and a chevron that opens its menu (which events, their occurrences, the undecided
-   ones, the partition switch), floating over the page like every menu. What the menu narrows the events to is said on
-   the chip, in quieter words, so it is never hidden. */
+/* Events is a split chip: its tick box, and a chevron that opens its menu (where the events stand, their occurrences,
+   only the ones that need a chief, the partition switch), floating over the page like every menu. What the menu narrows
+   the events to is said on the chip, in quieter words, so it is never hidden. Meetings is split the same way when there
+   are meeting types to choose. */
 .lnl-cal-split { display: inline-flex; }
 .lnl-cal-split > .lnl-cal-chip:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .lnl-cal-split > .lnl-cal-more {
@@ -1900,7 +1901,7 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
     /* A list that opens with the status still begins each card with the event's name. */
     .lnl-stack-table > tbody > tr:has(> td[data-col="state"] ~ td[data-col="event_name"]) { display: flex; flex-direction: column; }
     .lnl-stack-table > tbody > tr > td[data-col="event_name"] { order: -1; }
-    /* A heading row over a group of rows (Bill in bulk's client), and a cell that only fills a column on a desktop. */
+    /* A cell that only fills a column on a desktop (beside the client's name in Bill in bulk's heading rows). */
     .lnl-stack-table > tbody > tr > td[data-col="spacer"] { display: none; }
     /* A long list (a multi-bill's events) shows three lines; the record's own page has the rest. */
     .lnl-stack-table > tbody > tr > td.lnl-clamp-phone {
@@ -2174,7 +2175,7 @@ input.form-select::placeholder { color: var(--bs-secondary-color); }  /* crispy 
 }
 .lnl-picker-remove:hover { color: var(--bs-emphasis-color); background: var(--lnl-border); }
 .lnl-picker-remove:focus-visible { outline: 2px solid var(--bs-focus-ring-color); outline-offset: 0; }
-/* A field whose section heading already names it (Agenda, Attendance, Repeat) keeps its
+/* A field whose section heading already names it (the meeting form's Agenda and Attendance) keeps its
    label for screen readers only. */
 .lnl-label-hidden .form-label {
     position: absolute !important;

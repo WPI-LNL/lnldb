@@ -24,8 +24,8 @@ something needs fixing when you save, it says which part it is in. Check the hel
    tab, so setup crew can check in to it. The 25Live reference code is on the event's 25Live page.
 #. **People:** The *requester* is the one person LNL talks to about the event, and the client emails go to them. The
    *clients* are the organizations it is for. The *LNL contact* is responsible for it overall; left empty, a new event
-   gets the officer its kind names. Type a name in a box and pick it from the results. A box that takes one name shows
-   it in the box, with an × to change it; *Clients* takes several, each shown above the box with its own ×. If the
+   gets the one its program or kind names. Type a name in a box and pick it from the results. A box that takes one name
+   shows it in the box, with an × to change it; *Clients* takes several, each shown above the box with its own ×. If the
    requester isn't a member of one of the clients, you are asked after saving whether to add them. Only do that for
    someone who should see that client's events and billing. Under the clients, each one's details on file are shown, and
    the payer's too: its email, person in charge, phone and worktag. Check them with the client while you have them, and
@@ -100,4 +100,4 @@ LNL's Own Events
 Tick `LNL's own event` when LNL is putting something on itself, such as a weekend film. Nobody is billed, whatever
 client the event is on. It can't be ticked once the event has a bill.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 25, 2026`

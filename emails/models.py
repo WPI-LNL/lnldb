@@ -22,9 +22,10 @@ class MeetingNoticeMail(models.Model):
 
 @reversion.register()
 class Letter(models.Model):
-    """The words of one letter officers edit on the site: its subject and Markdown body, with placeholders. Which
-    letters there are, their placeholders and who may edit each are in ``emails/letters.py``. Every save is kept by
-    django-reversion, so an older wording can be put back."""
+    """The words of one letter officers edit on the site: its subject and body, with placeholders. The body is
+    Markdown, or plain text for a bill's draft, and the subject is empty for a part of an email whose subject is written
+    in code. Which letters there are, their placeholders and who may edit each are in ``emails/letters.py``. Every save
+    through the editor is kept by django-reversion, so an older wording can be put back."""
     key = models.CharField(max_length=32, unique=True, editable=False)
     subject = models.CharField(max_length=200)
     body = models.TextField()

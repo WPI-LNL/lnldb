@@ -6,7 +6,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 
 ## Where the code is
 
-- `models.py`: `BaseEvent` and its two subclasses, clients, services and price lists, crew chiefs, hours, reports, attachments, survey, office hours, check-in.
+- `models.py`: `BaseEvent` and its two subclasses, kinds, terms, programs and groups, places, clients, services and price lists, crew, hours, reports, attachments, documents, the pull list, survey, office hours, check-in, calendar notes.
 - `workflow.py`: every status change (`move`), and which moves exist. `states.py`: the statuses. `notices.py`: who is told about each. `views/steps.py`: the pages that make the moves. `edits.py`: who is told that an event's details, charges or files were edited.
 - `lists.py`: what each event list holds, who may open it and its columns. The list and Home both read it.
 - `visibility.py`: who can see an event. `progress.py`: the sentence at the top of the event page, and what is missing on each tab.
@@ -21,10 +21,10 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - `surveys.py`: who may answer a client's survey, whether one will be sent, what it asks and what the answers come to.
 - `reports.py`: who owes a crew chief report. `views/reports.py`: writing them, crew notes and reminders. `reminders.py`: sending one.
 - `views/flow.py`: details, hours, the event page (`viewevent`, template `uglydetail.html`, a partial per tab in `partials/_event_tab_*.html`), and the client's Workday form. `jobs.py`: the scheduled jobs.
-- `views/mkedrm.py`: New and Edit (one view, `eventnew`). Neither has services: a new event goes on to the services page, or a rental of LNL's gear (a kind with `priced_by_gear`) to its pull list, where its lines are priced. `views/copies.py`: Duplicate. `views/list.py`: the event list. `views/my.py`: `/my/` pages. `views/orgs.py`: clients. `views/indices.py` and `home.py`: Home. `views/access.py`: the checks that open a page about one event (may they see it, may they change it, is it closed).
+- `views/mkedrm.py`: New and Edit (one view, `eventnew`). Neither has services: a new event goes on to the services page, or a rental of LNL's gear (a kind with `priced_by_gear`) to its pull list, where its lines are priced. `views/copies.py`: Duplicate. `views/list.py`: the event list, the public list and the Calendar page. `views/my.py`: `/my/` pages. `views/orgs.py`: clients. `views/indices.py` and `home.py`: Home, and the survey dashboard. `views/access.py`: the checks that open a page about one event (may they see it, may they change it, is it closed).
 - `office_hours.py`: officers' office hours, one set per term, and who shows (only people on exec). The calendars, the profile page and the API all ask it.
 - `terms.py`: WPI's terms, which term a day counts in (breaks included), and the terms and breaks on calendars. Ask `terms.term_for`, never compare dates to term letters yourself.
-- `perms.py`: the object permission rules. `entries.py`: what goes on each calendar. `cal.py`: the feeds, calendar JSON and invites drawn from it. `signals.py`: the "you're on the crew" notice, and clearing the kept terms.
+- `perms.py`: the object permission rules. `entries.py`: what goes on each calendar. `cal.py`: the `.ics` feed, calendar JSON and invites drawn from it. `signals.py`: the "you're on the crew" notice, and clearing the kept terms.
 - `forms.py`: every form, with who may change each field. `lookups.py`: the client pickers. `live25.py`: 25Live links. `charts.py`: the survey dashboard. `management/commands/`: one-time clean-ups for the deploy, and `load_terms`, which reads `data/*.csv`.
 
 ## Rules that are easy to break

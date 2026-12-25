@@ -30,7 +30,7 @@ You can also go to `Projection` > `Films` > `Showings` and click `New film showi
   added to one night by hand, such as 16mm, stays. A film format is in the nights' names, as in
   *LNL Presents: Jaws in 35mm #1*; digital isn't: *LNL Presents: Jaws #1*.
 - **Presents line**: what goes above the title. It starts as *LNL Presents*. For a showing with a client, say who, for
-  example *SocComm and LNL present*.
+  example *Film Society and LNL present*.
 - **Rating**, **Runtime** (in minutes) and **Blurb**: for the public page. A film shown before starts with its last
   run's year, blurb, rating and runtime when the bulk form makes it.
 - **Poster**: an image file under 25 MB, made at 11x17 portrait, at least 660×1020 pixels. A poster of another shape
