@@ -270,7 +270,7 @@ for one event.
 
 Every report is written and changed on one page (``cc_report.html``, ``forms.ReportForm``), an event's or a whole
 group's. Your own report saves itself as a draft while you write it (``static/js/report_autosave.js``). Only its author
-sees a draft, and it counts as missing. Once it is handed in, and for a report in someone else's name, typing is not
+sees a draft (in the admin a superuser does too), and it counts as missing. Once it is handed in, and for a report in someone else's name, typing is not
 saved as it goes, since that would change what officers read: a copy stays in the browser, and the next visit offers to
 put it back unless the report already says the same. Typing never writes over a copy that is still on offer. The line
 beside the buttons always says which of the two it is. The box is ``forms.ReportEditor``: the site's markdown editor,
@@ -553,6 +553,10 @@ Permissions come from two places, and most views check both:
   any events row. It keeps rows, never an answer about a person. A change made with ``update()`` or ``bulk_create()``
   sends no signal, so code that changes an event's crew, clients or hours that way must not ask the same event object
   afterwards: load the event again.
+
+The Django admin's event pages show all of an event, so they open only for someone who holds
+``view_hidden_event``, ``event_view_sensitive`` and ``view_event_billing`` as well as the admin's own permission
+for the model (``admin.SeesAllOfAnEvent``). Officers hold all three.
 
 The ties, in short:
 
@@ -941,7 +945,8 @@ For that the feed sends both sides of the partition, a film and its parts marked
 ``needsChief`` the ones that need a crew chief. A break or any academic date of more than a day is drawn as a shade over
 its days rather than an entry, a note's name a link to it. The ticks are remembered in the browser for each calendar
 (``localStorage``); an address with ``?show=`` wins. The public feed sends plain text, as the members' does, and the
-public page's key has only ``cal.PUBLIC_STAGES``. Each entry of the JSON says its ``kind``. An event and its parts share
+public page's key has only ``cal.PUBLIC_STAGES``, and the public feed sends no other stage or color: an event that
+is past Confirmed before it ends stays confirmed there, since its review and its bill are for members. Each entry of the JSON says its ``kind``. An event and its parts share
 ``together`` (their group's, when the event is in one, so a whole group goes together); a part carries its own name and
 its event's, and an event the number of parts it shows on calendars, and its tooltip starts with what it goes with (*One
 of 3 occurrences of Spring Musical · In Spring Weekend*). The group's name is left off the public calendar. On the

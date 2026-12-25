@@ -212,7 +212,22 @@ class VisibilityByHand:
         super().save_model(request, obj, form, change)
 
 
-class EventAdmin(VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin):
+class SeesAllOfAnEvent:
+    """An event's admin pages show all of it: a hidden event, its internal notes and who pays. So they open only for
+    someone who may see all of that on the site, as well as holding the admin's own permission."""
+    SEES_ALL = ('events.view_hidden_event', 'events.event_view_sensitive', 'events.view_event_billing')
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.has_perms(self.SEES_ALL) and super().has_view_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.has_perms(self.SEES_ALL) and super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.has_perms(self.SEES_ALL) and super().has_delete_permission(request, obj)
+
+
+class EventAdmin(SeesAllOfAnEvent, VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin):
     # django-polymorphic's child admin picks its own history templates, ending in Django's,
     # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
     object_history_template = "reversion/object_history.html"
@@ -223,7 +238,7 @@ class EventAdmin(VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin):
     raw_id_fields = [*PEOPLE, 'crew', 'crew_chief']
 
 
-class Event2019Admin(VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin):
+class Event2019Admin(SeesAllOfAnEvent, VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin):
     # django-polymorphic's child admin picks its own history templates, ending in Django's,
     # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
     object_history_template = "reversion/object_history.html"
@@ -277,7 +292,7 @@ def change_kind(kind):
     return action
 
 
-class BaseEventAdmin(VersionAdmin, PolymorphicParentModelAdmin):
+class BaseEventAdmin(SeesAllOfAnEvent, VersionAdmin, PolymorphicParentModelAdmin):
     """The admin's event list. Opening an event shows the admin for its own model, 2012 or 2019."""
     child_models = models.Event, models.Event2019
     list_display = ('event_name', 'kind', 'state', 'visibility', 'datetime_start')
@@ -463,6 +478,14 @@ def by_number(*names):
     return type('ByNumberAdmin', (admin.ModelAdmin,), {'raw_id_fields': names, 'list_select_related': names})
 
 
+class ReportAdmin(by_number('event', 'group', 'crew_chief')):
+    """Crew chief reports. A draft is its author's alone until it is handed in, here as on the site."""
+
+    def get_queryset(self, request):
+        reports = super().get_queryset(request)
+        return reports if request.user.is_superuser else reports.exclude(Q(draft=True) & ~Q(crew_chief=request.user))
+
+
 class ExtraInstanceAdmin(admin.ModelAdmin):
     """An extra on an event. The list shows its price, which only the event itself can tell: loaded by a join, a 2019
     event would come without its price list."""
@@ -478,7 +501,7 @@ admin.site.register(models.Location, LocAdmin)
 admin.site.register(models.Event, EventAdmin)
 admin.site.register(models.Event2019, Event2019Admin)
 admin.site.register(models.BaseEvent, BaseEventAdmin)
-admin.site.register(models.CCReport, by_number('event', 'group', 'crew_chief'))
+admin.site.register(models.CCReport, ReportAdmin)
 admin.site.register(models.ReportPrompt, ReportPromptAdmin)
 admin.site.register(models.ClientCategory, ClientCategoryAdmin)
 admin.site.register(models.Organization, OrgAdmin)

@@ -667,6 +667,10 @@ line is decided about when the line was, so ``draw_from_encumbrance()`` hands
 the line's overrides to the new entry (``inherit_overrides()``) with their
 original reason and author, and a line that SGA has since put back to pending
 or denied doesn't stop it. A credit put back on an encumbrance is the same.
+Once the money is on its bank line it can count on the other side from its
+account, for the reason written on the encumbrance: that is recorded then as a
+``partition-crossed`` override, whether the charge took part of the line or the
+whole of it.
 
 On the queue the box is drawn by ``queue.js`` from the row's JSON
 (``checks_payload``), inside the row's form so its fields post with the next
@@ -876,6 +880,15 @@ is a common mistake. Four things only spreadsheets do are handled there:
 Reading ``.xlsx`` needs ``openpyxl``, which is in ``requirements.txt``. If it
 is missing the importer says so and points at CSV rather than failing obscurely.
 
+A workbook is read only up to the size of a real export: 50 MB once unpacked
+(``XLSX_MAX_UNPACKED``) and two million cells over all its sheets, an empty row
+counted as one (``XLSX_MAX_CELLS``). Past either the importer says it is not a
+Workday export and reads no further, and a sheet damaged part way down gets the
+same kind of message as a workbook that won't open. Each file inside the
+workbook is read no further than the size that file gives for itself. openpyxl parses a workbook's XML with
+``defusedxml``, which the site installs for single sign-on;
+``tests/test_files_in.py`` fails if that guard is ever missing.
+
 Line identity
 ~~~~~~~~~~~~~
 
@@ -955,7 +968,9 @@ replayed by anyone else. They are consumed on confirmation, deleted on cancel,
 and expire after six hours (``STAGING_MAX_AGE``): a confirmation left open
 overnight should not import itself in the morning unseen. ``read_staged``
 refuses and deletes one that old when it is confirmed, and the next upload
-purges any left behind.
+purges any left behind. A token is only ever the name of a file straight inside
+that folder: any other name is no staged upload, and is neither read nor
+deleted.
 
 Two cases skip the question, because it would be asking twice: *Preview only*,
 which is already a request to look and not touch, and a file with no new lines,
@@ -3528,7 +3543,9 @@ Permissions
     Request Report Form's PDF, which has the receipts in it. Separate from
     ``view_subledger`` because a receipt is a scan of somebody's purchase,
     which is a narrower thing to hand out than a ledger row. Exporting the
-    books file needs it to put the receipts in.
+    books file needs it to put the receipts in. The admin's page of an entry
+    has the receipt's box only with it, and the list of entries can't be
+    narrowed by a receipt without it.
 
     The check is on the file, not only on the link. Every link to a receipt,
     the one above the upload box included, goes to the receipt page
@@ -3543,7 +3560,9 @@ Permissions
 
     An upload may be any document or picture up to 25 MB, but not a web page
     or script (``models.check_receipt_upload``, which every form that takes a
-    receipt runs). A file kept from before is left alone. The files
+    receipt runs). It goes by the name the file will be kept under, which the
+    file store tidies first, and not by the name as uploaded. A file kept from
+    before is left alone. The files
     themselves stay in ``finance/receipts/`` under the media folder, so the web
     server must not serve that folder itself (see *Private folders* in
     ``docs/develop/deploy.rst``).
@@ -3715,7 +3734,10 @@ when the next file is uploaded.
    not know is reported and left out; a missing one leaves the field's default.
    A CSV that isn't UTF-8, or a number, date or true/false that can't be read
    (a spreadsheet can write them another way when it saves), stops the import,
-   naming the file, the column and the first such value.
+   naming the file, the column and the first such value. So does a file whose
+   sheets unpack to more than 200 MB (``MAX_SHEETS_BYTES``), or one stored file
+   larger than that (``MAX_STORED_BYTES``): the books are a small part of it.
+   Each file in the zip is read no further than the size it gives for itself.
 2. **The check** runs the whole import inside a transaction and rolls it back,
    so it changes nothing. It lists what stops the import first: books here that
    are not empty, and every event, client, person or multi-bill it cannot find.
@@ -3759,7 +3781,8 @@ Nothing is guessed:
   The project tree is rebuilt afterwards.
 * **Receipts** come from ``files/`` in the zip, checked against the manifest, and
   are saved into private storage. A receipt the file left out leaves its row with
-  none, and the report lists them.
+  none, and the report lists them. A row can only name a file in finance's own
+  folder of the store (``finance/``): any other name stops the import.
 * **History** comes with each record: its past versions are attached to its id
   here, in revisions of their own with their dates, people and comments. The row
   numbers inside a stored row (its own, and its links to Workday lines, funds,
@@ -3767,7 +3790,9 @@ Nothing is guessed:
   numbers the file carries; a field that no longer exists is left as it is, and a
   version with a link that can't be found here keeps that link's old number and
   is counted in the report. History pages already cope with versions that no longer fit
-  (``RevertError``). Bills' history comes only with their billing (below).
+  (``RevertError``). A record's history holds only that record: a past version
+  that is anything but a row of the record it is filed under is left out, with
+  a warning that counts them. Bills' history comes only with their billing (below).
 * **The import is a revision of its own**: everything it wrote is saved in one
   revision, "Imported from <file>", by whoever ran it, so each record's history
   shows the day it arrived. *Replace the books* deletes the history of the rows
@@ -3776,7 +3801,9 @@ Nothing is guessed:
 **The figures are checked** before anything is kept: the rows and sums of each
 file loaded, and the entries by fund, by funding request line and by fiscal year,
 counted over the rows the import wrote, must equal ``totals.csv``, or the import
-rolls back. Balances are compared and listed but never stop it: they depend on
+rolls back. A ``totals.csv`` that is missing or empty, or has no count of rows
+for a sheet the import loads, can't be checked against, and the report warns
+of it. Balances are compared and listed but never stop it: they depend on
 which events are paid, and without the file's billing the bills are the
 target's own. Workday
 lines whose fingerprint differs under this lnldb's rules are counted in a
@@ -3944,12 +3971,14 @@ books and for development.
     See *The weekly billing digest*.
 
 ``finance_books export``, ``check``, ``import``
-    Writes the books file, and checks or imports one; see *The books file*.
+    Writes the books file, and checks or imports one; see *The books file*. The
+    file it writes can be read only by the account that ran it.
 
 ``import_real_events``
     Imports real event names from the production site's public API, to measure
     how often a billing memo names an event that exists. It refuses to run with
-    ``DEBUG`` off.
+    ``DEBUG`` off. From a ``dumpdata`` file (``--file``) it takes only the events
+    anyone may see: Public ones that are not tests.
 
 Known limits and open questions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

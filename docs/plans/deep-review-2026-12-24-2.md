@@ -28,6 +28,7 @@ Eight readers, one for each part of the code, in every sweep. Each reads everyth
 - Sweep 2, speed: done. 4,494 tests, the same three failing. `flake8` clean, the docs build with their one known warning. No migration. Nothing ran on MySQL (no server on the review machine).
 - Sweep 3, structure: done. 4,658 tests, the same three failing. `flake8` clean, the docs build with their one known warning. No migration.
 - Sweep 4, documentation: done. 4,665 tests, the same three failing. `flake8` clean, the docs build with their one known warning and no broken source link (262 before). No migration.
+- Sweep 5, security: done. 4,743 tests, the same three failing and one skipped (it checks a file's mode, which Windows doesn't have). `flake8` clean, the docs build with their one known warning. No migration. The findings are in the private file beside this one, which is never committed.
 
 ## Summary
 
@@ -354,6 +355,38 @@ They also sampled about 150 statements nobody had changed and found five wrong, 
 **For the other branch.** The agent files (`CLAUDE.md` in each area, `DESIGN.md`, the skills) belong to the session working on `agent-docs`. They were checked line by line and 38 wrong or incomplete lines were sent to it, with the places where the two branches' docs will conflict and which side is true.
 
 **Sent on to later sweeps:** 4 privacy leads to sweep 5 and about 45 places where the docs were right and the code looks wrong to sweep 6 (for example: the yearly workbook's crew-hours and days of notice count differently from the charts; a crew list form shows the meeting notice's 24-hour warning; nobody is emailed about a server error unless Sentry is set up, though the error page says the Webmaster hears).
+
+### Sweep 5: Security
+
+**The findings are not in this file.** The repository is public and production still runs the code from before these fixes, so what was found, the steps and the questions are in `deep-review-2026-12-24-2-private.md`, which git never tracks. Read it before merging or deploying. This section says only what was covered and what changes for the people who use the site.
+
+**What was covered.** Eight readers asked every route of the site, with each method it takes, as every kind of person, on a scratch copy of the database: about 19,600 address, method and person pairs across 600 routes (signed out, no membership, each member group, each role group, a client's owner and its people, the payer's people, crew, a crew chief, an officer with the page's own permission taken away, an officer, a superuser). Beside those went 2,766 direct permission questions of the events rules and 4,140 status-step posts. Then they went past the routes: another record's id in every address, field and formset row; fields a page does not show, posted anyway; every place a private thing can appear (pages, search, pickers, feeds, the public API, exports, PDFs, emails, the Django admin as staff who are not superusers); typed markup in about 40 kinds of field over several hundred pages; formulas in every CSV and workbook; redirects to an outside address; every POST without its token; GETs that change something; the same request twice and from two threads; uploads; the sign-in limit and password reset; the Slack callback; single sign-on's addresses with every outside connection cut; the settings against `check --deploy`; the tree and the whole git history for the shapes of keys.
+
+**What came of it.** The documented rule held on all but a handful of the pairs. About 40 changes were made, each with a test that the wrong person is refused and the right one still gets in, and each test fails on the code before. 78 tests are new. Most of what was closed needed a permission given by hand, a file made on purpose, or database access; none of it was being used on the copy.
+
+**Checked by two reviewers** who had not seen the work. Each reproduced the findings on the old code and tried to get through every fix by another road. Four fixes did not hold and were mended, two were too strict and were loosened (one would have refused ordinary phone photos), and five more small things were found and fixed. Their comparisons of old against new: 432 pages as an officer, a crew chief and a client have the same statuses and the same query counts; 459,796 permission answers are the same but the ones meant to change; 76,944 past versions in history open exactly as before; a real exported books file and a full year of Workday import to the same rows; the members' calendar is byte for byte the same.
+
+**What people will notice**
+
+- **Sign-in:** the count of wrong passwords now lasts its 15 minutes whatever else the site is doing (`CACHES['tries']`).
+- **Pictures:** a picture over 65 megapixels is refused with a message. A picture typed in Markdown shows only when its address is a picture file of this site; anything else is a link.
+- **Files:** a private file stored from now on has no extension in its stored name (people still download it under its own name). A replaced meeting file can be 20 MB at most, like a new one. A receipt is judged by the name it will be kept under.
+- **Workday imports:** a workbook is read up to 50 MB unpacked and two million cells, far above a real export.
+- **The books file:** an import refuses a row that names a file outside finance's folder, leaves out a past version that is not a row of its own record, and no longer crashes when billing is taken from a file exported without files.
+- **The Django admin:** an event's pages there open only for someone who also holds the site's three permissions for seeing all of an event (officers do). A crew chief report not yet handed in is its author's there too. A kept analytics report's figures and a receipt's name show there only to whoever may see them on the site.
+- **The public calendar** shows an event as confirmed from then until it ends; what happens to it after that is for members.
+- **Meetings:** a waiting notice that the job has just taken can no longer also be sent or canceled from its page, so it goes once.
+- **Letters:** a link typed without the site's address (`[the calendar](/list)`) now gets it, where it used to go out dead.
+
+**Plain bugs fixed on the way:** unticking Staff status in the admin with a mistake elsewhere on the form gave an error page; a charge that took the whole of an encumbrance line did not record the override its part would have; `import_real_events --file` could not read a dump of today's events; the Slack callback and the Snipe client each answered one kind of bad input with an error page.
+
+**Questions.** 21 wait in the private file, most important first. Two are of medium weight (how single sign-on matches an account, and who may change a login), and one list is of things to tidy by hand on production's groups. Nothing was loosened or tightened on a guess.
+
+**Not checked:** nothing on MySQL (row locks were read, not run; SQLite turns a second writer away by itself); two truly simultaneous requests; a real browser, mail server, Microsoft sign-in, Sentry, Slack or S3; production itself, its groups, its web server and its settings files; known problems in the pinned packages (no audit tool here, and it needs the network); real WeasyPrint. One new test checks a file's mode and runs only on Linux, so CI is the first to run it.
+
+**For the other branch.** `agent-docs` changes some of the same files. The hunks were kept apart from its hunks and new tests went into new files where it edits the old ones. It was told which functions changed, and nothing else.
+
+**Sent on to sweep 6:** about ten plain bugs met on the way (three finance addresses answer an error for an absurdly large id; one bad stored email address stops a meeting's later invites; several GETs change something small and are now fetched ahead).
 
 ## Left alone
 

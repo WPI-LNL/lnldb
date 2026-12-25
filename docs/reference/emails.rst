@@ -26,7 +26,9 @@ How it works
   with placeholders such as ``{first_name}``, filled by ``letters.fill`` and never by Django's templates; a list fills
   one ``- item`` line each. The Markdown style ``email`` (settings, drawn by ``data.markdown.render``) shows typed HTML
   as text, makes bare links and addresses into links and keeps new lines; ``letters.to_html`` writes the inline styles
-  on each block, and ``letters.to_text`` writes out links for the text part. Both go into ``emails/email_letter``. A
+  on each block, and ``letters.to_text`` writes out links for the text part. Both put the site's address before a link
+  or a picture typed without one (``[the calendar](/list)``), since a mail client has no site to open it on. Both go
+  into ``emails/email_letter``. A
   subject is filled by ``letters.fill_subject``, which keeps it to one line, since a list placeholder there would break
   the email's header; every other email's subject goes through ``generators.one_line`` for the same reason. ``{% letter
   %}`` fills its HTML with the values escaped (``letters.escape_markdown``), since they are what people typed, such as

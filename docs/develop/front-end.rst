@@ -56,8 +56,8 @@ Icons instead. A new toolbar button needs a rule there, or it has no icon. Its *
 
 **Markdown** goes on a page only through the ``|markdown`` filter (``{% load markdown_deux_tags %}``), and in an email
 through ``letters.to_html``. Both call ``data.markdown.render``, which keeps the elements and attributes listed there and
-nothing else, makes a picture from another site a link to it, and shows a text too long or too tangled to format as it
-was typed. Never mark Markdown's HTML safe another way. A new extra in ``MARKDOWN_DEUX_STYLES`` that makes other HTML
+nothing else, makes a picture from another site a link to it (and one of this site whose address is not a picture
+file: ``/media/films/poster.png`` is shown, a page's address is a link), and shows a text too long or too tangled to format as it was typed. Never mark Markdown's HTML safe another way. A new extra in ``MARKDOWN_DEUX_STYLES`` that makes other HTML
 needs its elements added to that list.
 
 ``500.html`` is the one exception: it is drawn while the site is failing, so it uses no variables, stands alone and

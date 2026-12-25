@@ -45,8 +45,9 @@ if GIT_RELEASE is None:
     GIT_RELEASE = git_sha(from_root('.')) or "unknown build"
 
 # Error reports go to Sentry when SENTRY_DSN is set. The Django integration turns itself on
-# and reports unhandled errors with the signed-in user; the logging integration also reports
-# anything logged at ERROR or above.
+# and reports unhandled errors with the signed-in user, what the form sent and the values the code
+# held (docs/develop/deploy.rst says what that means for who may open the Sentry project); the
+# logging integration also reports anything logged at ERROR or above.
 SENTRY_DSN = env.str("SENTRY_DSN", default="")
 if SENTRY_DSN:
     import sentry_sdk
@@ -605,7 +606,15 @@ CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
         'LOCATION': 'lnldb-cache'
-    }
+    },
+    # Tries at a password or a reset email are counted in a cache of their own (data/backends.py), so a count lasts
+    # its 15 minutes whatever else the site keeps. A test run counts in the shared one, so a test that empties the
+    # cache starts its counts again too.
+    'tries': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'lnldb-cache' if TESTING else 'lnldb-tries',
+        'OPTIONS': {'MAX_ENTRIES': 50000},
+    },
 }
 
 MPTT_ADMIN_LEVEL_INDENT = 20

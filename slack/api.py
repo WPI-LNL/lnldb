@@ -126,7 +126,11 @@ def handle_event(request):
     if not settings.SLACK_SIGNING_SECRET:
         logger.error("A Slack event was refused because SLACK_SIGNING_SECRET is not set")
         return HttpResponseForbidden()
-    if not SignatureVerifier(settings.SLACK_SIGNING_SECRET).is_valid_request(request.body, request.headers):
+    try:
+        signed = SignatureVerifier(settings.SLACK_SIGNING_SECRET).is_valid_request(request.body, request.headers)
+    except (ArithmeticError, TypeError, ValueError):  # a timestamp or signature the check itself can't read
+        signed = False
+    if not signed:
         return HttpResponseForbidden()
 
     payload = json.loads(request.body)

@@ -305,6 +305,28 @@ class CalendarTests(ViewTestCase):
         meeting = next(row for row in rows if row['kind'] == 'meeting')
         self.assertEqual((meeting['title'], meeting['url']), ('General meeting', ''))  # its page is for members
 
+    def test_the_public_calendar_stops_at_confirmed(self):
+        """Where an event is with its review and its bill is for members. The public calendar keeps it confirmed, and its
+        parts with it."""
+        from finance.models import Billing
+        self.allow('view_events')
+        billed = self.show('Billed early', state=State.REVIEWED)
+        Billing.objects.create(event=billed, amount=100, date_billed=timezone.localdate())
+        self.show('Reviewed early', state=State.REVIEWED).occurrences.create(
+            name='Load in', start=self.start - HOUR, end=self.start)
+        self.show('Marked early', state=State.HAPPENED)
+        public = {row['title']: row for row in self.rows('cal:api-public')}
+        members = {row['title']: row for row in self.rows('cal:api-everything', show='event,part,' + ','.join(cal.STAGES))}
+        for name, stage, color in (('Billed early', 'done', 'cal-status-awaiting-payment'),
+                                   ('Reviewed early', 'done', 'cal-status-to-be-billed'),
+                                   ('Load in for Reviewed early', 'done', 'cal-status-to-be-billed'),
+                                   ('Marked early', 'review', 'cal-status-happened')):
+            with self.subTest(name):
+                self.assertEqual(public[name]['stage'], 'confirmed')
+                self.assertEqual(public[name]['className'].split()[1:], ['cal-status-confirmed'])
+                self.assertEqual((members[name]['stage'], members[name]['className'].split()[1]), (stage, color))
+        self.assertLessEqual({row['stage'] for row in public.values() if 'stage' in row}, set(cal.PUBLIC_STAGES))
+
     def test_the_meetings_menu_and_which_meetings_are_public(self):
         self.allow('view_events', 'list_mtgs')
         MeetingType.objects.filter(name='General').update(public_name='General Body Meetings', public_order=1)

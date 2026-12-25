@@ -28,6 +28,7 @@ of them changes on a schedule that has nothing to do with deploys. What stays ha
 """
 import datetime
 import hashlib
+import os
 import re
 import time
 from collections import defaultdict, namedtuple
@@ -36,7 +37,7 @@ from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 import reversion
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
-from django.core.exceptions import ValidationError
+from django.core.exceptions import SuspiciousFileOperation, ValidationError
 from django.core.validators import MinValueValidator, RegexValidator
 from django.db import DatabaseError, models, transaction
 from django.db.models import Count, OuterRef, Prefetch, Q, Subquery, Sum, Value
@@ -44,7 +45,7 @@ from django.db.models.functions import Coalesce, Round
 from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
-from django.utils.text import slugify
+from django.utils.text import get_valid_filename, slugify
 from mptt.models import MPTTModel, TreeForeignKey
 
 from data.dates import day_end, midnight
@@ -3248,10 +3249,17 @@ def check_receipt_upload(receipt):
     What a receipt or quote being uploaded may be: any document or picture up
     to ``RECEIPT_MAX_BYTES``, and never a web page. A file already kept is left
     as it is, so an old entry can still be saved.
+
+    The name looked at is the one the file will be kept under: the file store
+    tidies an uploaded name first (``get_valid_filename``).
     """
     if getattr(receipt, '_committed', True):
         return
-    if receipt.name.lower().endswith(RECEIPT_REFUSED_EXTENSIONS):
+    try:
+        kept_as = get_valid_filename(os.path.basename(receipt.name)).rstrip('.').lower()
+    except SuspiciousFileOperation:
+        raise ValidationError("This file's name can't be kept. Rename it and attach it again.") from None
+    if kept_as.endswith(RECEIPT_REFUSED_EXTENSIONS):
         raise ValidationError("A web page can't be kept as a receipt. Save it as a PDF and attach that.")
     if receipt.size > RECEIPT_MAX_BYTES:
         raise ValidationError("This file is larger than %s MB. Attach a smaller scan."

@@ -14,7 +14,9 @@ import os
 import shutil
 
 from django.conf import settings
+from django.core.exceptions import SuspiciousFileOperation
 from django.core.management.base import BaseCommand, CommandError
+from django.utils._os import safe_join
 
 from data.storage import inside_public, private_fields, private_storage
 
@@ -28,6 +30,15 @@ def stored_names():
         rows = model._default_manager.exclude(**{field.name: ''}).exclude(**{field.name: None})
         for pk, name in rows.values_list('pk', field.name):
             yield '%s %s' % (model._meta.label, pk), name
+
+
+def inside(root, name):
+    """Where a stored file is under ``root``, or None for a name that leads out of it. A row's name is never trusted to
+    stay in the folder: these steps copy and delete by it."""
+    try:
+        return safe_join(root, name)
+    except (SuspiciousFileOperation, ValueError):
+        return None
 
 
 def files_under(root):
@@ -53,7 +64,7 @@ class Command(BaseCommand):
         getattr(self, options['step'].replace('-', '_'))(options)
 
     def public(self, name):
-        return os.path.join(settings.MEDIA_ROOT, name)
+        return inside(settings.MEDIA_ROOT, name)
 
     def private_root(self, options):
         root = options['to'] or settings.PRIVATE_MEDIA_ROOT
@@ -67,10 +78,12 @@ class Command(BaseCommand):
     def copy(self, options):
         root = self.private_root(options)
         copied = already = 0
-        missing = []
+        missing, outside = [], []
         for row, name in stored_names():
-            source, target = self.public(name), os.path.join(root, name)
-            if os.path.exists(target):
+            source, target = self.public(name), inside(root, name)
+            if not (source and target):
+                outside.append('%s: %s' % (row, name))
+            elif os.path.exists(target):
                 already += 1
             elif not os.path.exists(source):
                 missing.append('%s: %s' % (row, name))
@@ -81,6 +94,7 @@ class Command(BaseCommand):
                 copied += 1
         self.stdout.write('%s %d, already there %d.' % ('Would copy' if self.dry_run else 'Copied', copied, already))
         self.report('In neither folder', missing)
+        self.report('Not a name in the folder, left alone', outside)
 
     def check(self, options):
         storage = private_storage()
@@ -90,7 +104,7 @@ class Command(BaseCommand):
                 with storage.open(name, 'rb') as handle:
                     handle.read(1)
                 opened += 1
-            except OSError:
+            except (OSError, SuspiciousFileOperation, ValueError):
                 missing.append('%s: %s' % (row, name))
         self.stdout.write('%d files open from %s.' % (opened, storage.location))
         self.report('Could not open', missing)
@@ -101,10 +115,10 @@ class Command(BaseCommand):
         root = self.private_root(options)
         deleted, kept = 0, []
         for row, name in stored_names():
-            source, target = self.public(name), os.path.join(root, name)
-            if not os.path.exists(source):
+            source, target = self.public(name), inside(root, name)
+            if not source or not os.path.exists(source):
                 continue
-            if not os.path.exists(target) or not filecmp.cmp(source, target, shallow=False):
+            if not target or not os.path.exists(target) or not filecmp.cmp(source, target, shallow=False):
                 kept.append('%s: %s' % (row, name))
                 continue
             if not self.dry_run:

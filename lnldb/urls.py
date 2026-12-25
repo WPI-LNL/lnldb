@@ -29,6 +29,10 @@ handler500 = 'data.views.err500'
 
 urlpatterns = []
 
+#: The public files a development server hands out itself: a poster or an officer's photo, by its name. A name has
+#: neither kind of slash in it: Windows reads a backslash as one.
+PUBLIC_FILE = r'^media/(?P<path>(?:films|officers)/[^/\\]+)$'
+
 if settings.SAML2_ENABLED:
     urlpatterns += [
         re_path(r'^saml2_auth/', include('django_saml2_auth.urls', namespace='djangosaml2')),
@@ -40,7 +44,7 @@ if settings.DEBUG:
         re_path(r'^__errors__/(?P<code>403|404|405|500)/$', data.views.error_preview, name='error-preview'),
         # Posters and officer photos, which production's web server serves. Only those folders: private files share
         # MEDIA_ROOT until PRIVATE_MEDIA_ROOT is set, and must go through their permission checks.
-        re_path(r'^media/(?P<path>(?:films|officers)/[^/]+)$', serve, {'document_root': settings.MEDIA_ROOT}),
+        re_path(PUBLIC_FILE, serve, {'document_root': settings.MEDIA_ROOT}),
     ]
 
 if settings.USE_DEBUG_TOOLBAR:

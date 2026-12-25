@@ -4,11 +4,12 @@ import logging
 import os
 import subprocess
 import sys
+from unittest import mock
 
 from django.conf import settings
 from django.contrib.sessions.models import Session
 from django.core import mail
-from django.core.cache import cache
+from django.core.cache import cache, caches
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.urls import reverse
 
@@ -49,6 +50,42 @@ class TriesTests(ViewTestCase):
             self.sign_in(page, 'wrong')
         self.assertNotContains(self.sign_in(page, 'wrong', username='someone'), WAIT)
         self.assertEqual(self.sign_in(page, 'right-password', address='192.0.2.2').status_code, 302)
+
+    def test_the_count_outlasts_whatever_else_the_site_keeps(self):
+        apart = {name: {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'test-' + name}
+                 for name in ('default', 'tries')}
+        with override_settings(CACHES=apart):
+            self.addCleanup(caches['tries'].clear)
+            page = reverse('accounts:local:login')
+            for _ in range(TRIES):
+                self.sign_in(page, 'wrong')
+            for n in range(700):  # more than the shared cache holds
+                cache.set('something-else-%d' % n, n)
+            self.assertContains(self.sign_in(page, 'right-password'), WAIT)
+
+    def test_a_count_that_runs_out_as_it_is_added_to_starts_again(self):
+        page = reverse('accounts:local:login')
+        with mock.patch.object(type(caches['tries']), 'incr', side_effect=ValueError):
+            self.assertNotContains(self.sign_in(page, 'wrong'), WAIT)
+        for _ in range(TRIES - 1):
+            self.assertNotContains(self.sign_in(page, 'wrong'), WAIT)
+        self.assertContains(self.sign_in(page, 'right-password'), WAIT)
+
+    def test_every_spelling_the_database_takes_for_one_name_shares_its_count(self):
+        """MySQL finds an account under spellings SQLite doesn't, so here the lookup is told to."""
+        people = type(self.user)._default_manager
+        find = people.get_by_natural_key
+
+        def as_mysql(name):
+            return find('testuser' if name in ('testuser', 'te\u00dftuser', 'te\u015ftu\u015fer') else name)
+
+        page = reverse('accounts:local:login')
+        with mock.patch.object(type(people), 'get_by_natural_key', side_effect=as_mysql):
+            for name in ('testuser', 'te\u00dftuser') * (TRIES // 2):
+                self.assertNotContains(self.sign_in(page, 'wrong', username=name), WAIT)
+            for name in ('testuser', 'te\u00dftuser', 'te\u015ftu\u015fer'):
+                self.assertContains(self.sign_in(page, 'right-password', username=name), WAIT)
+            self.assertNotContains(self.sign_in(page, 'wrong', username='someone'), WAIT)
 
     def test_reset_emails_have_the_same_limit(self):
         for _ in range(TRIES):
@@ -117,6 +154,11 @@ class ServerSettingsTests(SimpleTestCase):
         refused = self.start(SECRET_KEY='I am insecure.')
         self.assertNotEqual(refused.returncode, 0)
         self.assertIn('SECRET_KEY of its own', refused.stderr)
+
+    def test_tries_are_counted_apart_from_what_else_is_kept(self):
+        kept = self.start("s.CACHES['tries']['LOCATION'] != s.CACHES['default']['LOCATION'], "
+                          "s.CACHES['tries']['OPTIONS']['MAX_ENTRIES'] >= 10000", SECRET_KEY='a-key-for-this-test')
+        self.assertEqual(kept.stdout.strip(), 'True True')
 
     def test_cookies_are_for_https(self):
         self.assertEqual(self.start(SECRET_KEY='a-key-for-this-test').stdout.strip(), 'True True')

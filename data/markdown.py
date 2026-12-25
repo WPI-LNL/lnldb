@@ -5,6 +5,7 @@
 says ``{% load markdown_deux_tags %}``. The styles are ``MARKDOWN_DEUX_STYLES``.
 """
 import re
+from urllib.parse import unquote, urlsplit
 
 import html5lib
 from django import template
@@ -32,6 +33,8 @@ LONGEST = 40000
 ELEMENTS = frozenset((namespaces['html'], name) for name in (
     'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'pre', 'code', 'em', 'strong', 's', 'del',
     'strike', 'a', 'img', 'br', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'input'))
+#: What a picture's address ends in. Anything else in a picture's place is shown as a link.
+PICTURES = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.avif')
 ATTRIBUTES = frozenset((None, name) for name in ('href', 'src', 'alt', 'title', 'align', 'start', 'style', 'checked'))
 
 
@@ -41,15 +44,24 @@ def _too_much(text):
     return len(text) > LONGEST or marks * len(text) > MOST_WORK
 
 
-def _outside_pictures_as_links(tokens):
-    """A picture from another site becomes a link to it, so opening a page asks no other site for anything. Of
+def _a_picture_here(src):
+    """Whether an address is a picture file of this site: on it, named as a picture and with nothing after a "?". It is
+    read as typed and again with each ``%XX`` as the character it stands for, which is how the site reads an address. Of
     ``ALLOWED_HOSTS`` only the first is this site: the others hold other people's pages."""
+    if not src or not url_has_allowed_host_and_scheme(src, set(settings.ALLOWED_HOSTS[:1])):
+        return False
+    return all(not address.query and address.path.lower().endswith(PICTURES)
+               for address in (urlsplit(src), urlsplit(unquote(src))))
+
+
+def _only_pictures_here(tokens):
+    """A picture from another site becomes a link to it, so opening a page asks no other site for anything. So does one
+    whose address is not a picture file: a page that shows it would ask for that address as whoever is reading."""
     links = 0
     for token in tokens:
         if token.get('name') == 'a':
             links += 1 if token['type'] == 'StartTag' else -1
-        if token.get('name') != 'img' or url_has_allowed_host_and_scheme(
-                token['data'].get((None, 'src')), set(settings.ALLOWED_HOSTS[:1])):
+        if token.get('name') != 'img' or _a_picture_here(token['data'].get((None, 'src'))):
             yield token
             continue
         src, words = token['data'].get((None, 'src')), token['data'].get((None, 'alt'))
@@ -74,8 +86,8 @@ def _only_check_boxes(tokens):
 
 def clean(html):
     """``html`` with only the elements and attributes above, links only to web, email and phone addresses and to this
-    site, and pictures only from this site. Of CSS it keeps ``text-align``, for a table's columns, and html5lib always
-    lets a small margin or a plain color through."""
+    site, and pictures only from this site's picture files. Of CSS it keeps ``text-align``, for a table's columns, and
+    html5lib always lets a small margin or a plain color through."""
     # html5lib calls its sanitizer deprecated, but is installed already for WeasyPrint. If it ever goes, use nh3 with the
     # same lists. "data" is listed only because html5lib fails on one it isn't told of: with no content type allowed, it
     # drops them all.
@@ -87,7 +99,7 @@ def clean(html):
     # "<" is escaped inside attributes too: emails/letters.py finds tags in the result with a pattern.
     return html5lib.serializer.HTMLSerializer(
         quote_attr_values='always', omit_optional_tags=False, use_trailing_solidus=True, escape_lt_in_attrs=True).render(
-            _only_check_boxes(_outside_pictures_as_links(tokens)))
+            _only_check_boxes(_only_pictures_here(tokens)))
 
 
 def render(text, style='default'):

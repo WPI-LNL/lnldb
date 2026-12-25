@@ -34,8 +34,8 @@ How it works
 - **Several events at once** (``generate_event_pdf_multi``, ``generate_event_bill_pdf_multi``) ask for the same
   permission on every event as its own PDF does. One refusal refuses the whole PDF. They take 50 events at once
   (``MOST_AT_ONCE``), and a client gets the documents they were sent (``sent_to_client``), as from each event's own
-  page. One difference: until an event is approved, the PDF of several refuses its client, where the event's own page
-  hands the document over.
+  page, each by the document's own rule (``events.views.documents.can_read``). One difference: until an event is
+  approved, the PDF of several refuses its client, where the event's own page hands the document over.
 
 Views
 -----

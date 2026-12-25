@@ -12,7 +12,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.mail import get_connection
 from django.core.paginator import Paginator
 from django.contrib.auth import get_user_model
-from django.db.models import Prefetch, Q
+from django.db.models import F, Prefetch, Q
 from django.db.models.aggregates import Count
 from django.views.decorators.http import require_POST
 from django.views.generic.edit import DeleteView
@@ -294,6 +294,8 @@ def invite_failure_message(made, failed):
 
 class DeleteMeeting(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteView):
     """ Delete a meeting """
+    # Only by posting its form, which sends the cancellation.
+    http_method_names = ['get', 'post', 'head', 'options']
     model = Meeting
     template_name = "form_delete_cbv.html"
     msg = "Delete this meeting?"
@@ -350,6 +352,10 @@ def _notice_page(request, mtg_id, notice_id, model, form_class, send, title):
     if request.method == 'POST':
         form = form_class(meeting, request.POST, instance=notice)
         if form.is_valid():
+            # A waiting notice is taken here, as the job takes one, and kept until this request ends: whichever of the
+            # two comes second finds it gone, so it goes once.
+            if notice and not model.objects.filter(pk=notice.pk, send_at__isnull=False).update(send_at=F('send_at')):
+                raise Http404
             notice = form.save()
             when = notice.send_at or timezone.now()
             if notice.send_at:
@@ -388,7 +394,11 @@ def cancel_notice(request, mtg_id, kind, notice_id):
     meeting = get_object_or_404(Meeting, pk=mtg_id)
     _may_send_notices(request, meeting)
     model = MeetingAnnounce if kind == 'notice' else CCNoticeSend
-    get_object_or_404(model, pk=notice_id, meeting=meeting, send_at__isnull=False).delete()
+    notice = get_object_or_404(model, pk=notice_id, meeting=meeting, send_at__isnull=False)
+    # Taken first, as its page takes it: one the job has just taken is on its way, and is not canceled.
+    if not model.objects.filter(pk=notice.pk, send_at__isnull=False).update(send_at=F('send_at')):
+        raise Http404
+    notice.delete()
     messages.success(request, "Canceled. It won't be sent.")
     return HttpResponseRedirect(reverse('meetings:detail', args=(meeting.id,)) + "#emails")
 

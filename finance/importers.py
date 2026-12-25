@@ -18,6 +18,8 @@ import csv
 import datetime
 import io
 import re
+import shutil
+import zipfile
 from collections import Counter, defaultdict
 from decimal import Decimal, InvalidOperation
 
@@ -79,6 +81,12 @@ XLSX_EXTENSIONS = ('.xlsx', '.xlsm')
 CSV_EXTENSIONS = ('.csv', '.tsv', '.txt')
 # Every xlsx is a zip, and every zip starts 'PK'. Extensions lie; this does not.
 ZIP_MAGIC = b'PK\x03\x04'
+
+#: How much of a workbook is read: what it holds once unpacked, and its cells, with an empty row counted as one. A
+#: year of journal lines is a few megabytes and well under a hundred thousand cells, so more than this is another
+#: file, and reading it would only use up the server.
+XLSX_MAX_UNPACKED = 50 * 1024 * 1024
+XLSX_MAX_CELLS = 2000000
 
 
 class ImportError_(Exception):
@@ -638,6 +646,57 @@ def _read_csv(raw):
                            "again." % exc) from exc
 
 
+#: Said of a workbook past ``XLSX_MAX_UNPACKED`` or ``XLSX_MAX_CELLS``.
+TOO_BIG = ("That workbook holds far more than a Workday export does, so it was not read. Check it is the "
+           "right file, or export it from Workday as CSV.")
+
+
+def _sheet_rows(sheet, cells_read):
+    """
+    One worksheet's rows as cell lists. ``cells_read`` is a one-item list that counts the cells of the whole
+    workbook, sheet after sheet, up to ``XLSX_MAX_CELLS``.
+    """
+    rows = []
+    try:
+        for row in sheet.iter_rows(values_only=True):
+            cells_read[0] += len(row) or 1
+            if cells_read[0] > XLSX_MAX_CELLS:
+                raise ImportError_(TOO_BIG)
+            rows.append(list(row))
+    except ImportError_:
+        raise
+    except Exception as exc:
+        # A sheet can be damaged further down than opening the workbook looks.
+        raise ImportError_("That .xlsx file could not be read (%s). If Excel can open it, try "
+                           "re-saving it as .xlsx or CSV." % exc) from exc
+    return rows
+
+
+def _as_it_unpacks(raw):
+    """
+    A workbook's zip written again for openpyxl to read, each file in it copied a piece at a time, so that no more of a
+    file is unpacked than the size it gives for itself, and none of it at all when those sizes come to more than
+    ``XLSX_MAX_UNPACKED``. What is not a zip comes back as it is, for opening it to say what is wrong.
+    """
+    try:
+        packed = zipfile.ZipFile(io.BytesIO(raw))
+    except zipfile.BadZipFile:
+        return raw
+    out = io.BytesIO()
+    with packed, zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as plain:
+        files = [info for info in packed.infolist() if not info.is_dir()]
+        if sum(info.file_size for info in files) > XLSX_MAX_UNPACKED:
+            raise ImportError_(TOO_BIG)
+        try:
+            for info in files:
+                with packed.open(info) as member, plain.open(info.filename, 'w') as copy:
+                    shutil.copyfileobj(member, copy, 1024 * 1024)
+        except Exception as exc:
+            raise ImportError_("That .xlsx file could not be opened (%s). If Excel can open "
+                               "it, try re-saving it as .xlsx or CSV." % exc) from exc
+    return out.getvalue()
+
+
 def _read_xlsx(raw):
     """
     Every row of the first worksheet that holds a Workday table.
@@ -654,6 +713,8 @@ def _read_xlsx(raw):
             "this server. Export the journal as CSV instead, or ask the webmaster to "
             "install it.") from None
 
+    raw = _as_it_unpacks(raw)
+
     try:
         # read_only streams the sheet instead of building the whole object
         # graph; data_only takes the cached result of a formula rather than
@@ -664,7 +725,7 @@ def _read_xlsx(raw):
                            "it, try re-saving it as .xlsx or CSV." % exc) from exc
 
     try:
-        best = None
+        best, cells_read = None, [0]
         for sheet in workbook.worksheets:
             # Ignore the extent the file declares for itself and work it out
             # from the cells that are actually there.
@@ -679,7 +740,7 @@ def _read_xlsx(raw):
             # nothing on a file whose dimension was honest.
             if hasattr(sheet, 'reset_dimensions'):
                 sheet.reset_dimensions()
-            rows = [list(row) for row in sheet.iter_rows(values_only=True)]
+            rows = _sheet_rows(sheet, cells_read)
             if any(_looks_like_any_header(cells) for cells in rows[:HEADER_SCAN_ROWS]):
                 return rows
             if best is None and any(any(_is_filled(c) for c in cells) for cells in rows):
@@ -937,6 +998,12 @@ def stage_upload(file_obj):
     return saved
 
 
+def _is_staged_name(token):
+    """ Whether ``token`` is a name :func:`stage_upload` could have made: a file straight inside the staging folder. """
+    return bool(token) and re.fullmatch(re.escape(STAGING_DIR) + r'/[\w.-]+', str(token)) is not None \
+        and '..' not in str(token)
+
+
 def _staged_at(path):
     """
     When an upload was staged, or ``None`` if that can't be told: the file
@@ -962,9 +1029,7 @@ def read_staged(token, now=None):
     waiting: never staged, gone, or staged longer than :data:`STAGING_MAX_AGE`
     ago. One that has waited too long is deleted, as the next upload would.
     """
-    if not token or not str(token).startswith(STAGING_DIR + '/'):
-        # A token is a storage path we wrote. Anything else is someone trying
-        # to make the importer read an arbitrary file out of the store.
+    if not _is_staged_name(token):
         return None
     if not private_storage().exists(token):
         return None
@@ -980,7 +1045,7 @@ def read_staged(token, now=None):
 
 def discard_staged(token):
     """ Delete one staged upload. Safe to call twice. """
-    if not token or not str(token).startswith(STAGING_DIR + '/'):
+    if not _is_staged_name(token):
         return
     try:
         private_storage().delete(token)

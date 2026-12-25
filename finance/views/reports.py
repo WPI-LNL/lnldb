@@ -125,7 +125,7 @@ def _fr_report_form(request, state, slug, title):
     pdf_params['request'] = fr.pk
     pdf_params['format'] = 'pdf'
     extra['pdf_url'] = '?' + pdf_params.urlencode()
-    return reports.fr_report_form(fr), extra
+    return reports.fr_report_form(fr, name_files=request.user.has_perm('finance.view_subledger_receipts')), extra
 
 
 def _budget_report_form(request, state, slug, title):
@@ -158,7 +158,8 @@ def _budget_report_form(request, state, slug, title):
     budget_params.pop('format', None)
     budget_params.pop('line', None)
     extra.update(budget_form=budget_form, budget_query=budget_params.urlencode())
-    return reports.budget_report_form(budget, budget_form), extra
+    name_files = request.user.has_perm('finance.view_subledger_receipts')
+    return reports.budget_report_form(budget, budget_form, name_files=name_files), extra
 
 
 @login_required

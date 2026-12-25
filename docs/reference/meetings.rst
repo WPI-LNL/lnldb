@@ -27,13 +27,15 @@ How it works
   subscribed. New sends them after the meetings are saved, over one mail connection (``meetings.views.send_invites``);
   if a send fails, the meetings stay and the page warns which ones got no invite. An address the mail server refuses is
   logged and left out, and the rest still go. A meeting that is already over sends nothing when it is added, corrected
-  or deleted. Saving a new date, time or room sends an update, and ``DeleteMeeting.form_valid`` sends the cancellation.
+  or deleted. Saving a new date, time or room sends an update, and ``DeleteMeeting.form_valid`` sends the cancellation, so a
+  meeting is deleted only by posting that form.
   Calendar files carry a link back to the page (``events.cal.generate_ics``, shared with events).
 - **Closed minutes and closed attachments** need ``meetings.view_mtg_closed`` everywhere: on the meeting's page and its
-  edit form, in search, to open, change or remove a file, and in the admin, which leaves them out for anyone else.
+  edit form, in search, to open, change or remove a file, and in the admin, which leaves them out for anyone else. The
+  unused django-watson index (``apps.py``) takes a meeting's other words and never its closed minutes.
 - **An attachment's own page** (``forms.MtgAttachmentEditForm``) renames it, replaces its file, and opens or closes it.
   It names the file as it was uploaded, as a link to its download page, never by where it is stored, and an empty file
-  box keeps the file.
+  box keeps the file. A replacement can be as large as a file added on the meeting's form (20 MB), and no larger.
 - **Events in notices** always pass through ``meetings.models.notice_events``, which keeps only Public events that are
   not called off (one called off and then billed for its costs still counts as called off), and drops tests. A bill
   out, or being closed, takes no event out of a notice. The notice pickers use it, and so do saved notices when they are
@@ -45,7 +47,9 @@ How it works
   with the time set to 32 hours before the meeting. A scheduled notice keeps its time in ``send_at`` and shows on the
   meeting page as *Scheduled*, with *Edit* and *Cancel*, until the ``send-meeting-notices`` job sends it (within 15
   minutes of its time). The job first takes it off the list (``send_at`` emptied), so a run cut short can't send it
-  twice, and puts it back if sending fails. *Send now* joins the same list when the mail server can't be reached. Once
+  twice, and puts it back if sending fails. Saving or canceling a waiting notice takes it the same way before it is
+  changed, sent or deleted, so a notice the job has just taken answers 404 there and goes once. *Send now* joins the same list
+  when the mail server can't be reached. Once
   the meeting has started it stops trying: the notice is recorded as not sent, the meeting page shows *Not sent*, and
   the Secretary's list is emailed, so a time after the meeting starts is refused. It goes with the events that were
   ticked, as they are when it sends; to change which, edit it. A crew list's ``sent_at`` is when it went, and a meeting

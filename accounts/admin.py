@@ -41,8 +41,13 @@ class MemberAdmin(UserAdmin):
 
     def get_readonly_fields(self, request, obj=None):
         fields = list(super().get_readonly_fields(request, obj))
-        if obj is not None and not request.user.may_change_login(obj):
-            fields += ['username', 'email']
+        if obj is not None:
+            # Asked once for a page: a form that comes back with a mistake has already put its ticks on the person,
+            # and the page is drawn with the fields its form was made with.
+            if not hasattr(obj, '_login_locked'):
+                obj._login_locked = not request.user.may_change_login(obj)
+            if obj._login_locked:
+                fields += ['username', 'email']
         if not request.user.has_perm('accounts.change_membership'):
             fields += ['groups', 'is_staff']
         return fields

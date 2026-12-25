@@ -1023,6 +1023,19 @@ class EventBasicViewTest(ViewTestCase):
                              reverse("events:detail", args=[self.e.pk]) + "#reports")
         self.assertFalse(models.CCReport.objects.filter(event=self.e.pk, crew_chief=self.user).exists())
 
+    def test_ccr_delete_asks_a_visitor_to_sign_in_first(self):
+        """Someone who hasn't signed in is sent to sign in, whatever the event: open, closed or none at all."""
+        self.setup()
+        self.client.logout()
+        open_one = reverse("events:reports:remove", args=[self.e.pk, self.report.pk])
+        mark(self.e, closed=True)
+        self.e.save()
+        for address in (open_one, reverse("events:reports:remove", args=[self.e.pk + 1000, 1])):
+            for ask in (self.client.get, self.client.post):
+                self.assertRedirects(ask(address), reverse("accounts:login") + "?next=" + address,
+                                     fetch_redirect_response=False)
+        self.assertTrue(models.CCReport.objects.filter(pk=self.report.pk).exists())
+
     def _billed_for_worktag(self, **fields):
         event = Event2019Factory.create(reviewed=True, **fields)
         Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=500.00)

@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from data.apps import private_files_are_private
@@ -44,7 +44,7 @@ class AttachmentFileTests(TwoFolders, ViewTestCase):
         self.att = self.attach(self.event)
 
     def test_stored_privately_under_a_random_name(self):
-        self.assertRegex(self.att.attachment.name, r'^eventuploads/%d/[A-Za-z0-9]{32}\.pdf$' % self.event.pk)
+        self.assertRegex(self.att.attachment.name, r'^eventuploads/%d/[A-Za-z0-9]{32}$' % self.event.pk)
         self.assertEqual(self.att.file_name, 'stage plot.pdf')
         self.assertTrue(os.path.exists(os.path.join(self.private, self.att.attachment.name)))
         self.assertEqual(os.listdir(self.public), [])
@@ -166,6 +166,23 @@ class MoveCommandTests(TwoFolders, TestCase):
         self.assertIn('Kept', self.run_step('delete-public'))
         self.assertTrue(self.at(self.public))
 
+    def test_a_row_whose_name_leads_out_of_the_folders_is_left_alone(self):
+        self.run_step('copy')
+        elsewhere = tempfile.TemporaryDirectory()
+        self.addCleanup(elsewhere.cleanup)
+        kept = os.path.join(elsewhere.name, 'kept.txt')
+        with open(kept, 'wb') as handle:
+            handle.write(b'not a stored file')
+        up = os.path.join('..', os.path.basename(elsewhere.name), 'kept.txt')
+        for name in (kept, up):
+            EventAttachment.objects.filter(pk=self.att.pk).update(attachment=name)
+            self.assertIn('left alone', self.run_step('copy', to=self.private))
+            self.assertIn('Deleted 0', self.run_step('delete-public'))
+            with self.assertRaises(CommandError):
+                self.run_step('check')
+            self.assertTrue(os.path.exists(kept))
+            self.assertEqual(os.listdir(elsewhere.name), ['kept.txt'])
+
     def test_the_private_folder_cannot_be_inside_the_public_one(self):
         with self.assertRaises(CommandError):
             self.run_step('copy', to=os.path.join(self.public, 'private'))
@@ -194,6 +211,18 @@ class MoveCommandTests(TwoFolders, TestCase):
             expected += '%s: %d files no row points at.\n' % (root, len(names))
             expected += ''.join('  No row: %s\n' % name for name in names)
         self.assertEqual(self.run_step('orphans'), expected)
+
+
+class PublicFolderRouteTests(SimpleTestCase):
+    """What a development server hands out itself: a poster or an officer's photo by its name, and nothing by a path."""
+
+    def test_it_takes_a_file_name_in_one_of_the_two_folders(self):
+        from lnldb.urls import PUBLIC_FILE  # the route itself is only there with DEBUG on
+        for path in ('media/films/poster.webp', 'media/officers/president.webp'):
+            self.assertRegex(path, PUBLIC_FILE)
+        for path in ('media/eventuploads/3/plot.pdf', 'media/films/a/poster.webp', 'media/films/..\\eventuploads\\3\\plot.pdf',
+                     'media/officers/..\\plot.pdf'):
+            self.assertNotRegex(path, PUBLIC_FILE)
 
 
 class TestMediaTests(TestCase):

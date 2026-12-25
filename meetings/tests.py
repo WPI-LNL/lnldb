@@ -55,11 +55,20 @@ class MeetingsModelTest(TestCase):
         self.assertEqual(get_default_email(), news.pk)
         self.assertEqual(models.TargetEmailList.objects.count(), 2)
 
+    def test_the_unused_search_index_takes_a_meetings_open_words_only(self):
+        from watson import search
+        with search.update_index():
+            models.Meeting.objects.create(datetime=timezone.now(), meeting_type=self.meeting_type1,
+                                          agenda="Budget", minutes="Quorum met", minutes_private="Personnel matter")
+        self.assertEqual(search.search("Quorum").count(), 1)
+        self.assertEqual(search.search("Budget").count(), 1)
+        self.assertEqual(search.search("Personnel").count(), 0)
+
     def test_mtg_attachment_file_name(self):
         f = "someFileName.png"
-        # The stored name is random, so the address can't be guessed; only the extension is kept
+        # The stored name is random, so the address can't be guessed, and nothing of the uploaded name is kept
         url = mtg_attachment_file_name(self, f)
-        self.assertRegex(url, r'^meeting_uploads/%d/[A-Za-z0-9]{32}\.png$' % self.meeting.pk)
+        self.assertRegex(url, r'^meeting_uploads/%d/[A-Za-z0-9]{32}$' % self.meeting.pk)
 
 
 class MeetingsViewTest(ViewTestCase):
@@ -184,6 +193,22 @@ class MeetingsViewTest(ViewTestCase):
                              reverse("meetings:detail", args=[self.meeting.pk]) + "#attachments")
         self.attachment.refresh_from_db()
         self.assertEqual((self.attachment.name, bool(self.attachment.file)), ("Renamed", True))
+
+    def test_a_replacement_file_can_be_as_large_as_a_new_one_and_no_larger(self):
+        from unittest import mock
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("edit_mtg", "view_mtg_attendance")))
+        url = reverse("meetings:att-edit", args=[self.meeting.pk, self.attachment.pk])
+        with mock.patch.object(forms.MeetingAdditionForm.base_fields['attachments'], 'maximum_file_size', 1024 * 1024):
+            page = self.client.post(url, {"name": "Slides", "file": SimpleUploadedFile("big.pdf", b"0" * (1024 * 1024 + 1))})
+            self.assertContains(page, "That file is too large. The most is 1 MB.")
+            stored = self.attachment.file.name
+            self.attachment.refresh_from_db()
+            self.assertEqual(self.attachment.file.name, stored)
+            self.assertRedirects(
+                self.client.post(url, {"name": "Slides", "file": SimpleUploadedFile("fits.pdf", b"0" * (1024 * 1024))}),
+                reverse("meetings:detail", args=[self.meeting.pk]) + "#attachments")
+        self.attachment.refresh_from_db()
+        self.assertEqual(self.attachment.original_name, "fits.pdf")
 
     def test_the_admin_shows_closed_minutes_and_files_only_to_those_who_may_see_them(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=(
@@ -981,6 +1006,15 @@ class MeetingEmailTest(ViewTestCase):
         self.assertEqual([m.subject.split(':')[0] for m in self.mail.outbox], ['Canceled'])
         self.assertFalse([w for w in caught if 'DeleteView' in str(w.message)])
 
+    def test_a_meeting_is_deleted_only_from_its_form(self):
+        # The form's POST is what sends the cancellation, so no other method deletes.
+        self.subscribe(self.ann)
+        for codename in ('edit_mtg', 'list_mtgs'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        self.assertEqual(self.client.delete(reverse('meetings:delete', args=[self.meeting.pk])).status_code, 405)
+        self.assertTrue(models.Meeting.objects.filter(pk=self.meeting.pk).exists())
+        self.assertEqual(self.mail.outbox, [])
+
     def test_the_crew_list_email(self):
         from emails.generators import generate_notice_cc_email
         # 9 PM here is already the next day in UTC, which is what is stored
@@ -1173,6 +1207,53 @@ class ScheduledNoticeTest(ViewTestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertOk(self.client.get(reverse('meetings:email-edit', args=[self.meeting.pk, sent.pk])), 404)
         self.assertOk(self.client.post(reverse('meetings:email-cancel', args=[self.meeting.pk, 'notice', sent.pk])), 404)
+
+    def test_a_waiting_notice_goes_once_whether_its_page_or_the_job_sends_it(self):
+        from unittest import mock
+        from meetings.forms import AnnounceSendForm
+        self.post()
+        notice = models.MeetingAnnounce.objects.get()
+        # Send now from its page: the job then finds nothing to send
+        self.post(button='save', notice=notice)
+        self.assertEqual(([m.subject for m in mail.outbox], self.run_jobs()[0]), (['GBM'], ''))
+        self.assertEqual(models.AnnounceSend.objects.filter(announce=notice).count(), 1)
+
+        # The job takes a due one while its page is being sent back: the page finds it gone
+        mail.outbox = []
+        models.MeetingAnnounce.objects.update(send_at=timezone.now() - timezone.timedelta(minutes=1))
+        checked = AnnounceSendForm.is_valid
+
+        def the_job_runs_first(form):
+            self.run_jobs()
+            return checked(form)
+        with mock.patch.object(AnnounceSendForm, 'is_valid', the_job_runs_first):
+            self.assertOk(self.post(button='save', notice=notice), 404)
+        self.assertEqual([m.subject for m in mail.outbox], ['GBM'])
+        self.assertEqual(models.AnnounceSend.objects.filter(announce=notice).count(), 2)
+
+    def test_a_notice_the_job_has_taken_is_not_canceled(self):
+        from unittest import mock
+        from meetings import views
+        self.post()
+        notice = models.MeetingAnnounce.objects.get()
+        models.MeetingAnnounce.objects.update(send_at=timezone.now() - timezone.timedelta(minutes=1))
+        found = views.get_object_or_404
+
+        def the_job_runs_next(model, *args, **kwargs):
+            row = found(model, *args, **kwargs)
+            if model is models.MeetingAnnounce:
+                self.run_jobs()
+            return row
+        with mock.patch.object(views, 'get_object_or_404', the_job_runs_next):
+            self.assertOk(self.client.post(reverse('meetings:email-cancel', args=[self.meeting.pk, 'notice', notice.pk])), 404)
+        self.assertEqual([m.subject for m in mail.outbox], ['GBM'])
+        self.assertTrue(models.AnnounceSend.objects.get(announce=notice).sent_success)
+        # One still waiting is canceled as before, and never sent
+        self.post(subject='Second')
+        waiting = models.MeetingAnnounce.objects.get(send_at__isnull=False)
+        self.client.post(reverse('meetings:email-cancel', args=[self.meeting.pk, 'notice', waiting.pk]))
+        self.assertFalse(models.MeetingAnnounce.objects.filter(pk=waiting.pk).exists())
+        self.assertEqual((self.run_jobs()[0], len(mail.outbox)), ('', 1))
 
     def test_a_past_time_is_refused(self):
         response = self.post(when=timezone.now() - timezone.timedelta(hours=1))
