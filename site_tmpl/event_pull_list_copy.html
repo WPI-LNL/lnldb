@@ -7,9 +7,9 @@
 {% block title %}Copy a pull list to "{{ event }}" | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
 {% block page_title %}Copy a pull list{% endblock %}
-{% block page_sub %}Its lines are added to this event's, unticked.{% with here=event.pull_list.count %}{% if here %} The {{ here }} line{{ here|pluralize:" already here stays,s already here stay" }}, so check for doubles after.{% endif %}{% endwith %}{% endblock %}
 
 {% block page %}
+<p class="text-body-secondary">Its lines are added to this event's, unticked.{% with here=event.pull_list.count %}{% if here %} The {{ here }} line{{ here|pluralize:" already here stays,s already here stay" }}, so check for doubles after.{% endif %}{% endwith %}</p>
 {% if sources %}
     <div class="lnl-filters d-print-none">
         <div class="lnl-filter flex-grow-1">

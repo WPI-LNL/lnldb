@@ -1,8 +1,8 @@
 {% extends 'formset_event.html' %}
 {% load lnldb_tags %}
 
-{% block list_title %}Attachments{% endblock %}
-{% block page_title %}Attachments{% endblock %}
+{% block list_title %}Files{% endblock %}
+{% block page_title %}Files{% endblock %}
 {% block list_table %}
-    {% formset_table formset add_label="Add an attachment" attachment="File" link="Or a link" note="Note" %}
+    {% formset_table formset add_label="Add a file" attachment="File" link="Or a link" note="Note" %}
 {% endblock %}

@@ -18,7 +18,9 @@ Folder                         What it is for
 ``bootstrap-icons-1.13.2``     Every icon: ``<i class="bi bi-NAME" aria-hidden="true"></i>``. Pages load it through
                                ``css/icons.css`` (see "Light on slow wifi").
 ``jquery-3.8.0``               The app's own scripts and django-ajax-selects are written for jQuery.
-``jquery-ui-1.14.2``           The autocomplete boxes of django-ajax-selects (adding crew, picking an organization).
+``jquery-ui-1.14.2``           The autocomplete boxes of django-ajax-selects (adding crew, picking an organization). Cut
+                               down to Autocomplete and what it needs, 35 KB in place of 285: no date picker, dialog,
+                               dragging or icon pictures.
 ``flatpickr-4.6.13``           The calendar and clock that open from every date and time box (``lnl.js``, "Dates and
                                times"), in the site's look.
 ``fullcalendar-6.1.22``        The calendars (``lnl-calendar.js``: the Calendar page, the public calendar and an
@@ -149,7 +151,7 @@ Our own styles and scripts
     Chart.js the mode's colors; printing; keeping the open tab in the URL; the find box; the search drop-down; the
     Columns menu; the Markdown editor; Cancel beside Save; phone numbers; pickers; dates and times; the confirmation
     dialog; a form sent once; a form's list of parts; an email preview's height; scrolling a row of tabs to the open
-    one; fetching a document just made; tooltips and popovers. The sections below say what a page has to
+    one; fetching a document just made; tags' notes; tooltips and popovers. The sections below say what a page has to
     write to use each.
 
 
@@ -315,7 +317,8 @@ Block                   What goes in it
 ``page_title``          The title. Left out, it is the view's ``h2``.
 ``page_back``           The way back to the page above: ``<a class="lnl-page-back" href="...">&larr; Clients</a>``.
                         An event's forms include ``partials/_back_to_event.html``.
-``page_sub``            Facts about this record or list: its date, place or count. Never what the page is for.
+``page_sub``            Facts about this record or list: its date, place or count. Never what the page is for. What
+                        someone has to do or know first is a short paragraph at the top of ``page``.
 ``page_actions``        The buttons that do something to this page, the main one first.
 ``page_top``            What comes before the header: a warning.
 ``page_head_class``     A class for the header, for the rare page that needs one.
@@ -371,6 +374,10 @@ something a class can say; the exceptions are a table column's width and what a 
 - **Home's role block:** ``section.lnl-role``, a box holding an officer position's own sections, headed with the
   position title as a small-capitals ``p.lnl-role-title``. Only Home uses it.
 - **Tags:** ``lnl-tag`` (``-danger``, ``-warn``, ``-ok``, ``-info``) and the event status ``lnl-status``; same shape.
+  A tag's note goes in its ``title`` and needs nothing else: ``lnl.js`` ("A tag's note") opens it as a tooltip under
+  the pointer, on a tap and on the keyboard's focus, for a tag a script adds later too. The notes in one table share
+  one Tab stop, as do those outside a table, and the arrow keys go from one to the next. A tag that is a link or a
+  button, or is inside one, keeps its plain ``title``.
   The status takes its tone from ``events.progress.next_step``: ``-attention``, ``-waiting``, ``-done``, or ``-off`` for
   an event called off (canceled or declined), hollow and dashed with the slashed circle. A list that prints an event's
   status puts ``{{ event|off_mark }}`` before it (``{% load status_marks %}``), and the calendars draw one called off as
@@ -467,7 +474,8 @@ something a class can say; the exceptions are a table column's width and what a 
 
 ``data/tests/test_front_end.py`` fails on what a scan can catch:
 
-- ``PageHeaderTests``: a page that overrides ``content``, writes its own header, or has a second ``h1``.
+- ``PageHeaderTests``: a page that overrides ``content``, writes its own header, has a second ``h1``, or has the same
+  words under its title for every record.
 - ``ColorTests``: a color written in a template, a script or a page's stylesheet, or in ``lnl-theme.css`` anywhere but
   as a token.
 - ``DesignRuleTests``: a size class (``btn-sm``, ``form-control-sm``), a green or amber button anywhere but the new
@@ -578,7 +586,8 @@ Form pages
 ----------
 
 A page that is only a form needs no template of its own. The view renders ``form_crispy.html`` with the ``form`` and its
-title as ``msg``, and ``helper`` when the layout isn't the form's own (a formset). No form is in tabs: a form in parts
+title as ``msg``, facts for under the title as ``sub``, what to do as ``intro`` (a paragraph above the form), and
+``helper`` when the layout isn't the form's own (a formset). No form is in tabs: a form in parts
 lays them out with ``data.forms.Section('Title', 'field', ...)`` in its crispy layout, and ``form_crispy.html`` then
 lists them at the left (``lnldb_tags.form_sections``, ``partials/_form_nav.html``), as the client form does. The
 Confirm step and a 2012 event's edit form, which add an event's services after the form, extend
@@ -656,7 +665,8 @@ Upgrading a library
    ``data-lnl-scripts``), and any version named in ``data/tests/test_front_end.py`` and
    ``data/tests/test_schedule.py``.
 3. Read the library's migration notes. For Bootstrap, check ``lnl-theme.css`` against any renamed CSS variables and run
-   ``python tools/print_layout.py``. For Bootstrap Icons, run ``tools/icon_font.py`` as in "Light on slow wifi".
+   ``python tools/print_layout.py``. For Bootstrap Icons, run ``tools/icon_font.py`` as in "Light on slow wifi". For
+   jQuery UI, tick only Autocomplete in its download builder, which adds what Autocomplete needs.
 4. Run the full test suite, then open the pages that use the library in both color modes.
 5. Delete the old folder.
 

@@ -84,7 +84,7 @@ html_theme = 'sphinx_rtd_theme'
 # further.  For a list of options available for each theme, see the
 # documentation.
 #
-html_theme_options = {'style_nav_header_background': 'black', 'analytics_id': 'G-QC0DJ5D8EP'}
+html_theme_options = {'style_nav_header_background': 'black'}
 
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,

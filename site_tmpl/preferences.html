@@ -10,7 +10,7 @@
 {% block title %}Preferences | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'accounts:detail' request.user.pk %}">&larr; Your profile</a>{% endblock %}
 {% block page_title %}Preferences{% endblock %}
-{% block page_sub %}How LNLDB reaches you. Slack messages go to the Slack account with your email address, {{ request.user.email|default:"once you add one to your profile" }}.{% endblock %}
+{% block page_sub %}Slack messages go to the Slack account with your email address, {{ request.user.email|default:"once you add one to your profile" }}.{% endblock %}
 
 {% block page %}
     <form method="post" class="lnl-prefs" novalidate>

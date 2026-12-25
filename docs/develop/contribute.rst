@@ -9,7 +9,8 @@ below first. Questions? Write to lnl-w@wpi.edu.
 Getting Started
 ===============
 
-Fork the LNLDB project, clone your fork and set it up as the README says. Make your changes on a new branch.
+Fork the LNLDB project, clone your fork and set it up as the README says. Make your changes on a new branch,
+off ``claudes-plan``.
 
 .. seealso::
     `LNLDB Repository on GitHub <https://github.com/WPI-LNL/lnldb>`_
@@ -218,12 +219,15 @@ that have already been written for the existing code.
 What GitHub checks
 ------------------
 
-Every push to ``dev`` or ``master``, and every pull request into them, runs (``.github/workflows/django-ci.yml``), on
+Every push to ``master`` or ``dev``, and every pull request into them, runs (``.github/workflows/django-ci.yml``), on
 Python 3.12 and 3.14:
 
 - the whole test suite, with the real WeasyPrint;
 - ``flake8 --select F,E722 .``: unused and undefined names, and a bare ``except``;
 - ``python manage.py makemigrations --check --dry-run``: a model change with no migration.
+
+There is no ``dev`` branch now, and nothing runs for ``claudes-plan``, where work goes. Run the whole suite yourself
+before you open a pull request, and again after a merge.
 
 The suite also reads the templates, styles and scripts for the rules in :doc:`front-end`. After using an icon for the
 first time, add it to the small icon font, or its test fails:
@@ -266,9 +270,9 @@ Migrations
 
     .venv/bin/python tools/checks/check_migration.py
 
-This checks the migrations you have not committed yet, or everything your branch adds with ``--base dev``. It fails if
-a committed migration was edited or a model change has no migration. Then it takes the new ones forward, back and
-forward again, on an empty database and on a copy of yours, and lists everything they changed.
+This checks the migrations you have not committed yet, or everything your branch adds with ``--base claudes-plan``. It
+fails if a committed migration was edited or a model change has no migration. Then it takes the new ones forward, back
+and forward again, on an empty database and on a copy of yours, and lists everything they changed.
 
 If you edited seeded data on purpose, name the seed with ``--seed-edit finance.0002``. It then also checks that an
 existing install ends up with the same rows as a new one.
@@ -367,9 +371,10 @@ Submitting your Code
 ====================
 
 Once you've managed to write some code, verified that all the tests pass, and updated the documentation (if applicable),
-it's time to open a pull request. Branch from ``dev`` and open the pull request into ``dev``: ``master`` is production
-and only receives ``dev``. Once you've opened up your pull request, our Webmaster will begin reviewing your
-changes. If everything is in order, it will be merged and deployed with the next release.
+it's time to open a pull request. Branch from ``claudes-plan`` and open the pull request into it: ``master`` is
+production, and gets ``claudes-plan`` in one deploy. What branches come off after that isn't decided. Once you've opened
+up your pull request, our Webmaster will begin reviewing your changes. If everything is in order, it will be merged and
+deployed with the next release.
 
 Every contribution matters and we want to thank you all for your support. If at any time you get stuck or have questions
 about anything that isn't covered by the documentation, we invite you to join the #db-devel channel on Slack or email the

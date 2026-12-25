@@ -76,7 +76,7 @@ def access_new(request):
         pick = PickPersonForm(request.GET if request.GET.get('person') == '' else None)
         return render(request, 'form_crispy.html', {
             'form': pick, 'msg': "Add access", 'back_url': reverse('access:list'), 'back_label': "Card access",
-            'sub': "Whose access is it?"})
+            'intro': "Whose access is it?"})
     person = get_object_or_404(get_user_model(), pk=pk)
     form = AddAccessForm(person, request.POST or None, tick=request.GET.get('level'))
     if request.method == 'POST' and form.is_valid():
@@ -276,7 +276,7 @@ def temp_id_new(request):
         return HttpResponseRedirect(made.get_absolute_url())
     return render(request, 'form_crispy.html', {
         'form': form, 'msg': "Ask for a temp ID", 'back_url': reverse('access:temp-ids'), 'back_label': "Temp IDs",
-        'sub': "Your WPI ID added to LNL's loaner access for some dates, usually to crew chief events."})
+        'intro': "Your WPI ID is added to LNL's loaner access for some dates, usually to crew chief events."})
 
 
 def _temp_id_for(request, pk):

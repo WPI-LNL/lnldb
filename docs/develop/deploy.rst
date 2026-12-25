@@ -7,7 +7,7 @@ Production runs on Red Hat Enterprise Linux 8: Apache httpd serves the site thro
 Server settings, including ``DATABASE_URL``, come from the ``.env`` file in the site's folder, never from the
 repository.
 
-Only ``master`` is deployed, and ``master`` only receives ``dev``.
+Only ``master`` is deployed. Work goes into ``claudes-plan``, which ``master`` gets in one deploy.
 
 
 What the server needs
@@ -57,7 +57,7 @@ second on and the first off. One is always on: with both off, in ``.env`` or in 
 Private files
 -------------
 
-Event and meeting attachments, saved event documents, sent invoices, receipts, uploaded bank exports and card access
+Event and meeting files, saved event documents, sent invoices, receipts, uploaded bank exports and card access
 request files are private: the site sends them itself, after checking who is asking. They belong in a folder the web
 server doesn't serve. Film posters and officers' photos are public and stay in ``MEDIA_ROOT``. ``PRIVATE_MEDIA_ROOT``
 in ``.env`` names the private folder; until it is set, private files go in ``MEDIA_ROOT`` too, and
@@ -80,7 +80,7 @@ To move a server's files, as the user that owns the site, with a folder outside 
 
 Each file keeps its path, so no row changes, and going back before ``delete-public`` is only taking the line out of
 ``.env``. Open an event's file, a meeting's file and a receipt on the site before deleting the public copies.
-``orphans`` looks only at attachments and finance's files (``eventuploads``, ``meeting_uploads`` and ``finance``), not
+``orphans`` looks only at event, meeting and finance files (``eventuploads``, ``meeting_uploads`` and ``finance``), not
 at event documents or card access request files.
 
 Private folders
@@ -227,6 +227,13 @@ If the 15-minute run is going at that moment, ``--only`` runs nothing and says s
 
 A new job gets a row here in the change that adds it.
 
+The short address for check-in
+------------------------------
+
+``lnl.wpi.edu/crew`` is a redirect set on the server, not in this repository, to ``/db/events/crew/self-service/``. The
+help pages and the letter to new members give it out, so it has to survive a deploy, and the page it leads to has to
+keep its address.
+
 Slack's signing secret
 ----------------------
 
@@ -303,6 +310,7 @@ server's own Pango. After a release that changes packages, check by hand:
 - Add someone who has never logged in, by picking them from WPI's directory in a people picker, and check their account
   has their WPI ID, read from the directory's ``employeeId``.
 - Send a meeting notice, and post to Slack's testing channel.
-- Upload an attachment and open it.
+- Add a file to an event and open it.
+- Open ``lnl.wpi.edu/crew`` on a phone: it should end at the check-in page.
 - Subscribe to a calendar feed.
 - Open the admin and an event's History page.

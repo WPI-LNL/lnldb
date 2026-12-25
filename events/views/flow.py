@@ -167,7 +167,7 @@ def _edit_files(request, id, as_client=False):
     att_formset.form = curry_class(AttachmentForm, event=event)
 
     if request.method == 'POST':
-        set_revision_comment("Edited attachments", None)
+        set_revision_comment("Edited files", None)
         formset = att_formset(request.POST, request.FILES, instance=event, queryset=files)
         if formset.is_valid():
             uploaded(formset, request.user)

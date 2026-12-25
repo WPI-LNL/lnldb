@@ -7,9 +7,9 @@
 {% block title %}Add access | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'access:list' %}">&larr; Card access</a>{% endblock %}
 {% block page_title %}Add access for {{ person }}{% endblock %}
-{% block page_sub %}Tick each level to add, with why and until when. <a href="{% url 'access:new' %}">Someone else</a>{% endblock %}
 
 {% block page %}
+<p class="text-body-secondary">Tick each level to add, with why and until when. <a href="{% url 'access:new' %}">Someone else</a></p>
 <form method="post" class="lnl-form-page">
     {% csrf_token %}
     <input type="hidden" name="person" value="{{ person.pk }}">

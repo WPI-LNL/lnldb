@@ -226,12 +226,12 @@ def bulk_projection(request):
         for form in context['form'].forms:
             form.fields['name'].label = form.fields['name'].widget.attrs['aria-label'] = "Title"
         context['msg'] = "%s: the weeks" % series
-        context['sub'] = ("Not on the films page. Type the titles you know; the rest stay %s: TBD until filled in "
-                          "under Film showings. Skip a week with its ×. Every showing is at %s." % (series, at))
+        context['intro'] = ("Not on the films page. Type the titles you know; the rest stay %s: TBD until filled in "
+                            "under Film showings. Skip a week with its ×. Every showing is at %s." % (series, at))
     else:
         context['msg'] = "Bulk add films: the weeks"
-        context['sub'] = ("On the films page. Type the films you know, such as Jaws in 35mm; fill in the rest later "
-                          "under Film showings. Skip a week with its ×. Every showing is at %s." % at)
+        context['intro'] = ("On the films page. Type the films you know, such as Jaws in 35mm; fill in the rest later "
+                            "under Film showings. Skip a week with its ×. Every showing is at %s." % at)
     context['helper'] = DateEntryFormSetBase().helper
     context['helper'].add_input(Submit('submit', 'Add the films'))
     return render(request, "form_crispy.html", context)

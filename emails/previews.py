@@ -99,7 +99,7 @@ SAMPLES = {sample.key: sample for sample in (
     Sample('bill', _letter('bill'), 'emails/email_billing',
            "Invoice for LNL Services for Spring Fling & Battle of the Bands", lambda: {'event': _event()}),
     Sample('multibill', _letter('multibill'), 'emails/email_generic', 'Invoice for LNL Services: SAB spring'),
-    Sample('event-notice', 'A notice about an event (edited, attachments, Workday)', 'emails/email_event',
+    Sample('event-notice', 'A notice about an event (edited, files, Workday)', 'emails/email_event',
            'Event edited: Spring Fling & Battle of the Bands',
            lambda: {'event': _event(), 'body': 'Riley Moss edited this event.'}),
     Sample('generic', 'Any other message (status notices, crew and exec, PITs, invites)', 'emails/email_generic',

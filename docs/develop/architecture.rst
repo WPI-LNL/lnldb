@@ -38,7 +38,7 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
      - Card access: LNL's levels in WPI's system and who holds each, why and until when; temp IDs and cards; the
        lockbox. See :doc:`../reference/access`.
    * - ``meetings``
-     - Meetings, attendance, minutes, attachments, meeting notices and crew lists.
+     - Meetings, attendance, minutes, files, meeting notices and crew lists.
    * - ``projection``
      - Projectionists, their licenses and PIT levels, film showings (one at a time or a term's at once), and the public
        films page.
@@ -139,12 +139,13 @@ History
 =======
 
 django-reversion keeps a history of the models registered with ``@reversion.register``. Its middleware
-(``data.middleware.UndoFailedRevisionMiddleware``) wraps every POST in one revision and one transaction, and undoes it
-all when the answer is an error page, so nobody has to guess what was saved. A view whose saved work should stay when an
-email can't be sent catches that error and says so. Files already stored and emails already sent aren't undone.
-``helpers.revision.set_revision_comment`` adds a comment such as "Approved - Fields changed: Description", naming each
-field by its label on the form. A model saved through a view must be registered, or saving fails with
-``RegistrationError``. Event and client pages show this history.
+(``data.middleware.UndoFailedRevisionMiddleware``) wraps every request but GET, HEAD and OPTIONS in one revision and one
+transaction, and undoes it all when the answer is an error page, so nobody has to guess what was saved. A view whose
+saved work should stay when an email can't be sent catches that error and says so. Files already stored and emails
+already sent aren't undone. ``helpers.revision.set_revision_comment`` adds a comment such as "Approved - Fields changed:
+Description", naming each field by its label on the form. A model that isn't registered saves without a word and gets no
+history, so register one whose changes people will want to look back at. ``RegistrationError`` comes only when code adds
+an unregistered model to a revision itself, or a registered model follows it. Event and client pages show this history.
 
 How the apps depend on each other
 =================================
