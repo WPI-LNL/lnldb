@@ -35,7 +35,7 @@
         {% if questions %}
             <ol>{% for question in questions %}<li>{{ question.text }}{% if question.required %} <span class="text-body-secondary">(required)</span>{% endif %}</li>{% endfor %}</ol>
         {% else %}
-            <p class="lnl-empty">No questions. Members only tick what they would chief.</p>
+            <p class="lnl-empty">None. The standard questions are on each event&rsquo;s card, asked of those who tick it.</p>
         {% endif %}
     </section>
 

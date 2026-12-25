@@ -218,9 +218,10 @@ screen for a general body meeting, and names nobody.
 for a term's events, part of a term, or one event, in place of a form made fresh each time. Exec (``events.make_crew_calls``,
 the Officer group) makes a call, puts in Event Production's events still to come that need crew (films are left out,
 and an event in a group goes in as its group), and edits each card: what members tick (a department, with a role to
-split it, such as Sound with FOH and Monitors, and a pitch), the services it shows, a picture, the label of its one text
-box and its own questions. A new call starts with a copy of the standard questions kept in the admin (*Crew chief call
-questions*), seeded by migration 0098, so changing those never changes a call already made. A call moves from draft
+split it, such as Sound with FOH and Monitors, and a pitch), the services it shows, a picture and its own questions.
+The standard questions are kept in the admin (*Crew chief call questions*, seeded by
+migration 0098): each is asked about each event (``per_event``, migration 0100), and copied onto every card put in a
+call, or asked once, and copied into each new call. Changing them never changes a call already made. A call moves from draft
 to published, open and closed (``calls.MOVES``); an open call past its closing time counts as closed, and reopening it
 clears that time. Only a draft can be deleted. A card warns exec when members can't see its event yet (it stays off
 their view of the call), when it isn't confirmed, and when it has nothing to tick. Pictures are private files under
@@ -229,13 +230,15 @@ their view of the call), when it isn't confirmed, and when it has nothing to tic
 Members (``events.view_events``) find published and open calls in the same list and read them; a card whose event, or
 all of whose group's events, they can't see is left off. While a call is open, those who may be a crew chief
 (``crew.may_be_chief``) answer it (``CallAnswer``): a reply to each question (``CallReply``; ticked boxes one per line)
-and, for each card, what they ticked and its text box (``OptionAnswer``, none for a card left blank). A card's required
-questions are required only of someone who ticks something on it. They change their answer until the call closes, and a
+and, for each card, what they ticked (``OptionAnswer``, none for a card left unticked). A card's questions stay folded
+until something on it is ticked, and a card with nothing to tick asks nothing. Its required questions are required
+only of someone who ticks something on it. A card lists each department's services under its tick box (once, under
+the first, for a split department), and those of a department with nothing to tick above them. They change their answer until the call closes, and a
 card added since is marked *Added since you answered*. Home shows each open call someone may answer and hasn't
 (``calls.waiting``). Exec opens the same page from *As members see it*.
 
 Exec and AVPs (``events.see_crew_interest``) read the answers from the call's *Answers* page: for each card and each
-thing to tick, who ticked it, how many things each ticked in the whole call and what they wrote; then each person's
+thing to tick, who ticked it, how many things each ticked in the whole call and their replies to that card's questions; then each person's
 whole answer. Home shows them each open call with its count of answers. *Make crew chief* (``calls.give``, which takes
 ``events.assign_positions``, on the event for an event) makes one of those who ticked it crew chief of that department
 with its role: it fills a wanted chief row in the department if there is one, and someone already in the department
@@ -244,8 +247,9 @@ events. Someone who can't be a crew chief is refused, and an event that isn't co
 *Tell them now* is ticked, which sends the usual crew notice; exec tells people.
 
 **A call's slides** (``events/slides.py``) are one picture per card, 1920 by 1080, drawn with Pillow and its own font
-from the card: the event or group, when, where and for whom, whether it is confirmed, the services it shows, and each
-thing to tick with its pitch, beside the card's picture. A long card stops at the bottom of its slide. The *Slides*
+from the card: the event or group, when, where and for whom, whether it is confirmed, the services of departments with
+nothing to tick, and each
+thing to tick with its pitch and services, beside the card's picture. A long card stops at the bottom of its slide. The *Slides*
 page shows them one under another, and full screen one to a screen, for the general body meeting; members can open it
 once the call is published. Exec downloads them as a zip of numbered PNGs to paste into the meeting's deck. Only the
 cards members see are on the slides.

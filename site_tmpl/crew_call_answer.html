@@ -31,7 +31,7 @@
         {% endif %}
         <section class="lnl-section">
             <h2 class="lnl-section-title">Events <span class="lnl-count">{{ cards|length }}</span></h2>
-            {% if answers %}<p class="form-text">Tick everything you would chief, and say in the box which you would prefer. Tick nothing on an event you don&rsquo;t want.</p>{% endif %}
+            {% if answers %}<p class="form-text">Tick everything you would chief, and a few questions about that event open under it. Tick nothing on an event you don&rsquo;t want.</p>{% endif %}
             {% for c in cards %}
                 {% include 'partials/_call_card.html' %}
             {% empty %}
@@ -40,4 +40,14 @@
         </section>
         {% if answers %}<button class="btn btn-primary" type="submit">{% if mine %}Save changes{% else %}Send my answer{% endif %}</button>{% endif %}
     </form>
+    <script>
+        // Each card's questions stay folded until something on it is ticked
+        document.querySelectorAll('[data-call-more]').forEach(function (more) {
+            var card = more.closest('.card');
+            var ticks = card.querySelectorAll('.lnl-call-choices input[type=checkbox]');
+            function show() { more.hidden = !Array.prototype.some.call(ticks, function (box) { return box.checked; }); }
+            ticks.forEach(function (box) { box.addEventListener('change', show); });
+            show();
+        });
+    </script>
 {% endblock %}

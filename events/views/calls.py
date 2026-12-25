@@ -17,6 +17,7 @@ from events import slides as slide_pictures
 from events.forms import CallAnswerForm, CallChoiceFormSet, CallOptionForm, CallQuestionFormSet, CrewCallForm, OptionQuestionFormSet
 from events.models import CallAnswer, CallChoice, CallOption, CrewCall
 from events.states import State
+from events.visibility import LISTED
 from helpers.revision import set_revision_comment
 
 MAKES = calls.MAKES
@@ -94,13 +95,13 @@ def call_add(request, id):
                              % (', '.join(hidden), 'it is' if len(hidden) == 1 else 'they are'))
         return HttpResponseRedirect(item.get_absolute_url())
     return render(request, 'crew_call_add.html', {'call': item, 'events': events[:60], 'groups': groups,
-                                                  'asked': asked})
+                                                  'asked': asked, 'listed': LISTED})
 
 
 @login_required
 @permission_required(MAKES, raise_exception=True)
 def option_edit(request, id):
-    """One card: where it comes, its services, picture and text box, what members tick, and its own questions."""
+    """One card: where it comes, its services and picture, what members tick, and its own questions."""
     option = get_object_or_404(CallOption.objects.select_related('call', 'event', 'group'), pk=id)
     data, files = (request.POST, request.FILES) if request.method == 'POST' else (None, None)
     form = CallOptionForm(data, files, instance=option, events=calls.events_of(option))
@@ -189,8 +190,8 @@ def answer(request, id):
     cards = []
     for option in options:
         card = calls.card(option)
-        card['fields'] = form.fields_of(option) if answers else []
-        card['ticks'] = form.ticks_of(option) if answers else []
+        card['ticks'] = form.ticks_of(option, card['choices']) if answers else []
+        card['fields'] = form.fields_of(option) if card['ticks'] else []  # nothing to tick, nothing to ask
         card['new'] = mine is not None and option.added_on > mine.changed_on
         cards.append(card)
     return render(request, 'crew_call_answer.html', {

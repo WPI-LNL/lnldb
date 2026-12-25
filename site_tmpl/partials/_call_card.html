@@ -1,6 +1,6 @@
 {% comment %}
     One event's or group's card in a call for crew chiefs (events.calls.card): its picture, when and where, the
-    services it shows, and each thing to tick with its pitch. c: the card, with its boxes to answer in c.fields. edit: exec's buttons and warnings.
+    services it shows under each thing to tick with its pitch, and the departments with nothing to tick first. c: the card, with its boxes to answer in c.fields. edit: exec's buttons and warnings.
 {% endcomment %}
 {% load lnldb_tags crispy_forms_filters %}
 <section class="card mb-3 lnl-call-card" id="option-{{ c.option.pk }}">
@@ -26,7 +26,11 @@
     {% if c.option.picture or c.services or c.choices %}<div class="card-body lnl-call-card-body">
         {% if c.option.picture %}<img class="lnl-call-picture" src="{{ c.option.picture.url }}" alt="">{% endif %}
         <div>
-            {% if c.services %}<p class="small text-body-secondary">{% for service in c.services %}{{ service.longname }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+            {% if c.departments %}
+                <ul class="list-unstyled small text-body-secondary mb-2">
+                    {% for department, services in c.departments %}<li><span class="text-body">{{ department }}:</span> {% for service in services %}{{ service.longname }}{% if not forloop.last %} · {% endif %}{% endfor %}</li>{% endfor %}
+                </ul>
+            {% endif %}
             {% if c.ticks %}
                 {# Answering: each box to tick with its pitch under it #}
                 <fieldset class="lnl-call-choices">
@@ -36,6 +40,7 @@
                             <input class="form-check-input" type="checkbox" name="{{ tick.data.name }}" value="{{ tick.data.value }}" id="{{ tick.id_for_label }}"{% if tick.data.selected %} checked{% endif %}>
                             <label class="form-check-label fw-semibold" for="{{ tick.id_for_label }}">{{ choice }}</label>
                             {% if choice.pitch %}<div class="text-body-secondary">{{ choice.pitch|linebreaksbr }}</div>{% endif %}
+                            {% if choice.booked %}<div class="small text-body-secondary">{% for service in choice.booked %}{{ service.longname }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
                         </div>
                     {% endfor %}
                 </fieldset>
@@ -43,14 +48,15 @@
                 <dl class="lnl-call-choices">
                     {% for choice in c.choices %}
                         <dt>{{ choice }}</dt>
-                        <dd>{{ choice.pitch|linebreaksbr|default:"" }}</dd>
+                        <dd>{{ choice.pitch|linebreaksbr|default:"" }}{% if choice.booked %}<div class="small text-body-secondary">{% for service in choice.booked %}{{ service.longname }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}</dd>
                     {% endfor %}
                 </dl>
             {% endif %}
         </div>
     </div>{% endif %}
     {% if c.fields %}
-        <div class="card-footer lnl-call-answer">
+        {# Opens once something on the card is ticked (crew_call_answer.html) #}
+        <div class="card-footer lnl-call-answer" data-call-more>
             {% for field in c.fields %}{{ field|as_crispy_field }}{% endfor %}
         </div>
     {% endif %}

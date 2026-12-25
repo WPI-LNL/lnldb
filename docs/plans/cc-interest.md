@@ -36,13 +36,12 @@ Several calls can be open at once, each with its own link: the term's call and a
 - a pitch per department, written by the VP: what is special about Sound on this event;
 - a picture, uploaded by the VP;
 - its **choices**: what members tick. They start as the departments the event or group books. The VP can rename, split, add or remove them, such as "Sound (FOH)" and "Sound (Monitors)". Each is tied to a department and an optional role;
-- its extra questions, if any;
-- one text box, labeled with the VP's usual question ("Why do you want to CC this, and which would you prefer?"), which the option can change.
+- its questions: the standard ones asked about each event, and any of its own (C29).
 
 **A member** opens a call and answers:
 
-- the standard questions once, fresh each call. The starting set is the VP's four (which services, the favorite and which parts of it they're comfortable with, who they want to work with or not, anything else), edited in the admin;
-- for each option: tick any choices (ticking none means not interested), the text box, and the option's extra questions.
+- for each option: tick any choices (ticking none means not interested). Ticking one opens that option's questions: the standard ones, fresh each call (the VP's four: which services, the favorite and which parts of it they're comfortable with, who they want to work with or not, anything else, edited in the admin), and any it adds (C29);
+- any questions the call asks once.
 
 They can change their answers until the call closes. An option added after they answered is marked *Added since you answered*.
 
@@ -82,6 +81,8 @@ They can change their answers until the call closes. An option added after they 
 | C26 | **Members see published and open calls; a closed call leaves their list.** Each tick box sits beside its pitch, and a card with nothing to tick shows only its text box. Home shows a notice for each open call someone may answer and hasn't (C22); exec's count of answers is on the call's page for now, and on Home with Phase 3. | 2026-12-21 |
 | C27 | **Making someone crew chief from a call tells nobody unless *Tell them now* is ticked**, which sends the usual crew notice (the workorder and invite, or Slack). Ticked off by default, since exec tells people (C9). Left unticked, the notice isn't sent later either. | 2026-12-21 |
 | C28 | **The slides are drawn on the server with Pillow**, already a dependency, using its own font, so no library was added and they look the same everywhere. Black with LNL's yellow, the picture at the right. The *Slides* page shows the same pictures, so what is on screen at the meeting is what was downloaded. Members can open the slides once the call is published, for looking ahead. | 2026-12-21 |
+| C29 | **The standard questions are asked about each event**, copied onto every card, and folded away until the member ticks something on that card (the maintainer, after Phase 4). Each standard question has *Ask about each event* in the admin; unticked, it is asked once in the call, as all four were before. A call made before this keeps its questions where they were. | 2026-12-25 |
+| C30 | **The card's one text box is gone** (the maintainer), since the questions asked about each event take its place (C29); "which would you prefer" belongs in one of them. Replaces C5's text box. Migration 0101 drops its column and its answers. | 2026-12-25 |
 
 ## Phases
 
@@ -104,3 +105,5 @@ They can change their answers until the call closes. An option added after they 
 - 2026-12-21: **Phase 1 committed** (44b0f573). **Phase 2 built**: `CallAnswer`, `CallReply` and `OptionAnswer` (migration 0099); the list for members, the members' page (`calls/<id>/answer/`, also exec's *As members see it*), the answer form (`CallAnswerForm`), the Home notice, pictures for members who can see the card. Tests in `events/tests/test_calls.py` (`AnswerTests`), help in `docs/help/events/checkin.rst`. 0099 checked forward and back on SQLite, a copy and MariaDB; pages checked as an invented Active member, light and dark, desktop and phone, and pictures deleted.
 - 2026-12-21: **Phase 2 committed** (d7dc3ff3). **Phase 3 built**: the *Answers* page (`calls/<id>/answers/`, `events.see_crew_interest`) by card and choice and by person, *Make crew chief* (`calls.give`) on an event or a group's crew with *Tell them now* (C27), and the count of answers on Home for exec and AVPs. Found while building: a card's event came back as the base event, which the crew notice can't use, so `calls.events_of` asks for the real one. Tests in `ChoosingTests`. Pages checked light and dark, desktop and phone; pictures deleted.
 - 2026-12-21: **Phase 3 committed** (e8572f3c). **Phase 4 built**: `events/slides.py` draws each card as a 1920 by 1080 PNG; the *Slides* page (`calls/<id>/slides/`), each slide's picture (`calls/cards/<id>/slide.png`) and *Download for the deck* (`calls/<id>/slides.zip`, a zip of numbered PNGs). Tests in `SlideTests`. Slides and the page checked by eye on a copy, with invented pitches and a made-up picture; pictures deleted. Not checked: pasting the PNGs into the real master deck.
+- 2026-12-25: **Phase 4 committed** (e352310e). The standard questions moved onto each card, folded until it is ticked (C29): `CallQuestion.per_event` (migration 0100, checked on SQLite, a copy and MariaDB), `calls.add` copies them, and the members' page folds them with a few lines of script. Tests updated.
+- 2026-12-25: The card's text box removed (C30, migration 0101, checked on SQLite, a copy and MariaDB). 0100 was already applied on the developer's database, so it was left as it was and the removal is its own migration. Add events tags each event with its status and whether members can see it, and each group with how many of its events are confirmed. A card lists each department's services under its tick box and pitch, on the page and the slides, with departments that have nothing to tick above them; a card with nothing to tick asks nothing.

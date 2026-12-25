@@ -297,11 +297,11 @@ class ReportPromptAdmin(admin.ModelAdmin):
 
 
 class CallQuestionAdmin(admin.ModelAdmin):
-    """The standard questions every new call for crew chiefs starts with. A call keeps its own copy, so a change here
-    reaches only calls made after it."""
-    list_display = ('text', 'kind', 'required', 'active', 'order')
-    list_editable = ('required', 'active', 'order')
-    fields = ('text', 'kind', 'choices', 'required', 'active', 'order')
+    """The standard questions calls for crew chiefs start with: asked about each event, or once in the call. A call keeps
+    its own copies, so a change here reaches only calls made, and events added, after it."""
+    list_display = ('text', 'kind', 'per_event', 'required', 'active', 'order')
+    list_editable = ('per_event', 'required', 'active', 'order')
+    fields = ('text', 'kind', 'choices', 'per_event', 'required', 'active', 'order')
 
     def get_queryset(self, request):
         return super().get_queryset(request).filter(call__isnull=True, option__isnull=True)

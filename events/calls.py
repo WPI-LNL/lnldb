@@ -7,8 +7,10 @@ a call once it is published, and those who may be a crew chief (``crew.may_be_ch
 card whose event members can't see is left off their view. Seeing the answers takes ``events.see_crew_interest``, as
 Open positions does.
 """
+from itertools import groupby
+
 from django.db import transaction
-from django.db.models import Max, Min
+from django.db.models import Count, Max, Min, Q
 from django.utils import timezone
 
 from events import crew, interest
@@ -36,14 +38,20 @@ class Refused(Exception):
 
 
 def start(user, call):
-    """Save a new call with a copy of each standard question that is in use."""
+    """Save a new call with a copy of each standard question in use that is asked once."""
     with transaction.atomic():
         call.made_by = user
         call.save()
-        for question in CallQuestion.objects.filter(call__isnull=True, option__isnull=True, active=True):
-            CallQuestion.objects.create(call=call, text=question.text, kind=question.kind, choices=question.choices,
-                                        required=question.required, order=question.order)
+        _copy_standard(per_event=False, call=call)
     return call
+
+
+def _copy_standard(per_event, **place):
+    """Copy the standard questions in use, asked once or about each event, into a call or onto a card."""
+    for question in CallQuestion.objects.filter(call__isnull=True, option__isnull=True, active=True,
+                                                per_event=per_event):
+        CallQuestion.objects.create(text=question.text, kind=question.kind, choices=question.choices,
+                                    required=question.required, order=question.order, **place)
 
 
 def move(call, to):
@@ -72,9 +80,12 @@ def upcoming_events():
 
 
 def upcoming_groups():
-    """Groups with an event that can go in a call, soonest first, each with its ``starts`` and ``ends``."""
+    """Groups with an event that can go in a call, soonest first, each with its ``starts`` and ``ends``, and how many of
+    those events there are (``count``) and are confirmed (``confirmed``)."""
     return EventGroup.objects.filter(events__in=_to_come()).annotate(
-        starts=Min('events__datetime_start'), ends=Max('events__datetime_end')).order_by('starts')
+        starts=Min('events__datetime_start'), ends=Max('events__datetime_end'),
+        count=Count('events', distinct=True),
+        confirmed=Count('events', filter=Q(events__state=State.CONFIRMED), distinct=True)).order_by('starts')
 
 
 def events_of(option):
@@ -85,8 +96,8 @@ def events_of(option):
 
 
 def add(call, event=None, group=None):
-    """Put an event or a group in a call, last, with a choice for each department it books and every service it books
-    on its card. Exec trims and splits them after."""
+    """Put an event or a group in a call, last, with a choice for each department it books, every service it books on
+    its card, and a copy of each standard question asked about each event. Exec trims and splits them after."""
     with transaction.atomic():
         last = call.options.aggregate(last=Max('order'))['last'] or 0
         option = CallOption.objects.create(call=call, event=event, group=group, order=last + 10)
@@ -95,6 +106,7 @@ def add(call, event=None, group=None):
         for order, department in enumerate(sorted(departments.values(), key=lambda d: (d.order, d.name)), start=1):
             CallChoice.objects.create(option=option, department=department, order=order * 10)
         option.services.set(Service.objects.filter(serviceinstance__event__in=[each.pk for each in events]).distinct())
+        _copy_standard(per_event=True, option=option)
     return option
 
 
@@ -122,18 +134,26 @@ def warnings(option):
 
 def card(option):
     """What an option's card shows: ``option``, ``item`` (its event or group), ``events``, ``starts`` and ``ends``,
-    ``place``, ``clients``, ``confirmed``, ``choices``, ``services`` and ``warnings``."""
+    ``place``, ``clients``, ``confirmed``, ``choices``, ``services``, ``departments`` and ``warnings``. Each choice
+    carries ``booked``, its department's services, given only to the first choice of a split department;
+    ``departments`` holds the rest, as (department, services), for departments with nothing to tick."""
     events = events_of(option)
     item = option.event or option.group
+    services = list(option.services.select_related('category').order_by('category__order', 'category__name',
+                                                                         'longname'))
     clients = sorted({str(client) for event in events for client in event.org.all()})
+    by_department = {department: list(rows) for department, rows in groupby(services, key=lambda row: row.category)}
+    choices = list(option.choices.select_related('department'))
+    for choice in choices:
+        choice.booked = by_department.pop(choice.department, [])
     return {
         'option': option, 'item': item, 'events': events,
         'starts': min((event.datetime_start for event in events), default=None),
         'ends': max((event.datetime_end for event in events), default=None),
         'place': (option.event.location if option.event_id else option.group.location) or None,
         'clients': clients, 'confirmed': bool(events) and all(event.state == State.CONFIRMED for event in events),
-        'choices': list(option.choices.select_related('department')),
-        'services': list(option.services.order_by('category__order', 'longname')), 'warnings': warnings(option)}
+        'choices': choices, 'services': services, 'departments': list(by_department.items()),
+        'warnings': warnings(option)}
 
 
 def can_read(user, call):
@@ -218,7 +238,8 @@ def give(choice, person, tell=False):
 
 def results(call):
     """What exec chooses from: every answer with its person, ``ticks`` (how many choices they ticked in the whole
-    call), ``replies`` to the call's questions, and ``cards`` (what they ticked and wrote on each); and ``by_choice``,
+    call), ``about``, their replies to the call's questions, and ``cards`` (what they ticked on each, with ``extra``,
+    their replies to its questions); and ``by_choice``,
     each choice's answers, first come first."""
     answers = list(call.answers.select_related('person').prefetch_related(
         'replies__question', 'options__choices', 'options__option'))

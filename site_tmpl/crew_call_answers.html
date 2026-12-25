@@ -26,7 +26,7 @@
                             {% if picked %}
                                 <ul class="list-unstyled mb-2">
                                     {% for answer, card in picked %}
-                                        <li><a href="#person-{{ answer.person.pk }}">{{ answer.person }}</a> <span class="text-body-secondary">· ticked {{ answer.ticks }} in all</span>{% if card.note %}<div class="text-body-secondary">{{ card.note|linebreaksbr }}</div>{% endif %}</li>
+                                        <li><a href="#person-{{ answer.person.pk }}">{{ answer.person }}</a> <span class="text-body-secondary">· ticked {{ answer.ticks }} in all</span>{% for reply in card.extra %}{% if reply.text %}<div class="text-body-secondary">{{ reply.question.text }} <span class="text-body">{{ reply.text|linebreaksbr }}</span></div>{% endif %}{% endfor %}</li>
                                     {% endfor %}
                                 </ul>
                                 {% if c.gives %}
@@ -70,7 +70,6 @@
                     {% for card in answer.cards %}
                         <h3 class="lnl-call-pick-title mt-3">{{ card.option }}</h3>
                         <p class="mb-1">{% for choice in card.choices.all %}{{ choice }}{% if not forloop.last %} · {% endif %}{% empty %}Ticked nothing{% endfor %}</p>
-                        {% if card.note %}<p class="text-body-secondary mb-1">{{ card.note|linebreaksbr }}</p>{% endif %}
                         {% for reply in card.extra %}<p class="mb-1"><span class="text-body-secondary">{{ reply.question.text }}</span> {{ reply.text|linebreaksbr|default:"No answer" }}</p>{% endfor %}
                     {% endfor %}
                 </div>

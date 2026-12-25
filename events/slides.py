@@ -95,13 +95,15 @@ def draw(card):
               36, GRAY, most=2, after=4)
     if not card['confirmed']:
         out.write('Not confirmed yet', 30, YELLOW, after=4)
-    if card['services']:
-        out.write(' · '.join(service.longname for service in card['services']), 28, GRAY, most=2)
+    for department, services in card['departments']:
+        out.write('%s: %s' % (department, ' · '.join(service.longname for service in services)), 28, GRAY, most=2)
     out.y += 28
     for choice in card['choices']:
         out.write(choice, 44, YELLOW, bold=True)
         if choice.pitch:
             out.write(choice.pitch, 32, WHITE, most=3)
+        if choice.booked:
+            out.write(' · '.join(service.longname for service in choice.booked), 28, GRAY, most=2)
         out.y += 16
         if out.full:
             break

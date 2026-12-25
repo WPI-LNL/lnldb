@@ -2243,13 +2243,13 @@ class CrewCallForm(forms.ModelForm):
 
 
 class CallOptionForm(forms.ModelForm):
-    """An event's or group's card in a call: where it comes, the services it shows, its picture and the label of its
-    text box. Only services its events book are offered."""
+    """An event's or group's card in a call: where it comes, the services it shows and its picture. Only services its
+    events book are offered."""
     picture = forms.ImageField(required=False)
 
     class Meta:
         model = CallOption
-        fields = ('order', 'services', 'picture', 'note_label')
+        fields = ('order', 'services', 'picture')
         widgets = {'services': forms.CheckboxSelectMultiple}
 
     def __init__(self, *args, events=(), **kwargs):
@@ -2307,8 +2307,8 @@ def _question_field(question, required):
 
 
 class CallAnswerForm(forms.Form):
-    """A member's answer to a call: the call's questions, then for each card what they would chief, its text box and its
-    own questions. A card's required questions are required only of someone who ticks something on it."""
+    """A member's answer to a call: the call's questions, then for each card what they would chief and its own
+    questions. A card's required questions are required only of someone who ticks something on it."""
 
     def __init__(self, *args, call, options, answer=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -2330,19 +2330,17 @@ class CallAnswerForm(forms.Form):
                 label="Crew chief for", required=False, widget=forms.CheckboxSelectMultiple,
                 choices=[(choice.pk, str(choice)) for choice in option.choices.all()])
             self.initial['o%d' % option.pk] = [choice.pk for choice in mine.choices.all()] if mine else []
-            self.fields['n%d' % option.pk] = forms.CharField(label=option.note_label, required=False,
-                                                            widget=forms.Textarea(attrs={'rows': 2}))
-            self.initial['n%d' % option.pk] = mine.note if mine else ''
             for question in option.questions.all():
                 add(question, False)
 
-    def ticks_of(self, option):
-        """Each tick box of a card beside the choice it is, for drawing the box by its pitch."""
-        return list(zip(self['o%d' % option.pk].subwidgets, option.choices.all()))
+    def ticks_of(self, option, choices):
+        """Each tick box of a card beside the choice it is (the card's ``choices``, in the same order), for drawing
+        the box by its pitch and services."""
+        return list(zip(self['o%d' % option.pk].subwidgets, choices))
 
     def fields_of(self, option):
-        """The other bound boxes of one card: the text box, then its questions."""
-        return [self['n%d' % option.pk]] + [self['q%d' % question.pk] for question in option.questions.all()]
+        """The bound boxes of one card's questions."""
+        return [self['q%d' % question.pk] for question in option.questions.all()]
 
     def about_you(self):
         return [self['q%d' % question.pk] for question in self.call.questions.all()]
@@ -2358,7 +2356,7 @@ class CallAnswerForm(forms.Form):
 
     def save(self, person):
         """Keep the answer: one per person and call, with a reply to every question and what they ticked on each card.
-        A card with nothing ticked and nothing written has none."""
+        A card with nothing ticked has none."""
         from events.models import CallAnswer, CallReply, OptionAnswer
         with transaction.atomic():
             answer, _ = CallAnswer.objects.get_or_create(call=self.call, person=person)
@@ -2370,10 +2368,10 @@ class CallAnswerForm(forms.Form):
                 CallReply.objects.update_or_create(answer=answer, question=question, defaults={
                     'text': '\n'.join(value) if isinstance(value, list) else value})
             for option in self.options:
-                ticked, note = self.cleaned_data.get('o%d' % option.pk), self.cleaned_data.get('n%d' % option.pk)
-                if not ticked and not note:
+                ticked = self.cleaned_data.get('o%d' % option.pk)
+                if not ticked:
                     OptionAnswer.objects.filter(answer=answer, option=option).delete()
                     continue
-                mine, _ = OptionAnswer.objects.update_or_create(answer=answer, option=option, defaults={'note': note})
+                mine, _ = OptionAnswer.objects.get_or_create(answer=answer, option=option)
                 mine.choices.set(option.choices.filter(pk__in=ticked))
         return answer

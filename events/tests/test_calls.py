@@ -13,7 +13,7 @@ from PIL import Image
 
 from data.tests.util import ViewTestCase
 from events import calls
-from events.models import (CallAnswer, CallChoice, CallOption, CallQuestion, CrewCall, EventGroup, EventKind,
+from events.models import (CallAnswer, CallChoice, CallReply, CallOption, CallQuestion, CrewCall, EventGroup, EventKind,
                            OptionAnswer, Position)
 from events.states import State
 
@@ -43,19 +43,36 @@ class CallTests(ViewTestCase):
             ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=category))
         return event
 
-    def test_a_call_keeps_its_own_copy_of_the_standard_questions(self):
+    def test_each_event_gets_its_own_copy_of_the_standard_questions(self):
         standard = CallQuestion.objects.filter(call__isnull=True, option__isnull=True)
-        self.assertEqual(self.call.questions.count(), standard.filter(active=True).count())
-        self.assertTrue(self.call.questions.filter(kind=CallQuestion.DEPARTMENTS, required=True).exists())
+        self.assertFalse(self.call.questions.exists())  # the four seeded are all asked about each event
+        option = calls.add(self.call, event=self.show('Concert', services=[self.sound]))
+        self.assertEqual(option.questions.count(), standard.filter(active=True).count())
+        self.assertTrue(option.questions.filter(kind=CallQuestion.DEPARTMENTS, required=True).exists())
         standard.update(text='Changed')
-        self.assertFalse(self.call.questions.filter(text='Changed').exists())
-        standard.update(active=False)
-        self.assertFalse(calls.start(self.user, CrewCall(title='Later')).questions.exists())
+        self.assertFalse(option.questions.filter(text='Changed').exists())
+        once = standard.first()
+        standard.exclude(pk=once.pk).update(active=False)
+        standard.filter(pk=once.pk).update(per_event=False)
+        later = calls.start(self.user, CrewCall(title='Later'))
+        self.assertEqual([question.text for question in later.questions.all()], ['Changed'])
+        self.assertFalse(calls.add(later, event=self.show('Gala', services=[self.sound])).questions.exists())
 
     def test_an_event_starts_with_a_choice_for_each_department_it_books(self):
         option = calls.add(self.call, event=self.show('Concert', services=[self.lights, self.sound, self.sound]))
         self.assertEqual([str(choice) for choice in option.choices.all()], ['Sound', 'Lighting'])
         self.assertEqual(option.services.count(), 3)
+        card = calls.card(option)
+        self.assertEqual([len(choice.booked) for choice in card['choices']], [2, 1])
+        self.assertEqual(card['departments'], [])
+        # a department with nothing to tick keeps its own line; a split one lists its services once, at its first
+        option.choices.filter(department=self.lights).delete()
+        option.choices.update(role='FOH')
+        CallChoice.objects.create(option=option, department=self.sound, role='Monitors', order=99)
+        card = calls.card(option)
+        self.assertEqual([len(choice.booked) for choice in card['choices']], [2, 0])
+        self.assertEqual([(str(department), len(services)) for department, services in card['departments']],
+                         [('Lighting', 1)])
 
     def test_a_group_is_one_option_for_all_its_days(self):
         group = EventGroup.objects.create(name='Orientation setup')
@@ -68,6 +85,15 @@ class CallTests(ViewTestCase):
         option = calls.add(self.call, group=group)
         self.assertEqual([str(choice) for choice in option.choices.all()], ['Sound', 'Lighting'])
         self.assertEqual(len(calls.card(option)['events']), 2)
+
+    def test_adding_shows_where_each_event_and_group_stands(self):
+        self.show('Asked for', state=State.REQUESTED, visibility='officers', visibility_by_hand=True)
+        group = EventGroup.objects.create(name='Orientation setup')
+        self.show('Day 1', group=group)
+        self.show('Day 2', days=11, group=group, state=State.REQUESTED)
+        response = self.client.get(reverse('events:call-add', args=[self.call.pk]))
+        self.assertContains(response, 'Requested</span> <span class="lnl-tag lnl-tag-warn">Members can')
+        self.assertContains(response, '1 of 2 confirmed')
 
     def test_what_exec_is_warned_of(self):
         hidden = calls.add(self.call, event=self.show('Hidden', state=State.REQUESTED, visibility='officers',
@@ -138,7 +164,7 @@ class CallTests(ViewTestCase):
         option = calls.add(self.call, event=self.show('Concert', services=[self.sound]))
         choice = option.choices.get()
         data = {
-            'order': 10, 'note_label': 'Why this one?', 'picture': SimpleUploadedFile('stage.gif', GIF, 'image/gif'),
+            'order': 10, 'picture': SimpleUploadedFile('stage.gif', GIF, 'image/gif'),
             'choices-TOTAL_FORMS': 2, 'choices-INITIAL_FORMS': 1, 'choices-MIN_NUM_FORMS': 0,
             'choices-MAX_NUM_FORMS': 1000,
             'choices-0-id': choice.pk, 'choices-0-option': option.pk, 'choices-0-department': self.sound.pk,
@@ -150,8 +176,9 @@ class CallTests(ViewTestCase):
         self.assertRedirects(self.client.post(reverse('events:call-option', args=[option.pk]), data),
                              self.call.get_absolute_url() + '#option-%d' % option.pk)
         self.assertEqual([str(choice) for choice in option.choices.all()], ['Sound (FOH)', 'Sound (Monitors)'])
-        self.assertEqual(option.questions.get().choice_list, ['Fri', 'Sat'])
-        self.assertNotIn(option.questions.get(), self.call.questions.all())
+        night = option.questions.get(text='Which night?')
+        self.assertEqual(night.choice_list, ['Fri', 'Sat'])
+        self.assertNotIn(night, self.call.questions.all())
         option.refresh_from_db()
         self.assertOk(self.client.get(option.picture.url), binary=True)
         self.assertContains(self.client.get(self.call.get_absolute_url()), 'A big mix')
@@ -191,11 +218,11 @@ class AnswerTests(ViewTestCase):
         self.night = CallQuestion.objects.create(option=self.option, text='Which night?', kind='ticks',
                                                  choices='Fri\nSat', required=True)
         self.page = reverse('events:call-answer', args=[self.call.pk])
-        self.services = self.call.questions.get(kind=CallQuestion.DEPARTMENTS)
+        self.services = self.option.questions.get(kind=CallQuestion.DEPARTMENTS)
 
     def post(self, **values):
         data = {'q%d' % self.services.pk: ['Sound'], 'o%d' % self.option.pk: [self.foh.pk, self.monitors.pk],
-                'n%d' % self.option.pk: 'FOH if I can', 'q%d' % self.night.pk: ['Sat']}
+                'q%d' % self.night.pk: ['Sat']}
         data.update(values)
         return self.client.post(self.page, data)
 
@@ -212,7 +239,6 @@ class AnswerTests(ViewTestCase):
         answer = CallAnswer.objects.get(call=self.call, person=self.user)
         mine = answer.options.get()
         self.assertEqual(set(mine.choices.all()), {self.foh, self.monitors})
-        self.assertEqual(mine.note, 'FOH if I can')
         self.assertEqual(answer.replies.get(question=self.night).text, 'Sat')
         self.assertEqual(answer.replies.get(question=self.services).text, 'Sound')
         self.assertEqual(calls.waiting(self.user), [])
@@ -223,7 +249,7 @@ class AnswerTests(ViewTestCase):
         calls.move(self.call, CrewCall.PUBLISHED)
         calls.move(self.call, CrewCall.OPEN)
         self.post()
-        self.post(**{'o%d' % self.option.pk: [], 'n%d' % self.option.pk: '', 'q%d' % self.night.pk: []})
+        self.post(**{'o%d' % self.option.pk: [], 'q%d' % self.night.pk: []})
         self.assertEqual(CallAnswer.objects.count(), 1)
         self.assertFalse(OptionAnswer.objects.exists())
 
@@ -232,8 +258,7 @@ class AnswerTests(ViewTestCase):
         calls.move(self.call, CrewCall.OPEN)
         self.assertContains(self.post(**{'q%d' % self.night.pk: []}), 'Answer this for Concert, or untick it.')
         self.assertFalse(CallAnswer.objects.exists())
-        self.assertRedirects(self.post(**{'q%d' % self.night.pk: [], 'o%d' % self.option.pk: [],
-                                          'n%d' % self.option.pk: ''}), self.page)
+        self.assertRedirects(self.post(**{'q%d' % self.night.pk: [], 'o%d' % self.option.pk: []}), self.page)
 
     def test_only_those_who_may_be_chief_answer(self):
         self.user.groups.clear()
@@ -242,6 +267,12 @@ class AnswerTests(ViewTestCase):
         self.assertContains(self.client.get(self.page), 'Only active members, alumni and officers')
         self.assertOk(self.post(), 403)
         self.assertEqual(calls.waiting(self.user), [])
+
+    def test_a_card_with_nothing_to_tick_asks_nothing(self):
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        self.option.choices.all().delete()
+        self.assertNotContains(self.client.get(self.page), 'Which night?')
 
     def test_a_card_members_cant_see_is_left_off(self):
         calls.move(self.call, CrewCall.PUBLISHED)
@@ -289,10 +320,11 @@ class ChoosingTests(ViewTestCase):
         ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=self.sound))
         return event
 
-    def answer(self, person, choice, note=''):
-        mine = OptionAnswer.objects.create(answer=CallAnswer.objects.get_or_create(call=self.call, person=person)[0],
-                                           option=choice.option, note=note)
-        mine.choices.add(choice)
+    def answer(self, person, choice, reply=''):
+        answer = CallAnswer.objects.get_or_create(call=self.call, person=person)[0]
+        OptionAnswer.objects.create(answer=answer, option=choice.option).choices.add(choice)
+        if reply:  # to the card's first question
+            CallReply.objects.create(answer=answer, question=choice.option.questions.first(), text=reply)
 
     def test_the_page_and_who_sees_it(self):
         response = self.client.get(self.page)

@@ -2644,9 +2644,6 @@ class CallOption(models.Model):
     order = models.PositiveSmallIntegerField(default=100, help_text="Where it comes in the call. Lowest first.")
     services = models.ManyToManyField(Service, blank=True, related_name='+', help_text="The services the card shows.")
     picture = PrivateFileField(upload_to=call_picture_name, blank=True)
-    note_label = models.CharField("Text box", max_length=255,
-                                  default="Why do you want to CC this, and which would you prefer?",
-                                  help_text="The question above the one text box members fill in for this event.")
     added_on = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -2686,8 +2683,9 @@ class CallChoice(models.Model):
 @reversion.register()
 class CallQuestion(models.Model):
     """A question in calls. With neither a call nor an option it is a standard question, edited in the admin and
-    copied into each new call, so changing it never changes a call already made. On a call it is asked once in that
-    call; on an option, only about that event or group."""
+    copied into calls, so changing it never changes a call already made: onto each event put in a call
+    (``per_event``), or into the call once. On a call it is asked once in that call; on an option, only about that event
+    or group, of those who tick something on it."""
     SHORT, LONG, TICKS, DEPARTMENTS = 'short', 'long', 'ticks', 'departments'
     KINDS = ((SHORT, 'Short answer'), (LONG, 'Long answer'), (TICKS, 'Tick boxes'),
              (DEPARTMENTS, 'Tick boxes of the departments'))
@@ -2699,6 +2697,10 @@ class CallQuestion(models.Model):
     required = models.BooleanField(default=False)
     order = models.PositiveSmallIntegerField(default=100, help_text="Lowest first.")
     active = models.BooleanField(default=True, help_text="A standard question that is ticked is copied into new calls.")
+    per_event = models.BooleanField(
+        "Ask about each event", default=True,
+        help_text="A standard question: ticked, it is copied onto each event put in a call, and members see it once they "
+                  "tick something on that event; unticked, it is asked once in the call.")
 
     class Meta:
         ordering = ['order', 'pk']
@@ -2749,12 +2751,11 @@ class CallReply(models.Model):
 
 @reversion.register()
 class OptionAnswer(models.Model):
-    """What a member ticked on one card, and what they wrote in its text box. A card they ticked nothing on and wrote
-    nothing about has none: they aren't interested."""
+    """What a member ticked on one card. A card they ticked nothing on has none: they aren't interested. Their replies
+    to its questions are ``CallReply`` rows."""
     answer = models.ForeignKey(CallAnswer, on_delete=models.CASCADE, related_name='options')
     option = models.ForeignKey(CallOption, on_delete=models.CASCADE, related_name='answers')
     choices = models.ManyToManyField(CallChoice, blank=True, related_name='answers')
-    note = models.TextField(blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['answer', 'option'], name='option_answer_once')]
