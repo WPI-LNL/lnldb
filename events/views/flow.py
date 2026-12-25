@@ -129,7 +129,8 @@ def hours_bulk_page(request, event, back, **context):
     """Hours for many people at once, for an officer here and for a crew chief in ``my.hours_bulk``, who each check who
     may open it. Saving goes ``back``. The title is the button's that leads here: "Add hours" on a chief's Crew hours."""
     mk_hours_formset = inlineformset_factory(BaseEvent, Hours, formset=HoursFormSet, exclude=[])
-    mk_hours_formset.form = curry_class(MKHoursForm, event=event, typed_by=request.user)
+    mk_hours_formset.form = curry_class(MKHoursForm, event=event, typed_by=request.user,
+                                        offered=MKHoursForm.offered(event))
     if request.method == 'POST':
         formset = mk_hours_formset(request.POST, instance=event)
         if formset.is_valid():
@@ -207,6 +208,8 @@ def download_ics(request, pk):
 
     event = get_object_or_404(BaseEvent, pk=pk)
     check_can_view(request.user, event)
+    # Its description names the clients and each crew chief's departments
+    prefetch_related_objects([event], 'org', 'positions__person', 'positions__areas__category')
     invite = generate_ics([event], None)
 
     response = HttpResponse(invite, content_type="text/calendar")
@@ -414,6 +417,7 @@ def viewevent(request, id):
     event = get_object_or_404(BaseEvent.objects.select_related(
         'kind', 'location__building', 'contact', 'submitted_by', 'lnl_contact', 'billing_org'), pk=id)
     user = request.user
+    _load_people(event)
     check_can_view(user, event)
     sees_prices = user.has_perm('events.view_event_billing', event)
     _load_event_page(event, sees_prices)
@@ -452,13 +456,20 @@ def _survey_plan(event):
     return "Will be sent"
 
 
+def _load_people(event):
+    """The event's clients and crew, loaded before anything asks who this person is to it. The permission rules
+    (``events/perms.py``) read the rows that came with an event, and ask the database once for each client when they
+    didn't, which someone with no site-wide permission pays for."""
+    prefetch_related_objects(
+        [event], 'org__associated_users', Prefetch('positions', Position.objects.select_related('person', 'from_group')
+                                 .prefetch_related('occurrences', 'areas__category')))
+
+
 def _load_event_page(event, sees_prices):
     """Load once what the event page reads again and again. It only shows the event, so nothing here can go stale."""
     prefetch_related_objects(
-        [event], 'org', 'occurrences__location', 'ccreport_set', 'billings__billingemail_set',
+        [event], 'occurrences__location', 'ccreport_set', 'billings__billingemail_set',
         'multibillings__multibillingemail_set', 'pull_list__source',
-        Prefetch('positions', Position.objects.select_related('person', 'from_group')
-                 .prefetch_related('occurrences', 'areas__category')),
         Prefetch('signups', CrewSignup.objects.select_related('person').prefetch_related('occurrences')),
         Prefetch('status_changes', StatusChange.objects.select_related('by')),
         Prefetch('attachments', EventAttachment.objects.select_related('uploaded_by')),
@@ -622,6 +633,18 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
     form_class = WorkdayForm
     template_name = "form_crispy_workday.html"
     perms = 'events.edit_org_billing'
+
+    def get_object(self, queryset=None):
+        """The event, read once for the checks and for the form."""
+        if not hasattr(self, '_event'):
+            self._event = super().get_object(queryset)
+        return self._event
+
+    def get_context_data(self, **kwargs):
+        """The page says what the event comes to twice and shows its price in parts, so its prices are read once. The
+        form changes none of them."""
+        pricing.load([self.object])
+        return super().get_context_data(**kwargs)
 
     def user_passes_test(self, request, *args, **kwargs):
         obj = self.get_object()

@@ -35,7 +35,7 @@ from django.utils.functional import cached_property
 from events import terms
 from events.states import WENT_AHEAD
 
-from finance.models import (ZERO, ClientType, client_of, client_type_answer, fiscal_year_for, money,
+from finance.models import (ZERO, ClientType, as_lists, client_of, client_type_answer, fiscal_year_for, money,
                             started_between)
 
 #: Who a show was for, as the reports group them. The client's category says,
@@ -166,8 +166,12 @@ def _load_booked(new, old, adjusted):
 
 
 def _load_clients(shows):
-    """ The client on each show that names nobody to bill, which is when :func:`client_of` asks for it. """
-    prefetch_related_objects([show for show in shows if show.billing_org_id is None], 'org')
+    """
+    The clients of each show that names nobody to bill, which is when
+    :func:`client_of` asks for them, as a plain list on the show
+    (:func:`finance.models.as_lists`).
+    """
+    prefetch_related_objects([show for show in shows if show.billing_org_id is None], *as_lists('org'))
 
 
 def priced_shows(*filters, related=(), priced=True, costs=True, booked=False):

@@ -22,7 +22,7 @@
                 </tr></thead>
                 {% for candidate in people %}
                     <tr>
-                        <td data-col="title" data-label="Name">{% person_link candidate.person %}
+                        <td data-col="title" data-label="Name">{% person_link candidate.person opens %}
                             <div class="small text-body-secondary">asked {{ candidate.interest.asked_on|when }}</div>
                             {% if candidate.warning %}<div><span class="lnl-tag lnl-tag-warn">{{ candidate.warning }}</span></div>{% endif %}</td>
                         <td data-label="Done it before">{{ candidate.times }} time{{ candidate.times|pluralize }}</td>

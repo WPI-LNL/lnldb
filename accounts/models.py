@@ -113,8 +113,13 @@ class User(AbstractUser):
 
         This differs from the default in that superusers, while still having
         every permission, will be allowed after the logic has executed. This
-        helps with typos in permission strings.
+        helps with typos in permission strings. The logic only looks for
+        typos where permission names are checked (with DEBUG on), so
+        elsewhere a superuser is allowed without asking the backends, which
+        would load the whole permission table for an answer nobody reads.
         """
+        if self.is_active and self.is_superuser and not settings.PERMISSION_CHECK_PERMISSION_PRESENCE:
+            return True
         has_perm = _user_has_perm(self, perm, obj)
         if self.is_active and self.is_superuser:
             return True

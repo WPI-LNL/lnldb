@@ -8,6 +8,7 @@ from django.contrib.auth.models import Group
 from django.contrib.sites.shortcuts import get_current_site
 from django.utils import timezone
 import datetime
+import os
 import re
 
 from accounts.models import Officer
@@ -314,6 +315,70 @@ class AskingWronglyTests(ViewTestCase):
         self.assertEqual(count(), one)
 
 
+class UnchangedAnswerTests(ViewTestCase):
+    """An answer the caller already has is not sent again. The caller still asks every time, so nothing it shows is old."""
+
+    def officer(self, title):
+        person = UserFactory.create(first_name='Sam', last_name=title)
+        Group.objects.get_or_create(name='Officer')[0].user_set.add(person)
+        return Officer.objects.create(user=person, title=title)
+
+    def test_the_same_answer_comes_back_as_not_modified_and_a_changed_one_whole(self):
+        self.officer('President')
+        first = self.client.get('/api/v1/officers')
+        self.assertOk(first)
+        again = self.client.get('/api/v1/officers', HTTP_IF_NONE_MATCH=first['ETag'])
+        self.assertEqual((again.status_code, again.content, again['ETag']), (304, b'', first['ETag']))
+        self.officer('Treasurer')
+        changed = self.client.get('/api/v1/officers', HTTP_IF_NONE_MATCH=first['ETag'])
+        self.assertOk(changed)
+        self.assertIn(b'Treasurer', changed.content)
+        self.assertNotEqual(changed['ETag'], first['ETag'])
+
+    def test_a_browser_that_takes_compressed_answers_gets_the_same(self):
+        """The middleware that compresses marks the tag as weak, which is what a browser then sends back."""
+        for number in range(12):
+            self.officer('Officer %d' % number)
+        first = self.client.get('/api/v1/officers', HTTP_ACCEPT_ENCODING='gzip')
+        self.assertEqual(first['Content-Encoding'], 'gzip')
+        self.assertTrue(first['ETag'].startswith('W/"'), first['ETag'])
+        again = self.client.get('/api/v1/officers', HTTP_ACCEPT_ENCODING='gzip', HTTP_IF_NONE_MATCH=first['ETag'])
+        self.assertEqual((again.status_code, again.content), (304, b''))
+
+    def test_every_endpoint_is_asked_each_time_and_says_when_nothing_changed(self):
+        term_around(timezone.localdate(), test=self)
+        self.officer('President')
+        for address in ('/api/v1/officers', '/api/v1/office-hours', '/api/v1/meetings', '/api/v1/events',
+                        '/api/v1/notifications?project_id=LNL&page_id=home', '/api/v1/sitemap'):
+            with self.subTest(address=address):
+                first = self.client.get(address)
+                self.assertIn(first.status_code, (200, 204))
+                # Never kept without asking: a change to office hours shows on the website at once.
+                self.assertEqual(first['Cache-Control'], 'no-cache')
+                self.assertEqual(self.client.get(address, HTTP_IF_NONE_MATCH=first['ETag']).status_code, 304)
+
+    def test_an_error_is_never_not_modified(self):
+        missing = self.client.get('/api/v1/officers')
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(self.client.get('/api/v1/officers', HTTP_IF_NONE_MATCH=missing.get('ETag', '"x"')).status_code, 404)
+
+    def test_the_check_in_the_deploy_page_asks_with_a_get(self):
+        """ Only an answer to a GET carries a tag, so a check made with ``curl -I`` (a HEAD) would never see one. """
+        self.officer('President')
+        self.assertNotIn('ETag', self.client.head('/api/v1/officers'))
+        deploy = os.path.join(os.path.dirname(__file__), '..', 'docs', 'develop', 'deploy.rst')
+        with open(deploy, encoding='utf-8') as page:
+            asked = re.findall(r'curl (\S+(?: \S+)*?) https://lnl\.wpi\.edu/api/', page.read())
+        self.assertTrue(asked)
+        self.assertEqual([flags for flags in asked if 'I' in flags.split()[0]], [])
+
+    def test_the_officers_are_read_once(self):
+        self.officer('President')
+        self.client.get('/api/v1/officers')
+        with self.assertNumQueries(1):
+            self.assertOk(self.client.get('/api/v1/officers'))
+
+
 class ReferencePageTests(ViewTestCase):
     def test_it_loads_nothing_from_another_site(self):
         page = self.client.get('/api/schema/swagger/').content.decode()
@@ -357,6 +422,20 @@ class MeetingsAPITests(ViewTestCase):
             'term_classes_end': self.term.classes_end.isoformat()})
         # A room not booked yet has no location.
         self.assertIsNone(data[1]['location'])
+
+    def test_more_meetings_take_no_more_queries(self):
+        from meetings.models import MeetingType, TermMeeting
+
+        def meetings(n):
+            for number in range(n):
+                kind = MeetingType.objects.create(name='Open %d' % MeetingType.objects.count(),
+                                                  public_name='Open meeting %d' % MeetingType.objects.count(),
+                                                  public_order=5)
+                room = Location.objects.create(name='Room %d' % kind.pk, available_for_meetings=True,
+                                               building=Building.objects.create(name='Hall %d' % kind.pk))
+                TermMeeting.objects.create(term=self.term, meeting_type=kind, day=2, start=datetime.time(12),
+                                           end=datetime.time(13), location=room)
+        self.assertQueriesHold('/api/v1/meetings', meetings)
 
     def test_another_term_by_its_code(self):
         self.assertEqual(self.client.get('/api/v1/meetings', {'term': self.term.code}).status_code, 200)

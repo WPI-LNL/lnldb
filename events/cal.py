@@ -23,7 +23,7 @@ import icalendar
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count, Q
+from django.db.models import Q
 from django.http import HttpResponse
 from django.template.defaultfilters import slugify
 from django.urls.base import reverse
@@ -35,7 +35,7 @@ from django_ical.views import ICalFeed
 
 from events import entries, terms
 from events.lists import needs_chief
-from events.models import BaseEvent, CalendarNote, EventGroup, EventOccurrence, events_with_projection, get_host
+from events.models import BaseEvent, CalendarNote, EventGroup, EventOccurrence, get_host
 from events.states import LOCKED, UNDECIDED as UNDECIDED_STATES, State
 from events.visibility import Visibility, public
 from helpers.mixins import LoginRequiredMixin
@@ -277,17 +277,18 @@ def _month(year, month, by):
     return year, month + 1
 
 
-def opening(request, which):
+def opening(request, which, offer=None):
     """The months a calendar's page comes with, so its first drawing waits for no second request: what the feed would
     answer for the month the page opens at (``?date=``, or today) and the month either side, which is all a month's grid
     touches. It is asked as the script asks, for every choice the reader is offered, and says so (``show``), so the
-    script uses it only when that is what it would have asked for. Any other month it asks the feed for, as before."""
+    script uses it only when that is what it would have asked for. Any other month it asks the feed for, as before.
+    ``offer`` is the page's ``chips``, which hold those choices, so they aren't worked out a second time."""
     try:
         day = datetime.date.fromisoformat(request.GET.get('date', '')[:10])
     except ValueError:
         day = timezone.localdate()
     first, last, after = (_month(day.year, day.month, by) for by in (-1, 1, 2))
-    show = sorted(choice for choice, _, _ in offered(request.user, which))
+    show = sorted(chip[0] for chip in (offered(request.user, which) if offer is None else offer))
     between = [moment_from('%04d-%02d-01' % month) for month in (first, after)]
     found = everything_fields(request.user, set(show), *between) if which == 'everything' else \
         public_fields(set(show), *between)
@@ -326,15 +327,17 @@ def _fields(found, public=False, edit_notes=False, chiefs=False):
     ``needsChief``. Words are plain text: the script writes them as text, never as HTML.
 
     Each entry says its ``kind`` and has its ``cal-kind-*`` class."""
-    ids = [entry.pk if isinstance(entry, BaseEvent) else entry.event_id for entry in found
-           if isinstance(entry, (BaseEvent, EventOccurrence))]
+    # Each event came from entries.with_occurrences, with its kind and how many parts it shows, so only who needs a
+    # chief and the groups' names are asked for here
+    events = {event.pk: event for event in (entry if isinstance(entry, BaseEvent) else entry.event for entry in found
+                                            if isinstance(entry, (BaseEvent, EventOccurrence)))}
+    in_groups = set() if public else {event.group_id for event in events.values() if event.group_id}
     about = About(
-        films=events_with_projection(ids),
-        wanting=set(needs_chief(BaseEvent.objects.filter(pk__in=ids)).values_list('pk', flat=True))
-        if chiefs and ids else set(),
-        parts=dict(EventOccurrence.objects.filter(event__in=ids, display_on_cal=True).order_by()
-                   .values_list('event').annotate(Count('pk'))),
-        groups={} if public else dict(EventGroup.objects.filter(events__in=ids).values_list('pk', 'name').distinct()))
+        films={pk for pk, event in events.items() if event.is_film},
+        wanting=set(needs_chief(BaseEvent.objects.filter(pk__in=list(events))).values_list('pk', flat=True))
+        if chiefs and events else set(),
+        parts={pk: event.parts_shown for pk, event in events.items() if event.parts_shown},
+        groups=dict(EventGroup.objects.filter(pk__in=in_groups).values_list('pk', 'name')) if in_groups else {})
     named = set()
     if any(entry.cal_kind == 'meeting' for entry in found):
         from meetings.terms import public_types

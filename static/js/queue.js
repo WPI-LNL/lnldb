@@ -122,6 +122,12 @@
 
     var UNDO_MS = 12000;
 
+    /* How long a row waits for its answer. On poor wifi one may never come,
+       and the row would stay busy for good. Pressing again is safe: a line
+       that did get settled refuses a second entry, and says so. */
+    var ANSWER_MS = 30000;
+    var NO_ANSWER = 'No answer from the server. Check the connection and try again.';
+
     function undoButton($row, pk) {
         var $note = $row.find('.fin-queue-note');
         var $undo = $('<button type="button" class="fin-queue-undo">Undo</button>');
@@ -138,7 +144,8 @@
                 url: undoUrl(pk),
                 method: 'POST',
                 data: {csrfmiddlewaretoken: csrfToken()},
-                headers: {'X-Requested-With': 'XMLHttpRequest'}
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
+                timeout: ANSWER_MS
             }).done(function (data) {
                 if (!data || !data.ok) {
                     rowMessage($row, (data && data.message) || 'That could not be undone.', 'error');
@@ -156,6 +163,12 @@
                 updateCounts(1);
             }).fail(function (xhr) {
                 var data = xhr.responseJSON;
+                if (!xhr.status) {
+                    // Offline or too slow: Undo is offered again, for as long as it was.
+                    rowMessage($row, NO_ANSWER, 'error');
+                    undoButton($row, pk);
+                    return;
+                }
                 rowMessage($row, (data && data.message) ||
                            'That could not be undone. Reload the page and try again.', 'error');
             });
@@ -280,7 +293,8 @@
             url: $form.attr('action'),
             method: 'POST',
             data: $form.serialize(),
-            headers: {'X-Requested-With': 'XMLHttpRequest'}
+            headers: {'X-Requested-With': 'XMLHttpRequest'},
+            timeout: ANSWER_MS
         }).done(function (data) {
             if (!data || !data.ok) {
                 $submit.prop('disabled', false).removeClass('fin-busy');
@@ -324,6 +338,9 @@
                 rowMessage($row, (data.reference || 'This line') + ': see the box above.', 'warning');
             } else if (data && data.errors) {
                 showErrors($form, data.errors, data.reference || 'This line');
+            } else if (!xhr.status) {
+                // Offline or too slow. Nothing typed in this row or the others is lost.
+                rowMessage($row, NO_ANSWER, 'error');
             } else {
                 rowMessage($row, (data && data.message) ||
                            'That could not be saved. Reload the page and try again.', 'error');

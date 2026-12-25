@@ -10,11 +10,12 @@ are worth** is each row's hours at the hourly value in effect on its day (``Hour
 import bisect
 import datetime
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
+from django.utils.functional import cached_property
 
 from events.models import BaseEvent, Category, CrewAttendanceRecord, Hours, Position
 from events.reports import duties
@@ -25,7 +26,8 @@ from projection.models import PitInstance
 
 from .charts import (COLORS, COUNT, GRAY, HEAT, LINES, MONEY, MOST, NO_TERM, PER, SHADES, STACKED, YEARS, Answer, Chart, Choice,
                      Series,
-                     biggest, columns, day_of, drop_empty_no_term, during, narrowing, tile, year_labels, year_spans)
+                     biggest, columns, day_of, drop_empty_no_term, during, is_narrowed, narrowing, tile, year_labels,
+                     year_spans)
 from .models import HourValue
 
 TITLE = 'Crew'
@@ -75,18 +77,79 @@ class CheckedIn:
     day: datetime.date
 
 
-@dataclass
 class Crew:
-    """Everything the tab reads, loaded once."""
-    worked: list = field(default_factory=list)
-    impossible: int = 0
-    checkins: list = field(default_factory=list)
-    years: dict = field(default_factory=dict)        # {person: the fiscal years they have hours in}, every year on file
-    first_chief: dict = field(default_factory=dict)  # {person: the day they were first crew chief}, every year on file
-    duties: list = field(default_factory=list)       # (the day it was over, whether the report is written)
-    held: list = field(default_factory=list)         # (the day of an event that needed crew, had a chief, has hours in)
-    rates: list = field(default_factory=list)        # (the day an hourly value starts, the value), in order
-    trained: list = field(default_factory=list)      # (the day a PIT level was passed, the level's name, its place)
+    """Everything the tab reads, of the years asked for and the last two, narrowed as the page is. Who has worked and been
+    crew chief before is read from every year and every event.
+
+    Each part is read from the database when a chart first asks for it, and once. The page asks for them all, and one
+    chart's file only for what that chart reads."""
+
+    def __init__(self, ask):
+        self.ask = ask
+        self.first = fiscal_year_bounds(min(ask.years[0], ask.fiscal_year - 1))[0]
+        self.in_years = started_between(self.first, ask.today, field='event__datetime_start')
+
+    @cached_property
+    def narrowed(self):
+        """What narrows the page, as filters on events."""
+        return narrowing(self.ask, self.first)
+
+    @cached_property
+    def here(self):
+        """The same for rows that point at an event."""
+        return {'event__in': BaseEvent.objects.filter(*self.narrowed).order_by().values('pk')} if self.narrowed else {}
+
+    @cached_property
+    def _hours(self):
+        return _load_hours(self.in_years, self.here)
+
+    @property
+    def worked(self):
+        """A ``Worked`` for each row of hours."""
+        return self._hours[0]
+
+    @property
+    def impossible(self):
+        """How many rows were left out as more than anybody could have worked."""
+        return self._hours[1]
+
+    @property
+    def years(self):
+        """``{person: the fiscal years they have hours in}``, every year on file."""
+        return self._hours[2]
+
+    @cached_property
+    def checkins(self):
+        """A ``CheckedIn`` for each check-in."""
+        return [CheckedIn(person, day_of(start)) for person, start in CrewAttendanceRecord.objects.filter(
+            self.in_years, event__kind__counts_for_activity=True, **self.here).order_by().values_list(
+                'user', 'event__datetime_start')]
+
+    @cached_property
+    def first_chief(self):
+        """``{person: the day they were first crew chief}``, every year on file."""
+        return _first_chief()
+
+    @cached_property
+    def duties(self):
+        """``(the day it was over, whether the report is written)`` for each report a crew chief owed."""
+        return [(day_of(duty.ended), duty.written) for duty in duties(**dict(self.in_years.children), **self.here)]
+
+    @cached_property
+    def held(self):
+        """``(its day, whether it had a crew chief, whether anybody's hours are in)`` for each event that needed crew."""
+        return _needed_crew(self.first, self.ask.today, self.narrowed)
+
+    @cached_property
+    def rates(self):
+        """``(the day an hourly value starts, the value)``, in order."""
+        return list(HourValue.objects.values_list('day', 'hourly'))
+
+    @cached_property
+    def trained(self):
+        """``(the day a PIT level was passed, the level's name, its place)``."""
+        return list(PitInstance.objects.filter(valid=True, created_on__range=(self.first, self.ask.today)).order_by()
+                    .values_list('created_on', 'pit_level__name_long', 'pit_level__ordering'))
 
     def worth(self, row):
         """What a row of hours is worth at the value in effect on its day, or the first one for a day before any."""
@@ -106,27 +169,14 @@ def selects(ask):
 
 
 def load(ask):
-    """Everything the tab reads, of the years asked for and the last two, narrowed as the page is. Who has worked and been
-    crew chief before is read from every year and every event."""
-    first = fiscal_year_bounds(min(ask.years[0], ask.fiscal_year - 1))[0]
-    in_years = started_between(first, ask.today, field='event__datetime_start')
-    narrowed = narrowing(ask)
-    here = {'event__in': BaseEvent.objects.filter(*narrowed).order_by().values('pk')} if narrowed else {}
-    crew = Crew()
-    _load_hours(crew, in_years, here)
-    crew.checkins = [CheckedIn(person, day_of(start)) for person, start in CrewAttendanceRecord.objects.filter(
-        in_years, event__kind__counts_for_activity=True, **here).order_by().values_list('user', 'event__datetime_start')]
-    crew.first_chief = _first_chief()
-    crew.duties = [(day_of(duty.ended), duty.written) for duty in duties(**dict(in_years.children), **here)]
-    crew.held = _needed_crew(first, ask.today, narrowed)
-    crew.rates = list(HourValue.objects.values_list('day', 'hourly'))
-    crew.trained = list(PitInstance.objects.filter(valid=True, created_on__range=(first, ask.today)).order_by()
-                        .values_list('created_on', 'pit_level__name_long', 'pit_level__ordering'))
-    return crew
+    """What the tab reads (``Crew``). Nothing is read until a chart asks."""
+    return Crew(ask)
 
 
-def _load_hours(crew, in_years, here):
-    """Put the hours in the years asked for on ``crew``, and which years each person has any in."""
+def _load_hours(in_years, here):
+    """The hours in the years asked for, how many of their rows are impossible, and which years each person has any in:
+    ``(a Worked for each row, the impossible ones, {person: years})``."""
+    worked, impossible, people = [], 0, {}
     counting = Hours.objects.filter(event__kind__counts_for_activity=True, hours__gt=0).order_by()
     names = dict(Category.objects.values_list('pk', 'name'))
     rows = list(counting.filter(in_years, **here).values_list('event', 'user', 'hours', 'category', 'service__category'))
@@ -138,13 +188,14 @@ def _load_hours(crew, in_years, here):
     for event, person, hours, own, service in rows:
         start, end, day = times[event]
         if is_impossible(hours, start, end):
-            crew.impossible += 1
+            impossible += 1
         else:
-            crew.worked.append(Worked(event, person, day, hours, names.get(own or service, GENERAL)))
+            worked.append(Worked(event, person, day, hours, names.get(own or service, GENERAL)))
     years = {event: fiscal_year_for(day) for event, (_, _, day) in times.items()}
     for person, event, hours in everyone:
         if not is_impossible(hours, *times[event][:2]):
-            crew.years.setdefault(person, set()).add(years[event])
+            people.setdefault(person, set()).add(years[event])
+    return worked, impossible, people
 
 
 def _first_chief():
@@ -181,7 +232,7 @@ def no_hours(crew, ask):
 
 def _not_narrowed(ask):
     """What to say under a chart that follows people through every event, when the rest of the page is narrowed."""
-    return ' Every event counts, whatever the menus at the top leave out.' if narrowing(ask) else ''
+    return ' Every event counts, whatever the menus at the top leave out.' if is_narrowed(ask) else ''
 
 
 def _whole(hours):

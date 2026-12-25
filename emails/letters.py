@@ -161,10 +161,20 @@ def words(key):
     """A letter's subject and body: the saved ones, or the starting wording if it was never saved, so it always goes.
     A letter that is only a part has the subject None."""
     from .models import Letter
-    letter = Letter.objects.filter(key=key).first()
-    kind = KINDS[key]
+    return words_of(KINDS[key], Letter.objects.filter(key=key).first())
+
+
+def words_of(kind, letter):
+    """``words`` for a kind whose saved ``Letter`` is already read (None if it was never saved)."""
     words = (letter.subject, letter.body) if letter else (kind.subject, kind.body)
     return (None if kind.subject is None else words[0]), words[1]
+
+
+def every_words():
+    """Every letter's ``words``, by its key, read at once: for a page that lists them all."""
+    from .models import Letter
+    saved = {letter.key: letter for letter in Letter.objects.all()}
+    return {key: words_of(kind, saved.get(key)) for key, kind in KINDS.items()}
 
 
 def fill(text, values):

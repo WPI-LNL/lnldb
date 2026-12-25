@@ -303,6 +303,25 @@ class MeetingsViewTest(ViewTestCase):
                  for m in self.client.get(reverse("meetings:list")).context['past']}
         self.assertEqual(shown, {self.meeting.pk: (3, 1), self.meeting2.pk: (0, 0)})
 
+    def test_the_list_asks_no_more_for_more_meetings_or_people(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="list_mtgs"))
+        active = Group.objects.create(name='Active')
+        room = LocationFactory(name="Office", setup_only=False, available_for_meetings=True)
+
+        def add(n):
+            for number in range(n):
+                for days in (-1 - number, 1 + number):  # one past and one to come
+                    meeting = models.Meeting.objects.create(datetime=timezone.now() + timezone.timedelta(days=days),
+                                                            meeting_type=self.meeting.meeting_type, location=room)
+                    people = UserFactory.create_batch(2)
+                    active.user_set.add(people[0])
+                    meeting.attendance.add(*people)
+        self.assertQueriesHold(reverse("meetings:list"), add)
+        page = self.client.get(reverse("meetings:list")).context
+        # The two meetings every test here starts with, which nobody came to, and the five made above
+        self.assertEqual((len(page['future']), sorted((m.num_attendees, m.num_active) for m in page['past'])),
+                         (5, [(0, 0)] * 2 + [(2, 1)] * 5))
+
     def test_the_week_after_is_soonest_first(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_mtg_attendance', 'view_hidden_event')))
         starts = [self.meeting.datetime + datetime.timedelta(days=days) for days in (10, 9, 9, 10)]
@@ -900,6 +919,33 @@ class MeetingEmailTest(ViewTestCase):
         self.assertEqual(send_invite(models.Meeting.objects.get()), 1)
         self.assertEqual(self.mail.outbox[0].to, ['ann@wpi.edu'])
 
+    def test_who_may_see_meetings_is_asked_once_for_every_subscriber(self):
+        """ Through a group, by hand or as a superuser, as has_perm answers for each, in one query for all of them. """
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from meetings.views import invite_subscribers
+        view = Permission.objects.get(codename='view_mtg')
+        by_group, by_hand, outsider = (UserFactory(password='x', email='%s@wpi.edu' % name, is_superuser=False)
+                                       for name in ('group', 'hand', 'outsider'))
+        group = Group.objects.create(name='Invited Testers')
+        group.permissions.add(view)
+        by_group.groups.add(group)
+        by_hand.user_permissions.add(view)
+        self.subscribe(self.ann, by_group, by_hand, outsider)
+
+        def ask():
+            with CaptureQueriesContext(connection) as queries:
+                found = invite_subscribers(self.meeting)
+            return len(queries), {user.email: member for user, member in found}
+        first, found = ask()
+        self.assertEqual(found, {'ann@wpi.edu': True, 'group@wpi.edu': True, 'hand@wpi.edu': True,
+                                 'outsider@wpi.edu': False})
+        self.assertEqual(found, {user.email: user.has_perm('meetings.view_mtg', self.meeting)
+                                 for user in (self.ann, by_group, by_hand, outsider)})
+        self.subscribe(*(UserFactory(password='x', email='more%d@wpi.edu' % n, is_superuser=False) for n in range(5)))
+        again, found = ask()
+        self.assertEqual((again, len(found)), (first, 9))
+
     def test_every_kind_takes_in_a_kind_made_later(self):
         from meetings.views import send_invite
         prefs, _ = UserPreferences.objects.get_or_create(user=self.ann)
@@ -1296,3 +1342,24 @@ class NoticeFormDefaultsTest(ViewTestCase):
             self.assertEqual(form.fields['email_to'].initial, news.pk)
             self.assertEqual(form.fields['events'].initial, [after.pk])
             self.assertIn(before, form.fields['events'].queryset)
+
+    def test_the_events_offered_are_read_once(self):
+        """ The boxes, the ticks and the help all come from one look at the events, on a new notice and a saved one. """
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from meetings.forms import AnnounceCCSendForm, AnnounceSendForm
+        meeting = models.Meeting.objects.create(datetime=timezone.now() + timezone.timedelta(days=1),
+                                                meeting_type=models.MeetingType.objects.create(name='GBM'))
+        news = models.TargetEmailList.objects.create(name='General Body', email='news@example.com', is_default=True)
+        for days in (2, 3):
+            Event2019Factory.create(event_name="Gala %d" % days, approved=True,
+                                    datetime_start=meeting.datetime + timezone.timedelta(days=days),
+                                    datetime_end=meeting.datetime + timezone.timedelta(days=days, hours=1))
+        saved = models.MeetingAnnounce.objects.create(meeting=meeting, subject="Hi", message="x", email_to=news,
+                                                      send_at=meeting.datetime - timezone.timedelta(hours=30))
+        for form_class, instance in ((AnnounceSendForm, None), (AnnounceCCSendForm, None), (AnnounceSendForm, saved)):
+            with self.subTest(form=form_class.__name__, saved=instance is not None):
+                with CaptureQueriesContext(connection) as queries:
+                    page = str(form_class(meeting, instance=instance)['events'])
+                self.assertEqual(page.count('Gala'), 2)
+                self.assertEqual(len([q for q in queries if 'FROM "events_event2019"' in q['sql']]), 1)

@@ -4,6 +4,7 @@ from django.contrib.auth.models import Group, Permission
 from django.http import HttpResponse
 from django.test import RequestFactory, TestCase
 import logging
+import re
 from django.shortcuts import reverse
 from data.middleware import UndoFailedRevisionMiddleware
 from .util import ViewTestCase
@@ -26,6 +27,24 @@ class DataViewsTestCase(ViewTestCase):
             self.assertContains(response, 'Report a problem')
             self.assertNotContains(response, 'Version')
             self.assertNotContains(response, settings.GIT_RELEASE[:7])
+
+    def test_a_visitor_who_is_not_signed_in_is_sent_no_picker_files(self):
+        """ The public pages have no people picker, date box or table of rows, and a visitor comes with nothing kept:
+        jQuery UI, flatpickr, ajax_select and the table-rows script were over half of what they downloaded. """
+        files = ('jquery-ui', 'flatpickr', 'formset_rows.js', 'ajax_select')
+        for url in (reverse('cal:list'), '/films/'):
+            page = self.client.get(url).content.decode()
+            for name in files:
+                self.assertIn(name, page)
+        self.client.logout()
+        for url in (reverse('cal:list'), '/films/'):
+            page = self.client.get(url).content.decode()
+            for name in files:
+                self.assertNotIn(name, page, url)
+            for name in ('bootstrap.min.css', 'lnl-theme.css', 'jquery.min.js', 'bootstrap.bundle.min.js', 'js/lnl.js'):
+                self.assertIn(name, page)
+            # Nothing those files draw. A public page that gains one has to load them again (base.html).
+            self.assertIsNone(re.search(r'lnl-picker|results_on_deck|type="(date|time|datetime-local)"|TOTAL_FORMS', page))
 
     def test_search(self):
         self.user.user_permissions.add(Permission.objects.get(codename='search'))

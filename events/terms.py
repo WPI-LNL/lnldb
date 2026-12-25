@@ -108,10 +108,21 @@ def _follows(before, row):
     return row[1] == before[1] + (1 if before[0] == 'B' else 0)
 
 
+#: The rows the periods were last worked out from, and those periods: a list of events asks for each row's term.
+_worked_out = (None, ())
+
+
 def periods():
     """Every term with a row, as ``Period`` rows in order. Each runs until the term after it starts, or, while that one
-    hasn't been typed in, to its own last day of classes."""
+    hasn't been typed in, to its own last day of classes. Worked out again only when the rows have changed."""
+    global _worked_out
     rows = _rows()
+    if rows != _worked_out[0]:
+        _worked_out = (rows, tuple(_periods(rows)))
+    return list(_worked_out[1])
+
+
+def _periods(rows):
     starts = [row[4] or _usual_start(row, rows[i - 1] if i else None) for i, row in enumerate(rows)]
     for i in range(1, len(rows)):
         # Classes win: a term never counts from inside the classes of the one before, whatever its counts_from says,

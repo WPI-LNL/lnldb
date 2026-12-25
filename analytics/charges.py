@@ -224,7 +224,7 @@ def load(first, last, narrowed=()):
 
 def for_page(ask):
     """The charges of the fiscal years a page was asked for, narrowed as the rest of it is."""
-    return load(ask.first_day, ask.today, narrowing(ask))
+    return load(ask.first_day, ask.today, narrowing(ask, ask.first_day))
 
 
 # ---------------------------------------------------------------------------

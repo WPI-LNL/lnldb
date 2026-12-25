@@ -35,6 +35,10 @@ class NightInline(admin.TabularInline):
     raw_id_fields = ('event',)
     extra = 0
 
+    def get_queryset(self, request):
+        # Each row is named after its film and its event
+        return super().get_queryset(request).select_related('film_showing', 'event')
+
 
 @admin.register(FilmShowing)
 class FilmShowingAdmin(admin.ModelAdmin):

@@ -134,6 +134,16 @@ def back_to(request, default):
     return own_page(request, request.POST.get('next') or request.GET.get('next'), default)
 
 
+def _remember(request, key, value):
+    """
+    Keep a choice in the session, only when it has changed. Every finance link
+    carries both choices, so setting them each time saved the session, a write
+    to the database, on every page.
+    """
+    if request.session.get(key) != value:
+        request.session[key] = value
+
+
 def get_filter_state(request):
     """
     Resolve the filter bar from the querystring, remembering the last choice in
@@ -142,10 +152,10 @@ def get_filter_state(request):
     raw_fy = (request.GET.get('fy') or '').strip()
     if raw_fy == ALL_YEARS:
         fiscal_year = None
-        request.session['finance_fy'] = ALL_YEARS
+        _remember(request, 'finance_fy', ALL_YEARS)
     elif raw_fy.isdecimal() and plausible_year(int(raw_fy)):
         fiscal_year = int(raw_fy)
-        request.session['finance_fy'] = fiscal_year
+        _remember(request, 'finance_fy', fiscal_year)
     else:
         remembered = request.session.get('finance_fy')
         if remembered == ALL_YEARS:
@@ -157,7 +167,7 @@ def get_filter_state(request):
 
     partition = request.GET.get('partition')
     if partition in VALID_PARTITIONS:
-        request.session['finance_partition'] = partition
+        _remember(request, 'finance_partition', partition)
     else:
         partition = request.session.get('finance_partition', PARTITION_ALL)
 

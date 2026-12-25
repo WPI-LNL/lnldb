@@ -34,27 +34,68 @@ registry django-permission reads.
 """
 import logging
 
+from django.apps import apps
 from django.core.exceptions import PermissionDenied
+from django.db.models.signals import m2m_changed, post_delete, post_save
 from permission.logics import PermissionLogic
 
 from events.models import Position, loaded
 
 logger = logging.getLogger(__name__)
 
+#: How many events rows this process has saved or deleted. What ``_kept`` keeps is read again once it has gone up.
+_changes = 0
+
+
+def _changed(sender, **kwargs):
+    global _changes
+    _changes += 1
+
+
+def listen():
+    """Counts every save and delete of an events row (``EventsConfig.ready`` calls this). It listens to the events
+    models one by one, the tables between two of them included: a listener for every model would stop Django deleting
+    any table's rows in one statement."""
+    for model in apps.get_app_config('events').get_models(include_auto_created=True):
+        for signal in (post_save, post_delete, m2m_changed):
+            signal.connect(_changed, sender=model, dispatch_uid='events.perms.changed')
+
+
+def _kept(obj, name, read):
+    """What ``read()`` gives for the relation ``name`` of ``obj``, asked once however many permissions are checked on the
+    object. It is kept on the object itself and nowhere else, so it lasts no longer than the object (a request, for one
+    a page loaded), and it is read again once any events row has been saved or deleted in this process. It holds the
+    object's rows, never an answer about a person, so one person's check can't answer another's. ``accounts.perms`` keeps
+    the events a viewer is tied to the same way, on the viewer, under a name no relation has."""
+    kept = obj.__dict__.setdefault('_perm_rows', {})
+    if name not in kept or kept[name][0] != _changes:
+        kept[name] = (_changes, read())
+    return kept[name][1]
+
+
+def _rows(obj, name):
+    """The rows of a relation of ``obj``, such as an event's ``positions``: the ones a page loaded with it (a prefetch),
+    or else read once and kept (``_kept``)."""
+    found = getattr(obj, name)
+    rows = loaded(found)
+    return _kept(obj, name, lambda: list(found.all())) if rows is None else rows
+
 
 def _leads_to(obj, path, user):
     """Whether ``path`` (``contact``, ``org__associated_users``) leads from ``obj`` to this user, without loading the
-    people. It uses the rows a page has loaded with ``obj``."""
+    people. It uses the rows a page has loaded with ``obj``, and otherwise reads them once (``_kept``)."""
     name, _, rest = path.partition('__')
     if not rest and hasattr(obj, name + '_id'):
         return user.pk is not None and getattr(obj, name + '_id') == user.pk
     found = getattr(obj, name, None)
     if not hasattr(found, 'all'):
         return bool(rest) and _leads_to(found, rest, user)
-    rows = loaded(found)
     if not rest:
-        return found.filter(pk=user.pk).exists() if rows is None else user in rows
-    rows = list(found.all()) if rows is None else rows
+        rows = loaded(found)
+        if rows is None:
+            return user.pk in _kept(obj, name, lambda: set(found.values_list('pk', flat=True)))
+        return user in rows
+    rows = _rows(obj, name)
     # A third step (the people of a client's associated clients) has always been taken only from a lone row.
     if '__' in rest and len(rows) != 1:
         return False
@@ -103,9 +144,7 @@ class _PositionPermLogic(PermissionLogic):
     def has_perm(self, user_obj, perm, obj=None):
         if perm not in self.perms or obj is None or not user_obj.is_authenticated or not user_obj.is_active:
             return False
-        rows = loaded(obj.positions)
-        if rows is None:
-            return obj.positions.filter(person=user_obj, **self.which).exists()
+        rows = _rows(obj, 'positions')
         return any(row.person_id == user_obj.pk and all(getattr(row, name) == value for name, value in self.which.items())
                    for row in rows)
 

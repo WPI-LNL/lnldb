@@ -16,7 +16,8 @@ How a request finds its place:
 * Within the tab, the **view** is the one whose URL name is the current view.
 
 Permissions come from ``user.has_perm``, which the auth backends cache on the
-user for the rest of the request, and the user's groups are loaded once.
+user for the rest of the request, and the user's groups are loaded once. Each
+permission is asked once for a request (``_has``).
 """
 from fnmatch import fnmatchcase
 
@@ -26,6 +27,20 @@ from django.utils.http import urlencode
 from django.utils.functional import SimpleLazyObject
 
 from helpers.challenges import is_officer_or_superuser
+
+
+def _has(user, perm):
+    """
+    ``user.has_perm(perm)``, asked once for a request. The map names about thirty permissions some 140 times, and each
+    ask goes through every sign-in backend again, which was a third of the menus' own time. The answers are kept on
+    the user object, which lasts one request, beside the permissions Django keeps there.
+    """
+    kept = getattr(user, '_nav_perms', None)
+    if kept is None:
+        kept = user._nav_perms = {}
+    if perm not in kept:
+        kept[perm] = user.has_perm(perm)
+    return kept[perm]
 
 
 def _allowed(user, perm):
@@ -40,14 +55,14 @@ def _allowed(user, perm):
     if callable(perm):
         return bool(perm(user))
     if isinstance(perm, (tuple, list)):
-        return any(user.has_perm(p) for p in perm)
-    return user.has_perm(perm)
+        return any(_has(user, p) for p in perm)
+    return _has(user, perm)
 
 
 def all_of(*perms):
     """ Every one of these permissions: for a link whose page checks one and whose use needs another. """
     def allowed(user):
-        return all(user.has_perm(p) for p in perms)
+        return all(_has(user, p) for p in perms)
     allowed.perms = perms       # for the test that opens every link with exactly its permissions
     return allowed
 

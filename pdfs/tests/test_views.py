@@ -506,6 +506,30 @@ class QueryTests(ViewTestCase):
         self.assertContains(page, 'Pat Retired')
         self.assertNotContains(page, 'Pat Retired (license')
 
+    def test_workorders_in_one_pdf(self):
+        """Each with a service, a crew chief in a department, a pull list line and a client."""
+        from events.models import Position, PositionArea, PullItem
+        service, client = ServiceFactory(longname='Test Service'), OrgFactory.create()
+
+        def workorder():
+            event = Event2019Factory.create(contact=self.user)
+            event.org.add(client)
+            ServiceInstance.objects.create(service=service, event=event)
+            chief = Position.objects.create(event=event, person=UserFactory.create(), tier=Position.CHIEF)
+            PositionArea.objects.create(position=chief, category=service.category)
+            PullItem.objects.create(event=event, item='Cable', quantity=2)
+            return str(event.pk)
+
+        def count(ids):
+            with CaptureQueriesContext(connection) as queries:
+                response = self.client.get(reverse('events:pdf-multi', args=[','.join(ids)]), {'raw': 1})
+                self.assertEqual(response.status_code, 200)
+            self.assertContains(response, 'Cable', count=len(ids))
+            return len(queries)
+        ids = [workorder() for _ in range(5)]
+        count(ids[:2])  # the first look fills Django's own caches
+        self.assertEqual(count(ids), count(ids[:2]))
+
     def test_the_projectionist_list_is_in_the_order_of_the_pages(self):
         """ By last name, then first, as Projectionists lists them: it was in the order the rows were made. """
         level = PITLevel.objects.create(name_short='P1', name_long='PIT 1', ordering=1)

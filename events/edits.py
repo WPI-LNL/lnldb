@@ -17,7 +17,7 @@ from reversion.models import Version
 
 from emails.generators import EventEmailGenerator
 from events.models import BaseEvent, Event, Event2019
-from events.tell import following, later, slack
+from events.tell import following, later, preferences_of, slack
 from slack.views import event_edited_notification
 
 #: The changes the VP's list hears about at once: fields of the event forms, ``services``, and ``charges``, which is
@@ -41,8 +41,10 @@ def tell_of_edit(event, editor, changed, had_projection, labels):
         bcc.append(settings.EMAIL_TARGET_HP)
     # One message for every chief, written when the first is sent: writing it asks Slack who the editor is
     blocks = functools.cache(lambda: event_edited_notification(event, editor, labels))
-    for lead in {lead.person for lead in event.chiefs} - {editor}:
-        methods = following(lead, editor, changed)
+    leads = {lead.person for lead in event.chiefs} - {editor}
+    prefs = preferences_of(leads)  # one read, however many chiefs there are
+    for lead in leads:
+        methods = following(lead, editor, changed, prefs[lead])
         if lead.email and 'email' in methods:
             bcc.append(lead.email)
         if 'slack' in methods:

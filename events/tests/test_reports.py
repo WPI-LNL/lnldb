@@ -3,7 +3,9 @@ import datetime
 
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from reversion.models import Version
@@ -466,3 +468,21 @@ class ReminderTests(TestCase):
         crew.save_group_position(lead(self.chief, group=group), new=True)
         self.assertEqual(self.send(), ['cc@example.com'])
         self.assertIn(reverse('my:group-report', args=[group.pk]), mail.outbox[0].body)
+
+    def test_old_reports_and_more_of_them_ask_no_more(self):
+        """ The job reads what is owed since its last day of reminders, in the same few queries however much that is. """
+        since = timezone.localdate() - 29 * DAY
+
+        def owed():
+            with CaptureQueriesContext(connection) as queries:
+                found = list(jobs._owed(since))
+            return len(queries), len(found)
+
+        def add(many):
+            for _ in range(many):
+                lead(person(), event=over(2))
+                lead(person(), event=over(200))
+        add(2)
+        asked, found = owed()
+        add(3)
+        self.assertEqual((found, owed()), (2, (asked, 5)))

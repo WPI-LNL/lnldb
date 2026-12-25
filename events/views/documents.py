@@ -31,6 +31,17 @@ def _home(about, download=None):
                         'documents' if isinstance(about, EventGroup) else 'billing')
 
 
+def _priced(about):
+    """The events a document would cover, read again with their prices loaded (``pricing.load``), for adding up and for
+    the page to list. Read again, and never the event the view holds: making a quote fixes prices, and nothing that
+    changes them may have them loaded first."""
+    events = documents.events_of(about)
+    if isinstance(about, BaseEvent):
+        events = list(Event2019.objects.filter(pk=about.pk))
+    pricing.load(events)
+    return events
+
+
 @login_required
 def make_document(request, id, kind, group=False):
     """Make an estimate or a quote for an event or a group and keep it, then go back with the PDF downloading, for the
@@ -42,8 +53,10 @@ def make_document(request, id, kind, group=False):
     if not documents.can_quote(about):
         messages.error(request, "There is nothing to quote here. It's LNL's own, not billed, or already reviewed.")
         return HttpResponseRedirect(_home(about))
-    cautions = [Caution(problem, True) for problem in documents.problems(about)]
-    if not documents.total_of(about):
+    events = _priced(about)
+    cautions = [Caution(problem, True) for problem in documents.problems(about, events)]
+    total = sum(event.cost_total for event in events)
+    if not total:
         cautions.append(Caution('It comes to $0.', False))
     checked = request.method == 'POST' and (not cautions or 'checked' in request.POST)
     form = MakeDocumentForm(request.POST if checked else None, reason_required=any(caution.reason for caution in cautions))
@@ -59,8 +72,7 @@ def make_document(request, id, kind, group=False):
         return HttpResponseRedirect(_home(about, download=document))
     return render(request, 'event_make_document.html', {
         'about': about, 'group': about if group else None, 'event': None if group else about, 'form': form,
-        'kind': Document.Kind(kind), 'cautions': cautions, 'events': documents.events_of(about),
-        'total': documents.total_of(about)})
+        'kind': Document.Kind(kind), 'cautions': cautions, 'events': events, 'total': total})
 
 
 @login_required

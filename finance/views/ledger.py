@@ -379,7 +379,9 @@ def bulk_action(request):
         messages.error(request, "You don't have permission to change whether entries are settled.")
         return HttpResponseRedirect(redirect_to)
 
-    entries = _entries_to_change(request, list(ParsedTransaction.objects.filter(pk__in=ids)), action, value)
+    # Checking an entry reads its Workday line and its fund, so they come with the entries.
+    chosen = ParsedTransaction.objects.filter(pk__in=ids).select_related('parent_transaction', 'fund_source')
+    entries = _entries_to_change(request, list(chosen), action, value)
     if not entries:
         return HttpResponseRedirect(redirect_to)
 

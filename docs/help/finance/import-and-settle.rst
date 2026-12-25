@@ -146,6 +146,9 @@ Settle the line
 Click the blue `Settle` button on the row (it shows the amount being settled). The row leaves the queue, and an `Undo`
 button stays in its place for a few seconds in case you clicked too soon.
 
+On a poor connection a row can say there was no answer from the server. Nothing you typed is lost: press `Settle`
+again. A line that did get settled the first time refuses a second entry and says so.
+
 Sometimes the row stops with an amber box instead: what you chose isn't how it normally goes. For example, SGA
 Funding Request money with no line, a line SGA hasn't approved yet, or SGA's reimbursement with no request named. If
 it's a slip, change the boxes and settle again. If it's really what happened, tick `Save anyway`, write one line

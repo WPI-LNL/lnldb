@@ -75,6 +75,17 @@ class LaptopTestCase(ViewTestCase):
         call_command('loaddata', 'fixtures/groups.json', stdout=StringIO())
         self.assertTrue(Group.objects.get(name="Active").permissions.filter(codename='retrieve_admin_password').exists())
 
+    def test_more_laptops_and_lookups_ask_the_database_no_more(self):
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=("view_laptop", "view_laptop_history", "retrieve_user_password", "retrieve_admin_password")))
+
+        def more(n):
+            for number in range(n):
+                models.Laptop.objects.create(name="Laptop %d" % number, user_password="User", admin_password="Admin")
+                models.LaptopPasswordRetrieval.objects.create(laptop=self.laptop, user=self.user, admin=bool(number % 2))
+        self.assertQueriesHold(reverse("laptops:list"), more)
+        self.assertQueriesHold(reverse("laptops:history", args=[self.laptop.pk]), more)
+
     def test_laptop_user_password(self):
         url = reverse("laptops:user-password", args=[self.laptop.pk])
         self.assertOk(self.client.post(url), 403)

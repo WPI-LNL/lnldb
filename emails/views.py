@@ -48,8 +48,9 @@ def preview_list(request):
     """Every email the site sends, each opened with invented data. Nothing is sent."""
     _officers_only(request)
     editable = {key for key, kind in letters.KINDS.items() if request.user.has_perm(kind.perm)}
+    saved = letters.every_words()
     # A letter's subject as it is saved now, filled in with the invented names; the rest are fixed in code.
-    samples = [(key, sample.label, letters.fill_subject(letters.words(key)[0], letters.KINDS[key].sample)
+    samples = [(key, sample.label, letters.fill_subject(saved[key][0], letters.KINDS[key].sample)
                 if key in letters.KINDS and letters.KINDS[key].subject is not None else sample.subject)
                for key, sample in previews.SAMPLES.items()]
     return render(request, 'emails/preview_list.html', {'samples': samples, 'editable': editable})
@@ -138,7 +139,9 @@ def letter_edit(request, key):
     """Change a letter's words, with a live preview, a test send to yourself and its history to put back."""
     kind = _letter_kind(request, key)
     letter = Letter.objects.filter(key=key).first()
-    history = [(version, _readable(version)) for version in Version.objects.get_for_object(letter)[:30]] if letter else []
+    # The table names who saved each and when, so both come with the versions.
+    history = [(version, _readable(version)) for version in
+               Version.objects.get_for_object(letter).select_related('revision__user')[:30]] if letter else []
     here = reverse('emails:letter-edit', args=[key])
     if request.method == 'POST' and 'put_back' in request.POST:
         if request.POST['put_back'] == 'first':
@@ -173,7 +176,7 @@ def letter_edit(request, key):
                 messages.success(request, "Saved. Everything sent from now on uses it.")
                 return HttpResponseRedirect(here)
     else:
-        subject, body = letters.words(key)
+        subject, body = letters.words_of(kind, letter)
         form = LetterForm(kind, initial={'subject': subject, 'body': body})
     return render(request, 'emails/letter_edit.html', {
         'kind': kind, 'form': form, 'history': history, 'letter': letter,

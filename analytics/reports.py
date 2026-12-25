@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Callable, NamedTuple
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef, Prefetch, Q
 from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils import timezone
@@ -237,8 +237,9 @@ def work_split(period, today=None, user=None):
         elif not amount:
             warning += " None of them has a service booked, so the percentage is the same."
         warnings.append(warning)
-    if own_client_warning():
-        warnings.append(own_client_warning())
+    own = own_client_warning()
+    if own:
+        warnings.append(own)
 
     notes = [SERVICE_VALUE_NOTE, CLIENT_TYPE_NOTE,
              "Each show's discounts and fees are shared out across the services they "
@@ -269,7 +270,7 @@ def events_report(period, ask):
     list is the events a chart's bar or a report's row counted. It names only the events the reader may see. The rest are
     one line, so the total is still every event's."""
     work = activity.load_work(period.first, period.last, ask.today, billed=False, costs=False, related=('kind',),
-                              filters=narrowing(ask))
+                              filters=narrowing(ask, period.first))
     find_visible(ask, work)
     seen = [item for item in work if ask.may_see(item.event.pk)]
     rows = [Row({'event': item.event.event_name, 'day': item.day,
@@ -583,8 +584,10 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None, user=N
                       min(fiscal_year_bounds(fiscal_year)[1], today))
 
     stretches = periods + [p for p in (compared, span) if p is not None]
-    work = (activity.load_work(min(p.first for p in stretches), max(p.last for p in stretches),
-                               today) if stretches else [])
+    # Nothing here reads a bill, and of a show's charges only the gear hired in for it.
+    work = (activity.load_work(min(p.first for p in stretches), max(p.last for p in stretches), today, billed=False,
+                               costs=False, related=(Prefetch('rentals', to_attr='priced_rentals'),))
+            if stretches else [])
 
     def during(stretch):
         return [item for item in work if stretch.first <= item.day <= stretch.last]

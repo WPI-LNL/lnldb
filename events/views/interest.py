@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.views.decorators.http import require_POST
 
+from accounts.perms import open_profiles
 from events import interest
 from events.forms import ChooseForm
 from events.models import BaseEvent, Position, PositionInterest
@@ -98,4 +99,5 @@ def choose(request, position_id):
             return HttpResponseRedirect(reverse('events:open-positions'))
     return render(request, 'position_candidates.html', {
         'position': position, 'job': interest.describe(position), 'event': position.event, 'people': people, 'form': form,
+        'opens': open_profiles(request.user, [person['person'] for person in people]),
         'assigns': assigns and interest.is_open(position)})

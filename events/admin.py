@@ -62,11 +62,39 @@ for action in (enable_show_in_wo_form, disable_show_in_wo_form, enable_setup_onl
     action.allowed_permissions = ('change',)
 
 
-class EventBillingInline(admin.TabularInline):
+class Rows(admin.TabularInline):
+    """Rows under an event or a price list. What a row's ``menus`` offer is read once for the page, not once a row, and
+    what a row is ``named_after`` (the fields its ``__str__`` reads) comes with the rows. Each row
+    asked the database several times, so an event with a long crew took seconds to open."""
+    menus = ()
+    named_after = ()
+
+    def get_queryset(self, request):
+        # Only when it names something: with no names, select_related brings every row's event, kind, place and people
+        rows = super().get_queryset(request)
+        return rows.select_related(*self.named_after) if self.named_after else rows
+
+    def _read_once(self, db_field, request, field):
+        if db_field.name in self.menus:
+            read = request.__dict__.setdefault('_menus_read', {})  # Django builds these fields several times a page
+            if db_field not in read:
+                read[db_field] = list(field.choices)
+            field.choices = read[db_field]
+        return field
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        return self._read_once(db_field, request, super().formfield_for_foreignkey(db_field, request, **kwargs))
+
+    def formfield_for_manytomany(self, db_field, request, **kwargs):
+        return self._read_once(db_field, request, super().formfield_for_manytomany(db_field, request, **kwargs))
+
+
+class EventBillingInline(Rows):
     """An event's bills, to read only: they are changed on the site's bill pages, which make finance's checks."""
     model = Billing
     extra = 0
     can_delete = False
+    named_after = ('event',)
 
     def has_add_permission(self, request, obj=None):
         return False
@@ -75,77 +103,85 @@ class EventBillingInline(admin.TabularInline):
         return False
 
 
-class PositionInline(admin.TabularInline):
+class PositionInline(Rows):
     model = models.Position
     raw_id_fields = ['person']
     fields = ('tier', 'person', 'role', 'call_time')
     extra = 0
+    named_after = ('person',)
 
 
-class EventAttachmentInline(admin.TabularInline):
+class EventAttachmentInline(Rows):
     model = models.EventAttachment
     verbose_name, verbose_name_plural = 'file', 'files'
+    menus = ('for_service',)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related('for_service')
 
 
-class EventHoursInline(admin.TabularInline):
+class EventHoursInline(Rows):
     model = models.Hours
     raw_id_fields = ['user']
+    menus = ('category', 'service')
+    named_after = ('event', 'user')
 
 
 #: Shown on an event's fees and discounts, and set only by ``events/pricing.py``.
 FROZEN_PERCENT = ['frozen_percent']
 
 
-class ServiceInstanceInline(admin.TabularInline):
+class ServiceInstanceInline(Rows):
     model = models.ServiceInstance
+    menus = ('service',)
+    named_after = ('service', 'event')
 
 
-class EventFeeInline(admin.TabularInline):
+class EventFeeInline(Rows):
     model = models.EventFee
     extra = 0
     readonly_fields = FROZEN_PERCENT
+    menus = ('fee',)
+    named_after = ('fee', 'event')
 
 
-class EventDiscountInline(admin.TabularInline):
+class EventDiscountInline(Rows):
     model = models.EventDiscount
     extra = 0
     readonly_fields = FROZEN_PERCENT
+    menus = ('discount',)
+    named_after = ('discount', 'event')
 
 
-class PriceInline(admin.TabularInline):
-    """Prices on a price list. Each line is named after the list and what it prices, so both come with it, and what
-    there is to price is read once for the page, not once a line."""
-
-    def get_queryset(self, request):
-        return super().get_queryset(request).select_related()
-
-    def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        field = super().formfield_for_foreignkey(db_field, request, **kwargs)
-        read = request.__dict__.setdefault('_price_choices', {})  # Django builds these fields several times a page
-        if db_field not in read:
-            read[db_field] = list(field.choices)
-        field.choices = read[db_field]
-        return field
-
-
-class ServicePriceInline(PriceInline):
+class ServicePriceInline(Rows):
+    """Prices on a price list, as the three after it are. Each line is named after the list and what it prices."""
     model = models.ServicePrice
+    menus = ('service',)
+    named_after = ('pricelist', 'service')
 
 
-class ExtraPriceInline(PriceInline):
+class ExtraPriceInline(Rows):
     model = models.ExtraPrice
+    menus = ('extra',)
+    named_after = ('pricelist', 'extra')
 
 
-class FeePriceInline(PriceInline):
+class FeePriceInline(Rows):
     model = models.FeePrice
+    menus = ('fee',)
+    named_after = ('pricelist', 'fee')
 
 
-class DiscountPriceInline(PriceInline):
+class DiscountPriceInline(Rows):
     model = models.DiscountPrice
+    menus = ('discount',)
+    named_after = ('pricelist', 'discount')
 
 
-class EventOccurrenceInline(admin.TabularInline):
+class EventOccurrenceInline(Rows):
     model = models.EventOccurrence
+    menus = ('location',)
+    named_after = ('event',)
 
 
 #: Shown, never edited: the status changes on the event's own page, which checks the move and logs it.
@@ -154,11 +190,12 @@ STATUS_FIELDS = ['state']
 PEOPLE = ['submitted_by', 'contact', 'lnl_contact']
 
 
-class StatusChangeInline(admin.TabularInline):
+class StatusChangeInline(Rows):
     """The status log, to read."""
     model = models.StatusChange
     extra = 0
     can_delete = False
+    named_after = ('event', 'by')
 
     def has_add_permission(self, request, obj=None):
         return False
@@ -181,10 +218,10 @@ class EventAdmin(VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin):
     # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
     object_history_template = "reversion/object_history.html"
     inlines = [PositionInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline, StatusChangeInline]
-    filter_horizontal = ('crew', 'crew_chief', 'org')
+    filter_horizontal = ('org',)
     search_fields = ['event_name']
     readonly_fields = ['submitted_on', *STATUS_FIELDS]
-    raw_id_fields = PEOPLE
+    raw_id_fields = [*PEOPLE, 'crew', 'crew_chief']
 
 
 class Event2019Admin(VisibilityByHand, PolymorphicChildModelAdmin, VersionAdmin):
@@ -406,7 +443,8 @@ class OrgAdmin(VersionAdmin):
     # Sorting clients after the deploy: a page of categories set at once, then Save, and Archive as an action.
     list_editable = ('category',)
     list_select_related = ('category', 'user_in_charge')
-    filter_horizontal = ('associated_users', 'associated_orgs')
+    filter_horizontal = ('associated_orgs',)
+    raw_id_fields = ('user_in_charge', 'associated_users')  # by number, as an event's people are
     search_fields = ['name', 'shortname', 'email', 'exec_email', 'worktag']
     actions = [client_archive, client_unarchive]
 
@@ -422,6 +460,7 @@ class OTAdmin(admin.ModelAdmin):
     list_display = (
         'org', 'initiator', 'old_user_in_charge', 'new_user_in_charge', 'created', 'expiry',
         'completed_on', 'completed', 'is_expired', 'uuid')
+    raw_id_fields = ('initiator', 'new_user_in_charge', 'old_user_in_charge')  # by number, as an event's people are
 
 
 class LocAdmin(admin.ModelAdmin):

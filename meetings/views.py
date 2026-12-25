@@ -5,6 +5,7 @@ import logging
 from smtplib import SMTPDataError, SMTPRecipientsRefused
 
 from django.contrib import messages
+from django.contrib.auth.backends import ModelBackend
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import transaction
 from django.core.exceptions import PermissionDenied
@@ -55,7 +56,7 @@ def download_att(request, mtg_id, att_id):
     if not request.user.has_perm('meetings.view_mtg', mtg):
         raise PermissionDenied
     att = get_object_or_404(MtgAttachment, pk=att_id)
-    if not att.meeting or att.meeting.pk != mtg.pk:
+    if att.meeting_id != mtg.pk:
         raise PermissionDenied
     elif att.private and not request.user.has_perm('meetings.view_mtg_closed', mtg):
         raise PermissionDenied
@@ -70,7 +71,7 @@ def rm_att(request, mtg_id, att_id):
     if not request.user.has_perm('meetings.edit_mtg', mtg):
         raise PermissionDenied
     att = get_object_or_404(MtgAttachment, pk=att_id)
-    if not att.meeting or att.meeting.pk != mtg.pk:
+    if att.meeting_id != mtg.pk:
         raise PermissionDenied
     if att.private and not request.user.has_perm('meetings.view_mtg_closed', mtg):
         raise PermissionDenied
@@ -119,7 +120,7 @@ def viewattendance(request, mtg_id):
     context['attendees'] = attendees
     context['opens'] = open_profiles(request.user, attendees)  # whose name is a link: someone new isn't a member yet
     context['active_present'] = sum(1 for a in attendees if any(g.name == 'Active' for g in a.groups.all()))
-    context['active_total'] = get_user_model().objects.filter(groups__name='Active').distinct().count()
+    context['active_total'] = get_user_model().objects.filter(groups__name='Active').count()  # a group's name is its own
     context['over'] = m.endtime < timezone.now()  # deleting it then tells no one
     context['may_delete'] = _may_delete(request.user, m)
     context['may_open'] = request.user.has_perm('meetings.view_mtg', m)  # what the files and the .ics link need
@@ -158,7 +159,7 @@ def editattendance(request, mtg_id):
     """ Edit a meeting: its details, attendance, minutes and files. Whoever subscribed is sent a moved meeting's update """
     context = {}
     perms = ('meetings.edit_mtg',)
-    m = get_object_or_404(Meeting.objects.prefetch_related('attendance__groups'), pk=mtg_id)
+    m = get_object_or_404(Meeting.objects.select_related('meeting_type').prefetch_related('attendance__groups'), pk=mtg_id)
     context['msg'] = "Edit meeting"
 
     if not (request.user.has_perms(perms) or
@@ -201,12 +202,13 @@ def listattendance(request, page=1):
 
     # ?page= (the shared pager), or the older /page/N/ address.
     past = context['past'] = Paginator(past_mtgs, 10).get_page(request.GET.get('page') or page)
-    # Attendance is counted for the ten meetings shown, not for every meeting there has been.
-    counts = Meeting.objects.filter(pk__in=[m.pk for m in past]).annotate(
-        attendees=Count('attendance', distinct=True),
-        active=Count('attendance', filter=Q(attendance__groups__name='Active'), distinct=True)).in_bulk()
+    # Attendance is counted for the ten meetings shown, not for every meeting there has been. Only the two numbers
+    # come back: the rows themselves, with their minutes, are already on the page.
+    counts = {row['pk']: row for row in Meeting.objects.filter(pk__in=[m.pk for m in past]).order_by().values('pk')
+              .annotate(attendees=Count('attendance', distinct=True),
+                        active=Count('attendance', filter=Q(attendance__groups__name='Active'), distinct=True))}
     for m in past:
-        m.num_attendees, m.num_active = counts[m.pk].attendees, counts[m.pk].active
+        m.num_attendees, m.num_active = counts[m.pk]['attendees'], counts[m.pk]['active']
     return render(request, 'meeting_list.html', context)
 
 
@@ -463,9 +465,12 @@ def invite_subscribers(meeting):
     (``meetings.view_mtg``, which has no rule about one meeting). A deactivated account gets none, and someone who may
     not see meetings gets them only for kinds on the public calendar."""
     wanted = Q(meeting_invites_all=True) | Q(meeting_invite_subscriptions=meeting.meeting_type, meeting_invites=True)
-    records = UserPreferences.objects.filter(wanted, user__is_active=True).select_related('user').distinct()
-    subscribers = [(record.user, record.user.has_perm('meetings.view_mtg', meeting)) for record in records
-                   if record.user.email]
+    records = [record for record in UserPreferences.objects.filter(wanted, user__is_active=True)
+               .select_related('user').distinct() if record.user.email]
+    # Who may see meetings, asked once for all of them: what has_perm answers for each, a query or two a person
+    members = set(ModelBackend().with_perm('meetings.view_mtg').filter(
+        pk__in=[record.user_id for record in records]).values_list('pk', flat=True))
+    subscribers = [(record.user, record.user_id in members) for record in records]
     if not meeting.meeting_type.public_calendar:
         subscribers = [(user, member) for user, member in subscribers if member]
     return subscribers

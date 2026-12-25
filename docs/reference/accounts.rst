@@ -10,8 +10,11 @@ Profiles
 
 A profile (``/db/members/<id>/detail/``, ``accounts.views.UserDetailView``) opens for the person themselves. A
 member's also opens for whoever has ``accounts.view_member``, and a client's or unaffiliated account's for people who
-share an event or a client with them (``accounts/perms.py``). ``accounts.view_user`` opens every profile. A long
-list that links names asks ``perms.open_profiles`` which of them open, once for the whole list. A profile's hours
+share an event or a client with them (``accounts/perms.py``). Sharing an event means both are among whoever submitted
+it, asked for it or leads it as a crew chief. Its LNL contact sees those people and is not seen through it, and a
+2012 event's crew are seen and see nobody through it. The viewer's own events are read once a request, and again
+once an events row has been saved or deleted, so a page of names asks once more for each name.
+``accounts.view_user`` opens every profile. A long list that links names asks ``perms.open_profiles`` which of them open, once for the whole list. A profile's hours
 and events leave out those hidden from whoever is looking, unless the profile is their own, while its totals count
 them all.
 

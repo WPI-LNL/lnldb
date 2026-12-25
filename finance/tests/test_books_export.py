@@ -219,6 +219,35 @@ class ExportTests(BooksFixture, TestCase):
         self.assertEqual(log.report['missing_files'], [self.cost.receipt_file.name])
         self.assertEqual(json.loads(books.read(fmt.MANIFEST))['missing_files'], [self.cost.receipt_file.name])
 
+    def test_frozen_prices_are_read_once_for_every_event(self):
+        """ Each event's frozen lines were four queries of its own. """
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from django.utils import timezone
+        from events.models import Event2019, EventFee, Fee
+
+        def frozen(name, percent):
+            event = Event2019Factory.create(event_name=name, billing_org=self.client_org)
+            Billing.objects.create(event=event, amount=Decimal('50.00'), date_billed=datetime.date(2026, 10, 1))
+            EventFee.objects.create(event=event, fee=self.late, frozen_percent=Decimal(percent))
+            Event2019.objects.filter(pk=event.pk).update(prices_frozen_on=timezone.now())
+            return event
+
+        def asked():
+            with CaptureQueriesContext(connection) as queries:
+                books, _ = self.export(with_files=False)
+            return len(queries), rows(books, 'event_frozen_prices.csv')
+
+        self.late = Fee.objects.create(name='Late')
+        first = frozen('Fall Ball', '10.00')
+        few, _ = asked()
+        second, third = frozen('Winter Ball', '5.00'), frozen('Spring Ball', '7.50')
+        many, written = asked()
+        self.assertEqual(many, few)
+        self.assertEqual([(row['event'], row['kind'], row['what'], row['frozen']) for row in written],
+                         [(str(event.pk), 'fee', 'Late', percent) for event, percent in
+                          ((first, '10.00'), (second, '5.00'), (third, '7.50'))])
+
     def test_the_same_books_make_the_same_csvs(self):
         first, _ = self.export()
         second, _ = self.export()

@@ -25,12 +25,22 @@ def ways(person):
     return UserPreferences.objects.get_or_create(user=person)[0].cc_add_subscriptions or []
 
 
-def following(person, by, changed):
+def preferences_of(people):
+    """``{person: their preferences}`` for some people, read once for all of them. Anyone with none yet gets theirs made,
+    as asking for one person's does."""
+    from accounts.models import UserPreferences
+    people = list(people)
+    known = {prefs.user_id: prefs for prefs in UserPreferences.objects.filter(user__in=people)} if len(people) > 1 else {}
+    return {person: known.get(person.pk) or UserPreferences.objects.get_or_create(user=person)[0] for person in people}
+
+
+def following(person, by, changed, prefs=None):
     """How someone wants to hear that an event they are on was changed ``by`` someone: some of ``email`` and ``slack``, or
     nothing. Only when they follow one of the fields in ``changed`` (their names, or ``event_status``), and not about what
-    they did themselves if they turned that off."""
-    from accounts.models import UserPreferences
-    prefs, _ = UserPreferences.objects.get_or_create(user=person)
+    they did themselves if they turned that off. ``prefs`` are their preferences, from a caller that has read them for
+    everyone it tells (``preferences_of``)."""
+    if prefs is None:
+        prefs = preferences_of([person])[person]
     if person == by and prefs.ignore_user_action or not set(changed) & set(prefs.event_edited_field_subscriptions or []):
         return []
     how = prefs.event_edited_notification_methods
@@ -94,7 +104,9 @@ def tell_hp_now(subject, body):
 
 
 def _with_ways(people):
-    return people if isinstance(people, dict) else {person: ways(person) for person in people}
+    if isinstance(people, dict):
+        return people
+    return {person: prefs.cc_add_subscriptions or [] for person, prefs in preferences_of(people).items()}
 
 
 def _email(addresses, subject, body):

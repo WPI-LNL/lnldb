@@ -20,8 +20,8 @@ from django.utils import timezone
 from events import crew
 from events.making import prepare, settle
 from events.models import (BaseEvent, Event2019, EventAttachment, EventGroup, EventLocation, EventOccurrence,
-                           EventArbitrary, ExtraInstance, LocationRole, Position, PullItem, Rental, ServiceAnswer,
-                           ServiceInstance, ServicePrice)
+                           EventArbitrary, ExtraInstance, LocationRole, Position, PositionArea, PullItem, Rental,
+                           ServiceAnswer, ServiceInstance, ServicePrice)
 from events.states import OFF, State
 from events.tell import link_to, tell as send
 from events.visibility import is_hidden
@@ -144,7 +144,7 @@ def home_of(event):
 def _copy_lines(event, copy):
     """What is booked, at today's prices: services with what was asked for, extras, sub-rentals, one-offs, and the fees and
     discounts someone ticked. The discounts an event earns by what it books are worked out again."""
-    for line in event.serviceinstance_set.all():
+    for line in event.serviceinstance_set.select_related('service').prefetch_related('answers'):
         new = ServiceInstance.objects.create(event=copy, service=line.service, detail=line.detail, order=line.order)
         ServiceAnswer.objects.bulk_create(
             ServiceAnswer(line=new, prompt=answer.prompt, text=answer.text) for answer in line.answers.all())
@@ -163,29 +163,43 @@ def _copy_lines(event, copy):
 
 
 def _copy_crew_row(position, person, **where):
-    """A copy of a crew row, for ``person`` or wanted: its tier, role, department and lead tick."""
+    """A copy of a crew row, for ``person`` or wanted: its tier, role, department and lead tick. The row comes with its
+    ``areas__category`` loaded. Each row is saved by itself, never in bulk: saving it is what puts it in the event's
+    history and reminds a new crew chief to ask for a temp ID."""
     new = Position(tier=position.tier, person=person, role=position.role, **where)
     new.told_with_group = True  # each person is told once about all their copies
     new.save()
-    crew.copy_area(position, new)
+    area = next(iter(position.areas.all()), None)
+    if area is not None:  # a new row has no other department to take away first, as crew.copy_area does
+        PositionArea.objects.create(position=new, category=area.category, is_lead=area.is_lead)
     return new
 
 
-def _keeps(position, person):
-    """Whether a copy keeps the person. Someone who can't have the job any more (their account is off, or a crew chief
-    who is no longer an active member, alumni or an officer) leaves it wanted."""
-    return person is not None and person.is_active and (not position.is_chief or crew.may_be_chief(person))
+def _kept_people(positions, what):
+    """Who a copy keeps, by crew row: the row's person, or None for a wanted row, for a copy made with open rows, and for
+    someone who can't have the job any more (their account is off, or a crew chief who is no longer an active member,
+    alumni or an officer). Who can still be a chief is asked once for all the rows."""
+    if what.positions != WITH_PEOPLE:
+        return {position.pk: None for position in positions}
+    people = {position.pk: position.person for position in positions if position.person_id and position.person.is_active}
+    chiefs = crew.who_may_be_chief(position.person_id for position in positions
+                                   if position.is_chief and position.pk in people)
+    return {position.pk: people.get(position.pk) if not position.is_chief or position.person_id in chiefs else None
+            for position in positions}
 
 
 def _copy_positions(event, copy, days, what, parts, positions_from):
     """Its crew, wanted or with their people."""
-    for position in event.positions.select_related('person').prefetch_related('occurrences', 'areas__category'):
-        person = position.person if what.positions == WITH_PEOPLE else None
-        person = person if _keeps(position, person) else None
+    positions = list(event.positions.select_related('person').prefetch_related('occurrences', 'areas__category'))
+    people = _kept_people(positions, what)
+    for position in positions:
+        person = people[position.pk]
         new = _copy_crew_row(position, person, event=copy,
                              call_time=shifted(position.call_time, days) if what.times else None,
                              from_group=positions_from.get(position.from_group_id))
-        new.occurrences.set([parts[part.pk] for part in position.occurrences.all() if part.pk in parts])
+        called_for = [parts[part.pk] for part in position.occurrences.all() if part.pk in parts]
+        if called_for:  # setting none would only ask what the new row is called for
+            new.occurrences.add(*called_for)
         if person is not None:
             what.people.setdefault(person, []).append((position.job, copy))
 
@@ -229,10 +243,10 @@ def copy_group(group, days, what, user, name):
                                          location=group.location, notes=group.notes if what.notes else '')
         positions = {}
         if what.positions:
-            for position in group.positions.select_related('person').prefetch_related('areas__category'):
-                person = position.person if what.positions == WITH_PEOPLE else None
-                positions[position.pk] = _copy_crew_row(position, person if _keeps(position, person) else None,
-                                                        group=copy)
+            rows = list(group.positions.select_related('person').prefetch_related('areas__category'))
+            people = _kept_people(rows, what)
+            for position in rows:
+                positions[position.pk] = _copy_crew_row(position, people[position.pk], group=copy)
         events = [copy_event(event, days, what, user, group=copy, positions_from=positions)
                   for event in events_to_copy(group)]
     return copy, events

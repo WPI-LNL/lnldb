@@ -61,7 +61,7 @@ def group(request, id):
     events = groups.visible_events_of(request.user, item)
     user = request.user
     sees_money = user.has_perm('events.view_event_billing')
-    sees_all = groups.sees_all(user, item)
+    sees_all = groups.sees_all(user, item, events)
     sent = documents.history(item) if sees_money else []
     return render(request, 'event_group.html', {
         'group': item, 'events': events, 'summary': groups.summary(events),
@@ -73,8 +73,9 @@ def group(request, id):
         'reports': item.ccreport_set.filter(draft=False).select_related('crew_chief'),
         'owing': [duty for duty in reports.missing(over=False, event__group=item) if duty.group],
         'my_report_url': reports.write_url(group=item) if reports.is_chief(user, item) else None,
-        'documents': sent, 'stale_quote': documents.stale_quote(item, sent) if sees_money else None,
-        'sends': user.has_perm('events.send_event_documents') and sees_all and documents.can_quote(item),
+        'documents': sent,
+        'stale_quote': documents.stale_quote(item, sent, events if sees_all else None) if sees_money else None,
+        'sends': user.has_perm('events.send_event_documents') and sees_all and documents.can_quote(item, events),
         'costs': costs_of(events) if sees_money else [], 'several': True,
         'sees_money': sees_money, 'total': groups.total(events) if sees_money else None,
         'can_review': user.has_perm('events.review_event') and not item.reviewed_on and events,

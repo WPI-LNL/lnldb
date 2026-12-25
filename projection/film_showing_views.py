@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, F, Max, Min, Q
+from django.db.models import Count, F, Max, Min, Q, prefetch_related_objects
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -15,6 +15,7 @@ from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
 
 from events.models import BaseEvent
+from events.states import State
 from events.visibility import visible_to
 from helpers.util import row_id, row_ids
 from projection import film_showings
@@ -33,7 +34,7 @@ def film_showing_list(request, errors=None):
     found = FilmShowing.objects.annotate(first=Min('nights__event__datetime_start', filter=seen),
                                          last=Max('nights__event__datetime_start', filter=seen), count=Count('nights')) \
         .order_by(F('last').desc(nulls_first=True), 'title', 'pk')
-    counts = {'all': FilmShowing.objects.count(), 'yes': FilmShowing.objects.filter(advertised=True).count()}
+    counts = FilmShowing.objects.aggregate(all=Count('pk'), yes=Count('pk', filter=Q(advertised=True)))
     counts['no'] = counts['all'] - counts['yes']
     advertised = request.GET.get('advertised') if request.GET.get('advertised') in ('yes', 'no') else ''
     if advertised:
@@ -53,7 +54,10 @@ def film_showing_list(request, errors=None):
 def film_showing_detail(request, pk):
     """A film: what the public page says about it, and its showings that the viewer may see."""
     film_showing = get_object_or_404(FilmShowing, pk=pk)
-    nights = list(film_showings.nights_of(film_showing))
+    nights = list(film_showings.nights_of(film_showing).select_related('event__no_bill_needed'))
+    # A reviewed night's status says where its bill is (BaseEvent.status): their bills in two queries, not two a night
+    prefetch_related_objects([night.event for night in nights if night.event.state == State.REVIEWED],
+                             'billings', 'multibillings')
     seen = set(visible_to(request.user, BaseEvent.objects.filter(pk__in=[s.event_id for s in nights]))
                .values_list('pk', flat=True))
     return render(request, 'film_showings/detail.html', {

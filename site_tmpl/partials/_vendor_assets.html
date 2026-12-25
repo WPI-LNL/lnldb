@@ -8,7 +8,8 @@
 
     The full-screen pages (base_centered.html: login, the welcome wizard, the error pages) include it "with
     no_pickers=True", which leaves out jQuery UI, flatpickr and the table-rows script: they have no people picker,
-    date box or table of lines, and those files are a third of what a first visit downloads.
+    date box or table of lines, and those files are a third of what a first visit downloads. base.html does the same
+    for a visitor who is not signed in (the public films page and events list), and leaves out ajax_select with them.
 {% endcomment %}
 <script>
     {# Set the color mode before anything paints, so a dark page never flashes white. #}

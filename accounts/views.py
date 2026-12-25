@@ -68,9 +68,16 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
     slug_field = "username"
     slug_url_kwarg = "username"
     model = get_user_model()
+    queryset = get_user_model().objects.prefetch_related('groups')  # the form and its rules read them several times
     form_class = forms.UserEditForm
     template_name = "form_crispy.html"
     perms = 'accounts.change_user'
+
+    def get_object(self, queryset=None):
+        """The person, read once: who may change them is asked before the form is made."""
+        if getattr(self, 'object', None) is None:
+            self.object = super().get_object(queryset)
+        return self.object
 
     def user_passes_test(self, request, *args, **kwargs):
         person = self.get_object()
@@ -159,7 +166,10 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
         # The totals count everything, but only someone's own page names the events hidden from whoever is looking
         context['hour_total'] = u.hours.filter(hours__isnull=False).aggregate(
             hours=Sum('hours'), events=Count('event', distinct=True))
-        context['chiefed_count'] = chiefed.values('event').distinct().count() + chiefed_2012.count()
+        if u.is_lnl:  # only a member's page has Stats, where these two are shown
+            context['chiefed_count'] = chiefed.values('event').distinct().count() + chiefed_2012.count()
+            context['filmsccd'] = Event2019.objects.filter(
+                HAS_PROJECTION, pk__in=chiefs_of(u).values('event'), kind__counts_in_stats=True).count()
         if self.request.user != u:
             hours = visible_to(self.request.user, hours, path='event__')
             chiefed = visible_to(self.request.user, chiefed, path='event__')
@@ -186,10 +196,10 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
 
         context['pending_reports'] = reports.missing(person=u, event__state=State.HAPPENED)
         context['active'] = u.is_active
-        context['filmsccd'] = Event2019.objects.filter(
-            HAS_PROJECTION, pk__in=chiefs_of(u).values('event'), kind__counts_in_stats=True).count()
+        # Office hours are shown for people on exec (office_hours.showing), so nobody else's are looked for
         context['office_hours'] = [(hour.get_day, hour.hour_start, hour.hour_end) for hour in
-                                   office_hours.showing().filter(officer=u).order_by('day', 'hour_start')]
+                                   office_hours.showing().filter(officer=u).order_by('day', 'hour_start')
+                                   ] if hasattr(u, 'exec_position') else []
         return context
 
 

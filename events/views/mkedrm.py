@@ -12,6 +12,7 @@ from ajax_select import registry
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db.models import prefetch_related_objects
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
@@ -55,6 +56,10 @@ def _new(request):
 
 
 def _edit(request, event):
+    if request.method != 'POST':
+        # Each field opens by a permission on the event. The rules (``events/perms.py``) read the clients and crew
+        # that came with it, and ask once for each client when they didn't. Not on a save, which changes them.
+        prefetch_related_objects([event], 'org__associated_users', 'positions')
     check_can_view(request.user, event)
     refused = closed(request, event)
     if refused:

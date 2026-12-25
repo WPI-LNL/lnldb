@@ -19,21 +19,26 @@ from events.states import BEFORE_REVIEW, State
 from events.tell import link_to, tell_exec
 
 
-def events_of(about):
-    """The events a document covers: the event itself, or a group's events that can still be quoted."""
+def events_of(about, events=None):
+    """The events a document covers: the event itself, or a group's events that can still be quoted, soonest first.
+    ``events`` are all of a group's events, from a caller that has read them already; they come back in its order."""
     if isinstance(about, BaseEvent):
         return [about]
-    return [event for event in about.events.filter(
-        state__in=BEFORE_REVIEW, kind__billable=True).order_by('datetime_start') if isinstance(event, Event2019)]
+    if events is None:
+        return [event for event in about.events.filter(
+            state__in=BEFORE_REVIEW, kind__billable=True).order_by('datetime_start') if isinstance(event, Event2019)]
+    return [event for event in events
+            if isinstance(event, Event2019) and event.state in BEFORE_REVIEW and event.kind.billable]
 
 
-def can_quote(about):
-    """Whether there is anything to quote: something billable, not yet reviewed, and not LNL's own."""
+def can_quote(about, events=None):
+    """Whether there is anything to quote: something billable, not yet reviewed, and not LNL's own. ``events`` are all
+    of a group's events, from a caller that has read them already."""
     if about.lnl_own:
         return False
     if isinstance(about, BaseEvent):
         return isinstance(about, Event2019) and about.kind.billable and about.state in BEFORE_REVIEW
-    return not about.reviewed_on and bool(events_of(about))
+    return not about.reviewed_on and bool(events_of(about, events))
 
 
 def total_of(about):
@@ -44,9 +49,10 @@ def total_of(about):
     return sum(event.cost_total for event in events)
 
 
-def problems(about):
-    """What is wrong with the price, as sentences (``pricing.problems``), naming the event when there are several."""
-    events = events_of(about)
+def problems(about, events=None):
+    """What is wrong with the price, as sentences (``pricing.problems``), naming the event when there are several.
+    ``events`` are the ones it covers, from a page that has read them with their prices (``pricing.load``)."""
+    events = events_of(about) if events is None else events
     return [problem if len(events) == 1 else '%s: %s' % (event.event_name, problem)
             for event in events for problem in pricing.problems(event)]
 
@@ -88,11 +94,12 @@ def revised_quote(event, sent=None):
                  and (document.event_id, document.group_id) in accepted), None)
 
 
-def stale_quote(about, sent=None):
+def stale_quote(about, sent=None, events=None):
     """The latest quote for an event (or its group's) or a group, when what it comes to now differs from what the quote
     said, so the client hasn't seen the price: ``(quote, total now)``. None when there is no quote, the prices still
     match, or it can't be quoted any more (reviewed, canceled, LNL's own). Estimates aren't checked: they are rough.
-    ``sent`` is its ``history``, from a page that has read it already."""
+    ``sent`` is its ``history``, from a page that has read it already, and ``events`` every event of the group
+    ``about``, from a page that shows them all, so they are read and priced once."""
     quotes = [document for document in (history(about) if sent is None else sent)
               if document.kind == Document.Kind.QUOTE and document.counts]
     if not quotes:
@@ -100,16 +107,22 @@ def stale_quote(about, sent=None):
     latest = max(quotes, key=lambda document: document.sent_on)
     # The page's own event rather than the quote's, which is loaded as a plain BaseEvent with no price
     quoted = about if latest.group_id is None or not isinstance(about, BaseEvent) else latest.group
-    if not can_quote(quoted):
-        return None
     if isinstance(quoted, BaseEvent):
+        if not can_quote(quoted):
+            return None
         now = total_of(quoted)
     else:
         from events.groups import total
+        if events is None or quoted is not about:
+            events = Event2019.objects.filter(group=quoted).select_related('kind')
+        if not can_quote(quoted, events):
+            return None
+        every = [event for event in events if isinstance(event, Event2019)]
         # Reviewing one of the group's events changes no price, so it still counts, unless the quote was made after that
-        before = StatusChange.objects.filter(to_state=State.REVIEWED, at__lt=latest.sent_on).values('event')
-        now = total(list(Event2019.objects.filter(group=quoted).exclude(
-            state__in=(State.REVIEWED, State.CLOSED), pk__in=before).select_related('kind')))
+        before = set(StatusChange.objects.filter(to_state=State.REVIEWED, at__lt=latest.sent_on,
+                                                 event__in=[event.pk for event in every]).values_list('event', flat=True))
+        now = total([event for event in every
+                     if not (event.state in (State.REVIEWED, State.CLOSED) and event.pk in before)])
     return None if now == latest.total else (latest, now)
 
 

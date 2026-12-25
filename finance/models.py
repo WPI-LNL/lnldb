@@ -678,13 +678,34 @@ def client_of(event):
         return None
     if event.billing_org_id is not None:
         return event.billing_org
-    # A long list loads every event's clients at once (activity._load_clients).
-    # Read them where Django put them: asking event.org builds a manager for
-    # each event, which for a few thousand events took longer than the queries.
-    held = getattr(event, '_prefetched_objects_cache', {}).get('org')
-    if held is not None:
-        return next(iter(held), None)
+    # A long list loads every event's clients at once, as a plain list
+    # (see :func:`held`) or as Django prefetches them. Read them where they
+    # were put: asking event.org builds a manager for each event, which for a
+    # few thousand events took longer than the queries.
+    clients = event.__dict__.get('held_org')
+    if clients is None:
+        clients = getattr(event, '_prefetched_objects_cache', {}).get('org')
+    if clients is not None:
+        return next(iter(clients), None)
     return event.org.first()
+
+
+def as_lists(*relations):
+    """
+    Prefetches that put each of an event's ``relations`` on it as a plain list
+    named ``held_`` and the relation, for :func:`held` to read. Django's own
+    prefetch builds a manager and a queryset for every event and relation,
+    most of them empty, which for a long list of events took longer than the
+    queries. Anything that still asks the relation itself gets the right rows,
+    at a query each.
+    """
+    return [Prefetch(relation, to_attr='held_%s' % relation) for relation in relations]
+
+
+def held(event, relation):
+    """ An event's rows of ``relation``: the list :func:`as_lists` loaded, else the relation's own, prefetched or asked. """
+    rows = event.__dict__.get('held_%s' % relation)
+    return rows if rows is not None else list(getattr(event, relation).all())
 
 
 #: What sort of client an event is for: the ``group`` finance sums by (a

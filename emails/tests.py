@@ -357,7 +357,42 @@ class LetterEditorTests(ViewTestCase):
         with open(finders.find('js/letter-editor.js'), encoding='utf8') as script:
             script = script.read()
         self.assertIn('if (html && mine === turn) frame.srcdoc = html;', script)
-        self.assertIn('.catch(function () {})', script)
+        self.assertIn('.catch(function () { if (mine === turn) shown = null; })', script)
+
+    def test_the_script_asks_only_for_words_the_preview_does_not_show(self):
+        """A browser showed it: every arrow key in the box asked for the preview again, though nothing had changed. And
+        words that could not be drawn are asked for again at the next key."""
+        from django.contrib.staticfiles import finders
+        with open(finders.find('js/letter-editor.js'), encoding='utf8') as script:
+            script = script.read()
+        self.assertIn('if (typed === shown) return;', script)
+        self.assertIn("var shown = 'typed' in form.dataset ? null : words();", script)
+        self.assertIn('if (!html && mine === turn) shown = null;', script)
+
+    def test_a_longer_history_takes_no_more_queries(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        self.may_edit()
+
+        def count():
+            with CaptureQueriesContext(connection) as queries:
+                self.assertOk(self.client.get(self.url))
+            return len(queries)
+        for number in range(2):
+            self.client.post(self.url, {'subject': 'Hey', 'body': 'Wording %d {first_name}\n{meetings}' % number, 'save': ''})
+        count()
+        two = count()
+        for number in range(2, 5):
+            self.client.post(self.url, {'subject': 'Hey', 'body': 'Wording %d {first_name}\n{meetings}' % number, 'save': ''})
+        self.assertContains(self.client.get(self.url), 'Put this one back', count=5)  # four older ones and the first
+        self.assertEqual(count(), two)
+
+    def test_the_list_reads_the_letters_once(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as queries:
+            self.assertOk(self.client.get(reverse('emails:preview-list')))
+        self.assertEqual(len([query for query in queries if 'emails_letter' in query['sql']]), 1)
 
     def test_the_draft_preview_draws_what_is_typed(self):
         self.may_edit()

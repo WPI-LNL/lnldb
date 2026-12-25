@@ -395,6 +395,23 @@ class DigestCommandTests(CacheResetMixin, TestCase):
         self.assertLess(email.body.index('READY TO BILL'), email.body.index('WAITING ON THE CLIENT'))
         self.assertIn('Unbilled Concert</a>', email.alternatives[0][0])
 
+    def test_more_to_bill_takes_no_more_queries(self):
+        """ Each event ready to bill once asked for its client and its prices on its own. """
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        def asked():
+            with CaptureQueriesContext(connection) as queries:
+                self.run_command('--dry-run')
+            return len(queries)
+
+        for number in range(2):
+            show('Unbilled Concert %s' % number, OrgFactory.create(name='Client %s' % number))
+        few = asked()
+        for number in range(2, 6):
+            show('Unbilled Concert %s' % number, OrgFactory.create(name='Client %s' % number))
+        self.assertLessEqual(asked(), few)
+
     def test_it_can_go_somewhere_else(self):
         self.run_command('--to', 'a@wpi.edu', '--to', 'b@wpi.edu')
         self.assertEqual(mail.outbox[0].to, ['a@wpi.edu', 'b@wpi.edu'])

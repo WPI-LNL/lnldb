@@ -144,7 +144,9 @@ def orgdetail(request, org_id):
         events = visible_to(request.user, events)  # the client's own people see all of theirs
     events = with_bills(events).select_related('location').prefetch_related(
         'serviceinstance_set__service__category', 'hours__user', 'positions__areas__category', 'positions__person',
-        'org__associated_users')
+        # The payer's people too: each row asks whether the reader may open it, and the rules are tried in no fixed
+        # order, so in some server processes the payer's rule came first and asked twice for every row
+        'org__associated_users', 'billing_org__associated_users')
     page = Paginator(events.order_by('-datetime_start', '-pk'), 50).get_page(request.GET.get('page'))
     page.object_list = with_2012(page.object_list)
     context['events'] = page

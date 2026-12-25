@@ -68,9 +68,11 @@ class UserLookup(LookupChannel):
         """
         from events.models import Organization
         user = request.user
-        if user.is_authenticated and Organization.objects.filter(user_in_charge=user).exists():
-            return
-        require_member(request)
+        try:
+            require_member(request)  # first: nearly everyone who types in a picker is a member
+        except PermissionDenied:
+            if not (user.is_authenticated and Organization.objects.filter(user_in_charge=user).exists()):
+                raise
 
     def get_query(self, q, request, search_ldap=True):
         """Accounts matching every word typed, Active members first. With none, and enough typed, WPI's directory is
@@ -133,10 +135,9 @@ class AttendeeLookup(UserLookup):
         results = get_user_model().objects.filter(qs) \
             .annotate(is_prioritized=Count("groups", filter=Q(groups__name="Active"))) \
             .order_by("-is_prioritized", "first_name", "last_name", "class_year") \
-            .prefetch_related('groups').distinct()
-        if results.exists():
-            return results[:LIMIT]
-        return super().get_query(q, request, search_ldap)
+            .prefetch_related('groups').distinct()[:LIMIT]
+        # Read once: asking first whether anyone matches was a second query for every pause in the typing
+        return results if results else super().get_query(q, request, search_ldap)
 
 
 class MemberLookup(LookupChannel):

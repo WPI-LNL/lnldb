@@ -12,7 +12,7 @@
                         {% endfor %}
                     </tr>
                 </thead>
-                <tbody>
+                <tbody>{% lean %}{# A report can run to thousands of rows. Nothing in here is a pre, a textarea or a script. #}
                     {% projection_rows section.rows as films %}
                     {% for row, cells in section.lines %}
                         <tr class="{% if row.projection %}lnl-row-projection{% else %}{{ row|projection_class:films }}{% endif %}{% if row.tone == 'muted' %} fin-report-muted{% elif row.tone == 'danger' %} table-danger{% endif %}">
@@ -29,7 +29,7 @@
                             <tr><td colspan="{{ section.columns|length }}" class="text-body-secondary">{{ section.empty }}</td></tr>
                         {% endif %}
                     {% endfor %}
-                </tbody>
+                {% endlean %}</tbody>
                 {% if section.total_cells %}
                     <tfoot>
                         <tr class="fin-report-total lnl-row-apart">

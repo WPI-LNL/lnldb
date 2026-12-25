@@ -47,21 +47,28 @@ def year_cards(year):
     rows = list(terms.terms_of_year(year).order_by('classes_start'))
     meetings = TermMeeting.objects.filter(term__in=rows).select_related('meeting_type', 'location', 'location__building') \
         .annotate(made_count=Count('made'))
+    by_pk = {term.pk: term for term in rows}
     by_term = {}
     for meeting in meetings:
+        meeting.term = by_pk[meeting.term_id]  # days_of reads it: the row loaded above, not a query for each meeting
         meeting.week_count = len(days_of(meeting))
         by_term.setdefault(meeting.term_id, []).append(meeting)
     public = list(public_types())
     periods = {period.code: period for period in terms.periods()}
+    spans = {}  # the days each term counts
+    for term in rows:
+        period = periods.get(term.code)
+        spans[term.pk] = (period.first, period.last) if period else (term.classes_start, term.classes_end)
+    # The year's notes in one query, in their own order, then shared out by the days each term counts
+    notes = list(CalendarNote.objects.filter(start__lte=max(last for first, last in spans.values()),
+                                             end__gte=min(first for first, last in spans.values()))) if rows else []
     cards = []
     for term in rows:
         mine = by_term.get(term.pk, [])
         have = {meeting.meeting_type_id for meeting in mine}
         unset = [kind for kind in public if kind.pk not in have] if term.term in terms.TEACHING else []
-        period = periods.get(term.code)
-        first, last = (period.first, period.last) if period else (term.classes_start, term.classes_end)
-        notes = CalendarNote.objects.filter(start__lte=last, end__gte=first)
-        cards.append(TermCard(term, mine, unset, list(notes)))
+        first, last = spans[term.pk]
+        cards.append(TermCard(term, mine, unset, [note for note in notes if note.start <= last and note.end >= first]))
     return cards
 
 
@@ -237,7 +244,7 @@ def moves(row, before, now=None):
     old_length = datetime.datetime.combine(datetime.date.min, old_end) - \
         datetime.datetime.combine(datetime.date.min, old_start)
     to_move, left = [], []
-    for meeting in row.made.filter(datetime__gte=now).order_by('datetime'):
+    for meeting in row.made.filter(datetime__gte=now).select_related('location').order_by('datetime'):
         local = timezone.localtime(meeting.datetime)
         as_was = ((local.weekday() + 1) % 7 == before['day'] and local.time().replace(second=0, microsecond=0) ==
                   old_start and meeting.duration == old_length and meeting.location_id == before['location'])

@@ -146,7 +146,7 @@ def hours_list(request, eventid):
     # The one-person form only works for pre-2019 events; newer ones add hours on
     # the bulk hours form, which takes one person as well as many.
     return render(request, 'myhours.html', {'event': event, 'single_add': isinstance(event, Event),
-                                            'hours': event.hours.all()})
+                                            'hours': event.hours.select_related('user', 'category')})
 
 
 def _back_to_hours(event):

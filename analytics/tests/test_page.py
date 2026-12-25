@@ -14,6 +14,7 @@ from analytics.charts import SERVICE_VALUE_NOTE
 from analytics.reports import activity_trends
 from analytics.tests.util import PageShows, new_client
 from data.tests.util import ViewTestCase
+from events.models import Category
 from events.tests.generators import OrgFactory
 from finance.tests.test_activity import TODAY, show, when
 
@@ -108,7 +109,15 @@ class PageTests(PageShows, ViewTestCase):
                           ('a new tab starts at its top at once, not by sliding there', "behavior: 'instant'"),
                           ('a page that could not be fetched is loaded the usual way', 'window.location.href = url'),
                           ('the partition switch keeps the focus it had', 'document.querySelectorAll(LINKS)[place]'),
-                          ('a tab that is not charts is the browser\'s to open', 'tabs.indexOf(link.pathname) !== -1'),
+                          ('a tab that is not charts is the browser\'s to open',
+                           'chartTabs().indexOf(link.pathname) !== -1'),
+                          ('a tab of charts is fetched once, here, and not by the browser as well',
+                           "if (chartTabs().indexOf(link.pathname) !== -1) { link.target = '_self'; }"),
+                          ('and is still drawn in place', "(link.target && link.target !== '_self')"),
+                          ('a page nobody is waiting for any more leaves the line', 'if (ahead.stop) { ahead.stop.abort(); }'),
+                          ('nothing is fetched ahead while a page that was asked for is coming',
+                           'if (!coming) { page(link.href); }'),
+                          ('a page that never comes is let go', 'setTimeout(function () { stop.abort(); }, PATIENCE)'),
                           ('a second choice keeps the one still on its way',
                            'if (to.searchParams.has(name)) { first.searchParams.set(name, to.searchParams.get(name)); }'),
                           ('a screen reader is told another tab is open', "said.textContent = same ? '' : next.title"),
@@ -116,6 +125,13 @@ class PageTests(PageShows, ViewTestCase):
             self.assertIn(line, script, why)
         self.assertIn('picked.focus({preventScroll: true})',  # the menu that was used keeps the focus, on any page
                       Path(finders.find('js/lnl.js')).read_text(encoding='utf8'))
+
+    def test_the_browser_still_leaves_a_link_with_a_target_alone(self):
+        """A browser showed it: a tab of charts the pointer rested on was asked for twice, once by the script and once
+        by the browser's own rules in ``base.html``. The script gives those tabs a target because the rules skip one."""
+        from django.template.loader import get_template
+        with open(get_template('base.html').origin.name, encoding='utf8') as base:
+            self.assertIn('.lnl-shell a:not([target])', base.read())
 
     def test_the_page_names_the_tabs_drawn_in_its_place(self):
         """Reports has a stylesheet a tab of charts never read, so the script leaves it to the browser."""
@@ -171,7 +187,7 @@ class PageTests(PageShows, ViewTestCase):
                          self.drawn())
 
     def test_more_filters_narrow_every_chart_by_what_only_code_can_say(self):
-        from events.models import Category, EventKind
+        from events.models import EventKind
         def events(**params):
             answer = self.drawn(per='year', **params).get('over-time')  # a chart with nothing to draw isn't there
             return self.total(answer) if answer else 0
@@ -190,6 +206,35 @@ class PageTests(PageShows, ViewTestCase):
         self.assertEqual(response.context['tiles'][0].value, 1)
         crew = self.client.get(reverse('analytics:crew'), {'client': self.department.pk})
         self.assertContains(crew, 'Every client')
+
+    def test_what_only_code_can_say_is_asked_of_no_event_older_than_the_page_reads(self):
+        """Every event on file was read to narrow a page of three years, which was most of the page's time."""
+        from finance import activity
+        self.book(show('Long Ago', when(2019, 9, 10), self.department), self.s2)
+        read, real = [], activity.load_any
+
+        def load_any(*args, **kwargs):
+            work = real(*args, **kwargs)
+            read.append({item.event.event_name for item in work})
+            return work
+        choices = ({'type': 'department'}, {'service': Category.objects.get(name='Sound').pk},
+                   {'client': self.department.pk})
+        with mock.patch('finance.activity.load_any', side_effect=load_any):
+            for tab in ('charts', 'timing', 'clients', 'money', 'crew'):
+                for choice in choices:
+                    self.assertOk(self.client.get(reverse('analytics:' + tab), choice))
+            # Once a page, whatever on it reads the events.
+            self.assertEqual(len(read), 15)
+            self.assertEqual([names for names in read if 'Long Ago' in names], [])
+            self.assertEqual([names for names in read if 'Concert' not in names], [])
+            # Ten years reach it and count it, and so does a list of the events of its year.
+            by_year = self.drawn(per='year', years='10', type='department')['over-time']
+            self.assertIn('Long Ago', read[-1])
+            self.assertEqual(self.total(by_year, by_year['labels'].index('FY20')), 1)
+            listed = self.client.get(reverse('analytics:report', args=['events']),
+                                     {'from': '2019-07-01', 'to': '2020-06-30', 'type': 'department'})
+            self.assertContains(listed, 'Long Ago')
+            self.assertEqual(len(read), 17)
 
     def test_a_page_can_end_at_an_earlier_fiscal_year(self):
         answer = self.drawn(per='year', upto='2026')['over-time']

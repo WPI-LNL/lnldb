@@ -4,12 +4,16 @@ sitemap.
 All are public and read-only (no authentication). Each viewset's docstring and ``extend_schema`` text is the public
 reference at ``/api/schema/swagger/`` (which needs a login), so write them for the club's web developers. Events are only
 those marked Public and not called off (``events.visibility.public``).
+
+An answer the caller already has is not sent again (``Unchanged``).
 """
 
 from django.db.models import Q
 from django.core.exceptions import ValidationError
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.http import conditional_page
 from rest_framework import viewsets, status, serializers
 from rest_framework.response import Response
 from rest_framework.exceptions import NotFound, ParseError
@@ -26,6 +30,20 @@ from meetings import terms as meeting_terms
 from .serializers import OfficerSerializer, HourSerializer, MeetingSerializer, NotificationSerializer, \
     EventSerializer, RedirectSerializer
 from . import examples
+
+
+class Unchanged:
+    # A comment and not a docstring: a docstring here would show in the API reference.
+    # Every answer to a GET carries an ETag worked out from its body. A caller that sends it back (If-None-Match, which a
+    # browser does by itself) gets 304 Not Modified and no body when the answer would be the same. "no-cache" has the
+    # caller ask every time, so nobody is ever shown old office hours: what is saved is the body on the line, not the
+    # request.
+
+    @method_decorator(conditional_page)
+    def dispatch(self, request, *args, **kwargs):
+        response = super().dispatch(request, *args, **kwargs)
+        response.headers.setdefault('Cache-Control', 'no-cache')
+        return response
 
 
 def _listed(rows, serializer, nothing):
@@ -57,11 +75,18 @@ def _listed(rows, serializer, nothing):
         }
     )
 )
-class OfficerViewSet(viewsets.ReadOnlyModelViewSet):
+class OfficerViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
     """ Use this endpoint to get a list of the club's officers """
     serializer_class = OfficerSerializer
     authentication_classes = []
     lookup_field = 'title'
+
+    def list(self, request, *args, **kwargs):
+        # Read once: counting them first to find there are none was a second query.
+        officers = list(self.get_queryset())
+        if not officers:
+            raise NotFound(detail='Not found', code=404)
+        return Response(self.get_serializer(officers, many=True).data)
 
     def get_queryset(self):
         queryset = Officer.objects.filter(user__groups__name="Officer").exclude(user__isnull=True) \
@@ -75,12 +100,10 @@ class OfficerViewSet(viewsets.ReadOnlyModelViewSet):
             queryset = queryset.filter(user__first_name__iexact=first_name)
         if last_name is not None:
             queryset = queryset.filter(user__last_name__iexact=last_name)
-        if queryset.count() == 0:
-            raise NotFound(detail='Not found', code=404)
         return queryset
 
 
-class MeetingViewSet(viewsets.ReadOnlyModelViewSet):
+class MeetingViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
     """Use this endpoint to get the club's weekly meetings, such as the General Body Meeting: the day, times and room of
     each, for the term whose classes are on now, or between terms the next one to start. The Secretary sets them in
     LNLDB each term. A meeting whose room isn't booked yet has no location."""
@@ -127,7 +150,7 @@ class MeetingViewSet(viewsets.ReadOnlyModelViewSet):
         return meeting_terms.public_meetings()
 
 
-class HourViewSet(viewsets.ReadOnlyModelViewSet):
+class HourViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
     """Use this endpoint to get our officers' office hours: those of the officers on exec now, for the term whose classes
     are on now, or between terms the next one to start. Add ``location`` to keep only those in a room whose name contains
     it."""
@@ -195,7 +218,7 @@ class HourViewSet(viewsets.ReadOnlyModelViewSet):
         return queryset
 
 
-class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
+class NotificationViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
     """ Use this endpoint to fetch notifications for the website """
     authentication_classes = []
 
@@ -256,7 +279,7 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
         return queryset.filter(expires__gt=timezone.now())
 
 
-class EventViewSet(viewsets.ReadOnlyModelViewSet):
+class EventViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
     """ Use this endpoint to retrieve event objects """
     serializer_class = EventSerializer
     authentication_classes = []
@@ -328,7 +351,7 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
         return queryset
 
 
-class SitemapViewSet(viewsets.ReadOnlyModelViewSet):
+class SitemapViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
     """ Use this endpoint to retrieve the redirect links to display in our sitemap """
     # The static website's sitemap reads this for its "Redirects" links. The custom pages are on that website, not here,
     # so asking for pages (type=page, or any category) finds nothing.

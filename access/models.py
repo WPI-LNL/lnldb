@@ -272,8 +272,9 @@ class TempIDSettings(models.Model):
 
     @classmethod
     def load(cls):
-        """The one row, made the first time it is asked for."""
-        return cls.objects.get_or_create(pk=1)[0]
+        """The one row, made the first time it is asked for. Its level, reason and office level come with it, since
+        nearly every caller reads one of them."""
+        return cls.objects.select_related('level', 'reason', 'office').get_or_create(pk=1)[0]
 
 
 class TempIDRequest(models.Model):

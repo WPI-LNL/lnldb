@@ -77,6 +77,9 @@ From address to page
   ``/db/members/`` and so on. ``/db/`` itself is Home.
 - ``/my/...`` is a person's own pages (their events, workorders, Preferences).
 - ``/list/`` is the calendars, ``/films/`` the public films page, ``/api/`` the public API, ``/admin/`` Django's admin.
+  Every API answer to a ``GET`` carries an ``ETag`` and ``Cache-Control: no-cache``, and a caller that sends the
+  ``ETag`` back in ``If-None-Match`` gets a ``304`` with no body while the answer is the same
+  (``api.views.Unchanged``).
 - The public website (the club's pages, its pictures and styles under ``/assets/``) is a separate static site in its
   own repository, served beside this one in production. LNLDB never loads anything from it.
 
@@ -111,7 +114,10 @@ A view asks ``request.user.has_perm('events.edit_event_text', event)``. The back
 - django-permission's backend answers from the object rules.
 
 So ``has_perm(perm, obj)`` is true for anyone with the global permission or tied to that object, and
-``has_perm(perm)`` only for the global permission. ``User.has_perm`` also lets active superusers through everything.
+``has_perm(perm)`` only for the global permission. ``User.has_perm`` also lets active superusers through everything:
+without asking the backends, which would load every permission for them, except where permission names are checked
+(``PERMISSION_CHECK_PERMISSION_PRESENCE``, on with ``DEBUG``), where the backends are asked first so that a mistyped
+permission name still fails for a superuser.
 
 Two more pieces build on this:
 

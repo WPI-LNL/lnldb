@@ -2,14 +2,17 @@
 import datetime
 from decimal import Decimal
 
+from django import forms
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.forms.renderers import DjangoTemplates, TemplatesSetting
 from django.test import TestCase
 
 from events.tests.generators import Event2019Factory
-from finance.forms import (AllocationForm, EncumbranceForm, EncumbranceLineForm, FRLineItemForm,
-                           ProjectTagForm, ReconcileForm, SplitLineForm)
-from finance.models import (DrawsOn, FRLineItem, FundingRequest, FundSource, ParsedTransaction,
+from finance.forms import (QUICK_SELECTS, AllocationForm, EncumbranceForm, EncumbranceLineForm,
+                           EncumbranceLineFormSet, FRLineItemForm, ProjectTagForm, ReconcileForm, SplitFormSet,
+                           SplitLineForm)
+from finance.models import (DrawsOn, Encumbrance, FRLineItem, FundingRequest, FundSource, ParsedTransaction,
                             ProjectTag, SpendCategory, SuggestionRule, WorkdayTransaction,
                             fund_source_for_workday_fund, reset_finance_cache)
 from finance.suggestions import suggest_spend_category, unmapped_spend_categories
@@ -2000,3 +2003,50 @@ class EncumbranceEventTests(TestCase):
         form = EncumbranceLineForm(data=self._data(lnl_spend_category=''))
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.save().lnl_spend_category, category('event_subrental'))
+
+
+class Tagged(forms.Select):
+    """ A select whose options carry attributes of their own, as the fund and line pickers do. """
+
+    def create_option(self, *args, **kwargs):
+        option = super().create_option(*args, **kwargs)
+        option['attrs'].update({'data-note': 'a "quoted" & <odd> one', 'hidden': True, 'disabled': False})
+        return option
+
+
+class QuickSelectsTests(TestCase):
+    """ ``finance.forms.QuickSelects`` draws a dropdown without the templates, and draws the same thing. """
+    choices = [('', '---------'), ('Lights & sound', [(1, 'One'), (2, '<Two>')]), (3, 2026), (None, "It's none")]
+
+    def test_it_draws_what_the_sites_template_does_to_the_character(self):
+        for widget in (forms.Select, Tagged, forms.SelectMultiple):
+            for chosen in (None, 2, '3', [1, 3]):
+                with self.subTest(widget=widget.__name__, chosen=chosen):
+                    select = widget(attrs={'class': 'form-select', 'required': True, 'disabled': False,
+                                           'title': 'A "quoted" <title>'}, choices=self.choices)
+                    quick = select.render('pick<', chosen, renderer=QUICK_SELECTS)
+                    self.assertEqual(quick, select.render('pick<', chosen, renderer=TemplatesSetting()))
+                    self.assertHTMLEqual(quick, select.render('pick<', chosen, renderer=DjangoTemplates()))
+
+    def test_anything_else_is_drawn_as_the_site_draws_it(self):
+        for widget in (forms.TextInput(), forms.CheckboxInput(), forms.Textarea(), forms.RadioSelect(choices=self.choices)):
+            with self.subTest(widget=type(widget).__name__):
+                self.assertEqual(widget.render('box', 1, renderer=QUICK_SELECTS),
+                                 widget.render('box', 1, renderer=TemplatesSetting()))
+
+    def test_the_forms_drawn_many_times_a_page_use_it(self):
+        txn = bank(op='OT-QS1', amount='-250.00')
+        request = FundingRequest.objects.create(name='A Term Films', reference='F.26.6', fiscal_year=2026)
+        FRLineItem.objects.create(funding_request=request, name='Film <Rights>', amount_awarded=Decimal('5000.00'))
+        split = SplitFormSet(instance=txn, parent_transaction=txn)
+        lines = EncumbranceLineFormSet(instance=Encumbrance(), prefix='lines', encumbrance_date=txn.accounting_date)
+        rows = [ReconcileForm(parent_transaction=txn, prefix='t'), AllocationForm(parent_transaction=txn),
+                split.forms[0], split.empty_form, lines.forms[0], lines.empty_form]
+        for row in rows:
+            with self.subTest(form=type(row).__name__):
+                self.assertIs(row.renderer, QUICK_SELECTS)
+                quick = [str(row[name]) for name in row.fields]
+                self.assertIn('<optgroup label="FY26 · F.26.6 A Term Films">', ''.join(quick))
+                self.assertIn('Film &lt;Rights&gt;', ''.join(quick))
+                row.renderer = TemplatesSetting()
+                self.assertEqual(quick, [str(row[name]) for name in row.fields])

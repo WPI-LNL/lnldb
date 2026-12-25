@@ -1,6 +1,7 @@
 """WPI's terms: which term a day counts in, the calendars, the event list's term filter and the event page."""
 import datetime
 import json
+from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
@@ -148,3 +149,9 @@ class TermTests(ViewTestCase):
                                       datetime_end=when.replace(year=2024))
         self.assertNotContains(self.client.get(reverse('events:detail', args=[old.pk])), 'The WPI term')
         self.assertContains(self.client.get(reverse('events:list'), {'status': 'all', 'term': 'B24'}), 'Old Gala')
+
+    def test_a_list_of_events_works_the_terms_out_once(self):
+        with mock.patch('events.terms._periods', wraps=terms._periods) as worked:
+            for day in (D(2026, 10, 12), D(2027, 3, 8), D(2026, 12, 18)):
+                terms.term_for(day)
+        self.assertLessEqual(worked.call_count, 1)

@@ -570,7 +570,12 @@ Permissions come from two places, and most views check both:
   approve any event.
 - **Object permissions** (``events/perms.py``, django-permission) apply to one event or client because of how a
   person is tied to it. A view asks ``user.has_perm('events.edit_event_text', event)`` and gets yes if the person has
-  the global permission or is, for example, a crew chief of that event.
+  the global permission or is, for example, a crew chief of that event. A rule reads the event's crew, its clients
+  and their people from what the page loaded with the event. What wasn't loaded it reads once and keeps on the event
+  object, however many permissions are asked about it, and reads again once this server process has saved or deleted
+  any events row. It keeps rows, never an answer about a person. A change made with ``update()`` or ``bulk_create()``
+  sends no signal, so code that changes an event's crew, clients or hours that way must not ask the same event object
+  afterwards: load the event again.
 
 The ties, in short:
 
@@ -744,7 +749,8 @@ Pages
      - The event list, one status at a time (``?status=``), with dates (``?from=``, ``?to=``, by the day each
        event starts) or a WPI term (``?term=B26``).
        ``?view=calendar``, from old links, opens the Calendar page with that list's stage ticked; the list itself has no
-       calendar. Old per-status addresses redirect here.
+       calendar. An old per-status address goes in one redirect to where it would end up, the list or the Calendar
+       page, with the stage and the remembered side already in the address.
        ``?projection=`` picks a side: ``only`` (Projection) shows the films, ``hide`` (Event Production) the rest,
        and the choice is remembered in a cookie.
      - ``views/list.py``

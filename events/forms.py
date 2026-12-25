@@ -1337,9 +1337,9 @@ class MKHoursForm(forms.ModelForm):
     """One person's hours on an event, under a service or a category it has (``crew.categories_on``). A person can have
     only one row per category and service; the form refuses a second."""
     going = ()  # the rows the same save removes (HoursFormSet)
+    filed = None  # the hours the event has already, read once for a table of rows (HoursFormSet)
 
-    def __init__(self, event, *args, typed_by=None, **kwargs):
-        from events.crew import categories_on
+    def __init__(self, event, *args, typed_by=None, offered=None, **kwargs):
         self.event, self.typed_by = event, typed_by
         self.helper = FormHelper()
         self.helper.form_method = "post"
@@ -1353,11 +1353,20 @@ class MKHoursForm(forms.ModelForm):
             )
         )
         super().__init__(*args, **kwargs)
-        self.fields['service'].queryset = get_qs_from_event(event)
-        if isinstance(event, Event2019):
+        services, categories = offered or self.offered(event)
+        self.fields['service'].queryset = services
+        if categories is not None:
             # The same ones check-out offers, and the one the row has already, so old hours can always be saved again.
-            self.fields['category'].queryset = Category.objects.filter(
-                Q(pk__in=categories_on(event).order_by().values('pk')) | Q(pk=self.instance.category_id))
+            self.fields['category'].queryset = Category.objects.filter(Q(pk__in=categories) | Q(pk=self.instance.category_id))
+
+    @staticmethod
+    def offered(event):
+        """What every row of an event's hours picks from: its services, and the ids of the categories hours on it can
+        go under (None on a 2012 event, which offers every category). The same for every row, so a table of rows works
+        it out once and hands it to each (``views.flow.hours_bulk_page``)."""
+        from events.crew import categories_on
+        return (get_qs_from_event(event),
+                list(categories_on(event).order_by().values_list('pk', flat=True)) if isinstance(event, Event2019) else None)
 
     def clean(self):
         super().clean()
@@ -1369,11 +1378,14 @@ class MKHoursForm(forms.ModelForm):
             return
         if category is None and service is not None:
             category = service.category  # save() fills it in the same way
-        same = Q(category=category, service=service)
-        if service is not None:
-            same |= Q(service=service)  # the database allows one row per service, whatever its category says
-        # An empty row is what an old check-in left behind. It holds nothing, so it gives way.
-        if self.event.hours.filter(same, user=user, hours__isnull=False).exclude(pk__in=[self.instance.pk, *self.going]).exists():
+        filed = self.filed
+        if filed is None:
+            filed = HoursFormSet.filed_on(self.event, user)
+        # The same category and service, or the same service whatever its category says: the database allows one row
+        # per service. An empty row is what an old check-in left behind. It holds nothing, so it isn't among these.
+        if any(person == user.pk and row not in (self.instance.pk, *self.going)
+               and row_service == (service and service.pk) and (service is not None or row_category == (category and category.pk))
+               for row, person, row_category, row_service in filed):
             raise ValidationError("This person already has hours for this category or service. Edit those instead.")
 
     def validate_unique(self):
@@ -1411,12 +1423,20 @@ class HoursFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
         if not self.is_bound:
             load_picked(self.forms, 'user')
 
+    @staticmethod
+    def filed_on(event, person=None):
+        """The hours an event has, of one person or everyone, as ``(row, person, category, service)`` ids, for
+        ``MKHoursForm.clean`` to look for a second row in. Not the empty rows old check-ins left."""
+        rows = event.hours.filter(hours__isnull=False)
+        return list((rows.filter(user=person) if person else rows).values_list('pk', 'user_id', 'category_id', 'service_id'))
+
     def full_clean(self):
         # Before the rows are checked, so one being removed doesn't refuse the one that takes its place
         if self.is_bound:
             going = [form.instance.pk for form in self.initial_forms if form['DELETE'].data]
+            filed = self.filed_on(self.instance)  # read once, not once for each row
             for form in self.forms:
-                form.going = going
+                form.going, form.filed = going, filed
         super().full_clean()
 
     def clean(self):

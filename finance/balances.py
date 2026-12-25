@@ -48,11 +48,14 @@ and this year's opening in the same moment. See
 """
 import datetime
 from collections import defaultdict, namedtuple
+from functools import partial
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Prefetch, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.utils.functional import cached_property
 
 from finance.models import (ZERO, BalanceCheckpoint, FiscalYearClose, FundBehaviour, local_day, started_between,
                             FundSource, FundTransfer, MultiBilling, NoBillNeeded, ParsedTransaction, PartitionCode,
@@ -514,12 +517,36 @@ class FundRow:
     #: so for the waiting row *Came in* does not apply.
     takes_income = True
 
-    #: The bills not yet paid whose money will land in this fund, each an
-    #: :class:`UnpaidBill`, and what still waits for those same events (see
-    #: :meth:`Books.waiting_events`). Only the own fund of the account event
-    #: payments land in has any: see :meth:`Books.billed_unpaid`.
-    unpaid_bills = ()
-    waiting_for_billed = ZERO
+    #: What works out :attr:`unpaid_bills` and :attr:`waiting_for_billed`, set
+    #: by :func:`statement` on the one row that has any: the own fund of the
+    #: account event payments land in (:meth:`Books.billed_unpaid`).
+    load_bills = None
+
+    @cached_property
+    def _bills(self):
+        """
+        ``(unpaid bills, what waits for their events)``, worked out when one
+        is first read: finding the bills loads and prices every event still
+        owed on, and the dashboard, the SGA funding list and Owed to LNL read
+        a statement for its balances alone.
+        """
+        if self.load_bills is None:
+            return (), ZERO
+        try:
+            return self.load_bills()
+        except (AttributeError, ObjectDoesNotExist) as error:
+            # A template reads either as a figure that is not there, and would show no bills at all.
+            raise RuntimeError('The bills not yet paid could not be worked out') from error
+
+    @property
+    def unpaid_bills(self):
+        """ The bills not yet paid whose money will land in this fund, each an :class:`UnpaidBill`. """
+        return self._bills[0]
+
+    @property
+    def waiting_for_billed(self):
+        """ What still waits for the events of those bills (see :meth:`Books.waiting_events`). """
+        return self._bills[1]
 
     def __init__(self, fund, opening, received, spent, transferred, closing, encumbered,
                  is_own, year_over):
@@ -908,13 +935,26 @@ def _waiting_row(waits, opening, moved, closing, reserved, year_over):
     return None if row.is_empty else row
 
 
+def _unpaid_bills(books, code, day, waits):
+    """
+    ``(unpaid bills, what waits for their events)`` for the own fund of the
+    account ``code`` at the end of ``day``, as :attr:`FundRow.load_bills`
+    gives them. ``waits`` is :meth:`Books.waiting_events` that day.
+    """
+    unpaid = books.billed_unpaid(code, day)
+    if not unpaid:
+        return (), ZERO
+    return unpaid, sum((waits.get(bill.event.pk, ZERO) for bill in unpaid), ZERO)
+
+
 def statement(fiscal_year, books=None, today=None):
     """
     Every account's funds over one fiscal year: opening, movements, closing.
 
     A year still running stops at ``today``, and says so. A year that began
     before the books did starts on the day they did, because nothing before
-    that was filed.
+    that was filed. The bills not yet paid are found only when a reader asks
+    for them (:attr:`FundRow.load_bills`).
     """
     books = books or Books()
     today = today or timezone.localdate()
@@ -962,12 +1002,9 @@ def statement(fiscal_year, books=None, today=None):
                                 reserved.get(fund_id, ZERO), is_own, year_over))
         rows.sort(key=_row_order)
 
-        unpaid = books.billed_unpaid(code, last)
         own_row = next((row for row in rows if row.is_own), None)
-        if unpaid and own_row is not None:
-            own_row.unpaid_bills = unpaid
-            own_row.waiting_for_billed = sum((waits.get(bill.event.pk, ZERO) for bill in unpaid),
-                                             ZERO)
+        if own_row is not None and code == books.billing_account:
+            own_row.load_bills = partial(_unpaid_bills, books, code, last, waits)
 
         checkpoints = []
         anchor = books.anchor(code)

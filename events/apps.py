@@ -31,3 +31,5 @@ class EventsConfig(AppConfig):
         search.register(Organization)
         search.register(CCReport)
         from . import signals # NOQA
+        from .perms import listen
+        listen()

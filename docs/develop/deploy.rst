@@ -126,6 +126,58 @@ Both modules (``mod_deflate`` and ``mod_headers``) come with RHEL's httpd. Check
 
 The answer has ``Content-Encoding: gzip`` and ``Cache-Control: public, max-age=31536000, immutable``.
 
+Pages, feeds and JSON need no line here: the site compresses those itself. Fonts and pictures are compressed already.
+
+Keeping posters and officer photos
+----------------------------------
+
+Film posters and officer photos are public and Apache sends them, with no word on how long a browser may keep one, so
+each browser guesses. A poster that is replaced gets a new file name (the old file stays on the disk, so Django gives
+the new one a name of its own), and a browser may keep it for a week. An officer's photo is always
+``officers/<username>.webp`` and a new one takes the old one's place (``data.storage.OverwriteStorage``), so it is kept
+for an hour only: someone who has just seen the old photo may see it for up to an hour more. Add to the site's config:
+
+.. code-block:: apache
+
+    <LocationMatch "^/media/films/">
+        Header set Cache-Control "public, max-age=604800"
+    </LocationMatch>
+    <LocationMatch "^/media/officers/">
+        Header set Cache-Control "public, max-age=3600"
+    </LocationMatch>
+
+Check with ``curl -sI`` on a poster's address from ``/films/``. The file names were read from the code and the
+lifetimes worked out from them, not measured on the server.
+
+Keeping the connection open
+---------------------------
+
+On slow wifi, opening a connection costs more than the page: two or three trips to the server before the first byte is
+asked for, where a page already takes one. Apache closes a connection nobody has used for five seconds
+(``KeepAliveTimeout``), so someone who reads a page and then presses a link pays for a new one nearly every time. Over
+HTTP/1.1 a first visit also opens six connections to fetch the styles and scripts. HTTP/2 sends everything over the
+one that brought the page. Add to the site's ``VirtualHost`` for port 443:
+
+.. code-block:: apache
+
+    Protocols h2 http/1.1
+    KeepAlive On
+    KeepAliveTimeout 60
+
+``mod_http2`` comes with RHEL's httpd. First run ``httpd -V | grep MPM`` on the server. It should print ``event``,
+which is RHEL 8's default: with ``event`` a waiting connection holds no worker, so a minute costs nothing. If it prints
+``prefork``, add none of this. There every waiting connection holds a whole worker for that minute, so enough open
+browsers use them all up and the site stops answering, and HTTP/2 handles one request at a time. Check from any
+computer:
+
+.. code-block:: bash
+
+    curl -sI --http2 https://lnl.wpi.edu/login/ | head -1
+    curl -sI --http1.1 -H 'Connection: keep-alive' https://lnl.wpi.edu/login/ | grep -i '^keep-alive'
+
+The first prints ``HTTP/2 200`` and the second ``Keep-Alive: timeout=60, max=100``. Both settings were worked out from
+how connections work, not measured on the server.
+
 Scheduled jobs
 --------------
 
@@ -318,3 +370,9 @@ server's own Pango. After a release that changes packages, check by hand:
 - Open ``lnl.wpi.edu/crew`` on a phone: it should end at the check-in page.
 - Subscribe to a calendar feed.
 - Open the admin and an event's History page.
+- Ask the API the same thing twice through the front web server, the second time with the first answer's ``ETag``:
+  ``curl -s -o /dev/null -D - https://lnl.wpi.edu/api/v1/officers`` and then the same with
+  ``-H 'If-None-Match: <the ETag it printed>'``. The second answers ``304``. Don't use ``curl -I`` here: it asks with
+  ``HEAD``, and only an answer to a ``GET`` carries an ``ETag``. Every such answer also carries
+  ``Cache-Control: no-cache`` (``api.views.Unchanged``), and a proxy that rewrites ETags would quietly turn this off.
+  Worked out here, not yet tried on the server.

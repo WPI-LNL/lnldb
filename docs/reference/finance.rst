@@ -1303,6 +1303,27 @@ discarded whatever was typed into the *other* rows on screen, and the queue is
 designed to be worked a screenful at a time. Errors come back keyed by field so
 they land beside the input that caused them. Without JavaScript the same forms
 submit, redirect and report through the messages framework exactly as before.
+A row waits 30 seconds for its answer (``ANSWER_MS`` in ``queue.js``), on
+settling, matching and *Undo* alike. Then it says there was no answer from the
+server and can be sent again, with what was typed in the other rows still
+there. A save that did land after all refuses the second press with its own
+message.
+
+**A page of the queue is drawn and looked up at once.** Its twenty-five forms
+hold some 2,600 options, so their dropdowns are drawn in Python by
+``forms.QuickSelects`` (the forms' renderer) and not through the select
+template, which took a third of the page's time. ``tests/test_forms.py`` holds
+its markup to the site's select template, character for character, so a change
+to that template has to be made in both. What a line could be about is looked
+up once for the page too: ``suggestions.Candidates`` reads the events any of
+the page's memos name, the bills with any of its ISD numbers, the multi-bills
+for any of its amounts and the purchases any of its credits reverse, and
+``suggest_all`` is handed it. Each line is suggested exactly what it would be
+alone. Where only the database can say (a name that differs from an event's
+only by its capitals, or has a letter outside ASCII, which each database
+compares by its own rules; two events equally near the line's date; one ISD
+number on two bills) the line asks for itself, as it does on its own page. ``tests/test_page_speed.py`` holds the two to the same
+answers, and the page to the same number of queries however many rows it has.
 
 Rules live at the layer that cannot be bypassed, and are then *repeated* higher
 up for the error message. The fund/funding-request pairing is enforced in
@@ -2625,6 +2646,40 @@ a page only wants the total, or only the events with something wrong,
 agree with ``latest_bill``, ``event_billed`` and the P&L's own rows;
 ``finance.tests.test_page_speed`` holds them to it, and holds the pages to the
 same number of queries however many rows they have.
+
+**Nothing a page does not show.** A statement's unpaid bills
+(``FundRow.unpaid_bills``, ``waiting_for_billed``) are found when one is first
+read (``FundRow.load_bills``), because finding them loads and prices every event
+still owed on, and the dashboard, the SGA funding list and *Owed to LNL* read a
+statement for its balances alone. The other events on an event's multi-bills
+are loaded as plain events (``calculators._event_queryset``): a share, what is
+owed and a bill's stage read which events they are and when they start, never a
+field only a 2019 event has. Code that needs such a field from
+``bill.events`` on a row of ``event_pnl_rows`` has to load the events itself.
+The year and the side picked in the filter bar are written to the session only
+when they change (``filters.get_filter_state``), so opening a page saves
+nothing.
+
+**Plain lists for a long list of events.** Django's ``prefetch_related`` builds
+a manager and a queryset for every event and every relation it loads, most of
+them empty, which for every year's events took longer than the queries.
+``event_pnl_rows`` loads each event's clients, hired gear, bills and multi-bills
+as plain lists instead (``models.as_lists``), and ``activity``'s loaders do the
+same for a show's clients. Read them with ``models.held(event, 'billings')``,
+which gives the list when there is one and the relation's own rows when there
+is not, so it is right for an event loaded any way; ``latest_bill``,
+``client_of`` and ``billing.isd_made`` do. Asking the relation itself
+(``event.billings.all()``) on such an event is still right, at a query for each
+event, and ``tests/test_page_speed.py`` fails a page that starts to. To load
+more onto the bill of a row, prefetch on the bills themselves, as *Owed to
+LNL* does for their emails: a prefetch through the event (``billings__...``)
+loads the event's bills a second time and leaves the row's own without.
+
+**A report's rows are sent lean.** ``partials/_report_tables.html`` wraps its
+rows in ``{% lean %}`` (``finance_extras``), as the ledger, the Events tab and
+the Billing page do, so the template's indentation is not sent: it was three
+quarters of the Events report for every year. Nothing inside it may be a
+``<pre>``, a ``<textarea>`` or a script, where spaces and line breaks count.
 
 Splitting by hand is still offered: the row's *Or split across its N events*
 tag opens the split page, which lays out one row per show, each with its share

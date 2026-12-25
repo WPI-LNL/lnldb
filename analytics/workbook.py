@@ -188,7 +188,7 @@ def _events_sheet(book, work, clients, ask):
     last = len(clients) + 1
     hours = dict(Hours.objects.filter(event__in=[item.event.pk for item in work], hours__gt=0).order_by().values('event')
                  .annotate(all=Sum('hours')).values_list('event', 'all'))
-    rows = []
+    rows, term_of = [], terms.finder()
     for number, item in enumerate(work, 2):
         seen, group = ask.may_see(item.event.pk), charts.client_group(item)
         name = item.client.name if item.client is not None else NO_CLIENT
@@ -196,7 +196,7 @@ def _events_sheet(book, work, clients, ask):
             group = Formula("=INDEX('Clients'!$B$2:$B$%d,MATCH($E%d,'Clients'!$A$2:$A$%d,0))" % (last, number, last))
         rows.append([short_year(fiscal_year_for(item.day)), item.event.pk, item.event.event_name if seen else HIDDEN,
                      item.day, name if seen else '', group, 'Yes' if item.is_sga_funded else 'No', item.value,
-                     item.rental_fee, item.full_price, item.charged, *_about(item, hours)])
+                     item.rental_fee, item.full_price, item.charged, *_about(item, hours, term_of(item.day))])
     # The formula above finds the client's name in column E, so new columns go at the end.
     return Data(book, 'Events', ['FY', 'Event ID', 'Event', 'Date', 'Client', 'Client type', 'SGA-funded',
                                  'Service value $', 'Rental fee $', 'Full price $', 'Charged $', 'Term', 'Kind',
@@ -204,11 +204,10 @@ def _events_sheet(book, work, clients, ask):
                 widths={'Event': 40, 'Client': 32, 'Client type': 22, 'Building': 24})
 
 
-def _about(item, hours):
-    """What else an event's row says: its term, kind, building, the hours typed in for it and how many days before it
+def _about(item, hours, term):
+    """What else an event's row says: its ``term``, kind, building, the hours typed in for it and how many days before it
     started it was put in (empty when it was put in afterward)."""
     event = item.event
-    term = terms.term_for(item.day)
     place = event.location.building.name if event.location is not None and event.location.building is not None else ''
     notice = (item.day - charts.day_of(event.submitted_on)).days if event.submitted_on is not None else None
     return [term.code if term is not None else '', event.kind.name, place, float(hours.get(event.pk, 0)),

@@ -113,6 +113,19 @@ class TrainingTests(ViewTestCase):
             self.assertEqual(list(self.client.get(url, {'q': words}).context['sessions']), [old])
         self.assertContains(self.client.get(url, {'q': 'nothing like it'}), "No matches.")
 
+    def test_more_sessions_and_more_people_authorized_ask_the_database_no_more(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_training', 'view_member')))
+        models.TrainingType.objects.filter(pk=self.training_type.pk).update(authorizes_above_stage=True)
+
+        def more(n):
+            for _ in range(n):
+                session = models.Training.objects.create(training_type=self.training_type, date=timezone.localdate(),
+                                                         trainer=UserFactory.create(), recorded_by=self.user)
+                models.Trainee.objects.create(training=session, person=UserFactory.create(password="123"))
+        for name in ('members:training:sessions', 'members:authorization'):
+            with self.subTest(name=name):
+                self.assertQueriesHold(reverse(name), more)
+
     def test_trainee_is_expired(self):
         # No expiry
         self.assertFalse(self.trainee.is_expired())

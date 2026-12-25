@@ -3,6 +3,6 @@
 {% endif %}{{ event.datetime_nice }}
 {% if event.datetime_setup_complete %}Set up by {{ event.datetime_setup_complete|when }}
 {% endif %}{% for part in event.occurrences.all %}{{ part.name }}: {{ part.start|when }}
-{% endfor %}{% if event.service_categories %}Services: {{ event.service_categories }}
-{% endif %}{% if client and event.org_to_be_billed %}Billed to: {{ event.org_to_be_billed }}
-{% endif %}See the event: {% get_base_url %}{% url 'events:detail' event.id %}{% endautoescape %}
+{% endfor %}{% with services=event.service_categories %}{% if services %}Services: {{ services }}
+{% endif %}{% endwith %}{% if client %}{% with payer=event.org_to_be_billed %}{% if payer %}Billed to: {{ payer }}
+{% endif %}{% endwith %}{% endif %}See the event: {% get_base_url %}{% url 'events:detail' event.id %}{% endautoescape %}

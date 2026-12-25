@@ -319,25 +319,30 @@
        hidden until you choose otherwise. Without JavaScript every column shows.
        A heading that holds more than its name (a sort arrow) gives the name in
        data-col-name, and each line of the menu carries its column in
-       data-lnl-column, so a page can leave one out. */
+       data-lnl-column, so a page can leave one out. partials/_columns_early.html,
+       put after the menu, hides the columns before the table is drawn and leaves
+       its style on the box for this to go on with. */
     function columnsMenu(box) {
         var table = document.querySelector(box.getAttribute('data-lnl-columns'));
         var menu = box.querySelector('.lnl-columns-menu');
         if (!table || !menu || !table.id) { return; }
         var key = 'lnl-cols:' + box.getAttribute('data-lnl-columns-key');
         var heads = Array.prototype.slice.call(table.querySelectorAll('thead th[data-col]'));
-        if (heads.length < 2) { return; }
+        if (heads.length < 2) {
+            if (box.lnlColumnsStyle) { box.lnlColumnsStyle.textContent = ''; }  // no menu to bring a column back with
+            return;
+        }
         var usual = (box.getAttribute('data-lnl-columns-hidden') || '').split(',').filter(Boolean);
         var hidden;
         try { hidden = JSON.parse(localStorage.getItem(key)); } catch (e) { hidden = null; }
         if (!Array.isArray(hidden)) { hidden = usual; }
-        var style = document.createElement('style');
-        document.head.appendChild(style);
+        var style = box.lnlColumnsStyle || document.head.appendChild(document.createElement('style'));
 
         function apply() {
-            style.textContent = hidden.map(function (c) {
+            var rules = hidden.map(function (c) {
                 return '#' + table.id + ' [data-col="' + c.replace(/["\\]/g, '') + '"] { display: none; }';
             }).join('\n');
+            if (style.textContent !== rules) { style.textContent = rules; }  // the same again would lay the table out again
         }
 
         heads.forEach(function (th) {

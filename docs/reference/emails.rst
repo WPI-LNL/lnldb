@@ -33,9 +33,10 @@ How it works
   an event's name, and must not make a link in an LNL email.
 - **The Emails page** (People, *Emails*, ``views.preview_list``) previews every email with invented data for officers.
   A letter has *Edit* for whoever has its permission (``views.letter_edit``): the subject and body, a preview that
-  redraws as you type (``views.letter_draft``, ``static/js/letter-editor.js``), *Send me a test* to your own address,
-  and the history with *Put this one back*. Placeholders a letter doesn't have, or ones it should have and lacks, stop
-  the save until *Save anyway* is ticked. Help: :doc:`/help/accounts/edit-emails`.
+  redraws a moment after you stop typing, and only for words it doesn't already show (``views.letter_draft``,
+  ``static/js/letter-editor.js``), *Send me a test* to your own address, and the history with *Put this one back*.
+  Placeholders a letter doesn't have, or ones it should have and lacks, stop the save until *Save anyway* is ticked.
+  Help: :doc:`/help/accounts/edit-emails`.
 
 Email layout
 ------------

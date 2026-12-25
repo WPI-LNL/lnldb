@@ -292,6 +292,8 @@ class NewHomeSectionTests(TestCase):
         meeting.attendance.add(user)
         term = [s for s in home.build(user) if s.key == 'term'][0]
         self.assertEqual([n for label, n, url in term.counts], [1, 2.5, 1])
+        with self.assertNumQueries(3):  # their events and hours, which kind of meeting counts, and their meetings
+            home._this_term(user, self.now)
 
     def test_check_in_bar_while_an_event_is_on(self):
         user = _member()
