@@ -45,6 +45,7 @@
 {% endblock %}
 
 {% block page_title %}Hi{% if request.user.first_name %}, {{ request.user.first_name }}{% endif %}{% endblock %}
+{% block page_head_class %}is-greeting{% endblock %}
 {% block page_sub %}{% now "l, F j" %}{% endblock %}
 
 {% block page %}

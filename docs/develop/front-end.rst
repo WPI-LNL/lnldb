@@ -326,7 +326,8 @@ has nothing for:
 ======================  =============================================================================================
 Block                   What goes in it
 ======================  =============================================================================================
-``page_title``          The title. Left out, it is the view's ``h2``.
+``page_title``          The title. Left out, it is the view's ``h2``. Always fill it in: on a page that a tab or a view opens
+                        it is only read aloud and printed, because the lit tab says it (``is-tab``).
 ``page_back``           The way back to the page above: ``<a class="lnl-page-back" href="...">&larr; Clients</a>``.
                         An event's forms include ``partials/_back_to_event.html``.
 ``page_sub``            Facts about this record or list: its date, place or count. Never what the page is for. What
@@ -335,7 +336,8 @@ Block                   What goes in it
                         the menus is its ``actions`` in ``data/navigation.py`` instead, drawn before these. On a list, all of them are
                         gray when the tab row has a blue button (``DESIGN.md``, "Layout").
 ``page_top``            What comes before the header: a warning.
-``page_head_class``     A class for the header, for the rare page that needs one.
+``page_head_class``     A class for the header, for the rare page that needs one. ``is-bare`` is for a tab in an area where no
+                        tab has facts or buttons for the line under the tabs. ``is-greeting`` is Home's.
 ``area_bar``            What narrows every page of an area, joined to its tab row: finance's fiscal year and side.
 ``page``                Everything under the header.
 ======================  =============================================================================================

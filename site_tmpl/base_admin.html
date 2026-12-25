@@ -6,7 +6,8 @@
 
     page_top         what comes before the header: a warning
     page_back        the way back to the page above, an lnl-page-back link
-    page_title       the title, if the view's h2 is not it
+    page_title       the title, if the view's h2 is not it. On a page a tab opens it is only read aloud and printed,
+                     because the lit tab says it
     page_sub         facts about this record or list: its date, place or count
     page_actions     the buttons that do something to this page. The open tab's own (Add client on Clients) come
                      first, from data/navigation.py: gray under an area's blue button, so a page starts with one blue
@@ -24,7 +25,7 @@
 
 {% block content %}
     {% block page_top %}{% endblock %}
-    <div class="lnl-page-head {% block page_head_class %}{% endblock %}">
+    <div class="lnl-page-head{% if shell.names_page %} is-tab{% endif %} {% block page_head_class %}{% endblock %}">
         <div class="lnl-page-heading">
             {% block page_back %}{% endblock %}
             <h1 class="lnl-page-title">{% block page_title %}{{ h2 }}{% endblock %}</h1>

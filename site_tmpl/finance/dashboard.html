@@ -6,6 +6,7 @@
 {% load static %}
 
 {% block page_title %}Dashboard{% endblock %}
+{% block page_sub %}{% year_dates filter_state.fiscal_year %}{% endblock %}
 
 {% block page %}
     {# ---- Action banner: only shown when something needs a decision ---- #}

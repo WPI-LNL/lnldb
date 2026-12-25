@@ -502,11 +502,14 @@ def _views_row(request, tab, view_name):
     return views
 
 
+def _opened(tab, view_name):
+    """ The tab or views that lead to this very page. Empty on a record or a form under them. """
+    return [link for link in [tab] + tab.views if link.url_name == view_name] if tab else []
+
+
 def _page_actions(tab, view_name):
     """ What the open tab and view add to the page header: on their own lists, not on a record or a form under them. """
-    if tab is None:
-        return []
-    here = [link for link in [tab] + tab.views if link.url_name == view_name]
+    here = _opened(tab, view_name)
     if not here:
         return []
     return tab.actions + [act for view in here if view is not tab for act in view.actions]
@@ -553,6 +556,8 @@ def build_shell(request):
         'views': views,
         'actions': drawn(area.actions) if area else [],
         'page_actions': drawn(_page_actions(tab, view_name)),
+        # The lit tab names this page, so base_admin.html doesn't draw its title again.
+        'names_page': any(t.active for t in tabs) and bool(_opened(tab, view_name)),
         'account': account_links(user),
     }
 

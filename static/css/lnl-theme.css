@@ -736,6 +736,22 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     .lnl-page-actions > .btn-link:first-child { margin-left: calc(-1 * var(--bs-btn-padding-x)); }  /* its words line up with the title */
 }
 
+/* A page a tab opens (is-tab, from data/navigation.py). The lit tab already names it, so its title is kept for screen
+   readers and paper, and what is left is one line: the page's facts at the left and its buttons at the right. The line
+   is as tall as a button whatever is on it, so the page starts at the same height on every tab. */
+@media screen {
+    .lnl-page-head.is-tab { position: relative; align-items: center; min-height: 2.1429rem; margin-bottom: .75rem; padding-bottom: 0; border-bottom: 0; }
+    .lnl-page-head.is-tab > .lnl-page-heading { flex: 0 1 auto; }
+    .lnl-page-head.is-tab:not(.is-greeting) .lnl-page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .lnl-page-head.is-tab.is-greeting > .lnl-page-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; }
+    .lnl-page-head.is-tab .lnl-page-sub { margin-top: 0; }
+    .lnl-page-head.is-tab > .lnl-page-actions { margin-left: auto; }
+    .lnl-page-head.is-tab + .lnl-rows { border-top: 1px solid var(--bs-border-color); }
+    /* In an area where no tab has anything to put on the line, there is none. */
+    .lnl-page-head.is-tab.is-bare { min-height: 0; margin-bottom: 0; }
+}
+@media screen and (pointer: coarse) { .lnl-page-head.is-tab:not(.is-bare) { min-height: 3.1429rem; } }
+
 /* ---- Sections and row lists (Home, and any page that lists things to act on) ------
    A section is a heading, an optional count and a "see all" link, then rows. A row is
    when, what (a link, with a line of facts under it), and what you can do about it. */

@@ -44,7 +44,9 @@ class HeaderTests(SimpleTestCase):
     def test_a_tab_does_not_describe_itself(self):
         pages = dict(templates())
         for tab in self.TABS:
-            self.assertNotIn('block page_sub', pages['%s.html' % tab], tab)
+            sub = re.search(r'{% block page_sub %}(.*?){% endblock %}', pages['%s.html' % tab])
+            if sub:
+                self.assertEqual(sub.group(1), '{% year_dates filter_state.fiscal_year %}', tab)
 
 
 class SharedPiecesTests(SimpleTestCase):

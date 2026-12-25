@@ -20,11 +20,12 @@ from django.contrib.staticfiles import finders
 from django.contrib.staticfiles.storage import staticfiles_storage
 from django.template.base import Node, TextNode, render_value_in_context
 from django.template.defaultfilters import date as date_filter
+from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
 from data.templatetags.lnldb_tags import or_dash
-from finance.models import dollars
+from finance.models import dollars, fiscal_year_bounds
 
 register = template.Library()
 
@@ -236,6 +237,18 @@ def percent_of(part, whole):
 
 def _count(number, one, many):
     return '%s %s' % (number, one if number == 1 else many)
+
+
+@register.simple_tag
+def year_dates(fiscal_year):
+    """ The days a page's year covers, for the line under the tabs. A year still running stops today and says so. """
+    if not fiscal_year:
+        return 'All years'
+    first, last = fiscal_year_bounds(fiscal_year)
+    today = timezone.localdate()
+    running = first <= today <= last
+    return '%s \u2013 %s%s' % (date_filter(first, 'M j, Y'), date_filter(today if running else last, 'M j, Y'),
+                              ' (so far)' if running else '')
 
 
 @register.simple_tag

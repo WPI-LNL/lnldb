@@ -212,6 +212,33 @@ class ShellTests(TestCase):
                 bar = page.split('lnl-area-actions')[1].split('</header>')[0] if 'lnl-area-actions' in page else ''
                 self.assertEqual((bar + header).count('btn-primary'), 1)
 
+    def test_a_page_a_tab_opens_does_not_draw_its_title_again(self):
+        """ The lit tab says it. The title is still there to be read aloud, and a page under a tab draws its own. """
+        self.client.force_login(self.admin)
+        for name, title in (('orgs:list', 'Clients'), ('analytics:charts', 'Overview'), ('accounts:officers', 'Officers')):
+            with self.subTest(page=name):
+                page = self.client.get(reverse(name)).content.decode()
+                self.assertIn('class="lnl-page-head is-tab', page)
+                self.assertIn('<h1 class="lnl-page-title">%s' % title, page)
+        for name in ('orgs:add', 'finance:multibill-list', 'analytics:charges'):
+            with self.subTest(page=name):
+                self.assertNotIn('is-tab', self.client.get(reverse(name)).content.decode())
+
+    def test_every_tab_of_an_area_has_the_line_or_none_has(self):
+        """ So the page starts at the same height on each. Where there is a line, it has something on it. """
+        self.client.force_login(self.admin)
+        for area in AREAS:
+            bare = {}
+            for tab in _shell_for(self.admin, area.tabs[0].url_for(self.admin))['tabs']:
+                if tab.external:
+                    continue
+                page = self.client.get(tab.url).content.decode()
+                self.assertIn('lnl-page-head is-tab', page, tab.url)
+                bare[tab.label] = 'is-bare' in page
+                if bare[tab.label]:
+                    self.assertIn('<div class="lnl-page-actions d-print-none"></div>', page, tab.url)
+            self.assertEqual(len(set(bare.values())), 1, bare)
+
     def test_finances_year_and_side_sit_over_the_title(self):
         self.client.force_login(self.admin)
         page = self.client.get(reverse('finance:dashboard')).content.decode()

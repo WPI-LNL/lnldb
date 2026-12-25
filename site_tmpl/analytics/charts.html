@@ -3,7 +3,7 @@
 {% load static append_get finance_extras %}
 {% block title %}{{ title }} | Analytics | Lens and Lights at WPI{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
-{% block page_actions %}{% if key == 'money' and perms.analytics.edit_analytics %}<a class="btn btn-outline-secondary" href="{% url 'analytics:charges' %}">What charges were for</a>{% endif %}{% endblock %}
+{% block page_head_class %}is-bare{% endblock %}
 
 {% block page %}
 {# Its own address, not an empty one: that would keep the #chart the last choice left, and jump down to it. #}
@@ -19,6 +19,8 @@
         <summary>More filters</summary>
         <div class="lnl-filters lnl-chart-menus">{% for select in more %}{% include 'analytics/_select.html' %}{% endfor %}</div>
     </details>
+    {# A link, not a button, so Money's cards start where the other tabs' do. #}
+    {% if key == 'money' and perms.analytics.edit_analytics %}<a class="lnl-section-more ms-md-auto" href="{% url 'analytics:charges' %}">What charges were for</a>{% endif %}
 </form>
 
 {% for warning in warnings %}<div class="alert alert-warning" role="status">{{ warning }}</div>{% endfor %}

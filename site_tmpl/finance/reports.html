@@ -3,7 +3,7 @@
 {% load finance_extras %}
 
 {% block page_title %}Reports{% endblock %}
-{% block page_sub %}{% if filter_state.fiscal_year %}FY{{ filter_state.fiscal_year|stringformat:"s"|slice:"2:" }}{% else %}All years{% endif %}{% endblock %}
+{% block page_sub %}{% year_dates filter_state.fiscal_year %}{% endblock %}
 
 {% block page %}
     <div class="card">

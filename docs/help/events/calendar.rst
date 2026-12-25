@@ -7,7 +7,7 @@ are lists only. An event that was called off stays, marked *Canceled*: an outlin
 through, where every other event is filled with the color of its status. One LNL isn't doing is there too if an officer
 kept it on the calendar, as a gray outline.
 
-`Show`, under the title, picks what the calendar has: `Events`, `Meetings`, `Office hours` and `Academic dates` (WPI's
+`Show`, at the top, picks what the calendar has: `Events`, `Meetings`, `Office hours` and `Academic dates` (WPI's
 terms and breaks, and the notes below). Office hours are off at first: tick them to see which officers are in when.
 
 The arrow beside `Events` opens one list of tick boxes for events:
