@@ -1,6 +1,6 @@
 # Building the maintainer's answers
 
-Asked 2026-12-25. Status: **under way,** on `agent-docs` (off `claudes-plan`). What was decided and why is in [maintainer-answers.md](maintainer-answers.md); this file says how it is built and how far it is. Answers about security are built from a private file and not listed here.
+Asked 2026-12-25. Status: **built** on `agent-docs` (off `claudes-plan`), to be merged once the review there ends. What was decided and why is in [maintainer-answers.md](maintainer-answers.md); this file says how it is built and how far it is. Answers about security are built from a private file and not listed here.
 
 ## How it is built
 
@@ -62,3 +62,4 @@ Asked 2026-12-25. Status: **under way,** on `agent-docs` (off `claudes-plan`). W
 - 2026-12-25: agent files corrected, seven new ones, this plan written.
 - 2026-12-25: phase 4 and the docs of phase 5, on `mc-pages`. The browser tab's icons and the PDF logo are pictures and keep the old yellow. The site itself still has its Google Analytics tag, for a server with `GA_ID` set.
 - 2026-12-25: phase 2 built.
+- 2026-12-25: phases 1 and 3 built, and all four merged. Three migrations: `accounts` 0035 and 0036 (membership settings, *Revoked*) and `devices` 0015 (Active members and the administrator password).

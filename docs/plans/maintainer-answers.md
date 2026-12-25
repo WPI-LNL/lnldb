@@ -1,8 +1,8 @@
 # The maintainer's answers
 
-Asked 2026-12-24 and 25, while the agent files were checked against the code. Status: **answers recorded, nothing built.** Where an answer here differs from an older plan, a review or the code, this one is newer and wins.
+Asked 2026-12-24 and 25, while the agent files were checked against the code. Status: **answers recorded, and built 2026-12-25** ([maintainer-changes.md](maintainer-changes.md)), except the names read by code, the last section and what is marked *By hand*. Where an answer here differs from an older plan, a review or the code, this one is newer and wins.
 
-*Change* means the code does something else today and has to follow. *Keep* means the code is right and must not be "fixed". Answers about security are in a private file, not here.
+*Change* means the code did something else when this was asked, and what follows it is how it was then. It has been changed since. *Keep* means the code is right and must not be "fixed". Answers about security are in a private file, not here.
 
 ## How work is done
 
@@ -12,7 +12,7 @@ Asked 2026-12-24 and 25, while the agent files were checked against the code. St
 - **The maintainer is the current Webmaster.** Finance's rules change through them too; they speak with the Treasurer.
 - **A plan file is for work that takes several sessions or has decisions to record.** One phase at a time unless asked for more.
 - **Several sessions work here at once:** each takes a worktree of its own.
-- **No hardcoded vocabularies,** still. A list found in code is a debt to fix, not an exception. *Change:* the group names, the PIT short names, the service category names and the membership numbers read by code.
+- **No hardcoded vocabularies,** still. A list found in code is a debt to fix, not an exception. *Change:* the membership numbers are settings now. Still to do: the group names, the PIT short names and the service category names read by code.
 - **Real data:** rooms, services and types may be real. Prices, people, clients, events and money never are, nor anything that seems sensitive.
 - **Permissions go on the Officer group.** No groups for elected offices. The helper-role groups stay and hold less than Officer.
 - **After the deploy:** a client request form, equipment checkout through Snipe-IT, and more Slack.

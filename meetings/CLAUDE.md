@@ -5,7 +5,7 @@ Meetings, attendance, minutes (open and closed), attachments, meeting notices an
 ## Rules that are easy to break
 
 - **Events in notices always pass through `models.notice_events`**, which keeps only Public events of a kind that counts in statistics, neither called off nor billed. Notices go to mailing lists and have public web versions (`/email/...`, no login) on purpose, so this applies to old notices drawn again too.
-- **Closed minutes and closed attachments** need `meetings.view_mtg_closed` everywhere: the page, search, opening, changing or removing a file, and the admin. So does deleting a meeting that has either (`Meeting.has_closed`).
+- **Closed minutes and closed files** need `meetings.view_mtg_closed` everywhere: the page, search, opening, changing or removing a file, and the admin. So does deleting a meeting that has either (`Meeting.has_closed`).
 - **Invites go one per person** (`views.send_invite`), so no one sees the other recipients. Only people who ticked that meeting type in Preferences get one, or who ticked *Every kind of meeting* (`meeting_invites_all`), which takes in types made later. Someone without `meetings.view_mtg` gets only kinds on the public calendar, without the agenda; a deactivated account gets none. Deleting a meeting sends the cancellation from `DeleteMeeting.form_valid`.
 - **Invites are sent after the meetings are saved** (`views.send_invites`, one mail connection for the lot). A send that fails is a warning naming the meetings, never an error page, because the meetings already exist. A meeting that is over sends none.
 - **New refuses a clash:** a meeting of the same type at one of the same times is refused unless *Add anyway* is ticked, so sending the form twice doesn't make every meeting twice.

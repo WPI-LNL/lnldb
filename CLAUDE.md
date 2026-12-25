@@ -4,7 +4,7 @@ The internal database and website of Lens and Lights (LNL), WPI's student lighti
 
 `PRODUCT.md` says who uses it and the product principles, and `DESIGN.md` what the site looks like and why: what each color means, the type scale, the shared pieces. Read both before any UI or UX work, and update `DESIGN.md` in the same change when a design rule changes.
 
-**`docs/plans/maintainer-answers.md` has the maintainer's latest decisions,** many not built yet. It wins over an older plan, a review and the code. Read the part on your area before you "fix" or build something there. Its last section lists what nobody has decided: ask first.
+**`docs/plans/maintainer-answers.md` has the maintainer's latest decisions.** It wins over an older plan, a review and the code. Read the part on your area before you "fix" or build something there. Its last section lists what nobody has decided: ask first.
 
 ## Where things are
 
