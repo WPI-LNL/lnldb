@@ -1,4 +1,4 @@
-{# When a bill or a multi-bill was sent, for the Email sent cell of the Billing tab. Takes bill and its emails. #}{% load lnldb_tags %}
+{# When a bill or a multi-bill was sent, for the Email sent cell of the Billing tab. Takes bill and its emails. The note on how it was sent is the Treasurer's own, for those who send bills. #}{% load lnldb_tags %}
 {% for email in emails %}
     {% if email.sent_at %}
         {{ email.sent_at }}<br>
@@ -7,6 +7,6 @@
     {% endif %}
 {% endfor %}
 {% if bill.sent_on %}
-    {{ bill.sent_on }}, not by email{% if bill.sent_note %}: {{ bill.sent_note }}{% endif %}<br>
+    {{ bill.sent_on }}, not by email{% if bill.sent_note and perms.events.bill_event %}: {{ bill.sent_note }}{% endif %}<br>
 {% elif not emails %}{{ None|or_dash }}
 {% endif %}

@@ -638,10 +638,12 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def paid(self):
-        """True if any bill or multi-bill covering this event is marked paid. Finance measures payment against the
-        latest bill (``latest_bill`` there); an event's status goes by this on purpose, so a correction billed after a
-        payment leaves it Paid."""
-        return any(bill.date_paid is not None for bill in (*self.billings.all(), *self.multibillings.all()))
+        """True if the bill that stands for this event is marked paid: its latest one, by the rule finance measures
+        payment against (``finance.calculators.latest_bill``). A correction billed after a payment is unpaid until it is
+        paid too."""
+        from finance.calculators import latest_bill  # finance imports the events models
+        bill = latest_bill(self)
+        return bill is not None and bill.date_paid is not None
 
     @property
     def over(self):
@@ -2090,8 +2092,8 @@ class Hours(models.Model):
 @reversion.register(follow=['areas'])
 class Position(models.Model):
     """One person in one department of an event's crew, or one still wanted (``events/crew.py``). A **crew chief** is in
-    charge: they owe a report and can change the event and its crew, and must be an active member, alumni or an
-    officer (``crew.may_be_chief``), with no way round it. **Assigned crew** are anyone expected to show up for a job.
+    charge: they owe a report and can change the event and its crew, and is usually an active member, alumni or an
+    officer (``crew.may_be_chief``): anyone else takes a tick to save. **Assigned crew** are anyone expected to show up for a job.
     Each row covers exactly one department (its one ``PositionArea``), with a role typed as free text, and a chief can
     be marked as the department's lead, which is only a label. Someone in two departments has two rows; one person has
     one row per department, which the form and ``interest.assign`` keep, since the department is in a table of its own.

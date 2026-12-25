@@ -102,8 +102,8 @@ about ``state``; ``events/states.py`` has the filters worth sharing (``UNDER_WAY
 nothing recorded the day, ``StatusChange.known`` is false.
 
 **Who is told** is a list, ``events/notices.py``: for each change, who hears and what they are told. ``move`` hands it
-every change, and the messages go once the change is saved, so one that fails never undoes it. Exec hear of a
-confirmation and of a client calling their own event off; the crew, and anyone signed up, hear when it is canceled,
+every change, and the messages go once the change is saved, so one that fails never undoes it. The VP's list hears of a
+confirmation and of a cancellation; the crew, and anyone signed up, hear when it is canceled,
 declined or back on; and anyone on the crew who picked *Status* in their preferences hears of every other change. The
 client is never told by the site. The crew and those following hear by email, Slack or both, as they prefer. A test
 tells nobody, and neither does making many events at once.
@@ -144,9 +144,9 @@ An event's life
 8. **Closed**, by the Treasurer from the Billing page, or by the scheduled job when there is nothing to bill. Closing it
    from its own page instead warns when its money isn't settled (``finance.billing.money_left``) and asks why.
 
-**Canceled** can happen any time before it has happened. Officers can cancel any event; the contact and the client's
-people can cancel their own until it starts (``steps.may_cancel``), and the VP is told. The crew and anyone signed up are
-told, and again if it is reopened. The start of a confirmed event that has started stays as it is for the client, too
+**Canceled** can happen any time before it has happened. Officers cancel events (``events.cancel_event``, site-wide), and
+a client who wants theirs called off asks LNL. The VP's list, the crew and anyone signed up are told, and the crew again
+if it is reopened. The start of a confirmed event that has started stays as it is for the client, too
 (``forms.may_move``).
 
 **Not ours, keep on calendar** is for an event that still happens without LNL. It becomes a Placeholder on the same row,
@@ -161,8 +161,9 @@ out* lists the rentals of LNL's gear with a line ticked Out and not Back.
 (To Be Billed, Awaiting Payment, Paid, No Bill Needed). It reads the event's bills, multi-bills and *No bill needed*
 record, so a list that shows it fetches them with the events through ``events.models.with_bills``, or each reviewed
 event costs up to five queries. A list that shows services or crew chiefs passes its page of events through
-``events.models.with_2012`` too, because a 2012 event keeps those on itself. *Paid* means any bill is paid, where
-finance's pages go by the latest bill (:func:`~finance.calculators.latest_bill`). ``events.progress.next_step`` says
+``events.models.with_2012`` too, because a 2012 event keeps those on itself. *Paid* goes by the
+latest bill, as finance's pages do (:func:`~finance.calculators.latest_bill`): an event whose first bill was paid and
+which was then billed again is Awaiting Payment until the new bill is paid. ``events.progress.next_step`` says
 what happens next as a sentence for the top of the event page. ``events.progress.tab_flags`` puts the same thing on the
 tab it concerns: crew chiefs still needed on Crew before the event, reports still due on Reports after it.
 
@@ -174,8 +175,9 @@ Crew
 **The crew.** Three tiers, decided in ``docs/plans/crew.md``:
 
 - A **crew chief** is in charge. Every chief owes a report and has a chief's rights on the whole event (the table under
-  "Who can do what"), lead or not. A chief must be an active member, alumni or an officer (``crew.may_be_chief``, the same
-  groups the old crew chief picker offered). There is no way round it: anyone else is refused.
+  "Who can do what"), lead or not. A chief is usually an active member, alumni or an officer (``crew.may_be_chief``, the
+  same groups the old crew chief picker offered). Anyone else is stopped once with a warning, and the page then offers
+  *Save anyway* (``CrewFormSet.ANYWAY``).
 - **Assigned crew** are expected to show up for a job. They see the event and keep its pull list, nothing else.
 - **Stagehands** have no row. They sign up (``CrewSignup``), saying which parts they're coming to, or just turn up.
   Signing up opens as soon as they can see the event, before it is confirmed, and closes once it is over or called off
@@ -225,7 +227,8 @@ for each department it books that no chief covers and no chief is wanted for alr
 is over. Asking for a missing chief makes the wanted row. Members ask with a note, and see only their own asking. People
 with ``events.see_crew_interest`` (exec and AVPs) see who asked, how often each has done the job, what else they are on
 that week and their valid trainings, and give it to one of them, which takes ``events.assign_positions``. Someone who
-can't be a crew chief is marked and can't be given a chief's row. Someone already in the same department of the event's
+isn't usually a crew chief is marked, and giving them a chief's row takes ticking *Give it to them anyway*.
+Someone already in the same department of the event's
 crew keeps their row, which takes the wanted row's tier, its role if theirs has none, and its lead tick; someone in
 another department gets it as a second row. Either way they are told. Filling a row, from here or anywhere else, closes
 the asking. The board is the same list full screen for a general body meeting, and names nobody.
@@ -278,7 +281,9 @@ beside the buttons always says which of the two it is. The box is ``forms.Report
 taller and with a placeholder, and its Preview button is labeled. Where reports are read, each is headed with its author
 and what they were crew chief of on the event (``CCReport.departments``). The suggestions above it are ``ReportPrompt``
 rows, edited in the admin (seeded by migration 0083, which lets officers edit them). A report can be written or changed
-at any time, on a closed event too, and only an open event's reports can be deleted.
+at any time, on a closed event too, and only an open event's reports can be deleted. Handing one in, changing it and
+deleting it are in the event's history (for a group's, in that of each of its events), by whose it is and never what it
+says. A draft isn't.
 
 Officers with ``events.add_event_report`` can write reports without being a crew chief, for themselves or for someone
 else, such as one sent by email. Their page asks whose report it is, starting on them. Naming someone else stops the
@@ -426,16 +431,30 @@ only the second sees the rest as text. Changing a service to another moves the a
 its notes. A service booked since the page was opened keeps its notes and answers. An extra an old event holds on two
 rows shows their sum, and becomes one row when its number is changed. Saving applies the automatic discounts again and
 tells people as an edit does (``edits.tell_of_edit``, with "services" as the field, which crew chiefs can subscribe to
-in Preferences). The old extras and What's-needed addresses redirect to it; a 2012 event keeps its own extras page.
+in Preferences; see "Who hears of an edit").
+The old extras and What's-needed addresses redirect to it; a 2012 event keeps its own extras page.
 
 **Who sets the price.** Services, extras, sub-rentals, one-offs and the prices of gear rented out take
-``events.adjust_event_charges`` on the event, which officers and its crew chiefs have. The price list, fees, discounts,
-*SGA-funded*, the payer, *billed in bulk* and what one event *counts as* (see "Client categories") are for officers: they
+``events.adjust_event_charges`` on the event, which officers have, and its crew chiefs until it is reviewed for billing
+(``perms.CrewChiefPermLogic``). The price list, fees, discounts, *SGA-funded*, the payer, *billed in bulk*, *Reprice* and
+what one event *counts as* (see "Client categories") are for officers: they
 take ``events.edit_event_fund`` for the whole site, so being the event's own client or crew chief isn't enough. So are the requester and the clients
 (``events.adjust_event_owner``, site-wide only): a client's owner can't move an event to another client, whose members
-would see it and might be billed. Changing the services, extras, one-offs, sub-rentals or priced gear of an event
-already reviewed for billing emails the Treasurer (``edits.tell_of_charges``). So does copying another event's pull list
-onto a rental, and repricing.
+would see it and might be billed.
+
+**Who hears of an edit** is in ``events/edits.py``. Nobody is told about an edit of their own, and a test tells nobody.
+
+- The VP's list hears at once of what is big (``edits.BIG``): the times, the place (the rain plan and a group's move
+  included), and what it costs, which is the services, extras, one-offs, sub-rentals, priced gear, price list, fees,
+  discounts and repricing. A cancellation is in ``notices.py``.
+- It hears of every other edit in one email a day (``jobs.edit_summary``, 8 AM). ``edits.small_edits`` reads them from
+  the events' history by the comment the page left (``edits.SMALL``, less ``BIG_LISTS`` and any edit of a big field), so
+  a new page's comment starts with "Edited" to be in it. What people did rather than edited (hours, reports, documents,
+  a step in the status) isn't in it. Up to when it has been sent is kept as a row of its own in the
+  jobs' log (``jobs.SUMMARIZED``), so running it twice sends nothing twice and a late run misses nothing.
+- Once the event is reviewed for billing, the Treasurer hears of every edit and change to what it costs.
+- The Head Projectionist hears of edits to films, and each crew chief of the fields they picked in Preferences. Every
+  chief hears that the files changed.
 
 **Renting LNL's gear out** (``docs/plans/equipment-rentals.md``). A kind with *Rents out LNL's gear* ticked
 (``EventKind.priced_by_gear``; the seeded Rental kind, by migration 0086) has no services: it is quoted and billed for
@@ -467,8 +486,9 @@ multi-bill. Each service, extra, fee and discount keeps its price or percentage 
 percentage goes on the event, so a price list can change without touching it. A gear line's price is typed, so it needs
 no freezing, but a priced line with no ``periods`` gets the number worked out from the dates, so moving them later
 doesn't change what was quoted. Before that, prices are read live from the list. A line added or changed after the
-freeze takes today's price until the next quote or bill, and the Billing tab names it. *Reprice* lets go of every frozen
-price, with a reason, and counts each gear line's weeks or days from the dates again, a typed number included.
+freeze takes today's price until the next quote or bill, and the Billing tab names it. *Reprice*
+(``events.edit_event_fund``, officers) lets go of every frozen price, with a reason, and counts each gear line's weeks
+or days from the dates again, a typed number included.
 ``manage.py price_drift`` lists the billed events that had moved away from their bill before prices were frozen.
 
 **A price that can't be worked out says so.** A fee or discount with no percentage on the event's price list, or an event
@@ -489,7 +509,8 @@ top of the event or group says so with both totals until a new quote is made, an
 (``documents.stale_quote``). Estimates aren't checked. The bill a client is emailed (by finance) is kept the same way,
 and a group's bill with its group. An estimate is the quote with another word in its corner, and freezes nothing; a
 quote freezes the prices. A group's is one PDF, a page listing its events and then each event's own pages, and a quote
-freezes every event in it.
+freezes every event in it. It opens only for someone who can see the billing of every event in the group
+(``views/documents.can_read``).
 
 Officers with ``events.send_event_documents`` make them, preview them, and record that the client said yes. It is one
 click from the Billing tab; a page showing the price comes first only when something is wrong with it (a problem needs a
@@ -558,13 +579,14 @@ The ties, in short:
    * - Person
      - Gets on that event or client
    * - Crew chief
-     - View, edit text and times, attachments, reports, hours, the whole crew, billing details, charges, sensitive notes
+     - View, edit text and times, attachments, reports, hours, the whole crew, billing details, sensitive notes, and
+       until it is reviewed for billing, charges
    * - Assigned crew
      - View it, even before it is confirmed, and keep its pull list
    * - Contact, submitter, client's associated people and its owner
-     - View, edit text and times, attachments, billing details. The contact and the client's people can also cancel it
-       until it starts; the submitter can't. What it costs and who pays, its requester and its clients are for
-       officers (see "Who sets the price")
+     - View, edit text and times, attachments, billing details. The submitter only while they are a member of LNL
+       (``User.is_lnl``). Canceling it, what it costs and who pays, its requester and its clients are for officers (see
+       "Who sets the price")
    * - LNL contact
      - View it, and call its rain plan
    * - Anyone with hours on it

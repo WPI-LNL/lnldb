@@ -14,7 +14,7 @@ Accepted                LNL will do it; the client hasn't committed             
 Confirmed               Both sides are committed. Members can now see it                Nothing, until it is over
 Happened                It is over. The site sets this by itself                        `Review for billing`
 Reviewed                The price has been checked. The Treasurer bills it              The Treasurer closes it once paid
-Closed                  Finished and locked, except for reports and hours               Nothing
+Closed                  Finished and locked, except reports, hours and checking out     Nothing
 Declined                LNL said no                                                     Nothing
 Canceled                Either side called it off                                       Nothing
 ======================  ==============================================================  ===============================
@@ -30,10 +30,12 @@ who can see it on the event's `Edit` page at any time. Once an officer chooses, 
 Who is told
 -----------
 
-- The VP list hears when an event is confirmed, and when a client cancels their own.
+- The VP list hears when an event is confirmed or canceled.
 - Everyone on the crew or signed up hears when an event is canceled, and if it's back on.
 - The client is never emailed by the site about a confirmation, a decline or a cancellation. Tell them yourself, so they
   hear it from a person.
+- The VP list also hears at once when someone changes an event's times, place or charges. Every other edit comes in one
+  email the next morning. Nobody is emailed about their own edit.
 - If you're on an event's crew and want to hear about every change of status, tick `Status` under event changes in your
   preferences.
 
@@ -47,12 +49,14 @@ about, who did it and when.
 Closing an event whose bill isn't paid is one of them. The Treasurer normally closes events from the Billing page once
 they're paid, and the site closes the ones with nothing to bill.
 
+A closed event takes no more changes, but people can still enter hours, write reports and check out. Nobody can sign up or
+check in.
+
 Canceling, declining and reopening
 -----------------------------------
 
 - **Decline** is for saying no before LNL has said yes. After that, use `Cancel event`, which asks who called it off.
-- A client can cancel their own event until it starts. The Vice President is emailed when they do. After that, an
-  officer cancels it.
+- Only an officer can cancel an event. A client who wants theirs called off asks LNL.
 - Everyone on the crew or signed up is told when an event is canceled, and again if it is reopened, by email or Slack as
   they picked in their preferences.
 - A canceled event leaves the public calendar. Members still see it on theirs, marked *Canceled*, and `Events` > `Called

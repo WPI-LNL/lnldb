@@ -98,7 +98,7 @@ class SearchEngineTests(ViewTestCase):
         LeadFactory.create(event=self.event, crew_chief=self.chief)
         self.secret = Event2019Factory.create(event_name='Secret Fling', sensitive=True)
         self.test = Event2019Factory.create(event_name='Test Fling', test_event=True)
-        perms(self.user, 'view_events')
+        perms(self.user, 'view_events', 'search')
 
     def keys(self, q, scope='all', params=None, user=None):
         return {s.key: [h.pk for h in s.hits] for s in engine.run(user or self.user, q, scope, params)}
@@ -282,7 +282,7 @@ class SearchEngineTests(ViewTestCase):
 class SearchPageTests(ViewTestCase):
     def setUp(self):
         super().setUp()
-        perms(self.user, 'view_events', 'view_org')
+        perms(self.user, 'view_events', 'view_org', 'search')
         self.event = Event2019Factory.create(event_name='Spring Fling')
         self.archived = OrgFactory.create(name='Fling Society', archived=True)
 
@@ -388,7 +388,7 @@ class SearchPageTests(ViewTestCase):
         """ The names kept between searches may be behind; the results shown are asked of the database each time. """
         perms(self.user, 'view_event_reports', 'view_member')
         officer = UserFactory.create(password='x', is_superuser=False)
-        perms(officer, 'view_events', 'view_hidden_event', 'view_event_reports')
+        perms(officer, 'view_events', 'view_hidden_event', 'view_event_reports', 'search')
         person = UserFactory.create(password='x', first_name='Fling', last_name='Okafor')
         person.groups.add(Group.objects.get_or_create(name='Active')[0])
         CCReport.objects.create(event=self.event, crew_chief=officer, report='One dead cable.')
@@ -438,6 +438,17 @@ class SearchPageTests(ViewTestCase):
 
 
 class QuickSearchTests(ViewTestCase):
+    def setUp(self):
+        super().setUp()
+        perms(self.user, 'search')
+
+    def test_searching_takes_the_search_permission(self):
+        for name in ('search', 'search-quick'):
+            self.assertEqual(self.client.get(reverse(name), {'q': 'fling'}).status_code, 200)
+        self.user.user_permissions.clear()
+        for name in ('search', 'search-quick'):
+            self.assertEqual(self.client.get(reverse(name), {'q': 'fling'}).status_code, 403)
+
     def test_only_the_first_ten_words_are_looked_for(self):
         perms(self.user, 'view_events', 'list_mtgs', 'view_mtg_attendance')
         Event2019Factory.create(event_name='Spring Fling')

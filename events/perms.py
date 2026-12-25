@@ -13,13 +13,14 @@ views ask the second, and many ask both with ``or``.
 Who gets what on an event (``BaseEvent``):
 
 - crew chiefs (``Position.tier``), lead of a department or not: view, edit text and times, attachments, reports,
-  hours, billing details, charges and sensitive notes, and change the whole crew;
+  hours, billing details and sensitive notes, change the whole crew, and change the charges until the event is reviewed
+  for billing. After that the charges are for officers;
 - assigned crew (``positions__person``): view it. Its pull list is theirs to keep too, which ``events.crew`` decides;
-- the contact, the person who submitted it, and the client's associated people: view, edit text and times,
-  attachments and billing details. They get ``edit_event_fund`` on it too, but the price list, fees and payer ask for
-  that permission site-wide, so those stay with officers;
-- the contact and the client's people, not the person who submitted it: cancel, until the event starts (``views.steps.may_cancel``);
-- the client's owner: the same as the client's people. Changing an event's requester or clients is for officers;
+- the contact, the client's associated people, and the person who submitted it for as long as they are a member of LNL:
+  view, edit text and times, attachments and billing details. They get ``edit_event_fund`` on it too, but the price
+  list, fees and payer ask for that permission site-wide, so those stay with officers;
+- the client's owner: the same as the client's people. Changing an event's requester or clients, and canceling it, are
+  for officers;
 - the LNL contact: view it, and call its rain plan;
 - anyone with hours on it (``hours__user``): view it. They can leave a note about it too (``events.reports.may_note``);
 - the people of the client being billed, and whoever is in charge of it: bill it, edit the client's billing, view it.
@@ -110,7 +111,7 @@ class _PositionPermLogic(PermissionLogic):
 
 
 class CrewChiefPermLogic(_PositionPermLogic):
-    """The event's crew chiefs."""
+    """The event's crew chiefs. The charges are theirs to change until the event is reviewed for billing."""
     which = {'tier': Position.CHIEF}
     perms = ('events.view_events', 'events.event_images',
              'events.event_attachments', 'events.edit_event_times',
@@ -118,6 +119,11 @@ class CrewChiefPermLogic(_PositionPermLogic):
              'events.view_hidden_event', 'events.edit_event_fund',
              'events.view_event_billing', 'events.adjust_event_charges',
              'events.edit_event_hours', 'events.event_view_sensitive', 'events.assign_positions')
+
+    def has_perm(self, user_obj, perm, obj=None):
+        if perm == 'events.adjust_event_charges' and obj is not None and obj.reviewed:
+            return False
+        return super().has_perm(user_obj, perm, obj)
 
 
 class PositionPermLogic(_PositionPermLogic):
@@ -128,16 +134,6 @@ class PositionPermLogic(_PositionPermLogic):
 class EventContactPermLogic(AssocUsersCustomPermissionLogic):
     """The requester: the one person LNL talks to about the event."""
     field_name = 'contact'
-    perms = ('events.view_events', 'events.event_images', 'events.cancel_event',
-             'events.event_attachments', 'events.edit_event_times',
-             'events.edit_event_text',
-             'events.view_hidden_event', 'events.edit_event_fund',
-             'events.view_event_billing')
-
-
-class EventCreatorPermLogic(AssocUsersCustomPermissionLogic):
-    """Whoever submitted it, who can't cancel it as the requester can."""
-    field_name = 'submitted_by'
     perms = ('events.view_events', 'events.event_images',
              'events.event_attachments', 'events.edit_event_times',
              'events.edit_event_text',
@@ -145,10 +141,24 @@ class EventCreatorPermLogic(AssocUsersCustomPermissionLogic):
              'events.view_event_billing')
 
 
+class EventCreatorPermLogic(AssocUsersCustomPermissionLogic):
+    """Whoever submitted it, while they are a member of LNL (``User.is_lnl``). Someone who has left has no tie to it
+    through this."""
+    field_name = 'submitted_by'
+    perms = ('events.view_events', 'events.event_images',
+             'events.event_attachments', 'events.edit_event_times',
+             'events.edit_event_text',
+             'events.view_hidden_event', 'events.edit_event_fund',
+             'events.view_event_billing')
+
+    def has_perm(self, user_obj, perm, obj=None):
+        return super().has_perm(user_obj, perm, obj) and user_obj.is_lnl
+
+
 class EventOrgMemberPermLogic(AssocUsersCustomPermissionLogic):
     """The people of the event's clients."""
     field_name = 'org__associated_users'
-    perms = ('events.view_events', 'events.event_images', 'events.cancel_event',
+    perms = ('events.view_events', 'events.event_images',
              'events.event_attachments', 'events.edit_event_times',
              'events.edit_event_text',
              'events.view_hidden_event', 'events.edit_event_fund',

@@ -8,13 +8,21 @@
 {% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% else %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block list_table %}
-    <p>One row per person and department. Leave the person empty while someone is still wanted. Crew chiefs must be active members, alumni or officers. Role and call time are free; stagehands sign themselves up.</p>
+    <p>One row per person and department. Leave the person empty while someone is still wanted. Crew chiefs are usually active members, alumni or officers. Role and call time are free; stagehands sign themselves up.</p>
     {% if group %}
         {% formset_table formset add_label="Add someone" tier="Crew" person="Person" department="Department" role="Role" lead="Lead" %}
     {% elif formset.empty_form.fields.occurrences %}
         {% formset_table formset add_label="Add someone" tier="Crew" person="Person" department="Department" role="Role" lead="Lead" call_time="Call time" occurrences="Called for" %}
     {% else %}
         {% formset_table formset add_label="Add someone" tier="Crew" person="Person" department="Department" role="Role" lead="Lead" call_time="Call time" %}
+    {% endif %}
+    {% if formset.offers_anyway %}
+        <div class="alert alert-warning" role="alert">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="{{ formset.ANYWAY }}" value="1" id="chief-anyway"{% if formset.ANYWAY in formset.data %} checked{% endif %}>
+                <label class="form-check-label" for="chief-anyway">Save anyway, with a crew chief who isn't an active member, alumni or an officer</label>
+            </div>
+        </div>
     {% endif %}
 {% endblock %}
 

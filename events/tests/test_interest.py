@@ -3,6 +3,7 @@ import datetime
 
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
+from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
@@ -90,14 +91,23 @@ class InterestTests(ViewTestCase):
         for someone in (active, other):
             PositionInterest.objects.create(position=self.lead, person=someone)
         first, second = interest.candidates(self.lead, self.user)
-        self.assertEqual((first['person'], first['times'], first['cannot']), (active, 2, ''))
+        self.assertEqual((first['person'], first['times'], first['warning']), (active, 2, ''))
         self.assertEqual([str(position.event) for position in first['week']], ['Other show'])
-        self.assertIn("can't be a crew chief", second['cannot'])
+        self.assertIn("aren't usually a crew chief", second['warning'])
 
         self.assertContains(self.client.get(self.page), '2 interested')
         url = reverse('events:position-candidates', args=[self.lead.pk])
         self.assertContains(self.client.get(url), 'Other show')
-        self.assertContains(self.client.post(url, {'person': other.pk}), 'Select a valid choice')
+        self.assertNotContains(self.client.get(url), 'anyway')
+        self.assertContains(self.client.post(url, {'person': other.pk}), 'name="anyway"')  # a warning, with a tick
+        self.lead.refresh_from_db()
+        self.assertIsNone(self.lead.person)
+        with transaction.atomic():
+            self.assertRedirects(self.client.post(url, {'person': other.pk, 'anyway': 'on'}), self.page)
+            self.lead.refresh_from_db()
+            self.assertEqual(self.lead.person, other)
+            transaction.set_rollback(True)
+        self.lead.refresh_from_db()
         mail.outbox = []
         with self.captureOnCommitCallbacks(execute=True):
             self.assertRedirects(self.client.post(url, {'person': active.pk}), self.page)

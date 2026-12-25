@@ -4,10 +4,12 @@ import logging
 from unittest import mock
 
 from django.urls import reverse
-from django.contrib.auth.models import Permission
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.cache import cache
+from django.core.exceptions import PermissionDenied
 from django.conf import settings
 from django.contrib.messages import get_messages
 from django.http import QueryDict
@@ -97,6 +99,7 @@ class EventBasicViewTest(ViewTestCase):
 
     def test_new_event(self):
         self.setup()
+        Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)  # who enters one sees it while a member
         pricelist1 = models.Pricelist.objects.create(name="FY26")
         pricelist2 = models.Pricelist.objects.create(name="FY27")
 
@@ -163,6 +166,7 @@ class EventBasicViewTest(ViewTestCase):
 
     def test_automatic_combo_discount(self):
         self.setup()
+        Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)  # who enters one sees it while a member
         self.assertOk(self.client.get(reverse("events:new")), 403)
 
         permission = Permission.objects.get(codename="add_raw_event")
@@ -1056,8 +1060,11 @@ class EventBasicViewTest(ViewTestCase):
         self.assertEqual(models.BaseEvent.objects.get(pk=event.pk).status, 'Paid')
         second = Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=50)
         self.assertOk(self.client.get(url))
-        event = models.BaseEvent.objects.get(pk=event.pk)
-        self.assertEqual((event.status, event.last_bill), ('Paid', second))  # Paid once any bill is
+        event = models.BaseEvent.objects.get(pk=event.pk)  # Paid goes by the latest bill
+        self.assertEqual((event.status, event.last_bill), ('Awaiting Payment', second))
+        second.date_paid = timezone.localdate()
+        second.save()
+        self.assertEqual(models.BaseEvent.objects.get(pk=event.pk).status, 'Paid')
         second.isd_number = '25000002-ISD'
         second.save()
         self.assertEqual(self.client.get(url).status_code, 302)
@@ -1109,6 +1116,18 @@ class EventBasicViewTest(ViewTestCase):
         self.assertContains(page, 'Hazer')
         self.assertNotContains(page, 'No services yet')
 
+    def test_the_note_on_how_a_bill_was_sent_is_for_those_who_send_bills(self):
+        org = OrgFactory.create(user_in_charge=self.user)
+        event = Event2019Factory.create(event_name='Gala', reviewed=True, approved=True, billing_org=org)
+        event.org.add(org)
+        Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=50, sent_on=timezone.localdate(),
+                               sent_note='Handed to Sam')
+        page = reverse('events:detail', args=[event.pk])
+        self.assertContains(self.client.get(page), 'not by email')
+        self.assertNotContains(self.client.get(page), 'Handed to Sam')
+        self.user.user_permissions.add(Permission.objects.get(codename='bill_event'))
+        self.assertContains(self.client.get(page), 'not by email: Handed to Sam')
+
     def test_the_treasurer_hears_of_charges_changed_after_the_review(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'adjust_event_charges')))
         event = Event2019Factory.create(event_name='Gala', approved=True, uses_new_discounts=True)
@@ -1122,7 +1141,8 @@ class EventBasicViewTest(ViewTestCase):
             return [(message.subject, settings.EMAIL_TARGET_T in message.bcc) for message in mail.outbox]
 
         charge = {'key_name': 'Credit', 'key_value': '-45.00', 'key_quantity': 1}
-        self.assertEqual(post('oneoffs', 'arbitraryfees', **charge), [])
+        self.assertEqual(post('oneoffs', 'arbitraryfees', **charge), [('Event charges changed', False)])
+        self.assertEqual(mail.outbox[0].to, [settings.EMAIL_TARGET_VP_DB])  # what it costs is a big change
         mark(event, reviewed=True)
         event.save()
         told = [('Reviewed event edited', True)]
@@ -1671,6 +1691,9 @@ class LookupTests(ViewTestCase):
         lookup = lookups.OrgLookup()
         lookup_limited = lookups.UserLimitedOrgLookup()
         # Allowed means "doesn't raise": ajax_select ignores what check_auth returns.
+        self.assertRaises(PermissionDenied, lookup.check_auth, request)
+        self.user.user_permissions.add(Permission.objects.get(codename='view_org'))
+        request.user = get_user_model().objects.get(pk=self.user.pk)
         self.assertIsNone(lookup.check_auth(request))
         self.assertIsNone(lookup_limited.check_auth(request))
 
@@ -1693,6 +1716,7 @@ class LookupTests(ViewTestCase):
         self.assertEqual(lookup_limited.format_match(org), "&nbsp;<strong>Lens &amp; Lights</strong>")
 
     def test_a_client_picker_waits_for_two_letters_and_answers_with_thirty_clients_at_most(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_org'))
         for number in range(lookups.LIMIT + 5):
             OrgFactory.create(name='Quokka Society %02d' % number, user_in_charge=self.user)
         for channel in ('Orgs', 'UserLimitedOrgs'):

@@ -17,20 +17,16 @@ LIMIT = 30
 MIN_LENGTH = 2
 
 
-def require_signed_in(request):
-    """Refuse (403) a search from someone who isn't signed in."""
-    if not request.user.is_authenticated:
-        raise PermissionDenied
-
-
 class OrgLookup(LookupChannel):
-    """``Orgs``: any client that isn't archived, by name or short name. Logged-in people only."""
+    """``Orgs``: any client that isn't archived, by name or short name. For those who can see every client
+    (``events.view_org``), as the list of clients is."""
     model = Organization
     min_length = MIN_LENGTH
     plugin_options = {'minLength': MIN_LENGTH}
 
     def check_auth(self, request):
-        require_signed_in(request)
+        if not request.user.has_perm('events.view_org'):
+            raise PermissionDenied
 
     def get_query(self, q, request):
         return Organization.objects.filter(Q(name__icontains=q) | Q(shortname__icontains=q)).filter(archived=False)\
@@ -48,7 +44,11 @@ class OrgLookup(LookupChannel):
 
 class UserLimitedOrgLookup(OrgLookup):
     """``UserLimitedOrgs``: only clients that aren't archived and the person owns or is associated with (and the one with
-    short name ``nl``, LNL itself)."""
+    short name ``nl``, LNL itself). For anyone signed in."""
+
+    def check_auth(self, request):
+        if not request.user.is_authenticated:
+            raise PermissionDenied
 
     def get_query(self, q, request):
         user = request.user

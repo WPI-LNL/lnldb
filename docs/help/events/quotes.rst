@@ -51,9 +51,9 @@ A quote fixes the prices, and so does a bill. If you add or change a service aft
 `Billing` tab tells you which ones. Make a new quote so the client sees the new total.
 
 Only officers can change an event's price list, fees, discounts or `SGA-funded`. Crew chiefs can change its services,
-extras, sub-rentals and charges.
+extras, sub-rentals and charges until it is reviewed for billing. After that, ask an officer.
 
-`Reprice` prices the whole event from its price list again, such as when it moves to another year. It asks why.
+For officers, `Reprice` prices the whole event from its price list again, such as when it moves to another year. It asks why.
 On a rental it also counts the weeks or days from the dates again, even where you typed a number.
 
 If it says a discount or fee has no percentage

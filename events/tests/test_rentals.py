@@ -57,7 +57,7 @@ class RentalTests(ViewTestCase):
             self.assertEqual(line.period_count, count)
 
     def test_repricing_counts_the_weeks_again(self):
-        self.allow('view_events', 'adjust_event_charges')
+        self.allow('view_events', 'edit_event_fund')
         line = self.line(unit_price=Decimal('10.00'))
         pricing.freeze(self.event)
         Event2019.objects.filter(pk=self.event.pk).update(datetime_end=self.event.datetime_start + datetime.timedelta(weeks=4))
@@ -100,7 +100,7 @@ class RentalTests(ViewTestCase):
                          (2, Decimal('10.00'), PullItem.WEEK, 'From the shop'))
         # Nor can they remove it, and the row comes back as it was with the reason under it
         page = self.client.post(url, dict(data, **{'pull_list-0-DELETE': 'on'}))
-        self.assertContains(page, 'only a crew chief or an officer can remove it')
+        self.assertContains(page, 'only an officer, or a crew chief before the review, can remove it')
         self.assertFalse(page.context['formset'].forms[0]['DELETE'].value())
         self.assertTrue(PullItem.objects.filter(pk=line.pk).exists())
         self.allow('adjust_event_charges')
@@ -144,6 +144,8 @@ class RentalTests(ViewTestCase):
         Event2019.objects.filter(pk=self.event.pk).update(state=State.REVIEWED)
         self.assertFalse(moved())
         LeadFactory.create(event=self.event, crew_chief=self.user)
+        self.assertFalse(moved())  # nor its crew chief, once it is reviewed
+        Event2019.objects.filter(pk=self.event.pk).update(state=State.CONFIRMED)
         self.assertTrue(moved())
 
     def test_only_a_priced_kind_has_prices_on_its_pull_list(self):
@@ -185,17 +187,17 @@ class RentalTests(ViewTestCase):
         self.allow('view_events', 'adjust_event_charges')
         source = Event2019Factory.create(event_name='Formal before', kind=self.kind)
         PullItem.objects.create(event=source, item='Speaker', unit_price=Decimal('10.00'))
-        self.assertEqual(self.told('events:pull-list-copy', {'source': source.pk}), [])
+        self.assertEqual(self.told('events:pull-list-copy', {'source': source.pk}), [('Event charges changed', False)])
         mark(self.event, approved=True, reviewed=True)
         self.event.save()
         self.assertEqual(self.told('events:pull-list-copy', {'source': source.pk}), [('Reviewed event edited', True)])
         self.assertEqual(self.event.pull_list.count(), 2)
 
     def test_the_treasurer_hears_of_a_reviewed_event_priced_again(self):
-        self.allow('view_events', 'adjust_event_charges')
+        self.allow('view_events', 'edit_event_fund')
         self.line(unit_price=Decimal('10.00'))
         pricing.freeze(self.event)
-        self.assertEqual(self.told('events:reprice', {'reason': 'Kept longer'}), [])
+        self.assertEqual(self.told('events:reprice', {'reason': 'Kept longer'}), [('Event charges changed', False)])
         pricing.freeze(self.event)
         mark(self.event, approved=True, reviewed=True)
         self.event.save()

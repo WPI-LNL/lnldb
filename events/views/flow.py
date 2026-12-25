@@ -38,7 +38,7 @@ from events.edits import tell_of_charges, tell_of_files
 from events.places import call_rain_plan, rain_place
 from events.progress import next_step, tab_flags
 from events.states import TO_COME
-from events.tell import later
+from events.tell import later, link_to, tell_exec
 from events.visibility import can_view
 from events.models import (BaseEvent, CrewNote, CrewSignup, Event,
                            Event2019, EventArbitrary, EventAttachment, EventLocation, LocationRole, ExtraInstance, Hours,
@@ -47,6 +47,7 @@ from helpers.mixins import HasPermOrTestMixin, LoginRequiredMixin
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
 from .access import check_can_view, refuse
+from .documents import can_read
 from .files import uploaded
 from .steps import buttons
 from ..cal import generate_ics
@@ -133,6 +134,9 @@ def hours_bulk_page(request, event, back, **context):
         formset = mk_hours_formset(request.POST, instance=event)
         if formset.is_valid():
             formset.save()
+            if formset.has_changed():
+                set_revision_comment("Changed the crew's hours", None)
+                event.save()  # saving the event gives the change a revision in its history
             return HttpResponseRedirect(back)
     else:
         formset = mk_hours_formset(instance=event)
@@ -327,8 +331,8 @@ def places(request, id):
 @login_required
 @require_POST
 def rain_plan(request, id):
-    """ Call the rain plan, or call it off. Officers and the event's LNL contact can. The crew are told; the client
-    isn't, so whoever calls it should tell them. """
+    """ Call the rain plan, or call it off. Officers and the event's LNL contact can. The crew and the VP's list are
+    told; the client isn't, so whoever calls it should tell them. """
     event = get_object_or_404(BaseEvent, pk=id)
     if not request.user.has_perm('events.call_rain_plan', event) or not can_view(request.user, event):
         raise PermissionDenied
@@ -340,8 +344,11 @@ def rain_plan(request, id):
     if place.active != on:
         set_revision_comment("Rain plan called" if on else "Rain plan called off", None)
         now_in = call_rain_plan(event, request.user, on)
-        tell_crew(event, "%s: %s" % ("Rain plan" if on else "Rain plan called off", event.event_name),
-                  '"%s" is now in %s.' % (event.event_name, now_in))
+        subject = "%s: %s" % ("Rain plan" if on else "Rain plan called off", event.event_name)
+        body = '"%s" is now in %s.' % (event.event_name, now_in)
+        tell_crew(event, subject, body)
+        if not event.is_test:
+            tell_exec(subject, '%s\n\n%s' % (body, link_to(event)))
         messages.info(request, "The event is now in %s. The crew are being told. The client isn't, so tell them."
                       % now_in)
     return redirect(event)
@@ -559,7 +566,8 @@ def _books(user, event):
 
 def _billing_tab(user, event):
     """The quotes and invoices sent, and what is off about the prices, for those who see them."""
-    sent = documents.history(event)
+    # The group's are left out for someone who isn't on every event in it
+    sent = [document for document in documents.history(event) if document.event_id or can_read(user, document)]
     context = {'documents': sent, 'revised_quote': documents.revised_quote(event, sent),
                'stale_quote': documents.stale_quote(event, sent),
                'sends_documents': user.has_perm('events.send_event_documents') and documents.can_quote(event),

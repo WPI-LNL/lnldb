@@ -64,7 +64,7 @@
     {% elif event.approved %}
         <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download quote</a>
     {% endif %}
-    {% if event.prices_frozen_on and not event.closed %}{% permission request.user has 'events.adjust_event_charges' of event %}
+    {% if event.prices_frozen_on and not event.closed %}{% permission request.user has 'events.edit_event_fund' %}
         <a class="btn btn-outline-secondary" href="{% url 'events:reprice' event.id %}">Reprice</a>
     {% endpermission %}{% endif %}
     </div>

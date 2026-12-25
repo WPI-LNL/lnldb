@@ -26,8 +26,8 @@ For crew chiefs
 ---------------
 
 **Each chief covers a department**, such as lighting or sound, and can be marked its lead so people know who to ask.
-Someone in two departments has a row for each. Type any role. Only active members,
-alumni and officers can be crew chiefs.
+Someone in two departments has a row for each. Type any role. Crew chiefs are
+usually active members, alumni or officers, and the page asks before saving anyone else as one.
 Every chief writes a report and can change the whole crew. Add assigned crew, such as an LD or A1, under the event's `Crew`
 tab, which also shows who came.
 
