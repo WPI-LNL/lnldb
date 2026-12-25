@@ -23,16 +23,15 @@ they are on the Overrides report with who and why.
 """
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
+from django.db.models import Q
 from django.utils.formats import date_format
 
-from finance.models import (ZERO, FRLineItem, FundingRequest, ParsedTransaction, RuleOverride,
+from finance.models import (ZERO, FiscalYearClose, FRLineItem, FundingRequest, ParsedTransaction, RuleOverride,
                             TransactionStatus, WorkdayTransaction, dollars, money)
 
 
 def _closed_years(years):
     """ Which of ``years`` have been closed on the Balances tab, earliest first. """
-    from finance.models import FiscalYearClose
-
     return sorted(FiscalYearClose.objects.filter(fiscal_year__in=set(years))
                   .values_list('fiscal_year', flat=True))
 
@@ -197,8 +196,6 @@ class SideMove:
 
 def _request_money(request):
     """ Everything that took its side from ``request``: spending on its lines, and SGA's payments for it. """
-    from django.db.models import Q
-
     return Q(fr_line_target__funding_request=request) | Q(funding_request=request)
 
 

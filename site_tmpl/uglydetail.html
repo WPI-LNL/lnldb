@@ -34,20 +34,14 @@
             <a class="btn btn-outline-primary" href="{% url "events:edit" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
         {% endpermission %}
     {% endif %}
-    {# more_menu (events.views.flow.viewevent) is whether anything below is drawn for this person: keep the two in step #}
-    {% if more_menu %}
+    {# The links are events.views.flow._more_links and the steps events.views.steps.buttons. With neither there is no menu. #}
+    {% if more_links or steps.more %}
     <div class="dropdown">
         <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More</button>
         <ul class="dropdown-menu dropdown-menu-end">
-            {% permission request.user has 'events.view_event_reports' of event %}
-                <li><a class="dropdown-item" href="{% url "events:pdf" event.id %}"><i class="bi bi-file-earmark-pdf me-2" aria-hidden="true"></i>Workorder PDF</a></li>
-            {% endpermission %}
-            {% if event.event_id %}
-                <li><a class="dropdown-item" target="_blank" rel="noopener" href="https://25live.collegenet.com/pro/wpi#!/home/event/{{ event.event_id }}/details"><i class="bi bi-box-arrow-up-right me-2" aria-hidden="true"></i>Open in 25Live</a></li>
-            {% endif %}
-            {% permission request.user has 'events.add_raw_event' %}
-                <li><a class="dropdown-item" href="{% url "events:duplicate" event.id %}"><i class="bi bi-copy me-2" aria-hidden="true"></i>Duplicate</a></li>
-            {% endpermission %}
+            {% for link in more_links %}
+                <li><a class="dropdown-item"{% if link.new_tab %} target="_blank" rel="noopener"{% endif %} href="{{ link.url }}"><i class="bi bi-{{ link.icon }} me-2" aria-hidden="true"></i>{{ link.label }}</a></li>
+            {% endfor %}
             {% if steps.more %}<li><hr class="dropdown-divider"></li>{% endif %}
             {% for step in steps.more %}
                 <li><a class="dropdown-item{% if step.danger %} text-danger{% endif %}" href="{{ step.url }}">{{ step.label }}</a></li>
@@ -69,13 +63,11 @@
             <ul class="nav nav-tabs lnl-scroll-tabs">
                 <li class="nav-item"><a class="nav-link active" href="#home" data-bs-toggle="tab">Detail</a></li>
                 <li class="nav-item"><a class="nav-link" href="#schedule" data-bs-toggle="tab">Schedule</a></li>
+                {# A kind priced item by item (a rental of LNL's gear) has no crew, reports, files or survey: its pull list is on the Gear tab #}
                 {% if priced_by_gear %}
                     <li class="nav-item"><a class="nav-link" href="#gear" data-bs-toggle="tab">Gear{% if tab_flags.gear %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.gear }}</span>{% elif event.gear_lines %} <span class="lnl-count">{{ event.gear_lines|length }}</span>{% endif %}</a></li>
                 {% else %}
                     <li class="nav-item"><a class="nav-link" href="#services" data-bs-toggle="tab">Services</a></li>
-                {% endif %}
-                {# A kind priced item by item (a rental of LNL's gear) has no crew, reports, files or survey: its pull list is on the Gear tab #}
-                {% if not priced_by_gear %}
                 <li class="nav-item"><a class="nav-link" href="#crew" data-bs-toggle="tab">Crew{% if tab_flags.crew %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.crew }}</span>{% elif positions %} <span class="lnl-count">{{ positions|length }}</span>{% endif %}</a></li>
                 {% permission request.user has 'events.view_event_reports' of event %}
                     <li class="nav-item"><a class="nav-link" href="#reports" data-bs-toggle="tab">Reports{% if tab_flags.reports %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.reports }}</span>{% elif reports %} <span class="lnl-count">{{ reports|length }}</span>{% endif %}</a></li>
@@ -100,8 +92,6 @@
                 {% include 'partials/_event_tab_gear.html' %}
                 {% else %}
                 {% include 'partials/_event_tab_services.html' %}
-                {% endif %}
-                {% if not priced_by_gear %}
                 {% include 'partials/_event_tab_crew.html' %}
                 {% permission request.user has 'events.view_event_reports' of event %}
                 {% include 'partials/_event_tab_reports.html' %}

@@ -70,6 +70,36 @@ def defined_permissions():
     return keys
 
 
+def drop_stale_permissions(row, permissions, stale):
+    """ Take from a group or a user the permissions this code does not define, counting each in ``stale``. """
+    if row['model'] not in ('auth.group', 'accounts.user'):
+        return
+    for name in ('permissions', 'user_permissions'):
+        held = row['fields'].get(name)
+        if not isinstance(held, list):
+            continue
+        for key in held:
+            if tuple(key) not in permissions:
+                stale['.'.join(key[1:]) + ':' + key[0]] += 1
+        row['fields'][name] = [key for key in held if tuple(key) in permissions]
+
+
+def unlink_missing_models(row, emptied, dropped):
+    """ Empty the row's links to models this code does not have, counting each. False for a link that may not be
+    empty: the row is left out. """
+    for name, nullable in content_type_fields(row['model']):
+        value = row['fields'].get(name)
+        if value is None or known(value):
+            continue
+        missing = '.'.join(value)
+        if not nullable:
+            dropped[(row['model'], missing)] += 1
+            return False
+        row['fields'][name] = None
+        emptied[(row['model'], missing)] += 1
+    return True
+
+
 def main(source, target):
     with open(source, encoding='utf-8') as handle:
         rows = json.load(handle)
@@ -77,28 +107,8 @@ def main(source, target):
     permissions = defined_permissions()
     stale_permissions = Counter()
     for row in rows:
-        for name in ('permissions', 'user_permissions'):
-            held = row['fields'].get(name)
-            if row['model'] in ('auth.group', 'accounts.user') and isinstance(held, list):
-                still = [key for key in held if tuple(key) in permissions]
-                for key in held:
-                    if tuple(key) not in permissions:
-                        stale_permissions['.'.join(key[1:]) + ':' + key[0]] += 1
-                row['fields'][name] = still
-        keep = True
-        for name, nullable in content_type_fields(row['model']):
-            value = row['fields'].get(name)
-            if value is None or known(value):
-                continue
-            missing = '.'.join(value)
-            if nullable:
-                row['fields'][name] = None
-                emptied[(row['model'], missing)] += 1
-            else:
-                dropped[(row['model'], missing)] += 1
-                keep = False
-                break
-        if keep:
+        drop_stale_permissions(row, permissions, stale_permissions)
+        if unlink_missing_models(row, emptied, dropped):
             kept.append(row)
     with open(target, 'w', encoding='utf-8') as handle:
         json.dump(kept, handle)

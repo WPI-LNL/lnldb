@@ -17,8 +17,12 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Q, Count, prefetch_related_objects
 from django.utils.html import format_html
 
+from data.search import text_matches
+
 from . import graph
 
+#: Where a picker looks for each word typed.
+NAME_FIELDS = ('username', 'first_name', 'nickname', 'last_name')
 #: Members of these groups may look people up.
 LOOKUP_GROUPS = ('Alumni', 'Active', 'Officer')
 #: The most people a picker answers with, Active members first. Typing more of the name narrows it.
@@ -77,11 +81,7 @@ class UserLookup(LookupChannel):
     def get_query(self, q, request, search_ldap=True):
         """Accounts matching every word typed, Active members first. With none, and enough typed, WPI's directory is
         searched once and the accounts it makes are returned, when a picker's box is what asked."""
-        qs = Q()
-        for term in q.split():
-            qs &= (Q(username__icontains=term) | Q(first_name__icontains=term) |
-                   Q(nickname__icontains=term) | Q(last_name__icontains=term))
-        results = get_user_model().objects.filter(qs).\
+        results = text_matches(get_user_model().objects.all(), q.split(), NAME_FIELDS).\
             annotate(is_prioritized=Count("groups", filter=Q(groups__name="Active"))).\
             order_by("-is_prioritized", "last_name", "first_name", "class_year").\
             prefetch_related('groups').distinct()[:LIMIT]
@@ -155,10 +155,7 @@ class MemberLookup(LookupChannel):
         """People in this picker's groups matching every word typed. Nothing typed finds nobody."""
         terms = q.split()
         people = get_user_model().objects.filter(groups__name__in=self.groups).distinct()
-        for term in terms:
-            people = people.filter(Q(username__icontains=term) | Q(first_name__icontains=term) |
-                                   Q(nickname__icontains=term) | Q(last_name__icontains=term))
-        return people[:LIMIT] if terms else people.none()
+        return text_matches(people, terms, NAME_FIELDS)[:LIMIT] if terms else people.none()
 
     def format_match(self, obj):
         return self.format_item_display(obj)

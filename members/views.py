@@ -68,28 +68,31 @@ def _back_label(back, trainee):
     return trainee.training if back == _session_url(trainee.training) else trainee.person
 
 
+def _sent(request):
+    """What a form was sent, or None when its page is only being opened. A form sent with nothing in it is still
+    checked, so it comes back saying what is missing."""
+    return request.POST if request.method == 'POST' else None
+
+
 @login_required
 @permission_required('members.add_training', raise_exception=True)
 def enter_training(request):
     """ Record a session and the people trained in it; each person gets the session's expiry """
-    if request.method == 'POST':
-        form = TrainingForm(request.POST)
-        if form.is_valid():
-            training = Training.objects.create(
-                training_type=form.cleaned_data['training_type'],
-                date=form.cleaned_data['date'],
-                trainer=form.cleaned_data['trainer'],
-                expiration_date=form.cleaned_data['expiration_date'],
-                notes=form.cleaned_data['notes'],
-                recorded_by=request.user
-            )
-            for person in get_user_model().objects.filter(pk__in=form.cleaned_data['trainees']):
-                Trainee.objects.create(training=training, person=person,
-                                       expiration_date=training.expiration_date)
-            messages.success(request, 'Training recorded.')
-            return HttpResponseRedirect(_session_url(training))
-    else:
-        form = TrainingForm()
+    form = TrainingForm(_sent(request))
+    if form.is_valid():
+        training = Training.objects.create(
+            training_type=form.cleaned_data['training_type'],
+            date=form.cleaned_data['date'],
+            trainer=form.cleaned_data['trainer'],
+            expiration_date=form.cleaned_data['expiration_date'],
+            notes=form.cleaned_data['notes'],
+            recorded_by=request.user
+        )
+        for person in get_user_model().objects.filter(pk__in=form.cleaned_data['trainees']):
+            Trainee.objects.create(training=training, person=person,
+                                   expiration_date=training.expiration_date)
+        messages.success(request, 'Training recorded.')
+        return HttpResponseRedirect(_session_url(training))
     return render(request, 'form_crispy.html', {'form': form, 'msg': "Record a training",
                                                 'back_url': reverse('members:training:sessions'),
                                                 'back_label': "Training sessions"})
@@ -125,14 +128,11 @@ def session_detail(request, pk):
 def session_edit(request, pk):
     """ Change a session's details """
     training = get_object_or_404(Training, pk=pk)
-    if request.method == 'POST':
-        form = TrainingEditForm(request.POST, instance=training)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Session saved.')
-            return HttpResponseRedirect(_session_url(training))
-    else:
-        form = TrainingEditForm(instance=training)
+    form = TrainingEditForm(_sent(request), instance=training)
+    if form.is_valid():
+        form.save()
+        messages.success(request, 'Session saved.')
+        return HttpResponseRedirect(_session_url(training))
     return render(request, 'form_crispy.html', {'form': form, 'msg': 'Edit {}'.format(training),
                                                 'back_url': _session_url(training), 'back_label': training})
 
@@ -142,16 +142,13 @@ def session_edit(request, pk):
 def session_add_people(request, pk):
     """ Add people to a session that was already recorded """
     training = get_object_or_404(Training, pk=pk)
-    if request.method == 'POST':
-        form = AddPeopleForm(request.POST, training=training)
-        if form.is_valid():
-            for person in form.cleaned_data['people']:
-                Trainee.objects.create(training=training, person=person,
-                                       expiration_date=form.cleaned_data['expiration_date'])
-            messages.success(request, 'People added.')
-            return HttpResponseRedirect(_session_url(training))
-    else:
-        form = AddPeopleForm(training=training)
+    form = AddPeopleForm(_sent(request), training=training)
+    if form.is_valid():
+        for person in form.cleaned_data['people']:
+            Trainee.objects.create(training=training, person=person,
+                                   expiration_date=form.cleaned_data['expiration_date'])
+        messages.success(request, 'People added.')
+        return HttpResponseRedirect(_session_url(training))
     return render(request, 'form_crispy.html', {'form': form, 'msg': 'Add people to {}'.format(training),
                                                 'back_url': _session_url(training), 'back_label': training})
 
@@ -178,15 +175,12 @@ def trainee_edit(request, pk):
     if not (can_edit_expiry or can_edit_notes):
         raise PermissionDenied
     back = _next_or(request, _session_url(trainee.training))
-    kwargs = {'instance': trainee, 'can_edit_expiry': can_edit_expiry, 'can_edit_notes': can_edit_notes}
-    if request.method == 'POST':
-        form = TraineeForm(request.POST, **kwargs)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Saved.')
-            return HttpResponseRedirect(back)
-    else:
-        form = TraineeForm(**kwargs)
+    form = TraineeForm(_sent(request), instance=trainee, can_edit_expiry=can_edit_expiry,
+                       can_edit_notes=can_edit_notes)
+    if form.is_valid():
+        form.save()
+        messages.success(request, 'Saved.')
+        return HttpResponseRedirect(back)
     return render(request, 'form_crispy.html', {'form': form, 'back_url': back,
                                                 'back_label': _back_label(back, trainee),
                                                 'msg': '{}: {}'.format(trainee.person, trainee.training)})
@@ -230,15 +224,12 @@ def revoke_training(request, pk):
     if not trainee.is_valid():
         messages.error(request, 'Cannot revoke a training that is not currently valid.')
         return HttpResponseRedirect(back)
-    form_kwargs = {'submit': 'Revoke', 'help_text': 'Kept on their record. The training can be restored later.'}
-    if request.method == 'POST':
-        form = ReasonForm(request.POST, **form_kwargs)
-        if form.is_valid():
-            trainee.revoke(request.user, form.cleaned_data['reason'])
-            messages.success(request, 'Training revoked.')
-            return HttpResponseRedirect(back)
-    else:
-        form = ReasonForm(**form_kwargs)
+    form = ReasonForm(_sent(request), submit='Revoke',
+                      help_text='Kept on their record. The training can be restored later.')
+    if form.is_valid():
+        trainee.revoke(request.user, form.cleaned_data['reason'])
+        messages.success(request, 'Training revoked.')
+        return HttpResponseRedirect(back)
     return render(request, 'form_crispy.html', {'form': form, 'back_url': back,
                                                 'back_label': _back_label(back, trainee),
                                                 'msg': 'Revoke {}\'s {}'.format(trainee.person, trainee.training)})
@@ -253,15 +244,12 @@ def restore_training(request, pk):
     if not trainee.revoked:
         messages.error(request, 'That training is not revoked.')
         return HttpResponseRedirect(back)
-    form_kwargs = {'submit': 'Restore', 'help_text': 'The revocation and this reason are added to the notes.'}
-    if request.method == 'POST':
-        form = ReasonForm(request.POST, **form_kwargs)
-        if form.is_valid():
-            trainee.restore(request.user, form.cleaned_data['reason'])
-            messages.success(request, 'Training restored.')
-            return HttpResponseRedirect(back)
-    else:
-        form = ReasonForm(**form_kwargs)
+    form = ReasonForm(_sent(request), submit='Restore',
+                      help_text='The revocation and this reason are added to the notes.')
+    if form.is_valid():
+        trainee.restore(request.user, form.cleaned_data['reason'])
+        messages.success(request, 'Training restored.')
+        return HttpResponseRedirect(back)
     return render(request, 'form_crispy.html', {'form': form, 'back_url': back,
                                                 'back_label': _back_label(back, trainee),
                                                 'msg': 'Restore {}\'s {}'.format(trainee.person, trainee.training)})

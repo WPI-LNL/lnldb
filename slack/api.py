@@ -93,7 +93,6 @@ def user_kick(channel, user):
     return _call('conversations_kick', channel=channel, user=user)
 
 
-
 def find_user(email):
     """A Slack user as Slack describes them (``id``, ``name`` and so on), found by their email address, or None."""
     answer = _call('users_lookupByEmail', email=email)
@@ -133,16 +132,16 @@ def handle_event(request):
     payload = json.loads(request.body)
     if payload['type'] == "url_verification":
         return JsonResponse({"challenge": payload['challenge']})
-    elif payload['type'] == "event_callback":
-        # Slack sends an event again when we take over 3 seconds to answer, and our own call to Slack may take longer.
-        # The first try is still being handled, so this one is only answered. A retry after an error is handled.
-        if request.headers.get('X-Slack-Retry-Reason') == 'http_timeout':
-            return HttpResponse()
-        event = payload['event']
-        if event['type'] == "team_join":
-            from .views import welcome_message  # here, because slack.views imports this module
-            slack_post(event['user']['id'], text="Welcome to LNL!", content=welcome_message())
-        elif event['type'] == "channel_created" and settings.SLACK_AUTO_JOIN:
-            join_channel(event['channel']['id'])
+    if payload['type'] != "event_callback":
+        return HttpResponse("Not implemented")
+    # Slack sends an event again when we take over 3 seconds to answer, and our own call to Slack may take longer.
+    # The first try is still being handled, so this one is only answered. A retry after an error is handled.
+    if request.headers.get('X-Slack-Retry-Reason') == 'http_timeout':
         return HttpResponse()
-    return HttpResponse("Not implemented")
+    event = payload['event']
+    if event['type'] == "team_join":
+        from .views import welcome_message  # here, because slack.views imports this module
+        slack_post(event['user']['id'], text="Welcome to LNL!", content=welcome_message())
+    elif event['type'] == "channel_created" and settings.SLACK_AUTO_JOIN:
+        join_channel(event['channel']['id'])
+    return HttpResponse()

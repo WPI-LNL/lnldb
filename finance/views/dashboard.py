@@ -7,8 +7,6 @@ state through those calculators and reshape the results into the JSON blobs
 Chart.js expects. If a figure looks wrong, the bug is almost certainly in the
 calculator, not here.
 """
-from decimal import Decimal
-
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import Sum
 from django.shortcuts import render
@@ -20,7 +18,7 @@ from finance.calculators import (billing_totals, cash_flow_by_month, client_rete
                                  project_composition, revenue_by_client, revenue_by_source,
                                  revenue_rows, service_mix, sga_receivables, spend_by_category)
 from finance.filters import filter_context, get_filter_state
-from finance.models import (FundingKind, FundingRequest, LineTotals, ParsedTransaction,
+from finance.models import (ZERO, FundingKind, FundingRequest, LineTotals, ParsedTransaction,
                             TransactionStatus, WorkdayTransaction, books_start_date, current_fiscal_year,
                             money)
 
@@ -137,37 +135,30 @@ def dashboard(request):
 
     context = {
         'h2': "Dashboard",
-        'fin_page': 'dashboard',
         'unreconciled_count': len(unreconciled),
         # Gross, not net: a $350 deposit and a $475 invoice are two pieces of
         # work, not $125 of it. Netting them would understate the queue. Each
         # line's whole amount, as a line with entries and not yet settled is
         # still waiting, and leaving it out would read as $0 of work.
-        'unreconciled_total': sum((abs(t.net_amount) for t in unreconciled),
-                                  Decimal('0.00')),
+        'unreconciled_total': sum((abs(t.net_amount) for t in unreconciled), ZERO),
         'pending_encumbrances': pending_encumbrances,
         'total_revenue': revenue,
         'total_expense': expense,
         'net_position': revenue - expense,
         'categories': categories,
-        'category_total': sum((c['amount'] for c in categories), Decimal('0.00')),
-
-        'cash_flow': cash_flow,
-        'cash_flow_peak': max([r['revenue'] for r in cash_flow] +
-                              [r['expense'] for r in cash_flow] + [Decimal('0.00')]),
+        'category_total': sum((c['amount'] for c in categories), ZERO),
+        'cash_flow_peak': max([r['revenue'] for r in cash_flow] + [r['expense'] for r in cash_flow] + [ZERO]),
         'clients': clients,
-        'client_total': sum((c['amount'] for c in clients), Decimal('0.00')),
+        'client_total': sum((c['amount'] for c in clients), ZERO),
         # Bars are drawn relative to the biggest value so the leader fills the
         # track; the true share of total is shown as the percentage label.
-        'client_max': max([c['amount'] for c in clients] + [Decimal('0.00')]),
+        'client_max': max([c['amount'] for c in clients] + [ZERO]),
         'client_types': client_types,
-        'client_type_total': sum((c['amount'] for c in client_types), Decimal('0.00')),
         'client_type_shows': sum(c['shows'] for c in client_types),
         'services': services,
-        'service_total': sum((s['amount'] for s in services), Decimal('0.00')),
+        'service_total': sum((s['amount'] for s in services), ZERO),
         'projects': projects,
-        'project_grand_total': sum((p['total'] for p in projects), Decimal('0.00')),
-        'project_max': max([p['total'] for p in projects] + [Decimal('0.00')]),
+        'project_max': max([p['total'] for p in projects] + [ZERO]),
         'event_losses': event_losses,
         'revenue_sources': revenue_by_source(fiscal_year=fy, is_projection=proj),
         'billing_kept': event_billing_kept(fiscal_year=fy, is_projection=proj),

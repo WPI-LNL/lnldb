@@ -122,7 +122,7 @@ def stale_quote(about, sent=None, events=None):
         before = set(StatusChange.objects.filter(to_state=State.REVIEWED, at__lt=latest.sent_on,
                                                  event__in=[event.pk for event in every]).values_list('event', flat=True))
         now = total([event for event in every
-                     if not (event.state in (State.REVIEWED, State.CLOSED) and event.pk in before)])
+                     if not (event.reviewed and event.pk in before)])
     return None if now == latest.total else (latest, now)
 
 

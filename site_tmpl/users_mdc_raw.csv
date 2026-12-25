@@ -1,4 +1,4 @@
-{% block content %}__File Format Version__,0x01
+__File Format Version__,0x01
 
 
 __Feature__,"MDC Call List"
@@ -16,4 +16,4 @@ __Field Names__
 "Call ID","Call text"
 __Field Values__
 {% for user in users %}"{{ user.mdc|slice:":4" }}","{{ user.mdc_name }}"
-{% endfor %}{% endblock %}
+{% endfor %}

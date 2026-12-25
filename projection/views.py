@@ -178,14 +178,8 @@ def bulk_projection(request):
         made = BaseEvent.objects.filter(pk__in=request.session.get('films_added', [])).order_by('datetime_start', 'pk')
         return render(request, "form_crispy_bulk_projection_done.html", {'result': made})
 
-    if not request.GET:  # step one
-        return render(request, "form_crispy.html", {
-            'form': BulkCreateForm(user=request.user),
-            'msg': "Bulk add films"
-        })
-
-    basicinfoform = BulkCreateForm(request.GET, user=request.user)
-    if not basicinfoform.is_valid():  # step one again, with its errors
+    basicinfoform = BulkCreateForm(request.GET or None, user=request.user)
+    if not basicinfoform.is_valid():  # step one, or step one again with its errors
         return render(request, "form_crispy.html", {
             'form': basicinfoform,
             'msg': "Bulk add films"
@@ -203,23 +197,19 @@ def bulk_projection(request):
              for date in get_saturdays_for_range(date_start - day, date_end + 5 * day)]
     formset = formset_factory(DateEntryFormSetBase, extra=0, can_delete=True)  # the X removes a week
 
-    if request.POST:
-        filled = formset(request.POST, initial=weeks)
-        if filled.is_valid():
-            basics, out, program = basicinfoform.cleaned_data, [], None
-            if basics.get('program'):
-                program = Program.objects.filter(name=basics['program']).first() \
-                    or Program.objects.create(name=basics['program'])
-            for form in filled:
-                if form in filled.deleted_forms:
-                    continue
+    filled = formset(request.POST or None, initial=weeks)
+    if filled.is_valid():  # never before it is sent
+        basics, out, program = basicinfoform.cleaned_data, [], None
+        if basics.get('program'):
+            program = Program.objects.filter(name=basics['program']).first() \
+                or Program.objects.create(name=basics['program'])
+        for form in filled:
+            if form not in filled.deleted_forms:
                 out.extend(form.save_objects(request.user, basics, ip=request.META['REMOTE_ADDR'], program=program))
-            request.session['films_added'] = [event.pk for event in out]
-            return HttpResponseRedirect(reverse('projection:add-films') + '?made=1')
+        request.session['films_added'] = [event.pk for event in out]
+        return HttpResponseRedirect(reverse('projection:add-films') + '?made=1')
 
-        context['form'] = filled  # again, with its errors
-    else:
-        context['form'] = formset(initial=weeks)
+    context['form'] = filled  # the weeks, or the weeks again with their errors
     series = basicinfoform.cleaned_data['series']
     at = date_format(basicinfoform.cleaned_data['time'], 'TIME_FORMAT')
     if series:

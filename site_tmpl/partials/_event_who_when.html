@@ -1,0 +1,7 @@
+{% comment %}
+    Who made one of an event's moves and when, in the Progress card of the event page's Detail tab
+    (_event_tab_detail.html). Pass change, one of the event's confirmed_change, called_off_change, reviewed_change and
+    closed_change (events.models), and otherwise, what to say when the status log doesn't know. The site made a move
+    that has no person.
+{% endcomment %}
+{% load lnldb_tags %}{% if change.known %}{% if change.by %}{% person_link change.by %} on {% endif %}{{ change.at|when }}{% else %}{{ otherwise }}{% endif %}

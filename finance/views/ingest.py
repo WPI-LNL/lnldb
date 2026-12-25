@@ -161,7 +161,6 @@ def queue(request):
 
     context = {
         'h2': "Queue",
-        'fin_page': 'queue',
         'upload_form': upload_form,
         'rows': rows,
         'page_obj': page,
@@ -425,7 +424,6 @@ def upload(request):
     moved = result.new_books_start
     context = {
         'h2': "Confirm import",
-        'fin_page': 'queue',
         'filename': upload_file.name,
         'created_count': result.created_count,
         'books_start': result.books_start,
@@ -570,7 +568,6 @@ def po_review(request):
     share_row_choices([row.form for group in review.groups for row in group.rows])
     context = {
         'h2': "Purchase orders",
-        'fin_page': 'queue',
         'review': review,
         'filename': staged.get('filename', ''),
         'errors': po_file.errors[:LISTED],
@@ -632,6 +629,14 @@ def _apply_ticked(request, review):
     return reverse('finance:queue')
 
 
+def _event_and_bill(pk):
+    """ The event with this key and its newest bill, each ``None`` when there is none. """
+    from events.models import BaseEvent
+
+    event = BaseEvent.objects.filter(pk=pk).prefetch_related('billings', 'multibillings').first()
+    return event, latest_bill(event) if event is not None else None
+
+
 def _bill_offer(txn, suggestions):
     """
     The pre-ticked *Mark bill paid* box for a queue row, as
@@ -657,10 +662,7 @@ def _bill_offer(txn, suggestions):
         return None
     bill = suggestions.get('isd_bill')
     if not isinstance(bill, Billing):
-        from events.models import BaseEvent
-
-        event = BaseEvent.objects.filter(pk=linked.value).prefetch_related('billings', 'multibillings').first()
-        bill = latest_bill(event) if event is not None else None
+        _, bill = _event_and_bill(linked.value)
     if not isinstance(bill, Billing):
         return None
     return payment_offer(bill, txn.unallocated_amount or txn.net_amount, txn.accounting_date)
@@ -690,10 +692,7 @@ def _mark_paid_on_filing(request, entry):
         return mark_paid_on_settling(bill, linked, "the payment was linked to another event")
     if request.POST.get('bill_offered') or not entry.linked_event_id or entry.refund_of_id or entry.amount <= 0:
         return ''
-    from events.models import BaseEvent
-
-    event = BaseEvent.objects.filter(pk=entry.linked_event_id).prefetch_related('billings', 'multibillings').first()
-    bill = latest_bill(event) if event is not None else None
+    event, bill = _event_and_bill(entry.linked_event_id)
     if bill is None or bill.date_paid or event.closed or not bill_covered(bill):
         return ''
     return ("The payments received now cover the bill for %s. Mark it paid from the Billing page."
@@ -742,6 +741,27 @@ def _entry_refused(request, txn, form, posted):
     for tripped in checks:
         messages.error(request, "%s: %s Open the line to save past this." % (
             txn.reference, tripped.message))
+    return _back_to_queue(request)
+
+
+def _line_answer(request, txn, message, warn, settled):
+    """
+    Say what settling or matching one bank line did: to the page's script as
+    JSON, with whether the row is finished, or as a banner without JavaScript.
+    """
+    if _wants_json(request):
+        txn.refresh_from_db()
+        return JsonResponse({
+            'ok': True,
+            'reference': txn.reference,
+            'message': message,
+            'warning': warn,
+            'settled': settled,
+            # False when a partial split leaves work behind, so the row stays.
+            'done': txn.is_fully_allocated,
+            'unallocated': str(txn.unallocated_amount),
+        })
+    (messages.warning if warn else messages.success)(request, message)
     return _back_to_queue(request)
 
 
@@ -821,21 +841,7 @@ def reconcile(request, pk):
                    "and Workday still holds %s open, so the supplier should bill again."
                    % (message, dollars(gave_back), gave_to.description, entry.refund_of.po_line.reference))
 
-    if wants_json:
-        txn.refresh_from_db()
-        return JsonResponse({
-            'ok': True,
-            'reference': txn.reference,
-            'message': message,
-            'warning': bool(gave_back or past),
-            'settled': settled,
-            # False when a partial split leaves work behind, so the row stays.
-            'done': txn.is_fully_allocated,
-            'unallocated': str(txn.unallocated_amount),
-        })
-
-    (messages.warning if gave_back or past else messages.success)(request, message)
-    return _back_to_queue(request)
+    return _line_answer(request, txn, message, bool(gave_back or past), settled)
 
 
 @login_required
@@ -1090,22 +1096,9 @@ def match_encumbrance(request, pk):
         entry, drawn, exhausted = results[0]
         message, warn = draw_message(txn, entry, encumbered, drawn, exhausted, settled)
 
-    if _wants_json(request):
-        txn.refresh_from_db()
-        # Undo is offered as after any other settle: it puts what came from the
-        # encumbrance back on it (see unreconcile).
-        return JsonResponse({
-            'ok': True,
-            'reference': txn.reference,
-            'message': message,
-            'warning': warn,
-            'settled': settled,
-            'done': txn.is_fully_allocated,
-            'unallocated': str(txn.unallocated_amount),
-        })
-
-    (messages.warning if warn else messages.success)(request, message)
-    return _back_to_queue(request)
+    # Undo is offered as after any other settle: it puts what came from the
+    # encumbrance back on it (see unreconcile).
+    return _line_answer(request, txn, message, warn, settled)
 
 
 def _chosen_encumbrance(raw):

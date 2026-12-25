@@ -22,6 +22,9 @@ from projection import film_showings
 from projection.forms import EventFilmShowingForm, FilmShowingForm, NightForm
 from projection.models import FilmShowing, Night
 
+#: How many film showings the list has on a page.
+PER_PAGE = 50
+
 
 @login_required
 @permission_required('projection.view_filmshowing', raise_exception=True)
@@ -45,7 +48,7 @@ def film_showing_list(request, errors=None):
                  'unlisted': film_showings.series_placeholder(events[0].event_name) is not None,
                  'value': request.POST.get('title-%d' % events[0].pk, '')} for events in film_showings.placeholders(request.user)]
     return render(request, 'film_showings/list.html', {
-        'film_showings': Paginator(found, 50).get_page(request.GET.get('page')), 'now': timezone.now(),
+        'film_showings': Paginator(found, PER_PAGE).get_page(request.GET.get('page')), 'now': timezone.now(),
         'rows': rows, 'firsts': [row['events'][0] for row in rows], 'advertised': advertised, 'counts': counts})
 
 
@@ -73,9 +76,9 @@ def _day(text):
         return None
 
 
-def _starting_from(request):
-    """The event a new film is started from (``?from=<id>``), if the person may see it."""
-    return visible_to(request.user, BaseEvent.objects.filter(pk=row_id(request.GET.get('from')))).first()
+def _event_in(request, name):
+    """The event an address names by its id (``?from=<id>``, ``?suggest=<id>``), if the person may see it, or None."""
+    return visible_to(request.user, BaseEvent.objects.filter(pk=row_id(request.GET.get(name)))).first()
 
 
 @login_required
@@ -83,7 +86,7 @@ def _starting_from(request):
 def film_showing_new(request):
     """A new film. Started from an event (``?from=``), it is filled in from the event's name, and saving goes on to
     attach that event and its film's other showings."""
-    event = _starting_from(request)
+    event = _event_in(request, 'from')
     if request.method == 'POST':
         form = FilmShowingForm(request.POST, request.FILES)
         if form.is_valid():
@@ -136,10 +139,8 @@ def film_showing_attach(request, pk):
                                  .order_by('datetime_start'), request.user)
         messages.success(request, "%d night%s attached." % (n, '' if n == 1 else 's'))
         return HttpResponseRedirect(film_showing.get_absolute_url())
-    suggested = []
-    event = visible_to(request.user, BaseEvent.objects.filter(pk=row_id(request.GET.get('suggest')))).first()
-    if event is not None:
-        suggested = film_showings.siblings(request.user, event)
+    event = _event_in(request, 'suggest')
+    suggested = film_showings.siblings(request.user, event) if event is not None else []
     name = request.GET.get('name', '')
     start, end = _day(request.GET.get('from')), _day(request.GET.get('to'))
     found = list(film_showings.candidates(request.user, film_showing, name, start, end))
@@ -214,24 +215,23 @@ def fill_in(request):
     """Saves the Waiting for a title section of the film list: typing a week's title makes its film showing and
     attaches its nights (``film_showings.fill_in``), not advertised for a week not on the films page. Rows left empty stay as they are. A bad title
     shows the list again with its error."""
-    weeks = film_showings.placeholders(request.user)
-    errors = {}
-    if request.method == 'POST':
-        filled = 0
-        for events in weeks:
-            title = request.POST.get('title-%d' % events[0].pk, '').strip()
-            if not title or film_showings.is_tbd(film_showings.read_name(title)['title']):
-                continue
-            try:
-                with transaction.atomic():
-                    film_showings.fill_in(events, title, request.user)
-            except ValidationError as error:
-                errors[events[0].pk] = error.messages[0]
-                continue
-            filled += 1
-        if filled:
-            messages.success(request, "%d week%s filled in." % (filled, '' if filled == 1 else 's'))
-        if errors:
-            return film_showing_list(request, errors)
+    if request.method != 'POST':  # nothing to save
+        return HttpResponseRedirect(reverse('projection:film-showings'))
+    errors, filled = {}, 0
+    for events in film_showings.placeholders(request.user):
+        title = request.POST.get('title-%d' % events[0].pk, '').strip()
+        if not title or film_showings.is_tbd(film_showings.read_name(title)['title']):
+            continue
+        try:
+            with transaction.atomic():
+                film_showings.fill_in(events, title, request.user)
+        except ValidationError as error:
+            errors[events[0].pk] = error.messages[0]
+            continue
+        filled += 1
+    if filled:
+        messages.success(request, "%d week%s filled in." % (filled, '' if filled == 1 else 's'))
+    if errors:
+        return film_showing_list(request, errors)
     return HttpResponseRedirect(reverse('projection:film-showings'))
 

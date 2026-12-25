@@ -380,6 +380,10 @@ def record_url(obj):
     return None
 
 
+#: The names a view may give the record its form page is about, in the order they are looked for.
+RECORD_NAMES = ('event', 'object', 'instance')
+
+
 @register.simple_tag(takes_context=True)
 def form_back(context, form=None):
     """
@@ -390,7 +394,7 @@ def form_back(context, form=None):
     """
     if context.get('back_url'):
         return context['back_url']
-    for name in ('event', 'object', 'instance'):
+    for name in RECORD_NAMES:
         url = record_url(context.get(name))
         if url:
             return url
@@ -417,7 +421,7 @@ def form_back_link(context):
     label = context.get('back_label')
     if not label:
         form = context.get('form')
-        records = [context.get(name) for name in ('event', 'object', 'instance')] + [getattr(form, 'instance', None)]
+        records = [context.get(name) for name in RECORD_NAMES] + [getattr(form, 'instance', None)]
         label = next((str(r) for r in records if r is not None and record_url(r) == url), None)
     if not label:
         tab = current_tab(context)

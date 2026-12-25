@@ -4,16 +4,20 @@ import datetime
 from email.encoders import encode_base64
 from email.mime.base import MIMEBase
 
+from django.contrib import messages
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 
 from emails.generators import generate_notice_cc_email, generate_notice_email
 from events.cal import generate_ics
 from events.models import Event2019
 from events.states import State
 
-from .models import AnnounceSend, CCNoticeSend, notice_events
+from .models import AnnounceSend, CCNoticeSend, MeetingAnnounce, notice_events
 
-#: How many days after the meeting each kind of notice offers events from. Both start 4 days before it.
+#: How many days before the meeting both kinds of notice offer events from, and how many days after it each does.
+DAYS_BEFORE = 4
 NOTICE_DAYS, CREW_LIST_DAYS = 9, 17
 #: The bylaws ask for a meeting notice at least this long before the meeting.
 BYLAWS_NOTICE = datetime.timedelta(hours=24)
@@ -27,7 +31,7 @@ def offered(meeting, days_after):
     """The events a notice for this meeting may list: Confirmed or later and not yet billed, from 4 days before the
     meeting to ``days_after`` days after."""
     return notice_events(Event2019.objects.filter(
-        datetime_start__gte=meeting.datetime - datetime.timedelta(days=4),
+        datetime_start__gte=meeting.datetime - datetime.timedelta(days=DAYS_BEFORE),
         datetime_start__lte=meeting.datetime + datetime.timedelta(days=days_after),
         state__in=(State.CONFIRMED, State.HAPPENED, State.REVIEWED), costs_billed=False))
 
@@ -35,11 +39,6 @@ def offered(meeting, days_after):
 def warn_if_waiting(request, meetings):
     """After meetings moved: a warning for each scheduled notice still waiting on one, since its words were written
     with the old day and time and it still goes at the time it was set for."""
-    from django.contrib import messages
-    from django.urls import reverse
-    from django.utils.html import format_html
-
-    from .models import MeetingAnnounce
     for notice in MeetingAnnounce.objects.filter(meeting__in=meetings, send_at__isnull=False).select_related('meeting'):
         messages.warning(request, format_html(
             'A notice for {} is still scheduled, written for the old day and time. '

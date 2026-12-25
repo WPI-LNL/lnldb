@@ -42,7 +42,6 @@ def event_pnl(request):
 
     context = {
         'h2': "Events",
-        'fin_page': 'events',
         'rows': rows,
         'totals': totals,
         'show_all': show_all,

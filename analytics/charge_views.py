@@ -122,6 +122,15 @@ def _save(form, splits, user):
     return saved
 
 
+def _back_to_the_rules(choice, user):
+    """Take back what a person said about a charge, its parts too, so the rules place it again. Nothing to do when
+    nobody said anything."""
+    if choice is not None:
+        with reversion.create_revision():
+            reversion.set_user(user)
+            choice.delete()
+
+
 @login_required
 @permission_required('analytics.edit_analytics', raise_exception=True)
 def charge(request, source, pk):
@@ -135,10 +144,7 @@ def charge(request, source, pk):
     choice = ChargeChoice.objects.filter(**{source: row}).first()
     back = reverse('analytics:charges') + ('?' + request.GET.urlencode() if request.GET else '')
     if request.method == 'POST' and 'rules' in request.POST:
-        if choice is not None:
-            with reversion.create_revision():
-                reversion.set_user(request.user)
-                choice.delete()
+        _back_to_the_rules(choice, request.user)
         messages.success(request, '%s goes by the rules again.' % name)
         return HttpResponseRedirect(back)
     editing = choice or ChargeChoice(**{source: row})

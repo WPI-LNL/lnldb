@@ -134,6 +134,11 @@ def event_paid_days(event_ids):
     return {event: min(found) for event, found in days.items()}
 
 
+def _nothing_moved():
+    """ A fund's movements over a stretch in which it had none. """
+    return {'received': ZERO, 'spent': ZERO, 'transferred': ZERO}
+
+
 def account_code_for(worktags, codes=None):
     """
     Which account a line's worktags put it in, or ``None``.
@@ -353,7 +358,7 @@ class Books:
         it twice in the account's total.
         """
         own = self.own_fund_ids.get(code)
-        out = defaultdict(lambda: {'received': ZERO, 'spent': ZERO, 'transferred': ZERO})
+        out = defaultdict(_nothing_moved)
         for line, fund, amount, is_refund, event in self.slices:
             date, _, line_code = self.lines[line]
             if line_code != code or date > last:
@@ -923,8 +928,7 @@ def _waiting_row(waits, opening, moved, closing, reserved, year_over):
     """
     from events.models import BaseEvent
 
-    movement = moved.pop(WAITING, None) or {'received': ZERO, 'spent': ZERO,
-                                            'transferred': ZERO}
+    movement = moved.pop(WAITING, None) or _nothing_moved()
     waiting = {pk: amount for pk, amount in waits.items() if amount}
     names = BaseEvent.objects.non_polymorphic().in_bulk(list(waiting))
     events = sorted(((names[pk], amount) for pk, amount in waiting.items() if pk in names),
@@ -947,6 +951,70 @@ def _unpaid_bills(books, code, day, waits):
     return unpaid, sum((waits.get(bill.event.pk, ZERO) for bill in unpaid), ZERO)
 
 
+def _fund_rows(books, fund_ids, own_id, opening, moved, closing, reserved, cash_known, year_over):
+    """
+    A :class:`FundRow` for each of an account's funds, from its figures at each end of the period
+    (:meth:`Books.positions`), what moved between them and what is encumbered, each keyed by fund.
+    """
+    rows = []
+    for fund_id in fund_ids:
+        is_own = fund_id == own_id
+        row_opening = opening.get(fund_id, ZERO)
+        row_closing = closing.get(fund_id, ZERO)
+        movement = moved.get(fund_id) or _nothing_moved()
+        if is_own and not cash_known:
+            # Without an anchor the own fund's opening is unknown, and so is
+            # everything that rests on it. Its movements are still real.
+            row_opening = row_closing = None
+        if fund_id is None and not any((row_closing, movement['received'],
+                                        movement['spent'], movement['transferred'])):
+            continue
+        rows.append(FundRow(books.funds.get(fund_id), row_opening, movement['received'], movement['spent'],
+                            movement['transferred'], row_closing,
+                            reserved.get(fund_id, ZERO), is_own, year_over))
+    return rows
+
+
+def _account_statement(books, account, first, last, year_end, year_over):
+    """
+    One account's :class:`AccountStatement` from ``first`` to ``last``, or ``None`` for an account to leave off:
+    one no fund is held in and nothing has touched.
+    """
+    code = account.code
+    own_id = books.own_fund_ids.get(code)
+    opening, unfiled_opening, opening_cash = books.positions(code, first - ONE_DAY)
+    closing, unfiled_closing, _ = books.positions(code, last)
+    moved = books.movements(code, first, last)
+    reserved = books.encumbered(code, last)
+    waits = books.waiting_events(code, last)
+    waiting = _waiting_row(waits, opening, moved, closing, reserved, year_over)
+
+    held_here = {pk for pk, fund in books.funds.items()
+                 if fund.account_id == account.pk and fund.is_active}
+    fund_ids = set(opening) | set(closing) | set(moved) | set(reserved) | held_here
+    rows = [waiting] if waiting is not None else []
+    rows += _fund_rows(books, fund_ids, own_id, opening, moved, closing, reserved,
+                       cash_known=opening_cash is not None, year_over=year_over)
+    rows.sort(key=_row_order)
+
+    own_row = next((row for row in rows if row.is_own), None)
+    if own_row is not None and code == books.billing_account:
+        own_row.load_bills = partial(_unpaid_bills, books, code, last, waits)
+
+    anchor = books.anchor(code)
+    checkpoints = [CheckpointRow(checkpoint, books.cash_on(code, checkpoint.as_of), is_anchor=checkpoint is anchor)
+                   for checkpoint in books.checkpoints.get(code, [])
+                   if first - ONE_DAY <= checkpoint.as_of <= year_end]
+
+    statement_ = AccountStatement(
+        account, first, last, rows, unfiled_opening, unfiled_closing,
+        books.cash_on(code, first - ONE_DAY), books.cash_on(code, last), checkpoints,
+        books.funds.get(own_id))
+    # An account no fund is held in and nothing has touched is a partition
+    # code and nothing more; listing it would be a table of zeroes.
+    return statement_ if not statement_.is_empty or held_here else None
+
+
 def statement(fiscal_year, books=None, today=None):
     """
     Every account's funds over one fiscal year: opening, movements, closing.
@@ -967,62 +1035,9 @@ def statement(fiscal_year, books=None, today=None):
 
     first = max(year_start, books.start)
     last = min(year_end, today)
-    accounts = []
-    for account in books.accounts:
-        code = account.code
-        own_id = books.own_fund_ids.get(code)
-        opening, unfiled_opening, opening_cash = books.positions(code, first - ONE_DAY)
-        closing, unfiled_closing, _ = books.positions(code, last)
-        moved = books.movements(code, first, last)
-        reserved = books.encumbered(code, last)
-        cash_known = opening_cash is not None
-        waits = books.waiting_events(code, last)
-        waiting = _waiting_row(waits, opening, moved, closing, reserved, year_over)
-
-        held_here = {pk for pk, fund in books.funds.items()
-                     if fund.account_id == account.pk and fund.is_active}
-        fund_ids = set(opening) | set(closing) | set(moved) | set(reserved) | held_here
-        rows = [waiting] if waiting is not None else []
-        for fund_id in fund_ids:
-            fund = books.funds.get(fund_id)
-            is_own = fund_id == own_id
-            row_opening = opening.get(fund_id, ZERO)
-            row_closing = closing.get(fund_id, ZERO)
-            movement = moved.get(fund_id) or {'received': ZERO, 'spent': ZERO,
-                                              'transferred': ZERO}
-            if is_own and not cash_known:
-                # Without an anchor the own fund's opening is unknown, and so is
-                # everything that rests on it. Its movements are still real.
-                row_opening = row_closing = None
-            if fund_id is None and not any((row_closing, movement['received'],
-                                            movement['spent'], movement['transferred'])):
-                continue
-            rows.append(FundRow(fund, row_opening, movement['received'], movement['spent'],
-                                movement['transferred'], row_closing,
-                                reserved.get(fund_id, ZERO), is_own, year_over))
-        rows.sort(key=_row_order)
-
-        own_row = next((row for row in rows if row.is_own), None)
-        if own_row is not None and code == books.billing_account:
-            own_row.load_bills = partial(_unpaid_bills, books, code, last, waits)
-
-        checkpoints = []
-        anchor = books.anchor(code)
-        for checkpoint in books.checkpoints.get(code, []):
-            if first - ONE_DAY <= checkpoint.as_of <= year_end:
-                checkpoints.append(CheckpointRow(
-                    checkpoint, books.cash_on(code, checkpoint.as_of),
-                    is_anchor=checkpoint is anchor))
-
-        statement_ = AccountStatement(
-            account, first, last, rows, unfiled_opening, unfiled_closing,
-            books.cash_on(code, first - ONE_DAY), books.cash_on(code, last), checkpoints,
-            books.funds.get(own_id))
-        # An account no fund is held in and nothing has touched is a partition
-        # code and nothing more; listing it would be a table of zeroes.
-        if not statement_.is_empty or held_here:
-            accounts.append(statement_)
-    return Statement(fiscal_year, first, last, accounts, books, year_over, before_books=False)
+    accounts = [_account_statement(books, account, first, last, year_end, year_over) for account in books.accounts]
+    return Statement(fiscal_year, first, last, [account for account in accounts if account is not None], books,
+                     year_over, before_books=False)
 
 
 # ---------------------------------------------------------------------------

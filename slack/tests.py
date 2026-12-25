@@ -82,6 +82,23 @@ class SlackAPITests(ViewTestCase):
                                       HTTP_X_SLACK_RETRY_REASON='http_error'))
             post.assert_called_once()
 
+    def test_a_new_channel_is_joined_only_when_that_is_switched_on(self):
+        made = {"type": "event_callback", "event": {"type": "channel_created", "channel": {"id": "C0123"}}}
+        with mock.patch('slack.api._call', return_value={'ok': True}) as call:
+            self.assertEqual(signed_post(self.client, made).content, b'')
+            call.assert_not_called()
+            with override_settings(SLACK_AUTO_JOIN=True):
+                self.assertEqual(signed_post(self.client, made).content, b'')
+            call.assert_called_once_with('conversations_join', channel='C0123')
+
+    def test_what_the_site_has_no_use_for_is_only_answered(self):
+        with mock.patch('slack.api._call') as call:
+            other_event = signed_post(self.client, {"type": "event_callback", "event": {"type": "reaction_added"}})
+            self.assertEqual((other_event.status_code, other_event.content), (200, b''))
+            other_kind = signed_post(self.client, {"type": "app_rate_limited"})
+            self.assertEqual((other_kind.status_code, other_kind.content), (200, b'Not implemented'))
+            call.assert_not_called()
+
     def test_unsigned_or_wrongly_signed_requests_are_refused(self):
         # Anyone can reach this address; only Slack has the secret.
         event_info = {"type": "event_callback", "event": {"type": "team_join", "user": {"id": "UABCD1234"}}}

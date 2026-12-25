@@ -1,11 +1,13 @@
 """Projection: projectionists, their licenses, Projectionist in Training (PIT) levels, PIT requests, and film showings
 with their nights (``docs/plans/films.md``)."""
+import datetime
+
 import reversion
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
-from django.utils import timezone
+from django.urls import reverse
 from django.utils.functional import cached_property
 
 from data.images import CompressedImageField
@@ -68,23 +70,15 @@ class Projectionist(models.Model):
         """True if the license runs out within ``EXPIRY_WARNING_DAYS``; None with no license."""
         if self.license_expiry is None:
             return None
-
-        today = timezone.datetime.today().date()
-        delta = today + timezone.timedelta(days=EXPIRY_WARNING_DAYS)
-        if delta >= self.license_expiry > today:
-            return True
-        else:
-            return False
+        today = datetime.date.today()
+        return today < self.license_expiry <= today + datetime.timedelta(days=EXPIRY_WARNING_DAYS)
 
     @property
     def expired(self):
         """True once the license has run out; None with no license."""
         if self.license_expiry is None:
             return None
-        elif timezone.datetime.today().date() >= self.license_expiry:
-            return True
-        else:
-            return False
+        return datetime.date.today() >= self.license_expiry
 
     @cached_property
     def validlevels(self):
@@ -116,14 +110,6 @@ class PitInstance(models.Model):
     created_on = models.DateField()
     valid = models.BooleanField(default=True)
 
-
-# Once made every new account a projectionist; switched off.
-# def create_projectionist(sender, instance, created, **kwargs):
-#     if created:
-#         Projectionist.objects.create(user=instance)
-#
-#
-# post_save.connect(create_projectionist, sender=User)
 
 class PitRequest(models.Model):
     """A member asking for their next PIT, which the Head Projectionist approves and schedules."""
@@ -185,7 +171,6 @@ class FilmShowing(models.Model):
         return '%s (%s)' % (self.title, self.year) if self.year else self.title
 
     def get_absolute_url(self):
-        from django.urls import reverse
         return reverse('projection:film-showing', args=[self.pk])
 
 

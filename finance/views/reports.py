@@ -34,7 +34,6 @@ def report_list(request):
     """ Every report, with what it answers and what period it takes. """
     context = {
         'h2': "Reports",
-        'fin_page': 'reports',
         'reports': [{'slug': slug, 'title': title, 'summary': summary, 'takes': takes}
                     for slug, (title, summary, takes) in reports.REPORTS.items()],
     }
@@ -229,7 +228,6 @@ def report(request, slug):
     params['format'] = 'csv'
     context = {
         'h2': title,
-        'fin_page': 'reports',
         'report': built,
         'takes': takes,
         'period_error': period_error,

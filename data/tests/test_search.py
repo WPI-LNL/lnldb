@@ -35,6 +35,11 @@ class MatchingTests(SimpleTestCase):
         self.assertTrue(self.found('ald', 'Alden Memorial'))      # half typed
         self.assertTrue(self.found('ights', 'Lens and Lights'))   # inside a word
 
+    def test_a_whole_word_scores_over_a_half_typed_one_over_one_found_inside(self):
+        tokens = engine.words_of('Alden Memorial')
+        self.assertEqual([engine.word_score(word, tokens) for word in ('alden', 'ald', 'lde')], [100, 98, 90])
+        self.assertEqual(engine.record_score(['ald', 'memorial'], tokens), 99)
+
     def test_one_typo_from_four_letters(self):
         self.assertTrue(self.found('jhon', 'John'))               # swapped letters are one typo
         self.assertTrue(self.found('aldne', 'Alden'))
@@ -383,6 +388,15 @@ class SearchPageTests(ViewTestCase):
         self.assertEqual([s.key for s in engine.run(self.user, 'gala')], ['events'])
         with mock.patch.object(engine, 'KEEP_SECONDS', -1):
             self.assertEqual(engine.run(self.user, 'gala'), [])
+
+    def test_search_listens_to_the_searched_tables_only(self):
+        """ A listener for every model would stop Django deleting any table's rows in one statement. """
+        from django.db.models.signals import m2m_changed, post_delete, post_save
+        from django.dispatch.dispatcher import NONE_ID
+        for signal in (post_save, post_delete, m2m_changed):
+            senders = [key[1] for key, *_ in signal.receivers if key[0] == 'data.search.forget']
+            self.assertTrue(senders)
+            self.assertNotIn(NONE_ID, senders)
 
     def test_what_is_shown_is_what_the_person_may_see_now(self):
         """ The names kept between searches may be behind; the results shown are asked of the database each time. """

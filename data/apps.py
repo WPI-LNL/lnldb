@@ -27,3 +27,6 @@ class DataConfig(AppConfig):
         # A name picker reads only ids from what was sent (helpers/widgets.py).
         from helpers.widgets import pickers_take_only_row_ids
         pickers_take_only_row_ids()
+        # Search forgets the rows it keeps when a searched record changes (data/search.py).
+        from data.search import listen
+        listen()

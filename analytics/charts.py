@@ -491,6 +491,8 @@ def served(work):
 
 #: Who a show was for, as the charts group them: finance's groups, with outside clients apart from departments.
 OUTSIDE = 'Outside clients'
+#: What a chart, a report and the workbook write for an event nobody is the client of.
+NO_CLIENT = 'No client on file'
 CLIENT_GROUPS = {**activity.CLIENT_GROUPS, ClientType.DEPARTMENT: 'Departments'}
 
 

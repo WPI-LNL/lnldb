@@ -28,8 +28,6 @@ class ProjectionistUpdateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.form_method = 'post'
-        self.helper.form_action = ''
         self.helper.form_tag = False
         self.helper.layout = Layout(
             'license_number',
@@ -49,8 +47,6 @@ class ProjectionistForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.form_method = 'post'
-        self.helper.form_action = ''
         self.helper.layout = Layout(
             'user',
             'license_number',
@@ -110,10 +106,10 @@ class BulkUpdateForm(forms.Form):
 
     def create_updates(self):
         """Record the PIT for each person picked. Someone who has it already keeps their row and its date."""
-        i = self.cleaned_data
-        for user in i['users']:
-            p, created = Projectionist.objects.get_or_create(user_id=user)
-            p.grant(i['pit_level'], i['date'])
+        picked = self.cleaned_data
+        for user in picked['users']:
+            projectionist, _ = Projectionist.objects.get_or_create(user_id=user)
+            projectionist.grant(picked['pit_level'], picked['date'])
 
 
 PITFormset = inlineformset_factory(Projectionist, PitInstance, form=InstanceForm, formset=LinesInlineFormSet)
@@ -179,7 +175,8 @@ class BulkCreateForm(forms.Form):
         for name in self.FOR_ANOTHER:
             self.fields[name].widget.attrs['data-shown-for'] = 'showing:%s' % self.CLIENT
         self.fields['rights_cost'].widget.attrs['data-shown-for'] = 'showing:%s gets_rights' % self.CLIENT
-        self.fields['time'].initial = showing_time(EventKind.for_purpose(EventKind.Purpose.FILM))
+        film = EventKind.for_purpose(EventKind.Purpose.FILM)
+        self.fields['time'].initial = showing_time(film)
         self.helper = FormHelper()
         self.helper.form_method = "GET"
         self.helper.layout = Layout(
@@ -193,7 +190,6 @@ class BulkCreateForm(forms.Form):
                          'can be filled in later.</p>')),
             FormActions(Submit('save', 'Continue')))
 
-        film = EventKind.for_purpose(EventKind.Purpose.FILM)
         if film is not None:  # one in a group: a film made by hand elsewhere says nothing about the next batch
             self.fields['location'].initial = film.default_location_id or Event2019.objects.filter(
                 kind=film, group__isnull=False).order_by('-datetime_start', '-pk').values_list('location', flat=True).first()
@@ -393,19 +389,17 @@ def _charge_client(event, basics, film_showing, first):
 
 class PITRequestForm(forms.ModelForm):
     """A member asks for a PIT level, with a preferred time."""
+    #: The boxes after the level and the time, and what the button says. The Head Projectionist's version has its own.
+    more, save_label = (), 'Request PIT'
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.form_method = 'post'
-        self.helper.form_action = ''
         self.helper.form_tag = False
         self.helper.layout = Layout(
             Field('level'),
             Field('scheduled_for', css_class="form-control"),
-            FormActions(
-                Submit('save', 'Request PIT'),
-            )
-        )
+            *self.more,
+            FormActions(Submit('save', self.save_label)))
         super().__init__(*args, **kwargs)
 
     level = forms.ModelChoiceField(queryset=PITLevel.objects.all(), empty_label=None, label="PIT")
@@ -418,17 +412,7 @@ class PITRequestForm(forms.ModelForm):
 
 class PITRequestAdminForm(PITRequestForm):
     """The Head Projectionist's version: also approve and schedule."""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.helper.layout = Layout(
-            Field('level'),
-            Field('scheduled_for', css_class="form-control"),
-            Field('approved'),
-            FormActions(
-                Submit('save', 'Save changes'),
-            )
-        )
+    more, save_label = ('approved',), 'Save changes'
 
     scheduled_for = SplitDateTimeField(label="Date and time", required=True)
     approved = forms.BooleanField(label="Approve", required=False,

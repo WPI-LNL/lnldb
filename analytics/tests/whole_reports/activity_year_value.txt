@@ -1,0 +1,37 @@
+Event activity | Year over year | FY26 to FY27 to date | year-value-fy27
+STAT Events, FY27 to date = 6 (number) 1 in FY26, same dates
+STAT Service value, FY27 to date = 1250.00 (money) $595.00 in FY26, same dates
+STAT Department and external share, FY27 to date = 56.5 (percent) departments and external, over work that can be placed
+TABLE Who it was for | empty: No events in these periods.
+    Line (text) | FY26 (money) | FY27 to date (money) | Change from FY26, same dates (money, The latest column less the same stretch a year before)
+    Student organizations | 595.00 | 500.00 | -95.00
+    Departments and external | 300.00 | 650.00 | 650.00
+    LNL's own events | 0.00 | 0.00 | 0.00
+    Not classified | 0.00 | 100.00 | 100.00
+    All events | 895.00 | 1250.00 | 655.00
+TABLE Services | empty: No services booked.
+    Line (text) | FY26 (money) | FY27 to date (money) | Change from FY26, same dates (money, The latest column less the same stretch a year before)
+    Lighting | 340.00 | 400.00 | 60.00
+    Power | 0.00 | 50.00 | 50.00
+    Projection | 0.00 | 200.00 | 200.00
+    Sound | 555.00 | 600.00 | 345.00
+    All events | 895.00 | 1250.00 | 655.00
+TABLE Service tiers and add-ons | empty: Nothing was booked in these periods.
+    Line (text) | FY26 (money) | FY27 to date (money) | Change from FY26, same dates (money, The latest column less the same stretch a year before)
+    L2: Basic Dynamic Lighting | 340.00 | 400.00 | 60.00
+    Power Distribution | 0.00 | 50.00 | 50.00
+    Digital Projection | 0.00 | 200.00 | 200.00
+    S2: Basic Sound Event | 555.00 | 600.00 | 345.00
+    Hired-in gear, at cost | 0.00 | 400.00 | 400.00 -> not part of service value
+TABLE Clients | empty: No events in these periods.
+    Line (text) | FY26 (money) | FY27 to date (money) | Change from FY26, same dates (money, The latest column less the same stretch a year before)
+    Masque | 595.00 | 500.00 | -95.00 -> /db/clients/N/
+    Music Department | 300.00 | 300.00 | 300.00 -> /db/clients/N/
+    Example Theater | 0.00 | 350.00 | 350.00 -> /db/clients/N/
+    No client on file | 0.00 | 100.00 | 100.00
+    All events | 895.00 | 1250.00 | 655.00
+NOTE Each cell is service value, except hired-in gear, which is what it cost.
+NOTE Service value is what the events app would charge for LNL's own services and extras, after its discounts and fees: what the work is worth at full rates, whether or not anybody was billed for it. Prices are the ones frozen on the event when it was quoted or billed, or else its price list's. Hired-in gear, one-off charges and LNL's own gear rented out are left out.
+NOTE An event ticked LNL's own is LNL's own. Any other counts as its own category says, or else its client's. With no category that says, Workday fund 810 is a student organization and any other fund is a department or an outside client, billed at full rates. The fund is read from the event, or else from its client.
+NOTE Every approved event that ran, up to today; canceled and test events are left out. The Event Production / Projection switch does not apply: films count under the Projection service.
+NOTE The change compares FY27 to date with FY26, same dates.

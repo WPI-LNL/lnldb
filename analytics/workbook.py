@@ -32,7 +32,6 @@ from .models import ChargeKind, EquipmentType
 
 HIDDEN, HIDDEN_CHARGE = 'Hidden event', 'Hidden charge'
 MULTI_BILL = 'Multi-bill'
-NO_CLIENT = 'No client on file'
 #: Money as finance writes it: parentheses below zero, and $0 for nothing.
 MONEY = '$#,##0.00;($#,##0.00);$0'
 DATE = 'yyyy-mm-dd'
@@ -81,21 +80,25 @@ class Data:
             for column, value in enumerate(row, 1):
                 cell = sheet.cell(number, column)
                 _write(cell, value)
-                if column in looks:
+                if column not in looks:
+                    self._dress(cell, headers[column - 1], editable)
+                    looks[column] = cell._style
+                else:
                     cell._style = copy(looks[column])
-                    continue
-                header = headers[column - 1]
-                if header.endswith('$'):
-                    cell.number_format = MONEY
-                elif header == 'Date':
-                    cell.number_format = DATE
-                if header in ('Event ID', 'Date'):
-                    cell.alignment = Alignment(horizontal='left')  # clear of the name after it
-                if header in editable:
-                    cell.fill = EDIT_FILL
-                looks[column] = cell._style
         sheet.freeze_panes = 'A2'
         sheet.auto_filter.ref = 'A1:%s%d' % (get_column_letter(len(headers)), self.last)
+
+    @staticmethod
+    def _dress(cell, header, editable):
+        """How a cell under this heading looks: money or a date by the heading's own words, and yellow if it is to change."""
+        if header.endswith('$'):
+            cell.number_format = MONEY
+        elif header == 'Date':
+            cell.number_format = DATE
+        if header in ('Event ID', 'Date'):
+            cell.alignment = Alignment(horizontal='left')  # clear of the name after it
+        if header in editable:
+            cell.fill = EDIT_FILL
 
     def column(self, header):
         """The range a column is in, as a formula names it."""
@@ -191,7 +194,7 @@ def _events_sheet(book, work, clients, ask):
     rows, term_of = [], terms.finder()
     for number, item in enumerate(work, 2):
         seen, group = ask.may_see(item.event.pk), charts.client_group(item)
-        name = item.client.name if item.client is not None else NO_CLIENT
+        name = item.client.name if item.client is not None else charts.NO_CLIENT
         if seen and item.client is not None and clients[item.client.pk][1] == group:
             group = Formula("=INDEX('Clients'!$B$2:$B$%d,MATCH($E%d,'Clients'!$A$2:$A$%d,0))" % (last, number, last))
         rows.append([short_year(fiscal_year_for(item.day)), item.event.pk, item.event.event_name if seen else HIDDEN,

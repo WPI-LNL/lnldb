@@ -10,6 +10,11 @@ from events.tell import tell_now, ways
 from .models import KeyRing, TempCard, TempIDSettings
 
 
+def _report(sent):
+    """What a job says it did; nothing when it sent nothing."""
+    return '%d reminder%s sent.' % (sent, '' if sent == 1 else 's') if sent else ''
+
+
 def _remind(row, person, today, subject, body):
     """Remind someone about a card or a ring, and note the day on it. It is noted before they are told, so a run cut
     short can't remind twice in a day, and put back when telling them fails, so the next run tries again. Someone who
@@ -42,8 +47,8 @@ def remind_temp_cards():
                        'You still have LNL\'s temp card %s, which was for %s to %s. Please give it back to an officer.' % (
                            card, loan.starts, loan.ends))
 
-    sent = each(TempCard.objects.filter(state=TempCard.OUT, holder__isnull=False).select_related('holder'), remind)
-    return '%d reminder%s sent.' % (sent, '' if sent == 1 else 's') if sent else ''
+    return _report(each(TempCard.objects.filter(state=TempCard.OUT, holder__isnull=False).select_related('holder'),
+                        remind))
 
 
 @daily('remind-key-rings', hour=10)
@@ -65,5 +70,4 @@ def remind_key_rings():
 
     rings = KeyRing.objects.filter(holder__isnull=False, owner__isnull=False, since__isnull=False,
                                    remind_days__gt=0).select_related('holder', 'owner')
-    sent = each(rings, remind)
-    return '%d reminder%s sent.' % (sent, '' if sent == 1 else 's') if sent else ''
+    return _report(each(rings, remind))

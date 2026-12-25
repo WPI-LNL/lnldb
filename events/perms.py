@@ -92,7 +92,8 @@ def _leads_to(obj, path, user):
     if not rest:
         rows = loaded(found)
         if rows is None:
-            return user.pk in _kept(obj, name, lambda: set(found.values_list('pk', flat=True)))
+            # Under a name of their own: the relation's name is where its rows are kept (``_rows``)
+            return user.pk in _kept(obj, name + ' ids', lambda: set(found.values_list('pk', flat=True)))
         return user in rows
     rows = _rows(obj, name)
     # A third step (the people of a client's associated clients) has always been taken only from a lone row.

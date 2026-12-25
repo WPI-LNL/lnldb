@@ -11,10 +11,10 @@ from finance.models import ZERO, ClientType, dollars
 from finance.reports import Column, plural
 
 from . import charts
-from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, COUNTS, FEE, GRAY, LINES, MONEY, MOST, NO_TERM, NOTHING, PER,
-                     PURPLE, STACKED, VALUE_NOTES, YEAR_BEFORE, YEARS, Answer, Chart, Choice, Select, Series, biggest,
-                     client_group, columns, counting_for, drop_empty_no_term, during, none_seen, served, started_terms,
-                     tile)
+from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, COUNTS, FEE, GRAY, LINES, MONEY, MOST, NO_CLIENT, NO_TERM, NOTHING,
+                     PER, PURPLE, STACKED, VALUE_NOTES, YEAR_BEFORE, YEARS, Answer, Chart, Choice, Select, Series,
+                     biggest, client_group, columns, counting_for, drop_empty_no_term, during, none_seen, served,
+                     started_terms, tile)
 
 TITLE = 'Overview'
 #: What the foot of the tab says.
@@ -30,7 +30,6 @@ TOP_CLIENTS = 10
 OTHER, NOTHING_BOOKED = 'Other', 'Nothing booked'
 #: The first chart's group for LNL's fee on hired-in gear, which belongs to no service.
 RENTAL_FEE = 'Rental fee'
-NO_CLIENT = 'No client on file'
 #: The steps either side of a term's weeks.
 BEFORE_CLASSES, AFTER_CLASSES = 'Before classes', 'After classes'
 

@@ -239,7 +239,7 @@ class TempIDForm(forms.ModelForm):
     def clean(self):
         data = super().clean()
         if not (data.get('starts') and data.get('ends')):
-            dates = suggest(data.get('events') or [])
+            dates = suggest(data.get('events') or [], self.fields['events'].widget.settings)
             if dates:
                 data['starts'] = data.get('starts') or dates[0]
                 data['ends'] = data.get('ends') or dates[1]

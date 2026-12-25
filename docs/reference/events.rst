@@ -89,7 +89,7 @@ scheduled jobs and finance depend on exactly these.
 when, from, to, why). Each move has its own permission; ``workflow.MOVES`` is the table. ``events/views/steps.py`` has
 the pages, and ``steps.buttons`` decides what the event page offers: the likely next step as a button, and the unusual
 ones (Reopen, Cancel, going back a step) under *More*, with the workorder PDF, 25Live and Duplicate. Someone *More*
-would hold nothing for is not shown it (``more_menu`` in ``views.flow.viewevent``). Warnings (no payer and no client, a missing report,
+would hold nothing for is not shown it (``_more_links`` in ``views.flow`` and ``steps.buttons``). Warnings (no payer and no client, a missing report,
 an event that isn't over, a bill that isn't paid) never stop a move. Some ask for a reason. An empty payer means the
 first client pays, so confirming one with no payer asks for a reason only when it has no client either; with several
 clients it says which one will be billed, without asking. The log keeps the reason and what the person was warned about
@@ -840,7 +840,7 @@ Once an event has happened, a scheduled job emails its requester the post-event 
 box is off, its kind isn't client facing or is priced from its pull list, it is LNL's own or it ended more than 30 days
 ago. ``events/surveys.py`` has the rules: the requester, the client's people and anyone with the emailed link can
 answer, signed in, once each, for 60 days, whether the event is closed or not. The Survey row on the event page's
-Detail tab goes by the same rule (``surveys.due``): *Sent*, *Will be sent* only while the job could still pick the event
+Detail tab goes by the same rule (``surveys.plan``, which a test holds to ``surveys.due``): *Sent*, *Will be sent* only while the job could still pick the event
 up, and otherwise *Will not be sent*, with the reason when it is only that the requester has no email address. Each answer is emailed to the VP's list,
 with a link to the event's Survey tab. The Surveys page's response rate is out of the past year's events whose requester is asked (``surveys.asked``: the box on, a requester with an email address, not canceled with its costs billed), plus any other that was answered anyway. A page that comes back because a question was missed keeps the ratings already
 picked.

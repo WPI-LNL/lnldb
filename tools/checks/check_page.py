@@ -18,6 +18,7 @@ The pictures go in ``runtime/checks/``. They show whatever is in your database, 
 data. ``--clean`` deletes them.
 """
 import argparse
+import itertools
 import json
 import re
 import socket
@@ -185,23 +186,21 @@ def check_pages(address, cookie, options, out):
     clean = True
     with sync_playwright() as playwright:
         browser = open_browser(playwright)
-        for size in options.size:
+        for size, theme in itertools.product(options.size, options.theme):
             width, height = SIZES[size]
-            for theme in options.theme:
-                # Theme "auto", the site's default, follows the browser's color scheme.
-                context = browser.new_context(viewport={'width': width, 'height': height}, color_scheme=theme,
-                                              has_touch=size == 'phone', is_mobile=size == 'phone')
-                if cookie:
-                    context.add_cookies([{**cookie, 'url': address}])
-                for path in options.paths:
-                    picture = out / picture_name(path, size, theme)
-                    problems = check_one(context, address, path, picture)
-                    clean = clean and not problems
-                    print('%-7s %s  %s, %s' % ('PROBLEM' if problems else 'ok', path, size, theme))
-                    for problem in problems:
-                        print('          ' + problem)
-                    sys.stdout.flush()
-                context.close()
+            # Theme "auto", the site's default, follows the browser's color scheme.
+            context = browser.new_context(viewport={'width': width, 'height': height}, color_scheme=theme,
+                                          has_touch=size == 'phone', is_mobile=size == 'phone')
+            if cookie:
+                context.add_cookies([{**cookie, 'url': address}])
+            for path in options.paths:
+                problems = check_one(context, address, path, out / picture_name(path, size, theme))
+                clean = clean and not problems
+                print('%-7s %s  %s, %s' % ('PROBLEM' if problems else 'ok', path, size, theme))
+                for problem in problems:
+                    print('          ' + problem)
+                sys.stdout.flush()
+            context.close()
         browser.close()
     return clean
 

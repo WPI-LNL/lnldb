@@ -140,11 +140,9 @@ class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
         return super().get_form_initial(step)
 
     def get_form_kwargs(self, step=None):
-        if self.request.user.addr and step == '1':
-            return {'has_address': True}
-        elif step == '1':
-            return {'has_address': False}
-        elif step == '2':
+        if step == '1':
+            return {'has_address': bool(self.request.user.addr)}
+        if step == '2':
             return {'onboarding': True}
         return {}
 

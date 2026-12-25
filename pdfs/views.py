@@ -151,17 +151,16 @@ def get_quote_data(event, document=None, by=None):
         'expiry_date': timezone.now() + datetime.timedelta(days=7)
     }
     if is_event2019 and event.uses_new_discounts:
+        # Every one of ``categories`` has a line: they were gathered from the lines.
         for category in categories:
-            service_instances, extra_instances = services.get(category.pk, []), extras.get(category.pk, [])
-            if service_instances or extra_instances:
-                event_data['categories'].append({
-                    'category': category,
-                    'service_instances': service_instances,
-                    'extra_instances': extra_instances,
-                    'discounts': event.get_discount_values(category=category),
-                    'fees': event.get_fee_values(category=category),
-                    'total': event.category_subtotal(category)
-                })
+            event_data['categories'].append({
+                'category': category,
+                'service_instances': services.get(category.pk, []),
+                'extra_instances': extras.get(category.pk, []),
+                'discounts': event.get_discount_values(category=category),
+                'fees': event.get_fee_values(category=category),
+                'total': event.category_subtotal(category)
+            })
     else:
         event_data['extras'] = {cat: extras[cat.pk] for cat in categories if cat.pk in extras}
     return event_data

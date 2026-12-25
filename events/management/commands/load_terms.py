@@ -15,6 +15,7 @@ calendar a date came from, or one to check); the command doesn't store it.
 """
 import csv
 import datetime
+from collections import Counter
 from pathlib import Path
 
 import reversion
@@ -22,8 +23,12 @@ from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from events.visibility import Visibility
+
 DATA = Path(__file__).resolve().parents[2] / 'data'
 TERMS, DAYS = DATA / 'wpi_terms.csv', DATA / 'wpi_days.csv'
+#: What loading one row of the terms file did.
+ADDED, CHANGED, KEPT = 'added', 'changed', 'kept'
 
 
 def _day(text):
@@ -52,44 +57,59 @@ class Command(BaseCommand):
                             help="Set a term already there with other dates to the file's dates.")
 
     def handle(self, *args, **options):
-        from events.models import CalendarNote, Term
-
-        dry, update = options['dry_run'], options['update']
-        added = changed = kept = notes = 0
+        dry = options['dry_run']
         with transaction.atomic(), reversion.create_revision():
             reversion.set_comment('Loaded from events/data/ (load_terms)')
-            for letter, year, start, end in read_terms():
-                term = Term.objects.filter(term=letter, year=year).first()
-                if term is None:
-                    term = Term(term=letter, year=year, classes_start=start, classes_end=end)
-                    added += 1
-                elif (term.classes_start, term.classes_end) == (start, end):
-                    continue
-                elif update:
-                    self.stdout.write('%s: %s to %s, was %s to %s' % (term.code, start, end, term.classes_start,
-                                                                      term.classes_end))
-                    term.classes_start, term.classes_end = start, end
-                    changed += 1
-                else:
-                    self.stdout.write('%s kept as it is (%s to %s); the file says %s to %s. --update to change it.'
-                                      % (term.code, term.classes_start, term.classes_end, start, end))
-                    kept += 1
-                    continue
-                try:
-                    term.full_clean()
-                except ValidationError as error:
-                    raise CommandError('%s in %s: %s' % (term.code, TERMS.name, '; '.join(error.messages))) from error
-                if not dry:
-                    term.save()
-            for title, start, end in read_days():
-                if CalendarNote.objects.filter(title=title, start=start).exists():
-                    continue
-                note = CalendarNote(title=title, start=start, end=end, audience='public')
-                note.full_clean()
-                notes += 1
-                if not dry:
-                    note.save()
+            terms = self.add_terms(options['update'], dry)
+            notes = self.add_days(dry)
             if dry:
                 transaction.set_rollback(True)
-        self.stdout.write('%s%d terms added, %d changed, %d kept as they were; %d academic days added.'
-                          % ('Dry run, nothing saved: ' if dry else '', added, changed, kept, notes))
+        self.stdout.write('%s%d terms added, %d changed, %d kept as they were; %d academic days added.' % (
+            'Dry run, nothing saved: ' if dry else '', terms[ADDED], terms[CHANGED], terms[KEPT], notes))
+
+    def add_terms(self, update, dry):
+        """Add or change the terms of the file, and count how many were added, changed and kept as they were."""
+        counts = Counter()
+        for row in read_terms():
+            term, what = self.term_from(*row, update=update)
+            counts[what] += 1
+            if term is None:
+                continue
+            try:
+                term.full_clean()
+            except ValidationError as error:
+                raise CommandError('%s in %s: %s' % (term.code, TERMS.name, '; '.join(error.messages))) from error
+            if not dry:
+                term.save()
+        return counts
+
+    def term_from(self, letter, year, start, end, update):
+        """One row of the file as the ``Term`` to save and what saving it does (``ADDED`` or ``CHANGED``). No term for
+        one typed in with other dates and left alone (``KEPT``), nor for one that is there already (None)."""
+        from events.models import Term
+        term = Term.objects.filter(term=letter, year=year).first()
+        if term is None:
+            return Term(term=letter, year=year, classes_start=start, classes_end=end), ADDED
+        if (term.classes_start, term.classes_end) == (start, end):
+            return None, None
+        if not update:
+            self.stdout.write('%s kept as it is (%s to %s); the file says %s to %s. --update to change it.'
+                              % (term.code, term.classes_start, term.classes_end, start, end))
+            return None, KEPT
+        self.stdout.write('%s: %s to %s, was %s to %s' % (term.code, start, end, term.classes_start, term.classes_end))
+        term.classes_start, term.classes_end = start, end
+        return term, CHANGED
+
+    def add_days(self, dry):
+        """Add the days of the file that aren't notes yet, as public calendar notes. Returns how many."""
+        from events.models import CalendarNote
+        added = 0
+        for title, start, end in read_days():
+            if CalendarNote.objects.filter(title=title, start=start).exists():
+                continue
+            note = CalendarNote(title=title, start=start, end=end, audience=Visibility.PUBLIC)
+            note.full_clean()
+            added += 1
+            if not dry:
+                note.save()
+        return added

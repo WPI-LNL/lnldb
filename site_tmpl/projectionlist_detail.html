@@ -1,4 +1,3 @@
-
 {% extends 'base_admin.html' %}
 {% load permissionif %}
 {% block title %}{{h2}} | Lens and Lights at WPI{% endblock %}
@@ -22,14 +21,7 @@
     </tr></thead>
     <tbody>
     {% for user in current_users %}
-        {% if user.expired %}
-            <tr class="table-danger">
-        {% elif user.expiring %}
-            <tr class="table-warning">
-        {% else %}
-            <tr>
-        {% endif %}
-                
+            <tr{% if user.expired %} class="table-danger"{% elif user.expiring %} class="table-warning"{% endif %}>
                 <td>
                     {% permission request.user has 'projection.edit_pits' %}
                         <a href="{% url "projection:edit" user.id %}">{{ user.user }}</a>

@@ -224,6 +224,12 @@ class LetterTests(SimpleTestCase):
         html = letters.to_html('[a](https://lnl.wpi.edu "<p <a")')
         self.assertEqual(html.count('style='), 2)  # the paragraph's and the link's
 
+    def test_a_list_is_indented_whether_bulleted_or_numbered(self):
+        self.assertIn('<ul style="margin:0 0 16px; padding-left:22px;">', letters.to_html('- one\n- two'))
+        self.assertIn('<ol style="margin:0 0 16px; padding-left:22px;">', letters.to_html('1. one\n2. two'))
+        # The welcome's meetings are a list, so the email a new member gets has it
+        self.assertIn('<ul style="margin:0 0 16px; padding-left:22px;">', previews.build('welcome', ('Hi', '{meetings}'))[1])
+
     def test_links_and_addresses(self):
         html = letters.to_html('See https://lnl.wpi.edu/list. Write to lnl-s@wpi.edu or [us](https://lnl.wpi.edu/contact).')
         self.assertIn('<p style="margin:0 0 16px;">', html)
@@ -348,6 +354,13 @@ class LetterEditorTests(ViewTestCase):
         self.client.post(self.url, {'put_back': 'first'})
         letter, kind = Letter.objects.get(key='welcome'), letters.KINDS['welcome']
         self.assertEqual((letter.subject, letter.body), (kind.subject, kind.body))
+
+    def test_a_letter_never_saved_has_nothing_to_put_back(self):
+        from emails.models import Letter
+        self.may_edit()
+        Letter.objects.filter(key='welcome').delete()
+        self.assertEqual(self.client.post(self.url, {'put_back': 'first'}).status_code, 404)
+        self.assertFalse(Letter.objects.filter(key='welcome').exists())
 
     def test_the_script_shows_only_the_latest_draft(self):
         """A browser showed it: on a slow line the answer to earlier words came last, and the preview went back to them.

@@ -1,0 +1,38 @@
+Event activity | Term over term | A25 to A26 to date | term-count-fy27
+STAT Events, A26 to date = 6 (number) 1 in A25, same point
+STAT Service value, A26 to date = 1250.00 (money) $595.00 in A25, same point
+STAT Department and external share, A26 to date = 56.5 (percent) departments and external, over work that can be placed
+TABLE Who it was for | empty: No events in these periods.
+    Line (text) | A25 (number) | B25 (number) | C26 (number) | D26 (number) | E1-26 (number) | E2-26 (number) | A26 to date (number) | Change from A25, same point (number, The latest column less the same stretch a year before)
+    Student organizations | 1 | 0 | 0 | 0 | 0 | 0 | 2 | 1
+    Departments and external | 0 | 0 | 1 | 0 | 0 | 0 | 2 | 2
+    LNL's own events | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1
+    Not classified | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1
+    All events | 1 | 0 | 1 | 0 | 0 | 0 | 6 | 5
+TABLE Services | empty: No services booked.
+    Line (text) | A25 (number) | B25 (number) | C26 (number) | D26 (number) | E1-26 (number) | E2-26 (number) | A26 to date (number) | Change from A25, same point (number, The latest column less the same stretch a year before)
+    Lighting | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0
+    Power | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1
+    Projection | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2
+    Sound | 1 | 0 | 1 | 0 | 0 | 0 | 2 | 1
+    All events | 1 | 0 | 1 | 0 | 0 | 0 | 6 | 5
+TABLE Service tiers and add-ons | empty: Nothing was booked in these periods.
+    Line (text) | A25 (number) | B25 (number) | C26 (number) | D26 (number) | E1-26 (number) | E2-26 (number) | A26 to date (number) | Change from A25, same point (number, The latest column less the same stretch a year before)
+    L2: Basic Dynamic Lighting | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0
+    Power Distribution | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1
+    Digital Projection | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2
+    S2: Basic Sound Event | 1 | 0 | 1 | 0 | 0 | 0 | 2 | 1
+    Hired-in gear (items) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2
+TABLE Clients | empty: No events in these periods.
+    Line (text) | A25 (number) | B25 (number) | C26 (number) | D26 (number) | E1-26 (number) | E2-26 (number) | A26 to date (number) | Change from A25, same point (number, The latest column less the same stretch a year before)
+    Masque | 1 | 0 | 0 | 0 | 0 | 0 | 3 | 2 -> /db/clients/N/
+    Music Department | 0 | 0 | 1 | 0 | 0 | 0 | 1 | 1 -> /db/clients/N/
+    Example Theater | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 -> /db/clients/N/
+    No client on file | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1
+    All events | 1 | 0 | 1 | 0 | 0 | 0 | 6 | 5
+NOTE Each cell counts events; under Services, the events that used it; under service tiers and add-ons, how many were booked; for hired-in gear, how many items were hired.
+NOTE Service value is what the events app would charge for LNL's own services and extras, after its discounts and fees: what the work is worth at full rates, whether or not anybody was billed for it. Prices are the ones frozen on the event when it was quoted or billed, or else its price list's. Hired-in gear, one-off charges and LNL's own gear rented out are left out.
+NOTE An event ticked LNL's own is LNL's own. Any other counts as its own category says, or else its client's. With no category that says, Workday fund 810 is a student organization and any other fund is a department or an outside client, billed at full rates. The fund is read from the event, or else from its client.
+NOTE Every approved event that ran, up to today; canceled and test events are left out. The Event Production / Projection switch does not apply: films count under the Projection service.
+NOTE Terms are WPI's own dates, typed in under Terms and meetings on the Secretary tab. Each counts from its first day of classes until the next begins, so a break goes with the term before it; A counts from the day after E-Term 2 ends, so orientation is A, and C from January 1. Each term is in the fiscal year its classes start in.
+NOTE The change compares A26 to date with A25, same point.

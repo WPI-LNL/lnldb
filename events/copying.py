@@ -22,6 +22,7 @@ from events.making import prepare, settle
 from events.models import (BaseEvent, Event2019, EventAttachment, EventGroup, EventLocation, EventOccurrence,
                            EventArbitrary, ExtraInstance, LocationRole, Position, PositionArea, PullItem, Rental,
                            ServiceAnswer, ServiceInstance, ServicePrice)
+from events.progress import plural
 from events.states import OFF, State
 from events.tell import link_to, tell as send
 from events.visibility import is_hidden
@@ -204,14 +205,19 @@ def _copy_positions(event, copy, days, what, parts, positions_from):
             what.people.setdefault(person, []).append((position.job, copy))
 
 
+def _stored(attachment):
+    """An attachment's file read into a new one of the same name, or None for one that is only a link."""
+    if not attachment.attachment:
+        return None
+    with attachment.attachment.open('rb') as stored:
+        return ContentFile(stored.read(), name=os.path.basename(attachment.file_name))
+
+
 def _copy_files(event, copy):
     """Copies of its files, so deleting one event's leaves the other's."""
     for attachment in event.attachments.all():
         try:
-            contents = None
-            if attachment.attachment:
-                with attachment.attachment.open('rb') as stored:
-                    contents = ContentFile(stored.read(), name=os.path.basename(attachment.file_name))
+            contents = _stored(attachment)
         except FileNotFoundError:
             continue  # the row outlived its file
         new = EventAttachment.objects.create(
@@ -269,5 +275,5 @@ def tell(people):
         lines = ['- %s for %s, %s: %s' % (role, event.event_name, event.datetime_nice, link_to(event))
                  for role, event in given if not event.is_test]
         if lines:
-            send([person], 'You have a position on %d event%s' % (len(lines), '' if len(lines) == 1 else 's'),
+            send([person], 'You have a position on %s' % plural(len(lines), 'event'),
                  'You have been put down for:\n\n' + '\n'.join(lines))

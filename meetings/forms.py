@@ -21,6 +21,7 @@ from events.models import Event2019, Location
 from meetings import notices
 from meetings.models import (CCNoticeSend, Meeting, MeetingAnnounce, MeetingType, MtgAttachment, TermMeeting,
                              get_default_email)
+from meetings.terms import length_of
 
 
 #: The most meetings one New may make, the first included, so a wrong "until" date cannot fill a year.
@@ -47,8 +48,7 @@ def meeting_defaults():
         by_type.setdefault(row.meeting_type_id, []).append({
             'first': row.term.classes_start.isoformat(), 'last': row.term.classes_end.isoformat(), 'day': row.day,
             'start': row.start.strftime('%H:%M'), 'location': str(row.location_id or ''),
-            'minutes': int((datetime.datetime.combine(datetime.date.min, row.end) -
-                            datetime.datetime.combine(datetime.date.min, row.start)).total_seconds() // 60),
+            'minutes': int(length_of(row).total_seconds() // 60),
         })
     kinds = MeetingType.objects.filter(archived=False).annotate(last=Subquery(
         Meeting.objects.filter(meeting_type=OuterRef('pk')).order_by('-datetime').values('pk')[:1]))

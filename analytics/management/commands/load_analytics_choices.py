@@ -35,14 +35,21 @@ class Command(BaseCommand):
         parser.add_argument('--dry-run', action='store_true', help='say what would change, and change nothing')
         parser.add_argument('--replace', action='store_true', help='change clients that already have a category too')
 
-    def handle(self, *args, **options):
+    @staticmethod
+    def read(path):
+        """What the file holds: ``(all of it, its (client, type) rows, the types those rows name)``."""
         try:
-            with open(options['file'], encoding='utf-8') as f:
+            with open(path, encoding='utf-8') as f:
                 loaded = json.load(f)
                 rows = [(row['client'], row['type']) for row in loaded['client_types']]
-                given = {given_type for _, given_type in rows}
+                return loaded, rows, {given_type for _, given_type in rows}
         except (OSError, ValueError, KeyError, TypeError) as error:
-            raise CommandError("Couldn't read client_types from %s: %r" % (options['file'], error))
+            raise CommandError("Couldn't read client_types from %s: %r" % (path, error))
+
+    @staticmethod
+    def categories_for(given):
+        """The first category that counts as each thing, by what it counts as. It stops at a type the file names that
+        nobody knows, or that no category counts as."""
         unknown = sorted(str(name) for name in given - set(TYPES))
         if unknown:
             raise CommandError('No such type: %s. Use %s.' % (', '.join(unknown), ', '.join(TYPES)))
@@ -52,6 +59,11 @@ class Command(BaseCommand):
         nowhere = sorted(name for name in given if TYPES[name] and TYPES[name] not in categories)
         if nowhere:
             raise CommandError('No client category counts as: %s. Set one in the admin.' % ', '.join(nowhere))
+        return categories
+
+    def handle(self, *args, **options):
+        loaded, rows, given = self.read(options['file'])
+        categories = self.categories_for(given)
         done, kept, missing = 0, [], []
         with transaction.atomic(), reversion.create_revision():
             reversion.set_comment('Category loaded from a file')

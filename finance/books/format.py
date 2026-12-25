@@ -18,6 +18,7 @@ How a link is written depends on what it points at (``Col.how``):
 - ``file``: a stored file's name, kept under ``files/`` in the zip at that name.
 """
 import datetime
+import hashlib
 import json
 from decimal import Decimal
 
@@ -316,6 +317,39 @@ LEFT_OUT = {
 #: The files in the zip besides the sheets.
 README, MANIFEST, TOTALS, FILES = 'README.txt', 'manifest.json', 'totals.csv', 'files/'
 TOTALS_COLUMNS = ['figure', 'of', 'value']
+
+#: The figures in totals.csv that add the entries up three ways (``of`` is a fund's slug, a funding request line's id
+#: in the file, or a fiscal year), and the start of the one for a year's Balances (``balances FY2027``).
+BY_FUND, BY_LINE, BY_YEAR = 'entries by fund', 'entries by funding request line', 'entries by fiscal year'
+BALANCES = 'balances FY'
+
+
+def entry_figures(by_fund, by_line, by_year):
+    """The rows of totals.csv that add the entries up, from each sum as ``{of: amount}``. The export writes these and the
+    import works them out again from what it loaded."""
+    return [(figure, str(of), encode(None, total))
+            for figure, sums in ((BY_FUND, by_fund), (BY_LINE, by_line), (BY_YEAR, by_year))
+            for of, total in sorted(sums.items())]
+
+
+def balance_figures(snapshot):
+    """One year's Balances (``finance.balances.snapshot``) as ``[(of, value)]`` for totals.csv: each account's cash at
+    both ends of the year and what is not filed, then each of its funds."""
+    rows = []
+    for code, figures in sorted(snapshot['accounts'].items()):
+        rows += [('%s %s' % (code, what), figures[what] or '') for what in ('opening_cash', 'cash', 'unfiled')]
+        rows += [('%s fund %s' % (code, fund), value or '') for fund, value in sorted(figures['funds'].items())]
+    return rows
+
+
+def file_sha256(fileobj):
+    """The SHA-256 of a whole file open for reading, as hex. The file is left at its start."""
+    fileobj.seek(0)
+    digest = hashlib.sha256()
+    for chunk in iter(lambda: fileobj.read(1 << 20), b''):
+        digest.update(chunk)
+    fileobj.seek(0)
+    return digest.hexdigest()
 
 
 def encode(field, value):

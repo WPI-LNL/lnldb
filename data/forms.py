@@ -99,30 +99,17 @@ class FieldAccessForm(forms.ModelForm):
             return
         instance = kwargs.get('instance', None)
         # Rules can be on the form or on the model.
-        access_levels = list()
-        for FieldAccess in (getattr(self, 'FieldAccess', None),
-                            getattr(self.Meta.model, 'FieldAccess', None)):
-            if not FieldAccess:
-                continue
-            for attr in dir(FieldAccess):
-                if attr.startswith('_'):
-                    continue
-                access_levels += [getattr(FieldAccess, attr)]
-        enable = []
-        exclude = []
-        for level in access_levels:
-            if not level.rule(self.user, instance):
-                continue
-            if level.enable:
-                enable += level.enable
-            if level.exclude:
-                exclude += level.exclude
+        holders = [getattr(self, 'FieldAccess', None), getattr(self.Meta.model, 'FieldAccess', None)]
+        levels = [getattr(holder, name) for holder in holders if holder for name in dir(holder) if not name.startswith('_')]
+        passing = [level for level in levels if level.rule(self.user, instance)]
+        enable = [name for level in passing for name in level.enable or ()]
+        exclude = [name for level in passing for name in level.exclude or ()]
 
         # Remove the excluded fields, and make every field that wasn't enabled read-only.
         for field_name, field in list(self.fields.items()):
-            if exclude and field_name in exclude:
+            if field_name in exclude:
                 self.fields.pop(field_name)
-            elif not enable or field_name not in enable:
+            elif field_name not in enable:
                 field.widget.attrs['readonly'] = 'readonly'
                 field.widget.attrs['disabled'] = 'disabled'
                 field.disabled = True

@@ -1,5 +1,5 @@
-/* The purchase order review page: ticking a line in or out, what the button
-   says it will do, and applying a suggestion chip. */
+/* The purchase order review page: ticking a line in or out, and what the button
+   says it will do. A suggestion chip is applied by routing.js. */
 (function ($) {
     'use strict';
 
@@ -65,31 +65,6 @@
     $(window).on('pageshow', function () {
         $apply.removeClass('fin-busy');
         recalc();
-    });
-
-    function escapeHtml(text) {
-        return $('<div>').text(text).html();
-    }
-
-    /* The same as a queue row's chips: fill the box the chip names. */
-    $form.on('click', '.fin-suggest', function () {
-        var $badge = $(this);
-        var targetId = $badge.data('target');
-        var value = String($badge.data('value'));
-        if (!targetId) { return; }
-
-        var hiddenId = String(targetId).replace(/_text$/, '');
-        if (hiddenId !== targetId && $('#' + hiddenId + '_on_deck').length) {
-            // The label is injected into the deck as HTML by ajax_select.js.
-            $('#' + hiddenId).trigger('didAddPopup',
-                                      [value, escapeHtml(String($badge.data('label') || ''))]);
-            $badge.addClass('fin-suggest-applied');
-            return;
-        }
-        var $target = $('#' + targetId);
-        if (!$target.length) { return; }
-        $target.val(value).trigger('change');
-        $badge.addClass('fin-suggest-applied');
     });
 
     recalc();

@@ -174,6 +174,10 @@ class SecretaryTermsTests(ViewTestCase):
         form = response.context['formset'].forms[0]
         self.assertEqual((form.initial['meeting_type'], form.initial['location']), (self.gbm.pk, self.room.pk))
         self.assertFalse(TermMeeting.objects.filter(term=self.b).exists())
+        # Only the term the page offers is copied. Any other opens with a row for each public type, as with none.
+        for other in (self.b.pk, 0, 'x', ''):
+            rows = [form.initial for form in self.client.get(url, {'copy': other}).context['formset'].forms]
+            self.assertEqual(rows, [{'meeting_type': self.gbm.pk}, {'meeting_type': self.exec.pk}], other)
 
     def test_last_terms_meetings_saved_unchanged_are_saved(self):
         self.grant('change_term')

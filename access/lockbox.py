@@ -33,6 +33,11 @@ def allowed(ring, kind):
     return (ring.holder is None) == (kind == BoxEvent.OUT)
 
 
+def where_it_is(ring):
+    """What to say when ``allowed`` refuses a move."""
+    return "Key ring %s is %s." % (ring, "in the box" if ring.holder is None else "out")
+
+
 @transaction.atomic
 def move(ring, kind, by, in_box, to=None, shown=None):
     """Check ``ring`` out to ``by``, in, or hand it off to ``to``, with ``in_box`` the rings ticked as in the box
@@ -40,7 +45,7 @@ def move(ring, kind, by, in_box, to=None, shown=None):
     for want of a tick. Raises ValueError if the ring isn't where that needs it to be."""
     ring = KeyRing.objects.select_for_update().select_related('owner').get(pk=ring.pk)
     if not allowed(ring, kind):
-        raise ValueError("Key ring %s is %s." % (ring, "in the box" if ring.holder is None else "out"))
+        raise ValueError(where_it_is(ring))
     if kind == BoxEvent.HAND_OFF and (to is None or to == ring.holder):
         raise ValueError("Hand it off to someone other than who has it.")
     if kind == BoxEvent.HAND_OFF and not may_hold(to):

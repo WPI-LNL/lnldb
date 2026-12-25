@@ -7,7 +7,7 @@ from django.utils.timesince import timesince, timeuntil
 
 from events.checkin import closes_at
 from events.crew import chief_gaps, still_out
-from events.states import REVIEWABLE, State
+from events.states import REVIEWABLE, SETTLED, State
 
 
 def plural(n, word):
@@ -24,7 +24,7 @@ def tab_flags(event, now=None):
     """
     now = now or timezone.now()
     # A rental of LNL's gear past its return with something not back, at any stage until it is closed or called off
-    if event.datetime_end <= now and event.state not in (State.CLOSED, State.CANCELLED, State.DECLINED):
+    if event.datetime_end <= now and event.state not in SETTLED:
         out = sum(row.quantity for row in still_out(event))
         if out:
             return {'gear': '%d not back' % out}

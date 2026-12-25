@@ -110,15 +110,7 @@
         </div>
         <hr class="double">
         <table class="category">
-            <tr>
-                <th>Quantity</th>
-                <th>Item/Package</th>
-                <th>Unit Price/Percent</th>
-                <th>Total Price</th>
-            </tr>
-            <tr>
-                <td colspan="4" class="double"></td>
-            </tr>
+            {% include "pdf_templates/invoice-2025-columns.html" %}
 
             {% for si in category.service_instances %}
             <tr>
@@ -180,15 +172,7 @@
         </div>
         <hr class="double">
         <table class="category">
-            <tr>
-                <th>Quantity</th>
-                <th>Item/Package</th>
-                <th>Unit Price/Percent</th>
-                <th>Total Price</th>
-            </tr>
-            <tr>
-                <td colspan="4" class="double"></td>
-            </tr>
+            {% include "pdf_templates/invoice-2025-columns.html" %}
             {% for line in event.gear_lines %}
             <tr>
                 <td>{{ line.quantity|intcomma }}</td>
@@ -219,15 +203,7 @@
         </div>
         <hr class="double">
         <table class="category">
-            <tr>
-                <th>Quantity</th>
-                <th>Item/Package</th>
-                <th>Unit Price/Percent</th>
-                <th>Total Price</th>
-            </tr>
-            <tr>
-                <td colspan="4" class="double"></td>
-            </tr>
+            {% include "pdf_templates/invoice-2025-columns.html" %}
             {% for rental in event.rentals.all %}
             {% if rental.rental_fee_applied %}
             <tr>
@@ -275,15 +251,7 @@
         </div>
         <hr class="double">
         <table class="category">
-            <tr>
-                <th>Quantity</th>
-                <th>Item/Package</th>
-                <th>Unit Price/Percent</th>
-                <th>Total Price</th>
-            </tr>
-            <tr>
-                <td colspan="4" class="double"></td>
-            </tr>
+            {% include "pdf_templates/invoice-2025-columns.html" %}
             {% for oo in event.oneoffs.all %}
             <tr>
                 <td>{{ oo.key_quantity|intcomma }}</td>

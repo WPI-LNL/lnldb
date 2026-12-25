@@ -47,7 +47,11 @@ def span(events):
 def suggest(events, settings=None):
     """The dates to suggest for ``events``: the set days before the first occurrence to the set days after the last
     (``TempIDSettings.days_before`` and ``days_after``)."""
-    days = span(events)
+    return around(span(events), settings)
+
+
+def around(days, settings=None):
+    """The dates to suggest for a ``span`` of days worked out already; None for no days."""
     if not days:
         return None
     settings = settings or TempIDSettings.load()

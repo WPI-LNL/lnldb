@@ -290,7 +290,7 @@ def revenue_by_client(fiscal_year=None, is_projection=None, limit=8, rows=None):
         amount = sum((a for _, a in remainder), Decimal('0.00'))
         out.append({'label': '%s others' % len(remainder), 'amount': amount,
                     'entries': sum(shows[name] for name, _ in remainder),
-                    'color': '#BAB0AC', 'percent': percent(amount, grand)})
+                    'color': FALLBACK_COLOR, 'percent': percent(amount, grand)})
     return out
 
 
@@ -325,7 +325,7 @@ def client_type_breakdown(fiscal_year=None, is_projection=None, rows=None):
             'label': ClientType(kind).label,
             'amount': amount,
             'shows': len(events_seen[kind]),
-            'color': CLIENT_TYPE_COLORS.get(kind, '#BAB0AC'),
+            'color': CLIENT_TYPE_COLORS.get(kind, FALLBACK_COLOR),
             'percent': percent(amount, grand),
         })
     return out

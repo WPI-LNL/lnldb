@@ -284,6 +284,68 @@ class APIViewTest(ViewTestCase):
         self.assertOk(self.client.get('/api/v1/sitemap', {'category': 'Events'}), 204)
 
 
+class ShapeTests(ViewTestCase):
+    """What the website reads, pinned before the serializers and the events filter were rewritten: none of it may change."""
+
+    def test_a_notice_has_one_of_three_classes(self):
+        from api.serializers import NotificationSerializer
+        later = timezone.now() + timezone.timedelta(days=1)
+        for target, dismissible, kind, expected in (
+                ('All', True, 'alert', 2), ('all', True, 'alert', 2), ('All', False, 'alert', 1),
+                ('All', True, 'notification', 1), ('all', False, 'notification', 1),
+                ('events', True, 'notification', 3), ('events', True, 'alert', 3), ('events', False, 'alert', 2)):
+            notice = Notification(pk=7, title='T', message='M', format=kind, type='info', dismissible=dismissible,
+                                  target=target, expires=later)
+            self.assertEqual(NotificationSerializer().to_representation(notice), {
+                'id': 'LNLWN-7', 'class': expected, 'format': kind, 'type': 'info', 'expires': later, 'title': 'T',
+                'message': 'M'}, (target, dismissible, kind))
+
+    def test_an_officer_has_a_title_and_a_name_and_only_the_options_asked_for(self):
+        Group.objects.create(name='Officer').user_set.add(self.user)
+        Officer.objects.create(user=self.user, title='President')
+        for options, keys in ((None, ['title', 'name']), ('', ['title', 'name']), ('img', ['title', 'name', 'img']),
+                              ('class_year', ['title', 'name', 'class_year']),
+                              ('class_year,img', ['title', 'name', 'img', 'class_year']),
+                              ('nonsense', ['title', 'name']), ('title', ['title', 'name'])):
+            found = self.client.get('/api/v1/officers', {} if options is None else {'options': options}).json()
+            self.assertEqual([list(row) for row in found], [keys], options)
+
+    def test_an_id_wins_over_every_other_filter_and_any_filter_brings_back_past_events(self):
+        now = timezone.now().replace(microsecond=0)
+        place = Location.objects.create(name='Example Room', building=Building.objects.create(name='Example Hall',
+                                                                                             shortname='EH'))
+        past = Event2019Factory.create(event_name='Past Show', location=place, approved=True,
+                                       datetime_start=now - timezone.timedelta(days=3),
+                                       datetime_end=now - timezone.timedelta(days=2))
+        coming = Event2019Factory.create(event_name='Coming Show', location=place, approved=True,
+                                         datetime_start=now + timezone.timedelta(days=2),
+                                         datetime_end=now + timezone.timedelta(days=3))
+
+        def ids(**asked):
+            response = self.client.get('/api/v1/events', asked)
+            return [row['id'] for row in response.json()] if response.status_code == 200 else response.status_code
+        self.assertEqual(ids(), [coming.pk])
+        self.assertEqual(ids(name='show'), [past.pk, coming.pk])
+        self.assertEqual(ids(location='example'), [past.pk, coming.pk])
+        self.assertEqual(ids(id=past.pk, name='coming', location='nowhere', start='nonsense'), [past.pk])
+        self.assertEqual(ids(name='show', start=str(past.datetime_start)), [past.pk])
+        self.assertEqual(ids(name='show', end=str(coming.datetime_end)), [coming.pk])
+        self.assertEqual(ids(start=str(now), end=str(now + timezone.timedelta(days=5))), [coming.pk])
+        self.assertEqual(ids(name='', location='', start='', end=''), [coming.pk])
+        self.assertEqual(ids(name='nothing like it'), 204)
+        # An end time alone is a filter too: the event that ended then, past or not
+        self.assertEqual(ids(end=str(past.datetime_end)), [past.pk])
+        self.assertEqual(ids(end=str(coming.datetime_end)), [coming.pk])
+
+    def test_an_officer_read_without_a_request_has_every_field(self):
+        from api.serializers import OfficerSerializer
+        self.user.class_year = 2027
+        self.user.save()
+        officer = Officer.objects.create(user=self.user, title='President')
+        self.assertEqual(dict(OfficerSerializer(officer).data),
+                         {'title': 'President', 'name': self.user.name, 'img': None, 'class_year': 2027})
+
+
 class AskingWronglyTests(ViewTestCase):
     def test_a_value_that_makes_no_sense_is_a_bad_request(self):
         for address in ('/api/v1/events?id=abc', '/api/v1/events?id=' + '9' * 23, '/api/v1/events?start=abc', '/api/v1/events?start=abc&end=2027-01-01',

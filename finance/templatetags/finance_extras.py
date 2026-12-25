@@ -128,6 +128,11 @@ def money(value, show_sign=False):
     return dollars(amount)
 
 
+def _unknown(why):
+    """ The ``?`` of a figure not known yet, which says why on hover. """
+    return format_html('<span class="fin-unknown" title="{}">?</span>', why)
+
+
 @register.filter
 def figure(value):
     """
@@ -135,7 +140,7 @@ def figure(value):
     is marked up, so it stands out and says why on hover.
     """
     if value is None or value == '':
-        return format_html('<span class="fin-unknown" title="{}">?</span>', 'Not known yet')
+        return _unknown('Not known yet')
     return money(value)
 
 
@@ -246,8 +251,7 @@ def approved(item):
     pending = mark_safe('<span class="fin-approval is-waiting">Pending SGA Approval</span>')
     if hasattr(item, 'line_count'):
         if not item.approved_known:
-            return format_html('<span class="fin-unknown" title="{}">?</span> {}',
-                               "Every line is pending SGA approval", pending)
+            return format_html('{} {}', _unknown("Every line is pending SGA approval"), pending)
         if item.waiting_count:
             return format_html('{}<div class="fin-approval-note">{} pending SGA approval</div>',
                                money(item.total_awarded),
@@ -255,8 +259,7 @@ def approved(item):
         return money(item.total_awarded)
     value = getattr(item, 'amount_awarded', None)
     if value is None:
-        return format_html('<span class="fin-unknown" title="{}">?</span> {}',
-                           "SGA hasn't approved an amount for this line yet", pending)
+        return format_html('{} {}', _unknown("SGA hasn't approved an amount for this line yet"), pending)
     if not Decimal(value):
         return format_html('$0 <span class="fin-approval is-turned-down" title="{}">Denied</span>',
                            "SGA denied this line")
@@ -272,8 +275,7 @@ def requested(item):
     """
     if hasattr(item, 'line_count'):
         if not item.requested_known:
-            return format_html('<span class="fin-unknown" title="{}">?</span>',
-                               "No line says what was requested")
+            return _unknown("No line says what was requested")
         if item.requested_missing_count:
             return format_html('{}<div class="fin-approval-note">{} without one</div>',
                                money(item.total_requested),
@@ -281,8 +283,7 @@ def requested(item):
         return money(item.total_requested)
     value = getattr(item, 'amount_requested', None)
     if value is None:
-        return format_html('<span class="fin-unknown" title="{}">?</span>',
-                           "What was requested isn't entered")
+        return _unknown("What was requested isn't entered")
     return money(value)
 
 

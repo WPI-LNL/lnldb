@@ -1,0 +1,16 @@
+SGA-funded work | FY27 to date | Jul 1, 2026 – Oct 2, 2026 | fy27-to-date
+STAT SGA-funded events = 2 (number) 
+STAT Clients = 2 (number) 
+STAT Service value = 700.00 (money) at full rates
+STAT Not charged = 760.00 (money) full price less what was charged
+STAT Typical event = 350.00 (money) the middle service value
+STAT Crew-hours = 4 (number) 
+TABLE By client | empty: No SGA-funded events
+    Client (text) | Events (number) | Service value (money) | Charged (money, One-off charges and the gear hired in for the event) | Not charged (money, The full price less what was charged) | Hired gear at cost (money) | Crew-hours (number)
+    Masque | 1 | 400.00 | 400.00 | 460.00 | 400.00 | 4 -> /db/analytics/reports/events/?from=2026-07-01&to=2026-10-02&client=N&funding=funded
+    Music Department | 1 | 300.00 | 0.00 | 300.00 | 0.00 | 0 -> /db/analytics/reports/events/?from=2026-07-01&to=2026-10-02&client=N&funding=funded
+    All SGA-funded events | 2 | 700.00 | 400.00 | 760.00 | 400.00 | 4
+NOTE Service value is what the events app would charge for LNL's own services and extras, after its discounts and fees: what the work is worth at full rates, whether or not anybody was billed for it. Prices are the ones frozen on the event when it was quoted or billed, or else its price list's. Hired-in gear, one-off charges and LNL's own gear rented out are left out.
+NOTE Charged is what each event's prices charge its client. For an SGA-funded event that is its one-off charges and the gear hired in for it, which is passed on at cost. Not charged is the full price less that: the service value, and with it LNL's own gear rented out and its fee on the hired gear, so it can be more than the service value.
+NOTE Crew-hours are the hours typed in for these events. An event with none in yet adds nothing.
+NOTE An event is SGA-funded when the box on it says so. Every approved event that has started counts. Canceled and test events are left out, and so is any kind of event set not to count in statistics.

@@ -1598,10 +1598,8 @@ def project_tag_costs(fiscal_year=None):
             # MPTT nested sets: everything under a node has an ``lft`` between
             # that node's own bounds, so containment is a comparison rather
             # than a query.
-            total = ZERO
-            for other_pk, other_lft, _ in members:
-                if lft <= other_lft <= rght:
-                    total += direct.get(other_pk, ZERO)
+            total = sum((direct.get(other_pk, ZERO) for other_pk, other_lft, _ in members
+                         if lft <= other_lft <= rght), ZERO)
             if total:
                 rollup[pk] = total
     return direct, rollup

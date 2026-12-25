@@ -168,11 +168,41 @@ def checkin(request):
     return _step(request, form, "Check in")
 
 
-def _check_out(request, record, by=None):
-    """The two steps of checking out: when you came and left, then how the time splits. ``by`` is a crew chief or officer
-    answering for someone else.
+def _keep_times(request, record, key, page):
+    """The answer to step one of checking out: keep when they came and left in the session for step two, or say what is
+    wrong with the times. Time before check-in opened isn't counted."""
+    form = CrewCheckoutForm(request.POST)
+    if not form.is_valid():
+        return page(form)
+    opens = checkin_rules.opens_at(record.event)
+    if form.cleaned_data['checkin'] < opens and form.cleaned_data['checkout'] <= opens:
+        form.add_error('checkout', "Check-in opened at %s. For work before that, ask an officer to add it to the "
+                                   "schedule." % when(opens))
+        return page(form)
+    came = max(form.cleaned_data['checkin'], opens)
+    request.session[key] = [moment.isoformat() for moment in (came, form.cleaned_data['checkout'], timezone.now())]
+    return HttpResponseRedirect(request.path)
 
-    More than a day (``crew.LONG_STAY``) is filed only with a tick that says it is right.
+
+def _hours_form(request, record, came, left):
+    """Step two's form: how the time between two moments splits. More than a day (``crew.LONG_STAY``) is filed only with
+    a tick that says it is right."""
+    posted = request.POST if request.method == 'POST' else None
+    total = checkin_rules.hours_between(came, left)
+    categories, _ = crew.categories_for(record)
+    form = CheckoutHoursForm(posted, categories=categories, total_hrs=total, retime=True,
+                             split=crew.suggested_split(record, total))
+    if total > crew.LONG_STAY:
+        form.fields['long_stay'] = forms.BooleanField(
+            label="Yes, %s is right" % form.total_words,
+            help_text="That's more than a day. If it's a mistake, change the times.")
+        form.helper.layout.insert(len(form.categories) + 1, 'long_stay')
+    return form
+
+
+def _check_out(request, record, by=None):
+    """The two steps of checking out: when you came and left (``_keep_times``), then how the time splits
+    (``_hours_form``). ``by`` is a crew chief or officer answering for someone else.
 
     What was posted says which step it answers: only step one sends the times. They are kept in the session for step two,
     and forgotten after ``KEEP_TIMES``, so a check-out someone walked away from starts again."""
@@ -186,35 +216,15 @@ def _check_out(request, record, by=None):
         return _step(request, form, "Check out", sub=record.event)
 
     if request.method == 'POST' and 'checkout_0' in request.POST:
-        form = CrewCheckoutForm(request.POST)
-        if not form.is_valid():
-            return page(form)
-        opens = checkin_rules.opens_at(record.event)
-        if form.cleaned_data['checkin'] < opens and form.cleaned_data['checkout'] <= opens:
-            form.add_error('checkout', "Check-in opened at %s. For work before that, ask an officer to add it to the "
-                                       "schedule." % when(opens))
-            return page(form)
-        came = max(form.cleaned_data['checkin'], opens)
-        request.session[key] = [moment.isoformat() for moment in (came, form.cleaned_data['checkout'], timezone.now())]
-        return HttpResponseRedirect(request.path)
+        return _keep_times(request, record, key, page)
     if request.method == 'GET' and 'again' in request.GET:
         request.session.pop(key, None)
     came, left, kept = (datetime.fromisoformat(moment) for moment in request.session.get(key, [EPOCH] * 3))
     if timezone.now() - kept > KEEP_TIMES:
         left = min(checkin_rules.last_end(record.event), timezone.now()) if record.forgot else timezone.now()
-        form = CrewCheckoutForm(initial={'checkin': record.checkin, 'checkout': left})
-        return page(form)
-    posted = request.POST if request.method == 'POST' else None
-    total = checkin_rules.hours_between(came, left)
-    categories, _ = crew.categories_for(record)
-    form = CheckoutHoursForm(posted, categories=categories, total_hrs=total, retime=True,
-                             split=crew.suggested_split(record, total))
-    if total > crew.LONG_STAY:
-        form.fields['long_stay'] = forms.BooleanField(
-            label="Yes, %s is right" % form.total_words,
-            help_text="That's more than a day. If it's a mistake, change the times.")
-        form.helper.layout.insert(len(form.categories) + 1, 'long_stay')
-    if posted is None or not form.is_valid():
+        return page(CrewCheckoutForm(initial={'checkin': record.checkin, 'checkout': left}))
+    form = _hours_form(request, record, came, left)
+    if not form.is_bound or not form.is_valid():
         return page(form)
     record.checkin = came
     crew.finish(record, left, form.split(), by=by)

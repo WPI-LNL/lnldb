@@ -69,6 +69,15 @@ def search_users(q):
     return results
 
 
+def _class_year(person):
+    """A directory person's class year, or None when the directory has none. Graph gives only its last two digits."""
+    try:
+        year = int('20' + (person.get('onPremisesExtensionAttributes') or {}).get('extensionAttribute2'))
+    except (ValueError, TypeError):
+        return None
+    return year - 100 if year > timezone.localdate().year + 6 else year  # the furthest ahead User.clean allows
+
+
 def search_or_create_users(q):
     """Search WPI's directory and make an account for each person found who doesn't have one yet, so they can be
     picked (as a client contact or a meeting attendee) before they ever log in. The account's username is the
@@ -88,30 +97,23 @@ def search_or_create_users(q):
         return objs
     for graph_u in found:
         username = graph_u.get('onPremisesSamAccountName')
-        if username and graph_u.get('givenName', '') is not None and graph_u.get('surname', '') is not None:
-            try:
-                # Graph only provides the final two digits of the class year
-                class_year = int('20' + (graph_u.get('onPremisesExtensionAttributes') or {}).get('extensionAttribute2'))
-                if class_year > timezone.localdate().year + 6:  # the furthest ahead User.clean allows
-                    class_year -= 100
-            except (ValueError, TypeError):
-                class_year = None
-            given_name = graph_u.get('givenName', '')
-            last_name = graph_u.get('surname', '')
-            u, created = get_user_model().objects.get_or_create(
-                username__iexact=username,  # as the WPI login finds an account
-                defaults={
-                    'username': username,
-                    'email': graph_u.get('mail') or username + "@wpi.edu",
-                    'first_name': given_name,
-                    'last_name': last_name,
-                    'class_year': class_year,
-                    'password': make_password(None),  # they log in with WPI
-                }
-            )
-            if created:  # an existing account with this username may not be this person
-                _keep_wpi_id(u, wpi_id(graph_u.get('employeeId')))
-            objs.append(u)
+        given_name, last_name = graph_u.get('givenName', ''), graph_u.get('surname', '')
+        if not username or given_name is None or last_name is None:
+            continue
+        u, created = get_user_model().objects.get_or_create(
+            username__iexact=username,  # as the WPI login finds an account
+            defaults={
+                'username': username,
+                'email': graph_u.get('mail') or username + "@wpi.edu",
+                'first_name': given_name,
+                'last_name': last_name,
+                'class_year': _class_year(graph_u),
+                'password': make_password(None),  # they log in with WPI
+            }
+        )
+        if created:  # an existing account with this username may not be this person
+            _keep_wpi_id(u, wpi_id(graph_u.get('employeeId')))
+        objs.append(u)
     if not objs:
         cache.add(missed, 1, 300)
     return objs

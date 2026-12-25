@@ -15,7 +15,7 @@ from events.states import OFF
 from events.tell import tell_always as tell
 
 from .models import Access, TempIDRequest, TempIDSettings
-from .tempids import held, held_by, may_ask, span, suggest, what_it_does
+from .tempids import around, held, held_by, may_ask, span, what_it_does
 
 #: How far ahead the list of chiefs with no temp ID looks.
 AHEAD = datetime.timedelta(days=60)
@@ -65,7 +65,7 @@ def remind(position):
     if settings.level is None or days is None or days[1] < timezone.localdate() or not may_ask(person) \
             or covered(person, days, settings):
         return False
-    starts, ends = suggest([event])
+    starts, ends = around(days, settings)
     does, now = what_it_does(TempIDRequest(person=person, starts=starts, ends=ends), settings.level)
     lines = ["You're crew chief of %s (%s). Your WPI ID doesn't open LNL's doors for it yet, so ask for a temp ID:"
              % (event.event_name, event.datetime_nice),

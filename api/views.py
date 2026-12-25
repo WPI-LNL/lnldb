@@ -326,28 +326,23 @@ class EventViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
         location_slug = self.request.query_params.get('location', None)
         start = self.request.query_params.get('start', None)
         end = self.request.query_params.get('end', None)
-        default = True
         if event_id:
             return queryset.filter(pk=event_id)
+        if not (name or location_slug or start or end):
+            # With no filter at all, only the events that are not over yet.
+            return queryset.filter(datetime_end__gt=timezone.now(), state__in=BEFORE_REVIEW)
         if name:
-            default = False
             queryset = queryset.filter(event_name__icontains=name)
         if location_slug:
-            default = False  # a word that matches no place finds nothing, whatever else is asked
+            # A word that matches no place finds nothing, whatever else is asked.
             queryset = queryset.filter(location__in=Location.objects.filter(
                 Q(name__icontains=location_slug) | Q(building__name__icontains=location_slug)))
         if start and end:
-            default = False
             queryset = queryset.filter(datetime_start__lte=end, datetime_end__gte=start)
         elif start:
-            default = False
             queryset = queryset.filter(datetime_start=start)
         elif end:
-            default = False
             queryset = queryset.filter(datetime_end=end)
-
-        if default:
-            queryset = queryset.filter(datetime_end__gt=timezone.now(), state__in=BEFORE_REVIEW)
         return queryset
 
 
