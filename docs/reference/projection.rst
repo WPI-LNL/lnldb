@@ -11,7 +11,8 @@ How it works
 - **Films** (``views.films``) lists the films, upcoming or past, on the same rule as the event list's *Projection*
   choice: the kind, whatever services are booked. An Event with a projection service isn't one. It needs
   ``events.view_events``. The events themselves belong to ``events``.
-- A **projectionist** (``Projectionist``) is a member with a license number and expiry. A license within
+- A **projectionist** (``Projectionist``) is a member with a license number and expiry. An alum's lapsed license is
+  marked on neither the pages nor the PDF. A license within
   ``EXPIRY_WARNING_DAYS`` (30) of expiring shows as expiring. Both lists are in order of last name (``views.BY_NAME``).
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``
   takes it away, and nobody then lists them as having it. Bulk entry gives a level back on the row someone has already,

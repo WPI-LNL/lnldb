@@ -286,6 +286,16 @@ class MakingMeetingsPageTests(ViewTestCase):
         self.assertEqual(timezone.localtime(self.row.made.get().datetime).replace(tzinfo=None),
                          datetime.datetime(2058, 1, 14, 18))
 
+    def test_a_new_end_time_is_offered_and_saved_with_the_start(self):
+        self.client.post(reverse('accounts:secretary-make-meetings', args=[self.row.pk]), {'on': ['2058-01-16']})
+        self.save_row(start='18:00', end='19:30')
+        move_url = reverse('accounts:secretary-term-move', args=[self.term.pk])
+        page = self.client.get(move_url)
+        self.assertContains(page, '5:00\xa0PM – 6:00\xa0PM')
+        self.assertContains(page, '6:00\xa0PM – 7:30 PM')
+        self.client.post(move_url, {'move': '1'})
+        self.assertEqual(self.row.made.get().duration, datetime.timedelta(hours=1, minutes=30))
+
     def test_leaving_them_changes_nothing(self):
         self.client.post(reverse('accounts:secretary-make-meetings', args=[self.row.pk]), {'on': ['2058-01-16']})
         self.save_row(start='18:00', end='19:00')

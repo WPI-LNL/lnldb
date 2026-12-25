@@ -1,7 +1,7 @@
 {% extends 'base_admin.html' %}
 {% load crispy_forms_tags lnldb_tags static %}
 {% comment %}
-    New meeting and Edit meeting, one page, no tabs. When and where come first,
+    New meeting and Edit meeting, one page, no tabs, its sections listed at the left. When and where come first,
     as a calendar asks them (a date, a start, an end), then the agenda. A new
     meeting can repeat; the dates it will make are listed, each one untickable,
     before anything is saved. Editing adds the record of the meeting:
@@ -17,10 +17,12 @@
     {% endif %}
 {% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
-{% block page_sub %}{% if meeting %}<span class="lnl-jumps"><a href="#when">When and where</a><a href="#attendance">Attendance</a><a href="#agenda-section">Agenda</a><a href="#minutes-section">Minutes</a><a href="#files">Files</a></span>{% endif %}{% endblock %}
 
 {% block page %}
-    <form method="post" enctype="multipart/form-data" class="lnl-form-page lnl-meeting-form" novalidate
+<div class="lnl-form-with-nav">
+    {% include 'partials/_form_nav.html' %}
+
+    <form method="post" enctype="multipart/form-data" class="lnl-form-parts lnl-meeting-form" novalidate
           data-defaults-id="meeting-defaults"{% if repeat_most %} data-repeat-most="{{ repeat_most }}"{% endif %}>
         {% csrf_token %}
         {% if form.non_field_errors %}
@@ -48,7 +50,7 @@
         </section>
 
         {% if form.repeat %}
-            <section class="lnl-form-section" aria-labelledby="repeat-title">
+            <section class="lnl-form-section" id="repeat" aria-labelledby="repeat-title">
                 <h2 class="lnl-section-title" id="repeat-title">Repeat it</h2>
                 <div class="row g-3">
                     <div class="col-sm-6">{{ form.repeat|as_crispy_field }}</div>
@@ -101,6 +103,7 @@
             <a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>
         </div>
     </form>
+</div>
     {{ defaults|json_script:"meeting-defaults" }}
     {{ repeat_ticked|json_script:"meeting-ticked" }}
 {% endblock %}

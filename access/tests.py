@@ -948,13 +948,13 @@ class LockboxTests(ViewTestCase):
         with self.captureOnCommitCallbacks(execute=True):
             return self.client.post(reverse('access:key-move', args=[(ring or self.ring).pk, kind]), data)
 
-    def test_checking_out_logs_the_box_and_tells_the_owner_and_exec(self):
+    def test_checking_out_logs_the_box_and_tells_the_owner_and_the_president(self):
         self.move('out', in_box=[self.other.pk])
         self.ring.refresh_from_db()
         self.assertEqual((self.ring.holder, self.ring.since), (self.user, timezone.localdate()))
         event = BoxEvent.objects.get()
         self.assertEqual((list(event.in_box.all()), list(event.missing.all())), ([self.other], [self.third]))
-        self.assertEqual(sorted(m.to[0] for m in mail.outbox), sorted(['officer@example.com', 'gr-lnl-vp-db@wpi.edu']))
+        self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['lnl-p@wpi.edu', 'officer@example.com'])
         self.assertOk(self.client.get(reverse('access:keys'), {'ring': '²', 'person': '²'}))
         page = self.client.get(reverse('access:keys'))
         # Out first, then missing, then the rest.

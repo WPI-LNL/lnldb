@@ -922,6 +922,46 @@ class MeetingEmailTest(ViewTestCase):
             self.assertContains(page, 'cancellations could not be sent')
         self.assertFalse(models.Meeting.objects.filter(pk=self.meeting.pk).exists())
 
+    def test_deleting_one_with_closed_minutes_or_files_takes_the_closed_permission(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=(
+            'edit_mtg', 'list_mtgs', 'view_mtg_attendance', 'view_meeting', 'delete_meeting')))
+        self.user.is_staff = True
+        self.user.save()
+        closed = models.Meeting.objects.create(meeting_type=self.gbm, datetime=timezone.now(), minutes_private='Closed')
+        filed = models.Meeting.objects.create(meeting_type=self.gbm, datetime=timezone.now())
+        models.MtgAttachment.objects.create(meeting=filed, name='Closed', file='x.pdf', author=self.user, private=True)
+        models.Meeting.objects.filter(pk=self.meeting.pk).update(minutes_private='')
+
+        def deletes(meeting):
+            """What the page offers, then what the site's page and the admin's answer."""
+            page = self.client.get(reverse('meetings:detail', args=[meeting.pk]))
+            return (reverse('meetings:delete', args=[meeting.pk]) in page.content.decode(),
+                    self.client.get(reverse('meetings:delete', args=[meeting.pk])).status_code,
+                    self.client.get(reverse('admin:meetings_meeting_delete', args=[meeting.pk])).status_code)
+        self.assertEqual(deletes(self.meeting), (True, 200, 200))
+        for meeting in (closed, filed):
+            self.assertEqual(deletes(meeting), (False, 403, 403))
+        self.client.post(reverse('meetings:delete', args=[closed.pk]))
+        self.client.post(reverse('admin:meetings_meeting_changelist'), {
+            'action': 'delete_selected', '_selected_action': [closed.pk, filed.pk], 'post': 'yes'})
+        self.assertEqual(models.Meeting.objects.filter(pk__in=[closed.pk, filed.pk]).count(), 2)
+        self.user.user_permissions.add(Permission.objects.get(codename='view_mtg_closed'))
+        for meeting in (closed, filed):
+            self.assertEqual(deletes(meeting)[:2], (True, 200))
+
+    def test_the_form_lists_its_sections_at_the_left(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('edit_mtg', 'create_mtg')))
+        new = self.client.get(reverse('meetings:new'))
+        self.assertEqual([section['key'] for section in new.context['sections']], ['when', 'repeat', 'agenda-section'])
+        page = self.client.post(reverse('meetings:edit', args=[self.meeting.pk]), {'meeting_type': self.gbm.pk})
+        self.assertEqual([(section['key'], section['errors']) for section in page.context['sections']],
+                         [('when', 3), ('attendance', 0), ('agenda-section', 0), ('minutes-section', 0), ('files', 0)])
+        self.assertContains(page, '3 to fix')
+        for response in (new, page):
+            for section in response.context['sections']:
+                self.assertContains(response, '<a href="#%s"' % section['key'])
+                self.assertContains(response, 'id="%s"' % section['key'])
+
     def test_deleting_sends_the_cancellation(self):
         """ #1010: the cancellation moved from delete() to form_valid(). """
         import warnings

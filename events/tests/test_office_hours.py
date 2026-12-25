@@ -1,5 +1,6 @@
 """Office hours by term: which term they are set for, who shows, and the reminders at the start of each term."""
 import datetime
+from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.core import mail
@@ -7,6 +8,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from accounts.models import Officer
+from data.jobs import all_jobs
 from events import jobs, office_hours, terms
 from events.models import OfficeHour, Term
 
@@ -84,6 +86,13 @@ class ReminderTests(TestCase):
         self.assertEqual(jobs.office_hours_reminders(), '1 officer reminded.')
         message, = mail.outbox
         self.assertEqual(message.bcc or message.to, [self.unset.email])
+
+    def test_a_reminder_that_could_not_be_sent_is_tried_again(self):
+        job, = [job for job in all_jobs() if job.name == 'office-hours-reminders']
+        self.assertTrue(job.retry)
+        term('C', self.today, self.today + 50 * DAY)
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('refused')):
+            self.assertRaises(OSError, job.function)  # the job fails, so the next hour's run is another try
 
     def test_nothing_on_other_days_or_for_e_terms(self):
         term('B', self.today - 3 * DAY, self.today + 40 * DAY)

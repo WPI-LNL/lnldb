@@ -71,6 +71,21 @@ class DueTests(TestCase):
         self.assertEqual(self.run_at(at(2027, 1, 4, 10)), ['digest'])  # it worked, so that is the week's
         self.assertEqual(self.run_at(at(2027, 1, 4, 12)), [])
 
+    def test_a_daily_one_that_asks_for_it_is_tried_again_each_hour_until_it_works(self):
+        fails = [OSError('no mail server')]
+
+        def remind():
+            self.ran.append('remind')
+            if fails:
+                raise fails.pop()
+        jobs.daily('remind', hour=9, retry=True)(remind)
+        self.run_at(at(2027, 1, 4, 7))
+        with self.assertLogs('data.jobs', 'ERROR'):
+            self.assertEqual(self.run_at(at(2027, 1, 4, 9)), ['remind'])
+        self.assertEqual(self.run_at(at(2027, 1, 4, 9, 15)), [])
+        self.assertEqual(self.run_at(at(2027, 1, 4, 10)), ['remind'])
+        self.assertEqual(self.run_at(at(2027, 1, 4, 11)), [])  # sent, so not again
+
     def test_a_weekly_one_stopped_halfway_is_marked_and_tried_again(self):
         """ A restart or a kill is no Exception, so nothing catches it: the row has to say failed before the job starts. """
         def digest():

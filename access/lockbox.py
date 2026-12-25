@@ -1,10 +1,10 @@
 """The lockbox (``docs/plans/access.md``, A11, A13, A16): checking a key ring out, in or handing it off. Checking out or
-in ticks the rings in the box and tells exec of a ring missing from it; a hand-off happens away from the box, so it
-checks nothing. The ring's owner is told when it goes out or changes hands."""
+in ticks the rings in the box and tells the President of a ring missing from it; a hand-off happens away from the box, so
+it checks nothing. The ring's owner is told when it goes out or changes hands."""
 from django.db import transaction
 from django.utils import timezone
 
-from events.tell import tell_always as tell, tell_exec
+from events.tell import tell_always as tell, tell_president
 from helpers.moves import missing_from
 
 from .models import BoxEvent, KeyRing
@@ -69,10 +69,10 @@ def move(ring, kind, by, in_box, to=None, shown=None):
                          else "handed key ring %s to %s" % (ring, to)))
     problems = ["%s should have been in the box and wasn't ticked." % gone for gone in sorted(missing, key=str)]
     if problems:
-        tell_exec('Lockbox: rings missing',
-                  "When %s %s key ring %s, on %s:\n\n%s" % (
-                      by, event.get_kind_display().lower(), ring, timezone.localtime(event.on).strftime('%b %d %Y'),
-                      '\n'.join(problems)))
+        tell_president('Lockbox: rings missing',
+                       "When %s %s key ring %s, on %s:\n\n%s" % (
+                           by, event.get_kind_display().lower(), ring,
+                           timezone.localtime(event.on).strftime('%b %d %Y'), '\n'.join(problems)))
     return event
 
 

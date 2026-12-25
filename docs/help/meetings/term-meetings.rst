@@ -35,8 +35,8 @@ many were made.
 you set it.
 
 **To change the room or time for the rest of the term:** change it on the term's `Meetings` page and save. If meetings
-were already made, LNLDB lists the ones still to come at the old day, time and room and offers to move them; any you
-changed by hand stay as they are, and so does one whose new day has already passed or is outside the term. Click `Move
+were already made, LNLDB lists the ones still to come at the old day, time and room and offers to move them, showing the
+start and end each will have; any you changed by hand stay as they are, and so does one whose new day has already passed or is outside the term. Click `Move
 them` to move them and send an update to everyone who gets their invites, or `Leave them` to change nothing.
 
 **To add a new year's terms:** with the last year typed in shown, click `Add` and the next year at the top right, type

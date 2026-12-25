@@ -33,7 +33,8 @@ deleting a meeting that is already over sends nothing.
 **To edit a meeting, take attendance or add minutes:**
 
 #. Open the meeting from the `Meetings` page and click `Edit`.
-#. The page has a section each for when and where, attendance, the agenda, the minutes (open and closed) and files.
+#. The page has a section each for when and where, attendance, the agenda, the minutes (open and closed) and files,
+   listed at the left on a wide screen. Click one to jump to it.
    For attendance, see :ref:`Update Attendance <Update Attendance>`.
 #. Click `Save changes`. If you changed the date, the times or the room, everyone who gets invites for that kind of
    meeting gets an updated one.
@@ -45,6 +46,8 @@ group as it is today).
 
 #. Open the meeting, click `More`, then `Delete meeting`.
 #. Confirm. Everyone who gets invites for that kind of meeting gets a cancellation for their calendars.
+
+A meeting with closed minutes or closed files can be deleted only by someone who may see them.
 
 
 .. _Update Attendance:
