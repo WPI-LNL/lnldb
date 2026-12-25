@@ -256,13 +256,21 @@ orders them: each goes in by date among the slides there, then the up and down b
 starts a deck with the call's events. A deck keeps only which events, their order, the VP's line on each and the
 overrides (``DeckSlide``); everything else is read from the event every time a slide is drawn (``decks.slide``): the
 name, when, where and for whom, *Not confirmed yet*, the event's calendar parts or the group's events when *List its
-parts* is ticked, and each department it books or has a crew chief in, one line per chief row (a split department has
-one per role), with the chief or *Crew chief wanted*. A line still wanting a chief takes the pitch of the event's newest
-card in a call that was published. A chief is named by nickname or first name, with as many letters of the last name as
-it takes to tell apart two in the deck who would be called the same (``decks.short_names``). Overrides replace the name,
+parts* is ticked, and each department it books or has a crew chief in, under one heading in yellow: its services
+(without the department's name again: *Level 2*, not *Lighting Level 2*), then a line per chief row with the chief's
+name or *Crew chief wanted*, and the role after it when there is one (a split department has one row per role). A line still wanting a chief takes the pitch of the event's newest
+card in a call that was published. A chief is named by first and last name, never a nickname. Overrides replace the name,
 when, where, a department's chief line or the picture, or hide the picture, the pitches, the services or a department,
 until cleared. A canceled event's slide says *Canceled*. The deck page warns exec of an event called off, over, hidden
-from members, deleted, or in the deck both alone and as its group.
+from members, deleted, or in the deck both alone and as its group, and of a slide that doesn't fit even at the smallest
+type (``slides.fits``).
+
+Since the slides are pasted into PowerPoint, each download notes what its slides said (``DeckSlide.downloaded``, a
+``decks.fingerprint``), and the deck page tags each slide members see that has changed since, or was added since, with
+*Download changed slides only* getting just those, numbered by their places in the deck. Each override also notes what
+the event said under it when it was written (``override_basis``, from ``decks.plain``); when the event changes under it,
+the deck page says so (``decks.hidden_changes``), until the override is rewritten, cleared, or kept with *Keep my
+overrides as they are*.
 
 Slides (``events/slides.py``) are 1920 by 1080 pictures drawn with Pillow and its own font; a slide too full for its
 normal sizes is drawn with smaller type, step by step, down to 70%, and only then stops at the bottom. The deck page

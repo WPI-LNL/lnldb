@@ -2789,6 +2789,7 @@ class SlideDeck(models.Model):
                                 editable=False, related_name='+')
     made_on = models.DateTimeField(auto_now_add=True)
     changed_on = models.DateTimeField(auto_now=True)
+    downloaded_on = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ['-made_on', '-pk']
@@ -2825,6 +2826,10 @@ class DeckSlide(models.Model):
     hidden_departments = models.ManyToManyField(Category, blank=True, related_name='+')
     #: A department's chief line written by hand, by the department's id, such as {"3": "Sam and Alex"}.
     chief_lines = models.JSONField(default=dict, blank=True)
+    #: What the event said when each override was written (``decks.plain``), to notice an override hiding a change.
+    override_basis = models.JSONField(default=dict, blank=True, editable=False)
+    #: What the slide said when it was last downloaded (``decks.fingerprint``), to notice it changing since.
+    downloaded = models.CharField(max_length=64, blank=True, editable=False)
 
     class Meta:
         ordering = ['order', 'pk']

@@ -139,6 +139,7 @@ urlpatterns = [
     re_path(r'^slides/slide/(?P<id>[0-9]+)/picture/$', deck_views.slide_picture, name="deck-slide-picture"),
     re_path(r'^slides/slide/(?P<id>[0-9]+)/move/(?P<to>up|down)/$', deck_views.slide_move, name="deck-slide-move"),
     re_path(r'^slides/slide/(?P<id>[0-9]+)/remove/$', deck_views.slide_remove, name="deck-slide-remove"),
+    re_path(r'^slides/slide/(?P<id>[0-9]+)/checked/$', deck_views.slide_checked, name="deck-slide-checked"),
     re_path(r'^picture/(?P<id>[0-9]+)/$', deck_views.picture, name="picture"),
     re_path(r'^picture/(?P<id>[0-9]+)/edit/$', deck_views.picture_edit, name="picture-edit"),
     re_path(r'^groups/(?P<group_id>[0-9]+)/picture/$', deck_views.group_picture, name="group-picture"),

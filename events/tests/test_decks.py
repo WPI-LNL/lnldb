@@ -26,11 +26,13 @@ GIF = (b'GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01
        b'\x01\x00\x01\x00\x00\x02\x02D\x01\x00;')
 
 
-def person(first, last, nickname=None):
-    return User.objects.create(username='%s.%s' % (first, last), first_name=first, last_name=last, nickname=nickname)
+def person(first, last):
+    return User.objects.create(username='%s.%s' % (first, last), first_name=first, last_name=last)
 
 
-class DeckTests(ViewTestCase):
+class DeckCase(ViewTestCase):
+    """Someone who makes decks and calls, two departments and an empty deck."""
+
     def setUp(self):
         super().setUp()
         self.user.user_permissions.add(*Permission.objects.filter(
@@ -49,6 +51,8 @@ class DeckTests(ViewTestCase):
                                                                                      longname='%s rig' % category))
         return event
 
+
+class DeckTests(DeckCase):
     def test_a_new_deck_is_titled_for_the_next_gbm(self):
         general = MeetingType.objects.get_or_create(name='General')[0]
         Meeting.objects.create(meeting_type=general, datetime=timezone.now() - 3 * DAY)
@@ -74,20 +78,22 @@ class DeckTests(ViewTestCase):
         CallChoice.objects.filter(option=calls.add(draft, event=event), department=self.lights).update(pitch='Draft')
         shown = decks.slide(decks.add(self.deck, event=event))
         self.assertEqual([(each['label'], each['chief'], each['pitch']) for each in shown['departments']],
-                         [('Sound', 'Sam', ''), ('Lighting', None, '')])
+                         [('Sound', 'Sam Tran', ''), ('Lighting', None, '')])
         self.assertTrue(shown['wanted'])
         calls.move(draft, CrewCall.PUBLISHED)
         shown = decks.slide(self.deck.slides.get())
         self.assertEqual(shown['departments'][1]['pitch'], 'Draft')
         self.assertEqual(shown['departments'][0]['services'], ['Sound rig'])
 
-    def test_chiefs_with_the_same_name_get_enough_of_their_last_name(self):
-        tran, tam, rios, nick = person('Sam', 'Tran'), person('Sam', 'Tam'), person('Sam', 'Rios'), \
-            person('Samuel', 'Ng', 'Sam')
-        names = decks.short_names([tran, tam, rios, nick, person('Alex', 'Ko')])
-        self.assertEqual([names[each.pk] for each in (tran, tam, rios, nick)],
-                         ['Sam Tr.', 'Sam Ta.', 'Sam R.', 'Sam N.'])
-        self.assertEqual(decks.short_names([tran])[tran.pk], 'Sam')
+    def test_a_split_department_gives_each_role_a_line_under_one_heading(self):
+        event = self.show('Concert', services=[self.sound])
+        crew_row(event=event, tier=Position.CHIEF, departments=[self.sound], roles=['FOH'], person=person('Sam', 'Tran'))
+        crew_row(event=event, tier=Position.CHIEF, departments=[self.sound], roles=['Monitors'])
+        shown = decks.slide(decks.add(self.deck, event=event))
+        self.assertEqual([(str(each['department']), each['chief'], each['role'], each['services'])
+                          for each in shown['departments']],
+                         [('Sound', 'Sam Tran', 'FOH', ['Sound rig']), ('Sound', None, 'Monitors', [])])
+        slides.draw(shown)
 
     def test_overrides_win_until_cleared(self):
         event = self.show('Concert', services=[self.sound, self.lights])
@@ -147,11 +153,24 @@ class DeckTests(ViewTestCase):
     def test_a_full_slide_is_drawn_smaller_until_it_fits(self):
         shown = {'title': 'Concert', 'when': 'Fri', 'where': 'Hall', 'confirmed': True, 'off': False, 'wanted': True,
                  'line': '', 'parts': [], 'picture': None,
-                 'departments': [{'label': 'Sound', 'chief': None, 'pitch': 'A pitch that runs on. ' * 6,
-                                  'services': ['Big speakers']}] * 7}
+                 'departments': [{'label': 'Sound %d' % number, 'chief': None, 'pitch': 'A pitch that runs on. ' * 6,
+                                  'services': ['Big speakers']} for number in range(7)]}
         self.assertTrue(slides._layout(shown, None, 1)[1])
         self.assertFalse(slides._layout(shown, None, slides.SCALES[-1])[1])
         self.assertEqual(Image.open(io.BytesIO(slides.draw(shown))).size, (1920, 1080))
+
+    def test_a_service_under_its_heading_leaves_off_the_department(self):
+        self.assertEqual(slides._under('Lighting Level 2', 'Lighting'), 'Level 2')
+        self.assertEqual(slides._under('Followspot', 'Lighting'), 'Followspot')
+        self.assertEqual(slides._under('Lighting', 'Lighting'), 'Lighting')
+
+    def test_a_chief_is_named_in_full_never_by_nickname(self):
+        event = self.show('Concert', services=[self.sound])
+        chief = person('Samuel', 'Ng')
+        chief.nickname = 'Noodle'
+        chief.save()
+        crew_row(event=event, tier=Position.CHIEF, departments=[self.sound], person=chief)
+        self.assertEqual(decks.slide(decks.add(self.deck, event=event))['departments'][0]['chief'], 'Samuel Ng')
 
     def test_making_slides_from_a_call(self):
         call = calls.start(self.user, CrewCall(title='C term'))
@@ -173,3 +192,57 @@ class DeckTests(ViewTestCase):
         self.assertTrue(copy.picture)
         self.assertNotEqual(copy.picture.name, event.picture.name)
         self.assertEqual(decks.slide(decks.add(self.deck, event=copy))['picture'], copy.picture)
+
+
+class KeepingItRightTests(DeckCase):
+    """Phase 2: what changed since the download, overrides hiding a change, and slides that don't fit."""
+
+    def download(self, changed=False):
+        response = self.client.get(reverse('events:deck-zip', args=[self.deck.pk]) + ('?changed=1' if changed else ''))
+        return zipfile.ZipFile(io.BytesIO(response.content)).namelist()
+
+    def test_slides_changed_or_new_since_the_download_are_tagged_and_downloaded_alone(self):
+        concert = self.show('Concert', days=10, services=[self.sound])
+        decks.add(self.deck, event=concert)
+        decks.add(self.deck, event=self.show('Gala', days=12))
+        page = self.deck.get_absolute_url()
+        self.assertNotContains(self.client.get(page), 'since the download')
+        self.assertEqual(len(self.download()), 2)
+        self.assertNotContains(self.client.get(page), 'since the download')
+        Event2019.objects.filter(pk=concert.pk).update(datetime_start=concert.datetime_start + DAY / 24)
+        crew_row(event=concert, tier=Position.CHIEF, departments=[self.sound], person=person('Sam', 'Tran'))
+        decks.add(self.deck, event=self.show('Late show', days=20))
+        response = self.client.get(page)
+        self.assertContains(response, 'Changed since the download')
+        self.assertContains(response, 'New since the download')
+        self.assertContains(response, 'Download changed slides only (2)')
+        names = self.download(changed=True)
+        self.assertEqual([name[:3] for name in names], ['01-', '03-'])  # their places in the deck
+        self.assertNotContains(self.client.get(page), 'since the download')
+
+    def test_an_override_hiding_a_change_is_tagged_until_checked(self):
+        concert = self.show('Concert', services=[self.sound])
+        slide = decks.add(self.deck, event=concert)
+        self.client.post(reverse('events:deck-slide', args=[slide.pk]),
+                         {'when': 'Friday night', 'chief_%d' % self.sound.pk: 'Sam and Alex'})
+        page = self.deck.get_absolute_url()
+        self.assertNotContains(self.client.get(page), 'hides a change')
+        Event2019.objects.filter(pk=concert.pk).update(datetime_start=concert.datetime_start + DAY)
+        crew_row(event=concert, tier=Position.CHIEF, departments=[self.sound], person=person('Ana', 'Cruz'))
+        response = self.client.get(page)
+        self.assertContains(response, 'Your when hides a change')
+        self.assertContains(response, 'Your Sound chief line hides a change: it now says &quot;Sound: Ana Cruz&quot;.')
+        self.client.post(reverse('events:deck-slide-checked', args=[slide.pk]))
+        self.assertNotContains(self.client.get(page), 'hides a change')
+        slide.refresh_from_db()
+        self.assertEqual(slide.when, 'Friday night')  # kept, as asked
+
+    def test_a_slide_that_doesnt_fit_even_smaller_is_tagged(self):
+        shown = {'title': 'Concert', 'when': 'Fri', 'where': 'Hall', 'confirmed': True, 'off': False, 'wanted': True,
+                 'line': '', 'parts': [], 'picture': None,
+                 'departments': [{'label': 'Sound %d' % number, 'chief': None, 'pitch': 'A pitch that runs on. ' * 6,
+                                  'services': ['Big speakers']} for number in range(7)]}
+        self.assertTrue(slides.fits(shown))
+        shown['departments'] = [dict(line, label='%s %d' % (line['label'], number))
+                                for number in range(3) for line in shown['departments']]
+        self.assertFalse(slides.fits(shown))

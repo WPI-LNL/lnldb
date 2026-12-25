@@ -58,13 +58,31 @@ def deck(request, id):
         raise Http404
     makes = request.user.has_perm(MAKES)
     shown = decks.shown(request.user, item)
-    rows = []
+    rows, changed = [], 0
     if makes:
         items = [decks.item_of(slide) for slide in shown]
-        rows = [(slide, decks.warnings(slide, items)) for slide in shown]
+        for slide in shown:
+            drawn = decks.slide(slide)
+            stale = decks.hidden_changes(slide)
+            notes = decks.warnings(slide, items) + stale
+            if not drawing.fits(drawn):
+                notes.append("Doesn't fit, even with smaller type: the bottom is cut off. Leave something off.")
+            mark = _download_mark(item, slide, drawn)
+            changed += bool(mark)
+            rows.append((slide, notes, mark, bool(stale)))
         gone = item.slides.filter(event__isnull=True, group__isnull=True)
-        rows += [(slide, decks.warnings(slide)) for slide in gone]
-    return render(request, 'slide_deck.html', {'deck': item, 'slides': shown, 'rows': rows, 'makes': makes})
+        rows += [(slide, decks.warnings(slide), None, False) for slide in gone]
+    return render(request, 'slide_deck.html', {'deck': item, 'slides': shown, 'rows': rows, 'makes': makes,
+                                               'changed': changed})
+
+
+def _download_mark(deck, slide, drawn):
+    """Whether a slide members see differs from the last download: Changed, New, or nothing."""
+    if not deck.downloaded_on or not decks.members_see(decks.item_of(slide)):
+        return None
+    if not slide.downloaded:
+        return 'New since the download'
+    return 'Changed since the download' if decks.fingerprint(drawn) != slide.downloaded else None
 
 
 @login_required
@@ -119,13 +137,20 @@ def deck_delete(request, id):
 @login_required
 @permission_required(MAKES, raise_exception=True)
 def deck_zip(request, id):
-    """Every slide members see, as pictures in a zip file, to paste into the meeting's PowerPoint."""
+    """The slides members see, as pictures in a zip file to paste into the meeting's PowerPoint, numbered by their
+    place in the deck. With ``?changed=1``, only those changed or new since the last download. Each download notes what
+    its slides said, for the next comparison."""
     item = get_object_or_404(SlideDeck, pk=id)
-    shown = [slide for slide in decks.shown(request.user, item) if decks.members_see(decks.item_of(slide))]
-    names = decks.short_names(decks.chiefs_in(decks.shown(request.user, item)))
-    response = HttpResponse(drawing.deck([decks.slide(slide, names) for slide in shown]),
+    numbered = [(number, slide, decks.slide(slide)) for number, slide in enumerate(
+        [slide for slide in decks.shown(request.user, item) if decks.members_see(decks.item_of(slide))], start=1)]
+    if request.GET.get('changed'):
+        numbered = [each for each in numbered if _download_mark(item, each[1], each[2])]
+    response = HttpResponse(drawing.deck([(number, drawn) for number, _, drawn in numbered]),
                             content_type='application/zip')
-    response['Content-Disposition'] = 'attachment; filename="%s-slides.zip"' % (slugify(item.title) or 'deck')
+    decks.downloaded(item, [(slide, drawn) for _, slide, drawn in numbered])
+    name = slugify(item.title) or 'deck'
+    response['Content-Disposition'] = 'attachment; filename="%s%s-slides.zip"' % (
+        name, '-changed' if request.GET.get('changed') else '')
     return response
 
 
@@ -143,8 +168,7 @@ def _slide_or_404(user, id):
 def slide_png(request, id):
     """One slide as a picture. Chiefs are named as in the whole deck, so two Sams stay told apart."""
     slide = _slide_or_404(request.user, id)
-    names = decks.short_names(decks.chiefs_in(decks.shown(request.user, slide.deck)))
-    return HttpResponse(drawing.draw(decks.slide(slide, names)), content_type='image/png')
+    return HttpResponse(drawing.draw(decks.slide(slide)), content_type='image/png')
 
 
 @login_required
@@ -167,11 +191,27 @@ def slide_edit(request, id):
     data, files = (request.POST, request.FILES) if request.method == 'POST' else (None, None)
     form = DeckSlideForm(data, files, instance=slide, departments=decks.departments_of(slide),
                          parts=bool(calls.parts_of(item)))
+    before = decks.overrides_of(slide)
     if request.method == 'POST' and form.is_valid():
-        form.save()
+        row = form.save(commit=False)
+        decks.note_overrides(row, before)
+        row.save()
+        form.save_m2m()
         slide.deck.save()  # its changed date
         return HttpResponseRedirect(slide.deck.get_absolute_url() + '#slide-%d' % slide.pk)
     return render(request, 'slide_deck_slide.html', {'slide': slide, 'deck': slide.deck, 'item': item, 'form': form})
+
+
+@login_required
+@permission_required(MAKES, raise_exception=True)
+@require_POST
+def slide_checked(request, id):
+    """Exec checked the overrides hiding a change and keeps them: what the event says now becomes what they replace."""
+    slide = get_object_or_404(DeckSlide.objects.select_related('deck'), pk=id)
+    slide.override_basis = {}
+    decks.note_overrides(slide)
+    slide.save()
+    return HttpResponseRedirect(slide.deck.get_absolute_url() + '#slide-%d' % slide.pk)
 
 
 @login_required

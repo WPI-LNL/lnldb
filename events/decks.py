@@ -5,8 +5,11 @@ them and writes a line on any; everything else on a slide is read from the event
 Making and changing decks takes ``events.make_slide_decks`` (the Officer group). Members (``events.view_events``) see a
 deck once it is shared, without the slides of events they can't see.
 """
+import copy
+import hashlib
+import json
+
 from django.db import transaction
-from django.db.models import Q
 from django.utils import formats, timezone
 
 from events import calls, crew
@@ -154,41 +157,6 @@ def warnings(slide, deck_items=()):
     return found
 
 
-def short_names(people):
-    """What a slide calls each crew chief, by person id: the nickname or first name, with as many letters of the last
-    name as it takes to tell apart two people in the deck who would otherwise be called the same."""
-    def base(person):
-        return (person.nickname or person.first_name or person.username).strip()
-
-    people = {person.pk: person for person in people}
-    names = {}
-    for pk, person in people.items():
-        same = [other for other in people.values() if base(other).lower() == base(person).lower() and other.pk != pk]
-        if not same:
-            names[pk] = base(person)
-            continue
-        last = (person.last_name or '').strip()
-        letters = 1
-        while letters < len(last) and any((other.last_name or '').strip()[:letters].lower() == last[:letters].lower()
-                                          for other in same):
-            letters += 1
-        names[pk] = '%s %s.' % (base(person), last[:letters]) if last else base(person)
-    return names
-
-
-def chiefs_in(slides):
-    """Every crew chief on the slides' events and groups, to work out their short names together."""
-    events, groups = [], []
-    for slide in slides:
-        if slide.event_id:
-            events.append(slide.event_id)
-        elif slide.group_id:
-            groups.append(slide.group_id)
-    rows = Position.objects.filter(Q(event__in=events) | Q(group__in=groups), tier=Position.CHIEF,
-                                   person__isnull=False).select_related('person')
-    return {row.person for row in rows}
-
-
 def _chief_rows(item):
     """The crew chief rows of an event, or of a group's own crew."""
     if isinstance(item, EventGroup):
@@ -203,14 +171,12 @@ def _card(item):
     return found.order_by('-call__made_on', '-pk').first()
 
 
-def slide(row, names=None):
+def slide(row):
     """What a slide shows, for ``events.slides.draw``: ``title``, ``when``, ``where``, ``confirmed``, ``off`` (called
     off), ``departments`` (each with ``label``, ``chief``, ``wanted``, ``pitch`` and ``services``), ``parts``, ``line``,
-    ``picture`` and ``wanted`` (whether any department still wants a chief). Overrides on the row win. ``names`` are the
-    deck's ``short_names``."""
+    ``picture`` and ``wanted`` (whether any department still wants a chief). Overrides on the row win."""
     item = item_of(row)
     events = events_in(item)
-    names = names if names is not None else short_names(chiefs_in([row]))
     first, last = (min(e.datetime_start for e in events), max(e.datetime_end for e in events)) if events else (None, None)
     clients = sorted({str(client) for event in events for client in event.org.all()})
     place = item.location
@@ -225,7 +191,7 @@ def slide(row, names=None):
         'line': row.line,
         'picture': None if row.hide_picture else (row.picture or calls.picture_of(item)),
     }
-    shown['departments'] = _departments(row, item, events, names)
+    shown['departments'] = _departments(row, item, events)
     shown['wanted'] = any(each['wanted'] for each in shown['departments'])
     return shown
 
@@ -237,7 +203,7 @@ def _span_days(first, last):
     return text + ' to ' + formats.date_format(ends, 'D M j') if ends.date() != starts.date() else text
 
 
-def _departments(row, item, events, names):
+def _departments(row, item, events):
     """Each department the event books or has a crew chief in, in the departments' order: one line per chief row (a
     split department has one per role), each with its chief, or wanted; the pitch of a line still wanting one; and the
     department's services on its first line."""
@@ -263,8 +229,8 @@ def _departments(row, item, events, names):
         services = [] if row.hide_services else booked.get(department, [])
         written = (row.chief_lines or {}).get(str(department.pk))
         if written:
-            found.append({'label': str(department), 'chief': written, 'wanted': False, 'pitch': '',
-                          'services': services})
+            found.append({'department': department, 'label': str(department), 'chief': written, 'wanted': False,
+                          'role': '', 'pitch': '', 'services': services})
             continue
         for index, position in enumerate(by_department.get(department) or [None]):
             role = position.role if position else ''
@@ -274,9 +240,10 @@ def _departments(row, item, events, names):
                 match = [choice for choice in pitches if choice.department_id == department.pk]
                 exact = [choice for choice in match if choice.role and choice.role == role]
                 pitch = ((exact or match)[0].pitch if (exact or match) else '')
-            found.append({'label': '%s (%s)' % (department, role) if role else str(department),
-                          'chief': None if wanted else names.get(position.person_id, str(position.person)),
-                          'wanted': wanted, 'pitch': pitch, 'services': services if index == 0 else []})
+            found.append({'department': department,
+                          'label': '%s (%s)' % (department, role) if role else str(department),
+                          'chief': None if wanted else (position.person.get_full_name() or position.person.username),
+                          'role': role, 'wanted': wanted, 'pitch': pitch, 'services': services if index == 0 else []})
     return found
 
 
@@ -288,3 +255,76 @@ def departments_of(row):
     for event in events:
         found |= set(crew.booked(event))
     return sorted(found, key=lambda each: (each.order, each.name))
+
+
+#: The overrides whose replaced value is watched, with what the deck page calls them.
+WATCHED = {'title': 'name', 'when': 'when', 'where': 'where'}
+
+
+def plain(row):
+    """What a slide would say without its overrides: its name, when and where, and each department's chief line
+    (``chief_<department id>``), for noticing later that the event has changed under an override."""
+    bare = copy.copy(row)
+    bare.title = bare.when = bare.where = ''
+    bare.chief_lines = {}
+    shown = slide(bare)
+    found = {field: shown[field] for field in WATCHED}
+    for line in shown['departments']:
+        key = 'chief_%d' % line['department'].pk
+        found[key] = '; '.join(filter(None, [found.get(key), '%s: %s' % (line['label'], line['chief'] or 'wanted')]))
+    return found
+
+
+def overrides_of(row):
+    """The overrides a slide has now, by the keys ``plain`` uses."""
+    found = {field: getattr(row, field) for field in WATCHED if getattr(row, field)}
+    found.update({'chief_%s' % pk: text for pk, text in (row.chief_lines or {}).items() if text})
+    return found
+
+
+def note_overrides(row, before=None):
+    """Remember what the event said under each override that is new or rewritten; drop those cleared. ``before`` is
+    the overrides the slide had until now. Saves nothing."""
+    before = before or {}
+    now = overrides_of(row)
+    basis = {key: value for key, value in (row.override_basis or {}).items() if key in now}
+    changed = [key for key in now if now[key] != before.get(key) or key not in basis]
+    if changed:
+        under = plain(row)
+        basis.update({key: under.get(key, '') for key in changed})
+    row.override_basis = basis
+
+
+def hidden_changes(row):
+    """The overrides hiding a change in the event since they were written, as sentences for exec."""
+    if not row.override_basis:
+        return []
+    under = plain(row)
+    found = []
+    for key, was in row.override_basis.items():
+        now = under.get(key, '')
+        if now != was:
+            if key in WATCHED:
+                label = 'Your %s' % WATCHED[key]
+            else:
+                department = Category.objects.filter(pk=key.split('_', 1)[1]).first()
+                label = 'Your %s chief line' % (department or 'department')
+            found.append('%s hides a change: it now says "%s".' % (label, now or 'nothing'))
+    return found
+
+
+def fingerprint(shown):
+    """A short mark of everything a drawn slide says, to notice it changing after a download."""
+    what = {key: shown[key] for key in ('title', 'when', 'where', 'confirmed', 'off', 'parts', 'line', 'wanted')}
+    what['picture'] = getattr(shown['picture'], 'name', '') or ''
+    what['departments'] = [[line['label'], line['chief'], line['pitch'], line['services']]
+                           for line in shown['departments']]
+    return hashlib.sha256(json.dumps(what, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def downloaded(deck, pairs):
+    """Remember what each slide said in a download, as (row, what ``slide`` gave), and when the deck was downloaded."""
+    for row, shown in pairs:
+        DeckSlide.objects.filter(pk=row.pk).update(downloaded=fingerprint(shown))
+    type(deck).objects.filter(pk=deck.pk).update(downloaded_on=timezone.now())
+

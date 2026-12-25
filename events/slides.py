@@ -14,7 +14,7 @@ PHOTO = 760  # the picture's width, at the right
 #: LNL's yellow on the navbar's near-black (DESIGN.md)
 BLACK, YELLOW, WHITE, GRAY = '#1c1c1c', '#ffe303', '#ffffff', '#b8b8b8'
 #: How small a too-full slide's type may get, as a share of its normal size: still read across a room.
-SCALES = (1, 0.9, 0.8, 0.7)
+SCALES = (1, 0.9, 0.8, 0.7, 0.6)
 
 
 def _font(size):
@@ -72,6 +72,14 @@ def _picture(picture):
         return None
 
 
+def _under(service, label):
+    """A service's name under its department's heading, without the department's name again: Lighting Level 2 under
+    Lighting is Level 2."""
+    if service.lower().startswith(label.lower() + ' '):
+        return service[len(label) + 1:]
+    return service
+
+
 def _layout(slide, photo, scale):
     """The slide drawn with its type at ``scale``, and whether it ran out of room."""
     image = Image.new('RGB', (WIDTH, HEIGHT), BLACK)
@@ -103,13 +111,22 @@ def _layout(slide, photo, scale):
     for part in slide['parts']:
         write(part, 28, GRAY, most=1)
     out.y += int(24 * scale)
+    heading = None
     for department in slide['departments']:
-        write('%s · %s' % (department['label'], department['chief'] or 'Crew chief wanted'), 40, YELLOW, bold=True)
-        if department['pitch']:
-            write(department['pitch'], 30, WHITE, most=3)
+        # A split department has a line per role in a row: one heading over them all.
+        name = str(department.get('department') or department['label'])
+        if name != heading:
+            if heading is not None:
+                out.y += int(14 * scale)
+            write(name, 40, YELLOW, bold=True, after=2)
+            heading = name
         if department['services']:
-            write(' · '.join(department['services']), 26, GRAY, most=2)
-        out.y += int(14 * scale)
+            write(' · '.join(_under(service, name) for service in department['services']), 28, GRAY,
+                  most=2)
+        chief = ' · '.join(filter(None, [department['chief'] or 'Crew chief wanted', department.get('role')]))
+        write(chief, 30, WHITE if department['chief'] else YELLOW)
+        if department['pitch']:
+            write(department['pitch'], 28, WHITE, most=3)
     return image, out.full
 
 
@@ -126,10 +143,18 @@ def draw(slide):
     return buffer.getvalue()
 
 
+def fits(slide):
+    """Whether everything on a slide fits at the smallest type ``draw`` uses. Lays it out once, without its picture's
+    pixels, only the room it takes."""
+    room = Image.new('RGB', (PHOTO, HEIGHT)) if slide['picture'] else None
+    return not _layout(slide, room, SCALES[-1])[1]
+
+
 def deck(slides):
-    """Every slide as a PNG, numbered in the deck's order, in one zip file, in bytes."""
+    """Slides as PNGs in one zip file, in bytes, given as (number in the deck, slide) so a download of some of them
+    keeps the numbers of their places."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
-        for number, slide in enumerate(slides, start=1):
+        for number, slide in slides:
             archive.writestr('%02d-%s.png' % (number, slugify(slide['title'])[:60] or 'event'), draw(slide))
     return buffer.getvalue()

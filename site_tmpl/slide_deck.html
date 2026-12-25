@@ -8,7 +8,7 @@
 {% block title %}{{ deck.title }} | GBM slides | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'events:decks' %}">&larr; GBM slides</a>{% endblock %}
 {% block page_title %}{{ deck.title }}{% endblock %}
-{% block page_sub %}{% if makes %}{% if deck.shared %}<span class="lnl-tag lnl-tag-ok">Shared</span>{% else %}<span class="lnl-tag">Draft</span>{% endif %} · {% endif %}{{ slides|length }} slide{{ slides|length|pluralize }} · updated {{ deck.changed_on|date:"D M j, g:i A" }}{% endblock %}
+{% block page_sub %}{% if makes %}{% if deck.shared %}<span class="lnl-tag lnl-tag-ok">Shared</span>{% else %}<span class="lnl-tag">Draft</span>{% endif %} · {% endif %}{{ slides|length }} slide{{ slides|length|pluralize }} · updated {{ deck.changed_on|date:"D M j, g:i A" }}{% if makes and deck.downloaded_on %} · downloaded {{ deck.downloaded_on|date:"D M j, g:i A" }}{% endif %}{% endblock %}
 {% block page_actions %}
     {% if slides %}<button type="button" class="btn btn-outline-secondary" id="slides-full">Full screen</button>{% endif %}
     {% if makes %}
@@ -16,6 +16,7 @@
             {% csrf_token %}<button class="btn {% if deck.shared %}btn-outline-secondary{% else %}btn-primary{% endif %}" type="submit">{% if deck.shared %}Back to draft{% else %}Share with members{% endif %}</button>
         </form>
         <a class="btn btn-outline-primary" href="{% url 'events:deck-add' deck.pk %}">Add events</a>
+        {% if changed %}<a class="btn btn-primary" href="{% url 'events:deck-zip' deck.pk %}?changed=1">Download changed slides only ({{ changed }})</a>{% endif %}
         {% if slides %}<a class="btn btn-outline-secondary" href="{% url 'events:deck-zip' deck.pk %}">Download for PowerPoint</a>{% endif %}
         <a class="btn btn-outline-secondary" href="{% url 'events:deck-edit' deck.pk %}">Rename</a>
         <form method="post" action="{% url 'events:deck-delete' deck.pk %}" class="d-inline" data-confirm="Delete this deck? Its slides go with it.">
@@ -27,14 +28,15 @@
 {% block page %}
     <div class="lnl-slides" id="slides">
         {% if makes %}
-            {% for slide, warnings in rows %}
+            {% for slide, warnings, mark, stale in rows %}
                 <section class="lnl-deck-slide" id="slide-{{ slide.pk }}">
                     {% if slide.event_id or slide.group_id %}<img class="lnl-slide" src="{% url 'events:deck-slide-png' slide.pk %}?v={{ deck.changed_on|date:'U' }}" alt="{{ slide }}" loading="lazy" width="1920" height="1080">{% endif %}
                     <div class="lnl-slide-tools">
                         <div>
-                            <strong>{{ forloop.counter }}. {{ slide }}</strong>
+                            <strong>{{ forloop.counter }}. {{ slide }}</strong>{% if mark %} <span class="lnl-tag lnl-tag-warn">{{ mark }}</span>{% endif %}
                             {% if slide.line %}<div class="small text-body-secondary">{{ slide.line }}</div>{% endif %}
                             {% if warnings %}<ul class="list-unstyled small text-warning-emphasis mb-0">{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% endif %}
+                            {% if stale %}<form method="post" action="{% url 'events:deck-slide-checked' slide.pk %}">{% csrf_token %}<button class="btn btn-link p-0" type="submit">Keep my overrides as they are</button></form>{% endif %}
                         </div>
                         <div class="d-flex flex-wrap gap-2">
                             {% if slide.event_id or slide.group_id %}
