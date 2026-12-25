@@ -3,10 +3,11 @@
 {% comment %}
     A list of members. Which list (Active, Officers, Alumni...) is chosen in the
     views row above (data/navigation.py). The find box narrows the rows as you
-    type: looking someone up by name is what this page is for.
+    type: looking someone up by name is what this page is for. A list in pages
+    (page_obj) has its find box look through every page on the server instead.
 {% endcomment %}
 {% block title %}{{ h2 }} | Lens and Lights at WPI{% endblock %}
-{% block page_sub %}<span id="member-count">{{ users|length }}</span> {{ users|length|pluralize:"person,people" }}{% endblock %}
+{% block page_sub %}{% if page_obj %}{{ page_obj.paginator.count }} {{ page_obj.paginator.count|pluralize:"person,people" }}{% else %}<span id="member-count">{{ users|length }}</span> {{ users|length|pluralize:"person,people" }}{% endif %}{% endblock %}
 
 {% block page %}
     {% if student_filter %}
@@ -18,7 +19,9 @@
             <button class="btn btn-outline-secondary" type="submit">Show</button>
         </form>
     {% endif %}
+    {% if page_obj %}{% include 'partials/_find_form.html' with label="Find a member" placeholder="Find by name, username, email or year" %}{% endif %}
     {% if users %}
+        {% if not page_obj %}
         <div class="lnl-filters d-print-none">
             <div class="lnl-filter flex-grow-1">
                 <label for="member-find" class="visually-hidden">Find a member</label>
@@ -26,6 +29,7 @@
                        data-lnl-find="#member-table" data-lnl-find-count="#member-count" data-lnl-find-none="#member-none" autocomplete="off">
             </div>
         </div>
+        {% endif %}
         <div class="table-responsive">
             <table class="table table-sm table-hover align-middle lnl-table lnl-pin-first" id="member-table">
                 <thead>
@@ -40,7 +44,7 @@
                         {% endpermission %}
                     </tr>
                 </thead>
-                {# No indents in a row: thousands of people are on one page, and the spaces were half of what it sent. #}
+                {# No indents in a row: hundreds of people can be on one page, and the spaces were half of what it sent. #}
                 <tbody>
 {% for user in users %}<tr>
 <td><a href="{% url "accounts:detail" user.id %}">{{ user }}</a></td>
@@ -54,7 +58,8 @@
             </table>
         </div>
         <p class="lnl-empty-state" id="member-none" hidden>No matches.</p>
+        {% if page_obj %}{% pager page_obj %}{% endif %}
     {% else %}
-        <p class="lnl-empty-state">No one is on this list.</p>
+        <p class="lnl-empty-state">{% if request.GET.q %}No matches.{% else %}No one is on this list.{% endif %}</p>
     {% endif %}
 {% endblock %}

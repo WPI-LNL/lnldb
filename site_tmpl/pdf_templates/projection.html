@@ -26,8 +26,8 @@
         </tr>
         {% for user in unlicensed_users %}
                 <tr>
-                    {# In words: a printed list has no color to say it with. #}
-                    <td>{{ user }}{% if user.expired %} (license expired){% elif user.expiring %} (license expiring soon){% endif %}</td>
+                    {# In words: a printed list has no color to say it with. A lapsed license is no problem for an alum. #}
+                    <td>{{ user }}{% if user.is_alumni %}{% elif user.expired %} (license expired){% elif user.expiring %} (license expiring soon){% endif %}</td>
                     {% for level in levels %}
                         <td align="center" style="text-align: center" >
                         {% if level.name_short in user.validlevels %}

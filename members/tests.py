@@ -47,11 +47,71 @@ class TrainingTests(ViewTestCase):
         add(3)
         self.assertEqual(asked() - two, 3)  # one more for each trainee, the name beside their id box, and no more
         page = self.client.get(url)
-        self.assertNotContains(page, '<option')  # the type can't change, and people are typed by id
+        self.assertContains(page, '<option', count=2)  # the type's, blank and the one there is; people are typed by id
         self.assertContains(page, 'name="trainer" value="%d"' % self.user.pk)
         self.assertQueriesHold(reverse('admin:members_training_changelist'), lambda n: [
             models.Training.objects.create(training_type=self.training_type, date=timezone.localdate(), trainer=self.user,
                                            recorded_by=self.user) for _ in range(n)])
+
+    def test_a_sessions_type_changes_in_the_admin_and_not_on_the_site(self):
+        lift = models.TrainingType.objects.create(name="Lift Training", description="Lifts")
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_training", "change_training")))
+        url = reverse("members:training:session-edit", args=[self.training.pk])
+        page = self.client.get(url)
+        self.assertContains(page, "Truss Training")
+        self.assertNotIn('training_type', page.context['form'].fields)
+        self.client.post(url, {'training_type': lift.pk, 'date': self.training.date, 'trainer': str(self.user.pk),
+                               'record_anyway': 'on', 'notes': 'Changed', 'save': 'Save'})
+        self.training.refresh_from_db()
+        self.assertEqual((self.training.training_type, self.training.notes), (self.training_type, 'Changed'))
+
+        self.client.force_login(UserFactory.create(is_staff=True, is_superuser=True))
+        self.client.post(reverse('admin:members_training_change', args=[self.training.pk]), {
+            'training_type': lift.pk, 'date': self.training.date, 'trainer': '', 'trainees-TOTAL_FORMS': '0',
+            'trainees-INITIAL_FORMS': '0'})
+        self.training.refresh_from_db()
+        self.assertEqual(self.training.training_type, lift)
+
+    def test_why_and_notes_are_for_the_person_and_those_who_revoke_or_edit_notes(self):
+        self.trainee.revoke(self.user, "Example reason")
+        models.Trainee.objects.filter(pk=self.trainee.pk).update(notes="Example note")
+        viewer = UserFactory.create(is_superuser=False)
+        viewer.user_permissions.add(*Permission.objects.filter(codename__in=("view_training", "view_user")))
+        session = reverse("members:training:session", args=[self.training.pk])
+        profile = reverse("accounts:detail", args=[self.user2.pk])
+
+        def reads(person):
+            self.client.force_login(person)
+            pages = [self.client.get(url) for url in (session, profile)]
+            for page in pages:
+                self.assertContains(page, "Revoked")
+            return [text in page.content.decode() for page in pages for text in ("Example reason", "Example note")]
+        self.assertEqual(reads(viewer), [False] * 4)
+        type(self.user2).objects.filter(pk=self.user2.pk).update(is_superuser=False)
+        self.user2.user_permissions.add(Permission.objects.get(codename="view_training"))
+        self.assertEqual(reads(self.user2), [True] * 4)
+        for codename in ("revoke_training", "edit_trainee_notes"):
+            viewer.user_permissions.set(Permission.objects.filter(codename__in=("view_training", "view_user", codename)))
+            self.assertEqual(reads(viewer), [True] * 4)
+
+    def test_sessions_come_in_pages_and_the_search_reads_them_all(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="view_training"))
+        url = reverse("members:training:sessions")
+        lift = models.TrainingType.objects.create(name="Lift Training", description="Lifts")
+        old = models.Training.objects.create(training_type=lift, date=date(2020, 3, 4), recorded_by=self.user)
+
+        def add(n):
+            models.Training.objects.bulk_create([models.Training(
+                training_type=self.training_type, date=timezone.localdate(), trainer=self.user, recorded_by=self.user)
+                for _ in range(n)])
+        self.assertQueriesHold(url, add)
+        add(50)
+        page = self.client.get(url)
+        self.assertEqual((len(page.context['sessions']), page.context['sessions'].paginator.num_pages), (50, 2))
+        self.assertNotIn(old, page.context['sessions'])
+        for words in ("lift", "mar 2020", "LIFT 4"):
+            self.assertEqual(list(self.client.get(url, {'q': words}).context['sessions']), [old])
+        self.assertContains(self.client.get(url, {'q': 'nothing like it'}), "No matches.")
 
     def test_trainee_is_expired(self):
         # No expiry

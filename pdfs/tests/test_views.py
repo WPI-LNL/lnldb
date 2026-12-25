@@ -4,7 +4,8 @@ import datetime
 import decimal
 
 from django.conf import settings
-from django.contrib.auth.models import Permission
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group, Permission
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.urls import reverse
@@ -493,6 +494,17 @@ class QueryTests(ViewTestCase):
         self.assertQueriesHold(reverse('projection:pdf') + '?raw=1', add)
         # A name and "(license expired)" fit on one line: the names' column is wider than a level's.
         self.assertContains(self.client.get(reverse('projection:pdf') + '?raw=1'), '<th width="28%" align="left"> Name </th>')
+
+    def test_an_alum_is_listed_with_nothing_said_of_a_lapsed_license(self):
+        lapsed = timezone.localdate() - timezone.timedelta(days=30)
+        for last_name in ('Current', 'Retired'):
+            Projectionist.objects.create(user=UserFactory.create(first_name='Pat', last_name=last_name),
+                                         license_expiry=lapsed)
+        Group.objects.get_or_create(name='Alumni')[0].user_set.add(get_user_model().objects.get(last_name='Retired'))
+        page = self.client.get(reverse('projection:pdf') + '?raw=1')
+        self.assertContains(page, 'Pat Current (license expired)')
+        self.assertContains(page, 'Pat Retired')
+        self.assertNotContains(page, 'Pat Retired (license')
 
     def test_the_projectionist_list_is_in_the_order_of_the_pages(self):
         """ By last name, then first, as Projectionists lists them: it was in the order the rows were made. """

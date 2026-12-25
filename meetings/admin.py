@@ -35,6 +35,11 @@ class MeetingAdmin(admin.ModelAdmin):
     """Meetings. Closed minutes are left out for whoever may not see them."""
     raw_id_fields = ('attendance',)  # a list of every account makes the page slow
 
+    def has_delete_permission(self, request, obj=None):
+        """One with closed minutes or closed files is deleted only by someone who may see them, as on its page."""
+        return super().has_delete_permission(request, obj) and (
+            obj is None or not obj.has_closed or request.user.has_perm('meetings.view_mtg_closed'))
+
     def get_exclude(self, request, obj=None):
         return () if request.user.has_perm('meetings.view_mtg_closed') else ('minutes_private',)
 

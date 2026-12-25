@@ -40,13 +40,18 @@ def open_profiles(viewer, people):
 
 class EventUserPermLogic(PermissionLogic):
     """People tied to the same event: whoever submitted it, is its contact or leads it, or is its LNL contact, sees the
-    others but the LNL contact, and a 2012 event's crew."""
+    others but the LNL contact, and a 2012 event's crew. Having submitted it counts only for someone who is still a member
+    (``events.perms.EventCreatorPermLogic``)."""
     perms = ('accounts.view_user',)
 
     @staticmethod
     def events_of(user):
         """The events someone submitted, asked for or leads, 2012 ones included."""
-        return Q(submitted_by=user) | Q(contact=user) | Q(positions__person=user, positions__tier='chief') \
+        return Q(submitted_by=user) | EventUserPermLogic.asked_or_led(user)
+
+    @staticmethod
+    def asked_or_led(user):
+        return Q(contact=user) | Q(positions__person=user, positions__tier='chief') \
             | Q(Event___crew_chief=user)
 
     def has_perm(self, user_obj, perm, obj=None):
@@ -55,7 +60,8 @@ class EventUserPermLogic(PermissionLogic):
             return False
         theirs = BaseEvent.objects.filter(self.events_of(obj) | Q(Event___crew=obj))
         return BaseEvent.objects.filter(pk__in=theirs.values('pk')).filter(
-            self.events_of(user_obj) | Q(lnl_contact=user_obj)).exists()
+            (self.events_of(user_obj) if user_obj.is_lnl else self.asked_or_led(user_obj))
+            | Q(lnl_contact=user_obj)).exists()
 
 
 class IntraOrgPermLogic(AssocUsersCustomPermissionLogic):

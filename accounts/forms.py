@@ -1,5 +1,7 @@
 """Forms for people: LNL's radios and members', the repeater guidelines, login, the profile form, adding an account,
 Preferences and officer photos."""
+import re
+
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import HTML, Div, Field, Layout, Row, Submit
@@ -210,7 +212,8 @@ class UserEditForm(FieldAccessForm):
       and their email when ``User.may_change_login`` allows it (a superuser's or an officer's is theirs or a superuser's
       to change);
     - ``accounts.change_membership``: groups, away date and officer title;
-    - ``accounts.edit_mdc``: the radio ID and the repeater guidelines answer (the Repeater Manager).
+    - ``accounts.edit_mdc``: the radio ID and the repeater guidelines answer (the Repeater Manager), but not their own
+      answer once it is Revoked.
 
     On someone else's profile, a person with only the last two gets only the fields they may change. A username shows and
     nobody but a superuser changes it. People outside LNL never see the student and internal fields. Choosing an officer
@@ -249,8 +252,12 @@ class UserEditForm(FieldAccessForm):
                 del self.fields[name]
 
     def clean_student_id(self):
-        """One ID, one account. A member who leaves it blank gets their ID from WPI's servers, when ``SYNC_STUDENT_ID``
-        is on."""
+        """One ID, one account, and nine digits as typed (a number would drop its leading zeros). The directory's can be
+        shorter, so one left as it was still saves. A member who leaves it blank gets their ID from WPI's servers, when
+        ``SYNC_STUDENT_ID`` is on."""
+        typed = str(self.data.get(self.add_prefix('student_id')) or '').strip()
+        if 'student_id' in self.changed_data and typed and not re.fullmatch('[0-9]{9}', typed):
+            raise forms.ValidationError("A WPI ID has nine digits.")
         return graph.wpi_id_for_form(self.instance, self.cleaned_data.get('student_id'), lookup=self.instance.is_lnl)
 
     def save(self, commit=True):
@@ -300,7 +307,12 @@ class UserEditForm(FieldAccessForm):
         )
         edit_mdc = FieldAccessLevel(
             lambda user, instance: user.has_perm('accounts.edit_mdc', instance),
-            enable=('mdc', 'repeater_agreement')
+            enable=('mdc',)
+        )
+        edit_repeater = FieldAccessLevel(
+            lambda user, instance: user.has_perm('accounts.edit_mdc', instance) and not (
+                user == instance and instance.repeater_agreement == instance.REVOKED),
+            enable=('repeater_agreement',)
         )
         edit_student_id = FieldAccessLevel(
             # One already on record changes only with accounts.change_user; your own can be filled in while blank.

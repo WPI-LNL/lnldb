@@ -100,6 +100,16 @@ class MeetingAdditionForm(FieldAccessForm):
     minutes_private = forms.CharField(widget=EasyMDEEditor(), label="Closed minutes", required=False,
                                       help_text="Seen only by those allowed to read closed minutes.")
 
+    #: The page's sections, in order: its id, its title and the fields in it (``meeting_form.html`` lays them out).
+    SECTIONS = (
+        ('when', "When and where", ('meeting_type', 'location', 'date', 'start', 'end')),
+        ('repeat', "Repeat it", ('repeat', 'until')),
+        ('attendance', "Attendance", ('attendance',)),
+        ('agenda-section', "Agenda", ('agenda',)),
+        ('minutes-section', "Minutes", ('minutes', 'minutes_private')),
+        ('files', "Files", ('attachments', 'attachments_private')),
+    )
+
     class Meta:
         model = Meeting
         fields = ('meeting_type', 'location', 'attendance', 'agenda', 'minutes', 'minutes_private')
@@ -144,6 +154,12 @@ class MeetingAdditionForm(FieldAccessForm):
             self.initial.setdefault('start', start.time().replace(second=0, microsecond=0))
             self.initial.setdefault('end', timezone.localtime(self.instance.endtime).time().replace(second=0,
                                                                                                 microsecond=0))
+
+    def sections(self):
+        """The sections with something in them, each with how many of its boxes need fixing, for the list at the left
+        (``partials/_form_nav.html``)."""
+        return [{'key': key, 'title': title, 'errors': sum(name in self.errors for name in names)}
+                for key, title, names in self.SECTIONS if any(name in self.fields for name in names)]
 
     def _times_editable(self):
         """True if this person may change the date and times (otherwise they're read-only and not checked)."""

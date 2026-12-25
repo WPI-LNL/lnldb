@@ -175,7 +175,7 @@ Old code still in the tree
 Some code is no longer used but hasn't been removed yet. Docstrings mark it as unused. The main pieces:
 
 - The 2012 ``Event`` model and its forms, kept so old events still open.
-- django-watson registrations in ``accounts``, ``events`` and ``meetings``: nothing searches through it.
+- django-watson registrations in ``events`` and ``meetings``: nothing searches through it.
 - The ``spotify`` and ``pages`` apps, until production applies the migrations that drop their tables.
 
 ``docs/plans/dead-code-cleanup.md`` tracks what goes next. The root ``CLAUDE.md`` lists features that were removed on

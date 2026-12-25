@@ -43,7 +43,7 @@
                 <th>Name</th>
                 <th>Standing</th>
                 <th>Expiry</th>
-                <th>Notes</th>
+                {% if tells_why %}<th>Notes</th>{% endif %}
                 <th class="d-print-none"><span class="visually-hidden">Actions</span></th>
             </tr></thead>
             <tbody>
@@ -52,10 +52,10 @@
                     <td data-col="title">{% if t.person.pk in opens %}<a href="{% url 'accounts:detail' t.person.pk %}">{{ t.person }}</a>{% else %}{{ t.person }}{% endif %}</td>
                     <td data-label="Standing">
                         {% include 'partials/_training_standing.html' %}
-                        {% if t.revoked %}<div class="text-body-secondary">{{ t.revoked_on|date }} by {{ t.revoked_by|or_dash }}{% if t.revoked_reason %}: {{ t.revoked_reason }}{% endif %}</div>{% endif %}
+                        {% if t.revoked %}<div class="text-body-secondary">{{ t.revoked_on|date }} by {{ t.revoked_by|or_dash }}{% if t.revoked_reason and t in tells_why %}: {{ t.revoked_reason }}{% endif %}</div>{% endif %}
                     </td>
                     <td class="text-nowrap{% if not t.expiration_date %} d-none d-md-table-cell{% endif %}" data-label="Expiry">{{ t.expiration_date|or_dash }}</td>
-                    <td data-label="Notes"{% if not t.notes %} class="d-none d-md-table-cell"{% endif %}>{{ t.notes|or_dash|linebreaksbr }}</td>
+                    {% if tells_why %}<td data-label="Notes"{% if not t.notes or t not in tells_why %} class="d-none d-md-table-cell"{% endif %}>{% if t in tells_why %}{{ t.notes|or_dash|linebreaksbr }}{% endif %}</td>{% endif %}
                     <td class="text-end text-nowrap d-print-none" data-col="actions">
                         {% include 'partials/_trainee_actions.html' with back=request.path %}
                         {% permission request.user has 'members.change_training' %}

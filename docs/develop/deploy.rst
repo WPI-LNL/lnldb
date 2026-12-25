@@ -144,7 +144,7 @@ job last ran and what it said. Only one run goes at a time: the command keeps a 
 folder ``JOBS_LOCK_DIR`` in ``.env`` names), which the site's user must be able to write to and no other account
 should. If the command hasn't run for an hour, the admin's front page says so to superusers. A
 job that fails is marked there, the others still run, and cron mails the output to the user it runs as. A weekly one
-that fails is tried again each hour until it works; the rest wait for their next turn. A job that was stopped before it
+that fails, or the office hours reminder, is tried again each hour until it works; the rest wait for their next turn. A job that was stopped before it
 ended (the server restarted) is marked as failed too, with "Did not finish."
 
 .. list-table::
@@ -190,7 +190,7 @@ ended (the server restarted) is marked as failed too, with "Did not finish."
      - ``events/jobs.py``
    * - ``office-hours-reminders``
      - On the first day of classes of A, B, C and D-Term, emails everyone on exec to set their office hours for it, and a
-       week later those who still have none
+       week later those who still have none. One that fails is tried again each hour that day
      - Every day at 9 AM
      - ``events/jobs.py``
    * - ``events-with-no-lead``

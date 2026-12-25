@@ -79,5 +79,13 @@
       "ordering": 6, 
       "name_long": "Written Test"
    }
+},
+{
+   "pk": 1, 
+   "model": "accounts.membershipsettings", 
+   "fields": {
+      "activation_level": 1, 
+      "meeting_type": 1
+   }
 }
 ]

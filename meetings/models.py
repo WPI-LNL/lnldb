@@ -66,6 +66,11 @@ class Meeting(models.Model):
         """Start plus duration."""
         return self.datetime + self.duration
 
+    @property
+    def has_closed(self):
+        """Whether it has closed minutes or closed files. Deleting it then needs ``view_mtg_closed`` too."""
+        return bool((self.minutes_private or '').strip()) or self.attachments.filter(private=True).exists()
+
     cal_kind = 'meeting'  # which of events.cal.KINDS
 
     def cal_name(self):

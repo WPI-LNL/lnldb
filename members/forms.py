@@ -2,7 +2,7 @@
 from ajax_select.fields import AutoCompleteSelectField, AutoCompleteSelectMultipleField
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Layout, Submit
+from crispy_forms.layout import HTML, Layout, Submit
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -96,15 +96,18 @@ class TrainingForm(TrainerCheckMixin):
 
 
 class TrainingEditForm(TrainerCheckMixin, forms.ModelForm):
-    """ Change a session's details; optionally pass a new default expiry on to the people who had the old one """
-    layout_fields = ('training_type', 'date', 'trainer', 'expiration_date', 'apply_expiry', 'notes')
+    """ Change a session's details; optionally pass a new default expiry on to the people who had the old one. Its type
+    is shown and changes only in the admin. """
+    layout_fields = (HTML('<div class="mb-3"><div class="form-label">Training type</div>'
+                          '{{ form.instance.training_type }}</div>'),
+                     'date', 'trainer', 'expiration_date', 'apply_expiry', 'notes')
 
     trainer = AutoCompleteSelectField('Users', required=False)
     apply_expiry = forms.BooleanField(required=False, initial=True)
 
     class Meta:
         model = Training
-        fields = ('training_type', 'date', 'trainer', 'expiration_date', 'notes')
+        fields = ('date', 'trainer', 'expiration_date', 'notes')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -123,7 +126,7 @@ class TrainingEditForm(TrainerCheckMixin, forms.ModelForm):
         if trainer is not None and self.instance.trainees.filter(person=trainer).exists():
             self.add_error('trainer', '{} was trained in this session, so they cannot also be its trainer.'.format(
                 trainer))
-        self.check_trainer(cleaned_data)
+        self.check_trainer({**cleaned_data, 'training_type': self.instance.training_type})
         return cleaned_data
 
     def save(self, commit=True):

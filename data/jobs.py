@@ -31,7 +31,8 @@ QUIET = datetime.timedelta(hours=1)
 NOTHING_TO_DO = 'Nothing to do.'
 #: What a job is recorded as while it runs, and so what stays if the run is stopped before the job ends.
 DID_NOT_FINISH = 'Did not finish.'
-#: How long after it failed a weekly job is tried again. The others come round soon enough.
+#: How long after it failed a weekly job, or a daily one that asks for it, is tried again. The others come round soon
+#: enough.
 RETRY = datetime.timedelta(hours=1)
 
 _jobs = {}
@@ -87,8 +88,9 @@ def weekly(name, weekday, hour):
     return register
 
 
-def daily(name, hour):
-    """A job for a time of day. It runs once, on the first run of the command after that time."""
+def daily(name, hour, retry=False):
+    """A job for a time of day. It runs once, on the first run of the command after that time, and with ``retry`` again
+    each hour after one that failed, for a job that wouldn't pick up tomorrow what it missed today."""
     def due(last, now):
         # fold=0: on the night the clocks go back an hour comes twice, and the job's time is the first of the two.
         latest = timezone.localtime(now).replace(hour=hour, minute=0, second=0, microsecond=0, fold=0)
@@ -97,7 +99,7 @@ def daily(name, hour):
         return last is not None and last < latest
 
     def register(function):
-        _jobs[name] = Job(name, function, 'every day at %d:00' % hour, due)
+        _jobs[name] = Job(name, function, 'every day at %d:00' % hour, due, retry=retry)
         return function
     return register
 
@@ -169,7 +171,7 @@ def run_due(now=None, only=None):
                 record.save()
             continue
         # Saved as failed until it finishes, so a run that is stopped halfway (a restart, a kill) shows in the admin
-        # and a weekly job is tried again.
+        # and a job with ``retry`` is tried again.
         record.started, record.finished, record.failed, record.message = now, None, True, DID_NOT_FINISH
         record.save()
         try:

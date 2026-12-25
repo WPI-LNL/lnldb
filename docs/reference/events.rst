@@ -114,7 +114,8 @@ digest lists what is ready to bill (``finance.billing.digest``).
 
 ``events/tell.py`` does the sending, for these and for everything else the crew are told. ``tell`` and ``tell_exec``
 wait until the change is saved and log a message that fails. Scheduled jobs use ``tell_now``, ``tell_exec_now`` and
-``tell_hp_now`` (the Head Projectionist's list), because a job should know when it couldn't send. ``tell_always`` is
+``tell_hp_now`` (the Head Projectionist's list), because a job should know when it couldn't send. ``tell_president`` is
+``tell_exec`` for the President's list, which hears of missing key rings. ``tell_always`` is
 ``tell`` for what isn't a crew notice, such as card access: someone who asked for neither email nor Slack still gets the
 email.
 
@@ -693,7 +694,8 @@ permission) for the term whose classes are on, or between terms the next one, an
 A slot shows on the calendars, the profile page and the API (``/api/v1/office-hours``, which the club's website reads)
 only on its term's days of classes, and only while its officer holds an ``accounts.Officer`` position, so someone who
 leaves exec drops off at once. One with no term never shows. The ``office-hours-reminders`` job emails everyone on exec
-on the first day of classes, and again a week later those with none for the term. Migration 0081 put the slots of
+on the first day of classes, and again a week later those with none for the term. A run whose email couldn't be sent is
+tried again each hour that day. Migration 0081 put the slots of
 people then on exec into the term of the day it ran, and deleted the rest.
 
 Who can see an event

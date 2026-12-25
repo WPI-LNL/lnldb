@@ -21,7 +21,7 @@ from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBa
                               ProjectionistUpdateForm, PITRequestForm, PITRequestAdminForm, PITFormset)
 from projection.models import ALUMNI, LICENSE, Projectionist, PitRequest, grid_levels, holding
 from emails.generators import DefaultLNLEmailGenerator
-from events.models import BaseEvent, HAS_PROJECTION, Program
+from events.models import BaseEvent, HAS_PROJECTION, Program, get_host
 from events.tell import later
 from events.views.list import paginate_helper
 from events.visibility import visible_to
@@ -246,8 +246,8 @@ def send_request_notification(form, update=False):
         requested_date = "None"
     else:
         requested_date = requested_date.strftime('%b %d, %Y, %I:%M %p')
-    message = "Projectionist: %s\nPIT level: %s\nRequested date: %s\n\nReview it at https://lnl.wpi.edu%s" % (
-        name, pit, requested_date, reverse("projection:pit-schedule"))
+    message = "Projectionist: %s\nPIT level: %s\nRequested date: %s\n\nReview it at %s" % (
+        name, pit, requested_date, get_host() + reverse("projection:pit-schedule"))
     email = DefaultLNLEmailGenerator(subject="PIT Request Updated" if update else "New PIT Request",
                                   to_emails=settings.EMAIL_TARGET_HP, body=message)
     later(email.send)
@@ -372,9 +372,9 @@ def manage_pit_request(request, id):
             pit = form.instance.level.name_long
             requested_date = form.instance.scheduled_for.strftime('%b %d, %Y at %I:%M %p')
             message = ("Your PIT request is approved: %s on %s. To reschedule or cancel, use these links.\n\n"
-                       "Reschedule: https://lnl.wpi.edu%s\nCancel: https://lnl.wpi.edu%s" % (
-                           pit, requested_date, reverse("projection:edit-request", args=[id]),
-                           reverse("projection:cancel-request", args=[id])))
+                       "Reschedule: %s\nCancel: %s" % (
+                           pit, requested_date, get_host() + reverse("projection:edit-request", args=[id]),
+                           get_host() + reverse("projection:cancel-request", args=[id])))
             email = DefaultLNLEmailGenerator(to_emails=user, subject="PIT Scheduled", body=message,
                                           reply_to=[settings.EMAIL_TARGET_HP])
             if form.instance.approved is True:

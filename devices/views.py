@@ -1,10 +1,13 @@
 """Laptop pages: the list, showing a password (each look-up is logged), and the log."""
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
+
+from data.search import text_matches
 
 from .models import Laptop, LaptopPasswordRetrieval
 
@@ -22,10 +25,13 @@ def laptops_list(request):
 @require_GET
 @permission_required('devices.view_laptop_history', raise_exception=True)
 def laptop_history(request, id):
-    """Who has looked up a laptop's passwords, newest first."""
+    """Who has looked up a laptop's passwords, newest first, in pages. ``?q=`` finds a person's look-ups."""
     laptop = get_object_or_404(Laptop, retired=False, pk=id)
-    retrievals = laptop.password_retrievals.select_related('user').order_by('-timestamp')
-    return render(request, 'laptops/laptop_history.html', {'laptop': laptop, 'retrievals': retrievals})
+    retrievals = laptop.password_retrievals.select_related('user').order_by('-timestamp', '-pk')
+    retrievals = text_matches(retrievals, request.GET.get('q', '').split(),
+                              ('user__first_name', 'user__last_name', 'user__nickname', 'user__username'))
+    return render(request, 'laptops/laptop_history.html', {
+        'laptop': laptop, 'retrievals': Paginator(retrievals, 50).get_page(request.GET.get('page'))})
 
 
 def _password(request, id, which, title):

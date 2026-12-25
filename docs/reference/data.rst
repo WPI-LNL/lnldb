@@ -52,9 +52,10 @@ permission. *Groups* only narrows a section in its usual place.
 - **Check in** shows while ``events.crew.events_for`` (the check-in page's own rule) has an event, or
   *Check out* while the person is checked in to one.
 - **Next meeting** lists up to two meetings in the next two weeks, of the types the person attended in the last six
-  months, or General meetings for someone who has attended none. It links to the meeting for people with
+  months, or for someone who has attended none the kind that keeps a member Active (General, unless *Membership
+  settings* in the admin says another). It links to the meeting for people with
   ``meetings.view_mtg_attendance``.
-- **This term** counts the person's events crewed, hours and General meetings since the current WPI term began
+- **This term** counts the person's events crewed, hours and meetings of that kind since the current WPI term began
   (``events.terms.term_for``): the figures the Secretary's dashboard uses to suggest who stays active.
 - **Missing a chief this week** (the Vice President's) is *Needs a chief* for the next seven days, as the daily
   ``events-with-no-lead`` email has it, with what each event is missing. It leaves out films by their kind, since a
@@ -90,7 +91,7 @@ permission. *Groups* only narrows a section in its usual place.
 - **Attendance to record** and **Minutes to write** (the Secretary's) list meetings of those types from the last 30
   days with nobody marked present, or with no open minutes, each with a button to the meeting's edit page.
 - **Active status changes** (the Secretary's) counts the Secretary dashboard's suggestions
-  (``accounts.membership.membership_changes``): to activate, waiting on PIT 1, missing a required category, to
+  (``accounts.membership.membership_changes``): to activate, waiting on the PIT, missing a required category, to
   deactivate, to associate and on Away, each linking to the dashboard where the names are.
 
 - **Temp IDs to put in** (the Advisor's) lists approved temp IDs, not physical cards, waiting to be put into WPI's

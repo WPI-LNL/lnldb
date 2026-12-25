@@ -819,6 +819,11 @@
         "laptop"
       ],
       [
+        "retrieve_admin_password",
+        "devices",
+        "laptop"
+      ],
+      [
         "view_laptop",
         "devices",
         "laptop"

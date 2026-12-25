@@ -32,7 +32,7 @@ The site should:
 | A8 | **New or extension is the site's call**: a request for someone whose temp ID is already active, or already asked for, and ends before the new end date is an extension of it; anything else is new. | 2026-12-18 |
 | A9 | **A physical card is a choice on the request**, for alumni without a working badge or access that didn't go through in time. Once approved, the approver hands a card over from where they are stored and records which. | 2026-12-18 |
 | A10 | **What is on a ring stays in the wiki.** First built as keys on each ring (code, issue number, what it opens) and a sealed ring's seal number, ticked at check-in; removed after review (maintainer and Ben, 2026-12-18), along with card readers, since the wiki already keeps them and nothing in the site needs them. A ring is a label and its officer. | 2026-12-18 |
-| A13 | **A ring missing from the box is told to exec**, not only to its owner. | 2026-12-18 |
+| A13 | **A ring missing from the box is told to the President's list**, not only to its owner. The President is in charge of keys and card access. | 2026-12-18, the list 2026-12-25 |
 | A14 | **Any Active member or alumnus may ask for a temp ID; only crew chiefs are reminded to.** An alumnus has no working badge, so theirs is always a physical card. | 2026-12-18 |
 | A15 | **Current Executive Board and Office Group are added together**: on the Add access screen, which has a row per level, each with its own reasons and end date (the last day of February next year, and graduation). First built as one level *also adding* another; replaced after review, since it was confusing (maintainer 2026-12-18). | 2026-12-18 |
 | A16 | **Reminders for things not brought back are set, not written in code.** Each ring has *remind after N days* (blank for never), set by its owner, since each has their own preference: the owner is told who has it after that many days out, and again every that many days until it's back (changed after review from reminding the holder, maintainer 2026-12-18). Nothing is sent while the owner has it, since owners often carry their own ring, and they aren't told when they take it themselves. Physical cards share one setting in the settings row: days after the request's end date. | 2026-12-18 |
@@ -95,7 +95,7 @@ logged.
   wiki (A10).
 - **Box log** (`BoxEvent`): check out, check in, or hand off one ring, who, to whom and when, with the rings ticked as
   in the box at that moment for a check out or in. A ring that should be in the box and wasn't ticked is flagged on the
-  page, and exec is told (`events.tell.tell_exec`).
+  page, and the President's list is told (`events.tell.tell_president`).
 - The owner is told when their ring is checked out or handed off, by email or Slack as they prefer (`events.tell`).
 - The page shows each ring and where it is now (in the box, or with whom); the log is filtered by ring and person.
 

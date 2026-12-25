@@ -28,7 +28,7 @@ from data.templatetags.lnldb_tags import day
 from data.views import serve_file
 from emails.generators import DefaultLNLEmailGenerator
 from events.crew import open_chiefs
-from events.models import BaseEvent, with_2012
+from events.models import BaseEvent, get_host, with_2012
 from events.visibility import visible_to
 from events.cal import generate_ics, EventAttendee
 from accounts.models import UserPreferences
@@ -121,6 +121,7 @@ def viewattendance(request, mtg_id):
     context['active_present'] = sum(1 for a in attendees if any(g.name == 'Active' for g in a.groups.all()))
     context['active_total'] = get_user_model().objects.filter(groups__name='Active').distinct().count()
     context['over'] = m.endtime < timezone.now()  # deleting it then tells no one
+    context['may_delete'] = _may_delete(request.user, m)
     context['may_open'] = request.user.has_perm('meetings.view_mtg', m)  # what the files and the .ics link need
     files = m.attachments.all()
     context['files'] = files if request.user.has_perm('meetings.view_mtg_closed', m) else files.filter(private=False)
@@ -185,6 +186,7 @@ def editattendance(request, mtg_id):
     context['form'] = form
     context['meeting'] = m
     context['back_url'] = reverse('meetings:detail', args=(m.id,))
+    context['sections'] = form.sections()
     return render(request, 'meeting_form.html', context)
 
 
@@ -253,6 +255,7 @@ def newattendance(request):
     context['defaults'] = meeting_defaults()
     context['repeat_most'] = REPEAT_LIMIT - 1  # the dates the page's script lists after the first
     context['back_url'] = reverse('meetings:list')
+    context['sections'] = form.sections()
     return render(request, 'meeting_form.html', context)
 
 
@@ -292,6 +295,12 @@ def invite_failure_message(made, failed):
     return "The calendar invites for %s could not be sent. %s" % (_days(failed), saved)
 
 
+def _may_delete(user, meeting):
+    """Whether someone who may edit the meeting may delete it too. One with closed minutes or closed files also takes
+    ``meetings.view_mtg_closed``."""
+    return not meeting.has_closed or user.has_perm('meetings.view_mtg_closed', meeting)
+
+
 class DeleteMeeting(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteView):
     """ Delete a meeting """
     model = Meeting
@@ -299,6 +308,12 @@ class DeleteMeeting(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteVie
     msg = "Delete this meeting?"
     perms = 'meetings.edit_mtg'
     pk_url_kwarg = "mtg_id"
+
+    def get_object(self, queryset=None):
+        meeting = super().get_object(queryset)
+        if not _may_delete(self.request.user, meeting):
+            raise PermissionDenied
+        return meeting
 
     def get_success_url(self):
         return reverse("meetings:list")
@@ -476,7 +491,7 @@ def send_invite(meeting, is_update=False, is_cancellation=False, connection=None
     attending = set(meeting.attendance.values_list('pk', flat=True))
 
     body = ("You get this because you asked for invites to these LNL meetings. To stop them, change your "
-            "preferences at https://lnl.wpi.edu" + reverse("accounts:preferences"))
+            "preferences at " + get_host() + reverse("accounts:preferences"))
     agenda = "Agenda\n" + meeting.agenda + "\n\n" if meeting.agenda else ""
 
     subject = meeting.name

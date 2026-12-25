@@ -1,0 +1,13 @@
+{% comment %}
+    The find box over a list in pages: it asks the server (?q=), so it looks through every page and not only the one on
+    screen. Pass label and placeholder. A list on one page has the box that narrows its rows as you type instead
+    (data-lnl-find, lnl.js).
+{% endcomment %}<form method="get" class="lnl-filters d-print-none" role="search">
+    <div class="lnl-filter flex-grow-1">
+        <label for="list-find" class="visually-hidden">{{ label }}</label>
+        <input id="list-find" class="form-control lnl-find" type="search" name="q" value="{{ request.GET.q }}"
+               placeholder="{{ placeholder }}" autocomplete="off">
+    </div>
+    <button class="btn btn-outline-secondary" type="submit">Find</button>
+    {% if request.GET.q %}<a class="btn btn-link" href="{{ request.path }}">Clear</a>{% endif %}
+</form>

@@ -72,15 +72,18 @@ groups, away date and officer title, and ``accounts.edit_mdc`` for the radio ID 
 Someone with only the last two gets only those fields. A locked person (``User.locked``) can change nothing of their
 own, on the profile or in onboarding.
 
-Usernames, emails and passwords are how people log in, so ``User.may_change_login`` asks more of them, on the site and
-in the admin:
+Usernames and emails are how people log in, so ``User.may_change_login`` asks more of them, on the site and in the
+admin:
 
 - everyone may change their own;
 - a superuser may change anyone's;
 - someone else with ``accounts.change_user`` may change a member's or a client's, but not those of a superuser, an
   officer or another staff account.
 
-In the admin, only a superuser may change, deactivate or delete a superuser. Groups and staff status are read only there
+A password is stricter: only the person themselves or a superuser sets one (``User.may_set_password``), on the site and
+in the admin.
+
+In the admin, only a superuser uses *Add user*, and only a superuser may change, deactivate or delete a superuser. Groups and staff status are read only there
 without ``accounts.change_membership``, and only a superuser may add, change or delete a group itself (whoever has
 ``auth.change_group`` may look). Django's admin needs staff status, which is ticked there by hand for each officer.
 Taking someone out of the Officer group on their profile takes it away again, unless they are a superuser, and says so;
@@ -90,9 +93,8 @@ A profile shows someone's phone number, address and WPI box to themselves, to wh
 for people in LNL, to whoever may open the profile. People of the same client see each other's profile without them.
 
 An account made without a password (by a people picker, a WPI login or *Add user*) has an unusable one, so its person
-logs in with WPI, and can set a password from their profile. Only a superuser sets someone else's password on the site,
-on *Add user* or from the profile; for someone with no WPI login, that is how they get their first one. An officer can
-also set a member's or client's in the admin. After that, *Forgot password?* works for them.
+logs in with WPI, and can set a password from their profile. For someone with no WPI login, a superuser sets their first
+one, on *Add user*, from the profile or in the admin. After that, *Forgot password?* works for them.
 
 Radio IDs
 ---------
@@ -129,8 +131,15 @@ Repeater guidelines
 
 Members agree to the LNL Repeater Guidelines (on the wiki, ``settings.REPEATER_GUIDELINES_URL``) before using LNL's
 radios and repeater; this replaced the paper form (``docs/plans/radios.md``, R10 to R13).
-``User.repeater_agreement`` holds the answer: not asked, *Not now*, agreed (dated in ``repeater_agreed_on``) or agreed
-on paper. ``User.repeater_ok`` is true for either kind of agreed.
+``User.repeater_agreement`` holds the answer: not asked, *Not now*, agreed (dated in ``repeater_agreed_on``), agreed
+on paper or *Revoked*. ``User.repeater_ok`` is true for either kind of agreed.
+
+- *Revoked* is for the Repeater Manager to take repeater access away: whoever has ``accounts.edit_mdc`` sets it on
+  *Edit profile*, and gives access back there by choosing another answer. The person can't agree again themselves
+  (``radios.record_agreement``), and someone whose own access is revoked can't change their own answer even with that
+  permission; a superuser can. They can't take a radio out, be handed one, add their own or have one approved, and the
+  pages that would ask them to agree say to ask the Repeater Manager. Radio IDs lists them. It changes nothing about
+  radios they already have.
 
 - New members are asked in onboarding and may choose *Not now*. Anyone in LNL can answer later on
   ``/db/members/mdc/agreement/`` (``accounts.views.repeater_agreement``), which Checkout links to.
@@ -216,7 +225,7 @@ everyone else.
 WPI IDs
 -------
 
-A person's WPI ID (``User.student_id``, *Student ID* in the admin) is how a card swipe at check-in finds them
+A person's WPI ID (``User.student_id``) is how a card swipe at check-in finds them
 (``events.views.crew``), and it goes on the card access request sheets. WPI's Microsoft directory keeps it as
 ``employeeId``, and ``accounts/graph.py`` fills it in from there:
 
@@ -242,7 +251,9 @@ A person's WPI ID (``User.student_id``, *Student ID* in the admin) is how a card
   It also lists accounts whose username is a directory ``mailNickname`` but nobody's login name, which the pickers made
   before they used the login's username and may be a second account for someone.
 
-A WPI ID is digits only, nine at most (``graph.wpi_id``). No path gives one ID to two accounts, since a swipe would find
+A WPI ID is digits only, nine at most (``graph.wpi_id``). One typed in onboarding or on *Edit profile* has all nine,
+counted as it was typed; the directory's can be shorter, and one left as it was still saves. The admin takes a shorter
+one. No path gives one ID to two accounts, since a swipe would find
 the wrong person: the login and the pickers leave it blank and log it, the import lists it, and the profile, onboarding
 and the admin refuse it (``graph.typed_wpi_id``). A person can fill in their own, on their profile or in onboarding, only
 while it is blank. After that it takes ``accounts.change_user``, so an officer corrects a wrong one.
@@ -256,17 +267,20 @@ The Secretary page
 The Secretary tab (the ``change_membership`` permission) has two views. *Membership* (``/db/members/secretary/``,
 ``accounts.views.secretary_dashboard``) has the numbers a vote needs and who may be due a change of membership, under a
 line naming any term whose meeting rooms still need booking. Who may be due a change comes from
-``accounts.membership.membership_changes``, which the Secretary's *Active status changes* on Home counts too:
+``accounts.membership.membership_changes``, which the Secretary's *Active status changes* on Home counts too. The
+numbers, the PIT level and the kind of meeting are *Membership settings* in the admin (``MembershipSettings``, one row),
+which start as the figures below, and the page states the ones in use:
 
 - **To activate:** associates who in the last 17 weeks worked 5 different events, at least one in each category ticked
-  *Required for activation* in the admin, and came to 3 meetings, and who hold PIT 1 or higher. Those missing only the
-  PIT or a category are listed apart.
+  *Required for activation* in the admin, and came to 3 meetings of any kind, and who hold PIT 1 or higher. Those
+  missing only the PIT or a category are listed apart. With no PIT level chosen, none is needed.
 - **To deactivate:** Active members not on Away who in the last 8 weeks have fewer than 4 entries of hours and came to
-  fewer than 4 General meetings. Either one is enough to stay off the list.
-- **To make associate:** people in no group with any hours or meeting in the last 8 weeks.
+  fewer than 4 General meetings. Either one is enough to stay off the list. With no kind of meeting chosen, every kind
+  counts.
+- **To make associate:** people in no group with any hours or meeting in those last 8 weeks.
 - **On away status:** every Away member, with the end date or *no end date*. Nothing ends it for them.
 
-These are suggestions: nobody's group changes until someone changes it on their profile.
+Every list is by last name. These are suggestions: nobody's group changes until someone changes it on their profile.
 
 *Terms and meetings* (``/db/members/secretary/terms/``, ``accounts/secretary.py``) shows one academic year
 (``?year=2026`` for 2026 to 2027): a card for each term with its days of classes, its weekly meetings

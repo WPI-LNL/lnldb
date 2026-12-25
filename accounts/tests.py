@@ -9,6 +9,7 @@ from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import Group, Permission
 from django.conf import settings
 from django.core import mail
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
@@ -228,7 +229,12 @@ class AccountsTestCase(ViewTestCase):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("change_user", "view_user")))
         member = UserFactory.create(is_superuser=False, student_id=444444444)
         self.assertContains(self.edit(member, student_id='111111111'), 'already on another account')
-        self.assertContains(self.edit(member, student_id='1234567890'), 'nine at most')
+        for typed in ('1234567890', '12345678'):
+            self.assertContains(self.edit(member, student_id=typed), 'A WPI ID has nine digits.')
+        self.edit(member, student_id=' 000123456 ')  # counted as typed, not as the number it becomes
+        self.assertEqual(member.student_id, 123456)
+        self.edit(member, student_id='123456', phone='5085550199')  # a shorter one on record, left as it was
+        self.assertEqual((member.student_id, member.phone), (123456, '(508) 555-0199'))
         self.edit(member, student_id='555555555')
         self.assertEqual(member.student_id, 555555555)
         # Two accounts that already share one can still have the rest of their profile saved
@@ -236,6 +242,29 @@ class AccountsTestCase(ViewTestCase):
         member.refresh_from_db()
         self.edit(member, phone='5085550100')
         self.assertEqual((member.phone, member.student_id), ('(508) 555-0100', 111111111))
+
+    def test_a_member_list_in_pages_is_searched_on_every_page(self):
+        self.setup()
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "view_member")))
+        UserFactory.create_batch(101, first_name="Extra", last_name="Aardvark")
+        UserFactory.create(first_name="Zoe", last_name="Zimmer", username="zzimmer", class_year=2031)
+        for name in ("accounts:allmembers", "accounts:limbo"):
+            url = reverse(name)
+            if name == "accounts:allmembers":
+                self.active.user_set.add(*models.User.objects.filter(last_name__in=("Aardvark", "Zimmer")))
+            else:
+                self.active.user_set.clear()
+            page = self.client.get(url)
+            self.assertEqual((len(page.context["users"]), page.context["page_obj"].paginator.num_pages), (100, 2))
+            self.assertNotContains(page, "Zimmer")
+            self.assertContains(self.client.get(url, {"page": "99"}), "Zimmer")  # past the last is the last
+            for words in ("zoe zimmer", "zzimmer", "2031"):
+                found = self.client.get(url, {"q": words})
+                self.assertEqual([user.username for user in found.context["users"]], ["zzimmer"])
+            self.assertContains(self.client.get(url, {"q": "nobody here"}), "No matches.")
+            self.assertQueriesHold(url, lambda n: UserFactory.create_batch(n))
+        self.active.user_set.add(*models.User.objects.filter(last_name="Aardvark"))
+        self.assertEqual(len(self.client.get(reverse("accounts:active")).context["users"]), 101)  # the others stay whole
 
     def test_a_locked_profile_stays_as_it_is(self):
         self.setup()
@@ -662,6 +691,53 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual([change.kind for change in models.RadioChange.objects.all()],
                          ['retired', 'transferred', 'transfer-asked', 'approved', 'added'])
 
+    def test_revoked_repeater_access_is_the_repeater_managers_to_give_back(self):
+        self.setup()
+        self.user.groups.add(self.active)
+        self.user.user_permissions.add(Permission.objects.get(codename="use_radio"))
+        manager = UserFactory.create(is_superuser=False)
+        manager.groups.add(self.active, Group.objects.get(name="Repeater Manager"))
+        shop = models.Radio.objects.create(name="Spare 1", mdc="0101", checkout=True)
+        asked = models.Radio.objects.create(owner=self.user, manufacturer="Motorola", radio_model="XPR 7550",
+                                            status=models.Radio.ASKED)
+        self.client.force_login(manager)
+        self.edit(self.user, repeater_agreement='revoked')
+        self.assertEqual((self.user.repeater_agreement, self.user.repeater_ok), ('revoked', False))
+        page = self.client.get(reverse("accounts:mdc"))
+        self.assertEqual(list(page.context['revoked']), [self.user])
+        self.assertNotIn(self.user, page.context['not_agreed'])
+        page = self.client.post(reverse("accounts:radio-decide", args=[asked.pk, 'approve']), {'note': ''}, follow=True)
+        self.assertContains(page, "repeater access is revoked")
+
+        # Nothing they can do agrees again, takes a radio or adds one
+        self.client.force_login(self.user)
+        told = "Your repeater access was revoked. Ask the Repeater Manager."
+        self.assertContains(self.client.get(reverse("accounts:radio-checkout")), told)
+        for url, data in ((reverse("accounts:radio-agreement"), {'answer': 'agreed'}),
+                          (reverse("accounts:radio-move", args=[shop.pk, 'out']), {}),
+                          (reverse("accounts:radio-mine-add"), {'manufacturer': 'Motorola', 'radio_model': 'XPR 7550',
+                                                                'serial': 'SN-1', 'agree': 'on'})):
+            self.assertContains(self.client.post(url, data, follow=True), told)
+        self.assertRaises(PermissionDenied, radios.record_agreement, self.user, 'agreed')
+        self.user.refresh_from_db()
+        shop.refresh_from_db()
+        self.assertEqual((self.user.repeater_agreement, shop.holder), ('revoked', None))
+        self.assertEqual(models.Radio.objects.members().count(), 1)
+        models.Radio.objects.filter(pk=shop.pk).update(holder=manager)
+        with self.assertRaisesMessage(ValueError, "can't be handed a radio"):
+            radios.move(shop, models.RadioMove.HAND_OFF, manager, [], self.user)
+
+        # Their own answer isn't theirs to change even with the permission, and someone else's is
+        self.user.groups.add(Group.objects.get(name="Repeater Manager"))
+        self.client.force_login(self.user)
+        self.edit(self.user, repeater_agreement='agreed')
+        self.assertEqual(self.user.repeater_agreement, 'revoked')
+        self.client.force_login(manager)
+        self.edit(self.user, repeater_agreement='agreed')
+        self.assertTrue(self.user.repeater_ok)
+        asked.refresh_from_db()
+        radios.decide(asked, manager, True)
+
     def test_deleting_a_radio_in_the_admin_takes_its_logs(self):
         """The admin is the deliberate way through; the logs themselves can't be deleted there."""
         admin_user = UserFactory.create(is_superuser=True, is_staff=True)
@@ -752,11 +828,25 @@ class AccountsTestCase(ViewTestCase):
         member("Both", events, meetings)
         stale = member("Stale", old_events, other_meetings)
         member("Gone", away=True)
+        models.MembershipSettings.objects.update_or_create(pk=1, defaults={'meeting_type': general})
         listed = self.client.get(reverse("accounts:secretary_dashboard")).context['members_to_deactivate']
-        self.assertCountEqual([user for user in listed if user.last_name == "Tester"], [idle, nearly, stale])
+        self.assertEqual([user for user in listed if user.last_name == "Tester"], [idle, nearly, stale])  # by name
+
+        # The numbers and the kind of meeting are settings, and the page says the ones in use
+        def deactivate(**changed):
+            models.MembershipSettings.objects.filter(pk=1).update(**changed)
+            page = self.client.get(reverse("accounts:secretary_dashboard"))
+            return page, [user for user in page.context['members_to_deactivate'] if user.last_name == "Tester"]
+        page, listed = deactivate(inactive_hours=3)
+        self.assertEqual(listed, [idle, stale])
+        self.assertContains(page, "fewer than 3 hour entries and fewer than 4 General meetings in the last 8 weeks")
+        page, listed = deactivate(inactive_hours=4, meeting_type=None)  # every kind counts
+        self.assertEqual(listed, [idle, nearly])
+        self.assertContains(page, "fewer than 4 hour entries and fewer than 4 meetings in the last 8 weeks")
+        self.assertEqual(deactivate(meeting_type=general, inactive_weeks=30)[1], [idle, nearly])
 
     def test_secretary_activation_requirements(self):
-        """Activation needs 5 different events, 3 meetings and PIT 1 or higher; without the PIT they wait on PIT 1"""
+        """Activation needs 5 different events, 3 meetings and PIT 1 or higher; without the PIT they wait on it"""
         from events.models import Hours
         from meetings.models import Meeting, MeetingType
         from projection.models import PITLevel, PitInstance, Projectionist
@@ -797,9 +887,25 @@ class AccountsTestCase(ViewTestCase):
         for event in events[:2]:
             Hours.objects.create(event=event, user=repeats, service=service2, hours=1)
 
-        context = self.client.get(reverse("accounts:secretary_dashboard")).context
-        self.assertCountEqual(context['members_to_activate'], [ready, higher_pit])
-        self.assertCountEqual(context['members_waiting_on_pit1'], [no_pit, invalid_pit])
+        rules = models.MembershipSettings.objects.update_or_create(pk=1, defaults={'activation_level': pit1})[0]
+        page = self.client.get(reverse("accounts:secretary_dashboard"))
+        context = page.context
+        self.assertContains(page, "Associates with 5 different events and 3 meetings in the last 17 weeks, and PIT1 or higher.")
+        self.assertEqual(context['members_to_activate'], [higher_pit, ready])  # by name
+        self.assertEqual(context['members_waiting_on_pit'], [invalid_pit, no_pit])
+
+        # Another level, fewer events, or no level at all
+        def activate(**changed):
+            for name, value in changed.items():
+                setattr(rules, name, value)
+            rules.save()
+            return self.client.get(reverse("accounts:secretary_dashboard"))
+        self.assertEqual(activate(activation_level=pit2).context['members_to_activate'], [higher_pit])
+        self.assertIn(repeats, activate(activation_level=pit1, activation_events=3).context['members_to_activate'])
+        page = activate(activation_level=None, activation_events=5)
+        self.assertEqual(page.context['members_to_activate'], [higher_pit, invalid_pit, no_pit, ready])
+        self.assertNotContains(page, "Waiting on")
+        activate(activation_level=pit1)
 
         # With categories marked as required, all five events in lighting are no longer enough
         Category.objects.update(required_for_activation=True)
@@ -809,9 +915,9 @@ class AccountsTestCase(ViewTestCase):
         response = self.client.get(reverse("accounts:secretary_dashboard"))
         context = response.context
         self.assertCountEqual(context['members_to_activate'], [ready])
-        self.assertCountEqual(context['members_waiting_on_pit1'], [])
+        self.assertCountEqual(context['members_waiting_on_pit'], [])
         self.assertEqual({m.pk: m.activation_missing for m in context['members_missing_categories']},
-                         {higher_pit.pk: ['Sound'], no_pit.pk: ['Sound', 'PIT 1'], invalid_pit.pk: ['Sound', 'PIT 1']})
+                         {higher_pit.pk: ['Sound'], no_pit.pk: ['Sound', 'PIT1'], invalid_pit.pk: ['Sound', 'PIT1']})
         self.assertContains(response, "missing: sound")
 
     def test_who_the_secretary_is_told_to_deactivate_and_associate(self):
@@ -859,6 +965,25 @@ class AccountsTestCase(ViewTestCase):
         self.assertContains(page, 'until May 1, 2030')
         self.assertContains(page, 'no end date')
         self.assertNotContains(page, 'Nobody is away.')
+
+    def test_the_membership_settings_start_from_the_level_and_meeting_found_by_name(self):
+        from meetings.models import MeetingType
+        from projection.models import PITLevel
+        make_the_row = importlib.import_module('accounts.migrations.0036_membership_settings_row').make_the_row
+        models.MembershipSettings.objects.all().delete()
+        make_the_row(apps, None)
+        rules = models.MembershipSettings.objects.get()
+        self.assertEqual((rules.activation_level, rules.meeting_type), (None, None))
+        level = PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=0)
+        general = MeetingType.objects.create(name="General")
+        make_the_row(apps, None)  # a row already there is kept
+        self.assertIsNone(models.MembershipSettings.objects.get().activation_level)
+        models.MembershipSettings.objects.all().delete()
+        make_the_row(apps, None)
+        rules = models.MembershipSettings.objects.get()
+        self.assertEqual((rules.activation_level, rules.meeting_type), (level, general))
+        self.assertEqual((rules.activation_events, rules.activation_meetings, rules.activation_weeks), (5, 3, 17))
+        self.assertEqual((rules.inactive_hours, rules.inactive_meetings, rules.inactive_weeks), (4, 4, 8))
 
     def test_shame(self):
         self.setup()
@@ -1320,15 +1445,6 @@ class UserTestCase(test.TestCase):
         result = self.user.group_str.split()
         self.assertIn("Inactive", result)
 
-    def test_owns(self):
-        self.org.user_in_charge = self.user
-        self.org.save()
-        self.assertIn(str(self.org), self.user.owns)
-
-    def test_orgs(self):
-        self.org.associated_users.add(self.user)
-        self.assertIn(str(self.org), self.user.orgs)
-
     def test_all_orgs(self):
         self.org2.user_in_charge = self.user
         self.org2.save()
@@ -1346,6 +1462,17 @@ class UserTestCase(test.TestCase):
         self.user.first_name = "Tester"
         self.user.last_name = "Persons"
         self.assertEqual(self.user.mdc_name, "PERSONS,TEST")
+
+
+class SubmitterProfileTests(test.TestCase):
+    def test_having_submitted_an_event_opens_its_peoples_profiles_only_for_a_member(self):
+        submitter, contact = UserFactory.create(), UserFactory.create()
+        Event2019Factory.create(submitted_by=submitter, contact=contact)
+        self.assertFalse(submitter.has_perm('accounts.view_user', contact))
+        self.assertTrue(contact.has_perm('accounts.view_user', submitter))
+        submitter.groups.add(Group.objects.get_or_create(name='Alumni')[0])
+        submitter = models.User.objects.get(pk=submitter.pk)
+        self.assertTrue(submitter.has_perm('accounts.view_user', contact))
 
 
 class DirectoryTests(test.TestCase):
@@ -1706,15 +1833,45 @@ class AdminTestCase(ViewTestCase):
         position.refresh_from_db()
         self.assertEqual(position.user, self.user)
 
-    def test_only_a_superuser_sets_a_superusers_password(self):
+    def test_a_password_is_set_by_the_person_or_a_superuser(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "change_user")))
-        boss, member = UserFactory.create(password='x'), UserFactory.create(password='x', is_superuser=False)
+        boss, member = UserFactory.create(password='x', is_staff=True), UserFactory.create(password='x', is_superuser=False)
         data = {'password1': 'Quite-long-1', 'password2': 'Quite-long-1', 'usable_password': 'true'}
-        for person, status in ((boss, 403), (member, 302)):
-            url = reverse('admin:auth_user_password_change', args=[person.pk])
-            self.assertEqual(self.client.post(url, data).status_code, status)
-        boss.refresh_from_db()
-        self.assertFalse(boss.check_password('Quite-long-1'))
+
+        def send(person):
+            status = self.client.post(reverse('admin:auth_user_password_change', args=[person.pk]), data).status_code
+            person.refresh_from_db()
+            return status, person.check_password('Quite-long-1')
+
+        def boxes(person):
+            page = self.client.get(reverse('admin:accounts_user_change', args=[person.pk]))
+            return [name for _, options in page.context['adminform'].fieldsets for name in options['fields']]
+        self.assertEqual(send(boss), (403, False))
+        self.assertEqual(send(member), (403, False))
+        self.assertNotIn('password', boxes(member))
+        self.assertIn('username', boxes(member))
+        self.assertIn('password', boxes(self.user))
+        self.client.force_login(boss)
+        self.assertIn('password', boxes(member))
+        self.assertEqual(send(member), (302, True))
+
+    def test_only_a_superuser_uses_add_user(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "add_user", "change_user")))
+        url = reverse('admin:accounts_user_add')
+        self.assertOk(self.client.get(url), 403)
+        self.client.force_login(UserFactory.create(is_staff=True))
+        self.assertOk(self.client.get(url))
+
+    def test_there_is_one_row_of_membership_settings(self):
+        self.client.force_login(UserFactory.create(is_staff=True))
+        rules = models.MembershipSettings.load()
+        self.assertOk(self.client.get(reverse('admin:accounts_membershipsettings_add')), 403)
+        url = reverse('admin:accounts_membershipsettings_change', args=[rules.pk])
+        page = self.client.get(url)
+        data = {name: value if value is not None else '' for name, value in page.context['adminform'].form.initial.items()}
+        self.client.post(url, dict(data, activation_events='6'))
+        self.assertEqual(models.MembershipSettings.load().activation_events, 6)
+        self.assertContains(self.client.post(url, dict(data, activation_events='0')), 'greater than or equal to 1')
 
     def change(self, person, **changes):
         """Send someone's admin page as it stands, with some fields changed; answers the response's status."""
@@ -2128,7 +2285,7 @@ class WordsAndPiecesTests(ViewTestCase):
     def test_the_secretary_is_told_what_puts_someone_on_each_list(self):
         self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
         page = self.client.get(reverse("accounts:secretary_dashboard"))
-        self.assertContains(page, "fewer than 4 hour entries and fewer than 4 General meetings in the last 8 weeks")
+        self.assertContains(page, "fewer than 4 hour entries and fewer than 4 meetings in the last 8 weeks")
         self.assertContains(page, "In no group, with hours or a meeting in the last 8 weeks.")
 
 

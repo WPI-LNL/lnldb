@@ -76,7 +76,7 @@ Key rings in the lockbox
 ------------------------
 
 Ask exec before you take a ring. Then go to **People**, **Access**, **Keys** and click **Check out** on the ring. The
-page asks you to tick every other ring you can see in the box: tick only the ones that are really there, since exec are
+page asks you to tick every other ring you can see in the box: tick only the ones that are really there, since the President is
 told about any that aren't. Do the same when you bring it back (**Check in**). If you give the ring to someone else,
 click **Hand off** and pick them; there's nothing to tick, since you're not at the box. Active members, officers and
 alumni can take a ring, and a ring can only be handed to one of them.

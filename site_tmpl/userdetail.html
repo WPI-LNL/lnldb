@@ -228,10 +228,10 @@
                             Expiry: {{ t.expiration_date|or_dash }}<br>
                             {% if t.revoked %}
                                 Revoked: {{ t.revoked_on|date:"M j, Y" }} by {{ t.revoked_by|or_dash }}<br>
-                                {% if t.revoked_reason %}Reason: {{ t.revoked_reason }}<br>{% endif %}
+                                {% if t.revoked_reason and tells_why %}Reason: {{ t.revoked_reason }}<br>{% endif %}
                             {% endif %}
                             {% if t.training.notes %}Session notes: {{ t.training.notes }}<br>{% endif %}
-                            {% if t.notes %}Notes: {{ t.notes|linebreaksbr }}<br>{% endif %}
+                            {% if t.notes and tells_why %}Notes: {{ t.notes|linebreaksbr }}<br>{% endif %}
                             <div class="d-print-none">{% include 'partials/_trainee_actions.html' with back=request.path %}</div>
                         </div>
                     </div>

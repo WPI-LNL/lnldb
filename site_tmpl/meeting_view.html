@@ -10,16 +10,16 @@
 {% block page_actions %}
     {% permission user has 'meetings.edit_mtg' of m %}
         <a class="btn btn-outline-primary" href="{% url "meetings:edit" m.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
-        <div class="dropdown">
+        {% if may_open or may_delete %}<div class="dropdown">
             <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More</button>
             <ul class="dropdown-menu dropdown-menu-end">
                 {% if may_open %}
                 <li><a class="dropdown-item" href="{% url "meetings:invite" m.id %}"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Calendar file (.ics)</a></li>
-                <li><hr class="dropdown-divider"></li>
                 {% endif %}
-                <li><a class="dropdown-item text-danger" href="{% url "meetings:delete" m.id %}" data-confirm="Delete this meeting?{% if not over %} Everyone invited is sent a cancellation.{% endif %} This cannot be undone." data-confirm-button="Delete meeting" data-confirm-danger data-confirm-post><i class="bi bi-trash" aria-hidden="true"></i> Delete meeting&hellip;</a></li>
+                {% if may_open and may_delete %}<li><hr class="dropdown-divider"></li>{% endif %}
+                {% if may_delete %}<li><a class="dropdown-item text-danger" href="{% url "meetings:delete" m.id %}" data-confirm="Delete this meeting?{% if not over %} Everyone invited is sent a cancellation.{% endif %} This cannot be undone." data-confirm-button="Delete meeting" data-confirm-danger data-confirm-post><i class="bi bi-trash" aria-hidden="true"></i> Delete meeting&hellip;</a></li>{% endif %}
             </ul>
-        </div>
+        </div>{% endif %}
     {% endpermission %}
 {% endblock %}
 

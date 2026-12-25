@@ -52,10 +52,12 @@ class User(AbstractUser):
 
     ``locked`` stops a person from editing their own profile. ``away_exp`` is when an Away member's away status
     ends. ``onboarded`` is set once a new member has been through the onboarding screens. ``mdc`` is their radio ID.
-    ``repeater_agreement`` says whether they agreed to the LNL Repeater Guidelines (``docs/plans/radios.md``, R10).
+    ``repeater_agreement`` says whether they agreed to the LNL Repeater Guidelines (``docs/plans/radios.md``, R10), or
+    that the Repeater Manager revoked their access, which only the Repeater Manager can undo.
     """
-    AGREED, ON_PAPER, NOT_NOW = 'agreed', 'paper', 'not-now'
-    REPEATER_AGREEMENT = (('', 'Not asked'), (NOT_NOW, 'Not now'), (AGREED, 'Agreed'), (ON_PAPER, 'Agreed on paper'))
+    AGREED, ON_PAPER, NOT_NOW, REVOKED = 'agreed', 'paper', 'not-now', 'revoked'
+    REPEATER_AGREEMENT = (('', 'Not asked'), (NOT_NOW, 'Not now'), (AGREED, 'Agreed'), (ON_PAPER, 'Agreed on paper'),
+                          (REVOKED, 'Revoked'))
 
     def clean(self):
         """A class year can be at most six years ahead."""
@@ -70,7 +72,7 @@ class User(AbstractUser):
     addr = TextField(null=True, blank=True, verbose_name="Address / Office Location")
     mdc = CharField(max_length=32, null=True, blank=True, verbose_name="MDC")
     nickname = CharField(max_length=32, null=True, blank=True, verbose_name="Nickname")
-    student_id = PositiveIntegerField(null=True, blank=True, verbose_name="Student ID")
+    student_id = PositiveIntegerField(null=True, blank=True, verbose_name="WPI ID")
     class_year = PositiveIntegerField(null=True, blank=True, validators=[MinValueValidator(1962)])
     locked = BooleanField(default=False)
     away_exp = DateField(verbose_name="Away Status Expiration", null=True, blank=True)
@@ -120,11 +122,16 @@ class User(AbstractUser):
             return has_perm
 
     def may_change_login(self, person):
-        """Whether this user may change someone's username, email or password: their own, or that of anyone who isn't a
+        """Whether this user may change someone's username or email: their own, or that of anyone who isn't a
         superuser, an officer or another staff account. A superuser may change anyone's. The profile form and the
-        admin both ask this."""
+        admin both ask this. A password is stricter: ``may_set_password``."""
         return self.is_superuser or self == person or not (
             person.is_superuser or person.is_staff or is_officer(person))
+
+    def may_set_password(self, person):
+        """Whether this user may set someone's password: their own, or anyone's for a superuser. The password page and
+        the admin both ask this."""
+        return self.is_superuser or self == person
 
     @property
     def name(self):
@@ -170,16 +177,6 @@ class User(AbstractUser):
         else:
             out_str += "Unclassified"
         return out_str
-
-    @property
-    def owns(self):
-        """Organizations the user owns. Unused: only the watson registration (``apps.py``) reads it."""
-        return ', '.join(map(str, self.orgowner.all()))
-
-    @property
-    def orgs(self):
-        """Organizations the user belongs to. Unused: only the watson registration (``apps.py``) reads it."""
-        return ', '.join(map(str, self.orgusers.all()))
 
     @property
     def all_orgs(self):
@@ -357,6 +354,49 @@ class RadioMove(Model):
     def item(self):
         """The radio, by the name the log table reads (``partials/_move_log.html``, shared with the lockbox log)."""
         return self.radio
+
+
+@reversion.register()
+class MembershipSettings(Model):
+    """What makes someone due a change of membership (``membership.py``), set in the admin. One row (``load``)."""
+    activation_events = PositiveSmallIntegerField(
+        default=5, validators=[MinValueValidator(1)], verbose_name="Events to activate",
+        help_text="How many different events an associate works to be suggested for Active.")
+    activation_meetings = PositiveSmallIntegerField(
+        default=3, validators=[MinValueValidator(1)], verbose_name="Meetings to activate",
+        help_text="How many meetings of any kind they come to.")
+    activation_weeks = PositiveSmallIntegerField(
+        default=17, validators=[MinValueValidator(1)], verbose_name="Weeks to activate",
+        help_text="How many weeks back those events and meetings count.")
+    activation_level = ForeignKey(
+        'projection.PITLevel', on_delete=SET_NULL, null=True, blank=True, related_name='+',
+        verbose_name="PIT to activate",
+        help_text="The PIT they hold, or any above it. Blank when none is needed.")
+    inactive_hours = PositiveSmallIntegerField(
+        default=4, validators=[MinValueValidator(1)], verbose_name="Hour entries to stay Active",
+        help_text="An Active member with fewer entries of hours than this, and fewer meetings than below, is "
+                  "suggested for Inactive.")
+    inactive_meetings = PositiveSmallIntegerField(
+        default=4, validators=[MinValueValidator(1)], verbose_name="Meetings to stay Active")
+    meeting_type = ForeignKey(
+        MeetingType, on_delete=SET_NULL, null=True, blank=True, related_name='+',
+        verbose_name="Kind of meeting to stay Active",
+        help_text="The kind of meeting that counts, which Home counts for each member too. Blank for every kind.")
+    inactive_weeks = PositiveSmallIntegerField(
+        default=8, validators=[MinValueValidator(1)], verbose_name="Weeks to stay Active",
+        help_text="How many weeks back those hours and meetings count. Someone in no group with any hours or meeting "
+                  "in them is suggested for Associate.")
+
+    class Meta:
+        verbose_name = verbose_name_plural = 'membership settings'
+
+    def __str__(self):
+        return 'Membership settings'
+
+    @classmethod
+    def load(cls):
+        """The one row, made the first time it is asked for."""
+        return cls.objects.select_related('activation_level', 'meeting_type').get_or_create(pk=1)[0]
 
 
 class Officer(Model):

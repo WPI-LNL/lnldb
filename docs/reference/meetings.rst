@@ -87,7 +87,8 @@ Who can do what
    * - ``meetings.create_mtg``
      - New meeting
    * - ``meetings.edit_mtg``
-     - Edit and delete a meeting, take attendance, and change or remove its files
+     - Edit and delete a meeting, take attendance, and change or remove its files. Deleting one with closed minutes or
+       closed files takes ``meetings.view_mtg_closed`` too, on the site and in the admin
    * - ``meetings.send_mtg_notice``
      - Write, schedule, change and cancel notices and crew lists
 

@@ -1,4 +1,5 @@
 """Projectionists and their licenses, PIT requests, the bulk film form, the films list and the admin pages."""
+from django.core import mail
 from django.http import HttpResponse
 from django.test import TestCase
 from django.urls import reverse
@@ -9,7 +10,7 @@ from events.tests.generators import (CategoryFactory, LeadFactory, Event2019Fact
                                      ServiceFactory, ServiceInstanceFactory, UserFactory)
 from events import pricing
 from events.crew import categories_on
-from events.models import (Organization, Event2019, EventKind, Pricelist, Projection, ServicePrice,
+from events.models import (Organization, Event2019, EventKind, Pricelist, Projection, ServicePrice, get_host,
                            events_with_projection)
 from django.utils import timezone
 from . import models, forms, views
@@ -752,10 +753,16 @@ class ProjViewTest(ViewTestCase):
         self.assertOk(self.client.post(reverse("projection:manage-request", args=[request.pk]), invalid_data))
 
         # On success, all redirects should go to the pit schedule
-        self.assertRedirects(self.client.post(reverse("projection:edit-request", args=[request.pk]), valid_data),
-                             reverse("projection:pit-schedule"))
-        self.assertRedirects(self.client.post(reverse("projection:manage-request", args=[request.pk]), valid_data),
-                             reverse("projection:pit-schedule"))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(reverse("projection:edit-request", args=[request.pk]), valid_data),
+                                 reverse("projection:pit-schedule"))
+            self.assertRedirects(self.client.post(reverse("projection:manage-request", args=[request.pk]), valid_data),
+                                 reverse("projection:pit-schedule"))
+        # Each email's links are at this site's own address
+        updated, approved = [message.body for message in mail.outbox[-2:]]
+        self.assertIn(get_host() + reverse("projection:pit-schedule"), updated)
+        for name in ("edit-request", "cancel-request"):
+            self.assertIn(get_host() + reverse("projection:" + name, args=[request.pk]), approved)
 
     def test_a_pit_request_is_its_own_persons_and_only_the_hp_approves(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
