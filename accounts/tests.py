@@ -1466,7 +1466,7 @@ class UserTestCase(test.TestCase):
 
 class SubmitterProfileTests(test.TestCase):
     def test_having_submitted_an_event_opens_its_peoples_profiles_only_for_a_member(self):
-        submitter, contact = UserFactory.create(), UserFactory.create()
+        submitter, contact = UserFactory.create(is_superuser=False), UserFactory.create(is_superuser=False)
         Event2019Factory.create(submitted_by=submitter, contact=contact)
         self.assertFalse(submitter.has_perm('accounts.view_user', contact))
         self.assertTrue(contact.has_perm('accounts.view_user', submitter))

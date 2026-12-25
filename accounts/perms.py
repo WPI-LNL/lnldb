@@ -51,6 +51,7 @@ class EventUserPermLogic(PermissionLogic):
 
     @staticmethod
     def asked_or_led(user):
+        """The same without the ones they only submitted."""
         return Q(contact=user) | Q(positions__person=user, positions__tier='chief') \
             | Q(Event___crew_chief=user)
 
