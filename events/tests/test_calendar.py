@@ -2,6 +2,7 @@
 import datetime
 import json
 import zoneinfo
+from urllib.parse import parse_qsl, urlsplit
 
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
@@ -379,8 +380,15 @@ class CalendarTests(ViewTestCase):
         # An event list's old Calendar link opens the Calendar page, keeping where it was
         switch = self.client.get(reverse('events:list'), {'status': 'requested', 'view': 'calendar', 'from': '2027-03-01',
                                                           'projection': 'show'})
-        self.assertRedirects(switch, reverse('events:calendar') + '?projection=show&date=2027-03-01&status=requested',
-                             fetch_redirect_response=False)
+        self.assertEqual(switch.status_code, 302)
+        address = urlsplit(switch['Location'])
+        self.assertEqual(address.path, reverse('events:calendar'))
+        asks = dict(parse_qsl(address.query))  # where it was and what to tick, and nothing else
+        self.assertEqual((asks.pop('projection'), asks.pop('date'), list(asks)), ('show', '2027-03-01', ['show']))
+        landed = self.client.get(switch['Location'])  # in one step: the address says which stage to tick already
+        self.assertEqual(landed.status_code, 200)
+        self.assertEqual({chip.kind for chip in landed.context['calendar_show'] if chip.ticked} & set(cal.STAGES),
+                         {cal.UNDECIDED})
         page = self.client.get(reverse('events:calendar'), {'status': 'requested', 'date': '2027-03-01'}, follow=True)
         shown = {chip.kind for chip in page.context['calendar_show'] if chip.ticked}
         self.assertEqual(shown & set(cal.STAGES), {cal.UNDECIDED})  # that list's stage alone
@@ -472,6 +480,22 @@ class CalendarTests(ViewTestCase):
         self.assertEqual(rows['Setup for Gala']['groupName'], 'Spring Weekend')
         self.assertTrue(rows['Training']['description'].startswith('In Spring Weekend\n'))
         self.assertFalse(any('groupName' in row for row in self.rows('cal:api-public')))  # the group's name is ours
+
+    def test_drawing_the_events_a_calendar_loaded_asks_nothing_more(self):
+        """ Which are films and how many parts each shows come with the events. Only a group's name is asked for. """
+        film = self.show('Movie night', kind=EventKind.for_purpose(EventKind.Purpose.FILM))
+        both = BaseEvent.objects.filter(pk__in=[film.pk, self.public.pk])
+        found = entries.with_occurrences(both)
+        with self.assertNumQueries(0):
+            rows = {row['title']: row for row in cal._fields(found, public=True)}
+        self.assertEqual((rows['Movie night'].get('projection'), rows['Gala'].get('projection'), rows['Gala']['parts']),
+                         (True, None, 1))
+        self.assertNotIn('parts', rows['Movie night'])
+        both.update(group=EventGroup.objects.create(name='Spring Weekend'))
+        found = entries.with_occurrences(both)
+        with self.assertNumQueries(1):
+            rows = {row['title']: row for row in cal._fields(found)}
+        self.assertEqual(rows['Movie night']['groupName'], 'Spring Weekend')
 
 
 class CalendarNotePageTests(ViewTestCase):

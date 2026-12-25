@@ -9,17 +9,19 @@ from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import Group, Permission
 from django.conf import settings
 from django.core import mail
-from django.db import transaction
+from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from django.utils.formats import date_format
 from io import StringIO
 
 from data.tests.util import ViewTestCase
-from events.tests.generators import UserFactory, OrgFactory, Event2019Factory, LeadFactory, ServiceFactory
+from events.tests.generators import (UserFactory, OrgFactory, EventFactory, Event2019Factory, LeadFactory,
+                                     ServiceFactory)
 from events.models import Category, EventKind, Service
 from helpers.challenges import is_officer
-from . import forms, graph, ldap, models, lookups, onboarding, radios
+from . import forms, graph, ldap, models, lookups, onboarding, perms, radios
 import csv, datetime, importlib, os, logging
 from unittest import mock
 
@@ -308,6 +310,54 @@ class AccountsTestCase(ViewTestCase):
             for _ in range(n):  # older hours name a service, and the profile shows its category
                 Hours.objects.create(event=Event2019Factory.create(), user=self.user, hours=1, service=ServiceFactory.create())
         self.assertQueriesHold(reverse("accounts:detail", args=[self.user.pk]), worked)
+
+    def queries_of(self, url, status=200):
+        """The SQL a page ran."""
+        with CaptureQueriesContext(connection) as asked:
+            self.assertOk(self.client.get(url), status)
+        return [query['sql'] for query in asked]
+
+    def test_a_profile_asks_only_for_what_it_shows(self):
+        """Stats are for members and office hours for people on exec, so a client's page looks for neither."""
+        self.user.user_permissions.add(Permission.objects.get(codename='view_user'))
+        client = UserFactory.create(password='x')
+        page = self.client.get(reverse('accounts:detail', args=[client.pk]))
+        self.assertOk(page)
+        self.assertEqual(('filmsccd' in page.context, 'chiefed_count' in page.context, page.context['office_hours']),
+                         (False, False, []))
+        self.assertFalse([sql for sql in self.queries_of(reverse('accounts:detail', args=[client.pk]))
+                          if 'events_officehour' in sql])
+
+    def test_a_profile_still_shows_an_officers_hours_and_a_members_stats(self):
+        from events.models import OfficeHour
+        from events.tests.generators import LocationFactory, term_around
+        self.user.groups.add(Group.objects.get_or_create(name='Officer')[0])
+        models.Officer.objects.create(title='Secretary', user=self.user)
+        OfficeHour.objects.create(officer=self.user, term=term_around(timezone.localdate(), test=self), day=2,
+                                  location=LocationFactory.create(), hour_start=datetime.time(13),
+                                  hour_end=datetime.time(14))
+        Event2019Factory.create(kind=EventKind.for_purpose(EventKind.Purpose.FILM)).positions.create(
+            person=self.user, tier='chief')
+        page = self.client.get(reverse('accounts:detail', args=[self.user.pk]))
+        self.assertContains(page, 'Office hours')
+        self.assertEqual((page.context['office_hours'], page.context['filmsccd'], page.context['chiefed_count']),
+                         ([('Tuesday', datetime.time(13), datetime.time(14))], 1, 1))
+
+    def test_who_may_open_a_profile_reads_the_persons_clients_once(self):
+        """The rules for people of the same client walk the person's clients seven ways."""
+        stranger = UserFactory.create(password='x')
+        asked = self.queries_of(reverse('accounts:detail', args=[stranger.pk]), 403)
+        self.assertEqual(len([sql for sql in asked if 'FROM "events_organization" ' in sql]), 2)
+
+    def test_edit_profile_reads_the_person_once(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='change_user'))
+        person = UserFactory.create(password='x')
+        person.groups.add(Group.objects.get_or_create(name='Active')[0])
+        asked = self.queries_of(reverse('accounts:update', args=[person.pk]))
+        self.assertEqual(len([sql for sql in asked if '"accounts_user"."id" = %d ' % person.pk in sql]), 1)
+        # Their groups too: the form's boxes, and whether their login is theirs alone to change
+        self.assertEqual(len([sql for sql in asked if '"accounts_user_groups"."user_id" = %d' % person.pk in sql
+                              or '"accounts_user_groups"."user_id" IN (%d)' % person.pk in sql]), 1)
 
     def test_user_list(self):
         self.setup()
@@ -687,6 +737,16 @@ class AccountsTestCase(ViewTestCase):
         models.Radio.objects.create(name="Spare 1", mdc="AB12")
         self.assertEqual(self.client.get(reverse("accounts:mdc")).context['shared'], [('AB12', ['Sam Member', 'Spare 1'])])
 
+    def test_shared_mdcs_reads_names_and_ids_only(self):
+        """Home asks this too, so it reads three columns of each person, never the whole account."""
+        from .mdc import shared_mdcs
+        for last_name in ('Member', 'Other'):
+            UserFactory.create(first_name="Sam", last_name=last_name, mdc="ab12")
+        with CaptureQueriesContext(connection) as asked:
+            self.assertEqual(shared_mdcs(), [('AB12', ['Sam Member', 'Sam Other'])])
+        self.assertEqual(len(asked), 2)
+        self.assertFalse([query['sql'] for query in asked if '"password"' in query['sql']])
+
     def test_secretary_dashboard(self):
         self.setup()
 
@@ -813,6 +873,22 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual({m.pk: m.activation_missing for m in context['members_missing_categories']},
                          {higher_pit.pk: ['Sound'], no_pit.pk: ['Sound', 'PIT 1'], invalid_pit.pk: ['Sound', 'PIT 1']})
         self.assertContains(response, "missing: sound")
+
+    def test_who_is_missing_a_category_takes_no_more_queries_with_more_categories_required(self):
+        from .membership import missing_activation_categories
+        member = UserFactory.create()
+        Category.objects.update(required_for_activation=False)
+        Category.objects.create(name='Rigging', required_for_activation=True)
+
+        def asked():
+            with CaptureQueriesContext(connection) as queries:
+                missing = missing_activation_categories([member], timezone.now())
+            return len(queries), missing[member.pk]
+        one, names = asked()
+        self.assertEqual(names, ['Rigging'])
+        Category.objects.create(name='Power', required_for_activation=True)
+        Category.objects.create(name='Video', required_for_activation=True)
+        self.assertEqual(asked(), (one, ['Power', 'Rigging', 'Video']))
 
     def test_who_the_secretary_is_told_to_deactivate_and_associate(self):
         """An Active member with neither 4 events' hours nor 4 general meetings in 8 weeks; and anyone in no group who
@@ -1208,6 +1284,14 @@ class LookupEndpointPermissionTests(test.TestCase):
                 self.assertEqual([person['value'] for person in found], ['Zane Example07'])
         box = forms.RadioMoveForm.base_fields['to'].widget.render('to', None)
         self.assertIn('&quot;minLength&quot;: 2', box)  # the browser doesn't ask sooner either
+
+    def test_a_search_is_a_few_queries(self):
+        """A picker asks at every pause in the typing: the session, the person, whether they may search (a member is
+        asked nothing about clients), the people, and for the pickers that show them, their groups."""
+        self.client.force_login(self.member)
+        for channel, queries in (('Users', 5), ('Attendees', 5), ('Members', 4)):
+            with self.subTest(channel=channel), self.assertNumQueries(queries):
+                self.assertEqual(self.get(channel).json()[0]['pk'], str(self.target.pk))
 
     def test_the_directory_is_asked_only_about_three_letters_or_more(self):
         request = RequestFactory().get('/', HTTP_X_REQUESTED_WITH='XMLHttpRequest')
@@ -1785,6 +1869,22 @@ class AdminTestCase(ViewTestCase):
         self.assertEqual(self.client.post(page, {'name': 'Renamed'}).status_code, 302)
         self.assertTrue(Group.objects.filter(pk=group.pk, name='Renamed').exists())
 
+    def test_a_superuser_is_allowed_without_reading_every_permission(self):
+        """Where permission names are not checked (production), nothing is read for a superuser. A deactivated one
+        is asked about like anyone else, and where names are checked a typo still fails."""
+        from django.core.exceptions import ObjectDoesNotExist
+        boss, gone = UserFactory.create(is_superuser=True), UserFactory.create(is_superuser=True, is_active=False)
+        with self.settings(PERMISSION_CHECK_PERMISSION_PRESENCE=False):
+            with self.assertNumQueries(0):
+                self.assertTrue(boss.has_perm('accounts.view_user') and boss.has_perm('accounts.view_user', self.user)
+                                and boss.has_perm('accounts.no_such_permission'))
+            self.assertFalse(gone.has_perm('accounts.view_user') or gone.has_perm('accounts.view_user', self.user))
+            self.assertFalse(self.user.has_perm('accounts.view_user'))
+        with self.settings(PERMISSION_CHECK_PERMISSION_PRESENCE=True):
+            self.assertTrue(boss.has_perm('accounts.view_user'))
+            with self.assertRaises(ObjectDoesNotExist):
+                boss.has_perm('accounts.no_such_permission')
+
     def test_superuser_permissions(self):
         self.user.is_staff = False
         self.user.user_permissions.add(Permission.objects.get(codename="view_user"))
@@ -1812,6 +1912,67 @@ class AdminTestCase(ViewTestCase):
         # but they can change other people's
         user2 = UserFactory.create()
         self.assertOk(self.client.post(reverse("admin:accounts_superuser_change", args=(user2.pk,)), {}), 302)
+
+
+class SharedEventTests(test.TestCase):
+    """Whose profile opens through an event two people share (``perms.EventUserPermLogic``)."""
+
+    def setUp(self):
+        self.submitter, self.contact, self.lnl_contact, self.chief, self.assigned, self.stranger = (
+            UserFactory.create(is_superuser=False) for _ in range(6))
+        self.event = Event2019Factory.create(submitted_by=self.submitter, contact=self.contact,
+                                             lnl_contact=self.lnl_contact)
+        self.event.positions.create(person=self.chief, tier='chief')
+        self.event.positions.create(person=self.assigned)
+
+    def sees(self, viewer, person):
+        # Read again, as each request reads the person signed in
+        return perms.EventUserPermLogic().has_perm(models.User.objects.get(pk=viewer.pk), 'accounts.view_user', person)
+
+    def test_whoever_submitted_asked_for_or_leads_an_event_sees_the_others(self):
+        named = [self.submitter, self.contact, self.chief]
+        self.assertTrue(all(self.sees(viewer, person) for viewer in named for person in named))
+        for outsider in (self.stranger, self.assigned):
+            self.assertFalse(any(self.sees(viewer, outsider) or self.sees(outsider, viewer) for viewer in named))
+        # A row with nobody in it yet, and a chief on another event, tie nobody to this one
+        self.event.positions.create(tier='chief')
+        Event2019Factory.create().positions.create(person=self.stranger, tier='chief')
+        self.assertFalse(self.sees(self.stranger, self.contact) or self.sees(self.contact, self.stranger))
+
+    def test_the_lnl_contact_sees_and_is_not_seen(self):
+        self.assertTrue(all(self.sees(self.lnl_contact, person) for person in (self.submitter, self.contact, self.chief)))
+        self.assertFalse(any(self.sees(viewer, self.lnl_contact) for viewer in (self.submitter, self.contact, self.chief)))
+
+    def test_a_2012_events_crew_are_seen_and_see_nobody(self):
+        old = EventFactory.create(submitted_by=self.submitter)
+        old.crew_chief.add(self.chief)
+        old.crew.add(self.stranger)
+        self.assertTrue(self.sees(self.chief, self.stranger) and self.sees(self.submitter, self.stranger))
+        self.assertFalse(self.sees(self.stranger, self.chief) or self.sees(self.stranger, self.submitter))
+        old.crew_chief.add(self.assigned)
+        self.assertTrue(self.sees(self.assigned, self.submitter) and self.sees(self.submitter, self.assigned))
+
+    def test_someone_deactivated_sees_nobody_and_is_still_seen(self):
+        models.User.objects.filter(pk=self.contact.pk).update(is_active=False)
+        self.assertFalse(self.sees(self.contact, self.submitter))
+        self.assertTrue(self.sees(self.submitter, models.User.objects.get(pk=self.contact.pk)))
+
+    def test_a_list_of_names_reads_the_viewers_events_once(self):
+        """One query for the viewer and one for each name. Someone with no events of their own asks about nobody."""
+        rule, names = perms.EventUserPermLogic(), [self.submitter, self.chief, self.stranger]
+        viewer = models.User.objects.get(pk=self.stranger.pk)
+        with self.assertNumQueries(1):
+            self.assertFalse(any(rule.has_perm(viewer, 'accounts.view_user', person) for person in names))
+        viewer = models.User.objects.get(pk=self.contact.pk)
+        with self.assertNumQueries(1 + len(names)):
+            self.assertEqual([rule.has_perm(viewer, 'accounts.view_user', person) for person in names], [True, True, False])
+
+    def test_an_event_saved_since_counts_for_the_same_viewer(self):
+        """What is kept on the viewer is read again once an event is saved, as an event's own rows are."""
+        rule, viewer = perms.EventUserPermLogic(), models.User.objects.get(pk=self.stranger.pk)
+        self.assertFalse(rule.has_perm(viewer, 'accounts.view_user', self.contact))
+        Event2019Factory.create(submitted_by=viewer, contact=self.assigned)
+        self.assertTrue(rule.has_perm(viewer, 'accounts.view_user', self.assigned))
 
 
 class NameTests(test.TestCase):
@@ -2196,3 +2357,72 @@ class SharedPieceTests(ViewTestCase):
         position.vacate()
         position.refresh_from_db()
         self.assertEqual((position.user, position.img), (None, None))
+
+
+class LongerListTests(ViewTestCase):
+    """A list of people or radios asks the database no more as it grows."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('view_member', 'view_user', 'edit_mdc', 'use_radio', 'change_membership')))
+        self.active = Group.objects.get_or_create(name="Active")[0]
+        self.user.groups.add(self.active)
+
+    def members(self, n, **fields):
+        made = [UserFactory.create(**fields) for _ in range(n)]
+        self.active.user_set.add(*made)
+        return made
+
+    def test_the_member_lists(self):
+        for name in ('active', 'allmembers'):
+            with self.subTest(name=name):
+                self.assertQueriesHold(reverse('accounts:' + name), self.members)
+        self.assertQueriesHold(reverse('accounts:limbo'), lambda n: [UserFactory.create() for _ in range(n)])
+        officers = Group.objects.get_or_create(name="Officer")[0]
+
+        def officer(n):
+            for person in self.members(n):
+                officers.user_set.add(person)
+                models.Officer.objects.create(title="Example Officer %d" % person.pk, user=person)
+        self.assertQueriesHold(reverse('accounts:officers'), officer)
+
+    def test_the_radio_ids_page_and_its_files(self):
+        def more(n):
+            number = models.User.objects.count()
+            for index, person in enumerate(self.members(n, mdc=None)):
+                person.mdc = '%04d' % (number + index)
+                person.save()
+                models.Radio.objects.create(name="Spare %d" % person.pk, mdc='9%03d' % (number + index))
+            self.members(n, repeater_agreement=models.User.AGREED)  # agreed, and waiting for an MDC
+            self.members(n)  # haven't answered
+        for name in ('mdc', 'mdc_raw', 'mdc_xpr_raw', 'mdc_radios'):
+            with self.subTest(name=name):
+                self.assertQueriesHold(reverse('accounts:' + name), more)
+
+    def test_checkout_and_the_radio_log(self):
+        def more(n):
+            for person in self.members(n, repeater_agreement=models.User.AGREED):
+                radio = models.Radio.objects.create(name="Radio %d" % person.pk, mdc='8%03d' % person.pk, checkout=True)
+                radios.move(radio, models.RadioMove.OUT, person, models.Radio.objects.lnl().filter(holder=None))
+        self.assertQueriesHold(reverse('accounts:radio-checkout'), more)
+
+    def test_members_radios_waiting_and_my_own(self):
+        def more(n):
+            for person in self.members(n):
+                models.Radio.objects.create(owner=person, manufacturer="Motorola", radio_model="XPR 7550",
+                                            status=models.Radio.ASKED)
+                models.Radio.objects.create(owner=self.user, manufacturer="Motorola", radio_model="XPR 7550",
+                                            status=models.Radio.ACTIVE, transfer_to=person)
+        for name in ('radio-requests', 'radio-mine'):
+            with self.subTest(name=name):
+                self.assertQueriesHold(reverse('accounts:' + name), more)
+
+    def test_the_secretarys_lists(self):
+        away = Group.objects.get_or_create(name="Away")[0]
+
+        def more(n):
+            self.members(n)  # nothing worked lately, so each is one to deactivate
+            for person in self.members(n):
+                away.user_set.add(person)
+        self.assertQueriesHold(reverse('accounts:secretary_dashboard'), more)

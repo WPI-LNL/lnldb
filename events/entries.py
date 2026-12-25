@@ -68,14 +68,18 @@ class Entry:
 
 def with_occurrences(events):
     """Events and the occurrences of them that show on calendars. Each occurrence holds the same event as the list, with
-    its clients, crew and bills already fetched, so drawing it, color and all, asks the database nothing more."""
+    its clients, crew and bills already fetched, so drawing it, color and all, asks the database nothing more. Each event
+    says how many of its occurrences show (``parts_shown``)."""
     found = list(with_bills(events).select_related('location__building')
                  .prefetch_related('org', 'positions__areas__category', 'positions__person').order_by('datetime_start'))
     by_pk = {event.pk: event for event in found}
     parts = list(EventOccurrence.objects.filter(event__in=list(by_pk), display_on_cal=True).select_related('location')
                  .order_by('start'))
+    for event in found:
+        event.parts_shown = 0
     for part in parts:
         part.event = by_pk[part.event_id]
+        part.event.parts_shown += 1
     return [*found, *parts]
 
 

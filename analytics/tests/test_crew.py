@@ -115,6 +115,31 @@ class CrewTests(Shows, TestCase):
         self.assertGreaterEqual(figures['Had none'][2], 1)
         self.assertEqual(self.figures(self.answer('newcomers'))['Crew chief for the first time'], [0, 1, 0])
 
+    def test_a_chart_reads_only_what_it_draws_and_the_page_reads_each_part_once(self):
+        """One chart's file read everything the tab does: every row of hours on file for a list of trainings."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        def asked(key):
+            with CaptureQueriesContext(connection) as queries:
+                self.answer(key)
+            return ' '.join(query['sql'] for query in queries)
+        training = asked('training')
+        self.assertIn('projection_pitinstance', training)
+        for table in ('events_hours', 'events_position', 'events_crewattendancerecord', 'events_ccreport'):
+            self.assertNotIn(table, training)
+        self.assertNotIn('projection_pitinstance', asked('sharing'))
+        self.assertNotIn('events_ccreport', asked('chiefs'))
+        self.assertNotIn('events_hours', asked('reports'))
+        loaded, ask = self.loaded()
+        for chart in crew.CHARTS:
+            chart.answer(loaded, ask)
+        crew.tiles(loaded, ask)
+        with self.assertNumQueries(0):
+            for chart in crew.CHARTS:
+                chart.answer(loaded, ask)
+            crew.tiles(loaded, ask)
+
     def test_crew_hours_say_how_many_events_have_no_hours_in(self):
         kind = self.film.kind.__class__.objects.get(pk=self.last_fall.kind_id)
         kind.needs_crew = True

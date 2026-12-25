@@ -271,6 +271,47 @@ class FilmPageTests(ViewTestCase):
         self.assertOk(self.client.get(reverse('projection:night-edit', args=[night.pk])))
         self.assertEqual(self.client.get(reverse('projection:film-showings')).context['film_showings'][0].first, start)
 
+    def test_more_nights_take_no_more_queries(self):
+        """ A reviewed night's status reads its bills, which come with the film showing's nights. """
+        self.grant('view_filmshowing', 'change_filmshowing')
+
+        def add(n):
+            for number in range(n):
+                event = Event2019Factory(event_name='Die Hard', kind=self.film, visibility=Visibility.PUBLIC,
+                                         approved=True, reviewed=True)
+                if number:
+                    billed(event)
+                Night.objects.create(event=event, film_showing=self.film_showing)
+        url = self.film_showing.get_absolute_url()
+        self.assertQueriesHold(url, add)
+        page = self.client.get(url)
+        self.assertContains(page, 'Awaiting Payment', count=3)
+        self.assertContains(page, 'To Be Billed', count=2)
+
+    def test_the_list_and_the_search_for_nights_ask_no_more_for_more_rows(self):
+        self.grant('view_filmshowing', 'change_filmshowing')
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+
+        def add(n):
+            for _ in range(n):
+                film_showing = FilmShowing.objects.create(title='Jaws', format=fmt('35mm'))
+                for name in ('Jaws #1', 'Jaws #2'):
+                    event = Event2019Factory(event_name=name, kind=self.film, visibility=Visibility.PUBLIC, approved=True)
+                    Night.objects.create(event=event, film_showing=film_showing)
+                Event2019Factory(event_name='Jaws on the quad', visibility=Visibility.PUBLIC, approved=True)
+        for url in (reverse('projection:film-showings'),
+                    reverse('projection:film-showing-attach', args=[self.film_showing.pk]) + '?name=Jaws'):
+            with self.subTest(url=url):
+                self.assertQueriesHold(url, add)
+        self.assertEqual(len(self.client.get(url).context['found']), 30)
+
+    def test_the_lists_posters_are_fetched_as_they_come_near(self):
+        self.grant('view_filmshowing')
+        FilmShowing.objects.filter(pk=self.film_showing.pk).update(poster='films/die-hard.webp')
+        self.assertContains(self.client.get(reverse('projection:film-showings')),
+                            '<img class="lnl-film-showing-thumb" src="/media/films/die-hard.webp" alt="" loading="lazy" '
+                            'decoding="async">', html=True)
+
 
 class FilmsPageTests(TestCase):
     """The public /films/ page (Phase 2): what shows, in what order, and that it never names an event."""
@@ -357,6 +398,26 @@ class FilmsPageTests(TestCase):
         count()
         # how many films, this page's films, and their showings
         self.assertEqual((count(), count()), ((3, 2 * films.PER_PAGE), (3, 2 * films.PER_PAGE)))
+
+    @override_settings(PERMISSION_CHECK_PERMISSION_PRESENCE=False)
+    def test_films_to_come_take_no_more_queries_for_their_formats(self):
+        def count(more):
+            for _ in range(more):
+                self.night(FilmShowing.objects.create(title='Film', format=fmt('35mm')), 3)
+            with CaptureQueriesContext(connection) as queries:
+                self.assertContains(self.client.get(reverse('films')), '35mm')
+            return len(queries)
+        count(2)
+        self.assertEqual((count(0), count(3)), (3, 3))
+
+    def test_only_the_feature_poster_is_fetched_at_once(self):
+        """ The feature's poster is the first thing on screen; the others wait until they come near it. """
+        for title, days in (('Next', 2), ('After', 9), ('Gone', -30)):
+            self.night(FilmShowing.objects.create(title=title, poster='films/%s.webp' % title.lower()), days)
+        page = self.client.get(reverse('films')).content.decode()
+        self.assertEqual(page.count('<img class="lnl-film-showing-poster"'), 3)
+        self.assertIn('alt="Poster for Next" fetchpriority="high" decoding="async">', page)
+        self.assertEqual((page.count('fetchpriority'), page.count('loading="lazy"')), (1, 2))
 
     def test_the_pager(self):
         for i in range(films.PER_PAGE + 1):

@@ -271,6 +271,23 @@ class FrontEndTests(SimpleTestCase):
             found += ['%s: %s' % (rel, tag) for tag in re.findall(r'{{ *\w+\.media *}}', html)]
         self.assertEqual(found, [], 'write <script defer src=...>, and {{ form.media|deferred }}')
 
+    def test_hidden_columns_are_hidden_before_the_table_is_drawn(self):
+        """ lnl.js runs once the whole page is in, so on slow wifi a table was drawn with every column and then jumped.
+        The partial reads what lnl.js saves, and leaves its style where lnl.js looks for it. """
+        early, script = read(os.path.join(TEMPLATES, 'partials', '_columns_early.html')), read(os.path.join(STATIC_JS, 'lnl.js'))
+        for shared in ("'lnl-cols:' + box.getAttribute('data-lnl-columns-key')", "box.getAttribute('data-lnl-columns-hidden')",
+                       'box.lnlColumnsStyle', '"] { display: none; }'):
+            self.assertIn(shared, early)
+            self.assertIn(shared, script)
+        self.assertIn('document.currentScript.previousElementSibling', early)
+
+    def test_every_columns_menu_is_followed_by_the_partial_that_hides_its_columns_early(self):
+        """ The partial reads the box before it, so it goes straight after the menu's closing tag, as its next sibling. """
+        follows = re.compile(r'lnl-columns-menu"></div>\s*</div>\s*{% include \'partials/_columns_early.html\' %}')
+        menus = [(rel, read(path)) for path, rel in our_templates() if 'data-lnl-columns=' in read(path)]
+        self.assertGreaterEqual(len(menus), 2)
+        self.assertEqual([rel for rel, html in menus if html.count('data-lnl-columns=') != len(follows.findall(html))], [])
+
     def test_the_small_icon_font_has_every_icon_we_use(self):
         """ An icon it lacks still shows, but the page downloads all 130 KB of Bootstrap Icons for it. """
         sys.path.insert(0, os.path.join(REPO, 'tools'))

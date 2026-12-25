@@ -229,6 +229,10 @@ class ResultTests(ViewTestCase):
             written.save()
         self.assertEqual(asked(), before)
 
+    def test_the_answers_are_read_once(self):
+        with self.assertNumQueries(5):  # the old answers, the new ones, their ratings, the questions, what was written
+            surveys.results(self.event)
+
     def test_nobody_has_answered(self):
         self.assertIsNone(surveys.results(past_event()))
 

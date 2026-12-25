@@ -24,11 +24,13 @@ from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db.models import F, Prefetch, Q, Value
 from django.forms.models import BaseInlineFormSet, ModelChoiceIterator, inlineformset_factory
+from django.forms.renderers import TemplatesSetting
 from django.forms.utils import pretty_name
 from django.utils import timezone
-from django.utils.formats import date_format
+from django.utils.formats import date_format, localize
 from django.utils.functional import cached_property
-from django.utils.html import format_html
+from django.utils.html import conditional_escape, format_html
+from django.utils.safestring import mark_safe
 from mptt.forms import TreeNodeChoiceField
 
 from data.forms import LinesInlineFormSet
@@ -80,6 +82,48 @@ def finance_form_helper(**attrs):
     for name, value in attrs.items():
         setattr(helper, name, value)
     return helper
+
+
+def _drawn(value):
+    """ What ``{{ value }}`` draws in a widget's template. """
+    return conditional_escape(str(localize(value)))
+
+
+def _drawn_attrs(attrs):
+    """ What Django's ``attrs.html`` draws: ``True`` is the bare name, ``False`` is left out. """
+    return ''.join(' %s' % _drawn(name) if value is True else ' %s="%s"' % (_drawn(name), conditional_escape(str(value)))
+                   for name, value in attrs.items() if value is not False)
+
+
+class QuickSelects(TemplatesSetting):
+    """
+    Draws a dropdown in Python, and everything else as the site does.
+
+    A page of the queue is twenty-five forms and some 2,600 options, and
+    drawing those through the select template was a third of the page's time.
+    The markup is the template's, character for character:
+    ``tests/test_forms.py`` holds it to what Django draws.
+    """
+
+    def render(self, template_name, context, request=None):
+        if template_name != forms.Select.template_name:
+            return super().render(template_name, context, request)
+        widget = context['widget']
+        out = ['<select name="%s"%s>' % (_drawn(widget['name']), _drawn_attrs(widget['attrs']))]
+        for group, options, _ in widget['optgroups']:
+            if group:
+                out.append('\n  <optgroup label="%s">' % _drawn(group))
+            out.extend('\n  <option value="%s"%s>%s</option>' % (
+                conditional_escape(str(option['value'])), _drawn_attrs(option['attrs']), _drawn(option['label']))
+                for option in options)
+            if group:
+                out.append('\n  </optgroup>')
+        out.append('\n</select>')
+        return mark_safe(''.join(out))
+
+
+#: One for every form: it keeps nothing of its own.
+QUICK_SELECTS = QuickSelects()
 
 
 def share_row_choices(rows):
@@ -605,6 +649,9 @@ class BaseAllocationForm(forms.ModelForm):
     one) and ``funding_request`` (SGA's reimbursement in, money SGA takes back
     out).
     """
+    # The queue draws this form twenty-five times a page. A formset names its own: see the factories below.
+    default_renderer = QUICK_SELECTS
+
     linked_event = AutoCompleteSelectField('Events', required=False, label="Linked event",
                                            help_text="Search by event name or client", show_help_text=False)
     project_tag = ProjectTagChoiceField()
@@ -1772,6 +1819,7 @@ class BaseEncumbranceLineFormSet(BaseInlineFormSet):
 EncumbranceLineFormSet = inlineformset_factory(
     Encumbrance, ParsedTransaction, form=EncumbranceLineForm,
     formset=BaseEncumbranceLineFormSet, fk_name='encumbrance', extra=1, can_delete=True,
+    renderer=QUICK_SELECTS,
 )
 
 
@@ -2031,6 +2079,7 @@ class BaseSplitFormSet(BaseInlineFormSet):
 SplitFormSet = inlineformset_factory(
     WorkdayTransaction, ParsedTransaction, form=SplitLineForm, formset=BaseSplitFormSet,
     fk_name='parent_transaction', extra=2, can_delete=True,
+    renderer=QUICK_SELECTS,
 )
 
 

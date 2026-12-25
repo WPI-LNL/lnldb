@@ -10,9 +10,11 @@ import datetime
 import re
 
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Min, Prefetch
+from django.http import QueryDict
 from django.http.response import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls.base import reverse
@@ -71,12 +73,47 @@ def paginate_helper(events, page, sort=None, count=DEFAULT_ENTRY_COUNT):
     return page
 
 
-def _remembered_projection(request):
-    """The same address with the Projection choice someone made last time, or None to stay here."""
+def _remembered_projection(request, path=None, asked=None):
+    """The same address with the Projection choice someone made last time, or None to stay here. ``path`` and ``asked``
+    stand for an address the browser hasn't been sent to yet (``old_list``)."""
+    asked = request.GET if asked is None else asked
     remembered = request.COOKIES.get('projection')
-    if not request.GET.get('projection') and remembered in ('only', 'hide'):
-        return HttpResponseRedirect('%s?%s' % (request.path, urlencode(dict(request.GET.dict(), projection=remembered))))
+    if not asked.get('projection') and remembered in ('only', 'hide'):
+        return HttpResponseRedirect('%s?%s' % (path or request.path, urlencode(dict(asked.dict(), projection=remembered))))
     return None
+
+
+def _calendar_address(request, key, keep):
+    """The Calendar page's address for a link to one list's calendar, in one step. ``keep`` is what the link asks of
+    the calendar itself. That list's stage is ticked where it is one (``cal.show_for_list``), and the Projection choice
+    made last time goes in now, or the calendar would send the browser round once more for it."""
+    show = cal.show_for_list(request.user, key)
+    if show and 'show' not in keep:
+        keep['show'] = show
+    remembered = request.COOKIES.get('projection')
+    if not keep.get('projection') and remembered in ('only', 'hide'):
+        keep['projection'] = remembered
+    return reverse('events:calendar') + ('?' + keep.urlencode() if keep else '')
+
+
+def _opening(request, asked):
+    """What ``?status=`` and the rest of a list's address (``asked``) come to: the list's key, the list, and where to
+    send the browser instead of drawing it, if anywhere. An old link to a list's calendar goes to the Calendar page, and
+    a list opens with the Projection choice made last time. Refuses a list the person may not open."""
+    from data.navigation import EVENT_VIEWS, _allowed
+    key = RENAMED.get(asked.get('status'), asked.get('status'))
+    if key not in LISTS:
+        key = next((view.query['status'] for view in EVENT_VIEWS if _allowed(request.user, view.perm)), 'upcoming')
+    which = LISTS[key]
+    if not request.user.has_perm(which.perm):
+        raise PermissionDenied
+    if asked.get('view') == 'calendar':
+        keep = QueryDict(mutable=True)
+        keep.update({name: asked[name] for name in ('projection', 'date', 'calview', 'show') if name in asked})
+        if asked.get('from') and 'date' not in keep:
+            keep['date'] = asked['from']  # opens at the list's first day
+        return key, which, HttpResponseRedirect(_calendar_address(request, key, keep))
+    return key, which, _remembered_projection(request, reverse('events:list'), asked)
 
 
 def _remember_projection(request, response):
@@ -91,19 +128,7 @@ def event_list(request):
     """One of the lists. An old link to a list's calendar goes to the Calendar page. With no status, or one that doesn't
     exist, it opens the first list the person may see, in the order of the views row, so ``/db/events/`` always lands
     somewhere useful."""
-    from data.navigation import EVENT_VIEWS, _allowed
-    key = RENAMED.get(request.GET.get('status'), request.GET.get('status'))
-    if key not in LISTS:
-        key = next((view.query['status'] for view in EVENT_VIEWS if _allowed(request.user, view.perm)), 'upcoming')
-    which = LISTS[key]
-    if not request.user.has_perm(which.perm):
-        raise PermissionDenied
-    if request.GET.get('view') == 'calendar':
-        keep = {name: request.GET[name] for name in ('projection', 'date', 'calview', 'show') if name in request.GET}
-        if request.GET.get('from') and 'date' not in keep:
-            keep['date'] = request.GET['from']  # opens at the list's first day
-        return HttpResponseRedirect(reverse('events:calendar') + '?' + urlencode(dict(keep, status=key)))
-    away = _remembered_projection(request)
+    key, which, away = _opening(request, request.GET)
     if away:
         return away
 
@@ -135,7 +160,9 @@ def event_list(request):
 
 
 def old_list(status, calendar=False):
-    """An old list's address, sent on to the same view of the one list, with its dates and query."""
+    """An old list's address, sent on to the same view of the one list, with its dates and query. Someone who may open
+    the list goes in one step to where it would send them next (``_opening``), and someone signed out to the login
+    page, which sends them on to the list. The list itself refuses anyone else."""
     def redirect(request, start=None, end=None):
         params = request.GET.copy()
         params['status'] = status
@@ -145,7 +172,14 @@ def old_list(status, calendar=False):
             params['to'] = end
         if calendar:
             params['view'] = 'calendar'
-        return HttpResponseRedirect(reverse('events:list') + '?' + params.urlencode())
+        address = reverse('events:list') + '?' + params.urlencode()
+        if not request.user.is_authenticated:
+            return redirect_to_login(address)  # where the list would send them, in one step too
+        try:
+            away = _opening(request, params)[2]
+        except PermissionDenied:
+            away = None
+        return away or HttpResponseRedirect(address)
     return redirect
 
 
@@ -156,9 +190,10 @@ def public_facing(request):
         .prefetch_related('org', Prefetch('occurrences', EventOccurrence.objects.filter(display_on_cal=True)),
                           'positions__areas__category', 'positions__person',
                           'serviceinstance_set__service__category')
+    show = cal.chips(request, 'public')
     return render(request, "events_public.html", {
         'h2': "Active events", 'events': events, 'bootcal_endpoint': reverse('cal:api-public'),
-        'calendar_show': cal.chips(request, 'public'), 'opening': cal.opening(request, 'public'),
+        'calendar_show': show, 'opening': cal.opening(request, 'public', show),
         'calendar_key': cal.color_key(cal.PUBLIC_STAGES)})
 
 
@@ -172,10 +207,7 @@ def calendar(request):
     if 'status' in request.GET:
         keep = request.GET.copy()
         key = keep.pop('status')[-1]
-        show = cal.show_for_list(request.user, key)
-        if show and 'show' not in keep:
-            keep['show'] = show
-        return HttpResponseRedirect(reverse('events:calendar') + ('?' + keep.urlencode() if keep else ''))
+        return HttpResponseRedirect(_calendar_address(request, key, keep))
     away = _remembered_projection(request)
     if away:
         return away
@@ -188,4 +220,4 @@ def calendar(request):
         # (lnl-calendar.js says it the same way as the menu changes)
         'events_note': ' · '.join(word for word in (side, 'Need a chief' if chief else '') if word),
         'endpoint': reverse('cal:api-everything'), 'calendar_show': show,
-        'opening': cal.opening(request, 'everything')}))
+        'opening': cal.opening(request, 'everything', show)}))

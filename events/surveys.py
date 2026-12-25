@@ -13,7 +13,8 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 
-from events.models import Event2019, Position, PostEventSurvey, SurveyAnswer, SurveyQuestion, SurveyResponse
+from events.models import (Event2019, Position, PostEventSurvey, SurveyAnswer, SurveyQuestion, SurveyResponse,
+                           has_row)
 from events.states import OVER
 
 #: How long after an event the survey is sent, if it wasn't sooner, and how long it can be answered.
@@ -40,8 +41,8 @@ def may_answer(user, event, key=''):
 
 def may_see_results(user, event):
     """Officers with the permission see every event's answers, and a crew chief sees their own events'."""
-    return user.has_perm('events.view_posteventsurveyresults') or event.positions.filter(
-        tier=Position.CHIEF, person=user).exists()
+    return user.has_perm('events.view_posteventsurveyresults') or has_row(
+        event.positions, tier=Position.CHIEF, person_id=user.pk)
 
 
 def is_open(event, now=None):
@@ -81,21 +82,23 @@ def asked(events):
         send_survey=True, costs_billed=False, contact__isnull=False).exclude(contact__email=''))
 
 
-def ratings(events):
-    """``{event id: {question: [scores]}}`` for some events, old answers included. "Not applicable" is left out."""
+def ratings(events, questions=None, old=None):
+    """``{event id: {question: [scores]}}`` for some events, old answers included. "Not applicable" is left out.
+    ``questions`` are every question and ``old`` the events' ``PostEventSurvey`` rows, from a page that has read them
+    already."""
     ids = [event.pk for event in events]
     found = defaultdict(lambda: defaultdict(list))
-    questions = list(SurveyQuestion.objects.all())
+    questions = list(SurveyQuestion.objects.all()) if questions is None else questions
     by_id = {question.pk: question for question in questions}
     for event, question, score in (SurveyAnswer.objects.filter(response__event__in=ids, score__gte=0)
                                    .values_list('response__event', 'question', 'score')):
         found[event][by_id[question]].append(score)
     rated = [question for question in questions if question.old_field and question.is_rating]
-    for old in PostEventSurvey.objects.filter(event__in=ids):
+    for row in PostEventSurvey.objects.filter(event__in=ids) if old is None else old:
         for question in rated:
-            score = getattr(old, question.old_field)
+            score = getattr(row, question.old_field)
             if score is not None and score >= 0:
-                found[old.event_id][question].append(score)
+                found[row.event_id][question].append(score)
     return found
 
 
@@ -119,8 +122,8 @@ def results(event):
     new = list(SurveyResponse.objects.filter(event=event).select_related('person'))
     if not old and not new:
         return None
-    by_question = ratings([event])[event.pk]
     questions = list(SurveyQuestion.objects.all())
+    by_question = ratings([event], questions, old)[event.pk]
     return {
         'people': [row.person for row in (*old, *new)],
         'composites': composites(by_question),

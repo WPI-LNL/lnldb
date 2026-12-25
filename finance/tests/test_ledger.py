@@ -367,6 +367,23 @@ class BulkActionGuardTests(FinanceViewTestCase):
         tag = ProjectTag.objects.create(name='Fog machines')
         self.assertQueriesHold(reverse('finance:projects-detail', args=[tag.pk]) + '?fy=2026', add)
 
+    def test_a_bulk_change_reads_each_bank_line_and_fund_with_the_entries(self):
+        """ Checking an entry reads its fund and its Workday line, which were fetched one entry at a time. """
+        tag = ProjectTag.objects.create(name='Fog machines')
+        entries = []
+        for number in range(4):
+            line = self.make_txn(op='OT-B%d' % number, amount='-10.00')
+            entries.append(ParsedTransaction.objects.create(
+                parent_transaction=line, amount=Decimal('-10.00'), effective_date=line.accounting_date,
+                description='Gaff tape', fund_source=fund('legacy'), lnl_spend_category=category('consumables')))
+        with CaptureQueriesContext(connection) as queries:
+            self.client.post(reverse('finance:bulk-action'), {
+                'action': 'project_tag', 'project_tag': tag.pk, 'selected': ','.join(str(e.pk) for e in entries)})
+        self.assertEqual({e.project_tag for e in ParsedTransaction.objects.filter(pk__in=[e.pk for e in entries])}, {tag})
+        alone = [q['sql'] for q in queries if q['sql'].startswith(
+            ('SELECT "finance_workdaytransaction"."id"', 'SELECT "finance_fundsource"."id"'))]
+        self.assertEqual(alone, [])
+
     def test_an_entry_charged_to_a_funding_request_keeps_its_fund(self):
         """
         The fund and the FR line are a pair. Changing one in bulk without the

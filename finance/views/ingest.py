@@ -44,7 +44,7 @@ from finance.models import (ZERO, Billing, Encumbrance, FundingRequest, FundTran
 from finance.purchase_orders import (POLineIndex, apply_review, build_review, encumbrance_date,
                                      give_back_to_encumbrance, obligations_check, open_po_lines,
                                      po_line_description, read_purchase_orders, workday_status)
-from finance.suggestions import (SUGGESTED_FIELDS, active_suggestion_rules, encumbrance_match_options,
+from finance.suggestions import (SUGGESTED_FIELDS, Candidates, active_suggestion_rules, encumbrance_match_options,
                                  open_encumbrances, suggest_all, suggest_description, suggest_refund_targets)
 from finance.views.shared import EDIT_BOOKS, SETTLE_BOOKS, name_a_few, say_form_errors, say_refused
 
@@ -97,13 +97,15 @@ def queue(request):
     # Every PO line once, so each bill finds its PO line without a query.
     po_index = POLineIndex()
     pending, offered = open_encumbrances(), {}
+    # What the page's memos, ISD numbers and amounts could be about, read once and not for each line.
+    candidates = Candidates(page.object_list)
 
     rows = []
     filled = 0
     for txn in page.object_list:
         # Worked out once and handed to the form, which fills in the answers
         # that came straight out of the export and leaves the guesses as chips.
-        suggestions = suggest_all(txn, rules=rules)
+        suggestions = suggest_all(txn, rules=rules, candidates=candidates)
         form = ReconcileForm(parent_transaction=txn, prefix='txn%s' % txn.pk,
                              suggestions=suggestions, offered=offered)
         filled += len(form.autofilled)

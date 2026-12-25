@@ -15,8 +15,7 @@ from emails.generators import SurveyEmailGenerator
 from events import checkin, office_hours as officehours, reports, surveys
 from events.crew import leave_unanswered
 from events.live25 import LookupFailed, find_event_id
-from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, ReportReminder,
-                           get_host, events_with_projection)
+from events.models import BaseEvent, CrewAttendanceRecord, Event2019, Hours, ReportReminder, get_host
 from events.progress import plural
 from events.reminders import remind
 from events.states import OVER, State
@@ -108,7 +107,8 @@ def to_review():
     """The VP hears each week about the events that are over and still waiting for billing review, the longest over
     first (the *Pending billing review* list). Tests are left out."""
     from events.lists import LISTS, events_url
-    events = [event for event in LISTS['pending-review'].events().order_by('datetime_end') if not event.is_test]
+    events = [event for event in LISTS['pending-review'].events().select_related('kind').order_by('datetime_end')
+              if not event.is_test]
     if not events:
         return ''
     today = timezone.localdate()
@@ -149,15 +149,16 @@ def no_lead():
     book that no chief covers, or one still wanted (``events.lists.needs_chief``). Films go to the Head
     Projectionist's list, the rest to the VP's. An event is listed each day until it has the
     chiefs it needs."""
-    from events.crew import chief_gaps
+    from events.crew import CHIEFS_AND_SERVICES, chief_gaps
     from events.lists import needs_chief
     now = timezone.now()
     events = list(needs_chief(BaseEvent.objects.filter(
         state=State.CONFIRMED, datetime_start__gte=now,
-        datetime_start__lt=midnight(timezone.localdate() + datetime.timedelta(days=8)))).order_by('datetime_start'))
+        datetime_start__lt=midnight(timezone.localdate() + datetime.timedelta(days=8)))).select_related('kind')
+        .prefetch_related(*CHIEFS_AND_SERVICES).order_by('datetime_start'))
     if not events:
         return ''
-    projection = events_with_projection([event.pk for event in events])
+    projection = {event.pk for event in events if event.is_film}
     for send, these in ((tell_exec_now, [event for event in events if event.pk not in projection]),
                         (tell_hp_now, [event for event in events if event.pk in projection])):
         if these:
@@ -172,14 +173,16 @@ Owed = namedtuple('Owed', 'person event group ended report hours')
 
 
 def _owed(since):
-    """What to remind people of. One entry for each person and event (or group), about events that ended since a day."""
+    """What to remind people of. One entry for each person and event (or group), about events that ended since a day.
+    A report from before that day is still owed, but nobody is reminded of it any more, so it isn't read."""
     owed = {}
-    for duty in reports.missing():
+    for duty in reports.missing(event__datetime_end__gte=midnight(since)):
         if not (duty.event and duty.event.is_test):
             owed[duty.person, duty.event, duty.group] = Owed(duty.person, duty.event, duty.group, duty.ended, True, False)
     quiet = BaseEvent.objects.filter(
         state__in=OVER, kind__needs_crew=True, costs_billed=False, datetime_end__gte=midnight(since)).exclude(
-        pk__in=Hours.objects.filter(hours__gt=0).values('event')).prefetch_related('positions__areas__category', 'positions__person')
+        pk__in=Hours.objects.filter(hours__gt=0).values('event')).select_related('kind').prefetch_related(
+        'positions__areas__category', 'positions__person')
     for event in quiet:
         for lead in event.chiefs if not event.is_test else ():
             key = (lead.person, event, None)

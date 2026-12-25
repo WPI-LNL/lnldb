@@ -377,6 +377,8 @@
     /* A page fetched when the pointer rested on its link is used if it is asked for within this long. */
     var FRESH = 10000;
     var REST = 80;
+    /* A page that has not come after this long is let go, and its link followed the usual way. */
+    var PATIENCE = 20000;
     var ahead = {};
     var turn = 0;
     var resting;
@@ -391,13 +393,35 @@
     said.setAttribute('role', 'status');
     document.body.appendChild(said);
 
+    /* The tabs this page draws in place, by their addresses. */
+    function chartTabs() {
+        var named = document.querySelector('[data-lnl-chart-tabs]');
+        return named ? named.getAttribute('data-lnl-chart-tabs').split(' ') : [];
+    }
+
+    /* The browser fetches a link in the header as the pointer reaches it (the speculation rules in base.html), for a
+       press that loads the page. A tab of charts is fetched and drawn here instead, so the browser's copy was a second
+       request for the same page that nothing used. Those rules leave a link with a target alone, and _self is where a
+       link opens anyway. */
+    Array.prototype.forEach.call(document.querySelectorAll(TABS), function (link) {
+        if (chartTabs().indexOf(link.pathname) !== -1) { link.target = '_self'; }
+    });
+
     function page(url) {
         if (ahead.url !== url || Date.now() - ahead.at > FRESH) {
-            ahead = {url: url, at: Date.now(), text: fetch(url, {credentials: 'same-origin'}).then(function (response) {
+            /* On a slow line a page nobody is waiting for any more would share it with the one asked for now. */
+            if (ahead.stop) { ahead.stop.abort(); }
+            var stop = window.AbortController ? new AbortController() : null;
+            if (stop) { setTimeout(function () { stop.abort(); }, PATIENCE); }
+            ahead = {url: url, at: Date.now(), stop: stop, text: fetch(url, {
+                credentials: 'same-origin', signal: stop ? stop.signal : undefined
+            }).then(function (response) {
                 /* Signed out since: the sign-in page is not this page's content. */
                 if (!response.ok || response.redirected) { throw new Error('not the page'); }
                 return response.text();
             })};
+            /* A page fetched ahead and never asked for has nobody to tell that it failed. */
+            ahead.text.catch(function () {});
         }
         return ahead.text;
     }
@@ -484,16 +508,14 @@
        (Reports) has a stylesheet this page never read, so the browser opens it. */
     function linked(event) {
         var link = event.target.closest ? event.target.closest(LINKS) : null;
-        var named = document.querySelector('[data-lnl-chart-tabs]');
-        var tabs = named ? named.getAttribute('data-lnl-chart-tabs').split(' ') : [];
-        return link && (!link.matches(TABS) || tabs.indexOf(link.pathname) !== -1) ? link : null;
+        return link && (!link.matches(TABS) || chartTabs().indexOf(link.pathname) !== -1) ? link : null;
     }
 
     document.addEventListener('click', function (event) {
         var link = linked(event);
         /* A new tab or window, or a download, is the browser's to open. */
         if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey ||
-                event.altKey || link.target || link.origin !== window.location.origin) { return; }
+                event.altKey || (link.target && link.target !== '_self') || link.origin !== window.location.origin) { return; }
         event.preventDefault();
         /* The partition switch is drawn again with the page, so the link in its place takes the focus this one had. */
         var place = Array.prototype.indexOf.call(document.querySelectorAll(LINKS), link);
@@ -506,12 +528,12 @@
     });
 
     /* The page is on its way by the time a link the pointer rests on is pressed. Not where the reader asked their
-       browser to save data. */
+       browser to save data, and not while a page that was asked for is still coming: the line is that page's. */
     document.addEventListener('mouseover', function (event) {
         var link = linked(event);
         clearTimeout(resting);
         if (!link || link.href === window.location.href || (navigator.connection && navigator.connection.saveData)) { return; }
-        resting = setTimeout(function () { page(link.href); }, REST);
+        resting = setTimeout(function () { if (!coming) { page(link.href); } }, REST);
     });
 
     /* Back and Forward between the pages drawn in place. A link to a place on this page (the one that skips to the

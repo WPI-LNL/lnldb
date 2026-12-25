@@ -12,9 +12,11 @@
         </title>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+        {% if request.user.is_anonymous %}{% include 'partials/_vendor_assets.html' with no_pickers=True %}{% else %}
         {% include 'partials/_vendor_assets.html' %}
         <link href='{% static 'ajax_select/css/ajax_select.css' %}' rel="stylesheet" type="text/css">
         <script defer src="{% static 'ajax_select/js/ajax_select.js' %}"></script>
+        {% endif %}
 
         {% if request.user.is_hijacked %}<link rel="stylesheet" type="text/css" href="{% static 'hijack/hijack.css' %}" />{% endif %}
         {% if CCSS == 'survey' %}
@@ -39,6 +41,7 @@
             A page is fetched as the pointer reaches its link, so it is here by the press (front-end.rst, "Light on slow
             wifi"). Only links that are safe to ask for unasked: the menus, the tabs, the way back and a record in a list.
             Never a download, and never a link that changes a choice the site remembers. Browsers without it do nothing.
+            A link a script fetches and draws itself takes target="_self", which the list leaves alone (analytics.js).
         {% endcomment %}
         <script type="speculationrules">
         {"prefetch": [{"eagerness": "moderate", "where": {"and": [{"href_matches": "/*"}, {"or": [

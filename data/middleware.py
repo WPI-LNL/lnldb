@@ -1,5 +1,5 @@
 """Site-wide middleware: compressed pages, one transaction for each change (undone when it ends in an error page), old
-addresses that redirect, and a friendly page for the wrong request method."""
+addresses that redirect, a friendly page for the wrong request method, and no page fetched ahead kept past a save."""
 from django.contrib.sites.shortcuts import get_current_site
 from django.http import HttpResponseGone, HttpResponseRedirect, HttpResponseNotAllowed
 from django.middleware.gzip import GZipMiddleware
@@ -47,6 +47,22 @@ class CompressTextMiddleware(GZipMiddleware):
         kind = response.get('Content-Type', '').split(';')[0]
         if kind.startswith('text/') or kind.endswith(('json', 'javascript', 'xml')):
             return super().process_response(request, response)
+        return response
+
+
+class DropFetchedAheadMiddleware:
+    """A page the browser fetched as the pointer reached its link (the speculation rules in ``base.html``) is a copy
+    from before the press. Whenever something is sent to be saved, the browser is told to drop those copies, so a page
+    that saves in place (the queue, a pull list) is never followed by one still showing what was there before. Chrome
+    and Edge act on it; other browsers fetch nothing ahead."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.method not in ('GET', 'HEAD', 'OPTIONS'):
+            response.setdefault('Clear-Site-Data', '"prefetchCache"')
         return response
 
 

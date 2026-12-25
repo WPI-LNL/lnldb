@@ -680,6 +680,17 @@ class ProjViewTest(ViewTestCase):
         self.assertContains(page, 'No requests to review.')
         self.assertNotContains(page, '<table')
 
+    def test_the_pit_schedule_asks_no_more_for_more_requests(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
+        level = models.PITLevel.objects.create(name_short='P1', name_long='PIT 1', ordering=1)
+
+        def add(n):
+            for number in range(n):
+                person = models.Projectionist.objects.create(user=UserFactory.create())
+                models.PitRequest.objects.create(projectionist=person, level=level, approved=bool(number % 2),
+                                                 scheduled_for=timezone.now())
+        self.assertQueriesHold(reverse("projection:pit-schedule"), add)
+
     def test_the_pit_pages_end_with_the_footer_every_page_has(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('edit_pits', 'view_pits')))
         for name in ('projection:pit-request', 'projection:pit-schedule'):
@@ -973,6 +984,24 @@ class FilmsTests(ViewTestCase):
         self.client.get(self.url)
         self.assertNotIn('projection', self.client.cookies)
 
+    def test_more_films_take_no_more_queries(self):
+        """ Coming up or past, with their crew chiefs, and the pre-2019 films with theirs. """
+        self.allow('view_events', 'view_member')
+        old_kind = Projection.objects.create(longname='Digital', base_cost=1, addtl_cost=1, category=self.film.category)
+
+        def add(n):
+            for number in range(n):
+                for days in (-1 - number, 1 + number):
+                    LeadFactory.create(event=self.event('Film', days, self.film), crew_chief=UserFactory.create())
+                old = EventFactory.create(event_name='Old Film', approved=True,
+                                          kind=EventKind.for_purpose(EventKind.Purpose.FILM), projection=old_kind,
+                                          datetime_start=timezone.now() - datetime.timedelta(days=900 + number),
+                                          datetime_end=timezone.now() - datetime.timedelta(days=899 + number))
+                old.crew_chief.add(UserFactory.create())
+        for query in ('', '?when=past'):
+            with self.subTest(query=query):
+                self.assertQueriesHold(self.url + query, add)
+
     def test_names_the_crew_chief(self):
         self.allow('view_events')
         event = self.event('Film', 1, self.film)
@@ -997,3 +1026,20 @@ class AdminTests(ViewTestCase):
         for name in ('projectionist_changelist', 'projectionist_add', 'pitrequest_changelist', 'pitrequest_add',
                      'pitinstance_add'):
             self.assertQueriesHold(reverse('admin:projection_' + name), add)
+
+    def test_a_film_showings_nights_are_named_from_one_query(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        type(self.user).objects.filter(pk=self.user.pk).update(is_superuser=True)
+        film_showing = models.FilmShowing.objects.create(title='Jaws')
+
+        def count(more):
+            for _ in range(more):
+                models.Night.objects.create(event=Event2019Factory.create(), film_showing=film_showing)
+            with CaptureQueriesContext(connection) as queries:
+                self.assertOk(self.client.get(reverse('admin:projection_filmshowing_change', args=[film_showing.pk])))
+            return len(queries)
+        count(2)
+        two, five = count(0), count(3)
+        # What is left for each night is the box for its event's number, which looks the event up as Django's does
+        self.assertLessEqual(five - two, 3 * 2)

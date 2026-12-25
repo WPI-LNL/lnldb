@@ -56,10 +56,8 @@ def not_agreed():
 
 def shared_mdcs():
     """Each MDC that more than one member or radio has, as ``(mdc, [names])``. Radios can't tell them apart."""
-    holders = {}
-    everyone = [*((user.name, user.mdc) for user in people_with_mdc()),
-                *((radio.name, radio.mdc) for radio in radios_with_mdc())]
-    for name, mdc in everyone:
+    holders = members_by_mdc()  # names and MDCs only: this is asked on Home too, and a whole account is 25 columns
+    for name, mdc in radios_with_mdc().values_list('name', 'mdc'):
         holders.setdefault(mdc_key(mdc), []).append(name)
     return sorted((mdc, names) for mdc, names in holders.items() if len(names) > 1)
 

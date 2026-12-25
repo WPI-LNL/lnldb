@@ -14,7 +14,8 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from events.models import BaseEvent, CCReport, CrewAttendanceRecord, EventGroup, Position, PositionArea, rows_of
+from events.models import (BaseEvent, CCReport, CrewAttendanceRecord, EventGroup, Position, PositionArea, has_row,
+                           rows_of)
 from events.states import OFF, OVER
 from events.visibility import can_view
 
@@ -55,10 +56,14 @@ def writes_for_group(position):
 def duties(over=True, **which):
     """The reports owed or written, as ``Duty`` rows, oldest event first. ``which`` filters the crew chief rows, such as
     ``person=user`` or ``event__group=group``. Only events that are over count, unless ``over`` is false. A group counts
-    as over once none of its events are still to come."""
+    as over once none of its events are still to come. A duty's event comes with only the columns read here, and reads
+    any other from the database when asked: ``missing`` swaps in the whole event."""
+    # With ten years of crew chiefs, building the whole person, event and group row of every one took three times as
+    # long as the rest. Each person is read once below, however many events they led.
     chiefs = Position.objects.filter(tier=Position.CHIEF, person__isnull=False, event__kind__needs_cc_report=True, **which) \
         .exclude(event__state__in=OFF).exclude(event__costs_billed=True) \
-        .select_related('person', 'event', 'from_group').order_by('event__datetime_end')
+        .select_related('event', 'from_group').order_by('event__datetime_end', 'pk') \
+        .only('person', 'event__group', 'event__state', 'event__datetime_end', 'from_group__person', 'from_group__group')
     found, groups = {}, {}
     chiefs = list(chiefs)
     for_group = {(position.event_id, position.person_id) for position in chiefs if writes_for_group(position)}
@@ -72,7 +77,7 @@ def duties(over=True, **which):
         else:
             key = ('event', event.pk, position.person_id)
         if key not in found:
-            found[key] = Duty(position.person, event if key[0] == 'event' else None, None, event.datetime_end)
+            found[key] = Duty(None, event if key[0] == 'event' else None, None, event.datetime_end)
         found[key].ended = max(found[key].ended, event.datetime_end)
     if groups:
         groups = {group.pk: group for group in EventGroup.objects.filter(pk__in=groups)}
@@ -83,18 +88,20 @@ def duties(over=True, **which):
                 del found[key]
             else:
                 found[key].group = groups[key[1]]
-    handed_in = CCReport.objects.filter(draft=False, crew_chief__in={duty.person.pk for duty in found.values()})
+    people = get_user_model().objects.in_bulk({key[2] for key in found})
+    handed_in = CCReport.objects.filter(draft=False, crew_chief__in=list(people))
     done = {('group', group, person) if group else ('event', event, person)
             for event, group, person in handed_in.values_list('event', 'group', 'crew_chief')}
     for key, duty in found.items():
-        duty.written = key in done
+        duty.person, duty.written = people[key[2]], key in done
     return sorted(found.values(), key=lambda duty: duty.ended)
 
 
 def missing(over=True, **which):
-    """The reports still to come, each with its whole event, not the half of it that came with the position."""
+    """The reports still to come, each with its whole event and its kind, not the half of it that came with the
+    position."""
     owed = [duty for duty in duties(over, **which) if not duty.written]
-    whole = BaseEvent.objects.in_bulk([duty.event.pk for duty in owed if duty.event])
+    whole = BaseEvent.objects.select_related('kind').in_bulk([duty.event.pk for duty in owed if duty.event])
     for duty in owed:
         if duty.event:
             duty.event = whole[duty.event.pk]
@@ -125,7 +132,7 @@ def missing_on(event):
 
 def is_chief(user, about):
     """Whether someone is a crew chief on this event or group, so a report on it is theirs to write."""
-    return about.positions.filter(person=user, tier=Position.CHIEF).exists()
+    return has_row(about.positions, person_id=user.pk, tier=Position.CHIEF)
 
 
 def shame():
@@ -190,5 +197,5 @@ def adds_for_others(user, event):
 def may_note(user, event):
     """Crew notes are for whoever was on the crew, named on it, checked in or with hours, and for officers."""
     return adds_for_others(user, event) \
-        or event.positions.filter(person=user).exists() or event.hours.filter(user=user).exists() \
+        or has_row(event.positions, person_id=user.pk) or has_row(event.hours, user_id=user.pk) \
         or CrewAttendanceRecord.objects.filter(event=event.pk, user=user).exists()

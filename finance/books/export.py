@@ -135,7 +135,7 @@ class Writer:
         closes = {}
         for change in StatusChange.objects.filter(event_id__in=events, to_state=State.CLOSED).order_by('at', 'pk'):
             closes[change.event_id] = change
-        rows, frozen = [], []
+        rows = []
         for pk, event in events.items():
             close = closes.get(pk) if event.state == State.CLOSED else None
             by = close.by_id if close else None
@@ -148,10 +148,9 @@ class Writer:
                          self.usernames.get(entered_by, ''), event_value(event, 'entered_into_workday'),
                          fmt.encode(None, event.lnl_own), event_value(event, 'is_sga_funded'),
                          fmt.encode(None, frozen_on), event_value(event, 'frozen_rental_fee_percent')])
-            if frozen_on:
-                frozen.extend(frozen_lines(event))
         self.write(fmt.BY_NAME['event_billing.csv'], rows)
-        self.write(fmt.BY_NAME['event_frozen_prices.csv'], frozen)
+        self.write(fmt.BY_NAME['event_frozen_prices.csv'], frozen_lines(
+            [pk for pk, event in events.items() if getattr(event, 'prices_frozen_on', None)]))
 
     def mentioned(self):
         """The events, clients and people the books mention."""
@@ -224,21 +223,27 @@ def event_value(event, name):
     return fmt.encode(field, getattr(event, name, None))
 
 
-def frozen_lines(event):
-    """The rows of ``event_frozen_prices.csv`` for one event."""
-    rows = []
-    for line in ServiceInstance.objects.filter(event=event).select_related('service').order_by('order', 'pk'):
-        rows.append([str(event.pk), 'service', str(line.pk), str(line.service), '',
-                     fmt.encode(None, line.frozen_unit_price)])
-    for line in ExtraInstance.objects.filter(event=event).select_related('extra').order_by('order', 'pk'):
-        rows.append([str(event.pk), 'extra', str(line.pk), str(line.extra), str(line.quant),
-                     fmt.encode(None, line.frozen_unit_price)])
-    for line in EventFee.objects.filter(event_id=event.pk).select_related('fee').order_by('pk'):
-        rows.append([str(event.pk), 'fee', str(line.pk), str(line.fee), '', fmt.encode(None, line.frozen_percent)])
-    for line in EventDiscount.objects.filter(event_id=event.pk).select_related('discount').order_by('pk'):
-        rows.append([str(event.pk), 'discount', str(line.pk), str(line.discount), '',
-                     fmt.encode(None, line.frozen_percent)])
-    return rows
+def frozen_lines(events):
+    """
+    The rows of ``event_frozen_prices.csv`` for the events with these ids, in that order: each event's services,
+    extras, fees and discounts. Four queries, however many events there are.
+    """
+    kinds = (
+        ('service', ServiceInstance.objects.select_related('service').order_by('order', 'pk'),
+         lambda line: (line.service, '', line.frozen_unit_price)),
+        ('extra', ExtraInstance.objects.select_related('extra').order_by('order', 'pk'),
+         lambda line: (line.extra, str(line.quant), line.frozen_unit_price)),
+        ('fee', EventFee.objects.select_related('fee').order_by('pk'), lambda line: (line.fee, '', line.frozen_percent)),
+        ('discount', EventDiscount.objects.select_related('discount').order_by('pk'),
+         lambda line: (line.discount, '', line.frozen_percent)),
+    )
+    found = defaultdict(list)
+    for kind, lines, cells in kinds:
+        for line in lines.filter(event_id__in=events):
+            what, quantity, price = cells(line)
+            found[line.event_id, kind].append(
+                [str(line.event_id), kind, str(line.pk), str(what), quantity, fmt.encode(None, price)])
+    return [row for pk in events for kind, _, _ in kinds for row in found[pk, kind]]
 
 
 def readme(with_files, missing, with_history=True):

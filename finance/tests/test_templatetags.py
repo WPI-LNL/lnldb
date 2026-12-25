@@ -14,6 +14,8 @@ from decimal import Decimal
 
 from django.core.paginator import Paginator
 from django.template import Context, Template
+from django.template.base import TextNode
+from django.template.defaulttags import ForNode
 from django.test import RequestFactory, TestCase, override_settings
 
 from finance.models import ParsedTransaction, TransactionStatus, WorkdayTransaction
@@ -374,3 +376,55 @@ class PagerTests(TestCase):
         self.assertIn('value="a&quot;b"', html)
 
 
+class LeanTests(TestCase):
+    """ ``{% lean %}`` sends a long table's rows without the template's indentation, and changes nothing a person sees. """
+    ROWS = ("{% load finance_extras %}<table>\n    <tbody>\n    {% lean %}\n"
+            "        {% for row in rows %}\n"
+            "            <tr>\n"
+            "                <td>\n"
+            "                    <a href=\"/x/\"\n"
+            "                       title=\"Open\">{{ row }}</a>   <b>kept   apart</b>\n"
+            "                    {% if forloop.first %}\n                        <span>first</span>\n                    {% endif %}\n"
+            "                </td>\n"
+            "            </tr>\n"
+            "        {% endfor %}\n"
+            "    {% endlean %}\n    </tbody>\n</table>")
+
+    def draw(self, **context):
+        return Template(self.ROWS).render(Context(context))
+
+    def test_no_line_of_a_row_starts_or_ends_with_a_space(self):
+        rows = self.draw(rows=['One', 'Two']).split('<tbody>')[1].split('</tbody>')[0]
+        self.assertIn('<td>\n<a href="/x/"\ntitle="Open">One</a>   <b>kept   apart</b>\n\n<span>first</span>\n\n</td>', rows)
+        # Outside the tag the template is sent as it was written.
+        self.assertTrue(self.draw(rows=[]).startswith('<table>\n    <tbody>\n    '))
+
+    def test_it_reads_the_same_once_spaces_are_counted_as_a_browser_counts_them(self):
+        plain = Template(self.ROWS.replace('{% lean %}', '').replace('{% endlean %}', ''))
+        for rows in ([], ['One'], ['One', 'Two <b>', 'Three']):
+            with self.subTest(rows=rows):
+                self.assertEqual(' '.join(self.draw(rows=rows).split()), ' '.join(plain.render(Context({'rows': rows})).split()))
+
+    def test_what_a_variable_prints_is_left_alone(self):
+        self.assertIn('Line one\n      and two</a>', self.draw(rows=['Line one\n      and two']))
+
+    def test_the_long_lists_are_sent_lean(self):
+        """
+        The ledger, the Events tab and the Billing page: three fifths of each
+        was indentation. And the rows of every report, finance's and
+        analytics': three quarters of the Events report.
+        """
+        from django.template.loader import get_template
+
+        from finance.templatetags.finance_extras import Lean
+        for name in ('finance/ledger', 'finance/event_pnl', 'finance/billing', 'partials/_report_tables'):
+            with self.subTest(page=name):
+                template = get_template('%s.html' % name).template
+                wrapped = template.nodelist.get_nodes_by_type(Lean)
+                self.assertTrue(wrapped)
+                for block in wrapped:
+                    self.assertTrue(block.nodelist.get_nodes_by_type(ForNode))
+                    for text in block.nodelist.get_nodes_by_type(TextNode):
+                        self.assertNotRegex(text.s, r'\n[ \t]|[ \t]\n')
+                        # Where spaces and line breaks count, so it can't be sent lean.
+                        self.assertNotRegex(text.s, r'<(pre|textarea|script)\b')

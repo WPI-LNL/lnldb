@@ -4,6 +4,7 @@ import csv
 import datetime
 import io
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.test import TestCase
@@ -522,6 +523,20 @@ class PageTests(PageShows, ViewTestCase):
         Hours.objects.create(event=BaseEvent.objects.get(event_name='Fall Show'), user=self.worker, hours=Decimal('2'))
         self.assertNotIn('Fall Show', listed()['Held, and no hours in'])
 
+    def test_event_activity_reads_no_bill_and_no_charge_but_the_gear_hired_in(self):
+        """It loaded every event's bills, the events on its multi-bills, its one-off charges and its pull list, and read
+        none of them."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        self.allow('view_analytics')
+        with CaptureQueriesContext(connection) as queries:
+            report = self.get('activity', by='year', measure='value').context['report']
+        asked = ' '.join(query['sql'] for query in queries)
+        for table in ('finance_billing', 'finance_multibilling', 'events_eventarbitrary', 'events_pullitem'):
+            self.assertNotIn(table, asked)
+        hired = next(row for row in report.sections[2].rows if row.cells['line'].startswith('Hired-in gear'))
+        self.assertIn(Decimal('100'), hired.cells.values())
+
     def test_no_report_asks_more_as_events_are_added(self):
         self.allow('view_analytics', 'view_hidden_event', 'view_event_billing')
 
@@ -555,6 +570,13 @@ class WorkbookTests(PageShows, ViewTestCase):
     def test_it_needs_the_permission(self):
         self.user.user_permissions.clear()
         self.assertEqual(self.client.get(reverse('analytics:workbook')).status_code, 403)
+
+    def test_the_terms_are_worked_out_once_and_not_for_every_event(self):
+        with mock.patch('events.terms.finder', side_effect=terms.finder) as finder, \
+                mock.patch('events.terms.term_for', side_effect=AssertionError('asked for one event')):
+            book = self.download()
+        self.assertEqual(finder.call_count, 1)
+        self.assertEqual(set(self.column(book['Events'], 'Term')), {'A25', 'C26', 'A26'})
 
     def test_every_event_has_a_row_and_a_hidden_one_has_no_name(self):
         book = self.download()

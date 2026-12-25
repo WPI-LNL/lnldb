@@ -1,0 +1,16 @@
+{% comment %}
+    Goes straight after a Columns menu (data-lnl-columns; lnl.js, "Columns menu") and before its table. It hides the
+    columns this browser has hidden while the table is being drawn. lnl.js runs only once the whole page is in, so on
+    slow wifi the table was drawn with every column and then jumped. lnl.js takes over the style it leaves on the box.
+{% endcomment %}
+<script>
+    (function (box) {
+        var hidden = null;
+        try { hidden = JSON.parse(localStorage.getItem('lnl-cols:' + box.getAttribute('data-lnl-columns-key'))); } catch (e) {}
+        if (!Array.isArray(hidden)) { hidden = (box.getAttribute('data-lnl-columns-hidden') || '').split(',').filter(Boolean); }
+        box.lnlColumnsStyle = document.head.appendChild(document.createElement('style'));
+        box.lnlColumnsStyle.textContent = hidden.map(function (c) {
+            return box.getAttribute('data-lnl-columns') + ' [data-col="' + String(c).replace(/["\\]/g, '') + '"] { display: none; }';
+        }).join('\n');
+    })(document.currentScript.previousElementSibling);
+</script>

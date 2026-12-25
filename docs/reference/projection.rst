@@ -107,7 +107,9 @@ How it works
   upload is shrunk to fit 1100x1700 and saved as WebP (``data.images.CompressedImageField``, which officer photos use
   too, at 1000x1000); the forms take only JPEG, PNG, WebP and GIF. Production's web server serves them; with ``DEBUG``
   on, ``lnldb/urls.py`` serves ``films/`` and ``officers/`` only, so private files left in ``MEDIA_ROOT`` stay
-  unserved.
+  unserved. Every page draws the stored file, whatever size it shows it at, so a poster is fetched only as it comes
+  near the screen (``loading="lazy"``), on the films page and in the list of film showings. The one exception is the
+  films page's feature, the first thing on screen, which is fetched at once.
 - **The public films page** (``/films/``, ``films.py``, no login): the advertised films and, of their showings, only
   those that are Public and not called off (``events.visibility.public``), so a members-only screening never appears and
   a film with none of those is left out. Films with a showing still to come are first, soonest first, listing only those

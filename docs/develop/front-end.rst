@@ -31,7 +31,11 @@ Folder                         What it is for
 wizard, maintenance, the error pages through ``base_error.html``, and the signed-out pages through
 ``base_account.html``). The full-screen pages include it ``with no_pickers=True``, which leaves out jQuery UI, flatpickr
 and ``formset_rows.js``: they have no people picker, date box or table of lines, so don't put one on them without
-taking that flag away. Both take the site's own icon (the browser tab's) from ``partials/_icons.html``.
+taking that flag away. ``base.html`` passes the same flag for a visitor who is not signed in, and leaves out
+``ajax_select`` with them: the public films page and events list have none of these either, and a visitor arrives with
+nothing kept, so those files were over half of the download. A public page that gains a date box or a table of rows
+has to load them again; ``data/tests/test_views.py`` fails until it does. Both take the site's own icon (the browser
+tab's) from ``partials/_icons.html``.
 ``base_account.html`` is a card with LNL's mark, a title, a line under it and the form, for logging in, logging out, the
 password reset steps and Microsoft SSO's signed-out and refused pages; give a new signed-out page its blocks rather than
 a layout of its own. A page never loads its own copy of a library; ``data/tests/test_front_end.py`` fails if one does,
@@ -90,7 +94,15 @@ server does:
   a list (an event, a client, a member, a meeting). On a poor connection the page is then there by the press. Chrome
   and Edge do it, and other browsers ignore the list. Only add a link that is safe to ask for unasked: never a download
   or a PDF, which would be made for nothing, and never a link whose address changes a choice the site remembers (the
-  fiscal year, the partition), which would change it without a press.
+  fiscal year, the partition), which would change it without a press. A page fetched ahead is a copy from before the
+  press, and Chrome keeps one for minutes, so after anything is sent to be saved the browser is told to drop them
+  (``data.middleware.DropFetchedAheadMiddleware``): a page that saves in place, such as the queue, is never followed
+  by a tab still showing what was there before. A link a script fetches and draws itself takes ``target="_self"``,
+  which the list leaves alone, so the browser does not fetch the page too (``analytics.js`` does this for the chart
+  tabs).
+- **Long tables are sent lean.** Wrap the rows of a long table in ``{% lean %}`` ... ``{% endlean %}`` (from
+  ``finance_extras``): the template's indentation is dropped once, when the template is read, and it was three fifths
+  of the ledger's page. Every report's rows are lean too (``partials/_report_tables.html``). Never round a ``<pre>``, a ``<textarea>`` or a script, where the spaces are part of the text.
 - **A calendar comes with its first months.** The page holds what the feed would answer for the month it opens at and
   the one either side (``events.cal.opening``, drawn by ``partials/_calendar.html``), so its events are drawn with the
   page and not one request later.
@@ -506,7 +518,9 @@ The table sorts by clicking a column name (again to reverse). Its Columns menu (
 ``static/js/lnl.js``) hides columns per list, remembered in the browser; a view lists the columns that start hidden in
 ``context['hidden_cols']``. A heading that holds more than its name (the ledger's sort arrow) gives the name in
 ``data-col-name``, and each line of the menu carries its column in ``data-lnl-column``, so a page can leave one out
-(the ledger hides Payee on a phone, in the table and in the menu).
+(the ledger hides Payee on a phone, in the table and in the menu). A page includes
+``partials/_columns_early.html`` straight after the menu and before the table: it hides the columns as the table is
+drawn, where ``lnl.js`` can only do it once the whole page is in, which on slow wifi made the table jump.
 
 Tables on a phone
 -----------------

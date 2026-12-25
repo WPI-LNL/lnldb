@@ -7,8 +7,8 @@
             {{ event.datetime_nice }}<br>
             {% if event.datetime_setup_complete %}Set up by {{ event.datetime_setup_complete|when }}<br>{% endif %}
             {% for part in event.occurrences.all %}{{ part.name }}: {{ part.start|when }}<br>{% endfor %}
-            {% if event.service_categories %}Services: {{ event.service_categories }}<br>{% endif %}
-            {% if client and event.org_to_be_billed %}Billed to: {{ event.org_to_be_billed }}<br>{% endif %}
+            {% with services=event.service_categories %}{% if services %}Services: {{ services }}<br>{% endif %}{% endwith %}
+            {% if client %}{% with payer=event.org_to_be_billed %}{% if payer %}Billed to: {{ payer }}<br>{% endif %}{% endwith %}{% endif %}
             <a href="{% get_base_url %}{% url 'events:detail' event.id %}">See the event</a>
         </td>
     </tr>

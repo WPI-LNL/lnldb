@@ -3,7 +3,8 @@ The Secretary's dashboard (``views.secretary_dashboard``) lists them and Home co
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Q
+from django.db.models import Count
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from events.models import Category, Hours
@@ -15,13 +16,14 @@ def missing_activation_categories(members, since):
     """For each member, the names of the categories activation asks for that they have no hours in since a date. Hours
     count in their own category, or their service's when they have none of their own."""
     missing = {member.pk: [] for member in members}
-    for category in Category.objects.filter(required_for_activation=True):
-        done = set(Hours.objects.filter(Q(category=category) | Q(category__isnull=True, service__category=category),
-                                        user__in=missing, hours__gt=0, event__datetime_start__gte=since,
-                                        event__kind__counts_for_activity=True)
-                   .values_list('user', flat=True))
+    categories = Category.objects.filter(required_for_activation=True)
+    # One query for every category, however many are ticked: who has hours in which
+    done = set(Hours.objects.annotate(counts_in=Coalesce('category', 'service__category'))
+               .filter(counts_in__in=categories, user__in=missing, hours__gt=0, event__datetime_start__gte=since,
+                       event__kind__counts_for_activity=True).values_list('user', 'counts_in'))
+    for category in categories:
         for pk, names in missing.items():
-            if pk not in done:
+            if (pk, category.pk) not in done:
                 names.append(category.name)
     return missing
 

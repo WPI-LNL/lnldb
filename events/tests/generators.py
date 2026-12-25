@@ -6,7 +6,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.utils import timezone
-from factory import Faker, LazyAttribute, Sequence, SubFactory
+from factory import Faker, LazyAttribute, LazyAttributeSequence, Sequence, SubFactory
 from factory.django import DjangoModelFactory
 
 from events.models import (Building, CCReport, Event, Event2019, Location, Category, Organization,
@@ -191,7 +191,11 @@ class OrgFactory(DjangoModelFactory):
     class Meta:
         model = Organization
     user_in_charge = SubFactory(UserFactory)
-    name = Faker('company')
+    # A client's name is unique and a made-up company name can come up twice, so each also carries a number
+    name = LazyAttributeSequence(lambda org, n: '%s %d' % (org.company, n))
+
+    class Params:
+        company = Faker('company')
 
 
 def clear_academic_calendar(test=None):

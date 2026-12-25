@@ -1,5 +1,6 @@
 {% comment %}
-    A film showing's poster on the films page, or, with none, its title on a plain card the poster's shape.
+    A film showing's poster on the films page, or, with none, its title on a plain card the poster's shape. Posters
+    are fetched as they come near the screen, but for the one drawn with first_on_screen, which is fetched at once.
 {% endcomment %}
-{% if film_showing.poster %}<img class="lnl-film-showing-poster" src="{{ film_showing.poster.url }}" alt="Poster for {{ film_showing.title }}" loading="lazy">
+{% if film_showing.poster %}<img class="lnl-film-showing-poster" src="{{ film_showing.poster.url }}" alt="Poster for {{ film_showing.title }}"{% if first_on_screen %} fetchpriority="high"{% else %} loading="lazy"{% endif %} decoding="async">
 {% else %}<span class="lnl-film-showing-titlecard" aria-hidden="true">{{ film_showing.title }}</span>{% endif %}

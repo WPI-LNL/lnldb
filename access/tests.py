@@ -153,6 +153,21 @@ class AccessPageTests(ViewTestCase):
             self.assertEqual([choice.choice_label for choice in row['reasons']],
                              ['Advisor', 'Current Exec', 'Former Exec', 'Interim'])
 
+    def test_longer_lists_ask_the_database_no_more(self):
+        self.grant('view_access', 'change_access')
+
+        def more(n):
+            for _ in range(n):
+                person = UserFactory.create(is_superuser=False, class_year=2032)
+                access = Access.objects.create(person=person, level=self.office, ends=TODAY, status=Access.ACTIVE)
+                access.reasons.add(self.former)
+                waiting = Access.objects.create(person=person, level=self.board, ends=TODAY)
+                sent = AccessRequest.objects.create(made_by=self.user, file='access/example.xlsx')
+                RequestLine.objects.create(request=sent, access=waiting, ends=TODAY)
+        for name in ('list', 'requests'):
+            with self.subTest(name=name):
+                self.assertQueriesHold(reverse('access:' + name), more)
+
     def test_the_temp_id_level_is_only_given_through_temp_ids(self):
         self.grant('view_access', 'add_access')
         TempIDSettings.objects.update_or_create(pk=1, defaults={'level': self.office})
@@ -754,6 +769,13 @@ class ReminderTests(ViewTestCase):
         TempIDRequest.objects.create(person=self.chief, asked_by=self.user, starts=self.day, ends=self.day)
         self.assertEqual(self.client.get(reverse('access:temp-ids')).context['no_cover'], [])
 
+    def test_the_settings_come_with_their_levels_and_reason(self):
+        temp = reason('Temp ID', AccessReason.TYPED)
+        TempIDSettings.objects.update(reason=temp)
+        with self.assertNumQueries(1):
+            settings = TempIDSettings.load()
+            self.assertEqual((settings.level, settings.reason, settings.office), (self.loaner, temp, self.office))
+
     def test_more_chiefs_and_requests_ask_the_database_no_more(self):
         Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)
         self.user.user_permissions.add(*Permission.objects.filter(
@@ -961,6 +983,13 @@ class LockboxTests(ViewTestCase):
         self.assertEqual([(ring, missing) for ring, missing, _ in page.context['rings']],
                          [(self.ring, False), (self.third, True), (self.other, False)])
         self.assertContains(page, 'Missing')
+
+    def test_more_rings_and_a_longer_log_ask_the_database_no_more(self):
+        def more(n):
+            for _ in range(n):
+                ring = KeyRing.objects.create(label='Ring %d' % KeyRing.objects.count(), owner=self.officer)
+                lockbox.move(ring, BoxEvent.OUT, self.user, KeyRing.objects.filter(holder=None).exclude(pk=ring.pk))
+        self.assertQueriesHold(reverse('access:keys'), more)
 
     def test_a_ring_put_back_after_the_page_was_opened_is_not_missing(self):
         KeyRing.objects.filter(pk=self.other.pk).update(holder=self.officer)

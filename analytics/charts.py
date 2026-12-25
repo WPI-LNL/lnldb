@@ -195,7 +195,8 @@ class Ask:
     second chart follows and ``against`` what it is compared with (``YEAR_BEFORE``, ``NOTHING`` or a term's code).
     ``partition`` is the Event Production and Projection switch (``show``, ``hide`` or ``only``) and ``user`` who is
     reading. ``building``, ``kind`` and ``client`` are ids the page is narrowed to and ``service`` a category's name, each
-    None for all. ``kept`` is ``narrowing``'s own: the events the choices only code can read keep.
+    None for all. ``kept`` is ``narrowing``'s own: the first day it read, and the events from then on that the choices only
+    code can read keep.
 
     The last three are filled in by a tab's ``load``: ``visible`` is the ids of the events this reader may see by name (None
     for every one), ``coming`` the shows still to come, by what to call them, and ``first_years`` each client's first fiscal
@@ -356,10 +357,23 @@ def stretches(ask, followed=()):
     return started_between(recent), days if older else None
 
 
-def narrowing(ask):
+def narrowing(ask, since=None):
     """What narrows every load on a page, as filters on events: the partition switch, a building, a kind of event, SGA
     funding, and the events ``_kept`` by the choices only code can read. They cut the events before any chart sees them,
-    so no chart knows about them."""
+    so no chart knows about them. ``since`` is the first day the caller reads, or None for any day: ``_kept`` then reads
+    no event older than the page does."""
+    found = _asked_of_the_database(ask)
+    kept = _kept(ask, found, since)
+    return found if kept is None else [*found, Q(pk__in=kept)]
+
+
+def is_narrowed(ask):
+    """Whether any menu narrows the page. It asks the database nothing."""
+    return bool(_asked_of_the_database(ask) or _only_code_can_say(ask))
+
+
+def _asked_of_the_database(ask):
+    """The choices a query can make."""
     found = [projection_q(ask.partition)]
     if ask.building is not None:
         found.append(Q(location__building=ask.building))
@@ -371,25 +385,35 @@ def narrowing(ask):
         # Only a 2019 event has the box, and this is asked of 2012 ones too.
         funded = Q(pk__in=Event2019.objects.filter(is_sga_funded=True).values('pk'))
         found.append(funded if FUNDING.of(ask) == 'funded' else ~funded)
-    found = [q for q in found if q is not None]
-    kept = _kept(ask, found)
-    return found if kept is None else [*found, Q(pk__in=kept)]
+    return [q for q in found if q is not None]
 
 
-def _kept(ask, found):
+def _only_code_can_say(ask):
+    """The client type the page is narrowed to, in words, or whether a service or a client is picked: the choices no
+    query can make."""
+    return TYPE.of(ask) != 'all' and TYPE.words(ask) or ask.service is not None or ask.client is not None
+
+
+def _kept(ask, found, since):
     """The ids of the events kept by what no query can say: who an event counts as being for, which service categories
-    it booked and who its client is (``finance.activity.Work``). None with none of those picked. Every year is read, so a
-    chart of any term is narrowed the same, and once a page."""
-    of_type = TYPE.of(ask) != 'all' and TYPE.words(ask)
-    if not of_type and ask.service is None and ask.client is None:
+    it booked and who its client is (``finance.activity.Work``). None with none of those picked.
+
+    Only the events from ``since`` on are read, which is most of what this costs: a page of three years has no use for
+    twenty. It is once a page, as long as the first to ask reads the earliest days. A caller that reads earlier ones
+    than were read has them all read again."""
+    if not _only_code_can_say(ask):
         return None
-    if ask.kept is None:
+    of_type = TYPE.of(ask) != 'all' and TYPE.words(ask)
+    read_from = ask.kept[0] if ask.kept is not None else None
+    if ask.kept is None or read_from is not None and (since is None or since < read_from):
         who = bool(of_type) or ask.client is not None
-        ask.kept = [item.event.pk for item in activity.load_any(found, booked=ask.service is not None, clients=who)
-                    if (not of_type or client_group(item) == of_type)
-                    and (ask.service is None or ask.service in item.booked)
-                    and (ask.client is None or item.client is not None and item.client.pk == ask.client)]
-    return ask.kept
+        days = [started_between(since)] if since is not None else []
+        ask.kept = since, [item.event.pk for item in activity.load_any([*found, *days], booked=ask.service is not None,
+                                                                        clients=who)
+                           if (not of_type or client_group(item) == of_type)
+                           and (ask.service is None or ask.service in item.booked)
+                           and (ask.client is None or item.client is not None and item.client.pk == ask.client)]
+    return ask.kept[1]
 
 
 def _hired(ask, priced):
@@ -408,9 +432,13 @@ def load(ask, priced=False, recent_priced=True, related=(), booked=False, client
     (``Work.booked``), at a fraction of what those take, and ``clients=False`` leaves out who the shows were for.
     ``followed`` is terms to load whatever years were asked for."""
 
+    # The first day read: last fiscal year's, the first of the years asked for, or a term followed from before both.
+    since = min(fiscal_year_bounds(ask.fiscal_year - 1)[0], ask.first_day, *(period.first for period in followed))
+
     def shows(days, prices=True):
         return activity.load_work(None, None, ask.today, billed=False, costs=False, priced=prices, booked=booked,
-                                  clients=clients, related=(*_hired(ask, prices), *related), filters=(days, *narrowing(ask)))
+                                  clients=clients, related=(*_hired(ask, prices), *related),
+                                  filters=(days, *narrowing(ask, since)))
     recent, older = stretches(ask, followed)
     if older is None:
         return shows(recent, recent_priced)
@@ -421,7 +449,7 @@ def load(ask, priced=False, recent_priced=True, related=(), booked=False, client
 
 def load_coming(ask, states, priced):
     """The shows still to come in these states, narrowed as ``load``'s are."""
-    return activity.load_coming(states, ask.today, _hired(ask, priced), priced, narrowing(ask))
+    return activity.load_coming(states, ask.today, _hired(ask, priced), priced, narrowing(ask, ask.today))
 
 
 def visible(user, events):

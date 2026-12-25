@@ -59,6 +59,7 @@
                             </tr>
                             </thead>
                             <tbody>
+                            {% lean %}
                             {% projection_rows ready.not_sent as films %}
                             {% for item in ready.not_sent %}
                                 <tr class="{{ item|projection_class:films }}">
@@ -88,6 +89,7 @@
                                     </td>
                                 </tr>
                             {% endfor %}
+                            {% endlean %}
                             </tbody>
                         </table>
                     </div>
@@ -111,6 +113,7 @@
                             </tr>
                             </thead>
                             <tbody>
+                            {% lean %}
                             {% projection_rows ready.alone as films %}
                             {% for item in ready.alone %}
                                 <tr class="{{ item|projection_class:films }}">
@@ -136,6 +139,7 @@
                                     </td>
                                 </tr>
                             {% endfor %}
+                            {% endlean %}
                             </tbody>
                         </table>
                     </div>
@@ -161,6 +165,7 @@
                             </thead>
                             {% for group in ready.bulk %}
                                 <tbody>
+                                {% lean %}
                                 <tr class="table-active">
                                     <td colspan="3" data-col="title">
                                         <strong>{{ group.client.retname|default:"No client on file" }}</strong>
@@ -192,6 +197,7 @@
                                         </td>
                                     </tr>
                                 {% endfor %}
+                                {% endlean %}
                                 </tbody>
                             {% endfor %}
                         </table>
@@ -230,6 +236,7 @@
                     </tr>
                     </thead>
                     <tbody>
+                    {% lean %}
                     {% projection_rows rows as films %}
                     {% for item in rows %}
                         <tr class="{{ item|projection_class:films }}">
@@ -268,6 +275,7 @@
                             </td>
                         </tr>
                     {% endfor %}
+                    {% endlean %}
                     </tbody>
                 </table>
             </div>
@@ -313,6 +321,7 @@
                     </tr>
                     </thead>
                     <tbody>
+                    {% lean %}
                     {% projection_rows rows as films %}
                     {% for item in rows %}
                         <tr class="{{ item|projection_class:films }}">
@@ -475,6 +484,7 @@
                             </td>
                         </tr>
                     {% endfor %}
+                    {% endlean %}
                     </tbody>
                 </table>
             </div>

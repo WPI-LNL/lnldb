@@ -4,6 +4,7 @@ one value differently from one that takes several, and keep the ids ``ajax_selec
 and the focus are ``static/js/lnl.js``, "Pickers".
 """
 import ast
+import os
 import pathlib
 
 from ajax_select.fields import AutoCompleteSelectField, AutoCompleteSelectMultipleField
@@ -122,10 +123,18 @@ class PickerTests(TestCase):
         help_text in the code says ``show_help_text=False``."""
         missing = []
         root = pathlib.Path(__file__).resolve().parents[2]
-        for path in root.rglob('*.py'):
-            if {'venv', '.venv', '.claude', 'migrations', 'node_modules', 'tests'} & set(path.relative_to(root).parts):
+        # Folders with none of our code are never opened: the virtualenv and the worktrees are most of the files here.
+        skip = {'venv', '.venv', '.claude', '.git', 'migrations', 'node_modules', 'tests'}
+        paths = []
+        for folder, folders, names in os.walk(root):
+            folders[:] = [name for name in folders if name not in skip]
+            paths += [pathlib.Path(folder, name) for name in names if name.endswith('.py')]
+        self.assertGreater(len(paths), 100)
+        for path in paths:
+            text = path.read_text(encoding='utf-8')
+            if 'AutoCompleteSelect' not in text:  # reading a file as code is the slow part
                 continue
-            for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+            for node in ast.walk(ast.parse(text)):
                 name = getattr(getattr(node, 'func', None), 'id', None) or getattr(getattr(node, 'func', None), 'attr', None)
                 if not isinstance(node, ast.Call) or name not in ('AutoCompleteSelectField', 'AutoCompleteSelectMultipleField'):
                     continue

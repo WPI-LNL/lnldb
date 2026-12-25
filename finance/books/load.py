@@ -1012,13 +1012,15 @@ def _refunded_first(objs, stamps):
     pairs = list(zip(objs, stamps))
     placed, ordered = set(), []
     while pairs:
+        left = {p[0].pk for p in pairs}  # worked out once a pass, not once for each entry
         ready = [p for p in pairs if p[0].refund_of_id is None or p[0].refund_of_id in placed
-                 or p[0].refund_of_id not in {q[0].pk for q in pairs}]
+                 or p[0].refund_of_id not in left]
         if not ready:  # A loop of refunds cannot be saved anywhere; let the database say so.
             ready = pairs
         ordered += ready
         placed |= {p[0].pk for p in ready}
-        pairs = [p for p in pairs if p not in ready]
+        done = {id(p) for p in ready}
+        pairs = [p for p in pairs if id(p) not in done]
     return [p[0] for p in ordered], [p[1] for p in ordered]
 
 

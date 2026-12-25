@@ -152,7 +152,7 @@ def _crew_wanted(user):
     page, less missing chiefs, which have their own section). """
     from events import interest
     rows = []
-    for each in interest.openings(user):
+    for each in interest.openings(user, rows_only=True):
         wanted = [opening for opening in each['openings'] if opening.position is not None]
         if wanted and each['event'].kind.purpose != EventKind.Purpose.FILM:
             rows.append({'event': each['event'], 'jobs': [o.job for o in wanted],
@@ -299,9 +299,9 @@ def _this_term(user, now):
     if term is None:
         return None, []
     start = timezone.make_aware(datetime.datetime.combine(term.first, datetime.time.min))
-    hours = user.hours.filter(event__datetime_start__gte=start, event__datetime_start__lte=now)
-    events = hours.values('event').distinct().count()
-    total = hours.aggregate(n=Sum('hours'))['n'] or 0
+    worked = user.hours.filter(event__datetime_start__gte=start, event__datetime_start__lte=now).aggregate(
+        events=Count('event', distinct=True), hours=Sum('hours'))
+    events, total = worked['events'], worked['hours'] or 0
     meetings = Meeting.objects.filter(attendance=user, meeting_type__name=GENERAL_MEETING,
                                       datetime__gte=start, datetime__lte=now).count()
     profile = reverse('accounts:me')

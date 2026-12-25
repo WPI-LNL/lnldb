@@ -5,10 +5,10 @@ client associated with it (one step only). They open the profiles of people outs
 ``accounts.view_member`` (``views.UserDetailView``). The rules work like those in ``events/perms.py``.
 """
 from django.contrib.auth import get_user_model
-from django.db.models import Q
+from django.db.models import prefetch_related_objects
 from permission.logics import PermissionLogic
 
-from events.perms import AssocUsersCustomPermissionLogic
+from events.perms import AssocUsersCustomPermissionLogic, _kept
 from helpers.challenges import MEMBER_GROUPS
 
 
@@ -21,6 +21,9 @@ def may_open_profile(viewer, person, is_member=None):
         return True
     if person.is_lnl if is_member is None else is_member:
         return viewer.has_perm('accounts.view_member')
+    # The two rules for people of the same client walk the person's clients seven ways between them. Read here once,
+    # they are also there for the profile page to list.
+    prefetch_related_objects([person], 'orgowner', 'orgusers')
     return viewer.has_perm('accounts.view_user', person)
 
 
@@ -40,22 +43,63 @@ def open_profiles(viewer, people):
 
 class EventUserPermLogic(PermissionLogic):
     """People tied to the same event: whoever submitted it, is its contact or leads it, or is its LNL contact, sees the
-    others but the LNL contact, and a 2012 event's crew."""
+    others but the LNL contact, and a 2012 event's crew.
+
+    So being an event's LNL contact lets someone see, and never be seen; a 2012 event's crew are seen, and see nobody
+    by it. Leading means a crew chief's row on the event: someone only assigned to it is not tied to it. Someone signed
+    out or deactivated sees nobody, and a deactivated person is still seen.
+
+    The viewer's events are read once and kept on the viewer, as the event rules keep an event's rows
+    (``events.perms._kept``): for the request, and read again once an events row has been saved or deleted. Each side
+    is one query that reads every way by that column's own index, where one query joining them all read every
+    event."""
     perms = ('accounts.view_user',)
 
     @staticmethod
     def events_of(user):
-        """The events someone submitted, asked for or leads, 2012 ones included."""
-        return Q(submitted_by=user) | Q(contact=user) | Q(positions__person=user, positions__tier='chief') \
-            | Q(Event___crew_chief=user)
+        """The events someone submitted, asked for or leads, 2012 ones included, with the two ways that count for one
+        side only: each way by its name, as a query for the events' keys."""
+        from events.models import BaseEvent, Event, Position
+        events, old = BaseEvent.objects.non_polymorphic().order_by(), Event.objects.non_polymorphic().order_by()
+        return {
+            'submitted': events.filter(submitted_by=user).values_list('pk'),
+            'contact': events.filter(contact=user).values_list('pk'),
+            'chief': Position.objects.order_by().filter(
+                person=user, tier='chief', event__isnull=False).values_list('event_id'),
+            'crew_chief': old.filter(crew_chief=user).values_list('pk'),
+            'lnl_contact': events.filter(lnl_contact=user).values_list('pk'),  # the viewer's side only
+            'crew': old.filter(crew=user).values_list('pk'),  # the other person's side only
+        }
+
+    @staticmethod
+    def _keys(first, *more):
+        return {pk for pk, in first.union(*more)}
+
+    def _mine(self, user_obj):
+        """The keys of the events the viewer is tied to: their side of the rule."""
+        ways = self.events_of(user_obj)
+        return self._keys(
+            ways['submitted'],
+            ways['contact'],
+            ways['chief'],
+            ways['crew_chief'],
+            ways['lnl_contact'],
+        )
 
     def has_perm(self, user_obj, perm, obj=None):
-        from events.models import BaseEvent
         if perm not in self.perms or obj is None or not user_obj.is_authenticated or not user_obj.is_active:
             return False
-        theirs = BaseEvent.objects.filter(self.events_of(obj) | Q(Event___crew=obj))
-        return BaseEvent.objects.filter(pk__in=theirs.values('pk')).filter(
-            self.events_of(user_obj) | Q(lnl_contact=user_obj)).exists()
+        mine = _kept(user_obj, 'profile events', lambda: self._mine(user_obj))
+        if not mine:
+            return False
+        ways = self.events_of(obj)
+        return not mine.isdisjoint(self._keys(
+            ways['submitted'],
+            ways['contact'],
+            ways['chief'],
+            ways['crew_chief'],
+            ways['crew'],
+        ))
 
 
 class IntraOrgPermLogic(AssocUsersCustomPermissionLogic):

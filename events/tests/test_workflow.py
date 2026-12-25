@@ -8,7 +8,9 @@ from unittest import mock
 from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from reversion.models import Version
@@ -806,3 +808,17 @@ class OneBadRowTests(TestCase):
                 jobs.mark_happened()
         self.assertEqual([BaseEvent.objects.get(pk=event.pk).state for event in events],
                          [S.HAPPENED, S.CONFIRMED, S.HAPPENED])
+
+
+class ReviewJobQueryTests(TestCase):
+    def test_more_events_waiting_for_review_ask_no_more(self):
+        def asked():
+            with CaptureQueriesContext(connection) as queries:
+                self.assertIn('waiting for review', jobs.to_review())
+            return len(queries)
+        for _ in range(2):
+            event_at(S.HAPPENED, over=True)
+        two = asked()
+        for _ in range(3):
+            event_at(S.HAPPENED, over=True)
+        self.assertEqual(asked(), two)

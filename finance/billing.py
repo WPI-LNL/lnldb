@@ -56,7 +56,7 @@ from django.utils.formats import date_format
 from events.visibility import visible_to
 from events.states import LOCKED, State
 from finance.calculators import bill_payments, days_owed, latest_bill, latest_bills, received_by_event
-from finance.models import (ZERO, Billing, MultiBilling, books_start_date, client_of, dollars, finance_settings,
+from finance.models import (ZERO, Billing, MultiBilling, books_start_date, client_of, dollars, finance_settings, held,
                             local_day,
                             NoBillNeeded, fiscal_year_for, money, no_bill_needed_for)
 
@@ -402,7 +402,7 @@ def isd_made(event, bill):
         return True
     return bool(getattr(event, 'entered_into_workday', False)
                 and not any(other.isd_number or (other.date_paid and other != bill)
-                            for other in (*event.billings.all(), *event.multibillings.all())))
+                            for other in (*held(event, 'billings'), *held(event, 'multibillings'))))
 
 
 def event_item(event, bill, no_bill=None):
@@ -1009,7 +1009,7 @@ def digest():
                 if item.days is not None and item.days >= config.digest_approval_days]
     to_close = sorted(stages[PAID] + stages[NO_BILL_NEEDED],
                       key=lambda item: (item.since or datetime.date.max, item.date))
-    load_shown(client + approval + to_close)
+    load_shown(stages[READY] + client + approval + to_close)
     attach_payments(client + approval, paid=True)
     attach_closing(to_close)
     return {'ready_to_bill': stages[READY],

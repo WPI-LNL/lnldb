@@ -1,19 +1,25 @@
 """Tests of the events pages in the Django admin: an event's history, the visibility column, its bills, the price list an
 event was billed at, and how clients sort."""
 import datetime
+import uuid
 from types import SimpleNamespace
 from unittest import mock
 
 import reversion
 from django.contrib.admin import site
 from django.contrib.contenttypes.models import ContentType
+from django.db import connection
 from django.test import SimpleTestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 from reversion.models import Version
 
 from data.tests.util import ViewTestCase
-from events.models import Event, Event2019, Pricelist, ServicePrice
-from events.tests.generators import Event2019Factory, EventFactory, OrgFactory, ServiceFactory
+from events.models import (Event, Event2019, EventAttachment, Hours, OrganizationTransfer, Pricelist, ServiceInstance,
+                           ServicePrice, StatusChange)
+from events.tests.generators import (crew_row, Event2019Factory, EventFactory, OrgFactory, ServiceFactory,
+                                     UserFactory)
 from finance.models import Billing
 
 
@@ -233,3 +239,75 @@ class ClientSortingTests(ViewTestCase):
         for step, status in ((migration.take_back, 403), (migration.let_officers, 200), (migration.take_back, 403)):
             step(apps, None)
             self.assertEqual(self.client.get(address).status_code, status)
+
+
+class EventRowsTests(ViewTestCase):
+    """ An event's page in the admin reads each row's menus once, however many rows the event has. Each row asked
+    the database several times. """
+
+    def setUp(self):
+        super().setUp()
+        self.user.is_superuser = True
+        self.user.save()
+        self.event = Event2019Factory.create(event_name='Sample event')
+        self.url = reverse('admin:events_event2019_change', args=[self.event.pk])
+
+    def test_more_rows_ask_no_more(self):
+        service = ServiceFactory.create()
+
+        def add(many):
+            for _ in range(many):
+                ServiceInstance.objects.create(event=self.event, service=service)
+                self.event.occurrences.create(name='Setup', start=self.event.datetime_start, end=self.event.datetime_end)
+                StatusChange.objects.create(event=self.event, by=self.user, from_state='requested', to_state='confirmed')
+                EventAttachment.objects.create(event=self.event, link='https://example.com/plot').for_service.add(service)
+        self.assertQueriesHold(self.url, add)
+
+    def test_rows_named_after_nothing_come_alone(self):
+        """ A file is named after nothing else, so its rows are read without their event, its kind and its place. """
+        EventAttachment.objects.create(event=self.event, link='https://example.com/plot')
+        with CaptureQueriesContext(connection) as queries:
+            self.assertOk(self.client.get(self.url))
+        files = [query['sql'].replace('`', '"') for query in queries
+                 if query['sql'].replace('`', '"').startswith('SELECT "events_eventattachment"."id"')]
+        self.assertEqual(len(files), 1)
+        self.assertNotIn('JOIN', files[0])
+
+    def test_a_row_with_a_person_asks_only_who_they_are(self):
+        """ A person asked for by number has their name beside the box, which is the one look-up a row. """
+        def asked():
+            with CaptureQueriesContext(connection) as queries:
+                self.assertOk(self.client.get(self.url))
+            return len(queries)
+
+        def add(many):
+            for _ in range(many):
+                someone = UserFactory.create()
+                Hours.objects.create(event=self.event, user=someone, hours=2)
+                crew_row(event=self.event, person=someone)
+        add(2)
+        asked()  # the first look fills Django's own caches
+        two = asked()
+        add(3)
+        self.assertEqual(asked() - two, 2 * 3)
+
+    def test_people_are_asked_for_by_number_on_a_client_a_transfer_and_a_2012_events_crew(self):
+        owner, member = UserFactory.create(), UserFactory.create()
+        someone = UserFactory.create(first_name='Invented', last_name='Bystander')
+        org = OrgFactory.create(name='Invented Club', user_in_charge=owner)
+        org.associated_users.add(member)
+        transfer = OrganizationTransfer.objects.create(org=org, initiator=owner, old_user_in_charge=owner,
+                                                       new_user_in_charge=member, uuid=uuid.uuid4(), expiry=timezone.now())
+        old = EventFactory.create()
+        old.crew.add(member)
+        for name, row in (('events_organization', org), ('events_organizationtransfer', transfer), ('events_event', old)):
+            page = self.client.get(reverse('admin:%s_change' % name, args=[row.pk]))
+            self.assertEqual(page.status_code, 200, name)
+            self.assertNotContains(page, str(someone))
+
+        # Typed as numbers with commas between them, a client's people are saved as they were from the menu
+        saved = self.client.post(reverse('admin:events_organization_change', args=[org.pk]), {
+            'name': 'Invented Club', 'phone': '(508) 555-0100', 'exec_email': 'club@example.com', 'email_exec': 'on',
+            'user_in_charge': owner.pk, 'associated_users': '%d,%d' % (member.pk, someone.pk)})
+        self.assertEqual(saved.status_code, 302, saved.context and saved.context['adminform'].form.errors)
+        self.assertEqual(set(org.associated_users.all()), {member, someone})

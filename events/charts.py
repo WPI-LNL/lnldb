@@ -18,16 +18,18 @@ class SurveyChart(Chart):
         'yAxes': [Axes(ticks={'min': 0, 'max': 4})],
     }
 
-    def __init__(self, area, events, ratings):
-        """``events`` are the year's events with answers and ``ratings`` is ``events.surveys.ratings`` for them."""
+    def __init__(self, area, events, ratings, questions=None):
+        """``events`` are the year's events with answers and ``ratings`` is ``events.surveys.ratings`` for them.
+        ``questions`` are every survey question, from a page that draws several of these and has read them once."""
         super().__init__()
-        self.area, self.events, self.ratings = area, events, ratings
+        self.area, self.events, self.ratings, self.questions = area, events, ratings, questions
 
     def get_datasets(self, *args, **kwargs):
         from events.surveys import average
 
         lines = []
-        asked = [question for question in SurveyQuestion.objects.filter(area=self.area) if question.is_rating]
+        questions = SurveyQuestion.objects.filter(area=self.area) if self.questions is None else self.questions
+        asked = [question for question in questions if question.area == self.area and question.is_rating]
         for index, question in enumerate(asked):
             points = [{'x': event.datetime_start.isoformat(), 'y': average(self.ratings[event.pk][question])}
                       for event in self.events if self.ratings.get(event.pk, {}).get(question)]

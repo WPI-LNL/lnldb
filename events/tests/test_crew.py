@@ -6,7 +6,9 @@ from unittest import mock
 from django.conf import settings
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -776,6 +778,25 @@ class TypedHoursTests(Categories, ViewTestCase):
         self.assertQueriesHold(reverse('events:add-bulk-crew', args=[event.pk]), add)
         self.assertQueriesHold(reverse('events:chiefs', args=[event.pk]), add)
 
+    def test_a_table_of_hours_works_out_what_its_rows_share_once(self):
+        """ What hours can go under, and the hours the event has already, which every row is checked against. """
+        event = on_now()
+        self.book(event, self.sound)
+        rows = [crew.file_hours(event, person(), self.sound, 2) for _ in range(3)]
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'edit_event_hours')))
+        url = reverse('events:add-bulk-crew', args=[event.pk])
+        with mock.patch('events.crew.categories_on', wraps=crew.categories_on) as offered:
+            self.assertOk(self.client.get(url))
+        self.assertEqual(offered.call_count, 1)
+        data = {'hours-TOTAL_FORMS': 3, 'hours-INITIAL_FORMS': 3}
+        for i, row in enumerate(rows):
+            data.update({'hours-%d-id' % i: row.pk, 'hours-%d-user' % i: row.user_id, 'hours-%d-hours' % i: 3,
+                         'hours-%d-category' % i: self.sound.pk})
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(len([q for q in queries if '"hours" IS NOT NULL' in q['sql']]), 1)
+        self.assertEqual(set(Hours.objects.values_list('hours', flat=True)), {3})
+
     def test_say_who_typed_them_and_replace_an_empty_row(self):
         event = on_now()
         helper = person()
@@ -954,3 +975,23 @@ class ShareHoursTests(Categories, ViewTestCase):
         crew.share_out(self.event, self.user, {self.sound: 1, self.lighting: 1})
         self.assertEqual({(row.service, row.hours, row.typed_by) for row in Hours.objects.all()},
                          {(service, 1, self.user), (None, 1, self.user)})
+
+
+class NoLeadJobQueryTests(Categories, TestCase):
+    def test_more_events_missing_a_chief_ask_no_more(self):
+        start = timezone.now() + datetime.timedelta(days=2)
+
+        def asked():
+            with CaptureQueriesContext(connection) as queries:
+                self.assertIn('missing a crew chief', jobs.no_lead())
+            return len(queries)
+
+        def add(many):
+            for _ in range(many):
+                show = on_now(datetime_start=start, datetime_end=start + HOUR)
+                self.book(show, self.sound)
+                crew_row(event=show, tier='chief', person=person(), departments=[self.lighting])
+        add(2)
+        two = asked()
+        add(3)
+        self.assertEqual(asked(), two)

@@ -78,7 +78,7 @@
         <tbody>
         {% for film_showing in film_showings %}
             <tr>
-                <td class="lnl-film-showing-thumb-cell" data-label="Poster">{% if film_showing.poster %}<img class="lnl-film-showing-thumb" src="{{ film_showing.poster.url }}" alt="">{% endif %}</td>
+                <td class="lnl-film-showing-thumb-cell" data-label="Poster">{% if film_showing.poster %}<img class="lnl-film-showing-thumb" src="{{ film_showing.poster.url }}" alt="" loading="lazy" decoding="async">{% endif %}</td>
                 <td data-col="title"><a href="{{ film_showing.get_absolute_url }}">{{ film_showing }}</a>
                     {% if film_showing.advertised %}<span class="lnl-tag lnl-tag-info">Advertised</span>{% endif %}</td>
                 <td data-label="Presents">{{ film_showing.presents|or_dash }}</td>

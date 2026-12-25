@@ -24,7 +24,8 @@ How it works
   what the tabs share. One view (``analytics.views.page``) and one template draw them all, from ``views.TABS``.
 - A tab loads what it reads once and hands it to every chart. For the tabs that read events that is
   ``analytics.charts.load``, which calls ``finance.activity.load_work`` without their bills or one-off charges. *Money*
-  also loads the charges (``charges.for_page``), and *Crew* has a load of its own.
+  also loads the charges (``charges.for_page``), and *Crew* has a load of its own (``crew.Crew``), which reads each of
+  its parts when a chart first asks for it, so one chart's file reads only what that chart draws.
 - Only the days a chart reads are loaded (``charts.stretches``): last fiscal year and this one, the older years asked
   for, and the two terms of *One term against another* where those are older still.
 - Prices are most of what a load costs, so a tab loads them only where a chart reads them: *Money* for every event,
@@ -53,6 +54,12 @@ the pointer rests on a tab for is fetched before the press. Without the script, 
 link loads the page the usual way, so a chart's menu still sends ``#chart-<key>`` in its address. Anything new on these
 pages that a script has to set up when the page loads needs setting up again in ``go``.
 
+A page is asked for once. The browser also fetches the links in the header as the pointer reaches them (the speculation
+rules in ``base.html``), which a tab drawn in place would never use, so the script gives those tabs
+``target="_self"``: the rules leave a link with a target alone. A page fetched ahead that is no longer wanted is
+dropped (``AbortController``), nothing is fetched ahead while a page that was asked for is still coming, and a page
+that hasn't come after twenty seconds is let go and its link followed the usual way.
+
 Only the tabs of charts are drawn in place. The page names them (``data-lnl-chart-tabs``, from ``TABS`` in
 ``views.py``), and any other tab, *Reports* among them, is the browser's to load, because it has a stylesheet and a
 layout of its own. The keyboard keeps its place: a menu and the *Partition* switch still have the focus once the page
@@ -67,9 +74,10 @@ it has on file, and only one with an event in it is offered. The two charts of *
 event aren't narrowed, and say so.
 
 Who an event counts as being for, what it booked and who its client is are things only code can say
-(``finance.activity.Work``). For those, ``narrowing`` reads every event once without its prices
-(``finance.activity.load_any``) and keeps the ids that pass. That costs about a second on a database of several thousand
-events, and only when one of them is picked.
+(``finance.activity.Work``). For those, ``narrowing`` reads the events once without their prices
+(``finance.activity.load_any``) and keeps the ids that pass. It reads none older than the page does (``since``, the first
+day its caller reads), so three years cost a fraction of what ten do, and nothing unless one of them is picked. Whatever
+on a page reads the earliest days asks first, or the events are read a second time.
 
 *Up to*, also under *More filters*, ends the page at an earlier fiscal year (``?upto=2026``). ``charts.asked`` then
 takes that year's last day for today (``Ask.today``, with ``Ask.past`` set), so every chart, tile, report and the

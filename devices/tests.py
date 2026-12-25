@@ -43,6 +43,17 @@ class LaptopTestCase(ViewTestCase):
         self.assertContains(resp, "Administrator password retrieved by")
         self.assertOk(self.client.get(reverse("laptops:history", args=[self.retired.pk])), 404)
 
+    def test_more_laptops_and_lookups_ask_the_database_no_more(self):
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=("view_laptop", "view_laptop_history", "retrieve_user_password", "retrieve_admin_password")))
+
+        def more(n):
+            for number in range(n):
+                models.Laptop.objects.create(name="Laptop %d" % number, user_password="User", admin_password="Admin")
+                models.LaptopPasswordRetrieval.objects.create(laptop=self.laptop, user=self.user, admin=bool(number % 2))
+        self.assertQueriesHold(reverse("laptops:list"), more)
+        self.assertQueriesHold(reverse("laptops:history", args=[self.laptop.pk]), more)
+
     def test_laptop_user_password(self):
         url = reverse("laptops:user-password", args=[self.laptop.pk])
         self.assertOk(self.client.post(url), 403)

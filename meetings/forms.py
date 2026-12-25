@@ -225,7 +225,7 @@ class MtgAttachmentEditForm(forms.ModelForm):
                                                     self.instance.private_file_url(), self.instance.file_name)
         # Sends this form to the delete page instead of saving it. The file goes with it, so it asks first.
         delete = Button('delete', 'Delete', css_class='btn-link text-danger', formnovalidate='formnovalidate',
-                        formaction=reverse('meetings:att-rm', args=(self.instance.meeting.pk, self.instance.pk)),
+                        formaction=reverse('meetings:att-rm', args=(self.instance.meeting_id, self.instance.pk)),
                         data_confirm="Delete this file for good?", data_confirm_danger="")  # lnl.js asks
         delete.input_type = 'submit'
         self.helper.add_input(delete)
@@ -249,10 +249,12 @@ class _SentNowOrLater(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.meeting = meeting
         self.fields['events'].queryset = notices.offered(meeting, self.days_after)
+        # Read once here for the boxes, the help and the ticks; the queryset stays for checking what is sent back.
         # Each with its day first: a film's nights, and the weeks still waiting for a title, share a name.
-        self.fields['events'].label_from_instance = lambda event: '%s · %s' % (day(event.datetime_start),
-                                                                              event.event_name)
-        if not self.fields['events'].queryset.exists():
+        offered = list(self.fields['events'].queryset)
+        self.fields['events'].choices = [(event.pk, '%s · %s' % (day(event.datetime_start), event.event_name))
+                                         for event in offered]
+        if not offered:
             self.fields['events'].help_text = "None around this meeting."  # not a heading over nothing
         self.fields['send_at'].initial = self.instance.send_at or notices.default_send_at(meeting)
         if meeting.meeting_type.notice_required:  # a tick on the type in the admin, so not named here
@@ -260,8 +262,7 @@ class _SentNowOrLater(forms.ModelForm):
         if not self.instance.pk:
             self.fields['email_to'].initial = get_default_email()
             # The Secretary rarely lists events from before the meeting, so only those from it on start ticked.
-            self.fields['events'].initial = list(self.fields['events'].queryset.filter(
-                datetime_start__gte=meeting.datetime).values_list('pk', flat=True))
+            self.fields['events'].initial = [event.pk for event in offered if event.datetime_start >= meeting.datetime]
         if 'subject' in self.fields and not self.instance.pk:
             # A new notice starts from the Secretary's words (emails/letters.py), filled in for this meeting.
             values = letters.notice_values(meeting)

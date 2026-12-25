@@ -22,7 +22,7 @@ from django.utils import timezone
 
 from events import checkin
 from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, Event2019, Hours, Position,
-                           PositionArea, ServiceInstance, get_host, rows_of)
+                           PositionArea, ServiceInstance, get_host, has_row, rows_of)
 from events.states import REVIEWABLE, SETTLED, TO_COME
 from events.tell import tell
 from events.visibility import Visibility, can_view
@@ -100,6 +100,13 @@ CHIEF_GROUPS = ('Active', 'Alumni', 'Officer')
 def may_be_chief(person):
     """Whether ``person`` can be a crew chief: an active member, alumni or an officer. There is no way round it."""
     return person.groups.filter(name__in=CHIEF_GROUPS).exists()
+
+
+def who_may_be_chief(people):
+    """Those of some people, given as ids, who can be a crew chief (``may_be_chief``): a set of ids, asked once for all
+    of them."""
+    return set(get_user_model().objects.filter(pk__in=set(people), groups__name__in=CHIEF_GROUPS)
+               .values_list('pk', flat=True))
 
 
 NOT_A_CHIEF = "%s can't be a crew chief: only active members, alumni and officers can."
@@ -305,7 +312,7 @@ def on_crew(user, event):
     """Who keeps the pull list: anyone on the crew, whoever can change the crew, and whoever can change what the client
     pays, since a rental of LNL's gear is priced from its pull list and has no crew."""
     return (user.has_perm('events.assign_positions', event) or user.has_perm('events.adjust_event_charges', event)
-            or event.positions.filter(person=user).exists())
+            or has_row(event.positions, person_id=user.pk))
 
 
 @dataclass

@@ -13,6 +13,7 @@ Run it after using an icon for the first time, or after upgrading Bootstrap Icon
 
 data/tests/test_front_end.py fails when an icon in our code is missing from the small font.
 """
+import os
 import re
 import sys
 from pathlib import Path
@@ -38,14 +39,23 @@ def codes():
     return {name: int(code, 16) for name, code in re.findall(r'\.bi-([a-z0-9-]+)::before\{content:"\\([0-9a-f]+)"\}', css)}
 
 
+def python_files():
+    """ The Python files a page can come from. Folders that hold none are never opened: the virtualenv and the
+    worktrees are most of the files under the repository, and walking them took five seconds. """
+    for top in REPO.iterdir():
+        if top.is_dir() and not top.name.startswith('.') and top.name not in NOT_PAGES:
+            for folder, folders, names in os.walk(top):
+                folders[:] = [name for name in folders if name not in NOT_PAGES]
+                yield from (Path(folder, name) for name in names if name.endswith('.py'))
+
+
 def used(guess=True):
     """ The codes of the icons our code names: as a class (``bi-pencil``), as a character in a stylesheet or, with
     ``guess``, as a string that is an icon's name (``icon='pencil'``, which takes in a few that aren't icons). """
     known, found = codes(), set()
     ours = [path for folder in ('site_tmpl', 'static/js', 'static/css') for path in (REPO / folder).rglob('*')
             if path.suffix in ('.html', '.js', '.css') and path != CSS and '.min.' not in path.name]
-    ours += [path for path in REPO.glob('*/**/*.py') if not path.relative_to(REPO).parts[0].startswith('.')
-             and not NOT_PAGES & set(path.relative_to(REPO).parts)]
+    ours += python_files()
     for path in ours:
         text = path.read_text(encoding='utf-8')
         names = re.findall(r'\bbi-([a-z0-9]+(?:-[a-z0-9]+)*)|["\']([a-z0-9]+(?:-[a-z0-9]+)*)["\']', text)

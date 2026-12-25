@@ -237,7 +237,8 @@ def review(request, id):
     cancelled = event.state == State.CANCELLED
     if request.method != 'POST':
         prefetch_related_objects([event], *WHO_OWES)
-        pricing.load([event])
+    # The save reads the price too, for its warnings and to see whether anything is owed, and changes no line of it
+    pricing.load([event])
     cautions = workflow.warnings_for(event, State.REVIEWED)
     form = EventReviewForm(request.POST or None, instance=event, event=event, cautions=cautions)
     free = event.kind.billable and event.cost_total == 0

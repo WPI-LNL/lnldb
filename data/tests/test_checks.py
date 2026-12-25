@@ -2,6 +2,7 @@
 import sys
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 from django.test import SimpleTestCase
 
@@ -32,6 +33,15 @@ class ScratchDatabaseTests(SimpleTestCase):
         self.assertTrue(scratch.is_scratch(MYSQL, 'lnldb_check_1a2b', ''))
         for name in ('lnldb', 'lnldb2012', 'lnldb_check_', 'x_lnldb_check_1a'):
             self.assertFalse(scratch.is_scratch(MYSQL, name, ''), name)
+
+    def test_a_script_that_ran_django_itself_lets_go_of_its_copy(self):
+        """ Windows deletes no open file, so the copy, which may hold real data, was left behind. """
+        with tempfile.TemporaryDirectory() as folder, mock.patch('django.db.connections.close_all') as let_go:
+            Path(folder, 'work').mkdir()
+            Path(folder, 'work', 'copy.db').touch()
+            scratch.remove_folder(Path(folder, 'work'))
+            self.assertFalse(Path(folder, 'work').exists())
+        let_go.assert_called_once_with()
 
     def test_nothing_outside_is_reachable(self):
         env = scratch.django_env('folder', 'sqlite:///x.db')

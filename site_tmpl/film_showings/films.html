@@ -15,7 +15,7 @@
 
 {% if feature %}{% with film_showing=feature.film_showing %}
 <article class="lnl-film-showing-feature text-break">
-    {% include 'film_showings/_poster.html' %}
+    {% include 'film_showings/_poster.html' with first_on_screen=True %}
     <div>
         <div class="text-body-secondary">{{ film_showing.presents }}</div>
         <h3 class="lnl-film-showing-title">{{ film_showing.title }}{% if film_showing.year %} <span class="text-body-secondary">({{ film_showing.year }})</span>{% endif %}</h3>

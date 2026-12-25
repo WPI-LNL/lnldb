@@ -161,3 +161,21 @@ class ColorTests(SimpleTestCase):
         self.assertEqual(
             A_PROJECTION_TAG.findall('<span class="lnl-tag lnl-tag-projection ms-1">PROJ</span>'),
             ['PROJ'])
+
+
+class PoorWifiTests(SimpleTestCase):
+    """ What a finance script does when the server is slow to answer, or doesn't. """
+
+    def test_a_queue_row_stops_waiting_and_says_so(self):
+        # Without a limit a row whose answer never came stayed busy, its button off, until the page was reloaded,
+        # which loses what was typed into every other row.
+        script = os.path.join(TEMPLATES, '..', '..', 'static', 'js', 'queue.js')
+        with io.open(script, encoding='utf-8') as source:
+            text = source.read()
+        requests = text.split('$.ajax({')[1:]
+        self.assertEqual(len(requests), 2)  # settling or matching a row, and Undo
+        for request in requests:
+            self.assertIn('timeout: ANSWER_MS', request.split('}).done(')[0])
+            # No answer is told apart from a refusal: it says to try again, not to reload.
+            self.assertIn('if (!xhr.status) {', request.split('.fail(')[1])
+            self.assertIn('rowMessage($row, NO_ANSWER,', request.split('.fail(')[1])

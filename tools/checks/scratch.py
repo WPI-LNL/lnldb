@@ -74,6 +74,10 @@ def remove_folder(folder):
 
     Windows also keeps an empty folder while another program, such as an editor, is watching it. That is left alone.
     """
+    # A script that ran Django itself, not in a process of its own, still has the copy open. Windows deletes no open
+    # file, so the copy was left behind after ten seconds of trying.
+    if 'django.db' in sys.modules:
+        sys.modules['django.db'].connections.close_all()
     for _ in range(20):
         shutil.rmtree(folder, ignore_errors=True)
         if not any(path.is_file() for path in folder.rglob('*')):

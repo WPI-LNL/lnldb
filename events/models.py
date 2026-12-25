@@ -90,6 +90,18 @@ def loaded(relation):
     return relation.all()._result_cache
 
 
+def has_row(relation, **values):
+    """Whether a relation, such as ``event.positions``, has a row with these values (``person_id=user.pk``): answered
+    from the rows the page loaded with it, else by asking the database for just that. A value of None matches nothing:
+    it is somebody with no account, who must never be taken for a wanted row's missing person."""
+    if None in values.values():
+        return False
+    rows = loaded(relation)
+    if rows is None:
+        return relation.filter(**values).exists()
+    return any(all(getattr(row, name) == value for name, value in values.items()) for row in rows)
+
+
 class OptimizedEventManager(PolymorphicManager):
     """``Event.objects``: loads the three 2012 service levels in the same query."""
 
@@ -570,10 +582,14 @@ class BaseEvent(PolymorphicModel):
         orgs = self.org.all()
         if orgs:
             desc += "Requested by %s.\n" % ", ".join(org.name for org in orgs)
-        if self.chiefs:
+        chiefs = self.chiefs
+        if chiefs:
+            if loaded(self.positions) is None:
+                # One event's invite or file: the chiefs' departments at once, not twice for each chief
+                models.prefetch_related_objects(chiefs, 'areas__category')
             desc += "Crew Chiefs: %s.\n" % ", ".join(
                 chief.person.get_full_name() + (" [%s]" % chief.departments if chief.areas.all() else "")
-                for chief in self.chiefs)
+                for chief in chiefs)
         if self.description:
             desc += self.description[0:50] + "..." if (len(self.description) > 50) else self.description
             desc += "\n"
@@ -2156,9 +2172,10 @@ class Position(models.Model):
         return ', '.join('%s lead' % area.category for area in self.areas.all() if area.is_lead)
 
     def save(self, *args, **kwargs):
-        """Once somebody has it, nobody is waiting for it."""
+        """Once somebody has it, nobody is waiting for it. A row made just now has nobody waiting yet."""
+        new = self._state.adding
         super().save(*args, **kwargs)
-        if self.person_id:
+        if self.person_id and not new:
             self.interests.all().delete()
 
 

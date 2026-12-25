@@ -21,6 +21,7 @@
                 data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-layout-three-columns" aria-hidden="true"></i> Columns</button>
         <div class="dropdown-menu dropdown-menu-end lnl-columns-menu"></div>
     </div>
+    {% include 'partials/_columns_early.html' %}
 {% endblock %}
 
 {% block page %}
@@ -179,6 +180,7 @@
                     </tr>
                 </thead>
                 <tbody>
+                {% lean %}
                     {% for entry in page_obj %}
                         <tr class="{% if entry.is_projection %}lnl-row-projection{% endif %}" data-pk="{{ entry.pk }}">
                             {% if can_edit %}
@@ -284,6 +286,7 @@
                             </td>
                         </tr>
                     {% endfor %}
+                {% endlean %}
                 </tbody>
             </table>
         </div>

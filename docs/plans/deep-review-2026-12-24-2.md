@@ -25,6 +25,7 @@ Eight readers, one for each part of the code, in every sweep. Each reads everyth
 
 - Baseline (98a5104a): 4,285 tests, with only the three that always fail on Windows (two need WeasyPrint, one is about path separators). `flake8 --select F,E722` clean. `makemigrations --check` clean.
 - Sweep 1, UI: done. 4,365 tests, the same three failing. The docs build with their one known warning. No migration.
+- Sweep 2, speed: done. 4,494 tests, the same three failing. `flake8` clean, the docs build with their one known warning. No migration. Nothing ran on MySQL (no server on the review machine).
 
 ## Summary
 
@@ -58,6 +59,22 @@ The list so far, in the order found. It is numbered and put in order of importan
 - **"Subledger metadata"** heads the editable half of an entry's page. "This entry"? Left.
 - **"Awaiting Payment", "To Be Billed", "No Bill Needed"** are title case against the sentence-case rule. The words are also CSS class slugs and in tests and docs. Change them? Left.
 - **A test's docstring says its amounts "are a real purchase's"** (`finance/tests/test_detail.py`, from before this review). The repository is public. They are three amounts with no name beside them, and changing them changes what the test exercises. Replace them? Left.
+
+- **People in the admin's client, transfer and 2012 event pages are typed ids now.** Found: each drew a menu of every account (470 to 710 KB and about a second a page). Choices: typed ids with Django's lookup, as an event's other people already are (done); autocomplete boxes, which need search fields on the account admin; put the menus back. Recommended: settle it in the admin panel work that follows this review, with the earlier question on typed ids or autocomplete boxes. Meanwhile: typed ids. The site's own client form is untouched.
+- **Admin attachment and notice-send forms list every meeting or notice in one select** (about 100 KB, 0.11 s). Left for the admin panel work.
+- **How long may a queue row wait for its answer?** Found: settling a row had no time limit, so on dead wifi the row stayed busy until a reload, which lost what was typed in the other rows. Now it gives up after 30 seconds and can be sent again. Too short a wait reports a slow save as no answer while it still lands (a second press is then refused by the server with its message). Recommended: keep 30 seconds.
+- **May the ledger's bulk action skip re-checking that unchanged foreign keys still exist?** Five queries an entry of about thirty. The database enforces them anyway, but the view's rule is to validate each row. Recommended: leave it. Nothing was changed.
+- **May the club's website keep an API answer for a minute without asking?** Found: the API now sends an ETag and `Cache-Control: no-cache`, so a caller that has the answer gets a 304 and no body, and never an old one. `max-age=60` would save the request too, but office hours or a canceled event could show a minute late. Recommended: stay with `no-cache`.
+- **Should the weekly billing digest cap or summarize old events?** Found: it lists every event that is paid, or needs no bill, and is still open: several hundred old events, every week. Choices: leave it; list the newest and count the rest; close the old ones once (a data step). Recommended: list the newest and count the rest. Nothing was changed.
+- **Should the pages fetched ahead leave out My events and My workorders?** They take about 0.8 s to build and their links are in every page's top bar, so a rested pointer costs the server that much. They change nothing. Recommended: leave them in until those lists are paged (decided, and being built in another branch), then look again.
+- **A short cache lifetime on the public films page for signed-out visitors?** It is 3 queries and about 25 ms now. Recommended: leave it.
+- **Smaller stored copies of posters?** The stored file (up to 1100 by 1700) is drawn at 40 to 320 px. A thumbnail is a second stored file, a model change and a migration. Recommended: leave it until image weight is a complaint; the posters below the first are now fetched as they come near.
+- **Should the object rules be tried in a fixed order, cheap ones first?** Found: the permission library keeps a model's rules in a set, so their order differs between server processes, and one client's page cost 29 queries in one process and 129 in another. That page now loads the payer's people, so it costs 31 every time (2 more for an officer, who never reaches the rules). A fixed order in `data/backends.py` would make every page's cost the same in every process and changes no answer. Recommended: do it with the next change to the permission layers. Nothing else was changed.
+- **Is "anyone not signed in" the right rule for leaving out the picker files?** The public films page and events list are the only signed-out pages on the full layout, and neither has a picker, a date box or a table of rows; a test fails if either gains one. The other choice is a block each public page empties, which a new page can forget. Recommended: keep the automatic rule.
+- **Officer photos are kept by a browser for an hour, posters for a week.** A replaced photo keeps its file name, so a longer lifetime would show the old face. A new name for each upload would allow a week, but old addresses on the club's website would stop working. Recommended: leave it.
+- **The events list jumps as its rows arrive on a slow line** (a layout shift of 0.11 to 0.25), because the table lays itself out again as rows come in. Fixed column widths would stop it and are a design change; paging the list (decided) may be enough. Nothing was changed.
+- **A finance page no longer keeps a sign-in alive.** Found: every finance page wrote the session to remember the year and side, even when neither had changed, and each write also pushed the sign-in's end out. The write now happens only on a change, so someone who opens nothing but finance pages is signed out 14 days after signing in, as on every other page of the site. Choices: accept it; write once a day to keep the old sliding end; set a session lifetime on purpose. Recommended: accept it.
+- **The rows the permission rules keep are not read again after a change that sends no signal** (`update()`, `bulk_create`, raw SQL). Nothing in the code changes crew, hours, an event's clients or a client's people that way, and the kept rows last one request. `docs/reference/events.rst` says so. A rule for new code, or leave it at the note? Recommended: the note.
 
 ## Fixed
 
@@ -135,6 +152,77 @@ Eight readers photographed every page of their part at phone and desktop width i
 - The schedule grid's fix for a cut-off note hid the part's name in a week-wide grid. The note follows the name now, so the note is what gives way.
 - The queue's new *Ready to settle* row dropped its *Maybe encumbered* warning, so a purchase could be settled twice with no hint. The tag stays, and says what to do.
 - The training lists' fix for links that refuse had not reached a meeting's attendance list.
+
+### Sweep 2: Speed
+
+Eight readers measured every page of their part on a copy with real amounts of data (queries, time, bytes, and the main pages on a line slowed to 400 kbit and 400 ms), fixed what was slow, and compared every page before and after: about 6,000 answers, as a superuser, an officer, a member, a client and signed out. A second round then made the changes one reader had asked of another's files. Nothing anyone sees or may do was meant to change, and the comparisons found no page, figure, email or saved row that did, apart from what is listed under "What people will notice". Every figure is from SQLite on the review machine. MySQL, the server and real phones were not measured.
+
+**Every page**
+
+- **A stale page after a save.** A page fetched ahead by the speed pass (the pointer resting on a link) could be shown after a save that changed it. Every answer to a POST now tells the browser to drop what it fetched ahead (`data.middleware.DropFetchedAheadMiddleware`).
+- **Menus:** building the tab row asked the same permission many times: 136 calls to `has_perm` a page are 27. A superuser's page asks two fewer queries, on 318 of 325 pages.
+- **Columns hidden by choice** were drawn, then hidden when the script ran, and the page jumped. They are hidden before the table is drawn: the ledger's layout shift on a slow line goes from 0.28 to 0.01.
+- **Signed out,** the public films page and events list were sent the people picker, the date boxes and the row scripts they never use. First visit to the films page: 19 files and 281 KB are 12 files and 180 KB, and it finishes loading in 4.8 s on the slow line, not 6.7 s.
+- **A static file's address** is worked out once a process, not on every use.
+
+**Events**
+
+- **Duplicate** asked about twice what it needed: one copy with its crew 594 queries to 320, a series of five 2,812 to 1,442. Every row and email a copy makes is the same.
+- **The permission rules** read an event's crew, its clients and their people on every question. They use the rows the page loaded, or read them once for the event. Asking every permission of one event for 54 people: 135,706 queries to 513. All 143,424 answers are the same.
+- **A group's quote:** 1,035 queries to 65. **The review's save:** 250 to 119. **The Workday form:** 93 to 53. **Putting someone on the crew:** 124 to 51, and the invite it sends 81 to 9.
+- **The scheduled jobs:** who owes a report or a survey took 1,322 queries and takes 10. The reports owed, over ten years of crew chiefs: 360 ms to 138 ms.
+- **Old addresses** of the event lists took up to three redirects. Each takes one: 222 addresses with more than one hop are 0.
+- **The Django admin's event pages:** 458 queries to 106.
+- **A client's page** cost 29 queries or 129, depending on the order a server process happened to try the rules in. It costs 31 every time.
+- New tests hold the query count on 16 event pages however long the list is.
+
+**Finance**
+
+- **The queue** looks up what a page of lines could be about once, not line by line: 62 queries to 38 on the first page, 4,576 to 3,426 over all 126 pages. Every suggestion for all 1,074 lines on the copy is the same.
+- **Long lists are sent without the template's indentation:** all the finance pages together are 43.4 MB, down to 29.8 MB; the Events report for every year 1,113 KB to 302 KB; analytics' Event report for ten years 3.4 MB to 0.8 MB.
+- **A long list of events** loads clients, hired gear and bills as plain lists: the Events tab for every year 2.5 s to 1.9 s, its report 0.69 s to 0.45 s.
+- **The dashboard:** 118 queries to 94. **The books download:** 7.0 s to 1.5 s.
+- **On dead wifi a queue row stayed busy for good.** It gives up after 30 seconds, says so, and can be pressed again with what was typed still there.
+
+**Analytics and what goes out**
+
+- **Pages narrowed by a filter** took 39.7 s over the set measured and take 10.3 s; all the analytics addresses together 137 s to 86 s. The Crew tab reads each part when a chart first asks for it.
+- **A chart tab was fetched twice,** once by the script that draws it and once by the browser fetching ahead. It is fetched once.
+- **The API** answers "unchanged" (a 304 with no body) to a caller that already has the answer.
+- **An event's details in an email** read its services and its payer twice each. Once now.
+
+**People**
+
+- **Whether a name may be a link** (do the two share an event?) is one query a side that uses its indexes: 12.9 ms to 2.5 ms a pair, and 300 names on a list 4.6 s to 1.2 s. All 70,475 pairs tried give the same answer.
+- **A client's profile:** 23 queries to 17. **The Secretary's dashboard:** 27 to 25. Every list in the area has a test that holds its query count.
+
+**Meetings and projection**
+
+- **A new meeting with 63 subscribers:** 146 queries to 21. **The public films page:** 9 to 3. **A film showing with 20 nights:** 36 to 10. **The Terms page with weekly meetings:** 29 to 17.
+- **Posters** below the first are fetched as they come near.
+
+**What people will notice**
+
+- In the Django admin, the people on a client, a transfer and a 2012 event are typed ids with Django's lookup, where each page drew a menu of every account (up to 710 KB). The site's own forms are untouched. See the questions.
+- A queue row that gets no answer says so after 30 seconds.
+- Someone who opens nothing but finance pages is signed out 14 days after signing in, as on the rest of the site. Each finance page used to push that out by writing the session. See the questions.
+
+**For the server** (`docs/develop/deploy.rst`, worked out here and not measured there): keep-alive and HTTP/2 (only on Apache's `event` MPM, and the page says how to check), how long a browser may keep posters and officer photos, and a check that the API answers 304.
+
+**Tried and undone, or left**
+
+- Keeping each row's text for the find box halved the script's time and changed nothing a person could see: on a 3,000-row list the browser's own layout is 95% of the wait. Undone. Paging those lists is decided and being built in another branch.
+- The ledger's bulk change costs 30 statements an entry, and 21 are Django's own checks of seven constraints. Nothing safe to save. Left.
+- The site-wide form renderer that finance uses for long selects gains nothing outside finance and the admin. Left; the admin's long selects go with the admin panel work.
+- `bulk_create` for a copy's crew rows: each row's save writes its history and sends its reminder. Left.
+
+**Checked by two reviewers who had not seen the work.** They unpacked the code as it was beside the new code and compared them on one copy: 607,007 permission answers, about 13,500 pages, files and API answers as up to six kinds of person, every workbook cell by cell, the rows and emails of 67 saves on the events side (38 of them copies) and 134 on the finance side, and every suggestion for about 3,700 real and made-up Workday lines, alone against in a page. None differs. Of 125 new tests, 93 fail on the old code; the other 32 hold a count that was already flat or pin something that must not change. They measured the larger gains themselves and found them real, some smaller than first claimed (an event page for a crew chief saves 4 queries, not 14). They proved these wrong, and each is put right:
+
+- The events a viewer shares with someone were kept for the request and not read again after a save, so a name could stay unlinked on the same page load. They are read again once any events row changes.
+- The admin's attachment rows read their whole event, 95 columns where 7 are used.
+- The listener that makes the rules read their rows again was on every model, which stops Django deleting any table's rows in one statement. It is on the events tables only.
+- A test for the old list addresses had been loosened to "the address holds these words". It checks the exact page and query again.
+- The deploy page's check for the API's 304 used `curl -I`, which asks with HEAD and never gets one, and its keep-alive lines would tie up a worker for each idle browser on Apache's `prefork`.
 
 ## Left alone
 

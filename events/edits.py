@@ -8,9 +8,8 @@ import functools
 
 from django.conf import settings
 
-from accounts.models import UserPreferences
 from emails.generators import EventEmailGenerator
-from events.tell import following, later, slack
+from events.tell import following, later, preferences_of, slack
 from slack.views import event_edited_notification
 
 
@@ -23,8 +22,11 @@ def tell_of_edit(event, editor, changed, had_projection, labels):
         bcc.append(settings.EMAIL_TARGET_HP)
     # One message for every chief, written when the first is sent: writing it asks Slack who the editor is
     blocks = functools.cache(lambda: event_edited_notification(event, editor, labels))
-    for lead in {lead.person for lead in event.chiefs}:
-        methods = following(lead, editor, changed)
+    leads = {lead.person for lead in event.chiefs}
+    # One read, however many chiefs there are. An editor with no address is never asked about, as before.
+    prefs = preferences_of([*leads, *([editor] if editor.email else [])])
+    for lead in leads:
+        methods = following(lead, editor, changed, prefs[lead])
         if lead.email and 'email' in methods:
             bcc.append(lead.email)
         if 'slack' in methods:
@@ -39,7 +41,7 @@ def tell_of_edit(event, editor, changed, had_projection, labels):
     body = "%s edited this event%s." % (editor.get_full_name(), when)
     if labels:
         body += "\nFields changed: " + ", ".join(labels)
-    to = [editor.email] if editor.email and 'email' in following(editor, editor, changed) else []
+    to = [editor.email] if editor.email and 'email' in following(editor, editor, changed, prefs[editor]) else []
     later(lambda: EventEmailGenerator(event=event, subject=subject, to_emails=to, body=body, bcc=bcc).send())
 
 
@@ -57,10 +59,10 @@ def tell_of_files(event, editor):
     to = [settings.EMAIL_TARGET_VP_DB]
     if event.has_projection:
         to.append(settings.EMAIL_TARGET_HP)
-    for lead in {lead.person for lead in event.chiefs}:
-        if lead.email:
-            prefs, _ = UserPreferences.objects.get_or_create(user=lead)
-            if not prefs.ignore_user_action or lead != editor:
-                to.append(lead.email)
+    leads = {lead.person for lead in event.chiefs}
+    prefs = preferences_of(lead for lead in leads if lead.email)
+    for lead in leads:
+        if lead.email and (not prefs[lead].ignore_user_action or lead != editor):
+            to.append(lead.email)
     later(EventEmailGenerator(event=event, subject="Event files changed", to_emails=to,
                               body="%s changed this event's files." % editor.get_full_name()).send)

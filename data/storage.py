@@ -37,6 +37,22 @@ class HashedStaticStorage(ManifestStaticFilesStorage):
     never runs last week's script. ``collectstatic`` makes the names, and leaves the comments out of the stylesheets.
     With ``DEBUG`` on, or for a file ``collectstatic`` hasn't seen, the address is the plain name."""
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._urls = {}
+
+    def url(self, name, force=False):
+        # A page names about thirty files, and working out each address again was 2 ms of every request. The names are
+        # read once, when the site starts, so an address is kept until collectstatic runs in this process.
+        key = (name, force or not settings.DEBUG)
+        if key not in self._urls:
+            self._urls[key] = super().url(name, force)
+        return self._urls[key]
+
+    def save_manifest(self):
+        super().save_manifest()
+        self._urls.clear()
+
     def stored_name(self, name):
         # Django would work out a name here and link to a file that isn't there.
         return super().stored_name(name) if self.hash_key(self.clean_name(name)) in self.hashed_files else name

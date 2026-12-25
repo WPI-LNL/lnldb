@@ -1738,6 +1738,28 @@ class OneEventListTests(ViewTestCase):
         self.assertRedirects(response, reverse('events:list') + '?projection=hide&status=open',
                              fetch_redirect_response=False)
 
+    def test_an_old_address_reaches_its_page_in_one_step(self):
+        """ For someone who may open it. A Projection choice made earlier goes into the same step, where the list and
+        the calendar would each have sent the browser round again for it. """
+        self.user.is_superuser = True
+        self.user.save()
+        old = [reverse('events:incoming'), reverse('events:closed', args=['2020-01-01', '2020-02-01']),
+               reverse('events:incoming-cal'), reverse('events:allfuture-cal', args=['2020-01-01']),
+               reverse('events:list') + '?status=accepted&view=calendar', reverse('events:calendar') + '?status=accepted']
+        for remembered in ('', 'hide'):
+            self.client.cookies['projection'] = remembered
+            for address in old:
+                with self.subTest(address=address, remembered=remembered):
+                    page = self.client.get(address, follow=True)
+                    self.assertOk(page)
+                    self.assertEqual(len(page.redirect_chain), 1)
+                    self.assertEqual('projection=hide' in page.request['QUERY_STRING'], bool(remembered))
+        self.assertIn('status=accepted', self.client.get(old[0], follow=True).request['QUERY_STRING'])
+        # Signed out, straight to the login page, which sends them on to the list
+        self.client.logout()
+        self.assertRedirects(self.client.get(reverse('events:closed', args=['2020-01-01'])),
+                             '/login/?next=/db/events/%3Fstatus%3Dclosed%26from%3D2020-01-01')
+
     def test_list_without_status_opens_the_first_allowed_view(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
         response = self.client.get(reverse('events:list'))

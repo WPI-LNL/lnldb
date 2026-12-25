@@ -31,10 +31,11 @@ class OnShow:
 def film_showings_on_show(now=None):
     """The films the page lists, in order, for the pager: those with a showing still to come, the soonest first, then
     the past ones by their last showing, newest first. A film with no Public showing that isn't called off is left
-    out. The database puts them in order, so a page loads only its own films' showings (``on_show``)."""
+    out. The database puts them in order, so a page loads only its own films' showings (``on_show``). Each comes with
+    its format, which the page prints."""
     now = now or timezone.now()
     shown = public_q('nights__event__')
-    return FilmShowing.objects.filter(advertised=True).annotate(
+    return FilmShowing.objects.filter(advertised=True).select_related('format').annotate(
         first=Min('nights__event__datetime_start', filter=shown),
         last=Max('nights__event__datetime_start', filter=shown),
         next=Min('nights__event__datetime_start', filter=shown & Q(nights__event__datetime_end__gte=now)),

@@ -320,6 +320,7 @@ USE_WHITENOISE = env.bool("USE_WHITENOISE", default=False)
 WN_MIDDLEWARE = ('whitenoise.middleware.WhiteNoiseMiddleware',) if USE_WHITENOISE else tuple()
 MIDDLEWARE = (
                  'data.middleware.CompressTextMiddleware',  # first, so it packs what every other one has done
+                 'data.middleware.DropFetchedAheadMiddleware',
                  'django.middleware.security.SecurityMiddleware',
                  'django.middleware.common.CommonMiddleware',
              ) + WN_MIDDLEWARE + (

@@ -43,7 +43,7 @@ from finance.billing import STAGES, stage_of
 from finance.calculators import (percent, billing_receivables, event_pnl_rows,
                                  event_pnl_totals, multibill_income, sga_receivables)
 from finance.filters import plausible_year
-from finance.models import (ZERO, ClientType, FiscalYearClose, FundBehaviour, ParsedTransaction,
+from finance.models import (ZERO, Billing, ClientType, FiscalYearClose, FundBehaviour, MultiBilling, ParsedTransaction,
                             RevenueSource, SpendCategory, WorkdayTransaction, books_start_date,
                             client_type_for, current_fiscal_year, dollars, fiscal_year_bounds, money,
                             source_given_back)
@@ -440,13 +440,15 @@ def _filed(period, is_projection=None, fund=None):
     return entries
 
 
-def _money_in(entries):
+def _money_in(entries, prices=None):
     """
     ``({line key: amount}, taken back)`` for the money that came in.
 
     Event billing is split by who paid, which is the events app's answer, not
     the ledger's. Money that went back to SGA is netted off the income it
     undoes (a budget's deposit, a request's reimbursement) not spending.
+    ``prices`` is a :class:`finance.activity.Prices` to share between the
+    periods of one report.
     """
     from events.models import BaseEvent
 
@@ -458,7 +460,7 @@ def _money_in(entries):
                 .values('linked_event').annotate(t=Sum('amount'))):
         by_event[row['linked_event']] += money(row['t'])
     # A multi-bill's payment, by each event's share, as if split by hand.
-    for _, event, share in multibill_income(income):
+    for _, event, share in multibill_income(income, prices):
         by_event[event.pk] += share
     found = set()
     for event in (BaseEvent.objects.filter(pk__in=list(by_event))
@@ -568,9 +570,11 @@ def income_and_spending(period, is_projection=None, fund=None):
 
     figures = {}
     taken_back = ZERO
+    # One price list and one price for each event, however many periods share a multi-bill's payment out by them.
+    prices = activity.Prices()
     for key, stretch in periods:
         entries = _filed(stretch, is_projection, fund)
-        money_in, taken = _money_in(entries)
+        money_in, taken = _money_in(entries, prices)
         figures[key] = (money_in, _money_out(entries))
         if key == 'current':
             taken_back = taken
@@ -1064,9 +1068,11 @@ def owed_to_lnl(is_projection=None, today=None):
     sga_rows.sort(key=lambda r: -(r.cells['days'] if r.cells['days'] is not UNKNOWN else 0))
 
     client_rows = []
-    # Every bill's emails at once, for the stage each is at.
-    prefetch_related_objects([row['event'] for row in owing],
-                             'billings__billingemail_set', 'multibillings__multibillingemail_set')
+    # Every bill's emails at once, for the stage each is at. On the bills themselves: the rows' events have
+    # theirs as plain lists (calculators.event_pnl_rows), which a prefetch through the event would pass by.
+    bills = [row['bill'] for row in owing]
+    prefetch_related_objects([bill for bill in bills if isinstance(bill, Billing)], 'billingemail_set')
+    prefetch_related_objects([bill for bill in bills if isinstance(bill, MultiBilling)], 'multibillingemail_set')
     for row in owing:
         event = row['event']
         bill = row['bill']

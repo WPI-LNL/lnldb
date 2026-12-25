@@ -3,7 +3,9 @@ import datetime
 from unittest import mock
 
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from events import terms as event_terms
@@ -147,6 +149,38 @@ class YearTests(TestCase):
         # A day in winter break counts in B-Term, so its note is on B's card.
         self.assertEqual(cards['B26'].notes, [winter])
 
+    def test_a_year_of_four_terms_asks_no_more_than_a_year_of_one(self):
+        # One that runs from A-Term into B-Term is on both cards
+        long = CalendarNote.objects.create(title='Renovation', start=D(2026, 10, 1), end=D(2026, 10, 25))
+        CalendarNote.objects.create(title='Wellness Day', start=D(2026, 9, 25), end=D(2026, 9, 25))
+
+        def count(year):
+            with CaptureQueriesContext(connection) as queries:
+                cards = {card.term.code: card for card in terms.year_cards(year)}
+            return len(queries), cards
+        count(2026)  # the first look also reads the terms, which are then kept
+        (four, cards), (one, later) = count(2026), count(2027)
+        self.assertEqual((len(cards), len(later)), (4, 1))
+        self.assertEqual(four, one)
+        self.assertEqual(([note.title for note in cards['A26'].notes], cards['B26'].notes),
+                         (['Wellness Day', 'Renovation'], [long]))
+        self.assertEqual(terms.year_cards(2031), [])
+
+    def test_more_weekly_meetings_ask_no_more(self):
+        """Counting a row's weeks reads its term, which the year has already loaded."""
+        def count():
+            with CaptureQueriesContext(connection) as queries:
+                cards = terms.year_cards(2026)
+            return len(queries), [meeting.week_count for card in cards for meeting in card.meetings]
+        TermMeeting.objects.create(term=self.a, meeting_type=self.gbm, day=3, start=T(17), end=T(18))
+        count()
+        one, weeks = count()
+        self.assertEqual(weeks, [7])
+        exec_board = MeetingType.objects.create(name='Exec')
+        TermMeeting.objects.create(term=self.a, meeting_type=exec_board, day=2, start=T(17), end=T(18))
+        TermMeeting.objects.create(term=self.b, meeting_type=self.gbm, day=3, start=T(17), end=T(18))
+        self.assertEqual(count(), (one, [7, 7, 8]))
+
 
 class MakingMeetingsTests(TestCase):
     """Making a weekly meeting's meetings for its term, and moving those still as they were when the row changes."""
@@ -235,6 +269,17 @@ class MakingMeetingsTests(TestCase):
         self.row.refresh_from_db()
         found = terms.moves(self.row, before, now=timezone.make_aware(datetime.datetime(2026, 8, 1)))
         self.assertEqual([meeting for meeting, _ in found.to_move], made)
+
+    def test_the_meetings_to_move_come_with_their_rooms(self):
+        """ The page that offers the move names each meeting's room, and asks nothing more for it. """
+        terms.make(self.row, terms.days_of(self.row))
+        before = terms.snapshot(self.row)
+        self.row.day = 1
+        self.row.save()
+        found = terms.moves(self.row, before, now=timezone.make_aware(datetime.datetime(2026, 9, 3, 12)))
+        self.assertEqual(len(found.to_move), 5)
+        with self.assertNumQueries(0):
+            self.assertEqual({meeting.location for meeting, _ in found.to_move}, {self.room})
 
     def test_a_meeting_moved_far_ahead_is_nudged_about_again(self):
         made, = terms.make(self.row, [D(2026, 9, 9)])

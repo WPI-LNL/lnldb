@@ -10,6 +10,7 @@ markup goes through ``format_html`` unless every substituted value is a
 number this module produced itself.
 """
 import os
+import re
 from decimal import Decimal, InvalidOperation
 
 from django import template
@@ -17,7 +18,7 @@ from django.conf import settings
 from django.contrib.humanize.templatetags.humanize import intcomma
 from django.contrib.staticfiles import finders
 from django.contrib.staticfiles.storage import staticfiles_storage
-from django.template.base import render_value_in_context
+from django.template.base import Node, TextNode, render_value_in_context
 from django.template.defaultfilters import date as date_filter
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
@@ -64,6 +65,45 @@ def _asset_stamp(path):
         return str(int(os.path.getmtime(found))) if found else ''
     except OSError:
         return ''
+
+
+#: A line break in a template, with the spaces round it.
+LINE_BREAK = re.compile(r'[ \t]*\n\s*')
+
+
+class Lean(Node):
+    """ What ``{% lean %}`` wraps, drawn as it is. The work was done when the template was read. """
+
+    def __init__(self, nodelist):
+        self.nodelist = nodelist
+
+    def render(self, context):
+        return self.nodelist.render(context)
+
+
+@register.tag
+def lean(parser, token):
+    """
+    ``{% lean %}...{% endlean %}``: the rows of a long table, sent without the
+    template's indentation.
+
+    A row is written a cell a line and indented seven deep, so three fifths of
+    a long list was spaces: the Events tab with every year came to 6.4 MB.
+    Each line break in the template's own text, with the spaces round it,
+    becomes one line break. A browser reads any run of spaces and line breaks
+    as one space, so the page is the same. It is done once, when the template
+    is read, and costs a request nothing. What a variable prints is not
+    touched, nor what an included template draws.
+
+    Not for a ``<pre>``, a ``<textarea>`` or a ``<script>`` written out in the
+    template, where line breaks and spaces count, nor round an attribute's
+    value that runs over a line.
+    """
+    nodelist = parser.parse(('endlean',))
+    parser.delete_first_token()
+    for node in nodelist.get_nodes_by_type(TextNode):
+        node.s = LINE_BREAK.sub('\n', node.s)
+    return Lean(nodelist)
 
 
 @register.filter

@@ -22,8 +22,9 @@ from unittest import mock
 
 from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -966,6 +967,24 @@ class BilledUnpaidTests(LedgerFixture, TestCase):
         # Not cash: Legacy and the account's total are as they were.
         self.assertEqual(legacy.closing, Decimal('11000.00'))
         self.assertEqual(year.account('226-AG').out_of_balance, Decimal('0.00'))
+
+    def test_the_bills_are_looked_for_only_when_they_are_read(self):
+        """ The dashboard, the SGA funding list and Owed to LNL read a statement for its balances alone. """
+        legacy = self.legacy()
+        with CaptureQueriesContext(connection) as asked:
+            unpaid = legacy.unpaid_bills
+        self.assertTrue(asked.captured_queries)
+        with self.assertNumQueries(0):
+            self.assertEqual((legacy.unpaid_bills, legacy.billed, legacy.free_once_paid),
+                             (unpaid, Decimal('2000.00'), Decimal('11500.00')))
+
+    def test_bills_that_cannot_be_worked_out_are_an_error_on_the_page(self):
+        """ A template reads an AttributeError as a figure that is not there, and would show no bills at all. """
+        from django.template import Context, Template
+        legacy = self.legacy()
+        legacy.load_bills = lambda: legacy.no_such_figure
+        with self.assertRaises(RuntimeError):
+            Template('{{ row.unpaid_bills|length }}').render(Context({'row': legacy}))
 
     def test_free_once_paid_takes_off_the_costs_waiting_for_the_same_event(self):
         self.assertEqual(self.legacy().free_once_paid, Decimal('11500.00'))

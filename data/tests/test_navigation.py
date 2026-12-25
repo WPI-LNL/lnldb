@@ -9,6 +9,7 @@ from django.test import Client, RequestFactory, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import resolve, reverse
 from django.utils.http import urlencode
+from unittest import mock
 from urllib.parse import parse_qsl
 
 from data import search
@@ -73,7 +74,8 @@ class ShellTests(TestCase):
             # An old list's address redirects to its view of the one event list.
             response = self.client.get(reverse(name))
             url = response['Location'] if response.status_code == 302 and name.startswith('events:') else reverse(name)
-            if 'view=calendar' in url:  # an old list's calendar is the Calendar tab's, with the list chosen in its menu
+            # An old list's calendar is the Calendar tab's, with the list chosen in its menu, in one step or two.
+            if 'view=calendar' in url or url.split('?')[0] == reverse('events:calendar'):
                 url = reverse('events:calendar')
             if _norm(url) not in reachable:
                 missing.append(name)
@@ -127,6 +129,20 @@ class ShellTests(TestCase):
         with CaptureQueriesContext(connection) as queries:
             _shell_for(self.crew, reverse('home'))
         self.assertEqual([q['sql'] for q in queries if 'accounts_officer' in q['sql']], [])
+
+    def test_the_menus_ask_for_each_permission_once(self):
+        # The map names the same thirty permissions about 140 times, and each ask goes through every backend.
+        asked, real = [], get_user_model().has_perm
+
+        def has_perm(user, perm, obj=None):
+            asked.append(perm)
+            return real(user, perm, obj)
+        for user in (self.admin, self.crew):
+            del asked[:]
+            with mock.patch.object(get_user_model(), 'has_perm', has_perm):
+                _shell_for(user, reverse('events:list'))
+            self.assertTrue(asked)
+            self.assertEqual(len(asked), len(set(asked)))
 
     def test_area_without_access_draws_no_tab_row(self):
         shell = _shell_for(self.crew, reverse('finance:dashboard'))

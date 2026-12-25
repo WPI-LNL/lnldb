@@ -22,8 +22,8 @@ from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
 from finance.models import (ZERO, Billing, ClientType, FundBehaviour, FundingRequest, MultiBilling,
-                            ParsedTransaction, books_start_date, client_of, client_type_for,
-                            fiscal_year_bounds, local_day, money, no_bill_needed_for, request_charges,
+                            ParsedTransaction, as_lists, books_start_date, client_of, client_type_for,
+                            fiscal_year_bounds, held, local_day, money, no_bill_needed_for, request_charges,
                             service_colors, started_between)
 from events.states import NOT_OFF, OFF
 
@@ -611,10 +611,10 @@ def latest_bill(event):
     The bill that stands for an event: its latest own bill, else its latest
     multi-bill, else ``None``. The same choice :func:`event_billed` makes.
     """
-    bills = sorted(event.billings.all(), key=lambda b: (b.date_billed, b.pk))
+    bills = sorted(held(event, 'billings'), key=lambda b: (b.date_billed, b.pk))
     if bills:
         return bills[-1]
-    multis = sorted(event.multibillings.all(), key=lambda m: (m.date_billed, m.pk))
+    multis = sorted(held(event, 'multibillings'), key=lambda m: (m.date_billed, m.pk))
     return multis[-1] if multis else None
 
 
@@ -817,7 +817,7 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     cache = {} if multibill_cache is None else multibill_cache
     billed, billed_source = event_billed(event, cache)
 
-    rentals = list(event.rentals.all())
+    rentals = held(event, 'rentals')
     rentals_billed = sum((money(r.totalcost) for r in rentals), ZERO)
     # Asked only of a show that hired something in: its price list, which has
     # the fee, is loaded only for those.
@@ -892,16 +892,25 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     }
 
 
-def _event_queryset():
-    """ Events with everything the figures read, through the polymorphic manager. """
+def _event_queryset(lists=False):
+    """
+    Events with everything the figures read, through the polymorphic manager.
+    ``lists`` loads their clients, hired gear, bills and multi-bills as plain
+    lists (:func:`finance.models.as_lists`), for a list of every event there is.
+    """
     from events.models import BaseEvent
 
     # Re-fetched through the polymorphic manager for the same reason as
     # revenue_rows(): a base BaseEvent hides Event2019's workday_fund, and with
-    # it the client type, and its rental fee.
-    return BaseEvent.objects.prefetch_related('billing_org', 'kind', 'org', 'rentals', 'billings',
-                                              'multibillings__events', 'multibillings__charges',
-                                              'no_bill_needed')
+    # it the client type, and its rental fee. The other events on its
+    # multi-bills are plain ones: a share, what is owed and a bill's stage
+    # read only which they are and when they start.
+    multibills = 'held_multibillings' if lists else 'multibillings'
+    return BaseEvent.objects.prefetch_related(
+        'billing_org', 'kind',
+        *(as_lists('org', 'rentals', 'billings', 'multibillings') if lists else ('org', 'rentals', 'billings')),
+        Prefetch('%s__events' % multibills, BaseEvent.objects.non_polymorphic()), '%s__charges' % multibills,
+        'no_bill_needed')
 
 
 def event_financials(event, is_projection=None):
@@ -1071,6 +1080,10 @@ def event_pnl_rows(fiscal_year=None, is_projection=None, include_unlinked=False,
     ``flag`` keeps only the events with that flag, ``'loss'`` or
     ``'billed_not_received'``, without loading the rest. ``prices`` is a
     :class:`finance.activity.Prices` to share with the rest of the page.
+
+    Each row's event has its clients, hired gear, bills and multi-bills as
+    plain lists: read them with :func:`finance.models.held`, and load more
+    onto its bills from the bills themselves, not through the event.
     """
     from events.models import Event2019
     from finance.activity import Prices
@@ -1084,8 +1097,8 @@ def event_pnl_rows(fiscal_year=None, is_projection=None, include_unlinked=False,
     if not event_ids:
         return []
 
-    events = list(_event_queryset().filter(pk__in=event_ids))
-    prefetch_related_objects([event for event in events if isinstance(event, Event2019) and event.rentals.all()],
+    events = list(_event_queryset(lists=True).filter(pk__in=event_ids))
+    prefetch_related_objects([event for event in events if isinstance(event, Event2019) and held(event, 'rentals')],
                              'pricelist')
     price_multibilled(events, cache['prices'])
     bills = (latest_bill(event) for event in events)
