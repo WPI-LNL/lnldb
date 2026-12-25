@@ -7,7 +7,7 @@
 {% block page_title %}Projects{% endblock %}
 {% block page_actions %}
     {% permission request.user has 'finance.manage_projecttag' %}
-        <a href="{% url 'finance:project-new' %}" class="btn btn-primary">
+        <a href="{% url 'finance:project-new' %}" class="btn btn-outline-secondary">
             <span class="bi bi-plus-lg"></span> New project
         </a>
     {% endpermission %}

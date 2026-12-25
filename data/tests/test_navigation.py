@@ -201,6 +201,17 @@ class ShellTests(TestCase):
         self.assertIn('Add client', page.split('lnl-page-actions')[1].split('</div>')[0])
         self.assertNotIn('Add client', page.split('lnl-area-actions')[1].split('</header>')[0])
 
+    def test_a_list_starts_with_one_blue_button(self):
+        """ The area's when it has one, and the page's own is gray under it; else the page's own. """
+        self.client.force_login(self.admin)
+        for name in ('orgs:list', 'events:programs', 'events:calendar', 'accounts:officers', 'access:list',
+                     'finance:projects', 'finance:multibill-list', 'finance:fr-list'):
+            with self.subTest(page=name):
+                page = self.client.get(reverse(name)).content.decode()
+                header = page.split('class="lnl-page-actions')[1].split('</div>')[0]
+                bar = page.split('lnl-area-actions')[1].split('</header>')[0] if 'lnl-area-actions' in page else ''
+                self.assertEqual((bar + header).count('btn-primary'), 1)
+
     def test_finances_year_and_side_sit_over_the_title(self):
         self.client.force_login(self.admin)
         page = self.client.get(reverse('finance:dashboard')).content.decode()

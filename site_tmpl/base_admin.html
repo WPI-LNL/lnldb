@@ -9,7 +9,7 @@
     page_title       the title, if the view's h2 is not it
     page_sub         facts about this record or list: its date, place or count
     page_actions     the buttons that do something to this page. The open tab's own (Add client on Clients) come
-                     first, from data/navigation.py
+                     first, from data/navigation.py: gray under an area's blue button, so a page starts with one blue
     page_head_class  a class for the header, for the rare page that needs one
     area_bar         what narrows every page of the area, joined to its tab row (finance's year and side)
     page             everything under the header
@@ -30,7 +30,7 @@
             <h1 class="lnl-page-title">{% block page_title %}{{ h2 }}{% endblock %}</h1>
             <div class="lnl-page-sub">{% block page_sub %}{% endblock %}</div>
         </div>
-        <div class="lnl-page-actions d-print-none">{% for act in shell.page_actions %}<a class="btn {% if forloop.first %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ act.url }}"><i class="bi bi-{{ act.icon }}" aria-hidden="true"></i> {{ act.label }}</a>{% endfor %}{% block page_actions %}{% endblock %}</div>
+        <div class="lnl-page-actions d-print-none">{% for act in shell.page_actions %}<a class="btn {% if forloop.first and not shell.actions %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ act.url }}"><i class="bi bi-{{ act.icon }}" aria-hidden="true"></i> {{ act.label }}</a>{% endfor %}{% block page_actions %}{% endblock %}</div>
     </div>
     {% block page %}{% endblock %}
 {% endblock %}

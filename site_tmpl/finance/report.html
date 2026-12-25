@@ -7,12 +7,12 @@
 {% block page_title %}{{ report.title }} <span class="fin-page-note">{{ report.period }}{% if report.dates and report.dates != report.period %} &middot; {{ report.dates }}{% endif %}{% if partition_words %} &middot; {{ partition_words }}{% endif %}</span>{% endblock %}
 {% block page_actions %}
     {% if pdf_url and can_view_receipts %}
-        <a href="{{ pdf_url }}" class="btn btn-primary" target="_blank" rel="noopener">
+        <a href="{{ pdf_url }}" class="btn btn-outline-secondary" target="_blank" rel="noopener">
             <span class="bi bi-file-earmark"></span> PDF for SGA
         </a>
     {% endif %}
     {% if budget_form and budget_form.spent_lines and can_view_receipts %}
-        <a href="?{{ budget_query }}&amp;format=zip" class="btn btn-primary">
+        <a href="?{{ budget_query }}&amp;format=zip" class="btn btn-outline-secondary">
             <span class="bi bi-download"></span> Every line's PDF (zip)
         </a>
     {% endif %}

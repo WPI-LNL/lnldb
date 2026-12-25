@@ -332,7 +332,8 @@ Block                   What goes in it
 ``page_sub``            Facts about this record or list: its date, place or count. Never what the page is for. What
                         someone has to do or know first is a short paragraph at the top of ``page``.
 ``page_actions``        The buttons that do something to this page, the main one first. A button for a tab or a list in
-                        the menus is its ``actions`` in ``data/navigation.py`` instead, drawn before these.
+                        the menus is its ``actions`` in ``data/navigation.py`` instead, drawn before these. On a list, all of them are
+                        gray when the tab row has a blue button (``DESIGN.md``, "Layout").
 ``page_top``            What comes before the header: a warning.
 ``page_head_class``     A class for the header, for the rare page that needs one.
 ``area_bar``            What narrows every page of an area, joined to its tab row: finance's fiscal year and side.
