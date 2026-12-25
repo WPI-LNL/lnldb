@@ -299,7 +299,7 @@
                                 {% for segment in project.segments %}
                                     <span class="fin-stack-seg"
                                           style="width:{{ segment.percent }}%;background:{{ segment.color }}"
-                                          title="{{ segment.label }} — {{ segment.amount|money }} ({{ segment.percent }}%)"></span>
+                                          title="{{ segment.label }}: {{ segment.amount|money }} ({{ segment.percent }}%)"></span>
                                 {% endfor %}
                             </div>
                             <div class="fin-project-legend">

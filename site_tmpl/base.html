@@ -53,11 +53,15 @@
     </head>
 
     <body>
+    {# The first thing a keyboard reaches: past the bars, straight to the page. Hidden until it has the focus. #}
+    <a class="visually-hidden-focusable lnl-skip" href="#lnl-page">Skip to the page</a>
     {% block modals %}{% endblock %}
 
     {% block nav %}{% endblock %}
 
     <div class="container-fluid content">
+        {# What the skip link at the top goes to: the messages and the page, without the footer. #}
+        <main id="lnl-page">
         {% if messages %}
             {% for message in messages %}
             <div class="alert {% if message.tags %}alert-{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
@@ -83,6 +87,7 @@
         {% block content %}
         {% endblock %}
         </div>
+        </main>
 
       {% if not NO_FOOT %}
       <footer class="lnl-footer d-print-none">

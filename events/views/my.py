@@ -138,6 +138,11 @@ def hours_list(request, eventid):
                                             'hours': event.hours.all()})
 
 
+def _back_to_hours(event):
+    """The way back from a form for one row of an event's hours: the list it saves to, for the header and Cancel."""
+    return {'back_url': reverse("my:hours-list", args=(event.id,)), 'back_label': "Crew hours"}
+
+
 @login_required
 def hours_mk(request, eventid):
     """Add one person's hours to a 2012 event you chief. 2019 events go to the bulk form."""
@@ -152,7 +157,8 @@ def hours_mk(request, eventid):
             return HttpResponseRedirect(reverse("my:hours-list", args=(event.id,)))
     else:
         formset = MKHoursForm(event)
-    return render(request, 'mycrispy.html', {'msg': "Hours for '%s'" % event.event_name, 'formset': formset})
+    return render(request, 'mycrispy.html', {'msg': "Add hours", 'extra_text': event.event_name, 'formset': formset,
+                                             **_back_to_hours(event)})
 
 
 @login_required
@@ -175,8 +181,8 @@ def hours_edit(request, eventid, userid):
             return HttpResponseRedirect(reverse("my:hours-list", args=(event.id,)))
     else:
         formset = EditHoursForm(instance=hours)
-    return render(request, 'mycrispy.html', {'msg': "Hours for '%s' on '%s'" % (person, event.event_name),
-                                             'formset': formset})
+    return render(request, 'mycrispy.html', {'msg': "Change hours", 'extra_text': "%s on %s" % (person, event.event_name),
+                                             'formset': formset, **_back_to_hours(event)})
 
 
 @login_required

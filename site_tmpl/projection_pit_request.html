@@ -16,7 +16,7 @@
             {% if desc %}
                 <p>{{ desc }}</p>
             {% endif %}
-            <form method="post" action="" class="form-horizontal lnl-form-page">
+            <form method="post" action="" class="lnl-form-page">
                 {% crispy form %}
             </form>
             {% if back_url %}{% include 'partials/_form_cancel.html' %}{% endif %}

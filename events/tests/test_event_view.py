@@ -1758,3 +1758,66 @@ class EventFormFieldTests(TestCase):
         field = InternalEventForm2019.base_fields['cancelled_reason']
         self.assertEqual(field.label, 'Reason for cancellation')
         self.assertFalse(field.required)
+
+    def test_the_old_events_form_spells_lnl_in_capitals(self):
+        from events.forms import InternalEventForm
+        self.assertEqual(InternalEventForm.base_fields['lnl_contact'].label, 'LNL contact')
+
+
+class EventPageWordsTests(ViewTestCase):
+    """What the event page, the review page and a program's page say when there is nothing, and of a declined event."""
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('view_events', 'view_hidden_event', 'event_view_sensitive', 'review_event',
+                          'view_event_reports', 'edit_event_groups')))
+
+    def test_a_declined_event_is_not_said_to_be_canceled_or_closed(self):
+        from events.states import State
+        declined = Event2019Factory.create(event_name="Spring Gala", state=State.DECLINED)
+        page = self.client.get(reverse('events:detail', args=[declined.pk]))
+        self.assertContains(page, '<th>Declined</th>', html=True)
+        self.assertContains(page, '<th>Why it was declined</th>', html=True)
+        for words in ('<th>Canceled</th>', '<th>Why it was canceled</th>', '<th>Closed</th>'):
+            self.assertNotContains(page, words, html=True)
+        canceled = Event2019Factory.create(event_name="Fall Ball", state=State.CANCELLED)
+        page = self.client.get(reverse('events:detail', args=[canceled.pk]))
+        self.assertContains(page, '<th>Canceled</th>', html=True)
+        self.assertContains(page, '<th>Why it was canceled</th>', html=True)
+        closed = Event2019Factory.create(event_name="Winter Show", state=State.CLOSED)
+        self.assertContains(self.client.get(reverse('events:detail', args=[closed.pk])), '<th>Closed</th>', html=True)
+
+    def test_the_more_menu_is_left_out_when_it_would_be_empty(self):
+        self.user.user_permissions.set(Permission.objects.filter(codename='view_events'))
+        url = reverse('events:detail', args=[Event2019Factory.create(event_name="Spring Gala", approved=True).pk])
+        self.assertNotContains(self.client.get(url), 'dropdown-toggle" type="button" data-bs-toggle="dropdown" '
+                                                     'aria-expanded="false">More</button>')
+        self.user.user_permissions.add(Permission.objects.get(codename='add_raw_event'))
+        self.assertContains(self.client.get(url), 'aria-expanded="false">More</button>')
+
+    def test_the_requesters_phone_number_can_be_pressed(self):
+        event = Event2019Factory.create(event_name="Spring Gala", approved=True,
+                                        contact=UserFactory.create(phone='5085550100'))
+        page = self.client.get(reverse('events:detail', args=[event.pk]))
+        self.assertContains(page, '<a href="tel:(508) 555-0100">(508) 555-0100</a>', html=True)
+
+    def test_no_table_heads_nothing(self):
+        from events.models import Program
+        from events.states import State
+        event = Event2019Factory.create(event_name="Spring Gala", state=State.HAPPENED)
+        page = self.client.get(reverse('events:detail', args=[event.pk]))
+        self.assertContains(page, '<p class="lnl-empty">No files yet.</p>', html=True)
+        self.assertContains(page, '<p class="lnl-empty">No hours yet.</p>', html=True)
+        for words in ('No crew chief yet.', 'No changes yet. Status: Happened.', 'No changes yet.'):
+            self.assertContains(page, '<p class="lnl-empty">%s</p>' % words, html=True)
+        for heading in ('<th scope="col">From</th>', '<th>Category</th>', '<th scope="col">Call time</th>',
+                        '<th>User</th>'):
+            self.assertNotContains(page, heading, html=True)
+        page = self.client.get(reverse('events:review', args=[event.pk]))
+        self.assertContains(page, '<p class="lnl-empty">No hours entered.</p>', html=True)
+        self.assertNotContains(page, '<th scope="col" class="text-end">Hours</th>', html=True)
+        program = Program.objects.create(name="Winter Carnival")
+        program.groups.create(name="Main stage")
+        page = self.client.get(reverse('events:program', args=[program.pk]))
+        self.assertContains(page, '<p class="lnl-empty mb-4">No events yet.</p>', html=True)
+        self.assertNotContains(page, '<th scope="col">Place</th>', html=True)

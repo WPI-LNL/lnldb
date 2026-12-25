@@ -33,6 +33,9 @@
                 <a class="btn btn-outline-primary" href="{% url 'events:add-bulk-crew' event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit hours</a>
             {% endpermission %}
     </div>
+    {% if not hours %}
+    <p class="lnl-empty">No hours yet.</p>
+    {% else %}
     <table class="table">
         <thead>
         <tr>
@@ -54,8 +57,7 @@
                 </td>
                 <td>{% firstof hour.category hour.service.category "General" %}</td>
             </tr>
-        {% empty %}
-            <tr><td colspan="3" class="text-body-secondary">No hours yet.</td></tr>
         {% endfor %}
     </table>
+    {% endif %}
 </div>

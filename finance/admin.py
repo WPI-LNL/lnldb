@@ -15,6 +15,7 @@ import tempfile
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
+from django.db import models
 from django.db.models import Count
 from django.http import FileResponse
 from django.template.response import TemplateResponse
@@ -275,6 +276,8 @@ class FRLineItemInline(admin.TabularInline):
     extra = 1
     fields = ('category', 'number', 'name', 'description', 'amount_requested', 'amount_awarded',
               'is_projection', 'lnl_spend_category', 'undergraduates', 'sort_order')
+    # A row of ten boxes: at its usual ten lines by forty the description made every line a third of a screen tall.
+    formfield_overrides = {models.TextField: {'widget': forms.Textarea(attrs={'rows': 2, 'cols': 24})}}
 
     def get_queryset(self, request):
         """ Each line is named after its request, so the request comes with the lines. """

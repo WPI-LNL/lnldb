@@ -4,7 +4,7 @@
 {% block title %}Note on {{ event }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
 {% block page_title %}Note for next time{% endblock %}
-{% block page_sub %}{{ event }}{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{{ event }}</span>{% endblock %}
 
 {% block page %}
     <form method="post" class="lnl-form-page">

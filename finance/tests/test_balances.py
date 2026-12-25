@@ -1334,6 +1334,14 @@ class BalanceInputTests(LedgerFixture, FinanceViewTestCase):
         self.assertContains(response, 'Opening balances')
         self.assertFalse(FundTransfer.objects.exists())
 
+    def test_taking_a_transfer_back_asks_as_a_removal(self):
+        """The same red confirmation as removing a Workday balance on the same page."""
+        FundTransfer.objects.create(
+            account=account('226-AG'), date=datetime.date(2025, 9, 1), amount=Decimal('5.00'),
+            from_fund=fund('legacy'), to_fund=fund('sga_fr'), description='Cover the lamp')
+        page = self.client.get(reverse('finance:balances'), {'fy': FY26})
+        self.assertContains(page, 'data-confirm="Take this transfer back?" data-confirm-danger')
+
     def test_an_opening_or_year_end_transfer_is_not_deleted_from_the_list(self):
         transfer = FundTransfer.objects.create(
             account=account('226-AG'), date=datetime.date(2025, 7, 1), amount=Decimal('5.00'),

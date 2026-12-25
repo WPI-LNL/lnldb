@@ -34,6 +34,8 @@
             <a class="btn btn-outline-primary" href="{% url "events:edit" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
         {% endpermission %}
     {% endif %}
+    {# more_menu (events.views.flow.viewevent) is whether anything below is drawn for this person: keep the two in step #}
+    {% if more_menu %}
     <div class="dropdown">
         <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More</button>
         <ul class="dropdown-menu dropdown-menu-end">
@@ -52,6 +54,7 @@
             {% endfor %}
         </ul>
     </div>
+    {% endif %}
 {% endblock %}
 
 {% block extras %}{{ block.super }}{% if schedule_grid %}<script defer src="{% static 'js/event-schedule.js' %}"></script>{% endif %}{% if on_crew or pull_places %}<script defer src="{% static 'js/pull-list.js' %}"></script>{% endif %}{% endblock %}

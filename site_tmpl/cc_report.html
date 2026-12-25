@@ -11,7 +11,7 @@
 {% block title %}Report on {{ about }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% else %}<a class="lnl-page-back" href="{% url 'events:detail' about.pk %}">&larr; {{ about }}</a>{% endif %}{% endblock %}
 {% block page_title %}{% if not own and not report.pk %}Add a crew chief report{% else %}Crew chief report{% endif %}{% if draft and report.pk %} <span class="lnl-tag">Draft</span>{% endif %}{% endblock %}
-{% block page_sub %}{% if group %}One report for every event in {{ group }}{% else %}{{ about }}{% if not own and report.pk %} &middot; by {{ report.crew_chief }}{% endif %}{% endif %}{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{% if group %}{{ group }}{% else %}{{ about }}{% endif %}. </span>{% if group %}One report for every event in the group{% elif not own and report.pk %}By {{ report.crew_chief }}{% endif %}{% endblock %}
 
 {% block page %}
     <form method="post" class="lnl-form-page" data-autosave="{% if draft %}server{% else %}local{% endif %}" data-me="{{ request.user.pk }}" data-local-copy="{{ local_copy }}"{% if form.is_bound %} data-typed{% endif %}>

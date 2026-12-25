@@ -118,6 +118,18 @@ class PermissionTests(FinanceViewTestCase):
         response = self.client.post(reverse('finance:upload'), {})
         self.assertEqual(response.status_code, 403)
 
+    def test_a_queue_row_offers_a_reader_only_what_they_can_do(self):
+        """Opening the line, not splitting it; an editor's row says Split."""
+        self.grant('view_subledger')
+        txn = self.make_txn()
+        queue = reverse('finance:queue') + '?fy=all'
+        page = self.client.get(queue)
+        self.assertContains(page, 'id="txn-%s"' % txn.pk)
+        self.assertNotContains(page, 'bi-scissors')
+        self.assertContains(page, 'title="See everything Workday sent"')
+        self.grant('edit_subledger')
+        self.assertContains(self.client.get(queue), '<span class="bi bi-scissors"></span> Split')
+
     def test_read_only_banner_shown_to_members(self):
         self.grant('view_subledger')
         response = self.client.get(reverse('finance:dashboard'))
@@ -254,7 +266,10 @@ class DashboardTests(FinanceViewTestCase):
         self.assertContains(response, 'Revenue by client')
         self.assertContains(response, 'Project spending')
         self.assertContains(response, 'Student Group')      # client bar
-        self.assertContains(response, 'Student Organization')  # client-type slice
+        # The client-type slice is named as the reports name the group, not by the type's own label.
+        self.assertEqual([group['label'] for group in response.context['client_types']], ['Student organizations'])
+        self.assertContains(response, 'Student organizations')
+        self.assertNotContains(response, 'Student Organization')
         self.assertContains(response, 'NEL26')              # project stack
 
     def test_chart_payload_is_json_not_stringified_decimals(self):
@@ -543,6 +558,9 @@ class IngestionTests(FinanceViewTestCase):
         self.assertContains(response, "about to add")
         self.assertContains(response, "1 line to settle")
         self.assertFalse(WorkdayTransaction.objects.exists())
+        # The first few lines stack on a phone, each figure under its name, so the amount is never off screen.
+        self.assertContains(response, 'lnl-stack-table')
+        self.assertContains(response, 'data-label="Amount"')
 
     def test_confirming_creates_the_transactions(self):
         self._upload()
@@ -882,7 +900,7 @@ class EntryDetailTests(FinanceViewTestCase):
             parent_transaction=revenue_parent, amount=Decimal('500.00'), linked_event=event,
             effective_date=revenue_parent.accounting_date)
         response = self.client.get(reverse('finance:entry-detail', args=[entry.pk]))
-        self.assertContains(response, "Student Organization")
+        self.assertContains(response, "<dt>Client type</dt><dd>Student organizations</dd>", html=True)  # as the reports say it
         self.assertContains(response, "Inherited from the event")
 
     def test_history_from_an_older_schema_still_renders(self):
@@ -940,6 +958,15 @@ class ProjectExplorerTests(FinanceViewTestCase):
         self.assertContains(response, "Total cost")
         self.assertContains(response, "8,000.00")   # rolled up from the child
         self.assertContains(response, "all fiscal years")
+
+    def test_a_projection_entry_carries_the_bar(self):
+        """Every list of money marks a Projection row, in words too for a screen reader."""
+        url = reverse('finance:projects-detail', args=[self.parent.pk]) + '?fy=2026'
+        self.assertNotContains(self.client.get(url), 'lnl-row-projection')
+        ParsedTransaction.objects.update(is_projection=True)
+        page = self.client.get(url)
+        self.assertContains(page, '<tr class="lnl-row-projection">')
+        self.assertContains(page, '<span class="visually-hidden">(Projection)</span>')
 
     def test_ledger_below_respects_the_fiscal_year_filter(self):
         response = self.client.get(

@@ -7,9 +7,11 @@
 
 {% block title %}My calls | Lens and Lights at WPI{% endblock %}
 {% block page_title %}My calls{% endblock %}
+{# The event goes under the title, where a long name fits on a phone, and the button stays two words. #}
+{% block page_sub %}{% if checked_in.event %}You're checked in to {{ checked_in.event }}.{% endif %}{% endblock %}
 {% block page_actions %}
     {% if checked_in %}
-        <a class="btn btn-primary" href="{% url 'events:crew-checkout' %}">Check out of {{ checked_in.event }}</a>
+        <a class="btn btn-primary" href="{% url 'events:crew-checkout' %}">Check out</a>
     {% else %}
         <a class="btn btn-primary" href="{% url 'events:crew-checkin' %}">Check in</a>
     {% endif %}

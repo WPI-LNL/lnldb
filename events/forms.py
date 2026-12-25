@@ -31,6 +31,7 @@ from easymde.widgets import EasyMDEEditor
 from accounts.lookups import load_picked
 from data.forms import (DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, SavedLinesFirst, Section,
                         SplitDateTimeField, form_footer)
+from data.templatetags.lnldb_tags import format_range
 from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent, CalendarNote, Category, CCReport, ClientCategory, CrewNote, CrewSignup,
                            Discount, Event, Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
@@ -201,7 +202,7 @@ class IOrgForm(FieldAccessForm):
         fields = ('name', 'category', 'exec_email', 'address', 'phone', 'associated_orgs',
                   'workday_fund', 'worktag', 'user_in_charge', 'associated_users', 'notes', 'delinquent')
 
-    user_in_charge = AutoCompleteSelectField('Users')
+    user_in_charge = AutoCompleteSelectField('Users', label="Person in charge")
     associated_orgs = AutoCompleteSelectMultipleField('Orgs', required=False)
     associated_users = AutoCompleteSelectMultipleField('Users', required=False)
     worktag = forms.CharField(required=False, help_text='Ends in two letters, such as -AG, -CC, -GF, -GR or -DE')
@@ -882,7 +883,7 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
                                    help_text="Officers only until it's confirmed, then it opens up by kind. Pick one "
                                              "to keep it.")
     contact = AutoCompleteSelectField('Users', required=False)
-    lnl_contact = AutoCompleteSelectField('Members', required=False)
+    lnl_contact = AutoCompleteSelectField('Members', required=False, label="LNL contact")
     org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Clients")
     billing_org = AutoCompleteSelectField('Orgs', required=False, label="Payer")
     datetime_setup_complete = SplitDateTimeField(
@@ -1257,11 +1258,6 @@ class OrgXFerForm(forms.ModelForm):
         self.helper.form_action = ''
         self.helper.layout = Layout(
             'new_user_in_charge',
-            HTML(
-                '<p class="text-muted">'
-                'This form will transfer ownership of this Organization to another user associated '
-                'with the Organization. A confirmation E-Mail will be sent with a link to confirm the '
-                'transfer.</p>'),
             FormActions(
                 Submit('save', 'Submit transfer'),
             )
@@ -1269,6 +1265,10 @@ class OrgXFerForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
         self.fields['new_user_in_charge'].queryset = org.associated_users.exclude(id=org.user_in_charge_id)
+        self.fields['new_user_in_charge'].label = "New owner"
+        self.fields['new_user_in_charge'].help_text = (
+            "Someone already among its people. A link that finishes the transfer is emailed to the current owner "
+            "and to its email address.")
 
     def save(self, commit=True):
         obj = super().save(commit=False)
@@ -1379,7 +1379,7 @@ class MKHoursForm(forms.ModelForm):
             same |= Q(service=service)  # the database allows one row per service, whatever its category says
         # An empty row is what an old check-in left behind. It holds nothing, so it gives way.
         if self.event.hours.filter(same, user=user, hours__isnull=False).exclude(pk__in=[self.instance.pk, *self.going]).exists():
-            raise ValidationError("User already has hours for this category/service. Edit those instead")
+            raise ValidationError("This person already has hours for this category or service. Edit those instead.")
 
     def validate_unique(self):
         """``clean`` asks this, and Django's own check doesn't know which rows give way."""
@@ -1401,7 +1401,7 @@ class MKHoursForm(forms.ModelForm):
         model = Hours
         fields = ('user', 'hours', 'category', 'service')
 
-    user = AutoCompleteSelectField('Users', required=True)
+    user = AutoCompleteSelectField('Users', required=True, label="Member")
     hours = forms.DecimalField(min_value=decimal.Decimal("0.00"))
     category = ModelChoiceField(queryset=Category.objects.all(), required=False)
     service = ModelChoiceField(queryset=Service.objects.all(), required=False)  # narrowed to the event's in __init__
@@ -1619,6 +1619,9 @@ class SignupForm(forms.ModelForm):
         parts = signup.event.occurrences.all()
         if parts:
             self.fields['occurrences'].queryset = parts
+            # The page is already about the event, so a part goes by its own name and when it is
+            self.fields['occurrences'].label_from_instance = lambda part: "%s, %s" % (
+                part.name, format_range(part.start, part.end))
             self.fields['occurrences'].label = "Which parts?"
             self.fields['occurrences'].help_text = "Tick none if you aren't sure yet."
         else:
@@ -2324,14 +2327,15 @@ class CheckoutHoursForm(forms.Form):
 class BulkCheckinForm(forms.Form):
     """The ID swipe box for checking crew in and out at the door, with the result of the last swipe above it. The
     box is a password field so the ID number isn't shown on screen."""
-    secure_widget = forms.PasswordInput(attrs={'autofocus': 'autofocus'})
+    # A phone shows its number pad, and no browser offers to save an ID number as a password
+    secure_widget = forms.PasswordInput(attrs={'autofocus': 'autofocus', 'inputmode': 'numeric', 'autocomplete': 'off'})
     id = forms.IntegerField(required=True, label="Scan or swipe WPI ID", widget=secure_widget)
 
     #: What to say after a swipe: the alert's color and its words.
     RESULTS = {
         'checkin-success': ('success', "Welcome {{ form.user_name }}"),
-        'checkin-fail': ('danger', "Checkin Failed - User is checked into another event"),
-        'not-involved': ('warning', "Checkin Failed - Only the people working on this event can check in to it. A crew "
+        'checkin-fail': ('danger', "Not checked in. They are checked in to another event."),
+        'not-involved': ('warning', "Not checked in. Only the people working on this event can check in to it. A crew "
                                     "chief can add their hours afterwards."),
         'checkout-success': ('success', "Bye. Thanks for your help!"),
         'fail': ('danger', "Invalid ID"),

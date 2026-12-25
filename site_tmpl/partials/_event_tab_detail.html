@@ -4,7 +4,7 @@
 {% load permissionif %}
 {% comment %}
     The event page's Detail tab. Drawn by uglydetail.html (events.views.flow.viewevent). Needs `event` and
-    `request`, and `sees_survey`.
+    `request`, and `sees_survey` with `survey_plan`.
 {% endcomment %}
 <div id="home" class="tab-pane active">
     {% comment %}
@@ -54,7 +54,7 @@
                     </tr>
                     <tr>
                         <th>Phone</th>
-                        <td>{{ event.contact.phone|or_dash }}</td>
+                        <td>{% if event.contact.phone %}<a href="tel:{{ event.contact.phone }}">{{ event.contact.phone }}</a>{% else %}{{ None|or_dash }}{% endif %}</td>
                     </tr>
                     <tr>
                         <th>Email</th>
@@ -114,7 +114,7 @@
                     </tr>
                     {% if event.cancelled %}
                     <tr>
-                        <th>Canceled</th>
+                        <th>{% if event.state == 'declined' %}Declined{% else %}Canceled{% endif %}</th>
                         <td>
                             {% if event.called_off_change.known %}
                                 {% if event.called_off_change.by %}{% person_link event.called_off_change.by %} on {% endif %}{{ event.called_off_change.at|when }}
@@ -125,7 +125,7 @@
                     </tr>
                     {% permission request.user has 'events.event_view_sensitive' of event %}
                         <tr>
-                            <th>Why it was canceled</th>
+                            <th>Why it was {% if event.state == 'declined' %}declined{% else %}canceled{% endif %}</th>
                             <td>{{ event.cancelled_reason|or_dash }}</td>
                         </tr>
                     {% endpermission %}
@@ -144,7 +144,7 @@
                             </tr>
                         {% endif %}
                     {% endpermission %}
-                    {% if event.closed %}
+                    {% if event.state == 'closed' %}
                         <tr>
                             <th>Closed</th>
                             <td>
@@ -159,15 +159,7 @@
                     {% if sees_survey %}
                         <tr>
                             <th>Survey</th>
-                            <td>
-                                {% if event.survey_sent %}
-                                    Sent
-                                {% elif event.send_survey and event.kind.client_facing and not event.kind.priced_by_gear and not event.lnl_own %}
-                                    Will be sent
-                                {% else %}
-                                    Will not be sent
-                                {% endif %}
-                            </td>
+                            <td>{{ survey_plan }}</td>
                         </tr>
                     {% endif %}
                 </table>

@@ -80,8 +80,8 @@
                     {% with down='-'|add:field.name %}
                     <th scope="col" data-col="{{ field.name }}"{% if request.GET.sort == field.name %} aria-sort="ascending"{% elif request.GET.sort == down %} aria-sort="descending"{% endif %}>
                         {% if field.sortable %}
-                            {# One click sorts by the column, a second reverses it; the arrow shows which way. #}
-                            <a class="lnl-sort" href="{% if request.GET.sort == field.name %}{% append_to_get sort=down page=None %}{% else %}{% append_to_get sort=field.name page=None %}{% endif %}">{{ field.label }}{% if request.GET.sort == field.name %} <i class="bi bi-arrow-up" aria-label="(A to Z)"></i>{% elif request.GET.sort == down %} <i class="bi bi-arrow-down" aria-label="(Z to A)"></i>{% endif %}</a>
+                            {# One click sorts by the column, a second reverses it; the arrow shows which way, and aria-sort on the heading says it. #}
+                            <a class="lnl-sort" href="{% if request.GET.sort == field.name %}{% append_to_get sort=down page=None %}{% else %}{% append_to_get sort=field.name page=None %}{% endif %}">{{ field.label }}{% if request.GET.sort == field.name %} <i class="bi bi-arrow-up" aria-hidden="true"></i>{% elif request.GET.sort == down %} <i class="bi bi-arrow-down" aria-hidden="true"></i>{% endif %}</a>
                         {% else %}{{ field.label }}{% endif %}
                     </th>
                     {% endwith %}

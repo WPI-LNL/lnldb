@@ -23,11 +23,6 @@ from projection import film_showings
 from projection.models import FilmShowing, PitInstance, PITLevel, Projectionist, PitRequest, Night
 
 
-#: What each picker here has always been given: a string where jQuery UI wants an object, naming an element no page has.
-#: Kept as it is until the three forms are looked at in a browser, since the dropdown may open elsewhere without it.
-_PICKER = {'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"}
-
-
 class ProjectionistUpdateForm(forms.ModelForm):
     """A projectionist's license number and expiry."""
 
@@ -40,7 +35,7 @@ class ProjectionistUpdateForm(forms.ModelForm):
             'license_number',
             Field('license_expiry', css_class="datepick"),
             # Empties the expiry (form_crispy_projection.html); under the box, where it can't crowd it.
-            HTML('<button type="button" id="resetdate" class="btn btn-outline-secondary mb-3">Reset date</button>'),
+            HTML('<button type="button" id="resetdate" class="btn btn-outline-secondary mb-3">Clear date</button>'),
         )
         super().__init__(*args, **kwargs)
 
@@ -66,7 +61,7 @@ class ProjectionistForm(forms.ModelForm):
         )
         super().__init__(*args, **kwargs)
 
-    user = AutoCompleteSelectField('Users', required=True, plugin_options=_PICKER)
+    user = AutoCompleteSelectField('Users', required=True)
 
     class Meta:
         model = Projectionist
@@ -109,7 +104,7 @@ class BulkUpdateForm(forms.Form):
         )
         super().__init__(*args, **kwargs)
 
-    users = AutoCompleteSelectMultipleField('Users', required=True, plugin_options=_PICKER)
+    users = AutoCompleteSelectMultipleField('Users', required=True)
     date = forms.DateField()
     pit_level = forms.ModelChoiceField(queryset=PITLevel.objects.all(), empty_label=None, label="PIT level")
 
@@ -238,9 +233,9 @@ class BulkCreateForm(forms.Form):
                                         'aren&rsquo;t advertised, such as the CS department&rsquo;s weekly film.</span>'))))
     showing = forms.ChoiceField(label="Who is showing the films?", initial=LNL, widget=forms.RadioSelect,
                                 choices=((LNL, "LNL"), (CLIENT, "Another organization")))
-    contact = AutoCompleteSelectField('Users', required=True, label="Requester", plugin_options=_PICKER)
+    contact = AutoCompleteSelectField('Users', required=True, label="Requester")
     billing = AutoCompleteSelectField('Orgs', required=False, label="Payer", show_help_text=False,
-                                      help_text="Billed for the showings, a bill for each week.", plugin_options=_PICKER)
+                                      help_text="Billed for the showings, a bill for each week.")
     sga_funded = forms.BooleanField(label="SGA-funded", required=False,
                                     help_text="For another organization whose showings SGA covers in full.")
     gets_rights = forms.BooleanField(
@@ -293,11 +288,11 @@ class DateEntryFormSetBase(forms.Form):
 
         super().__init__(*args, **kwargs)
 
-        self.fields['date'].widget.attrs['readonly'] = True
         for field in self.fields.values():
             field.widget.attrs['aria-label'] = field.label  # its column's heading says it only to people who can see it
 
-    date = forms.DateField(label="Saturday")
+    # Nobody types the week's Saturday: the page writes it out, and this box only sends it back.
+    date = forms.DateField(label="Saturday", widget=forms.HiddenInput)
     # Wide enough to read a title on a phone, where the table scrolls sideways
     name = forms.CharField(required=False, label="Film", widget=forms.TextInput(attrs={'style': 'min-width: 12rem'}))
 

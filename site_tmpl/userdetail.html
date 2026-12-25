@@ -157,7 +157,7 @@
                     {% endif %}
                     {% if perms.accounts.change_membership %}
                         <tr>
-                            <th colspan="2"><a class="btn btn-outline-secondary" href="{% url "accounts:officer-photo" u.pk %}">Update officer photo</a></th>
+                            <td colspan="2"><a class="btn btn-outline-secondary" href="{% url "accounts:officer-photo" u.pk %}">Update officer photo</a></td>
                         </tr>
                     {% endif %}
                 {% endif %}
@@ -220,7 +220,7 @@
                 {% for t in trainings %}
                     <div class="card">
                         <div class="card-header">
-                            <span><a href="{% url 'members:training:session' t.training.pk %}">{{ t.training }}</a>
+                            <span class="card-title mb-0"><a href="{% url 'members:training:session' t.training.pk %}">{{ t.training }}</a>
                             {% include 'partials/_training_standing.html' %}</span>
                         </div>
                         <div class="card-body">

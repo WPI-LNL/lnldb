@@ -31,6 +31,9 @@ How it works
   Calendar files carry a link back to the page (``events.cal.generate_ics``, shared with events).
 - **Closed minutes and closed attachments** need ``meetings.view_mtg_closed`` everywhere: on the meeting's page and its
   edit form, in search, to open, change or remove a file, and in the admin, which leaves them out for anyone else.
+- **An attachment's own page** (``forms.MtgAttachmentEditForm``) renames it, replaces its file, and opens or closes it.
+  It names the file as it was uploaded, as a link to its download page, never by where it is stored, and an empty file
+  box keeps the file.
 - **Events in notices** always pass through ``meetings.models.notice_events``, which keeps only Public events that are
   neither called off nor billed, and drops tests. The notice pickers use it, and so do saved notices when they are
   drawn again, in the email, on its web version and on the meeting page's *Emails* tab. That page's *Events* tab goes
@@ -48,15 +51,18 @@ How it works
   time, so it warns with a link to the notice (``notices.warn_if_waiting``).
 - **A new notice's defaults:** it goes to the mailing list ticked *Default* in the admin
   (``TargetEmailList.is_default``, LNL General Body); the events from the meeting on start ticked and those before it
-  don't; and a meeting notice's subject and message start from its letter (:doc:`emails`). Lists are made only in the
-  admin, never by code.
+  don't; each event is offered with its day before its name, since a film's nights share a name; and a meeting notice's
+  subject and message start from its letter (:doc:`emails`). Lists are made only in the admin, never by code.
 - **24 hours' notice:** the bylaws ask for a meeting notice at least 24 hours before General and Exec meetings, the
   types with ``MeetingType.notice_required`` (*Needs 24 hours' notice* in the admin). A notice for one that goes out
   later is saved and sent with a warning, never refused. 48 hours before such a meeting with no meeting notice written
   or scheduled, the ``nudge-meeting-notices`` job emails the Secretary's list (``EMAIL_TARGET_S``) once
   (``Meeting.notice_nudged``), and again if the meeting is put off to more than 48 hours away.
-- **Active members**: the meeting page says "N of M active members came", and the list has an Active members column.
-  "Active" means someone is in the Active group *today*, because group history is not kept.
+- **Active members**: the meeting page says "N of M active members came" once someone has signed in, and the list has
+  an Active members column.
+  "Active" means someone is in the Active group *today*, because group history is not kept. A name in the list of who
+  came links to the profile only for someone it opens for (``accounts.perms.open_profiles``): someone new who signed in
+  before becoming a member is named without a link, except to whoever may open every profile.
 - **Attendance picker** (``accounts.lookups.AttendeeLookup``, registered as ``Attendees``) matches first and last
   names. It falls back to nicknames and usernames only when no name matches, and then to WPI's directory.
 

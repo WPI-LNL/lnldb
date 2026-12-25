@@ -3,6 +3,9 @@
     offer taking each out of its group.
 {% endcomment %}
 {% load lnldb_tags projection_marks status_marks %}
+{% if not events %}
+<p class="lnl-empty mb-4">No events yet.</p>
+{% else %}
 <div class="lnl-table-wrap mb-4">
     <table class="table lnl-table lnl-stack-table event-list">
         <thead><tr>
@@ -27,9 +30,8 @@
                     </td>
                 {% endif %}
             </tr>
-        {% empty %}
-            <tr><td colspan="5" class="text-body-secondary">No events yet.</td></tr>
         {% endfor %}
         </tbody>
     </table>
 </div>
+{% endif %}

@@ -414,7 +414,7 @@
                                     {% if transfer.kind == 'transfer' %}
                                         {% permission request.user has 'finance.edit_subledger' %}
                                             <form method="post" action="{% url 'finance:transfer-delete' transfer.pk %}"
-                                                  data-confirm="Take this transfer back?">
+                                                  data-confirm="Take this transfer back?" data-confirm-danger>
                                                 {% csrf_token %}
                                                 <button type="submit" class="btn btn-link text-danger lnl-x" title="Take this transfer back" aria-label="Take this transfer back">&times;</button>
                                             </form>

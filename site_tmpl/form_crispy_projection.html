@@ -9,18 +9,15 @@
 {% block page %}
     <div class="row">
         <div class="col-md-12">
-                <form method="post" action="" class="form-horizontal lnl-form-page">
+                <form method="post" action="" class="lnl-form-page">
                 {% crispy form %}
                 <hr>
-                <div>
-					{% if formset %}{% formset_table formset add_label="Add a PIT" pit_level="PIT level" created_on="Created on" valid="Valid" %}{% endif %}
-					<p class="text-muted">Pressing <em>Delete projectionist</em> below will delete all of the information you see on this page and
-					they will no longer be listed in the projectionist list.</p>
-					<div class="form-actions">
-						<input name="submit" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit"> 
-						{% if pk %}<a class="btn btn-link text-danger" href="{% url "projection:remove" pk %}" data-confirm="Delete everything on this page? They stop being listed as a projectionist. This can't be undone." data-confirm-danger data-confirm-post>Delete projectionist</a> {% endif %}
-					</div>
-				</div>
+                {# What Delete projectionist takes with it is said once, by the question it asks. #}
+                {% if formset %}{% formset_table formset add_label="Add a PIT" pit_level="PIT level" created_on="Date passed" valid="Valid" %}{% endif %}
+                <div class="lnl-form-actions">
+                    <input name="submit" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit">
+                    {% if pk %}<a class="btn btn-link text-danger" href="{% url "projection:remove" pk %}" data-confirm="Delete everything on this page? They stop being listed as a projectionist. This can't be undone." data-confirm-button="Delete projectionist" data-confirm-danger data-confirm-post>Delete projectionist</a>{% endif %}
+                </div>
             </form>
             {% include 'partials/_form_cancel.html' %}
         </div>

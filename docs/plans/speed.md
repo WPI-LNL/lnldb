@@ -64,3 +64,4 @@ So what changed is a poor connection and a dev server. On a fast line the pages 
 
 - 2026-12-24: measured, and S1 to S4 built. Checked in a plain Chrome: the calendar asks the feed only for the months either side of what it came with, and a tab the pointer rested on opens from the copy already fetched. The editor's built-in browser does not fetch ahead, so that part can only be seen in Chrome or Edge.
 - 2026-12-24: S7 and S8, after asking the maintainer. The whole suite passes but for the three tests that always fail on Windows.
+- 2026-12-24: a fault S1 brought, found and fixed in the fourth deep review. The months a page comes with hold their neighbors' entries too, so a phone's calendar list drew a break that was already over on the 1st of the month: the list moves a break that began before its first day to that day, and now leaves one that ended before it where it was (`asStretch` in `static/js/lnl-calendar.js`, with a test in `data/tests/test_front_end.py`).

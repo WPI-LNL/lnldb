@@ -120,12 +120,13 @@ def hours_bulk_admin(request, id):
     # A closed event still takes hours: it may have closed by itself before everyone's were in.
     if not request.user.has_perm('events.edit_event_hours', event) or not can_view(request.user, event):
         raise PermissionDenied
-    return hours_bulk_page(request, event, event.get_absolute_url(), oldevent=isinstance(event, Event))
+    # Named after the button that leads here, on the event's page.
+    return hours_bulk_page(request, event, event.get_absolute_url(), msg="Edit hours", oldevent=isinstance(event, Event))
 
 
 def hours_bulk_page(request, event, back, **context):
     """Hours for many people at once, for an officer here and for a crew chief in ``my.hours_bulk``, who each check who
-    may open it. Saving goes ``back``."""
+    may open it. Saving goes ``back``. The title is the button's that leads here: "Add hours" on a chief's Crew hours."""
     mk_hours_formset = inlineformset_factory(BaseEvent, Hours, formset=HoursFormSet, exclude=[])
     mk_hours_formset.form = curry_class(MKHoursForm, event=event, typed_by=request.user)
     if request.method == 'POST':
@@ -135,7 +136,7 @@ def hours_bulk_page(request, event, back, **context):
             return HttpResponseRedirect(back)
     else:
         formset = mk_hours_formset(instance=event)
-    return render(request, 'formset_hours_bulk.html', {'msg': "Bulk hours entry", 'event': event, 'formset': formset,
+    return render(request, 'formset_hours_bulk.html', {'msg': "Add hours", 'event': event, 'formset': formset,
                                                        **context})
 
 
@@ -420,7 +421,28 @@ def viewevent(request, id):
     context['sees_survey'] = surveys.may_see_results(user, event)
     if context['sees_survey']:
         context['survey'] = surveys.results(event)
+        context['survey_plan'] = _survey_plan(event)
+    # Whether the More menu has anything in it for this person. An empty one is left out.
+    context['more_menu'] = bool(
+        context['steps']['more'] or getattr(event, 'event_id', None) or user.has_perm('events.add_raw_event')
+        or user.has_perm('events.view_event_reports', event))
     return render(request, 'uglydetail.html', context)
+
+
+def _survey_plan(event):
+    """What the Detail tab says of the client's survey. "Will be sent" only while ``surveys.due`` can still pick the
+    event up: it wasn't called off, its requester has an email address, and it didn't end too long ago."""
+    if not isinstance(event, Event2019):
+        return "Will not be sent"
+    if event.survey_sent:
+        return "Sent"
+    if not (event.send_survey and event.kind.client_facing
+            and not event.kind.priced_by_gear and not event.lnl_own and not event.cancelled
+            and event.datetime_end >= timezone.now() - surveys.SEND_WITHIN):
+        return "Will not be sent"
+    if not (event.contact and event.contact.email):
+        return "Will not be sent: the requester has no email address"
+    return "Will be sent"
 
 
 def _load_event_page(event, sees_prices):

@@ -9,25 +9,27 @@
 
 {% block page %}
     {% if members %}
-        <div class="table-responsive">
-            <table class="table">
+        <div class="lnl-table-wrap">
+            <table class="table table-hover align-middle lnl-table lnl-stack-table">
                 <thead><tr>
                     <th scope="col">Name</th>
-                    <th scope="col" class="text-end">Reports due</th>
-                    <th scope="col" class="text-end">Missing</th>
-                    <th scope="col" class="text-end">Share missing</th>
+                    <th scope="col" class="lnl-num">Reports due</th>
+                    <th scope="col" class="lnl-num">Missing</th>
+                    <th scope="col" class="lnl-num">Share missing</th>
                 </tr></thead>
+                <tbody>
                 {% for member in members %}
                     <tr>
-                        <td class="text-break"><a href="{% url 'accounts:detail' member.person.pk %}">{{ member.person }}</a></td>
-                        <td class="text-end">{{ member.led }}</td>
-                        <td class="text-end">{{ member.missing }}</td>
-                        <td class="text-end">{{ member.percent }}%</td>
+                        <td data-col="title"><a href="{% url 'accounts:detail' member.person.pk %}">{{ member.person }}</a></td>
+                        <td class="lnl-num" data-label="Reports due">{{ member.led }}</td>
+                        <td class="lnl-num" data-label="Missing">{{ member.missing }}</td>
+                        <td class="lnl-num" data-label="Share missing">{{ member.percent }}%</td>
                     </tr>
                 {% endfor %}
+                </tbody>
             </table>
         </div>
     {% else %}
-        <p class="lnl-empty">No reports owed.</p>
+        <p class="lnl-empty-state">No reports owed.</p>
     {% endif %}
 {% endblock %}

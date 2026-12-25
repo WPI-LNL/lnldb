@@ -140,7 +140,7 @@
                 <div class="card">
                     <div class="card-header">Entries ({{ slices|length }})</div>
                     <div class="lnl-table-wrap">
-                        <table class="table table-hover lnl-table">
+                        <table class="table table-hover lnl-table lnl-stack-table lnl-stack-side-actions">
                             <thead>
                                 <tr>
                                     <th>Description</th>
@@ -154,10 +154,10 @@
                             <tbody>
                                 {% for entry in slices %}
                                     <tr class="{% if entry.is_projection %}lnl-row-projection{% endif %}">
-                                        <td><a href="{% url 'finance:entry-detail' entry.pk %}">
-                                            {{ entry.description|default:"(untitled)" }}</a></td>
-                                        <td class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
-                                        <td>
+                                        <td data-col="title"><a href="{% url 'finance:entry-detail' entry.pk %}">
+                                            {{ entry.description|default:"(untitled)" }}</a>{% if entry.is_projection %} <span class="visually-hidden">(Projection)</span>{% endif %}</td>
+                                        <td class="lnl-num {{ entry.amount|money_class }}" data-label="Amount">{{ entry.amount|money }}</td>
+                                        <td data-label="Routing">
                                             {% if entry.is_revenue %}
                                                 {% if entry.linked_event %}{{ entry.linked_event.event_name }}
                                                 {% elif entry.linked_multibill %}<a href="{% url 'finance:multibill-detail' entry.linked_multibill.pk %}">{{ entry.linked_multibill.display_name }}</a> <span class="lnl-tag">Multi-bill</span>
@@ -182,9 +182,9 @@
                                                 {% endif %}
                                             {% endif %}
                                         </td>
-                                        <td>{% if entry.project_tag %}{{ entry.project_tag.name }}{% else %}<span class="lnl-na">—</span>{% endif %}</td>
-                                        <td>{{ entry|status_badge }}</td>
-                                        <td class="text-end">
+                                        <td data-label="Project">{% if entry.project_tag %}{{ entry.project_tag.name }}{% else %}<span class="lnl-na">—</span>{% endif %}</td>
+                                        <td data-label="Status">{{ entry|status_badge }}</td>
+                                        <td class="text-end" data-col="actions">
                                             {% if can_edit %}
                                                 <a href="{% url 'finance:entry-delete' entry.pk %}"
                                                    class="btn btn-link text-danger lnl-x" title="Remove this entry" aria-label="Remove this entry">&times;</a>

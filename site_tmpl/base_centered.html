@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}{{ title|default_if_none:'WPI Lens and Lights' }}{% endblock %}</title>
+    <title>{% block title %}{{ title|default:'WPI Lens and Lights' }}{% endblock %}</title>
     {% include "partials/_vendor_assets.html" with no_pickers=True %}
     <link rel="stylesheet" href="{% static 'css/centered.css' %}">
     {% include "partials/_icons.html" %}

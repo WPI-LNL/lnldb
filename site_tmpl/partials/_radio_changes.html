@@ -8,7 +8,7 @@
     <tbody>
     {% for entry in log %}
         <tr>
-            <td data-col="title">{{ entry.on|when }}</td>
+            <td data-col="title" class="text-nowrap">{{ entry.on|when }}</td>
             <td data-label="Radio">{{ entry.radio }}{% if entry.radio.owner %} <span class="text-body-secondary">({{ entry.radio.owner }})</span>{% endif %}</td>
             <td data-label="What">{{ entry.get_kind_display }}{% if entry.to %} to {{ entry.to }}{% endif %} by {{ entry.by }}</td>
             <td data-label="Note">{{ entry.note|default:"" }}{% if not entry.note %}<span class="lnl-na">&mdash;</span>{% endif %}</td>

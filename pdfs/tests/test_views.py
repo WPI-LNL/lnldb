@@ -1,6 +1,7 @@
 """The PDF pages: workorders, bills, quotes and credits, alone and several in one file, who may open them, which
 files a page may pull in, and how many queries they take."""
 import datetime
+import decimal
 
 from django.conf import settings
 from django.contrib.auth.models import Permission
@@ -20,7 +21,7 @@ from events import documents
 from data.tests.util import ViewTestCase
 from events.tests.generators import mark, EventFactory, Event2019Factory, OrgFactory, UserFactory, ServiceFactory
 from events.models import ExtraInstance, Extra, get_host, Category, Organization, Lighting, ServiceInstance, \
-    Pricelist, Discount, Document, Fee, DiscountPrice, FeePrice, Rental, Quote
+    Pricelist, Discount, Document, Event2019, Fee, DiscountPrice, FeePrice, Rental, Quote
 from projection.models import PITLevel, PitInstance, Projectionist
 from .. import views
 
@@ -181,6 +182,42 @@ class PdfViewTest(TestCase):
         html_response = self.client.get(reverse('events:pdf', args=[self.e.pk]), {'raw': True})
         self.assertEqual(html_response.status_code, 200)
         self.assertContains(html_response, "WPI Lens and Lights Workorder")
+
+    def test_a_workorder_with_nothing_booked_has_no_empty_event_type(self):
+        self.assertContains(self.client.get(reverse('events:pdf', args=[self.e3.pk]), {'raw': True}), 'Event Type')
+        self.assertNotContains(self.client.get(reverse('events:pdf', args=[self.e4.pk]), {'raw': True}), 'Event Type')
+
+    def test_an_old_style_bill_has_no_heading_over_nothing(self):
+        """A client reads it: no None for a worktag nobody gave, and no Overview with nothing under it."""
+        from django.utils.formats import date_format
+        Event2019.objects.filter(pk=self.e4.pk).update(worktag=None, description=None)
+        url = reverse('events:bills:pdf', args=[self.e4.pk]) + '?raw=1'
+        page = self.client.get(url)
+        for words in ('None', 'Billed Account:', 'Overview:'):
+            self.assertNotContains(page, words)
+        # The day it was made is written as the rest of the bill writes a day: no "May." or "Dec."
+        self.assertContains(page, 'Generated Date:</b> %s</p>' % date_format(timezone.localtime(), 'M j, Y'))
+        Event2019.objects.filter(pk=self.e4.pk).update(worktag='1234-AG', description='A show in the quad')
+        page = self.client.get(url)
+        self.assertContains(page, '<b>Billed Account:</b>')
+        self.assertContains(page, '1234-AG')
+        self.assertContains(page, 'Overview:</b> A show in the quad')
+
+    def test_a_groups_document_writes_a_credit_as_an_invoice_does(self):
+        """-$25.00, never $-25.00: an event can come to less than nothing when a credit is larger than its charges."""
+        from types import SimpleNamespace
+        from django.template.loader import render_to_string
+        event = SimpleNamespace(datetime_start=timezone.now(), event_name='Spring Show', location='Example Hall',
+                                is_sga_funded=False, cost_total=decimal.Decimal('-25'))
+        page = render_to_string('pdf_templates/group-document.html', {
+            'group': 'Spring Week', 'document': 'QUOTE', 'events': [event], 'total': decimal.Decimal('1234.5')})
+        self.assertIn('<td>-$25.00</td>', page)
+        self.assertIn('$1,234.50', page)
+        self.assertNotIn('$-', page)
+        # Nobody is named as paying, so there is no "For:" with nothing after it.
+        self.assertNotIn('For:', page)
+        self.assertIn('For:', render_to_string('pdf_templates/group-document.html', {
+            'group': SimpleNamespace(payer='Example Club'), 'document': 'QUOTE', 'events': [event], 'total': 0}))
 
     def test_pdf_bill(self):
         response = self.client.get(reverse("events:bills:pdf", args=[self.e.pk]))
@@ -454,6 +491,18 @@ class QueryTests(ViewTestCase):
                     PitInstance.objects.create(projectionist=person, pit_level=licensed,
                                                created_on=timezone.now().date())
         self.assertQueriesHold(reverse('projection:pdf') + '?raw=1', add)
+        # A name and "(license expired)" fit on one line: the names' column is wider than a level's.
+        self.assertContains(self.client.get(reverse('projection:pdf') + '?raw=1'), '<th width="28%" align="left"> Name </th>')
+
+    def test_the_projectionist_list_is_in_the_order_of_the_pages(self):
+        """ By last name, then first, as Projectionists lists them: it was in the order the rows were made. """
+        level = PITLevel.objects.create(name_short='P1', name_long='PIT 1', ordering=1)
+        for first, last in (('Pat', 'Zimmer'), ('Sam', 'Abbott'), ('Alex', 'Zimmer'), ('Lee', 'Moreno')):
+            person = Projectionist.objects.create(user=UserFactory.create(first_name=first, last_name=last))
+            PitInstance.objects.create(projectionist=person, pit_level=level, created_on=timezone.now().date())
+        page = self.client.get(reverse('projection:pdf') + '?raw=1').content.decode()
+        found = sorted(('Sam Abbott', 'Lee Moreno', 'Alex Zimmer', 'Pat Zimmer'), key=page.index)
+        self.assertEqual(found, ['Sam Abbott', 'Lee Moreno', 'Alex Zimmer', 'Pat Zimmer'])
 
     @override_settings(PERMISSION_CHECK_PERMISSION_PRESENCE=False)
     def test_bills_in_one_pdf(self):

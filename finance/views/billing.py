@@ -87,6 +87,9 @@ class BillingPageMixin:
         context = super().get_context_data(**kwargs)
         context.update(_billing_context(self.request, h2=self.msg, cancel_url=self.get_back_url(),
                                         back_label=self.back_label))
+        # The event the bill is for, named under the title: "New bill" alone does not say whose.
+        billing = getattr(self, 'billing', None)
+        context['bill_event'] = getattr(self, 'event', None) or (billing.event if billing else None)
         return context
 
 

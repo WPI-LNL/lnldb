@@ -53,12 +53,16 @@
     </div>
     <div class="col-md-6">
         <h2 class="lnl-section-title">Hours</h2>
+        {% with hours=event.hours.all %}
+        {% if not hours %}
+        <p class="lnl-empty">No hours entered.</p>
+        {% else %}
         <table class="table">
             <thead><tr>
                 <th scope="col">Member</th>
                 <th scope="col" class="text-end">Hours</th>
             </tr></thead>
-            {% for hour in event.hours.all %}
+            {% for hour in hours %}
                 <tr>
                     <td><a href="{% url "accounts:detail" hour.user.id %}">{{ hour.user }}</a></td>
                     <td class="lnl-num">
@@ -70,10 +74,10 @@
                         {% endif %}
                     </td>
                 </tr>
-            {% empty %}
-                <tr><td colspan="2" class="text-body-secondary">No hours entered.</td></tr>
             {% endfor %}
         </table>
+        {% endif %}
+        {% endwith %}
     </div>
 </div>
 <div class="row mt-4">

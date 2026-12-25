@@ -14,13 +14,13 @@
     {% for item in events %}{% with event=item.event %}
         <section class="card mb-3 lnl-form-page {{ event|projection_class:films }}" id="event-{{ event.pk }}">
             <div class="card-header"><h2 class="card-title"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}</h2>
-                <div class="small text-body-secondary">{{ event.datetime_nice }} · {{ event.location }}{% with services=event.service_categories %}{% if services %} · {{ services }}{% endif %}{% endwith %}</div></div>
+                <div class="small text-body-secondary">{{ event.datetime_nice }}&nbsp;· {{ event.location }}{% with services=event.service_categories %}{% if services %}&nbsp;· {{ services }}{% endif %}{% endwith %}</div></div>
             {# One line per wanted job. "I'm interested" opens the note box under it, where the one blue button is. #}
             <ul class="lnl-openings">
                 {% for opening in item.openings %}
                     <li class="lnl-opening">
                         <div class="lnl-opening-what">
-                            <span><strong>{{ opening.job }}</strong>{% if opening.position.call_time %} <span class="text-body-secondary">· call {{ opening.position.call_time|when }}</span>{% endif %}</span>
+                            <span><strong>{{ opening.job }}</strong>{% if opening.position.call_time %}<span class="text-body-secondary">&nbsp;· <span class="text-nowrap">call {{ opening.position.call_time|when }}</span></span>{% endif %}</span>
                             {% if opening.mine %}<span class="lnl-tag lnl-tag-ok">You asked for this</span>{% endif %}
                             {% if sees and opening.interested %}<a href="{% url 'events:position-candidates' opening.position.pk %}">{{ opening.interested }} interested</a>{% endif %}
                         </div>

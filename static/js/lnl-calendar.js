@@ -107,6 +107,9 @@
     function asStretch(raw, inList, firstDay) {
         if (raw.kind !== 'academic' || !raw.end || (dayOf(raw.end) - dayOf(raw.start)) / 864e5 <= 1) { return raw; }
         if (!inList) { return Object.assign({}, raw, {display: 'background', className: raw.className + ' cal-stretch'}); }
+        // One over before the first day in sight is not this list's to move there. The months a page comes with hold
+        // their neighbors' entries too, and a break that ended last month was drawn on this month's first day.
+        if (raw.end.slice(0, 10) <= firstDay) { return raw; }
         var last = dayOf(raw.end);
         last.setUTCDate(last.getUTCDate() - 1);
         var start = raw.start.slice(0, 10) < firstDay ? firstDay : raw.start.slice(0, 10);

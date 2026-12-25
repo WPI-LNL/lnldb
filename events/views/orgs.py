@@ -215,7 +215,7 @@ def org_mkxfer(request, id):
         form = OrgXFerForm(org, request.user)
 
     return render(request, 'mycrispy.html', {
-        'msg': "Transfer ownership of %s" % org, 'back_url': detail, 'back_label': org, 'formset': form})
+        'msg': "Transfer ownership", 'back_url': detail, 'back_label': org, 'formset': form})
 
 
 def _still_stands(transfer):
@@ -255,8 +255,8 @@ def org_acceptxfer(request, idstr):
         transfer.completed_on = timezone.now()
         transfer.completed = True
         transfer.save()
-        status, msg, msgclass = ('Success', 'Transfer complete: %s is the new user in charge!'
-                                 % transfer.new_user_in_charge, 'alert-success')
+        status, msg, msgclass = ('Success', '%s is now the owner of %s.'
+                                 % (transfer.new_user_in_charge, transfer.org), 'alert-success')
     return render(request, 'mytransfer.html', {'status': status, 'msg': msg, 'msgclass': msgclass})
 
 
@@ -265,10 +265,10 @@ def _why_not(transfer, user):
     when they can."""
     officer = user.has_perm('events.transfer_org_ownership')
     if transfer.completed:
-        return 'Already Completed', 'This transfer has been completed', 'alert-info'
+        return 'Already completed', 'This transfer has been completed.', 'alert-info'
     if transfer.is_expired:
-        return ('Expired', 'This transfer has expired, please make a new one (you had a week :-\\)',
-                'alert-warning')
+        return ('Expired', 'This transfer has expired: its link works for a week. Start a new one if it is still '
+                'wanted.', 'alert-warning')
     if not _still_stands(transfer):
         return ('No longer valid', 'The client or its people have changed since this transfer was started, so its link '
                 'no longer works. Start a new one if it is still wanted.', 'alert-warning')
@@ -276,12 +276,10 @@ def _why_not(transfer, user):
         return ('Locked', 'This client is locked, so only LNL can change its owner. Write to %s.'
                 % settings.EMAIL_TARGET_W, 'alert-warning')
     if not officer and user != transfer.org.user_in_charge and timezone.now() < transfer.created + OWNER_ONLY_FOR:
-        return ('Transfer Blocked',
-                'We\'re sorry! The transfer could not be completed at this time. Since you are not the '
-                'current owner of the organization, this transfer has been placed on a temporary hold. This '
-                'hold may last up to 24 hours and helps us prevent unauthorized transfers. During this time '
-                'only the current owner may approve this request. If the current owner is unreachable, you '
-                'may try this link again once the hold expires.', 'alert-warning')
+        return ('On hold',
+                'For the first 24 hours only the current owner can accept a transfer, so nothing changes hands behind '
+                'the owner\'s back. If the owner can\'t be reached, open this link again after that.',
+                'alert-warning')
     return None
 
 

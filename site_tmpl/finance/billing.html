@@ -1,5 +1,5 @@
 {# The Billing page: every bill by the stage it is at, longest-waiting first, with the next thing to do about it. #}
-{% extends 'finance/base_finance.html' %}
+{% extends 'finance/base_billing.html' %}
 {% load finance_extras %}
 {% load projection_marks %}
 
@@ -9,7 +9,7 @@
 {% endblock %}
 
 {% block page %}
-    <ul class="nav nav-tabs fin-subnav d-print-none">
+    <ul class="nav nav-tabs fin-subnav lnl-scroll-tabs d-print-none">
         {% for tab in tabs %}
             <li class="nav-item">
                 <a class="nav-link{% if tab.stage == stage %} active{% endif %}" href="?stage={{ tab.stage }}">{{ tab.label }} <span class="lnl-count">{{ tab.count }}</span></a>
@@ -212,7 +212,7 @@
         <div class="card">
             {% if can_close %}
             <div class="card-body py-2 d-md-none d-print-none">
-                <label class="form-check mb-0"><input type="checkbox" class="form-check-input fin-close-all"> Tick every event</label>
+                <label class="form-check mb-0"><input type="checkbox" class="form-check-input fin-close-all"> <span class="form-check-label">Tick every event</span></label>
             </div>
             {% endif %}
             <div class="lnl-table-wrap">
@@ -282,7 +282,7 @@
         <div class="card">
             {% if can_close %}
             <div class="card-body py-2 d-md-none d-print-none">
-                <label class="form-check mb-0"><input type="checkbox" class="form-check-input fin-close-all"> Tick every bill</label>
+                <label class="form-check mb-0"><input type="checkbox" class="form-check-input fin-close-all"> <span class="form-check-label">Tick every bill</span></label>
             </div>
             {% endif %}
             <div class="lnl-table-wrap">
@@ -348,7 +348,7 @@
                                         <br><span class="lnl-tag lnl-tag-warn" title="You recorded {{ item.bill.worktag_charged }} on the bill; the client's form says {{ item.client_worktag.0 }}">Form says {{ item.client_worktag.0 }}</span>
                                     {% endif %}
                                     {% if not item.is_multibill and item.event.workday_form_comments %}
-                                        <br><small class="text-body-secondary" title="What the client wrote with the worktag">&ldquo;{{ item.event.workday_form_comments }}&rdquo;</small>
+                                        <br><small class="text-body-secondary text-wrap text-break" title="What the client wrote with the worktag">&ldquo;{{ item.event.workday_form_comments }}&rdquo;</small>
                                     {% endif %}
                                 </td>
                                 <td data-label="Fund" class="text-nowrap">

@@ -406,6 +406,10 @@ class PositionPageTests(Categories, ViewTestCase):
         page = self.client.get(reverse('events:detail', args=[self.event.pk]))
         self.assertContains(page, "I'm coming")
         self.assertContains(page, 'Stagehands')
+        # The page is about the event already, so a part is offered by its own name and when it is
+        choice = self.client.get(url).context['form']['occurrences'].field.choices
+        self.assertEqual([str(label).split(',')[0] for _, label in choice], ['Setup'])
+        self.assertNotIn(self.event.event_name, str(list(choice)))
         self.client.post(url, {'occurrences': [setup.pk], 'note': 'Late by ten'})
         signup = CrewSignup.objects.get()
         self.assertEqual((signup.person, list(signup.occurrences.all())), (self.user, [setup]))
@@ -515,7 +519,7 @@ class CheckInTests(Categories, ViewTestCase):
         record = CrewAttendanceRecord.objects.get()
         self.assertEqual((record.user, record.event, record.active), (self.user, self.event, True))
         self.assertFalse(Hours.objects.exists())
-        self.assertContains(self.check_in(), 'already checked into')
+        self.assertContains(self.check_in(), 'already checked in to')
 
     def test_what_is_offered(self):
         BaseEvent.objects.filter(pk=self.event.pk).update(visibility='members')
@@ -596,6 +600,8 @@ class SwipeTests(Categories, ViewTestCase):
 
     def test_in_and_out(self):
         LeadFactory.create(event=self.event, crew_chief=self.user)
+        # The swipe box asks a phone for its number pad, and a browser not to keep the number
+        self.assertContains(self.client.get(self.url), 'inputmode="numeric" autocomplete="off"')
         self.assertContains(self.client.post(self.url, {'id': 1}), 'Invalid ID')
         self.assertContains(self.client.post(self.url, {'id': 123456789}), 'Welcome')
         self.assertFalse(Hours.objects.exists())
@@ -670,6 +676,12 @@ class ForgottenTests(Categories, ViewTestCase):
         slack.assert_called_once()
         self.record.refresh_from_db()
         self.assertEqual((self.record.active, self.record.forgot), (False, True))
+
+    def test_checking_someone_else_out_names_the_event_once(self):
+        LeadFactory.create(crew_chief=self.user, event=self.event)
+        theirs = CrewAttendanceRecord.objects.create(user=person(), event=self.event, checkin=self.record.checkin)
+        page = self.client.get(reverse('events:fix-checkout', args=[theirs.pk]))
+        self.assertEqual((page.context['back_label'], page.context['sub']), (str(self.event), ''))
 
     def fix(self):
         left = timezone.localtime(self.event.datetime_end)

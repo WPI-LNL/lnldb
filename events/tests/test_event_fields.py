@@ -548,6 +548,14 @@ class RainPlanTests(ViewTestCase):
         told = [address for message in mail.outbox for address in message.recipients()]
         self.assertEqual(told, [self.user.email])
 
+    def test_calling_it_off_asks_first_too(self):
+        self.plan()
+        self.user.user_permissions.add(Permission.objects.get(codename='call_rain_plan'))
+        call_rain_plan(self.event, self.user, True)
+        page = self.client.get(reverse('events:detail', args=[self.event.pk]))
+        self.assertContains(page, 'data-confirm="Move the event back out of Alden Hall? The crew will be told. '
+                                  'The client will not.">Call off the rain plan</button>')
+
     def test_nothing_to_call(self):
         self.user.user_permissions.add(Permission.objects.get(codename='call_rain_plan'))
         self.client.post(self.url, {'on': '1'})

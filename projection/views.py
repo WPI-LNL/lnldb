@@ -54,12 +54,16 @@ def films(request):
     })
 
 
+#: The order of every list of projectionists: by last name, as the site's other lists of people are.
+BY_NAME = ('user__last_name', 'user__first_name', 'pk')
+
+
 @login_required
 @permission_required('projection.view_pits', raise_exception=True)
 def plist(request):
     """ List all projectionists """
     users = Projectionist.objects.select_related('user').prefetch_related(
-        'user__groups', 'pitinstances__pit_level').order_by('user__last_name')
+        'user__groups', 'pitinstances__pit_level').order_by(*BY_NAME)
     return render(request, 'projectionlist.html', {'users': users, 'h2': "Projectionists"})
 
 
@@ -67,7 +71,7 @@ def plist(request):
 @permission_required('projection.view_pits', raise_exception=True)
 def plist_detail(request):
     """ Grid view of projectionists and their completed PITs """
-    users = Projectionist.objects.select_related('user')
+    users = Projectionist.objects.select_related('user').order_by(*BY_NAME)
     licensed = holding(users, LICENSE)
     return render(request, 'projectionlist_detail.html', {
         'current_users': users.exclude(ALUMNI).filter(pitinstances__valid=True).distinct().prefetch_related(
@@ -132,6 +136,15 @@ class ProjectionistDelete(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, Del
     template_name = "form_delete_cbv.html"
     msg = "Delete this projectionist?"
     perms = 'projection.edit_pits'
+
+    def get_object(self, queryset=None):
+        projectionist = super().get_object(queryset)
+        # The delete page's way back and its Cancel go to the record's page, which for a projectionist is its form.
+        projectionist.get_absolute_url = lambda: reverse('projection:edit', args=[projectionist.pk])
+        return projectionist
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(label=self.object.user, **kwargs)
 
     def get_success_url(self):
         return reverse("projection:grid")
@@ -251,7 +264,6 @@ class PITRequest(LoginRequiredMixin, HasPermMixin, FormView):
         context = super().get_context_data(**kwargs)
         context['title'] = "Request PIT"
         context['desc'] = 'Pick a level, and a date and time if you want one.'
-        context['NO_FOOT'] = True
         return context
 
     def form_valid(self, form):
@@ -271,7 +283,7 @@ def pit_schedule(request):
     """ List all PIT requests """
     requests = PitRequest.objects.select_related('projectionist__user', 'level')
     return render(request, 'projection_pit_schedule.html', {
-        'approved': requests.filter(approved=True), 'pending': requests.filter(approved=False), 'NO_FOOT': True})
+        'approved': requests.filter(approved=True), 'pending': requests.filter(approved=False)})
 
 
 @login_required

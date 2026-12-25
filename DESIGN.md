@@ -4,7 +4,7 @@ description: The working database of WPI's Lens and Lights. Dense, quiet and con
 colors:
   text: "#323f4b"
   text-soft: "#52606d"
-  muted: "#616e7c"
+  muted: "#5d6a78"
   faint: "#9aa5b1"
   emphasis: "#1f2933"
   surface: "#ffffff"

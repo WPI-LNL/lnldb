@@ -26,7 +26,7 @@
         <table class="table lnl-facts-table">
             <tr><th>Type</th><td>{{ training.training_type }}</td></tr>
             <tr><th>Date</th><td>{{ training.date }}</td></tr>
-            <tr><th>Trainer</th><td>{% if training.trainer %}<a href="{% url 'accounts:detail' training.trainer.pk %}">{{ training.trainer }}</a>{% else %}{{ training.trainer|or_dash }}{% endif %}</td></tr>
+            <tr><th>Trainer</th><td>{% if training.trainer.pk in opens %}<a href="{% url 'accounts:detail' training.trainer.pk %}">{{ training.trainer }}</a>{% else %}{{ training.trainer|or_dash }}{% endif %}</td></tr>
             <tr><th>Default expiry</th><td>{{ training.expiration_date|or_dash }}</td></tr>
             <tr><th>Recorded</th><td>{{ training.recorded_on }} by {{ training.recorded_by }}</td></tr>
             <tr><th>Notes</th><td>{{ training.notes|or_dash|linebreaksbr }}</td></tr>
@@ -49,7 +49,7 @@
             <tbody>
             {% for t in trainees %}
                 <tr>
-                    <td data-col="title"><a href="{% url 'accounts:detail' t.person.pk %}">{{ t.person }}</a></td>
+                    <td data-col="title">{% if t.person.pk in opens %}<a href="{% url 'accounts:detail' t.person.pk %}">{{ t.person }}</a>{% else %}{{ t.person }}{% endif %}</td>
                     <td data-label="Standing">
                         {% include 'partials/_training_standing.html' %}
                         {% if t.revoked %}<div class="text-body-secondary">{{ t.revoked_on|date }} by {{ t.revoked_by|or_dash }}{% if t.revoked_reason %}: {{ t.revoked_reason }}{% endif %}</div>{% endif %}

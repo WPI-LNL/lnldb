@@ -392,6 +392,17 @@ class BillingPageTests(ViewTestCase):
         self.user.user_permissions.clear()
         self.assertOk(self.client.get(self.url), 403)
 
+    def test_someone_who_may_bill_is_not_told_the_page_is_read_only(self):
+        # The line is about finance's own permission to change the books, which billing does not take.
+        self.assertFalse(self.user.has_perm('finance.edit_subledger'))
+        gala = show('Gala')
+        for url in (self.url, reverse('finance:multibill-list'), reverse('finance:bill-new', args=[gala.pk]),
+                    reverse('finance:no-bill-needed', args=[gala.pk])):
+            resp = self.client.get(url)
+            self.assertOk(resp)
+            self.assertNotContains(resp, 'Read-only view', msg_prefix=url)
+            self.assertContains(resp, 'fin-topbar-inner', msg_prefix=url)
+
     def test_tabs_count_each_stage_and_ready_to_bill_comes_first(self):
         show('Gala')
         bill(show('Ball'), emailed_days_ago=3)
@@ -512,6 +523,38 @@ class BillingPageTests(ViewTestCase):
                      'name="amount" value="250.00"'):
             self.assertContains(resp, text)
 
+    def test_what_the_client_wrote_wraps_in_a_column_that_does_not(self):
+        # The worktag and its Copy stay on one line. A long comment under them ran off the edge of a phone.
+        gala = show('Gala', worktag='1234-CC', workday_fund=110, workday_form_comments='For the spring concert ' * 8)
+        bill(gala, emailed_days_ago=5)
+        resp = self.client.get(self.url + '?stage=create-isd&fy=all')
+        self.assertContains(resp, '<small class="text-body-secondary text-wrap text-break" title="What the client wrote '
+                                  'with the worktag">')
+
+    def test_the_bill_forms_say_which_event(self):
+        gala = show('Gala')
+        link = '<a href="%s">Gala</a>' % reverse('events:detail', args=[gala.pk])
+        resp = self.client.get(reverse('finance:bill-new', args=[gala.pk]))
+        self.assertContains(resp, link)
+        self.assertContains(resp, 'Filled in: what the event comes to now.')
+        made = bill(gala)
+        for page in ('bill-edit', 'bill-email'):
+            self.assertContains(self.client.get(reverse('finance:' + page, args=[gala.pk, made.pk])), link, msg_prefix=page)
+
+    def test_the_email_form_names_the_button_the_email_has(self):
+        gala = show('Gala')
+        resp = self.client.get(reverse('finance:bill-email', args=[gala.pk, bill(gala).pk]))
+        self.assertContains(resp, 'Pay with Workday')
+        self.assertNotContains(resp, 'PAY NOW')
+
+    def test_tick_every_can_be_pressed_on_its_words_on_a_phone(self):
+        grant(self.user, 'close_event')
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+        self.client.force_login(self.user)
+        bill(show('Gala'), emailed_days_ago=30, paid_days_ago=2)
+        resp = self.client.get(self.url + '?stage=paid&fy=all')
+        self.assertContains(resp, '<span class="form-check-label">Tick every bill</span>')
+
     def test_recording_the_isd_from_its_row_moves_it_on(self):
         gala = show('Gala', worktag='1234-CC', workday_fund=110)
         made = bill(gala, '250.00', emailed_days_ago=5)
@@ -602,6 +645,12 @@ class MultiBillFromTickedEventsTests(ViewTestCase):
         film = show('Film', self.soccomm, billed_in_bulk=True)
         resp = self.client.get('%s?events=%s' % (reverse('finance:multibill-new'), film.pk))
         self.assertContains(resp, 'href="?show_nonbulk_events=true&amp;events=%s"' % film.pk)
+
+    def test_with_no_events_waiting_the_form_says_so(self):
+        resp = self.client.get(reverse('finance:multibill-new'))
+        self.assertContains(resp, 'None waiting. Reviewed events marked to be billed in bulk')
+        show('Film', self.soccomm, billed_in_bulk=True)
+        self.assertNotContains(self.client.get(reverse('finance:multibill-new')), 'None waiting.')
 
     def test_ticked_events_for_different_clients_ask_first(self):
         films = [show('Film 1', self.soccomm, billed_in_bulk=True),

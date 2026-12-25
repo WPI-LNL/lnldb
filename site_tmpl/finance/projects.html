@@ -187,12 +187,12 @@
                             </thead>
                             <tbody>
                                 {% for entry in entries %}
-                                    <tr>
+                                    <tr{% if entry.is_projection %} class="lnl-row-projection"{% endif %}>
                                         <td data-label="Date" class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
                                         <td data-label="FY">FY{{ entry.fiscal_year|stringformat:"s"|slice:"2:" }}</td>
                                         <td data-col="title">
                                             <a href="{% url 'finance:entry-detail' entry.pk %}">
-                                                {{ entry.description|default:"(untitled)" }}</a>
+                                                {{ entry.description|default:"(untitled)" }}</a>{% if entry.is_projection %} <span class="visually-hidden">(Projection)</span>{% endif %}
                                             {% if entry.refund_of %}<span class="lnl-tag lnl-tag-info">Refund</span>{% endif %}
                                         </td>
                                         <td data-label="Payee">{% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}{% else %}<span class="text-body-secondary">encumbrance</span>{% endif %}</td>

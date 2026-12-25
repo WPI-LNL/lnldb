@@ -12,6 +12,7 @@ The data is invented.
 """
 import datetime
 from decimal import Decimal
+from unittest import mock
 
 from django.urls import reverse
 from reversion.models import Version
@@ -156,6 +157,21 @@ class QueuePageTests(POQueueTestCase):
         self.assertContains(page, 'name="txn%s-settle_anyway"' % bill.pk)
         self.assertContains(page, 'Match &amp; settle all')
         self.assertEqual([txn for txn, _ in page.context['po_ready']], [bill])
+
+    def test_the_table_links_to_a_row_only_when_the_row_is_on_this_page(self):
+        """The table lists every page's lines, so a line on another page opens its own page."""
+        bill = self.journal_line('Supplier Invoice: 2-SINV', '-50.00')
+        self.journal_line('Expense Report: EXP-9', '-12.00', memo='Tape')
+        year = fiscal_year_for(datetime.date(2026, 9, 20))
+        with mock.patch('finance.views.ingest.QUEUE_PAGE', 1):
+            pages = [self.client.get(reverse('finance:queue'), {'fy': year, 'page': number}) for number in (1, 2)]
+        on_page = [bill in [row['txn'] for row in page.context['rows']] for page in pages]
+        self.assertEqual(sorted(on_page), [False, True])
+        for page, here in zip(pages, on_page):
+            self.assertContains(page, 'href="#txn-%s"' % bill.pk, count=1 if here else 0)
+            if not here:
+                self.assertContains(page, '<a href="%s">Supplier Invoice: 2-SINV</a>'
+                                    % reverse('finance:txn-detail', args=[bill.pk]))
 
     def test_a_near_match_is_offered_first_and_not_chosen(self):
         bill = self.journal_line('Supplier Invoice: 9-SINV', '-50.00')

@@ -131,6 +131,31 @@ class EmailLookTests(SimpleTestCase):
                 widths += [int(w) for w in re.findall(r'(?<![-\w])width:\s*(\d+)px', html)]
                 self.assertEqual([w for w in widths if w > 320], [])
 
+    def test_a_notices_message_is_drawn_as_a_letter_is(self):
+        """What the Secretary types keeps the emails' rules: styles on each tag, a bare link is a link, nothing links
+        into the site (an address without its host is broken in a mail client), and the text part has no stars."""
+        typed = ("Hi all,\nBring a friend.\n\nSign up at https://lnl.example.com/join or write lnl-s@example.com. "
+                 "Ask @jlee. **Vote** on [the truck](https://example.com/truck).")
+        notice = previews._notice()
+        notice.message = notice.addtl_message = typed
+        for template in ('emails/email_notice', 'emails/email_notice_cc'):
+            with self.subTest(template):
+                html = render_to_string(template + '.html', {'object': notice})
+                text = generators.render_text(template + '.txt', {'object': notice})
+                self.assertIn('<p style="margin:0 0 16px;">Hi all,<br', html)
+                self.assertIn('href="https://lnl.example.com/join"', html)
+                self.assertIn('href="mailto:lnl-s@example.com"', html)
+                self.assertNotRegex(html, r'href="/(?!/)')
+                self.assertIn('Vote on the truck (https://example.com/truck).', text)
+                self.assertNotIn('**', text)
+
+    def test_a_table_of_events_is_read_out_as_a_table(self):
+        """Only a table that lays the email out is role="presentation": one with headings keeps them for a screen reader."""
+        for key in previews.SAMPLES:
+            with self.subTest(key):
+                self.assertNotRegex(previews.build(key)[1], r'<table role="presentation"[^>]*>\s*<tr>\s*<th')
+        self.assertIn('<th', previews.build('billing-digest')[1])  # finance's digest is all tables of this kind
+
     def test_the_opt_out_link_has_no_slash(self):
         """#995: the address with a trailing slash is a broken page."""
         _, html, text = previews.build('meeting-notice')
@@ -323,6 +348,15 @@ class LetterEditorTests(ViewTestCase):
         self.client.post(self.url, {'put_back': 'first'})
         letter, kind = Letter.objects.get(key='welcome'), letters.KINDS['welcome']
         self.assertEqual((letter.subject, letter.body), (kind.subject, kind.body))
+
+    def test_the_script_shows_only_the_latest_draft(self):
+        """A browser showed it: on a slow line the answer to earlier words came last, and the preview went back to them.
+        A dropped line leaves the preview as it was."""
+        from django.contrib.staticfiles import finders
+        with open(finders.find('js/letter-editor.js'), encoding='utf8') as script:
+            script = script.read()
+        self.assertIn('if (html && mine === turn) frame.srcdoc = html;', script)
+        self.assertIn('.catch(function () {})', script)
 
     def test_the_draft_preview_draws_what_is_typed(self):
         self.may_edit()

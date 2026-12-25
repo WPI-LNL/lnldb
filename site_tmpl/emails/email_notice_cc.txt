@@ -1,6 +1,6 @@
-{% load lnldb_tags %}{% autoescape off %}{{ object.subject }}
+{% load letters lnldb_tags %}{% autoescape off %}{{ object.subject }}
 {% if object.addtl_message %}
-{{ object.addtl_message }}
+{{ object.addtl_message|letter_text }}
 {% endif %}
 Events
 {% for e in object.reverse_ordered_events %}

@@ -115,15 +115,18 @@ class Row:
     ``link`` names) and ``note`` is a muted line beneath it; neither reaches
     the CSV, which carries figures only. ``event_id`` names the event a row is
     about, so a film's row gets the site's purple bar (``projection_marks``).
+    ``projection`` gives the bar to a row about something else of Projection's,
+    such as a funding request.
     """
 
-    def __init__(self, cells, url=None, note='', tone='', link=None, event_id=None):
+    def __init__(self, cells, url=None, note='', tone='', link=None, event_id=None, projection=False):
         self.cells = cells
         self.url = url
         self.note = note
         self.tone = tone
         self.link = link
         self.event_id = event_id
+        self.projection = projection
 
     def values(self, columns):
         """ The row's cells in column order. """
@@ -917,10 +920,10 @@ def event_report(period, is_projection=None, today=None):
 
     # A row carries its client type as the words for it, so the tables are
     # keyed by those words and titled from EVENT_SECTIONS.
-    grouped = OrderedDict((ClientType(kind).label, []) for kind, _ in EVENT_SECTIONS)
+    grouped = OrderedDict((activity.CLIENT_GROUPS[kind], []) for kind, _ in EVENT_SECTIONS)
     for row in rows:
         grouped.setdefault(row['client_type'], []).append(row)
-    by_label = {ClientType(kind).label: title for kind, title in EVENT_SECTIONS}
+    by_label = {activity.CLIENT_GROUPS[kind]: title for kind, title in EVENT_SECTIONS}
 
     sections = []
     for label, members in list(grouped.items()):
@@ -1056,7 +1059,8 @@ def owed_to_lnl(is_projection=None, today=None):
             'paid': request.total_received, 'owed': item['awaiting'],
             'days': known(item['days']), 'age': known(age_band(item['days'])),
         }, url=reverse('finance:fr-detail', args=[request.pk]), link='what',
-            note=short_year(request.fiscal_year) + (' (closed)' if request.closed else '')))
+            note=short_year(request.fiscal_year) + (' (closed)' if request.closed else ''),
+            projection=request.is_projection))
     sga_rows.sort(key=lambda r: -(r.cells['days'] if r.cells['days'] is not UNKNOWN else 0))
 
     client_rows = []

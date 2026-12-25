@@ -62,7 +62,7 @@
                         <div><dt>SGA money</dt><dd><strong>{{ item.sga|money }}</strong>{% if item.line.amount_awarded is not None %} <span class="text-body-secondary">of {{ item.line.amount_awarded|money }} approved</span>{% endif %}</dd></div>
                         <div><dt>Group funds</dt><dd>{{ item.group|money }}</dd></div>
                         <div><dt>Date spent</dt><dd>{% if item.last_date %}{{ item.last_date|date:"M j, Y" }}{% if item.purchases|length > 1 %} <span class="text-body-secondary">(the last day)</span>{% endif %}{% else %}<span class="lnl-na">&mdash;</span>{% endif %}</dd></div>
-                        <div><dt><label for="undergraduates-{{ item.line.pk }}">Undergraduates</label></dt><dd>
+                        <div><dt><label class="fw-semibold" for="undergraduates-{{ item.line.pk }}">Undergraduates</label></dt><dd>
                             {% if can_edit_lines %}
                                 <input type="number" min="0" step="1" class="form-control fin-brf-count"
                                        id="undergraduates-{{ item.line.pk }}" name="undergraduates-{{ item.line.pk }}"

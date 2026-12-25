@@ -6,10 +6,13 @@
     OnboardingWizard). The welcome page passes next_href and no wizard.
 {% endcomment %}
 
+{% block title %}{% if wizard %}Set up your profile{% else %}Welcome{% endif %} | WPI Lens and Lights{% endblock %}
+
 {% block content %}
     {% if wizard %}
     <div class="container py-4 lnl-onboard-page">
         <h1 class="visually-hidden">Set up your profile</h1>
+        <p class="small text-body-secondary mb-2">Step {{ wizard.steps.step1 }} of {{ wizard.steps.count }}</p>
         <form action="" method="POST" id="form">
             {% csrf_token %}
             {{ wizard.management_form }}
@@ -27,7 +30,7 @@
             </button>
             {% endif %}
             <button class="btn btn-primary" type="submit" value="{% trans "submit" %}">
-                Next <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                {% if wizard.steps.next %}Next <i class="bi bi-arrow-right" aria-hidden="true"></i>{% else %}Finish{% endif %}
             </button>
         </form>
     </div>

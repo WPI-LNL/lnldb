@@ -164,6 +164,8 @@
                         {{ event.location }} ({{ event.location.building.shortname }})
                     </td>
                 </tr>
+                {# An event with nothing booked has no type to name. #}
+                {% if category_data or service %}
                 <tr>
                     <th class="tdl41" align="left">
                         Event Type
@@ -171,11 +173,12 @@
                     <td class="tdl42">
                         {% if category_data %}
                             {{ category_data.category }}
-                        {% elif service %}
+                        {% else %}
                             {{ service }}
                         {% endif %}
                     </td>
                 </tr>
+                {% endif %}
                 {% if event.datetime_setup_complete %}
                 <tr>
                     <th class="tdl41" align="left">

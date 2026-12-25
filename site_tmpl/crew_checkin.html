@@ -8,7 +8,7 @@
 
 {% block title %}Check in or out | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Check in or out{% endblock %}
-{% block page_sub %}{% if record %}You're checked in to <a href="{% url 'events:detail' record.event_id %}">{{ record.event }}</a>, since {{ record.checkin|when }}.{% else %}You aren't checked in to anything.{% endif %}{% endblock %}
+{% block page_sub %}{% if record.event %}You're checked in to <a href="{% url 'events:detail' record.event_id %}">{{ record.event }}</a>, since {{ record.checkin|when }}.{% elif record %}You're checked in to an event that no longer exists. Check out to clear it.{% else %}You aren't checked in to anything.{% endif %}{% endblock %}
 
 {% block page %}
     <div class="lnl-checkin-form lnl-checkin-menu">

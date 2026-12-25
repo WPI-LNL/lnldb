@@ -1,6 +1,11 @@
 {% load crispy_forms_tags %}
 {% load crispy_forms_utils %}
 {% load crispy_forms_field %}
+{% load lnldb_tags %}
+{% comment %}
+    Step two of Bulk add films (projection.forms.DateEntryFormSetBase): a row for each week. The week's Saturday is
+    written as a date, since nobody types it, and sent back by its hidden box.
+{% endcomment %}
 
 {% specialspaceless %}
 {% if formset_tag %}
@@ -21,13 +26,13 @@
             {% else %}
                 <tr>
                     {% for field in formset.forms.0 %}
-                        {% if field.label and not field.is_hidden and field.name != 'DELETE' %}
-                            <th for="{{ field.auto_id }}" class="form-label {% if field.field.required %}requiredField{% endif %}">
-                                {{ field.label|safe }}{% if field.field.required %}<span class="asteriskField">*</span>{% endif %}
-                            </th>
+                        {% if field.name == 'date' %}
+                            <th scope="col">{{ field.label }}</th>
+                        {% elif field.label and not field.is_hidden and field.name != 'DELETE' %}
+                            <th scope="col">{{ field.label|safe }}{% if field.field.required %}<span class="asteriskField">*</span>{% endif %}</th>
                         {% endif %}
                     {% endfor %}
-                    {% if formset.can_delete %}<th><span class="visually-hidden">Remove</span></th>{% endif %}
+                    {% if formset.can_delete %}<th scope="col" class="lnl-x-col"><span class="visually-hidden">Remove</span></th>{% endif %}
                 </tr>
             {% endif %}
         </thead>
@@ -40,7 +45,9 @@
 
                 <tr>
                     {% for field in form %}
-                        {% if field.name != 'DELETE' %}{% include 'bootstrap5/field.html' with tag="td" form_show_labels=False %}{% endif %}
+                        {% if field.name == 'date' %}
+                            <td class="text-nowrap align-middle">{{ field }}{{ form.initial.date|day }}</td>
+                        {% elif field.name != 'DELETE' %}{% include 'bootstrap5/field.html' with tag="td" form_show_labels=False %}{% endif %}
                     {% endfor %}
                     {# The X that removes a row (formset_rows.js), when the formset allows it #}
                     {% if formset.can_delete %}<td class="lnl-row-remove">{% include 'partials/_row_remove.html' %}</td>{% endif %}

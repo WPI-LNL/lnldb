@@ -175,6 +175,10 @@ Or split across its...       One payment for a bill that covered several shows, 
                              it, or by its amount. The row links it to the bill under `or multi-bill`, and each show
                              is credited with its share. To give each show an entry of its own instead, click the tag
                              to lay out the shares on the split page, check them, and save.
+Ready to settle              The line's entries already add up to it, but are not settled yet. The row has no boxes,
+                             only one button, `Review & settle`, which opens the line. Check the entries there and
+                             click `Mark settled`. If the row is also tagged `Maybe encumbered`, remove its entries
+                             on the line's page first, then match it in the queue.
 ===========================  ===========================================================================================
 
 
@@ -194,8 +198,8 @@ A part paid from `SGA Funding Request` names the request line it was spent again
 above it as on a queue row. Under them, `SGA took money back?` is only for a line where SGA took money back, which names
 the whole request instead of a line.
 
-If your role can write entries but not settle, new parts are saved as **Pending** and the line stays in the queue until
-someone who can settle opens it and clicks `Mark settled`. Parts that were already settled stay settled when you change
+If your role can write entries but not settle, new parts are saved as **Pending** and the line stays in the queue,
+tagged *Ready to settle*, until someone who can settle opens it and clicks `Mark settled`. Parts that were already settled stay settled when you change
 them, as they do on an entry's own page.
 
 The same page splits one rental invoice between two shows: one row per show, each with its own `Incurred for event`.
@@ -247,4 +251,4 @@ Check Against Workday
 Once the queue is empty, open the `Balances` tab and record Workday's current balance for each account. If the app's
 figure disagrees, a line is missing or was imported twice. See :doc:`balances`.
 
-`Last Modified: December 22, 2026`
+`Last Modified: December 24, 2026`

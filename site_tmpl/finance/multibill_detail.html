@@ -1,5 +1,5 @@
 {# One multi-bill: what it covers, what it comes to and why, who it went to, and what can be done next. #}
-{% extends 'finance/base_finance.html' %}
+{% extends 'finance/base_billing.html' %}
 {% load finance_extras projection_marks %}
 
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:multibill-list' %}">&larr; All multi-bills</a>{% endblock %}

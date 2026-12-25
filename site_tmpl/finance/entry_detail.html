@@ -1,6 +1,6 @@
 {# One ledger entry, its routing form and its audit trail. #}
 {% extends 'finance/base_finance.html' %}
-{% load finance_extras %}
+{% load finance_extras lnldb_tags %}
 {% load crispy_forms_tags %}
 
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}">&larr; Ledger</a>{% endblock %}
@@ -186,7 +186,7 @@
                                 <span class="bi bi-paperclip"></span>
                                 View receipt
                             </a>
-                            <span class="text-body-secondary">{{ entry.receipt_file.name|cut:"finance/receipts/" }}</span>
+                            <span class="text-body-secondary">{{ entry.receipt_file|kept_name }}</span>
                         {% else %}
                             <span class="text-body-secondary">A receipt is attached, but you don't have permission to view it.</span>
                         {% endif %}
@@ -212,7 +212,7 @@
                                         created this entry
                                     {% elif item.unreadable %}
                                         saved this entry
-                                        <span class="text-body-secondary">(recorded before a field changed shape &mdash; details unavailable)</span>
+                                        <span class="text-body-secondary">(recorded before a field changed shape: details unavailable)</span>
                                     {% elif item.changes %}
                                         changed
                                         {% for change in item.changes %}

@@ -202,10 +202,15 @@ PEOPLE_PERM = ('accounts.view_user', 'accounts.view_member')
 #: What the new-client page checks (events.views.orgs.addeditorgs): its form sets the client's owner and people.
 ADD_CLIENT = all_of('events.list_org_members', 'events.transfer_org_ownership')
 
+# A person's own check-in pages. Not all of /db/events/crew/: a 2012 event's crew page is there too, and is the
+# Events area's.
+CHECK_IN_PATHS = ('/db/events/crew/self-service/', '/db/events/crew/checkin/', '/db/events/crew/checkout/',
+                  '/db/events/crew/bulk/')
+
 AREAS = [
-    Area('home', 'Home', paths=('/my/', '/db/events/crew/'), icon='house', tabs=[
+    Area('home', 'Home', paths=('/my/',) + CHECK_IN_PATHS, icon='house', tabs=[
         Tab('My work', 'home', names=('home',)),
-        Tab('My calls', 'my:calls', paths=('/my/calls/', '/db/events/crew/')),
+        Tab('My calls', 'my:calls', paths=('/my/calls/',) + CHECK_IN_PATHS),
         Tab('My events', 'my:events', paths=('/my/events/',)),
         Tab('My organizations', 'my:orgs', paths=('/my/orgs/',)),
         Tab('My workorders', 'my:workorders', paths=('/my/workorders/',)),
@@ -247,7 +252,7 @@ AREAS = [
         # Card access (docs/plans/access.md): who holds each of LNL's levels in WPI's system.
         Tab('Access', paths=('/db/members/access/',), names=('access:*',), views=[
             # Current, ending soon and ended are a Show switch on the Card access page itself.
-            Link('Card access', 'access:list', 'access.view_access'),
+            Link('Card access', 'access:list', 'access.view_access', names=('access:new', 'access:edit', 'access:remove')),
             # Temp IDs: Active members, officers and alumni ask; exec approve; whoever puts them in marks them (access/tempids.py).
             Link('Temp IDs', 'access:temp-ids', _sees_temp_ids, names=('access:temp-id*',)),
             # The physical temp cards LNL keeps, and who has each.
@@ -310,13 +315,14 @@ AREAS = [
         # Schedule first: the Head Projectionist lands on the requests waiting, everyone else on the form to ask.
         Tab('PIT training', views=[
             Link('Schedule PITs', 'projection:pit-schedule', 'projection.edit_pits'),
-            Link('Request training', 'projection:pit-request', 'projection.view_pits'),
+            Link('Request PIT', 'projection:pit-request', 'projection.view_pits'),
         ], paths=('/db/projection/training/',)),
     ]),
     Area('finance', 'Finance', paths=('/db/finance/',), tabs=[
         Tab('Dashboard', 'finance:dashboard', 'finance.view_subledger'),
+        # An encumbrance is listed in the ledger, and its page leads back there.
         Tab('Ledger', 'finance:ledger', 'finance.view_subledger',
-            names=('finance:entry-*', 'finance:txn-*', 'finance:bulk-action')),
+            names=('finance:entry-*', 'finance:txn-*', 'finance:bulk-action', 'finance:encumbrance-*')),
         # The queue page checks view_subledger; the tab is for those who settle lines there.
         Tab('Queue', 'finance:queue', all_of('finance.view_subledger', 'finance.edit_subledger'),
             names=('finance:upload*', 'finance:po-review', 'finance:bulk-reconcile', 'finance:bulk-match-*',
@@ -326,7 +332,7 @@ AREAS = [
         Tab('Billing', 'finance:billing', 'events.bill_event',
             names=('finance:billing-*', 'finance:bill-*', 'finance:no-bill-needed*', 'finance:multibill-*')),
         Tab('Balances', 'finance:balances', 'finance.view_subledger',
-            names=('finance:encumbrance-*', 'finance:checkpoint-*', 'finance:transfer-*',
+            names=('finance:checkpoint-*', 'finance:transfer-*',
                    'finance:opening-balances', 'finance:close-year', 'finance:reopen-year')),
         Tab('Projects', 'finance:projects', 'finance.view_subledger', names=('finance:project*',)),
         Tab('SGA Funding', 'finance:fr-list', 'finance.view_fundingrequest', names=('finance:fr-*',)),

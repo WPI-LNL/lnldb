@@ -107,7 +107,8 @@
         if (!$note.length) {
             $note = $('<div class="fin-queue-note"></div>').appendTo($row.find('.fin-queue-body'));
         }
-        $note.attr('class', 'fin-queue-note fin-queue-note-' + kind).text(text);
+        // Said aloud by a screen reader: the row changes in place, with nothing else to announce it.
+        $note.attr({'class': 'fin-queue-note fin-queue-note-' + kind, role: kind === 'error' ? 'alert' : 'status'}).text(text);
         return $note;
     }
 

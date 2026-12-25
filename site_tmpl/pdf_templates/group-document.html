@@ -11,7 +11,7 @@
 <head>
     {% include "pdf_templates/invoice-2025-style.html" %}
     <style>
-        /* The events: date, event, client (only when they differ) and price. */
+        /* The events: date, event, place and price. */
         table.events th {
             font-size: 8pt;
             font-weight: normal;
@@ -21,19 +21,23 @@
             font-size: 10pt;
         }
 
-        table.events .date {
+        /* The shared table's columns are a quantity, an item and two prices, and its headings set the widths. These
+           are a date, an event, a place and one price. */
+        table.events th:nth-child(1) {
             width: 18%;
-            text-align: center;
         }
 
-        table.events .client {
+        table.events th:nth-child(2) {
+            width: 43%;
+        }
+
+        table.events th:nth-child(3) {
             width: 24%;
         }
 
-        table.events .price {
-            width: 15%;
-            text-align: right;
-            padding-right: 5px;
+        table.events th:nth-child(3),
+        table.events td:nth-child(3) {
+            text-align: left;
         }
 
         table.events tr:nth-child(2n+4) {
@@ -81,10 +85,12 @@
                                             <h1 id="quote-box">{{ document }}</h1>
                                         </td>
                                     </tr>
+                                    {% if group.payer %}
                                     <tr>
                                         <td>For:</td>
-                                        <td>{{ group.payer|default:"" }}</td>
+                                        <td>{{ group.payer }}</td>
                                     </tr>
+                                    {% endif %}
                                     <tr>
                                         <td>Events:</td>
                                         <td>{{ events|length }}</td>
@@ -108,21 +114,21 @@
             <tr><td colspan="4" class="double"></td></tr>
             {% for event in events %}
             <tr>
-                <td class="date">{{ event.datetime_start|localtime|date:"N j, Y" }}</td>
+                <td>{{ event.datetime_start|localtime|date:"N j, Y" }}</td>
                 <td>{{ event.event_name }}{% if event.is_sga_funded %} <span class="sga-funded">SGA-funded</span>{% endif %}</td>
-                <td class="client">{{ event.location }}</td>
-                <td class="price">${{ event.cost_total|floatformat:2|intcomma }}</td>
+                <td>{{ event.location }}</td>
+                <td>{{ event.cost_total|invoice_money }}</td>
             </tr>
             {% endfor %}
         </table>
         <div class="grand-total">
             <span class="left grand-total">Grand Total</span>
-            <span class="right grand-total">${{ total|floatformat:2|intcomma }}</span>
+            <span class="right grand-total">{{ total|invoice_money }}</span>
         </div>
         <p class="disclaimer">These are the expected charges based on what the client has told us so far. They may change if
         the events do. We will do our best to tell the listed contact about any change in advance. Each event's own page
         follows.</p>
-        <p class="disclaimer">If you have any questions, contact our vice-president at
+        <p class="disclaimer">If you have any questions, contact our vice president at
             <a class="unstyled" href="mailto:lnl-vp@wpi.edu">lnl-vp@wpi.edu</a>.</p>
     </div>
 </body>

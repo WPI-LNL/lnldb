@@ -106,10 +106,22 @@ class PageTests(PageShows, ViewTestCase):
                           ('a choice draws the page in place, at the address a reload would have',
                            "window.history.pushState(null, '', url)"),
                           ('a new tab starts at its top at once, not by sliding there', "behavior: 'instant'"),
-                          ('a page that could not be fetched is loaded the usual way', 'window.location.href = url')):
+                          ('a page that could not be fetched is loaded the usual way', 'window.location.href = url'),
+                          ('the partition switch keeps the focus it had', 'document.querySelectorAll(LINKS)[place]'),
+                          ('a tab that is not charts is the browser\'s to open', 'tabs.indexOf(link.pathname) !== -1'),
+                          ('a second choice keeps the one still on its way',
+                           'if (to.searchParams.has(name)) { first.searchParams.set(name, to.searchParams.get(name)); }'),
+                          ('a screen reader is told another tab is open', "said.textContent = same ? '' : next.title"),
+                          ('the link that skips to the page keeps the focus it gave', 'if (coming || here() !== shownAt)')):
             self.assertIn(line, script, why)
         self.assertIn('picked.focus({preventScroll: true})',  # the menu that was used keeps the focus, on any page
                       Path(finders.find('js/lnl.js')).read_text(encoding='utf8'))
+
+    def test_the_page_names_the_tabs_drawn_in_its_place(self):
+        """Reports has a stylesheet a tab of charts never read, so the script leaves it to the browser."""
+        paths = [reverse('analytics:' + name) for name in ('charts', 'timing', 'clients', 'money', 'crew')]
+        self.assertContains(self.get(), 'data-lnl-chart-tabs="%s"' % ' '.join(paths), count=1)
+        self.assertNotIn(reverse('analytics:reports'), paths)
 
     def test_the_page_says_how_service_value_is_worked_out(self):
         response = self.get()

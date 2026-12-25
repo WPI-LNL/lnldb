@@ -1587,7 +1587,7 @@ class ReconcileForm(BaseAllocationForm):
 def unname_receipt(form):
     """
     The receipt box for someone who may not view receipts: the plain upload
-    box, without the "Currently" line that names the file kept. A new upload
+    box, without the line above it that names the file kept. A new upload
     still replaces it; taking it off is left to someone who can see what it is.
     """
     form.fields['receipt_file'].widget = forms.FileInput()
@@ -1789,6 +1789,9 @@ class SplitLineForm(BaseAllocationForm):
     """
     REQUIRED_ON_EXPENSES = ('fund_source',)
     REQUIRED_ON_REVENUE = ('fund_source',)
+    #: What an empty box says in a cell that holds more than one box, in place of Django's dashes.
+    EMPTY_BOXES = {'linked_multibill': "No multi-bill", 'non_event_revenue_type': "No revenue type",
+                   'funding_request': "No request", 'fr_line_target': "No line"}
 
     class Meta(BaseAllocationForm.Meta):
         fields = ('amount', 'description', 'fund_source', 'lnl_spend_category',
@@ -1914,6 +1917,10 @@ class SplitLineForm(BaseAllocationForm):
         if note is not None:
             note.widget.attrs['rows'] = 1
             note.widget.attrs.setdefault('placeholder', 'Why, if it needs saying')
+        # These share a table cell with other boxes, so an empty one says which box it is.
+        for name, nothing in self.EMPTY_BOXES.items():
+            if name in self.fields:
+                self.fields[name].empty_label = nothing
         name_boxes(self)
 
 

@@ -1,4 +1,5 @@
 {% extends 'base_admin.html' %}
+{% load lnldb_tags %}
 
 {% block title %}Crew hours for '{{ event }}' | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
@@ -6,11 +7,12 @@
 
 {% block page %}
     {% if hours %}
-    <table class="table">
+    <div class="lnl-table-wrap mb-3">
+    <table class="table table-hover lnl-table">
         <thead>
         <tr>
         <th>Member</th>
-        <th>Hours</th>
+        <th class="lnl-num">Hours</th>
         <th>Category</th>
         <th><span class="visually-hidden">Actions</span></th>
         </tr>
@@ -19,13 +21,14 @@
     {% for hour in hours %}
         <tr>
             <td>{{ hour.user }}</td>
-            <td>{{ hour.hours }}</td>
+            <td class="lnl-num">{{ hour.hours|or_dash }}</td>
             <td>{{ hour.category|default:"General" }}</td>
             <td><a href="{% url "my:hours-edit" event.id hour.user.id %}?row={{ hour.id }}">Change<span class="visually-hidden"> {{ hour.user }}</span></a></td>
         </tr>
     {% endfor %}
         </tbody>
     </table>
+    </div>
     {% else %}
         <p class="lnl-empty mb-3">No hours yet.</p>
     {% endif %}

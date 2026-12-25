@@ -91,6 +91,18 @@ class CheckoutTests(ViewTestCase):
         self.record.refresh_from_db()
         self.assertEqual(self.record.checkin, self.start)
 
+    def test_my_calls_names_the_event_under_the_title_and_not_in_the_button(self):
+        page = self.client.get(reverse("my:calls"))
+        self.assertContains(page, "You're checked in to")
+        self.assertContains(page, '<a class="btn btn-primary" href="%s">Check out</a>' % self.url, html=True)
+
+    def test_the_menu_and_my_calls_open_when_the_event_is_gone(self):
+        CrewAttendanceRecord.objects.update(event=None)  # what deleting the event leaves
+        self.assertContains(self.client.get(reverse("events:crew-tracker")), 'an event that no longer exists')
+        page = self.client.get(reverse("my:calls"))
+        self.assertContains(page, '>Check out</a>')
+        self.assertNotContains(page, 'None')
+
     def test_an_event_deleted_since_checks_out_with_no_hours(self):
         CrewAttendanceRecord.objects.update(event=None)  # what deleting the event leaves
         self.assertContains(self.client.get(self.url), 'That event no longer exists')

@@ -166,6 +166,8 @@ def page(request, key):
     selects = [*tab.selects(ask), *top]
     return render(request, 'analytics/charts.html', {
         'key': key,
+        # The tabs analytics.js draws in place: the ones this view draws. Any other tab is a page of its own.
+        'chart_tabs': ' '.join(reverse('analytics:' + ('charts' if name == 'overview' else name)) for name in TABS),
         'title': tab.TITLE,
         'cards': cards,
         'tiles': tab.tiles(loaded, ask),

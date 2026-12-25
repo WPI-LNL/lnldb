@@ -320,6 +320,11 @@ class ReferencePageTests(ViewTestCase):
         self.assertIn('swagger-ui-bundle.js', page)
         self.assertEqual([address for address in re.findall(r'(?:src|href)="([^"]+)"', page) if '//' in address], [])
 
+    def test_signed_out_it_leads_to_the_sign_in_page(self):
+        self.client.logout()
+        self.assertRedirects(self.client.get('/api/schema/swagger/'), '/login/?next=/api/schema/swagger/',
+                             fetch_redirect_response=False)
+
 
 class MeetingsAPITests(ViewTestCase):
     """``/api/v1/meetings``: the term's public weekly meetings, for the club's website."""

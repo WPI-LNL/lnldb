@@ -1,0 +1,5 @@
+{# Every billing page: a finance page whose changes take the events app's Bill event permission. #}
+{% extends 'finance/base_finance.html' %}
+
+{# Whoever reaches a billing page may change bills, so finance's read-only line is never true here. #}
+{% block page_top %}{% endblock %}

@@ -38,7 +38,8 @@ deleting a meeting that is already over sends nothing.
 #. Click `Save changes`. If you changed the date, the times or the room, everyone who gets invites for that kind of
    meeting gets an updated one.
 
-The meeting page shows how many active members came, out of all active members (the Active group as it is today).
+Once someone has signed in, the meeting page shows how many active members came, out of all active members (the Active
+group as it is today).
 
 **To delete a meeting:**
 

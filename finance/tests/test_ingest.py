@@ -1222,6 +1222,25 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
         self.assertContains(response, 'Gaff tape order')
         self.assertContains(response, 'Maybe encumbered')
 
+    def test_a_line_ready_to_settle_still_warns_of_an_encumbrance(self):
+        """
+        Its entries only wait to be settled, and settling them beside the open
+        encumbrance counts the purchase twice. The row has no picker, so the
+        warning says to take the entries off first.
+        """
+        txn = self.make_txn(op='OT-ENC25', amount='-203.55')
+        self.encumber('-200.00', description='Gaff tape order')
+        ParsedTransaction.objects.create(
+            parent_transaction=txn, amount=Decimal('-203.55'), status=TransactionStatus.PENDING,
+            effective_date=txn.accounting_date, description='Gaff tape', fund_source=fund('legacy'),
+            lnl_spend_category=category('consumables'))
+        response = self.client.get(reverse('finance:queue') + '?fy=2026')
+        self.assertContains(response, 'Ready to settle')
+        self.assertContains(response, 'Maybe encumbered')
+        self.assertContains(response, 'remove its entries on its page and match it here')
+        self.assertNotContains(response, 'Already encumbered?')
+        self.assertNotContains(response, 'Match it below')
+
     def test_the_queue_stays_quiet_when_nothing_is_encumbered(self):
         self.make_txn(op='OT-ENC18', amount='-203.55')
         response = self.client.get(reverse('finance:queue') + '?fy=2026')

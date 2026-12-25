@@ -99,6 +99,14 @@ class AdminSmokeTests(TestCase):
         add(3)
         self.assertEqual(self.queries(url), few)
 
+    def test_a_lines_description_is_a_small_box_in_the_row_of_lines(self):
+        # Ten boxes share one row. At a text box's usual size the last six were off the right of the page.
+        request = FundingRequest.objects.create(name='A Term Films', reference='F.26.6', fiscal_year=2026)
+        page = self.client.get(reverse('admin:finance_fundingrequest_change', args=[request.pk]))
+        self.assertContains(page, '<textarea name="line_items-0-description" cols="24" rows="2"')
+        # The request's own notes keep the full-size box.
+        self.assertContains(page, '<textarea name="notes" cols="40" rows="10"')
+
     def test_no_dropdown_lists_every_event_or_person(self):
         """ These tables only grow, so the key is typed as a number. """
         self.assertNotContains(self.client.get(reverse('admin:finance_billing_add')), '<select name="event"')

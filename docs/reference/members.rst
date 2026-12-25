@@ -24,7 +24,9 @@ Pages and who can use them
 Everything day-to-day is done in the site; the Django admin is only needed to add or change training types.
 
 - **Sessions** (``/db/members/training/sessions/``) lists every session; each session's page shows its details and
-  everyone in it with where they stand. Both need ``members.view_training``.
+  everyone in it with where they stand. Both need ``members.view_training``. A name there and on the training list
+  links to the profile only for someone it opens for (``accounts.perms.open_profiles``); an associate reads the
+  name alone.
 - **Record training** needs ``members.add_training``. Editing a session, adding people to it and taking out someone
   recorded by mistake need ``members.change_training``; deleting a session needs ``members.delete_training``.
 - **One person's record** (from the session page or their profile): their expiry and *Expire now* (sets the expiry to

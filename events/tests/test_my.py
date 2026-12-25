@@ -200,6 +200,25 @@ class MyViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("my:hours-edit", args=[self.e.pk, self.user.pk]), valid_data),
                              reverse("my:hours-list", args=[self.e.pk]))
 
+    def test_the_hours_forms_go_back_to_the_hours_list(self):
+        LeadFactory.create(crew_chief=self.user, event=self.e)
+        Hours.objects.create(event=self.e, user=self.user, hours=2.00)
+        hours_list = reverse("my:hours-list", args=[self.e.pk])
+        for url, title in ((reverse("my:hours-edit", args=[self.e.pk, self.user.pk]), 'Change hours'),
+                           (reverse("my:hours-new", args=[self.e.pk]), 'Add hours')):
+            page = self.client.get(url)
+            self.assertContains(page, '<h1 class="lnl-page-title">%s</h1>' % title, html=True)
+            self.assertContains(page, '<a class="lnl-page-back" href="%s">&larr; Crew hours</a>' % hours_list, html=True)
+            self.assertContains(page, '<a class="btn btn-outline-secondary lnl-form-cancel" href="%s">Cancel</a>'
+                                % hours_list, html=True)
+        self.assertContains(page, 'Member')  # as the list and the form for many people call them
+        # The form for many people is called what the button that leads to it says, here and on the event's page.
+        LeadFactory.create(crew_chief=self.user, event=self.e3)
+        self.assertContains(self.client.get(reverse("my:hours-bulk", args=[self.e3.pk])),
+                            '<h1 class="lnl-page-title">Add hours</h1>', html=True)
+        self.assertContains(self.client.get(reverse("events:add-bulk-crew", args=[self.e3.pk])),
+                            '<h1 class="lnl-page-title">Edit hours</h1>', html=True)
+
     def test_hours_bulk(self):
         LeadFactory.create(crew_chief=self.user, event=self.e)
         LeadFactory.create(crew_chief=self.user, event=self.e3)
@@ -361,7 +380,18 @@ class MyViewTest(ViewTestCase):
         self.assertEqual(self.org.user_in_charge, self.user)
 
         # Now check that we get message when already completed
-        self.assertContains(self.client.get(reverse("my:org-accept", args=[transfer.uuid])), "Already Completed")
+        self.assertContains(self.client.get(reverse("my:org-accept", args=[transfer.uuid])), "Already completed")
+
+    def test_the_survey_thanks_page_leaves_by_a_link(self):
+        page = self.client.get(reverse("my:survey-success"))
+        self.assertContains(page, '<a class="btn btn-outline-secondary" href="%s">Exit</a>' % reverse('home'), html=True)
+        self.assertNotContains(page, 'onclick')
+
+    def test_the_transfer_form_asks_for_the_new_owner(self):
+        page = self.client.get(reverse("my:org-transfer", args=[self.org.pk]))
+        self.assertContains(page, '<h1 class="lnl-page-title">Transfer ownership</h1>', html=True)
+        self.assertContains(page, 'New owner')
+        self.assertNotContains(page, 'user in charge')
 
     def test_orgedit(self):
         self.org.user_in_charge = self.user

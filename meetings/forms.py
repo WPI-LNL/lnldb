@@ -10,10 +10,12 @@ from django import forms
 from django.db.models import OuterRef, Q, Subquery
 from django.urls.base import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from multiupload.fields import MultiFileField
 from easymde.widgets import EasyMDEEditor
 
 from data.forms import FieldAccessForm, FieldAccessLevel, SplitDateTimeField
+from data.templatetags.lnldb_tags import day
 from emails import letters
 from events.models import Event2019, Location
 from meetings import notices
@@ -210,12 +212,17 @@ class MeetingAdditionForm(FieldAccessForm):
 
 
 class MtgAttachmentEditForm(forms.ModelForm):
-    """Rename, replace, open or close one attachment, with a Delete link."""
+    """Rename, replace, open or close one attachment, with a Delete link. The file it has is named as it was uploaded
+    and opens from its download page, never by where it is stored."""
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.add_input(Submit('submit', 'Save changes'))
         super().__init__(*args, **kwargs)
+        # The row always has a file, and an empty box keeps it, so the box is not one that must be filled in.
+        self.fields['file'].required = False
+        self.fields['file'].help_text = format_html('Now <a href="{}">{}</a>. Leave empty to keep it.',
+                                                    self.instance.private_file_url(), self.instance.file_name)
         # Sends this form to the delete page instead of saving it. The file goes with it, so it asks first.
         delete = Button('delete', 'Delete', css_class='btn-link text-danger', formnovalidate='formnovalidate',
                         formaction=reverse('meetings:att-rm', args=(self.instance.meeting.pk, self.instance.pk)),
@@ -226,6 +233,10 @@ class MtgAttachmentEditForm(forms.ModelForm):
     class Meta:
         model = MtgAttachment
         fields = ('name', 'file', 'private')
+        # A plain box: Django's own prints the stored path, a random name, after "Currently".
+        widgets = {'file': forms.FileInput}
+        labels = {'file': "Replace the file", 'private': "Closed"}  # the word the meeting's page and form use
+        help_texts = {'private': "Only those who may read closed minutes can open it."}
 
 
 class _SentNowOrLater(forms.ModelForm):
@@ -238,6 +249,9 @@ class _SentNowOrLater(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.meeting = meeting
         self.fields['events'].queryset = notices.offered(meeting, self.days_after)
+        # Each with its day first: a film's nights, and the weeks still waiting for a title, share a name.
+        self.fields['events'].label_from_instance = lambda event: '%s · %s' % (day(event.datetime_start),
+                                                                              event.event_name)
         if not self.fields['events'].queryset.exists():
             self.fields['events'].help_text = "None around this meeting."  # not a heading over nothing
         self.fields['send_at'].initial = self.instance.send_at or notices.default_send_at(meeting)

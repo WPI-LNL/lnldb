@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from accounts.perms import open_profiles
 from helpers.util import own_page
 
 from .forms import AddPeopleForm, ReasonForm, TraineeForm, TrainingEditForm, TrainingForm
@@ -41,6 +42,7 @@ def training_list(request):
     rows = [(user, [standing.get((user.pk, t.pk)) for t in training_types]) for user in users]
     return render(request, 'traininglist.html', {
         'training_types': training_types, 'training_data': rows, 'everyone': everyone,
+        'opens': open_profiles(request.user, users),
         'active_count': len(users) if not everyone else active.count(),
         'everyone_count': len(users) if everyone else trained.count()})
 
@@ -112,7 +114,9 @@ def session_detail(request, pk):
     training = get_object_or_404(Training.objects.select_related('training_type', 'trainer', 'recorded_by'), pk=pk)
     trainees = training.trainees.select_related('person', 'revoked_by').order_by('person__last_name',
                                                                                  'person__first_name')
+    people = [trainee.person for trainee in trainees] + [training.trainer]
     return render(request, 'training_session.html', {'training': training, 'trainees': trainees,
+                                                     'opens': open_profiles(request.user, people),
                                                      'today': timezone.localdate()})
 
 

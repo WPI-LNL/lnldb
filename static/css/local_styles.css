@@ -55,7 +55,7 @@ ul.ui-autocomplete {
         max-width: 100% !important;
         height: auto !important;
     }
-    .lnl-navbar, .lnl-areabar, .lnl-viewbar, .lnl-page-actions, .lnl-footer,
+    .lnl-navbar, .lnl-areabar, .lnl-viewbar, .lnl-page-actions, .lnl-page-back, .lnl-footer,
     .lnl-row-actions, .btn { display: none !important; }
     .content { overflow: visible; min-height: 0; padding: 0; }
 }
@@ -158,6 +158,9 @@ body>.djhj>.djhj-notification>.djhj-actions>.djhj-button {
 @media print, screen and (min-width: 768px) {
     .event-list td[data-col^="datetime"] { white-space: nowrap; }
 }
+/* On paper they wrap too: with each date on one line the list was wider than the sheet, and its last column was cut
+   off. */
+@media print { .event-list td[data-col^="datetime"] { white-space: normal; } }
 
 /* The event forms' date rows: the "cascade dates" button floats left of its field (events/forms.py). */
 .padleft { margin-left: 65px; }

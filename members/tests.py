@@ -166,6 +166,32 @@ class TrainingTests(ViewTestCase):
         # The old address of the everyone list still works
         self.assertRedirects(self.client.get(reverse("members:training:listall")), url + '?who=all')
 
+    def test_a_name_links_to_the_profile_only_for_someone_it_opens_for(self):
+        # An associate sees who is trained, but a member's profile refuses them
+        self.user2.groups.add(Group.objects.get_or_create(name="Active")[0])
+        self.grant('view_training')
+        profile = reverse('accounts:detail', args=[self.user2.pk])
+        pages = [reverse('members:training:list'), reverse('members:training:session', args=[self.training.pk])]
+        for page in pages:
+            resp = self.client.get(page)
+            self.assertContains(resp, str(self.user2))
+            self.assertNotContains(resp, profile)
+        self.assertOk(self.client.get(profile), 403)
+        self.user.user_permissions.add(Permission.objects.get(codename='view_member'))
+        for page in pages:
+            self.assertContains(self.client.get(page), '<a href="%s">%s</a>' % (profile, self.user2), html=True)
+
+        # Someone outside LNL is named without a link, and a longer list asks the database no more
+        def more(n):
+            for _ in range(n):
+                models.Trainee.objects.create(training=self.training, person=UserFactory.create(password="123"))
+        for page in (pages[0] + '?who=all', pages[1]):
+            self.assertQueriesHold(page, more)
+        outsider = models.Trainee.objects.latest('pk').person
+        resp = self.client.get(pages[1])
+        self.assertContains(resp, str(outsider))
+        self.assertNotContains(resp, reverse('accounts:detail', args=[outsider.pk]))
+
     def grant(self, *codenames):
         for codename in codenames:
             self.user.user_permissions.add(Permission.objects.get(codename=codename, content_type__app_label='members'))

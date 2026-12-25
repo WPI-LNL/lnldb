@@ -20,6 +20,7 @@ import io
 from decimal import Decimal
 
 from django.template import Context, Template
+from django.template.loader import render_to_string
 from django.test import TestCase
 from django.urls import reverse
 
@@ -667,6 +668,19 @@ class OwedToLNLTests(CacheResetMixin, TestCase):
                 listed = {row['event'].event_name: row['owed']
                           for row in event_pnl_rows(2027, side, include_unlinked=True)}
                 self.assertEqual(listed, owed)
+
+    def test_a_projection_request_has_the_bar(self):
+        """ A row about a request has no event to go by, so the request says which side it is on. """
+        films = make_request('F.26.7', 'Film rights', is_projection=True)
+        spend(films, '75.00', datetime.date(2026, 6, 10))
+        rows = {row.cells['what']: row for row in section(owed_to_lnl(today=TODAY), 'SGA: funding requests').rows}
+        self.assertTrue(rows['F.26.7 Film rights'].projection)
+        self.assertFalse(rows['F.26.86 Film Posters and Concessions'].projection)
+        page = render_to_string('partials/_report_tables.html', {'report': owed_to_lnl(today=TODAY)})
+        marked = [line for line in page.split('<tr')[1:] if line.startswith(' class="lnl-row-projection')]
+        self.assertEqual(len(marked), 1)
+        self.assertIn('F.26.7 Film rights', marked[0])
+        self.assertIn('<span class="visually-hidden"> (Projection)</span>', marked[0])
 
     def test_a_request_repaid_in_full_is_not_listed(self):
         reimburse(self.request, '600.00', datetime.date(2026, 8, 1))

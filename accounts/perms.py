@@ -4,10 +4,12 @@ Whoever submitted, asked for or leads an event sees the others who did, and so d
 client associated with it (one step only). They open the profiles of people outside LNL: a member's needs
 ``accounts.view_member`` (``views.UserDetailView``). The rules work like those in ``events/perms.py``.
 """
+from django.contrib.auth import get_user_model
 from django.db.models import Q
 from permission.logics import PermissionLogic
 
 from events.perms import AssocUsersCustomPermissionLogic
+from helpers.challenges import MEMBER_GROUPS
 
 
 def may_open_profile(viewer, person, is_member=None):
@@ -20,6 +22,20 @@ def may_open_profile(viewer, person, is_member=None):
     if person.is_lnl if is_member is None else is_member:
         return viewer.has_perm('accounts.view_member')
     return viewer.has_perm('accounts.view_user', person)
+
+
+def open_profiles(viewer, people):
+    """The keys of those among ``people`` whose profile opens for ``viewer``, for a list that links names: everyone
+    for ``accounts.view_user``, the members for ``accounts.view_member``, and the viewer themselves. It asks the
+    database once however long the list is, so someone the viewer could open only through a shared event or client
+    is left out, and their name is drawn without a link."""
+    pks = {person.pk for person in people if person}
+    if viewer.has_perm('accounts.view_user'):
+        return pks
+    if not viewer.has_perm('accounts.view_member'):
+        return pks & {viewer.pk}
+    members = get_user_model().objects.filter(pk__in=pks, groups__name__in=MEMBER_GROUPS)
+    return set(members.values_list('pk', flat=True)) | (pks & {viewer.pk})
 
 
 class EventUserPermLogic(PermissionLogic):

@@ -10,7 +10,8 @@ Profiles
 
 A profile (``/db/members/<id>/detail/``, ``accounts.views.UserDetailView``) opens for the person themselves. A
 member's also opens for whoever has ``accounts.view_member``, and a client's or unaffiliated account's for people who
-share an event or a client with them (``accounts/perms.py``). ``accounts.view_user`` opens every profile. Its hours
+share an event or a client with them (``accounts/perms.py``). ``accounts.view_user`` opens every profile. A long
+list that links names asks ``perms.open_profiles`` which of them open, once for the whole list. A profile's hours
 and events leave out those hidden from whoever is looking, unless the profile is their own, while its totals count
 them all.
 
@@ -202,7 +203,8 @@ Home (``events.views.indices.admin``) sends an LNL member who hasn't been onboar
 (``/onboarding/``, ``accounts.onboarding.new_member_welcome``) once after each login, when they reach Home within a
 minute of it, until they finish. It leads to the profile wizard (``/onboarding/wizard/``, ``OnboardingWizard``), which
 asks for their details, their contact information, and then whether they agree to the LNL Repeater Guidelines (above),
-a step left out for someone who already has. The phone number isn't checked. Finishing sets ``User.onboarded``.
+a step left out for someone who already has. Each step says which it is ("Step 2 of 3"), and the last one's button
+says Finish. The phone number isn't checked. Finishing sets ``User.onboarded``.
 Someone whose profile is locked is sent back to Home instead, and so is anyone who isn't an LNL member: class year,
 WPI box, WPI ID and the guidelines are a member's, as on the profile form. An address is saved from whichever of its
 four boxes are filled.

@@ -46,7 +46,7 @@
                 <thead><tr>
                     <th scope="col">Name</th>
                     <th scope="col">PIT</th>
-                    <th scope="col">Date requested</th>
+                    <th scope="col">Preferred time</th>
                     <th scope="col">Submitted</th>
                     <th scope="col">Actions</th>
                 </tr></thead>
@@ -55,7 +55,7 @@
                     <tr>
                         <td data-col="title">{{ pit.projectionist.user }}</td>
                         <td data-label="PIT">{{ pit.level }}</td>
-                        <td data-label="Date requested">{{ pit.scheduled_for|when|or_dash }}</td>
+                        <td data-label="Preferred time">{{ pit.scheduled_for|when|or_dash }}</td>
                         <td data-label="Submitted">{{ pit.requested_on }}</td>
                         <td data-col="actions">
                             <a href="{% url "projection:manage-request" pit.id %}" class="btn btn-primary">Review</a>

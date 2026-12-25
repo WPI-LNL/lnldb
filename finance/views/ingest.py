@@ -120,18 +120,22 @@ def queue(request):
         # Everything in the window is offered; only a candidate of roughly the
         # right size earns the warning on the row itself.
         close_encumbrance = any(option['close'] for option in encumbrances)
+        # Its entries add up and wait to be settled, so the row has nothing to fill in or match.
+        ready = txn.slice_count > 0 and txn.is_fully_allocated
 
         rows.append({
             'txn': txn,
             'form': form,
             'suggestions': suggestions,
             'encumbrances': encumbrances,
+            # Still said on a row that is ready: settling its entries beside an open encumbrance counts the purchase twice.
             'close_encumbrance': close_encumbrance,
             'po_match': po_match,
             # Settling it the ordinary way would count the purchase twice.
             'guarded': po_match is not None and po_match.guards,
             'is_revenue': txn.net_amount > 0,
             'partially_allocated': txn.slice_count > 0,
+            'ready': ready,
             'bill_offer': _bill_offer(txn, suggestions) if can_bill and txn.net_amount > 0 else None,
             # A cost filed as passed through to a show without saying which
             # show; see finance.suggestions._needs_event.
@@ -175,6 +179,8 @@ def queue(request):
         # Every bill in the queue, not only this page's, that the report puts
         # exactly on a PO line with money encumbered: one click matches them all.
         'po_ready': _ready_for_their_orders(unreconciled, po_index) if can_edit else [],
+        # That table links to a row only when the row is on this page.
+        'on_this_page': {row['txn'].pk for row in rows},
     }
     context.update(filter_context(request))
     return render(request, 'finance/queue.html', context)

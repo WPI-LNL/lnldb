@@ -7,6 +7,10 @@
 {% endcomment %}
 <div id="history" class="tab-pane">
     <div class="lnl-section-head"><h2 class="lnl-section-title">Status log</h2></div>
+    {% with changes=event.status_changes.all %}
+    {% if not changes %}
+    <p class="lnl-empty">No changes yet. Status: {{ event.get_state_display }}.</p>
+    {% else %}
     <table class="table lnl-stack-table">
         <thead><tr>
             <th>Date</th>
@@ -15,18 +19,21 @@
             {# Officers write these for each other: why it was declined, and what they were warned about #}
             {% permission request.user has 'events.event_view_sensitive' of event %}<th>Note</th>{% endpermission %}
         </tr></thead>
-        {% for change in event.status_changes.all %}
+        {% for change in changes %}
             <tr>
                 <td data-label="Date">{{ change.at|when }}</td>
                 <td data-label="User">{% if change.by %}{{ change.by }}{% else %}<span class="text-body-secondary">The site</span>{% endif %}</td>
                 <td data-label="Status">{% if change.from_state and change.from_state != change.to_state %}{{ change.get_from_state_display }} to {% endif %}{{ change.get_to_state_display }}{% if change.called_off_by %} by {{ change.get_called_off_by_display|lnl_caps }}{% endif %}</td>
                 {% permission request.user has 'events.event_view_sensitive' of event %}<td data-label="Note">{{ change.note|or_dash }}</td>{% endpermission %}
             </tr>
-        {% empty %}
-            <tr><td colspan="4" class="text-body-secondary">No changes yet. It is {{ event.get_state_display|lower }}.</td></tr>
         {% endfor %}
     </table>
+    {% endif %}
+    {% endwith %}
     <div class="lnl-section-head"><h2 class="lnl-section-title">History</h2></div>
+    {% if not history %}
+    <p class="lnl-empty">No changes yet.</p>
+    {% else %}
     <table class="table lnl-stack-table">
         <thead><tr>
             <th>Date</th>
@@ -44,8 +51,7 @@
                 </td>
                 {% permission request.user has 'events.event_view_sensitive' of event %}<td data-label="Comment">{{ version.revision.comment|or_dash }}</td>{% endpermission %}
             </tr>
-        {% empty %}
-            <tr><td colspan="3" class="text-body-secondary">No changes yet.</td></tr>
         {% endfor %}
     </table>
+    {% endif %}
 </div>

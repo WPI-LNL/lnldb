@@ -16,9 +16,9 @@
         var button = event.target.closest ? event.target.closest('.fin-copy') : null;
         if (!button || !navigator.clipboard) { return; }
         navigator.clipboard.writeText(button.getAttribute('data-copy')).then(function () {
-            var label = button.textContent;
+            // Never the words on the button now: a second press inside the wait would keep "Copied" for good.
             button.textContent = 'Copied';
-            setTimeout(function () { button.textContent = label; }, 1200);
+            setTimeout(function () { button.textContent = 'Copy'; }, 1200);
         });
     });
 })();

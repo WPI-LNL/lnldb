@@ -115,6 +115,18 @@ class ProjViewTest(ViewTestCase):
         for name in ('grid', 'list'):
             self.assertContains(self.client.get(reverse("projection:" + name)), '<span class="lnl-tag lnl-tag-danger">Expired</span>')
 
+    def test_projectionists_are_listed_by_last_name(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        level = models.PITLevel.objects.create(name_long="PIT 1", name_short="P1")
+        for first, last in (('Zed', 'Young'), ('Amy', 'Zhou'), ('Bea', 'Abbott'), ('Ada', 'Young')):
+            models.PitInstance.objects.create(
+                projectionist=models.Projectionist.objects.create(user=UserFactory(first_name=first, last_name=last)),
+                pit_level=level, created_on=timezone.now())
+        for name, key in (('projection:list', 'users'), ('projection:grid', 'current_users')):
+            with self.subTest(name=name):
+                self.assertEqual([str(p.user) for p in self.client.get(reverse(name)).context[key]],
+                                 ['Bea Abbott', 'Ada Young', 'Zed Young', 'Amy Zhou'])
+
     def test_the_lists_show_valid_levels_and_take_no_more_queries_for_more_people(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
         levels = [models.PITLevel.objects.create(name_short='P%d' % n, name_long='PIT %d' % n, ordering=n)
@@ -227,6 +239,25 @@ class ProjViewTest(ViewTestCase):
 
         # check it was deleted
         self.assertFalse(models.Projectionist.objects.filter(user=self.user).exists())
+
+    def test_the_delete_page_names_the_person_and_has_a_way_back(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('edit_pits', 'view_pits')))
+        person = UserFactory(first_name='Bea', last_name='Abbott')
+        projectionist = models.Projectionist.objects.create(user=person)
+        page = self.client.get(reverse("projection:remove", args=[projectionist.pk]))
+        self.assertContains(page, 'Bea Abbott')
+        # Back and Cancel go to the projectionist's form, where Delete was pressed
+        self.assertContains(page, 'href="%s"' % reverse("projection:edit", args=[projectionist.pk]), count=2)
+
+    def test_a_picker_opens_under_its_own_box(self):
+        # Each picker was told to open beside "#id_person_name_text", a box no page has, so its list of names
+        # opened at the top of the page, over the menu
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('edit_pits', 'add_bulk_events')))
+        for name in ('projection:new', 'projection:bulk-edit', 'projection:add-films'):
+            with self.subTest(name=name):
+                page = self.client.get(reverse(name))
+                self.assertOk(page)
+                self.assertNotContains(page, 'id_person_name_text')
 
     def test_edit(self):
         # make an object for us
@@ -586,6 +617,17 @@ class ProjViewTest(ViewTestCase):
         # Dates with no Saturday in them still have their week
         self.assertEqual(weeks('2027-01-11', '2027-01-15'), [('2027-01-16', ['monday', 'friday'])])
 
+    def test_a_weeks_saturday_is_written_out_and_sent_back(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
+        page = self.client.get('%s?showing=lnl&contact=%s&location=%s&time=20:00&days=friday&date_first=2027-01-15'
+                               '&date_second=2027-01-16' % (reverse('projection:add-films'), self.user.pk,
+                                                            LocationFactory().pk))
+        # Nobody types the day: it is words, with a hidden box that sends it back
+        self.assertContains(page, '<input type="hidden" name="form-0-date" value="2027-01-16" aria-label="Saturday" '
+                            'id="id_form-0-date">', html=True)
+        self.assertContains(page, 'Sat, Jan 16, 2027')
+        self.assertNotContains(page, 'readonly')
+
     def test_get_saturdays_for_range(self):
         # Test no Saturday in range
         output = views.get_saturdays_for_range(datetime.date(2020, 1, 1), datetime.date(2020, 1, 2))
@@ -637,6 +679,12 @@ class ProjViewTest(ViewTestCase):
         self.assertContains(page, 'No PITs scheduled.')
         self.assertContains(page, 'No requests to review.')
         self.assertNotContains(page, '<table')
+
+    def test_the_pit_pages_end_with_the_footer_every_page_has(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('edit_pits', 'view_pits')))
+        for name in ('projection:pit-request', 'projection:pit-schedule'):
+            with self.subTest(name=name):
+                self.assertContains(self.client.get(reverse(name)), 'class="lnl-footer')
 
     def test_pit_request_management(self):
         proj = models.Projectionist.objects.create(user=self.user)

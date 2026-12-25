@@ -1073,9 +1073,7 @@ input.hidden-file-input { display: none; }
 
 /* ---- Utility -------------------------------------------------------------- */
 .fin-subnav { margin-bottom: 16px; }
-/* Like the shell's tab rows: one line that scrolls on a narrow screen, never a stack of tabs. */
 @media screen and (max-width: 767.98px) {
-    .fin-subnav { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: none; }
     .fin-form-row { flex-wrap: wrap; }
     .fin-form-row .btn { white-space: nowrap; }
     .fin-form-row > .ms-auto { display: flex; gap: .4rem; }
@@ -1173,7 +1171,7 @@ input.hidden-file-input { display: none; }
     padding: 6px 8px;
 }
 #fin-fr-lines tr.fin-cat-row input.fin-category-name { width: auto; font-weight: 600; min-width: 260px; margin-right: 6px; }
-#fin-fr-lines .fin-cat-caret { color: var(--lnl-faint); margin-right: 4px; }
+#fin-fr-lines .fin-cat-caret { color: var(--lnl-muted); margin-right: 4px; }  /* the only sign the row folds: 3:1 at least */
 #fin-fr-lines .fin-cat-delete { display: none; }
 #fin-fr-lines select.fin-line-move { max-width: 170px; }
 @media print, (min-width: 768px) {
@@ -1196,7 +1194,7 @@ input.hidden-file-input { display: none; }
     border-top: 2px solid var(--lnl-border) !important;
 }
 .fin-budget-line { cursor: pointer; }
-.fin-budget-line .fin-line-caret { display: inline-block; font-size: var(--lnl-fs-label); color: var(--lnl-faint); margin-right: 5px; transition: transform .15s; }
+.fin-budget-line .fin-line-caret { display: inline-block; font-size: var(--lnl-fs-label); color: var(--lnl-muted); margin-right: 5px; transition: transform .15s; }
 .fin-budget-line.is-open .fin-line-caret { transform: rotate(90deg); }
 .fin-budget-entries.is-folded { display: none; }
 .fin-budget-entries > td { background: var(--lnl-surface-faint); padding: 4px 12px 10px 36px !important; }
@@ -1282,6 +1280,9 @@ input.hidden-file-input { display: none; }
 /* The columns with the longest names take the room that is left, the line picker's only while it shows. */
 @media print, (min-width: 768px) {
     .lnl-lines > tbody > tr > td:has(> .fin-cell-group:not([style*="none"]) > select[name$="-fr_line_target"]) { width: 260px; }
+    /* An entry's Description was the narrowest box and cut two words while its Note took the room left: it has the first
+       call on that room. No wider minimum, which would make the table scroll on a 1200px screen. */
+    #fin-split-table td:has(> input[name$="-description"]) { width: 22%; }
     .lnl-lines > tbody > tr > td:has(> select[name$="-lnl_spend_category"]) { width: 170px; }
 }
 @media screen and (max-width: 767.98px) { .fin-po-table.lnl-lines > tbody > tr { padding-right: 0; } }  /* no X to leave room for */

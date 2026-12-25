@@ -70,7 +70,8 @@
                 {% csrf_token %}
                 {% if rain.active %}
                     <input type="hidden" name="on" value="0">
-                    <button class="btn btn-outline-secondary" type="submit">Call off the rain plan</button>
+                    <button class="btn btn-outline-secondary" type="submit"
+                            data-confirm="Move the event back out of {{ event.location }}? The crew will be told. The client will not.">Call off the rain plan</button>
                 {% else %}
                     <input type="hidden" name="on" value="1">
                     <button class="btn btn-outline-primary" type="submit"

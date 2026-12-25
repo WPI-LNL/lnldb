@@ -35,7 +35,7 @@
     <tbody>
     {% for person, records in training_data %}
         <tr>
-            <td><a href="{% url 'accounts:detail' person.pk %}">{{ person }}</a></td>
+            <td>{% if person.pk in opens %}<a href="{% url 'accounts:detail' person.pk %}">{{ person }}</a>{% else %}{{ person }}{% endif %}</td>
             {% for t in records %}
                 <td>
                     {% if t %}

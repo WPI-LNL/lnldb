@@ -67,7 +67,7 @@
                 <td data-col="title">{{ position.person }}</td>
                 <td data-label="Event"><a href="{{ position.event.get_absolute_url }}">{{ position.event.event_name }}</a>{{ position|projection_word:films }}<div class="small text-body-secondary">{{ position.event.datetime_nice }}</div></td>
                 {% if office %}<td data-label="{{ office }}">{% if has_office %}<span class="lnl-tag lnl-tag-ok">Has it</span>{% else %}<span class="lnl-na">&mdash;</span>{% endif %}</td>{% endif %}
-                <td class="text-end" data-col="actions"><a class="btn btn-outline-secondary" href="{{ ask }}">Ask for them</a></td>
+                <td class="text-end text-nowrap" data-col="actions"><a class="btn btn-outline-secondary" href="{{ ask }}">Ask for them</a></td>
             </tr>
         {% endfor %}
         </tbody>

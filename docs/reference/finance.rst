@@ -307,7 +307,9 @@ Page layout
 
 Every page extends ``finance/base_finance.html``, which draws the filter bar under
 the site's page header (``page_bar``), as every filter bar on the site sits under
-its title. A page fills in the header's blocks like any other page of the site
+its title. The billing pages extend ``finance/base_billing.html``, the same page
+without the read-only line: they take the events app's *Bill event* permission, so
+whoever reaches one may change it. A page fills in the header's blocks like any other page of the site
 ("Page headers" in ``docs/develop/front-end.rst``): ``page_back`` is the way back
 from a record or a form, ``page_title`` the title, ``page_actions`` the buttons on
 the right, and ``page`` everything below. ``page_sub`` is a line under the title
@@ -1640,7 +1642,10 @@ Settling the line the ordinary way instead is the failure this exists to
 prevent: it writes a *second* entry, so the funding request line is charged the
 estimate **and** the actual, and the only symptom is a balance a couple
 of hundred dollars short. Hence the *Maybe encumbered* tag on any row with a
-encumbrance of roughly the right size open against it.
+encumbrance of roughly the right size open against it. A row whose entries
+already add up and only wait to be settled (*Ready to settle*) has no picker
+and no boxes, only *Review & settle*. It keeps the tag, which there says to
+remove the entries on the line's page first and then match it.
 
 Nothing here is auto-applied and nothing is pre-selected. Matching the wrong
 row charges a purchase to the wrong budget line *and* marks a live
@@ -3080,7 +3085,12 @@ themselves informative.
 **Client type** is never entered on a line of the ledger: it is inherited from
 each event (:func:`finance.models.client_type_answer`), mostly from its client's
 category (:doc:`events`, "Client categories"). An outside client counts with the
-departments here; analytics shows the two apart. Non-event revenue (SGA's
+departments here; analytics shows the two apart. The ledger's *Client type*
+column and its download, an entry's page and the Events tab name the four groups
+as the dashboard and the reports do (``finance.activity.CLIENT_GROUPS``: *Student
+organizations*, *Departments and external*, *LNL's own events*, *Not
+classified*); the stored values and ``ClientType``'s own labels are unchanged.
+Non-event revenue (SGA's
 payments, donations) has no client and is excluded rather than lumped in as
 "Unknown".
 
@@ -3444,14 +3454,14 @@ Permissions
     books file needs it to put the receipts in.
 
     The check is on the file, not only on the link. Every link to a receipt,
-    the upload box's *Currently* link included, goes to the receipt page
+    the one above the upload box included, goes to the receipt page
     (``finance:receipt``, ``/db/finance/receipts/<entry|encumbrance>/<pk>/``),
     which checks this permission and then sends the file: the receipt fields
     are ``models.ReceiptFileField``, whose ``url`` is that page. PDFs and
     pictures open in the browser; any other file type downloads. Nothing
     finance sends as a file (a receipt, a report's PDF, zip or CSV) may be kept
     by the browser. Without the permission the file is not named either: an
-    entry's history says "a file", and the upload box has no *Currently* line
+    entry's history says "a file", and the upload box does not name the file kept
     (a new upload still replaces the file; taking it off needs the permission).
 
     An upload may be any document or picture up to 25 MB, but not a web page

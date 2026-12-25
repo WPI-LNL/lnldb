@@ -1943,6 +1943,13 @@ class OnboardingTestCase(ViewTestCase):
         self.assertEqual((self.user.first_name, self.user.class_year, self.user.student_id, self.user.onboarded),
                          ('', None, None, False))
 
+    def test_both_pages_name_themselves_on_the_tab(self):
+        Group.objects.create(name="Associate").user_set.add(self.user)
+        self.assertContains(self.client.get(reverse("accounts:new-member")), '<title>Welcome | WPI Lens and Lights</title>')
+        wizard = self.client.get(reverse("accounts:onboarding-wizard"))
+        self.assertContains(wizard, '<title>Set up your profile | WPI Lens and Lights</title>')
+        self.assertContains(wizard, 'Step 1 of %d' % wizard.context['wizard']['steps'].count)
+
     def test_onboarding_forms(self):
         # Someone signed out is sent to log in, not shown an error
         self.client.logout()
@@ -2028,9 +2035,14 @@ class OnboardingTestCase(ViewTestCase):
         resp = self.client.post(reverse("accounts:onboarding-wizard"), step1)
         self.assertOk(resp)
         self.assertContains(resp, "Contact information")
+        self.assertContains(resp, "Step 2 of 3")
+        self.assertContains(resp, "Next <i")
 
-        # Then the repeater guidelines (R12), here agreed to
-        self.assertContains(self.client.post(reverse("accounts:onboarding-wizard"), step2), "LNL Repeater Guidelines")
+        # Then the repeater guidelines (R12), here agreed to. The last step's button says it is the last
+        resp = self.client.post(reverse("accounts:onboarding-wizard"), step2)
+        self.assertContains(resp, "LNL Repeater Guidelines")
+        self.assertContains(resp, "Finish")
+        self.assertNotContains(resp, "Next <i")
         step3 = {'onboarding_wizard-current_step': ['2'], '2-answer': ['agreed']}
         self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), step3), reverse("home"))
         self.user.refresh_from_db()

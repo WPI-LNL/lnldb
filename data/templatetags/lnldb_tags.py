@@ -243,21 +243,45 @@ def line_cell(bound, label):
                            '<span class="lnl-choices-sum">{}</span></button>'
                            '<div class="dropdown-menu lnl-choices-menu">{}</div></div>',
                            none, everything, ' is-invalid' if bound.errors else '', label, summary, ticks)
-    if isinstance(widget, forms.ClearableFileInput):
-        # Django's own says "Currently: ... Clear ... Change:"; here the file kept is a link above the box, with its
-        # Remove tick (the names Django reads) when the field may be left empty.
-        box = forms.FileInput().render(bound.html_name, None, attrs={**attrs, 'id': bound.auto_id})
-        kept = bound.value()
-        if not kept or not getattr(kept, 'url', None):
-            return box
-        clear = ''
-        if not bound.field.required:
-            name = widget.clear_checkbox_name(bound.html_name)
-            clear = format_html('<label class="lnl-file-clear"><input type="checkbox" class="form-check-input" '
-                                'name="{}" id="{}"> Remove</label>', name, widget.clear_checkbox_id(name))
-        return format_html('<div class="lnl-file-kept"><a href="{}">{}</a>{}</div>{}',
-                           kept.url, os.path.basename(kept.name), clear, box)
+    if isinstance(widget, forms.FileInput):
+        return file_box(bound, attrs)
     return bound.as_widget(attrs=attrs)
+
+
+@register.simple_tag
+def file_box(bound, attrs=None):
+    """
+    A file field's box, the one way every form draws it: ``line_cell`` in a table of lines, and crispy's forms through
+    ``site_tmpl/bootstrap5/layout/field_file.html``. Django's own and crispy's say "Currently: ..." and print where the
+    file is stored. Here a file already kept is a link above the box, named as it was uploaded (the row's ``file_name``
+    when it keeps one, else the stored name without its folders), with a Remove tick when the field may be left empty.
+    The tick has the name Django's ``ClearableFileInput`` reads, so the form needs nothing of its own.
+    """
+    from django import forms
+    widget = bound.field.widget
+    # Without attrs (a crispy form), Bootstrap's look beside any class the widget has, red when it has an error.
+    attrs = dict(attrs or {'class': ' '.join(filter(None, [
+        widget.attrs.get('class'), 'form-control', 'is-invalid' if bound.errors else '']))})
+    if not isinstance(widget, forms.ClearableFileInput):
+        return bound.as_widget(attrs=attrs)  # a plain box, or one that takes several files
+    box = forms.FileInput(attrs=widget.attrs).render(
+        bound.html_name, None, attrs=bound.build_widget_attrs({**attrs, 'id': bound.auto_id}, widget))
+    kept = bound.value()
+    if not kept or not getattr(kept, 'url', None):
+        return box
+    clear = ''
+    if not bound.field.required and not bound.field.disabled:
+        name = widget.clear_checkbox_name(bound.html_name)
+        clear = format_html('<label class="lnl-file-clear"><input type="checkbox" class="form-check-input" '
+                            'name="{}" id="{}"> Remove</label>', name, widget.clear_checkbox_id(name))
+    return format_html('<div class="lnl-file-kept"><a href="{}">{}</a>{}</div>{}', kept.url, kept_name(kept), clear, box)
+
+
+@register.filter
+def kept_name(kept):
+    """What a page calls a kept file: the name it was uploaded under (the row's ``file_name`` when the model keeps one
+    beside a random stored name), else its stored name without the folders it is stored in."""
+    return getattr(getattr(kept, 'instance', None), 'file_name', None) or os.path.basename(kept.name)
 
 
 def share_choices(lines, names):

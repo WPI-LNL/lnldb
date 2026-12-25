@@ -1,13 +1,13 @@
 {% extends "emails/email_base.html" %}
-{% load markdown_deux_tags lnldb_tags %}
+{% load letters lnldb_tags %}
 {# The crew chief meeting's crew list, and its web version (emails.views). #}
 {% block title %}{% get_base_url as base %}
 <p style="margin:0 0 16px; font-size:13px; color:#555555;"><a href="{{ base }}{% url "emails:post-meeting" object.uuid %}">View online</a></p>
 {% include "emails/parts/title.html" with text=object.subject %}{% endblock %}
 {% block content %}
-{% if object.addtl_message %}{{ object.addtl_message|markdown }}{% endif %}
+{% if object.addtl_message %}{{ object.addtl_message|letter_html }}{% endif %}
 {% include "emails/parts/heading.html" with text="Events" %}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4;">
     <tr>
         <th align="left" style="padding:6px 8px 6px 0; border-bottom:2px solid #1a1a1a;">When</th>
         <th align="left" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Event</th>

@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.contrib.auth.models import Permission
 
 from .. import models
+from ..states import State
 from .generators import OrgFactory, Event2019Factory, UserFactory
 from data.tests.util import ViewTestCase
 import logging
@@ -96,7 +97,7 @@ class TransferTests(ViewTestCase):
 
     def test_for_a_day_only_the_owner_or_an_officer_can_accept(self):
         for person in (self.user, self.friend):
-            self.assertEqual(self.accept(person), ('Transfer Blocked', self.owner))
+            self.assertEqual(self.accept(person), ('On hold', self.owner))
         self.user.user_permissions.add(Permission.objects.get(codename='transfer_org_ownership'))
         self.assertEqual(self.accept(self.user), ('Success', self.friend))
 
@@ -165,6 +166,41 @@ class OrgViewTest(ViewTestCase):
 
         response = self.client.get(reverse("orgs:detail", args=[self.o1.pk]))
         self.assertContains(response, "Test Event")
+
+    def test_an_empty_client_has_no_table_headings_over_nothing(self):
+        self.o1.associated_users.add(self.user)
+        page = self.client.get(reverse("orgs:detail", args=[self.o1.pk]))
+        self.assertContains(page, 'No events yet.')
+        self.assertContains(page, 'No changes yet.')
+        self.assertNotContains(page, '<thead')
+
+    def test_the_way_back_is_a_page_the_reader_can_open(self):
+        self.o1.associated_users.add(self.user)
+        url = reverse("orgs:detail", args=[self.o1.pk])
+        self.assertContains(self.client.get(url), '<a class="lnl-page-back" href="%s">&larr; My organizations</a>'
+                            % reverse("my:orgs"), html=True)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_org"))
+        self.assertContains(self.client.get(url), '<a class="lnl-page-back" href="%s">&larr; Clients</a>'
+                            % reverse("orgs:list"), html=True)
+
+    def test_an_address_keeps_its_lines(self):
+        self.o1.address = "Campus Center 339\n100 Institute Road"
+        self.o1.save()
+        self.o1.associated_users.add(self.user)
+        self.assertContains(self.client.get(reverse("orgs:detail", args=[self.o1.pk])),
+                            'Campus Center 339<br>100 Institute Road')
+
+    def test_a_called_off_event_is_marked_as_the_event_list_marks_it(self):
+        Event2019Factory(event_name="Off Show", state=State.CANCELLED).org.add(self.o1)
+        Event2019Factory(event_name="On Show").org.add(self.o1)
+        self.o1.associated_users.add(self.user)
+        for url in (reverse("orgs:detail", args=[self.o1.pk]), reverse("my:workorders"), reverse("my:events")):
+            page = self.client.get(url)
+            self.assertContains(page, 'lnl-stack-table event-list', msg_prefix=url)
+            # Its name is struck through by the row's class and the name's column (local_styles.css)
+            self.assertEqual(page.content.decode().count('<tr class="event-status-canceled '), 1, url)
+            self.assertContains(page, 'data-col="event_name"><a href="%s">Off Show</a>'
+                                % reverse('events:detail', args=[models.BaseEvent.objects.get(event_name="Off Show").pk]))
 
     def test_a_long_list_of_events_comes_in_pages(self):
         for number in range(51):

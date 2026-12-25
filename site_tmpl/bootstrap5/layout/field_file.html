@@ -1,0 +1,6 @@
+{% load lnldb_tags %}
+{# In place of crispy-bootstrap5's, which says "Currently" and prints where a kept file is stored: the site's one file box (lnldb_tags.file_box). #}
+<div{% if field.errors %} class="is-invalid"{% endif %}>
+    {% file_box field %}
+    {% include 'bootstrap5/layout/help_text_and_errors.html' %}
+</div>

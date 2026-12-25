@@ -380,6 +380,16 @@
     var ahead = {};
     var turn = 0;
     var resting;
+    /* The address that is on its way, or null. */
+    var coming = null;
+    /* The address of the page that is drawn, without the part after #. */
+    function here() { return window.location.pathname + window.location.search; }
+    var shownAt = here();
+    /* Where a screen reader is told that another tab is open. Nothing else would say so, as no page loaded. */
+    var said = document.createElement('div');
+    said.className = 'visually-hidden';
+    said.setAttribute('role', 'status');
+    document.body.appendChild(said);
 
     function page(url) {
         if (ahead.url !== url || Date.now() - ahead.at > FRESH) {
@@ -414,8 +424,10 @@
         var mine = ++turn;
         var content = document.querySelector(CONTENT);
         content.setAttribute('aria-busy', 'true');
+        coming = url;
         page(url).then(function (text) {
             if (mine !== turn) { return; }
+            coming = null;
             var next = new DOMParser().parseFromString(text, 'text/html');
             var fresh = next.querySelector(CONTENT);
             if (!fresh) { throw new Error('no content'); }
@@ -426,6 +438,7 @@
             content.replaceWith(fresh);
             document.title = next.title;
             if (how.push) { window.history.pushState(null, '', url); }
+            shownAt = here();
             /* The same tab has the same cards in the same places, so what was open stays open. */
             if (same) {
                 Array.prototype.forEach.call(document.querySelectorAll(CONTENT + ' details'), function (each, index) {
@@ -435,11 +448,23 @@
             drawAll(next.getElementById('analytics-charts'));
             /* At once: the site scrolls smoothly, which here would be the old place sliding away under a new page. */
             if (how.top) { window.scrollTo({top: 0, behavior: 'instant'}); }
-            var used = how.focus && document.getElementById(how.focus);
+            var used = how.focus && how.focus();
             if (used) { used.focus({preventScroll: true}); }
+            said.textContent = same ? '' : next.title;
         }).catch(function () {
             if (mine === turn) { window.location.href = url; }
         });
+    }
+
+    /* On a slow line a second choice can be made before the first is drawn, from a form or a switch that still says
+       what the page shows. The one name the second changes is put on top of the first, so neither is lost. */
+    function onto(url, name) {
+        var to = new URL(url, window.location.href);
+        var first = coming && new URL(coming, window.location.href);
+        if (!first || first.pathname !== to.pathname || to.pathname !== window.location.pathname) { return to.href; }
+        first.searchParams.delete(name);
+        if (to.searchParams.has(name)) { first.searchParams.set(name, to.searchParams.get(name)); }
+        return first.href;
     }
 
     /* A menu's own onchange would send its form. This is heard first, on the way down, and stops it there. */
@@ -450,10 +475,19 @@
         /* The site's note of which menu to give the focus back to after a reload (lnl.js): there is no reload. */
         try { sessionStorage.removeItem('lnl-picked'); } catch (e) { /* no storage, so no note */ }
         var asked = new URLSearchParams(new FormData(menu.form)).toString();
-        go(window.location.pathname + (asked ? '?' + asked : ''), {push: true, focus: menu.id});
+        go(onto(window.location.pathname + (asked ? '?' + asked : ''), menu.name), {push: true, focus: function () {
+            return document.getElementById(menu.id);
+        }});
     }, true);
 
-    function linked(event) { return event.target.closest ? event.target.closest(LINKS) : null; }
+    /* The link an event is on, if its page can be drawn here: the partition switch, and a tab of charts. Another tab
+       (Reports) has a stylesheet this page never read, so the browser opens it. */
+    function linked(event) {
+        var link = event.target.closest ? event.target.closest(LINKS) : null;
+        var named = document.querySelector('[data-lnl-chart-tabs]');
+        var tabs = named ? named.getAttribute('data-lnl-chart-tabs').split(' ') : [];
+        return link && (!link.matches(TABS) || tabs.indexOf(link.pathname) !== -1) ? link : null;
+    }
 
     document.addEventListener('click', function (event) {
         var link = linked(event);
@@ -461,7 +495,14 @@
         if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey ||
                 event.altKey || link.target || link.origin !== window.location.origin) { return; }
         event.preventDefault();
-        go(link.href, {push: true, top: link.matches(TABS)});
+        /* The partition switch is drawn again with the page, so the link in its place takes the focus this one had. */
+        var place = Array.prototype.indexOf.call(document.querySelectorAll(LINKS), link);
+        var tab = link.matches(TABS);
+        go(tab ? link.href : onto(link.href, 'projection'), {
+            push: true, top: tab, focus: document.activeElement === link && function () {
+                return document.querySelectorAll(LINKS)[place];
+            }
+        });
     });
 
     /* The page is on its way by the time a link the pointer rests on is pressed. Not where the reader asked their
@@ -473,8 +514,12 @@
         resting = setTimeout(function () { page(link.href); }, REST);
     });
 
-    /* Back and Forward between the pages drawn in place. */
-    window.addEventListener('popstate', function () { go(window.location.href, {}); });
+    /* Back and Forward between the pages drawn in place. A link to a place on this page (the one that skips to the
+       page) is heard here too, and changes only the part after #: drawing the page again would take the focus from
+       where that link had just put it. With a page on its way, the address is drawn whatever it is. */
+    window.addEventListener('popstate', function () {
+        if (coming || here() !== shownAt) { go(window.location.href, {}); }
+    });
 
     document.addEventListener('lnl:theme', function () {
         drawn.forEach(function (each) {

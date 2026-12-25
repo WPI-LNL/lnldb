@@ -161,6 +161,26 @@ class TransactionDetailTests(FinanceViewTestCase):
                     missing.append(form.add_prefix(name))
         self.assertEqual(missing, [])
 
+    def test_an_empty_box_that_shares_a_cell_says_which_box_it_is(self):
+        """Two or three boxes share a cell of a split row, so none of them shows Django's dashes when empty."""
+        income = self.make_txn(op='OT-D1-IN', amount='250.00')
+        for txn, said in ((self.txn, ('No line', 'No request')),
+                          (income, ('No multi-bill', 'No revenue type', 'No request'))):
+            form = self.client.get(reverse('finance:txn-detail', args=[txn.pk])).context['formset'].forms[0]
+            for name in ('fr_line_target', 'funding_request', 'linked_multibill', 'non_event_revenue_type'):
+                if name in form.fields:
+                    self.assertNotIn('---------', str(form[name]), name)
+            for words in said:
+                self.assertIn('<option value="" selected>%s</option>' % words, form.as_p())
+
+    def test_the_entries_table_stacks_on_a_phone(self):
+        """Each cell says what it is once the table stacks (``lnl-stack-table``), with the X beside the row."""
+        self._split('-1000.00')
+        page = self.client.get(self._url())
+        self.assertContains(page, 'lnl-stack-table lnl-stack-side-actions')
+        for label in ('Amount', 'Routing', 'Project', 'Status'):
+            self.assertContains(page, 'data-label="%s"' % label)
+
     def test_re_saving_a_split_keeps_the_event_and_the_note(self):
         """
         The saved slice posted back with every field it rendered, and only the
@@ -289,6 +309,13 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
         self.assertContains(queue, 'OT-D95')
         self.assertContains(queue, 'Ready to settle')
         self.assertNotContains(queue, 'Settle $0.00')
+        # Nothing is left to charge, so the row offers its page and no boxes, tick or encumbrance to match.
+        self.assertContains(queue, 'Review &amp; settle')
+        for gone in ('name="txn%s-fund_source"' % self.txn.pk, 'class="fin-queue-check" value="%s"' % self.txn.pk,
+                     reverse('finance:match-encumbrance', args=[self.txn.pk])):
+            self.assertNotContains(queue, gone)
+        row, = [row for row in queue.context['rows'] if row['txn'] == self.txn]
+        self.assertTrue(row['ready'])
 
     def test_marking_it_settled_takes_the_line_out_of_the_queue(self):
         """ Slices left Pending, by whoever could not settle, settled from the page later. """
@@ -549,6 +576,8 @@ class EntryDeleteTests(FinanceViewTestCase):
         response = self.client.get(self._url())
         self.assertContains(response, 'Remove this entry?')
         self.assertTrue(ParsedTransaction.objects.filter(pk=self.entry.pk).exists())
+        # The way back says where it goes.
+        self.assertContains(response, '&larr; Workday line')
 
     def test_a_post_removes_the_slice(self):
         self.client.post(self._url(), follow=True)
@@ -966,6 +995,12 @@ class ReceiptUploadTests(FinanceViewTestCase):
         page = self.client.get(self.url)
         self.assertContains(page, '<span class="fin-audit-new">tape-invoice.pdf</span>', html=True)
         self.assertContains(page, 'name="receipt_file-clear"')
+        # The box names it as it was uploaded and links to the receipt page, never to where it is stored.
+        self.assertContains(page, '<a href="%s">tape-invoice.pdf</a>' % reverse('finance:receipt', args=['entry', self.entry.pk]),
+                            html=True)
+        self.assertNotContains(page, 'finance/receipts/20')  # the folder it is stored in, by year and month
+        self.assertContains(page, '<span class="text-body-secondary">tape-invoice.pdf</span>', html=True)  # beside View receipt
+        self.assertNotContains(page, 'Currently')
 
     def test_an_encumbrance_page_names_its_quote_the_same_way(self):
         held = Encumbrance.objects.create(description='Truss order')
@@ -975,7 +1010,10 @@ class ReceiptUploadTests(FinanceViewTestCase):
         self.assertContains(page, 'name="receipt_file"')
         self.assertNotContains(page, 'truss-quote')
         self.grant('view_subledger_receipts')
-        self.assertContains(self.client.get(url), 'truss-quote.pdf')
+        page = self.client.get(url)
+        self.assertContains(page, '<a href="%s">truss-quote.pdf</a>' % reverse('finance:receipt', args=['encumbrance', held.pk]),
+                            html=True)
+        self.assertNotContains(page, 'finance/receipts/20')
 
 
 class ChangingTakesReadingTests(FinanceViewTestCase):

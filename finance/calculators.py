@@ -805,7 +805,7 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     marked paid before then has no payment in the ledger to find, so it is not
     flagged for lacking one.
     """
-    from finance.activity import _rental_fee
+    from finance.activity import CLIENT_GROUPS, _rental_fee
 
     received = money(sums.get('received'))
     costs = -money(sums.get('costs'))
@@ -865,7 +865,7 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     return {
         'event': event,
         'client': org.retname if org else '',
-        'client_type': ClientType(kind).label,
+        'client_type': CLIENT_GROUPS[ClientType(kind)],  # the group in the reports' words
         'billed': billed,
         'billed_source': billed_source,
         'received': received,

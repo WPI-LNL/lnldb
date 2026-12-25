@@ -232,6 +232,16 @@ class ResultTests(ViewTestCase):
     def test_nobody_has_answered(self):
         self.assertIsNone(surveys.results(past_event()))
 
+    def test_the_event_page_says_whether_the_survey_will_go_out(self):
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('view_events', 'view_hidden_event', 'view_posteventsurveyresults')))
+        for values, words in (({}, 'Will be sent'), ({'state': State.CONFIRMED}, 'Will be sent'),
+                              ({'state': State.CANCELLED}, 'Will not be sent'), ({'days': 31}, 'Will not be sent'),
+                              ({'contact': None}, 'Will not be sent: the requester has no email address'),
+                              ({'survey_sent': True}, 'Sent')):
+            page = self.client.get(reverse('events:detail', args=[past_event(**values).pk]))
+            self.assertContains(page, '<td>%s</td>' % words, html=True, msg_prefix=str(values))
+
     def test_who_sees_the_results(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
         url = reverse('events:detail', args=[self.event.pk])

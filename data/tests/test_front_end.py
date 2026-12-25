@@ -12,6 +12,7 @@ import sys
 
 from django.conf import settings
 from django.contrib.staticfiles import finders
+from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.views.defaults import server_error
 
@@ -229,6 +230,11 @@ class FrontEndTests(SimpleTestCase):
         from helpers.widgets import NativeDateInput, NativeTimeInput
         self.assertIn('type="date"', NativeDateInput().render('day', None))
         self.assertIn('type="time"', NativeTimeInput().render('at', None))
+
+    def test_a_full_screen_page_always_has_a_title(self):
+        """ A page that sets no title and is given none gets the club's name: a missing variable is "", never None. """
+        self.assertIn('<title>WPI Lens and Lights</title>', render_to_string('base_centered.html'))
+        self.assertIn('<title>Log in</title>', render_to_string('base_centered.html', {'title': 'Log in'}))
 
     def test_500_page_stands_alone(self):
         """ 500.html is drawn when the site has failed, so it must need nothing: here Django's own view gives it no context. """
@@ -537,6 +543,148 @@ def our_python():
                     yield os.path.relpath(os.path.join(root, name), REPO), text
 
 
+def css(name):
+    """ One of our stylesheets, without its comments. """
+    return re.sub(r'/\*.*?\*/', ' ', read(os.path.join(REPO, 'static', 'css', name)), flags=re.S)
+
+
+def contrast(words, *under):
+    """ The contrast of a color on layers of others, the first on top: "#rrggbb", or "rgba(r, g, b, a)" for a layer. """
+    def parts(color):
+        if color.startswith('#'):
+            return [int(color[i:i + 2], 16) for i in (1, 3, 5)] + [1]
+        return [float(n) for n in re.findall(r'[\d.]+', color)]
+
+    def luminance(color):
+        channels = [c / 255 for c in color[:3]]
+        channels = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
+    ground = [255, 255, 255, 1]
+    for layer in reversed([parts(color) for color in under]):
+        ground = [layer[i] * layer[3] + ground[i] * (1 - layer[3]) for i in range(3)] + [1]
+    light, dark = sorted((luminance(parts(words)), luminance(ground)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+class ShellTests(TestCase):
+    """ What every page shares: the way past the bars, the folded menu on a phone, and what a thumb presses. """
+
+    def test_a_keyboard_can_skip_the_bars(self):
+        """ The first link of a page goes past the top bar and the tabs to the messages and the page, in <main>. """
+        page = self.client.get('/list/', follow=True).content.decode()
+        body = page[page.index('<body'):]
+        self.assertRegex(re.search(r'<a\b[^>]*>', body).group(0), r'class="[^"]*visually-hidden-focusable[^"]*" href="#lnl-page"')
+        main = body[body.index('<main id="lnl-page">'):body.index('</main>')]
+        self.assertLess(body.index('lnl-skip'), body.index('<header'))
+        self.assertIn('lnl-page-title', main)
+        self.assertNotIn('lnl-footer', main)
+        self.assertEqual(body.count('<main'), 1)
+
+    def test_the_folded_menus_menus_open_from_the_left_edge(self):
+        """ Color mode's menu hung from its short button's right end, and ran off the left of a phone. """
+        sheet = css('lnl-theme.css')
+        folded = sheet[sheet.index('@media screen and (max-width: 991.98px)'):sheet.index('.lnl-search { position: relative; }')]
+        rule = re.search(r'\.lnl-navbar :is\(\.lnl-theme-switch, \.lnl-account\) > \.dropdown-menu\[data-bs-popper\] \{([^}]*)\}', folded)
+        self.assertIsNotNone(rule)
+        self.assertRegex(rule.group(1), r'right: auto;\s*left: 0;')
+        self.assertIn('.lnl-navbar :is(.lnl-theme-switch, .lnl-account) { position: static; }', folded)
+        # Signed out there are no areas to rule off.
+        self.assertIn('.navbar-nav:first-child:not(:has(> li)) { display: none; }', folded)
+
+    def test_the_bar_is_big_enough_for_a_thumb(self):
+        """ The button that opens the menu and the way home are 44px (1rem is 14px), on a touch screen only. """
+        sheet = read(os.path.join(REPO, 'static', 'css', 'lnl-theme.css'))
+        touch = sheet.index('/* ---- Touch screens')
+        for rule in ('.lnl-navbar .navbar-toggler { min-width: 3.1429rem; min-height: 3.1429rem; }',
+                     '.lnl-navbar .navbar-brand { padding-top: .6429rem; padding-bottom: .6429rem; }',
+                     '.lnl-area-actions .btn { min-width: 2.75rem; }',
+                     '.lnl-views, .lnl-scopes, .nav-pills { --bs-nav-link-padding-y: .7rem; }'):
+            self.assertIn(rule, sheet[touch:])
+            self.assertNotIn(rule, sheet[:touch])
+        self.assertRegex(sheet[touch:], r'\.lnl-footer a \{\s*padding-top: \.6rem;')
+
+    def test_a_pickers_matches_are_as_wide_as_its_box_on_a_phone(self):
+        """ django-ajax-selects keeps the list to 60% of the page, narrower than the box on a phone. """
+        self.assertIn('@media screen and (max-width: 767.98px) { ul.ui-autocomplete.ui-menu { max-width: calc(100vw - 3rem); } }',
+                      css('lnl-theme.css'))
+
+    def test_the_columns_menu_opens_from_its_buttons_left_on_a_phone(self):
+        self.assertIn('@media screen and (max-width: 767.98px) { .lnl-columns-menu { --bs-position: start; } }', css('lnl-theme.css'))
+
+    def test_quiet_words_read_on_a_row_under_the_pointer(self):
+        """ DESIGN.md's Contrast Rule: 4.5:1 on what the words sit on, and the darkest of those is a hovered row. """
+        sheet = css('lnl-theme.css')
+        for mode, page in ((0, '#ffffff'), (1, '#212529')):   # Bootstrap's body background in each mode
+            muted = re.findall(r'--lnl-muted:\s*(#[0-9a-fA-F]{6})', sheet)[mode]
+            hover = re.findall(r'--lnl-row-hover:\s*(rgba\([^)]*\))', sheet)[mode]
+            stripe = re.findall(r'--lnl-row-alt:\s*(rgba\([^)]*\))', sheet)[mode]
+            for name, layers in (('page', []), ('striped row', [stripe]), ('hovered row', [hover])):
+                self.assertGreaterEqual(contrast(muted, *layers, page), 4.5, '%s, %s mode' % (name, ('light', 'dark')[mode]))
+        # The date and time boxes draw their icons in the same color.
+        self.assertEqual(len(re.findall(r"fill='%23" + re.findall(r'--lnl-muted:\s*#([0-9a-fA-F]{6})', sheet)[0], sheet)), 2)
+
+    def test_a_menus_heading_reads_on_a_dark_menu(self):
+        """ The name over the account menu. Bootstrap's own gray for it is 3.2:1 there, and does not change with the mode. """
+        self.assertIn('.dropdown-menu { --bs-dropdown-header-color: var(--bs-secondary-color); }', css('lnl-theme.css'))
+        self.assertLess(contrast('#6c757d', '#212529'), 4.5)  # why the rule is there
+
+    def test_a_printed_event_list_is_not_cut_off(self):
+        """ With every date on one line the list is wider than the sheet. The way back is not printed either. """
+        sheet = css('local_styles.css')
+        self.assertIn('@media print { .event-list td[data-col^="datetime"] { white-space: normal; } }', sheet)
+        printed = sheet[sheet.index('@media print {'):]
+        self.assertIn('.lnl-page-back', printed[:printed.index('display: none !important')])
+
+    def test_what_stands_alone_is_big_enough_for_a_thumb(self):
+        """ A card's tick, a page number and a link in a notice had 25, 34 and 17px to press. On a touch screen only. """
+        sheet = css('lnl-theme.css')
+        touch = sheet.index('@media (pointer: coarse) {\n    .btn, .btn-lg')
+        for rule in ('.lnl-stack-table > tbody > tr > td[data-col="tick"] input[type="checkbox"] { width: 2.75rem; height: 2.75rem; }',
+                     '.page-link { min-width: 2.75rem; text-align: center; }',
+                     '.alert li:has(> a:not(.btn)) { padding: .45rem 0; }'):
+            self.assertIn(rule, sheet[touch:])
+            self.assertNotIn(rule, sheet[:touch])
+        self.assertRegex(sheet[touch:], r'\.alert a:not\(\.btn\), \.lnl-footer a \{\s*padding-top: \.6rem;')
+        # The title beside the larger tick is as tall as it and stops short of it.
+        self.assertIn('> td:is([data-col="title"], [data-col="event_name"]) { min-height: 2.75rem; padding-right: 3.25rem; }',
+                      sheet[touch:])
+
+    def test_a_row_of_tabs_hides_its_bar_on_touch(self):
+        """ The rule that hides it comes before the row's own "thin", which won. Finance's billing tabs had their own. """
+        sheet = css('lnl-theme.css')
+        hidden = sheet.index('.lnl-scroll-tabs { --bs-nav-link-padding-y: .85rem; scrollbar-width: none; }')
+        self.assertLess(sheet.index('.lnl-scroll-tabs { flex-wrap: nowrap;'), hidden)
+        self.assertLess(sheet.index('@media (pointer: coarse) {\n    .btn, .btn-lg'), hidden)
+        self.assertNotRegex(css('finance.css'), r'\.fin-subnav \{[^}]*(?:nowrap|scrollbar)')
+
+    def test_a_table_typed_in_markdown_has_lines(self):
+        """ A meeting's agenda and minutes: the table had no lines and no room, and ran off a phone. """
+        sheet = css('lnl-theme.css')
+        self.assertIn('.note-body th, .note-body td { padding: .25rem .5rem; border: 1px solid var(--bs-border-color); }', sheet)
+        self.assertIn('.note-body { overflow-x: auto; }', sheet)
+        self.assertIn('class="note-body', read(os.path.join(TEMPLATES, 'meeting_view.html')))
+
+    def test_small_marks_read_in_both_modes(self):
+        """ A ticked Back on a pull list was Bootstrap's blue on a dark page, and finance's fold carets the faint gray. """
+        self.assertIn('.lnl-pull-item.is-returned .lnl-pull-back { color: var(--bs-link-color); }', css('lnl-theme.css'))
+        self.assertLess(contrast('#0d6efd', '#212529'), 4.5)  # --bs-primary, the same in both modes
+        self.assertGreaterEqual(contrast('#6ea8fe', '#212529'), 4.5)  # --bs-link-color on a dark page
+        sheet, theme = css('finance.css'), css('lnl-theme.css')
+        for caret in ('fin-cat-caret', 'fin-line-caret'):
+            self.assertRegex(sheet, r'\.%s \{[^}]*color: var\(--lnl-muted\)' % caret)
+        faint = re.findall(r'--lnl-faint:\s*(#[0-9a-fA-F]{6})', theme)[0]
+        self.assertLess(contrast(faint, '#ffffff'), 3)  # why not the faint gray: 3:1 is the floor for a control
+
+    def test_boxes_in_a_table_of_lines_hold_their_words(self):
+        """ "Assigned crew" was cut in the crew form, and an entry's Description was narrower than its Note. """
+        self.assertIn('.lnl-lines select[name$="-tier"] { min-width: 9.5rem; }', css('lnl-theme.css'))
+        sheet = css('finance.css')
+        desktop = sheet[sheet.index('@media print, (min-width: 768px) {\n    .lnl-lines > tbody > tr > td:has('):]
+        desktop = desktop[:desktop.index('\n}')]  # a phone stacks the boxes, each as wide as the screen
+        self.assertIn('#fin-split-table td:has(> input[name$="-description"]) { width: 22%; }', desktop)
+
+
 class FilterButtonTests(SimpleTestCase):
     """The button that applies a filter says Show (DESIGN.md, "Buttons"). One that changes records may say Apply."""
 
@@ -633,6 +781,14 @@ class CalendarRuleTests(SimpleTestCase):
         self.assertTrue({'calendar.html', 'events_public.html'} <= calendars.keys(), calendars.keys())
         found = [rel for rel, text in calendars.items() if "partials/_calendar_show.html'" not in text]
         self.assertEqual(found, [], "a calendar's page puts partials/_calendar_show.html in its filter bar")
+
+    def test_a_list_leaves_a_break_that_is_over_where_it_was(self):
+        """ A phone's list moves a break that began earlier to its first day in sight. The months a page comes with
+        hold the month before too, so one that ended there must be left out of the move, or it is drawn on the 1st. """
+        script = read(os.path.join(STATIC_JS, 'lnl-calendar.js'))
+        stretch = script[script.index('function asStretch('):script.index('var TIMED_IN_A_MONTH')]
+        self.assertLess(stretch.index('if (raw.end.slice(0, 10) <= firstDay) { return raw; }'),
+                        stretch.index('raw.start.slice(0, 10) < firstDay ? firstDay'))
 
 
 class PageHeaderTests(SimpleTestCase):

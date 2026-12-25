@@ -3,6 +3,9 @@
     (events/views/flow.py, viewevent; events/crew.py, turnout). A wanted row offers the Open positions page.
 {% endcomment %}
 {% load lnldb_tags %}
+{% if not rows %}
+<p class="lnl-empty">{{ empty }}</p>
+{% else %}
 <div class="lnl-table-wrap">
     <table class="table lnl-table lnl-stack-table">
         <thead><tr>
@@ -23,9 +26,8 @@
                 <td data-label="Call time">{{ position.call_time|when|or_dash }}</td>
                 <td data-label="Came">{% if position.person %}{% include 'partials/_crew_came.html' with came=came checkin_open=checkin_open only %}{% else %}{{ None|or_dash }}{% endif %}</td>
             </tr>
-        {% empty %}
-            <tr><td colspan="6" class="text-body-secondary">{{ empty }}</td></tr>
         {% endfor %}
         </tbody>
     </table>
 </div>
+{% endif %}

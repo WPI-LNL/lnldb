@@ -11,7 +11,7 @@
     <h2 class="lnl-section-title{% if not forloop.first %} mt-4{% endif %}">{{ org }}</h2>
     {% if events %}
     <div class="lnl-table-wrap">
-        <table class="table lnl-table lnl-stack-table">
+        <table class="table lnl-table lnl-stack-table event-list">
             <thead>
             <tr>
                 <th scope="col">Event</th>
@@ -24,7 +24,7 @@
             <tbody>
             {% projection_rows events as films %}
             {% for event in events %}
-                <tr class="{{ event|projection_class:films }}">
+                <tr class="event-status-{{ event.status|slugify }} {{ event|projection_class:films }}">
                     <td data-col="event_name"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}{% if event.kind.stands_out %} <span class="lnl-tag">{{ event.kind }}</span>{% endif %}</td>
                     <td data-label="End" title="{{ event.datetime_end|when }}">{% if event.over %}{{ event.datetime_end|timesince }} ago{% else %}in {{ event.datetime_end|timeuntil }}{% endif %}<span class="d-block d-md-none text-body-secondary">{{ event.datetime_end|when }}</span></td>
                     <td data-label="Location">{{ event.location }}</td>

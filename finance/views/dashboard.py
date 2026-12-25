@@ -13,7 +13,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import Sum
 from django.shortcuts import render
 
-from finance.activity import Prices
+from finance.activity import CLIENT_GROUPS, Prices
 from finance.balances import Books, statement
 from finance.calculators import (billing_totals, cash_flow_by_month, client_retention,
                                  client_type_breakdown, event_billing_kept, event_pnl_rows,
@@ -119,6 +119,8 @@ def dashboard(request):
     rev_rows = revenue_rows(fiscal_year=fy, is_projection=proj, prices=prices)
     clients = revenue_by_client(rows=rev_rows)
     client_types = client_type_breakdown(rows=rev_rows)
+    for group in client_types:  # named as the reports name them: outside clients count with the departments
+        group['label'] = CLIENT_GROUPS[group['key']]
     services = service_mix(rows=rev_rows)
     retention = client_retention(fy, proj, rows=rev_rows)
 

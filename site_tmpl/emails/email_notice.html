@@ -1,5 +1,5 @@
 {% extends "emails/email_base.html" %}
-{% load markdown_deux_tags lnldb_tags %}
+{% load letters lnldb_tags %}
 {# A meeting notice to a mailing list, and its web version (emails.views, no subject there). Events go through #}
 {# meetings.models.notice_events, so only Public ones are listed. #}
 {% block title %}{% get_base_url as base %}
@@ -9,11 +9,11 @@
 {% endwith %}{% endblock %}
 {% block unsub %}<a href="https://lnl.wpi.edu/legal/opt-out" style="color:#ffffff; text-decoration:underline;">Unsubscribe</a> &middot; {% endblock %}
 {% block content %}
-{{ object.message|markdown }}
+{{ object.message|letter_html }}
 {% with events=object.reverse_ordered_events %}{% if events %}
 {% include "emails/parts/heading.html" with text="Events this week" %}
-{# #904: a real table, a heading row and a line between events. #}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4;">
+{# #904: a real table, a heading row and a line between events. Not role="presentation": its headings are headings. #}
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4;">
     <tr>
         <th align="left" style="padding:6px 8px 6px 0; border-bottom:2px solid #1a1a1a;">When</th>
         <th align="left" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Event</th>

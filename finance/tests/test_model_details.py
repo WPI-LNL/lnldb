@@ -346,8 +346,14 @@ class ClientTypeTests(TestCase):
         event.save()
         self.assertEqual(self._entry(event).client_type, ClientType.STUDENT_ORG)
 
-    def test_the_display_form_is_the_readable_label(self):
-        self.assertEqual(self._entry().client_type_display, ClientType.UNKNOWN.label)
+    def test_the_display_form_is_the_group_as_the_reports_name_it(self):
+        """ "Department" and "Unknown" were the ledger's and the entry page's words for what every report calls
+        "Departments and external" and "Not classified". """
+        self.assertEqual(self._entry().client_type_display, 'Not classified')
+        event = Event2019Factory(event_name='Faculty Lecture')
+        event.workday_fund = 110
+        event.save()
+        self.assertEqual(self._entry(event).client_type_display, 'Departments and external')
 
 
 class PartitionCrossingTests(TestCase):

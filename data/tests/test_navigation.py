@@ -175,6 +175,37 @@ class ShellTests(TestCase):
         shell = _shell_for(self.admin, reverse('finance:multibill-list'))
         self.assertEqual([t.label for t in shell['tabs'] if t.active], ['Billing'])
 
+    def test_an_encumbrance_lights_the_ledger(self):
+        """ Its page leads back to the Ledger, where encumbrances are listed. """
+        shell = _shell_for(self.admin, reverse('finance:encumbrance-new'))
+        self.assertEqual([t.label for t in shell['tabs'] if t.active], ['Ledger'])
+
+    def test_home_has_only_a_persons_own_check_in_pages(self):
+        """ A 2012 event's crew page is under the same address, and was drawn under the My tabs. """
+        for name, args, area, tab in (('events:add-crew', [12], 'events', 'Events'),
+                                      ('events:crew-tracker', [], 'home', 'My calls'),
+                                      ('events:crew-checkin', [], 'home', 'My calls'),
+                                      ('events:crew-checkout', [], 'home', 'My calls'),
+                                      ('events:crew-bulk', [], 'home', 'My calls')):
+            path = reverse(name, args=args)
+            found = find_area(path, name)
+            self.assertEqual(found.key, area, name)
+            self.assertEqual(find_tab(found, path, name).label, tab, name)
+
+    def test_adding_or_changing_access_keeps_the_row_of_views(self):
+        """ As the Temp IDs, Keys and Requests pages keep theirs. """
+        shell = _shell_for(self.admin, reverse('access:new'))
+        self.assertEqual([v.label for v in shell['views'] if v.active], ['Card access'])
+        for name in ('access:edit', 'access:remove'):
+            shell = _shell_for(self.admin, reverse(name, args=[1]))
+            self.assertEqual([v.label for v in shell['views'] if v.active], ['Card access'], name)
+
+    def test_the_pit_request_view_is_called_what_its_page_is(self):
+        self.client.force_login(self.admin)
+        address = reverse('projection:pit-request')
+        title = self.client.get(address).context['title']
+        self.assertEqual([v.label for v in _shell_for(self.admin, address)['views'] if v.active], [title])
+
     def test_projection_has_its_own_area(self):
         for name, tab in (('films', 'Films'), ('add-films', 'Films'), ('film-showings', 'Films'),
                           ('film-showing-new', 'Films'), ('grid', 'Projectionists'),

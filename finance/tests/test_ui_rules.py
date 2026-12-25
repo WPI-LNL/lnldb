@@ -97,6 +97,19 @@ class ReachTests(SimpleTestCase):
         self.assertIn('data-lnl-columns="#fin-ledger-table"', ledger)
         self.assertNotIn('fin-col-toggle', ledger)
 
+    def test_the_billing_stages_never_wrap(self):
+        # The site's scrolling tabs: one line at every width, and a finger's height on a touch screen. Finance's own
+        # rule kept them on one line only below 768px, so a tablet got two rows of tabs.
+        self.assertIn('<ul class="nav nav-tabs fin-subnav lnl-scroll-tabs d-print-none">', dict(templates())['billing.html'])
+
+    def test_a_copy_button_always_goes_back_to_copy(self):
+        # Putting back the words read off the button kept "Copied" for good after two quick presses.
+        script = os.path.join(TEMPLATES, '..', '..', 'static', 'js', 'billing.js')
+        with io.open(script, encoding='utf-8') as source:
+            text = source.read()
+        self.assertIn("button.textContent = 'Copy';", text)
+        self.assertNotIn('= button.textContent', text)
+
     def test_the_tab_is_named_like_the_rest_of_the_site(self):
         base = dict(templates())['base_finance.html']
         self.assertIn('{% block title %}{{ h2|default:"Finance" }} | Lens and Lights at WPI{% endblock %}', base)

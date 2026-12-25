@@ -53,6 +53,12 @@ the pointer rests on a tab for is fetched before the press. Without the script, 
 link loads the page the usual way, so a chart's menu still sends ``#chart-<key>`` in its address. Anything new on these
 pages that a script has to set up when the page loads needs setting up again in ``go``.
 
+Only the tabs of charts are drawn in place. The page names them (``data-lnl-chart-tabs``, from ``TABS`` in
+``views.py``), and any other tab, *Reports* among them, is the browser's to load, because it has a stylesheet and a
+layout of its own. The keyboard keeps its place: a menu and the *Partition* switch still have the focus once the page
+is drawn, and a screen reader is told the name of a tab that opened (the ``role="status"`` line the script adds). A
+second choice made before the first is drawn is put on top of it (``onto``), so neither is lost on a slow line.
+
 At the top of every tab are *Building*, *Funding* (SGA-funded events, or the rest) and the *Partition* switch, which
 opens on everything. *Projection* keeps the films and *Event Production* everything else. Under *More filters* are
 *Client type*, *Kind of event* and *Service*, and one client when a link asks for it (``?client=``). All of them are

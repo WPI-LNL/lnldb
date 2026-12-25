@@ -58,6 +58,13 @@ in the ``unsub`` block.
   apostrophe in a name stays one, writes its links out, and ``generators.render_text`` cuts the blank lines its tags
   leave. A message passed as ``body`` is plain text: the HTML part escapes it and turns line breaks and addresses into
   ``<br>`` and links. Don't pass HTML in it.
+- **Markdown somebody typed for one email** (a meeting notice's message, a crew list's) is drawn as a letter's body is,
+  with ``|letter_html`` in the HTML part and ``|letter_text`` in the text part (``templatetags/letters.py``). So it has
+  its styles on each tag, a new line stays a new line, a bare link is a link, an ``@name`` is not made a link into the
+  site (an address with no host is broken in a mail client), and the text part has no stars or brackets. Never
+  ``|markdown``, which is for pages.
+- **A table of rows with headings** (the events in a meeting notice) has no ``role="presentation"``, so a screen reader
+  reads its headings. Only a table that lays the email out carries it.
 - **Email addresses are** ``mailto:`` links. The opt-out link is ``https://lnl.wpi.edu/legal/opt-out``. It must not
   have a trailing slash, because the version with the slash is a broken page (#995).
 

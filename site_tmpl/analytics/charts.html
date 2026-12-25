@@ -24,7 +24,8 @@
 {% for warning in warnings %}<div class="alert alert-warning" role="status">{{ warning }}</div>{% endfor %}
 {% include 'partials/_stats.html' with stats=tiles %}
 
-<div class="row g-3">
+{# The tabs analytics.js draws in place of this one, by their addresses. #}
+<div class="row g-3" data-lnl-chart-tabs="{{ chart_tabs }}">
 {% for card in cards %}
     <div class="{% if card.chart.wide %}col-12{% else %}col-lg-6{% endif %}">
     <div class="card h-100 mb-0" id="chart-{{ card.chart.key }}">

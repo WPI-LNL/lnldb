@@ -40,12 +40,12 @@
             <div class="tab-content">
                 <div class="tab-pane active" id="attendance">
                     <h2 class="lnl-section-title">Attendance <span class="lnl-count">{{ attendees|length }}</span></h2>
-                    {# How much of the voting membership came (#1006): Active is the group as it stands today. #}
-                    <p class="lnl-empty">{{ active_present }} of {{ active_total }} active member{{ active_total|pluralize }} came.</p>
                     {% if attendees %}
+                        {# How much of the voting membership came (#1006): Active is the group as it stands today. #}
+                        <p class="lnl-empty">{{ active_present }} of {{ active_total }} active member{{ active_total|pluralize }} came.</p>
                         <ul class="lnl-tap-list">
                             {% for a in attendees %}
-                                <li>{% if perms.accounts.view_member %}<a href="{% url "accounts:detail" a.id %}">{{ a }}</a>{% else %}{{ a }}{% endif %}</li>
+                                <li>{% if a.pk in opens %}<a href="{% url "accounts:detail" a.id %}">{{ a }}</a>{% else %}{{ a }}{% endif %}</li>
                             {% endfor %}
                         </ul>
                     {% else %}
@@ -127,7 +127,7 @@
                                         <p><b>Subject:</b> {{ announce.subject }}<br/>
                                         <b>To:</b> {{ announce.email_to }}</p>
 
-                                        {{ announce.message | markdown }}
+                                        {{ announce.message | markdown:"notes" }}
 
                                         {% if announce.event_names %}
                                             <p><b>Events:</b>
@@ -155,7 +155,7 @@
                                         <p><b>Subject:</b> {{ announce.subject }}<br/>
                                         <b>To:</b> {{ announce.email_to }}</p>
 
-                                        {{ announce.addtl_message | markdown }}
+                                        {{ announce.addtl_message | markdown:"notes" }}
 
                                         {% if announce.event_names %}
                                             <p><b>Events:</b>

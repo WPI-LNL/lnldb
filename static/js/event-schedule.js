@@ -59,15 +59,26 @@
             eventDidMount: function (arg) { if (arg.event.display === 'background') { shade(1); } },
             eventWillUnmount: function (arg) { if (arg.event.display === 'background') { shade(-1); } },
             // A block says its times, its name, and where it is when that isn't the event's place, in words (a part
-            // left off the calendars says so too, not only by its gray).
+            // left off the calendars says so too, not only by its gray). Those notes follow the name on its line: an
+            // hour's block has room for two lines, so a third was cut off. After the name, never before it, so in a
+            // week's narrow columns it is the note that wraps out of the block and not the name.
             eventContent: function (arg) {
                 if (arg.event.display === 'background') { return {domNodes: []}; }  // the line under the grid says what it is
                 if (arg.view.type === 'dayGridMonth') { return true; }
                 var when = clockOf(arg.event.start) + (arg.event.end ? ' – ' + clockOf(arg.event.end) : '');
-                var nodes = [line('fc-event-time', when), line('fc-event-title', arg.event.title)];
-                if (arg.event.extendedProps.place) { nodes.push(line('lnl-part-note', 'in ' + arg.event.extendedProps.place)); }
-                if (arg.event.extendedProps.off) { nodes.push(line('lnl-part-note', 'Not on calendars')); }
-                return {domNodes: nodes};
+                var name = document.createElement('span'), second = document.createElement('div');
+                name.className = 'fc-event-title';
+                name.textContent = arg.event.title;
+                second.appendChild(name);
+                [arg.event.extendedProps.place && 'in ' + arg.event.extendedProps.place,
+                    arg.event.extendedProps.off && 'Not on calendars'].forEach(function (note) {
+                    if (!note) { return; }
+                    var span = document.createElement('span');
+                    span.className = 'lnl-part-note';
+                    span.textContent = ' · ' + note;
+                    second.appendChild(span);
+                });
+                return {domNodes: [line('fc-event-time', when), second]};
             }
         }));
     }

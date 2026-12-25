@@ -170,9 +170,11 @@ def get_quote_data(event, document=None, by=None):
 @login_required
 @permission_required("projection.view_pits", raise_exception=True)
 def generate_projection_pdf(request):
-    """The projectionist list as a PDF: unlicensed, licensed and alumni projectionists, with their PIT levels."""
+    """The projectionist list as a PDF: unlicensed, licensed and alumni projectionists, with their PIT levels, in the
+    order the pages list them."""
+    from projection.views import BY_NAME  # here, because that module's imports lead back to this one
     # The list prints each person's name and levels, so both come with the rows
-    people = Projectionist.objects.select_related('user').prefetch_related('pitinstances__pit_level')
+    people = Projectionist.objects.select_related('user').prefetch_related('pitinstances__pit_level').order_by(*BY_NAME)
     licensed = holding(people, LICENSE)
     data = {'now': datetime.datetime.now(timezone.get_current_timezone()), 'levels': grid_levels(),
             'unlicensed_users': people.exclude(pk__in=licensed.values('pk')),

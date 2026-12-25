@@ -5,10 +5,14 @@
     var frame = document.getElementById('letter-preview');
     if (!form || !frame) return;
     var timer;
+    var turn = 0;
     function refresh() {
+        var mine = ++turn;
         fetch(form.dataset.draft, {method: 'POST', body: new FormData(form), credentials: 'same-origin'})
             .then(function (response) { return response.ok ? response.text() : null; })
-            .then(function (html) { if (html) frame.srcdoc = html; });
+            /* On a slow line an answer can come after the answer to later words. Only the latest is shown. */
+            .then(function (html) { if (html && mine === turn) frame.srcdoc = html; })
+            .catch(function () {});  // the line dropped: the preview stays as it was
     }
     function later() { clearTimeout(timer); timer = setTimeout(refresh, 600); }
     form.addEventListener('input', later);

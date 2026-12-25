@@ -14,10 +14,10 @@
 :root, [data-bs-theme="light"] {
     --lnl-text: #323f4b;
     --lnl-text-soft: #52606d;
-    --lnl-muted: #616e7c;
+    --lnl-muted: #5d6a78;             /* 4.5:1 on a row under the pointer too, the darkest thing it sits on */
     /* Bootstrap Icons' calendar3 and clock in --lnl-muted, for the date and time boxes (lnl.js, "Dates and times"). */
-    --lnl-icon-date: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23616e7c'%3e%3cpath d='M14 0H2a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2M1 3.857C1 3.384 1.448 3 2 3h12c.552 0 1 .384 1 .857v10.286c0 .473-.448.857-1 .857H2c-.552 0-1-.384-1-.857z'/%3e%3cpath d='M6.5 7a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m-9 3a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m-9 3a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2'/%3e%3c/svg%3e");
-    --lnl-icon-time: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23616e7c'%3e%3cpath d='M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z'/%3e%3cpath d='M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0'/%3e%3c/svg%3e");
+    --lnl-icon-date: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%235d6a78'%3e%3cpath d='M14 0H2a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2M1 3.857C1 3.384 1.448 3 2 3h12c.552 0 1 .384 1 .857v10.286c0 .473-.448.857-1 .857H2c-.552 0-1-.384-1-.857z'/%3e%3cpath d='M6.5 7a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m-9 3a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m-9 3a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2'/%3e%3c/svg%3e");
+    --lnl-icon-time: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%235d6a78'%3e%3cpath d='M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z'/%3e%3cpath d='M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0'/%3e%3c/svg%3e");
     --lnl-faint: #9aa5b1;
     --lnl-emphasis: #1f2933;
 
@@ -257,6 +257,9 @@ html { font-size: 87.5%; }
 }
 .form-control, .form-select, .input-group-text, .dropdown-menu, .popover, .tooltip, .list-group-item { font-size: var(--lnl-fs-body); }
 .dropdown-menu { --bs-dropdown-font-size: var(--lnl-fs-body); }
+/* A menu's heading (the name over the account menu): Bootstrap's gray for it is one color in both modes, 3.2:1 on a
+   dark menu, and the top bar's menus are always dark. */
+.dropdown-menu { --bs-dropdown-header-color: var(--bs-secondary-color); }
 /* A box is the height of a standard button (30px), so a field and its button line up. */
 .form-control, .form-select, .input-group-text { padding-top: 4px; padding-bottom: 4px; }
 .form-control-sm, .form-select-sm { padding-top: 1px; padding-bottom: 1px; font-size: var(--lnl-fs-caption); }
@@ -551,6 +554,23 @@ a:hover { text-decoration: underline; }
 a.btn:hover, a.nav-link:hover, a.dropdown-item:hover, a.navbar-brand:hover, a.page-link:hover,
 a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 
+/* The skip link (base.html), the first thing a keyboard reaches: nothing until it has the focus, then a button over
+   the top bar's left end. */
+.lnl-skip:focus {
+    position: fixed;
+    top: .5rem;
+    left: .5rem;
+    z-index: 1100;
+    padding: .5rem .75rem;
+    border: 1px solid var(--lnl-border-strong);
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-body-bg);
+    color: var(--bs-emphasis-color);
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: var(--bs-box-shadow-sm);
+}
+
 /* ---- Navbar: dark, with LNL yellow ------------------------------------------ */
 .navbar.lnl-navbar {  /* .navbar. to outrank Bootstrap's .navbar[data-bs-theme=dark] */
     --bs-navbar-color: var(--lnl-yellow);
@@ -590,6 +610,19 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     .lnl-navbar .navbar-collapse > .navbar-nav:first-child, .lnl-navbar .lnl-search { flex: 1 0 100%; }
     .lnl-navbar .lnl-search { margin-bottom: .5rem; }
     .lnl-navbar .lnl-theme-switch .btn, .lnl-navbar .lnl-account .btn { padding: .5rem 0; }
+    /* Signed out there are no areas, so no rule and no gap under where they would be. */
+    .lnl-navbar .navbar-collapse > .navbar-nav:first-child:not(:has(> li)) { display: none; }
+    /* Their menus open under the row from the menu's left edge, whatever the button's width. Hung from its own
+       button's right end, as on a desktop, Color mode's ran off the left of the screen. */
+    .lnl-navbar .navbar-collapse { position: relative; }
+    .lnl-navbar :is(.lnl-theme-switch, .lnl-account) { position: static; }
+    .lnl-navbar :is(.lnl-theme-switch, .lnl-account) > .dropdown-menu[data-bs-popper] {
+        top: calc(100% - .5rem);
+        right: auto;
+        left: 0;
+        max-width: 100%;
+    }
+    .lnl-navbar .lnl-account .dropdown-header { white-space: normal; }  /* a long name wraps inside the menu */
 }
 .lnl-navbar .lnl-account .btn, .lnl-navbar .lnl-theme-switch .btn { color: var(--bs-navbar-color); }
 .lnl-search { position: relative; }
@@ -1068,6 +1101,11 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
 .lnl-scroll-tabs .nav-link.active { font-weight: 600; }
 /* Under them, every tab starts the same distance down, and each section after the first is set apart from the last. */
 .lnl-scroll-tabs + .tab-content { padding-top: 1rem; }
+/* A table written in Markdown (a meeting's agenda and minutes) gets the lines and room every other table has, and one
+   wider than a phone scrolls in its own box. */
+.note-body { overflow-x: auto; }
+.note-body table { margin-bottom: 1rem; border-collapse: collapse; }
+.note-body th, .note-body td { padding: .25rem .5rem; border: 1px solid var(--bs-border-color); }
 .lnl-scroll-tabs + .tab-content > .tab-pane > * + .lnl-section-head { margin-top: 1.75rem; }
 
 /* A small word next to a name: Personal, Delinquent, Test. */
@@ -1263,6 +1301,9 @@ ul.ui-autocomplete.ui-menu {
     border-radius: var(--bs-border-radius);
     box-shadow: var(--bs-box-shadow-sm);
 }
+/* The library keeps the list to 60% of the page (ajax_select.css), which on a phone is narrower than the box it hangs
+   from, so every name wrapped. There it may be as wide as the box. */
+@media screen and (max-width: 767.98px) { ul.ui-autocomplete.ui-menu { max-width: calc(100vw - 3rem); } }
 .ui-menu .ui-menu-item .ui-menu-item-wrapper {
     margin: 0;
     padding: .3rem .75rem;
@@ -1794,6 +1835,9 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
 .lnl-columns-menu { min-width: 14rem; max-height: 60vh; overflow-y: auto; }
 .lnl-columns-item { display: flex; align-items: center; cursor: pointer; }
 .lnl-columns-item:has(input:disabled) { cursor: default; color: var(--bs-secondary-color); }
+/* On a phone the button is at the left of its line, so the menu opens from the button's left edge (Bootstrap reads
+   this), not pushed against the edge of the screen. */
+@media screen and (max-width: 767.98px) { .lnl-columns-menu { --bs-position: start; } }
 @media screen and (max-width: 767.98px) {
     .lnl-stack-table > thead { display: none; }
     .lnl-stack-table, .lnl-stack-table > tbody, .lnl-stack-table > tbody > tr { display: block; }
@@ -2185,6 +2229,7 @@ input.form-select::placeholder { color: var(--bs-secondary-color); }  /* crispy 
 .lnl-lines > tbody > tr > td { vertical-align: top; }
 .lnl-lines .form-control, .lnl-lines .form-select { display: block; width: 100%; min-width: 7rem; padding-top: 1px; padding-bottom: 1px; }
 .lnl-lines textarea.form-control { min-width: 12rem; }
+.lnl-lines select[name$="-tier"] { min-width: 9.5rem; }  /* the crew form's first column: "Assigned crew" needs the room */
 .lnl-lines .lnl-picker-one .results_on_deck > div { padding-top: 1px; padding-bottom: 1px; }
 .lnl-lines .lnl-picker { min-width: 12rem; }
 .lnl-lines .lnl-split-datetime { flex-wrap: nowrap; gap: .375rem; }
@@ -2193,11 +2238,12 @@ input.form-select::placeholder { color: var(--bs-secondary-color); }  /* crispy 
 .lnl-lines .lnl-split-datetime > :is(.lnl-when-time, input[type="time"]) { width: 7.25rem; min-width: 0; }
 .lnl-lines .form-switch { min-height: 0; margin: 3px 0 0; }
 .lnl-lines .form-check-input { margin-top: 0; }
-/* A file already kept (line_cell): its name as a link, and the Remove tick, above the box for a new one. */
+/* A file already kept (lnldb_tags.file_box, in every form): its name as a link, and the Remove tick, above the box for
+   a new one. */
 .lnl-file-kept { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin-bottom: .25rem;
     font-size: var(--lnl-fs-caption); }
 .lnl-file-kept a { overflow-wrap: anywhere; }
-.lnl-file-clear { display: inline-flex; align-items: center; gap: .35rem; color: var(--bs-secondary-color); }
+.lnl-file-clear { display: inline-flex; align-items: center; gap: .35rem; color: var(--bs-secondary-color); font-weight: 400; }
 /* On a phone each line is a stack, every box under its column's name and the X at the top right, so nothing hides off
    the side of the screen. The services page's new lines have their own stack (.lnl-new-services). */
 @media screen and (max-width: 767.98px) {
@@ -2273,7 +2319,7 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
 }
 .lnl-pull-back > .bi { font-size: var(--lnl-fs-section); }
 .lnl-pull-back:focus-visible { outline: 2px solid var(--bs-focus-ring-color); outline-offset: -2px; }
-.lnl-pull-item.is-returned .lnl-pull-back { color: var(--bs-primary); }
+.lnl-pull-item.is-returned .lnl-pull-back { color: var(--bs-link-color); }  /* --bs-primary is 3.4:1 on a dark page */
 /* Adding a line: how many, what, from where, on one row; on a phone "what" takes a row of its own. */
 .lnl-pull-add { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 .lnl-pull-add input[type="number"] { flex: 0 0 5rem; }
@@ -2324,16 +2370,23 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
     .lnl-lines .form-switch .form-check-input { width: 3.5rem; height: 2rem; }  /* no words of its own to tap */
     .lnl-tick-tiles .form-check, .lnl-tick-tiles .form-check-input { margin: 0; }  /* a tile lays out its own box */
     .lnl-tick-tiles .form-check-label { padding: 0; }
+    .lnl-file-clear { min-height: 2.75rem; }
+    .lnl-file-kept a { padding-top: .6rem; padding-bottom: .6rem; }
 
     .dropdown-menu { --bs-dropdown-item-padding-y: .7rem; }
     .lnl-quick-item { padding-top: .7rem; padding-bottom: .7rem; }
     .lnl-columns-item, .lnl-choices-item { min-height: 2.75rem; }
     .lnl-tabs { --bs-nav-link-padding-y: .9rem; }
-    .lnl-scroll-tabs { --bs-nav-link-padding-y: .85rem; }
-    .lnl-views, .lnl-scopes, .nav-pills { --bs-nav-link-padding-y: .6rem; }
+    .lnl-scroll-tabs { --bs-nav-link-padding-y: .85rem; scrollbar-width: none; }  /* its own "thin" comes after the rule that hides the bar on touch */
+    .lnl-views, .lnl-scopes, .nav-pills { --bs-nav-link-padding-y: .7rem; }
     .pagination { --bs-pagination-padding-y: .65rem; --bs-pagination-padding-x: .9rem; }
+    .page-link { min-width: 2.75rem; text-align: center; }  /* a one-figure page number is as wide as the rest */
 
     .lnl-navbar .navbar-nav .nav-link, .lnl-navbar :is(.lnl-theme-switch, .lnl-account) .btn { padding-top: .857rem; padding-bottom: .857rem; }
+    /* The button that opens every menu on a phone, and the way home beside it: 44px. */
+    .lnl-navbar .navbar-toggler { min-width: 3.1429rem; min-height: 3.1429rem; }
+    .lnl-navbar .navbar-brand { padding-top: .6429rem; padding-bottom: .6429rem; }
+    .lnl-area-actions .btn { min-width: 2.75rem; }  /* an action that is only its icon on a phone */
     .lnl-cal-chip, .lnl-cal-option { min-height: 2.75rem; }
     .lnl-cal-split > .lnl-cal-more { min-width: 2.75rem; justify-content: center; }
     .lnl-filter:has(> .lnl-cal-show) > .lnl-filter-label { line-height: 2.75rem; }  /* level with the chips */
@@ -2343,12 +2396,13 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
     .lnl-row-title, .lnl-row-tag a, .lnl-section-more, .lnl-jumps a, a.lnl-card-note, .table a:not(.btn), .lnl-links a, .lnl-goto a, summary > a,
     :is(.card-title, .lnl-section-title, .lnl-subsection-title, .lnl-opening-what, .lnl-stat-sub) > a, .lnl-film-showings a,
     .lnl-tap-list > li > a, .fin-kv dd a, :is(.card-body, .card-body > p, .card-header) > a:not(.btn), .tab-pane p > a:only-child,
-    .lnl-page-sub a:not(.btn), .lnl-section-note a {
+    .lnl-page-sub a:not(.btn), .lnl-section-note a, .alert a:not(.btn), .lnl-footer a {
         padding-top: .6rem;
         padding-bottom: .6rem;
     }
     /* Links and tick boxes listed one under the other, with room between two. */
     .lnl-tap-list > li { padding: .5rem 0; }
+    .alert li:has(> a:not(.btn)) { padding: .45rem 0; }
     .lnl-page-sub > div { padding: .35rem 0; }  /* a line of links under the header: room between two */
     .lnl-film-showings li { padding-top: .35rem; padding-bottom: .35rem; }
     .lnl-film-showing-card-nights a { padding-top: .4rem; padding-bottom: .8rem; }  /* nearer its own night */
@@ -2370,4 +2424,8 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
     .lnl-lines:not(.lnl-new-services *) > tbody > tr > td.lnl-row-remove { right: -.3rem; }  /* the larger × clear of the box beside it */
     .lnl-stack-table > tbody > tr > td[data-label]:not([data-col="title"], [data-col="event_name"]):has(> a:not(.btn), > * > a:not(.btn)) { padding-top: .4rem; padding-bottom: .4rem; }
     .lnl-stack-table > tbody > tr > td[data-label]:not([data-col="title"], [data-col="event_name"]):has(> a:not(.btn), > * > a:not(.btn))::before { top: .5rem; }
+    /* A card's tick has no words of its own to press and sits beside the title's link, so the box is the whole target. */
+    .lnl-stack-table > tbody > tr > td[data-col="tick"] input[type="checkbox"] { width: 2.75rem; height: 2.75rem; }
+    .lnl-stack-table > tbody > tr > td[data-col="tick"] { top: .35rem; }
+    .lnl-stack-table > tbody > tr:has(> td[data-col="tick"]:not(.d-none)) > td:is([data-col="title"], [data-col="event_name"]) { min-height: 2.75rem; padding-right: 3.25rem; }
 }

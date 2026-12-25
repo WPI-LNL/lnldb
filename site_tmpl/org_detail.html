@@ -12,7 +12,8 @@
     {% if fund_mismatch %}<div class="alert alert-warning" role="status">{{ fund_mismatch }} Change the category or the fund so they agree.</div>{% endif %}
 {% endblock %}
 
-{% block page_back %}<a class="lnl-page-back" href="{% url 'orgs:list' %}">&larr; Clients</a>{% endblock %}
+{# A client's own people can't open the list of every client, so their way back is their own. #}
+{% block page_back %}{% if perms.events.view_org %}<a class="lnl-page-back" href="{% url 'orgs:list' %}">&larr; Clients</a>{% else %}<a class="lnl-page-back" href="{% url 'my:orgs' %}">&larr; My organizations</a>{% endif %}{% endblock %}
 {% block page_title %}{{ org }}{% if org.category %} <span class="lnl-tag">{{ org.category }}</span>{% endif %}{% if org.archived %} <span class="lnl-tag" title="Not on the Clients page or in the client pickers">Archived</span>{% endif %}{% endblock %}
 {% block page_sub %}{{ org.shortname|default:'' }}{% endblock %}
 {% block page_actions %}
@@ -38,7 +39,7 @@
             <table class="lnl-facts-table table text-break">
                 <tr>
                     <th>Address</th>
-                    <td>{{ org.address|or_dash }}</td>
+                    <td>{% if org.address %}{{ org.address|linebreaksbr }}{% else %}{{ None|or_dash }}{% endif %}</td>
                 </tr>
                 <tr>
                     <th>Phone</th>
@@ -49,7 +50,7 @@
                     <td>{% if org.exec_email %}<a href="mailto:{{ org.exec_email }}">{{ org.exec_email }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                 </tr>
                 <tr>
-                    <th>User in charge</th>
+                    <th>Person in charge</th>
                     <td>{{ org.user_in_charge|or_dash }}</td>
                 </tr>
                 <tr>
@@ -110,8 +111,9 @@
         <div class="row">
             <div class="col-md-12">
                 <h2 class="lnl-section-title">Events</h2>
+                {% if events %}
                 <div class="lnl-table-wrap mb-3">
-                <table class="table lnl-table lnl-stack-table">
+                <table class="table lnl-table lnl-stack-table event-list">
                     <thead>
                     <tr>
                         <th scope="col">Event name</th>
@@ -125,10 +127,8 @@
                     {% projection_rows events as films %}
                     {% for e in events %}
                         {% permission user has 'events.view_events' of e %}
-                    <tr class="{{ e|projection_class:films }}">
-                        <td data-col="title">
-                            <a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>{{ e|projection_word:films }}
-                        </td>
+                    <tr class="event-status-{{ e.status|slugify }} {{ e|projection_class:films }}">
+                        <td data-col="event_name"><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>{{ e|projection_word:films }}</td>
                         <td class="text-nowrap" data-label="Date ended">{{ e.datetime_end|when }}</td>
                         <td data-label="Location">
                             {{ e.location }}
@@ -141,19 +141,21 @@
                         </td>
                     </tr>
                         {% endpermission %}
-                    {% empty %}
-                    <tr><td colspan="5" class="text-body-secondary">No events yet.</td></tr>
                     {% endfor %}
                     </tbody>
                 </table>
                 </div>
                 {% pager events %}
+                {% else %}
+                <p class="lnl-empty mb-3">No events yet.</p>
+                {% endif %}
             </div>
         </div>
     {% endpermission %}
     <div class="row">
         <div class="col-md-12">
             <h2 class="lnl-section-title">Change history</h2>
+            {% if history %}
             <table class="table lnl-stack-table">
                 <thead><tr>
                     <th>Date</th>
@@ -174,10 +176,11 @@
                         </td>
                         <td class="text-break" data-label="Comment">{{ version.revision.comment|or_dash }}</td>
                     </tr>
-                {% empty %}
-                    <tr><td colspan="3" class="text-body-secondary">No changes yet.</td></tr>
                 {% endfor %}
             </table>
+            {% else %}
+            <p class="lnl-empty">No changes yet.</p>
+            {% endif %}
         </div>
     </div>
 {% endblock %}

@@ -167,6 +167,24 @@ class MeetingsViewTest(ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_closed"))
         self.assertOk(self.client.get(url))
 
+    def test_the_attachment_form_names_the_file_as_it_was_uploaded(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("edit_mtg", "view_mtg_attendance")))
+        models.MtgAttachment.objects.filter(pk=self.attachment.pk).update(original_name="Budget slides.pdf")
+        url = reverse("meetings:att-edit", args=[self.meeting.pk, self.attachment.pk])
+        page = self.client.get(url)
+        # Its own name, as a link to its download page, and never where it is stored
+        self.assertContains(page, '<a href="%s">Budget slides.pdf</a>' % reverse(
+            "meetings:att-dl", args=[self.meeting.pk, self.attachment.pk]), html=True)
+        self.assertNotContains(page, self.attachment.file.name)
+        self.assertNotContains(page, 'Currently')
+        # "Closed", the word the meeting's page uses
+        self.assertEqual(page.context['form'].fields['private'].label, "Closed")
+        # An empty file box keeps the file
+        self.assertRedirects(self.client.post(url, {"name": "Renamed"}),
+                             reverse("meetings:detail", args=[self.meeting.pk]) + "#attachments")
+        self.attachment.refresh_from_db()
+        self.assertEqual((self.attachment.name, bool(self.attachment.file)), ("Renamed", True))
+
     def test_the_admin_shows_closed_minutes_and_files_only_to_those_who_may_see_them(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=(
             "view_meeting", "change_meeting", "view_mtgattachment", "change_mtgattachment")))
@@ -736,6 +754,31 @@ class MeetingFormTest(ViewTestCase):
         self.assertEqual((response.context['active_present'], response.context['active_total']), (2, 3))
         self.assertContains(response, "2 of 3 active members")
 
+    def test_no_count_of_who_came_while_nobody_has_signed_in(self):
+        active = Group.objects.get_or_create(name='Active')[0]
+        UserFactory(password='x').groups.add(active)
+        meeting = models.Meeting.objects.create(meeting_type=self.gbm,
+                                                datetime=timezone.now() + timezone.timedelta(days=3))
+        page = self.client.get(reverse("meetings:detail", args=[meeting.pk]))
+        self.assertContains(page, "Nobody signed in yet.")
+        self.assertNotContains(page, "active member came")
+
+    def test_who_came_is_linked_only_to_a_profile_that_opens(self):
+        # Someone new signs in before they are a member, and "View LNL members" doesn't open their profile
+        self.user.user_permissions.add(Permission.objects.get(codename='view_member'))
+        member, newcomer = UserFactory(password='x'), UserFactory(password='x')
+        member.groups.add(Group.objects.get_or_create(name='Active')[0])
+        meeting = models.Meeting.objects.create(meeting_type=self.gbm, datetime=timezone.now())
+        meeting.attendance.add(member, newcomer)
+        page = self.client.get(reverse("meetings:detail", args=[meeting.pk]))
+        self.assertContains(page, '<a href="%s">%s</a>' % (reverse('accounts:detail', args=[member.pk]), member), html=True)
+        self.assertContains(page, '<li>%s</li>' % newcomer, html=True)
+        self.assertNotContains(page, reverse('accounts:detail', args=[newcomer.pk]))
+        self.assertOk(self.client.get(reverse('accounts:detail', args=[newcomer.pk])), 403)
+        # A longer list asks the database no more
+        self.assertQueriesHold(reverse("meetings:detail", args=[meeting.pk]),
+                               lambda n: meeting.attendance.add(*[UserFactory(password='x') for _ in range(n)]))
+
     def test_attendance_search_matches_real_names_only(self):
         """ #1007: typing Rory put Ezra (nicknamed Rory) first. """
         from accounts.lookups import AttendeeLookup
@@ -1156,6 +1199,23 @@ class ScheduledNoticeTest(ViewTestCase):
         self.run_jobs()
         self.assertEqual(mail.outbox, [])
         self.assertFalse(models.Meeting.objects.get(pk=far.pk).notice_nudged)
+
+
+class NoticeEventNamesTest(ViewTestCase):
+    """A notice and a crew list offer each event with its day, since a film's nights share a name."""
+
+    def test_each_event_is_offered_with_its_day(self):
+        from meetings.forms import AnnounceCCSendForm, AnnounceSendForm
+        meeting = models.Meeting.objects.create(datetime=timezone.make_aware(datetime.datetime(2031, 3, 5, 17)),
+                                                meeting_type=models.MeetingType.objects.create(name='GBM'))
+        for day in (7, 8):
+            Event2019Factory.create(event_name="Film night", approved=True,
+                                    datetime_start=timezone.make_aware(datetime.datetime(2031, 3, day, 20)),
+                                    datetime_end=timezone.make_aware(datetime.datetime(2031, 3, day, 22)))
+        for form_class in (AnnounceSendForm, AnnounceCCSendForm):
+            with self.subTest(form=form_class.__name__):
+                self.assertEqual([label for _, label in form_class(meeting).fields['events'].choices],
+                                 ["Fri, Mar 7, 2031 \u00b7 Film night", "Sat, Mar 8, 2031 \u00b7 Film night"])
 
 
 class NoticeFormDefaultsTest(ViewTestCase):

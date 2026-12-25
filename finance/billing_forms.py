@@ -61,6 +61,7 @@ class BillingForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
         self.fields['amount'].initial = "%.2f" % event.cost_total
+        self.fields['amount'].help_text = "Filled in: what the event comes to now."
         self.fields['date_billed'].initial = timezone.localdate()
 
     def save(self, commit=True):
@@ -186,6 +187,9 @@ class MultiBillForm(forms.ModelForm):
             if include_unmarked else
             "Reviewed events marked to be billed in bulk, with no bill yet. Events already on another "
             "multi-bill are not listed.")
+        if not self.fields['events'].queryset.exists():
+            # No boxes are drawn, so the label would stand over nothing.
+            self.fields['events'].help_text = "None waiting. " + self.fields['events'].help_text
         if not self.instance.pk:
             self.fields['date_billed'].initial = timezone.localdate()
 
@@ -706,9 +710,8 @@ class BillingEmailForm(BillEmailRecipientsForm):
             self.fields["email_to_users"].initial = [billing.event.contact.pk]
         self.helper = FormHelper()
         self.helper.layout = Layout(
-            HTML('<p class="text-muted">The bill PDF for this event will be attached to the email. The message you '
-                 'type below is not the entire contents of the email; a large "PAY NOW" button and identifying '
-                 'information about the event being billed will be added to the email below your message.</p>'),
+            HTML('<p class="text-body-secondary">The bill PDF is attached. A <em>Pay with Workday</em> button and the '
+                 'event\'s details follow your message.</p>'),
             'subject',
             'message',
             'email_to_users',
@@ -746,7 +749,7 @@ class MultiBillingEmailForm(BillEmailRecipientsForm):
         self.fields["email_to_users"].initial = contacts
         self.helper = FormHelper()
         self.helper.layout = Layout(
-            HTML('<p class="text-muted">The bill PDF will be attached to the email.</p>'),
+            HTML('<p class="text-body-secondary">The bill PDF is attached.</p>'),
             'subject',
             'message',
             'email_to_users',

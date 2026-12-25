@@ -3200,7 +3200,7 @@ class ReceiptFieldFile(PrivateFieldFile):
     A receipt's address is the receipt page (``finance:receipt``), which checks
     View uploaded receipts, never the file's own place in the media folder,
     which the web server would hand to anyone who has it. Every link to a
-    receipt, the upload box's "Currently" link included, goes through ``url``.
+    receipt, the one above the upload box included, goes through ``url``.
     """
 
     @property
@@ -3779,8 +3779,11 @@ class ParsedTransaction(models.Model):
 
     @property
     def client_type_display(self):
-        """ :attr:`client_type` as the words a person would read. """
-        return ClientType(self.client_type).label
+        """ :attr:`client_type` in the words the dashboard and the reports use for the four groups
+        (``finance.activity.CLIENT_GROUPS``): an outside client counts with the departments, so the group is
+        never called just "Department". The stored value and the choices are unchanged. """
+        from finance.activity import CLIENT_GROUPS  # that module imports this one
+        return CLIENT_GROUPS[ClientType(self.client_type)]
 
     @property
     def event_services(self):

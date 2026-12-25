@@ -138,7 +138,8 @@ Our own styles and scripts
     Draws every chart on the Analytics tabs from its answer (:doc:`../reference/analytics`). The page loads Chart.js
     itself. A chart's box is ``lnl-chart``, the line under it ``lnl-chart-covers`` and its folded table ``lnl-figures``.
     ``lnl-chart-menus`` puts a tab's menus two to a line on a phone. On the tabs of charts a menu, the partition switch
-    and a tab draw the new page in place, without a reload (:doc:`../reference/analytics`, "The menus"). Elsewhere a menu
+    and a tab of charts draw the new page in place, without a reload (:doc:`../reference/analytics`, "The menus"). The
+    page names those tabs in ``data-lnl-chart-tabs``; any other tab (Reports) loads whole. Elsewhere a menu
     that loads the page again when it is picked from gets the focus back (``lnl.js``).
     Series take the ``--lnl-chart-*`` tokens and never ``--lnl-chart-5``, which reads as purple. ``--lnl-chart-quiet``
     is the gray for last year and for what can't be placed (``DESIGN.md``, "The two sides").
@@ -184,6 +185,8 @@ A printed page looks like the desktop page, in its colors:
   (min-width: ...)``, and a ``max-width`` rule for narrower screens ``@media screen and (max-width: ...)``, so a printed
   table never stacks like a phone's. ``data/tests/test_front_end.py`` checks this.
 - A page open in dark mode switches to light while it prints (``lnl.js``, on ``beforeprint``) and back afterwards.
+- A table wider than the sheet is cut off at the sheet's edge, because a box that scrolls on screen cannot on paper. A
+  column kept on one line on screen (the event list's dates) is let wrap in an ``@media print`` rule after it.
 
 
 Dates, times and empty values
@@ -290,6 +293,14 @@ what.
   calendar is the Calendar tab's.
 
 ``data/tests/test_navigation.py`` checks that every page the old drop-down menus reached is still reachable.
+
+``base.html`` puts the messages and the page in ``<main id="lnl-page">``, and starts every page with a link to it
+(``lnl-skip``, "Skip to the page") that shows only when the keyboard reaches it, so nobody has to tab through the bars
+on every page. Keep the page inside ``<main>``, and keep the link the first thing in ``<body>``.
+
+Below 992px the areas, the search box, Color mode and the account menu fold behind the button at the bar's right. The
+two menus there open from the folded menu's left edge, each as wide as its longest line and never wider than the
+screen.
 
 Page headers
 ------------
@@ -401,7 +412,10 @@ something a class can say; the exceptions are a table column's width and what a 
   opens a Bootstrap dropdown of them (``lnl-choices``), drawn like the Columns menu. Its Popper strategy is ``fixed``, so
   the menu escapes the table's scrolling box and never resizes the table. A file already kept is a link above the box
   for a new one, with a *Remove* tick when the field may be empty (``lnl-file-kept``), never Django's "Currently: ...
-  Clear ... Change:". The
+  Clear ... Change:", which prints where the file is stored. Every form draws it that way, through
+  ``lnldb_tags.file_box``: a table of lines here, and a crispy form through ``site_tmpl/bootstrap5/layout/field_file.html``,
+  which stands in for crispy's own. The link is named as the file was uploaded: the row's ``file_name`` when the model
+  keeps one beside a random stored name, else the stored name without its folders. The
   table (``lnl-lines``) has no stripes, since its boxes already mark each row. On a phone each row stacks: every box
   under its column's name (the cell's ``data-label``), the X at the row's top right. A formset of saved lines uses
   ``data.forms.LinesInlineFormSet`` or ``LinesModelFormSet`` (or mixes in ``SavedLinesFirst``), so it opens with its
@@ -526,10 +540,14 @@ On a touch screen
 The last part of ``lnl-theme.css``, "Touch screens", applies wherever the pointer is a finger (``pointer: coarse``: a
 phone or a tablet, whatever its width). A page needs to do nothing for it as long as it uses the shared pieces:
 
-- A button on its own is 44px tall, and one in a row, a card heading, an alert or a section head 38px.
+- A button on its own is 44px tall, and one in a row, a card heading, an alert or a section head 38px. The top bar's
+  menu button and the way home beside it are 44px, and an area action that is only its icon is as wide as it is tall.
 - Boxes to type in are 44px tall and their text 16px, because an iPhone zooms the page in on anything smaller.
 - Tick boxes, switches, tabs, menu lines and the calendar's chips grow the same way. The words of a tick box tick it.
-- A link keeps its look and answers further out. ``padding`` above and below an inline link moves nothing around it.
+  A tick with no words on screen, in the corner of a stacked table's card (``td[data-col="tick"]``), is 38px itself.
+  Every page number in a pager is as wide as it is tall, and a row of tabs that scrolls hides its bar.
+- A link keeps its look and answers further out, in a notice (``alert``) too. ``padding`` above and below an inline
+  link moves nothing around it.
 - A plain list whose lines are only links (files, people) takes ``lnl-tap-list``, which spreads them out here and does
   nothing for a mouse.
 

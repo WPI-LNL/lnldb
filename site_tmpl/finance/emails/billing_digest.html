@@ -3,13 +3,14 @@
 {% comment %}
     The weekly billing digest (finance/management/commands/billing_digest.py): events ready to bill, bills waiting too
     long on the client or on approval, and events ready to close. The plain-text version is billing_digest.txt; keep the two alike.
+    Its tables are real ones with a heading row, so none is role="presentation": a screen reader reads the headings.
 {% endcomment %}
 {% block content %}
 {% get_base_url as base %}
 {% if ready_to_bill %}
     {% include "emails/parts/heading.html" with text="Ready to bill" %}
     <p style="margin:0 0 8px;">Reviewed, and not billed yet. <a href="{{ base }}{% url 'finance:billing' %}?stage=ready&amp;fy=all">Bill them from the Billing page</a>.</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4; margin:0 0 16px;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4; margin:0 0 16px;">
         <tr>
             <th align="left" style="padding:6px 8px 6px 0; border-bottom:2px solid #1a1a1a;">Event or bill</th>
             <th align="left" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Client</th>
@@ -29,7 +30,7 @@
 {% if waiting_on_client %}
     {% with n=client_days|stringformat:"s" %}{% include "emails/parts/heading.html" with text="Waiting on the client, "|add:n|add:" days or more" %}{% endwith %}
     <p style="margin:0 0 8px;">Emailed, and no worktag has come back. <a href="{{ base }}{% url 'finance:billing' %}?stage=waiting-on-client&amp;fy=all">Email them again from the Billing page</a>.</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4; margin:0 0 16px;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4; margin:0 0 16px;">
         <tr>
             <th align="left" style="padding:6px 8px 6px 0; border-bottom:2px solid #1a1a1a;">Bill</th>
             <th align="left" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Client</th>
@@ -51,7 +52,7 @@
 {% if waiting_on_approval %}
     {% with n=approval_days|stringformat:"s" %}{% include "emails/parts/heading.html" with text="Waiting on approval, "|add:n|add:" days or more" %}{% endwith %}
     <p style="margin:0 0 8px;">The ISD is in Workday, and the money has not arrived. Check the ISD in Workday, or ask the client to approve it. <a href="{{ base }}{% url 'finance:billing' %}?stage=waiting-on-approval&amp;fy=all">Billing page</a>.</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4; margin:0 0 16px;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4; margin:0 0 16px;">
         <tr>
             <th align="left" style="padding:6px 8px 6px 0; border-bottom:2px solid #1a1a1a;">Bill</th>
             <th align="left" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Client</th>
@@ -73,7 +74,7 @@
 {% if to_close %}
     {% include "emails/parts/heading.html" with text="Ready to close" %}
     <p style="margin:0 0 8px;">Paid, or needing no bill, and still open. Close them from the Billing page: <a href="{{ base }}{% url 'finance:billing' %}?stage=paid&amp;fy=all">Paid</a>, <a href="{{ base }}{% url 'finance:billing' %}?stage=no-bill-needed&amp;fy=all">No bill needed</a>.</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4; margin:0 0 16px;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4; margin:0 0 16px;">
         <tr>
             <th align="left" style="padding:6px 8px 6px 0; border-bottom:2px solid #1a1a1a;">Event or bill</th>
             <th align="left" style="padding:6px 0 6px 8px; border-bottom:2px solid #1a1a1a;">Why it is ready</th>

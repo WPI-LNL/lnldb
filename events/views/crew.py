@@ -151,7 +151,7 @@ def crew_tracker(request):
 def checkin(request):
     """ Check in to an event that is on now """
     if crew.current_check_in(request.user):
-        return _notice(request, "Check in", "You're already checked into an event")
+        return _notice(request, "Check in", "You're already checked in to an event")
     events = crew.events_for(request.user)
     if not events:
         return _notice(request, "Check in", "No events available to check in to")
@@ -180,8 +180,9 @@ def _check_out(request, record, by=None):
 
     def page(form):
         if by is not None:
+            # The way back already names the event
             return _step(request, form, "Check %s out" % record.user,
-                         reverse("events:detail", args=[record.event_id]) + '#crew', str(record.event), sub=record.event)
+                         reverse("events:detail", args=[record.event_id]) + '#crew', str(record.event))
         return _step(request, form, "Check out", sub=record.event)
 
     if request.method == 'POST' and 'checkout_0' in request.POST:
@@ -299,7 +300,8 @@ def bulk_checkin(request):
         return _step(request, form, "Bulk check-in", reverse("events:crew-bulk"), "Pick another event", sub=event)
     if not events.exists():
         return _notice(request, "Bulk check-in", "No events open for check-in",
-                       "If you are not a crew chief, please use the standard checkin / checkout tools.")
+                       "It opens for officers, and for an event's crew chiefs, while the event is on. To check yourself "
+                       "in or out, go back.")
     form = CrewCheckinForm(request.POST or None, events=events, title="Bulk check-in")
     if request.method == 'POST' and form.is_valid():
         return HttpResponseRedirect(reverse("events:crew-bulk") + "?id=" + form.cleaned_data['event'])

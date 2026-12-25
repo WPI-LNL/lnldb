@@ -52,6 +52,11 @@ class RemoveALineTests(CacheResetMixin, FinanceViewTestCase):
         page = self.client.get(reverse('finance:txn-detail', args=[self.txn.pk]))
         self.assertNotContains(page, 'id="fin-remove-line"')
 
+    def test_the_way_back_says_where_it_goes(self):
+        page = self.client.get(self.url)
+        self.assertContains(page, '&larr; Workday line')
+        self.assertNotContains(page, '&larr; Back')
+
     def test_removed_with_its_entries_and_recorded(self):
         spend(self.txn)
         response = self.remove()
@@ -149,6 +154,11 @@ class MoveToTheOtherSideTests(CacheResetMixin, FinanceViewTestCase):
 
     def move(self, url=None, reason='SGA heard it as a Projection request'):
         return self.client.post(url or self.url, {'reason': reason}, follow=True)
+
+    def test_the_way_back_names_the_request(self):
+        page = self.client.get(self.url)
+        self.assertContains(page, '&larr; Film fest')
+        self.assertNotContains(page, '&larr; Back')
 
     def test_the_refusal_says_where_to_go(self):
         self.request.is_projection = True

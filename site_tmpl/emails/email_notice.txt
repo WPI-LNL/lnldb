@@ -1,6 +1,6 @@
-{% load lnldb_tags %}{% autoescape off %}Meeting notice for {{ object.meeting.datetime|day }}{% if object.meeting.location %} in {{ object.meeting.location }}{% endif %}
+{% load letters lnldb_tags %}{% autoescape off %}Meeting notice for {{ object.meeting.datetime|day }}{% if object.meeting.location %} in {{ object.meeting.location }}{% endif %}
 
-{{ object.message }}
+{{ object.message|letter_text }}
 {% with events=object.reverse_ordered_events %}{% if events %}
 Events this week
 {% for e in events %}

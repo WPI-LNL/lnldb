@@ -31,6 +31,7 @@ from events.models import BaseEvent, with_2012
 from events.visibility import visible_to
 from events.cal import generate_ics, EventAttendee
 from accounts.models import UserPreferences
+from accounts.perms import open_profiles
 
 from .forms import (REPEAT_LIMIT, AnnounceCCSendForm, AnnounceSendForm, MeetingAdditionForm,
                     MtgAttachmentEditForm, meeting_defaults)
@@ -94,7 +95,7 @@ def modify_att(request, mtg_id, att_id):
             return HttpResponseRedirect(url)
     else:
         form = MtgAttachmentEditForm(instance=att)
-    return render(request, 'form_crispy.html', {'form': form, 'msg': "Update attachment", **_back_to(mtg)})
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "Edit attachment", **_back_to(mtg)})
 
 
 @login_required
@@ -115,6 +116,7 @@ def viewattendance(request, mtg_id):
     # How much of the active membership came (#1006): "Active" is the group as it stands today.
     attendees = list(m.attendance.all())
     context['attendees'] = attendees
+    context['opens'] = open_profiles(request.user, attendees)  # whose name is a link: someone new isn't a member yet
     context['active_present'] = sum(1 for a in attendees if any(g.name == 'Active' for g in a.groups.all()))
     context['active_total'] = get_user_model().objects.filter(groups__name='Active').distinct().count()
     context['over'] = m.endtime < timezone.now()  # deleting it then tells no one

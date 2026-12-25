@@ -480,6 +480,16 @@ class EventPnlPageTests(FinanceViewTestCase):
         self.assertEqual([r['event'] for r in response.context['rows']], [self.event])
         self.assertEqual(response.context['totals']['events'], 2)
 
+    def test_a_flag_that_fits_no_event_does_not_say_the_year_is_empty(self):
+        self.grant('view_subledger')
+        response = self.client.get(reverse('finance:events') + '?fy=2026&flag=paid_not_received')
+        self.assertEqual(response.context['totals']['events'], 1)
+        self.assertContains(response, 'No events like that.')
+        self.assertNotContains(response, 'No events here yet.')
+        # No column names over nothing.
+        self.assertNotContains(response, '<th>Event</th>')
+        self.assertContains(self.client.get(reverse('finance:events') + '?fy=2019'), 'No events here yet.')
+
     def test_the_dashboard_lists_events_that_lost_money(self):
         self.grant('view_subledger')
         response = self.client.get(reverse('finance:dashboard') + '?fy=2026')

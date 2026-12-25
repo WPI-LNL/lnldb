@@ -4,7 +4,7 @@
 {% block title %}Coming to {{ event }}? | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
 {% block page_title %}I'm coming{% endblock %}
-{% block page_sub %}{{ event }} · {{ event.datetime_nice }} · {{ event.location }}{% endblock %}
+{% block page_sub %}{{ event.datetime_nice }}&nbsp;· {{ event.location }}{% endblock %}
 
 {% block page %}
     <form method="post" class="lnl-form-page">
