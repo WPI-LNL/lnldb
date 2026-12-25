@@ -211,6 +211,11 @@
         "crewcall"
       ],
       [
+        "make_slide_decks",
+        "events",
+        "slidedeck"
+      ],
+      [
         "send_event_documents",
         "events",
         "baseevent"

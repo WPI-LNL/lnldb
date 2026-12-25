@@ -118,6 +118,7 @@ def copy_event(event, days, what, user, name=None, location=None, group=None, re
             _copy_positions(event, copy, days, what, parts, positions_from or {})
         if what.files:
             _copy_files(event, copy)
+        copy_picture(event, copy)
         settle(copy, user, group)
         if what.starts_as == State.CONFIRMED:
             move(copy, State.CONFIRMED, user, note='Copied from %s.' % event, quiet=True)
@@ -178,6 +179,18 @@ def _copy_positions(event, copy, days, what, parts, positions_from):
             what.people.setdefault(person, []).append((position.job, copy))
 
 
+def copy_picture(source, copy):
+    """A copy of an event's or a group's picture, for its call cards and slides, so deleting one's leaves the other's.
+    Always copied: last year's picture is the usual start for this year's."""
+    if not getattr(source, 'picture', None):
+        return
+    try:
+        with source.picture.open('rb') as stored:
+            copy.picture.save(os.path.basename(source.picture.name), ContentFile(stored.read()), save=True)
+    except FileNotFoundError:
+        pass  # the row outlived its file
+
+
 def _copy_files(event, copy):
     """Copies of its files, so deleting one event's leaves the other's, and of its pull list."""
     copy_pull_list(event, copy)
@@ -215,6 +228,7 @@ def copy_group(group, days, what, user, name):
     with transaction.atomic():
         copy = EventGroup.objects.create(name=name, program=group.program, payer=group.payer, lnl_own=group.lnl_own,
                                          location=group.location, notes=group.notes if what.notes else '')
+        copy_picture(group, copy)
         positions = {}
         if what.positions:
             for position in group.positions.select_related('person').prefetch_related('areas__category'):

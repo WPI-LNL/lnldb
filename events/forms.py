@@ -35,7 +35,7 @@ from events.models import (BaseEvent, CalendarNote, CallChoice, CallOption, Call
                            EventSubtype, Extra, ExtraInstance, Fee, Hours, Location, LocationRole, OfficeHour,
                            Organization, OrganizationTransfer, OrgBillingVerificationEvent, Position, Pricelist,
                            Program, PullItem, Rental, Service, ServiceAnswer, ServiceInstance, StatusChange,
-                           SurveyAnswer, SurveyResponse, Term, CrewCall)
+                           SurveyAnswer, SurveyResponse, Term, CrewCall, DeckSlide, SlideDeck)
 from events.states import State
 from events.visibility import Visibility
 from helpers.form_text import markdown_at_msgs
@@ -2243,17 +2243,23 @@ class CrewCallForm(forms.ModelForm):
 
 
 class CallOptionForm(forms.ModelForm):
-    """An event's or group's card in a call: where it comes, the services it shows and its picture. Only services its
-    events book are offered."""
-    picture = forms.ImageField(required=False)
+    """An event's or group's card in a call: where it comes, the services it shows, and the picture of its event or
+    group (``item``), which its GBM slide shows too. Only services its events book are offered."""
+    picture = forms.ImageField(required=False, help_text="The event's picture, or the group's. Its GBM slide shows it "
+                                                         "too.")
 
     class Meta:
         model = CallOption
-        fields = ('order', 'services', 'picture')
+        fields = ('order', 'services')
         widgets = {'services': forms.CheckboxSelectMultiple}
 
-    def __init__(self, *args, events=(), **kwargs):
+    def __init__(self, *args, events=(), item=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.item = item
+        if hasattr(item, 'picture'):
+            self.initial['picture'] = item.picture
+        else:
+            del self.fields['picture']  # a 2012 event has none
         self.fields['services'].queryset = Service.objects.filter(
             Q(serviceinstance__event__in=[event.pk for event in events]) | Q(pk__in=self.instance.services.all())
         ).distinct().order_by('category__order', 'longname')
@@ -2262,6 +2268,13 @@ class CallOptionForm(forms.ModelForm):
         self.helper = FormHelper()
         self.helper.form_tag = False
         self.helper.include_media = False
+
+    def save(self, commit=True):
+        option = super().save(commit)
+        if 'picture' in self.changed_data:
+            self.item.picture = self.cleaned_data['picture'] or ''  # False when Clear is ticked
+            self.item.save(update_fields=['picture'])
+        return option
 
 
 class CallChoiceForm(forms.ModelForm):
@@ -2375,3 +2388,58 @@ class CallAnswerForm(forms.Form):
                 mine, _ = OptionAnswer.objects.get_or_create(answer=answer, option=option)
                 mine.choices.set(option.choices.filter(pk__in=ticked))
         return answer
+
+
+class SlideDeckForm(forms.ModelForm):
+    """A GBM slide deck's title."""
+
+    class Meta:
+        model = SlideDeck
+        fields = ('title',)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.include_media = False
+
+
+class DeckSlideForm(forms.ModelForm):
+    """One slide of a deck: the VP's line, listing its parts, and the overrides, each replacing what the event says
+    until cleared. ``departments`` are those the slide can show (``decks.departments_of``), each with a box for its
+    chief line written by hand. ``parts`` says whether there is anything to list."""
+
+    class Meta:
+        model = DeckSlide
+        fields = ('line', 'list_parts', 'title', 'when', 'where', 'picture', 'hide_picture', 'hide_pitches',
+                  'hide_services', 'hidden_departments')
+        labels = {'title': "Name", 'when': "When", 'where': "Where and for whom", 'picture': "Its own picture",
+                  'hidden_departments': "Leave off"}
+        widgets = {'hidden_departments': forms.CheckboxSelectMultiple}
+
+    def __init__(self, *args, departments=(), parts=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.departments = list(departments)
+        if not parts:
+            del self.fields['list_parts']
+        self.fields['hidden_departments'].queryset = Category.objects.filter(
+            pk__in=[department.pk for department in self.departments])
+        self.fields['hidden_departments'].help_text = "Departments left off the slide."
+        written = self.instance.chief_lines or {}
+        for department in self.departments:
+            name = 'chief_%d' % department.pk
+            self.fields[name] = forms.CharField(
+                label="%s chief" % department, required=False, max_length=80, initial=written.get(str(department.pk)),
+                help_text="Instead of the chiefs the crew list gives, such as Sam and Alex.")
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.include_media = False
+
+    def chief_fields(self):
+        return [self['chief_%d' % department.pk] for department in self.departments]
+
+    def save(self, commit=True):
+        self.instance.chief_lines = {str(department.pk): self.cleaned_data['chief_%d' % department.pk].strip()
+                                     for department in self.departments
+                                     if self.cleaned_data.get('chief_%d' % department.pk, '').strip()}
+        return super().save(commit)

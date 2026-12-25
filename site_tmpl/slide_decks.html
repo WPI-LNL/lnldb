@@ -1,0 +1,31 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    The GBM slide decks: every one for exec, the shared ones for members (events.views.decks.deck_list).
+{% endcomment %}
+
+{% block title %}GBM slides | Lens and Lights at WPI{% endblock %}
+{% block page_title %}GBM slides{% endblock %}
+{% block page_sub %}{{ decks|length }} deck{{ decks|length|pluralize }}{% endblock %}
+{% block page_actions %}{% if makes %}<a class="btn btn-primary" href="{% url 'events:deck-new' %}">New deck</a>{% endif %}{% endblock %}
+
+{% block page %}
+    {% if decks %}
+        <div class="lnl-table-wrap">
+            <table class="table table-hover lnl-table">
+                <thead><tr><th>Deck</th>{% if makes %}<th>Status</th>{% endif %}<th class="lnl-num">Slides</th><th>Updated</th></tr></thead>
+                <tbody>
+                    {% for deck in decks %}
+                        <tr>
+                            <td><a href="{{ deck.get_absolute_url }}">{{ deck.title }}</a></td>
+                            {% if makes %}<td>{% if deck.shared %}<span class="lnl-tag lnl-tag-ok">Shared</span>{% else %}<span class="lnl-tag">Draft</span>{% endif %}</td>{% endif %}
+                            <td class="lnl-num">{{ deck.slides.count }}</td>
+                            <td>{{ deck.changed_on|date:"D M j" }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="lnl-empty-state">{% if makes %}No decks yet. Make one for the next GBM, then add the events coming up.{% else %}No slides have been shared yet.{% endif %}</div>
+    {% endif %}
+{% endblock %}

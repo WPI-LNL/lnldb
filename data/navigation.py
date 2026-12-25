@@ -208,6 +208,8 @@ AREAS = [
         Tab('Open positions', 'events:open-positions', 'events.view_events', paths=('/db/events/open-positions/',)),
         Tab('Crew chief calls', 'events:calls', 'events.view_events', paths=('/db/events/calls/',), actions=[
             Link('New call', 'events:call-new', 'events.make_crew_calls', icon='plus-lg')]),
+        Tab('Slides', 'events:decks', 'events.view_events', paths=('/db/events/slides/',), actions=[
+            Link('New deck', 'events:deck-new', 'events.make_slide_decks', icon='plus-lg')]),
         Tab('Programs', 'events:programs', 'events.view_events',
             paths=('/db/events/programs/', '/db/events/groups/'), actions=[
                 Link('New program', 'events:program-new', 'events.edit_event_groups', icon='folder-plus'),

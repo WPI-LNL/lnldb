@@ -1,6 +1,6 @@
 # GBM slides
 
-Asked 2026-12-25. Status: **Plan only; questions answered 2026-12-25, ready to build Phase 1.**
+Asked 2026-12-25. Status: **Phase 1 built 2026-12-25 on `cc-interest`, waiting for review.**
 
 ## Goal
 
@@ -77,3 +77,4 @@ The deck page shows the slides one under another, full screen for the meeting, a
 ## Progress
 
 - 2026-12-25: Plan written from the maintainer's answers, then the open questions answered (S8, S11 to S15), the parts of an event on slides and call cards (S16, S17), and the edge cases (S18 to S23).
+- 2026-12-25: **Phase 1 built.** The picture moved to `Event2019.picture` and `EventGroup.picture` (migration 0102 adds them with `SlideDeck` and `DeckSlide`, 0103 moves the cards' pictures and gives Officer `make_slide_decks`, 0104 drops the card's field; checked forward and back on SQLite, a copy and MariaDB 10.5). The rules are `events/decks.py`, the pages `events/views/decks.py` under Events, *Slides*, and the drawing `events/slides.py`, which now draws a deck's slide and shrinks the type to 70% before it stops at the bottom. The call's own slides are gone; its page has *Make slides*. The picture is set on its own page, from the event's *More* menu and the group's page, rather than inside the event's edit form (S22), which keeps that form's field rules untouched. A deleted event's slide is kept with neither event nor group, so the deck page can say so. Tests in `events/tests/test_decks.py`. Pages checked in light and dark on desktop and phone on a copy; pictures deleted. Left for Phase 2: the download notes, *Changed since downloaded*, overrides hiding a change, *Doesn't fit*.

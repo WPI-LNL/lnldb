@@ -16,6 +16,9 @@
     {% if copies %}
         <a class="btn btn-outline-secondary" href="{% url 'events:group-duplicate' group.pk %}">Duplicate</a>
     {% endif %}
+    {% if perms.events.make_slide_decks or perms.events.make_crew_calls %}
+        <a class="btn btn-outline-secondary" href="{% url 'events:group-picture-edit' group.pk %}">Picture</a>
+    {% endif %}
 {% endblock %}
 
 {% block page %}

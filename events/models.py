@@ -301,6 +301,12 @@ class Program(models.Model):
         return reverse('events:program', args=[self.pk])
 
 
+def picture_name(instance, filename):
+    """Where an event's or a group's picture is stored, for crew chief calls and the GBM slides:
+    ``eventuploads/pictures/<random name>``, among the private folders ``manage.py private_files`` moves."""
+    return '/'.join(['eventuploads', 'pictures', random_file_name(filename)])
+
+
 @reversion.register()
 class EventGroup(models.Model):
     """Events that share a payer, and usually a place, rig and crew: the shows of one weekend, with their setup and
@@ -318,6 +324,8 @@ class EventGroup(models.Model):
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                                     editable=False, related_name='+')
     created_on = models.DateTimeField(auto_now_add=True)
+    picture = PrivateFileField(upload_to=picture_name, blank=True,
+                               help_text="Shown on its crew chief call card and its GBM slide.")
 
     class Meta:
         ordering = ['-created_on', 'name']
@@ -327,6 +335,9 @@ class EventGroup(models.Model):
 
     def get_absolute_url(self):
         return reverse('events:group', args=[self.pk])
+
+    def private_file_url(self):
+        return reverse('events:group-picture', args=[self.pk])
 
     @property
     def is_billed(self):
@@ -1069,6 +1080,11 @@ class Event2019(BaseEvent):
 
     is_sga_funded = models.BooleanField(default=False, verbose_name="Is SGA-funded",
             help_text='Fully funded by SGA, so the client is charged $0.')
+    picture = PrivateFileField(upload_to=picture_name, blank=True,
+                               help_text="Shown on its crew chief call card and its GBM slide. Duplicate copies it.")
+
+    def private_file_url(self):
+        return reverse('events:picture', args=[self.pk])
 
     @property
     def eventservices(self):
@@ -2592,8 +2608,7 @@ class CrewAttendanceRecord(models.Model):
 
 
 def call_picture_name(instance, filename):
-    """Where a call option's picture is stored: ``eventuploads/calls/<call id>/<random name>``, among the private
-    folders ``manage.py private_files`` moves."""
+    """Unused: where a card's picture was stored before pictures moved to the event (migration 0097 still names it)."""
     return '/'.join(['eventuploads', 'calls', str(instance.call_id), random_file_name(filename)])
 
 
@@ -2643,7 +2658,6 @@ class CallOption(models.Model):
     group = models.ForeignKey(EventGroup, on_delete=models.CASCADE, null=True, blank=True, related_name='call_options')
     order = models.PositiveSmallIntegerField(default=100, help_text="Where it comes in the call. Lowest first.")
     services = models.ManyToManyField(Service, blank=True, related_name='+', help_text="The services the card shows.")
-    picture = PrivateFileField(upload_to=call_picture_name, blank=True)
     added_on = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -2657,9 +2671,6 @@ class CallOption(models.Model):
 
     def __str__(self):
         return str(self.event or self.group)
-
-    def private_file_url(self):
-        return reverse('events:call-picture', args=[self.pk])
 
 
 @reversion.register()
@@ -2717,7 +2728,8 @@ class CallQuestion(models.Model):
         return [line.strip() for line in self.choices.splitlines() if line.strip()] if self.kind == self.TICKS else []
 
 
-delete_files_with_rows(CallOption, 'picture')
+delete_files_with_rows(Event2019, 'picture')
+delete_files_with_rows(EventGroup, 'picture')
 
 
 @reversion.register()
@@ -2759,3 +2771,73 @@ class OptionAnswer(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['answer', 'option'], name='option_answer_once')]
+
+
+def slide_picture_name(instance, filename):
+    """Where a slide's own picture is stored: ``eventuploads/slides/<deck id>/<random name>``."""
+    return '/'.join(['eventuploads', 'slides', str(instance.deck_id), random_file_name(filename)])
+
+
+@reversion.register()
+class SlideDeck(models.Model):
+    """The slides for one general body meeting (``docs/plans/gbm-slides.md``): events and groups in an order, each drawn
+    from the event every time (``events/decks.py``). Exec makes them (``events.make_slide_decks``); members see them
+    once shared. Kept for good."""
+    title = models.CharField(max_length=128)
+    shared = models.BooleanField(default=False, editable=False)
+    made_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                editable=False, related_name='+')
+    made_on = models.DateTimeField(auto_now_add=True)
+    changed_on = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-made_on', '-pk']
+        verbose_name = 'GBM slide deck'
+        permissions = (('make_slide_decks', 'Make the GBM slide decks'),)
+
+    def __str__(self):
+        return self.title
+
+    def get_absolute_url(self):
+        return reverse('events:deck', args=[self.pk])
+
+
+@reversion.register()
+class DeckSlide(models.Model):
+    """One event's or group's slide in a deck: where it comes, the VP's own line, and the overrides. An override
+    replaces what the event says until it is cleared. A slide whose event or group was deleted keeps its row, with
+    neither, so the deck can say one went."""
+    deck = models.ForeignKey(SlideDeck, on_delete=models.CASCADE, related_name='slides')
+    event = models.ForeignKey(BaseEvent, on_delete=models.SET_NULL, null=True, blank=True, related_name='deck_slides')
+    group = models.ForeignKey(EventGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name='deck_slides')
+    order = models.PositiveSmallIntegerField(default=100)
+    line = models.CharField("Your line", max_length=200, blank=True,
+                            help_text="Shown under the event's details, such as Load-in at 4 PM.")
+    list_parts = models.BooleanField("List its parts", default=False,
+                                     help_text="Each part on the calendar, or each event of a group, with its time.")
+    title = models.CharField(max_length=128, blank=True, help_text="Instead of the event's name.")
+    when = models.CharField(max_length=128, blank=True, help_text="Instead of the event's day and time.")
+    where = models.CharField(max_length=128, blank=True, help_text="Instead of the event's place and client.")
+    picture = PrivateFileField(upload_to=slide_picture_name, blank=True, help_text="Instead of the event's picture.")
+    hide_picture = models.BooleanField(default=False)
+    hide_pitches = models.BooleanField(default=False)
+    hide_services = models.BooleanField(default=False)
+    hidden_departments = models.ManyToManyField(Category, blank=True, related_name='+')
+    #: A department's chief line written by hand, by the department's id, such as {"3": "Sam and Alex"}.
+    chief_lines = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ['order', 'pk']
+        constraints = [
+            models.CheckConstraint(condition=Q(event__isnull=True) | Q(group__isnull=True),
+                                   name='deck_slide_event_or_group'),
+        ]
+
+    def __str__(self):
+        return str(self.event or self.group or 'A deleted event')
+
+    def private_file_url(self):
+        return reverse('events:deck-slide-picture', args=[self.pk])
+
+
+delete_files_with_rows(DeckSlide, 'picture')

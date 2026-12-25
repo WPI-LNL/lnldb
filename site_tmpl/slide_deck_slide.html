@@ -1,0 +1,40 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags crispy_forms_filters %}
+{% comment %}
+    One slide of a GBM deck (events.views.decks.slide_edit): the VP's line, listing its parts, and the overrides, each
+    replacing what the event says until it is cleared. The slide as it is drawn now sits above.
+{% endcomment %}
+
+{% block title %}{{ slide }} | {{ deck.title }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ deck.get_absolute_url }}#slide-{{ slide.pk }}">&larr; {{ deck.title }}</a>{% endblock %}
+{% block page_title %}{{ slide }}{% endblock %}
+{% block page_sub %}Its slide in the deck · <a href="{{ item.get_absolute_url }}">Open the {% if slide.group_id %}group{% else %}event{% endif %}</a>{% endblock %}
+
+{% block page %}
+    <img class="lnl-slide lnl-slide-preview mb-3" src="{% url 'events:deck-slide-png' slide.pk %}" alt="{{ slide }} as it is drawn now" width="1920" height="1080">
+    <form method="post" enctype="multipart/form-data" class="lnl-form-page">
+        {% csrf_token %}
+        <section class="lnl-section">
+            <h2 class="lnl-section-title">On the slide</h2>
+            {{ form.line|as_crispy_field }}
+            {% if form.list_parts %}{{ form.list_parts|as_crispy_field }}{% endif %}
+        </section>
+        <section class="lnl-section">
+            <h2 class="lnl-section-title">Overrides</h2>
+            <p class="form-text">Each replaces what the {% if slide.group_id %}group{% else %}event{% endif %} says until you clear it, so check it if the event changes.</p>
+            {{ form.title|as_crispy_field }}
+            {{ form.when|as_crispy_field }}
+            {{ form.where|as_crispy_field }}
+            {% for field in form.chief_fields %}{{ field|as_crispy_field }}{% endfor %}
+            {{ form.picture|as_crispy_field }}
+            {{ form.hide_picture|as_crispy_field }}
+            {{ form.hide_pitches|as_crispy_field }}
+            {{ form.hide_services|as_crispy_field }}
+            {% if form.departments %}{{ form.hidden_departments|as_crispy_field }}{% endif %}
+        </section>
+        <div class="mb-3">
+            <button class="btn btn-primary" type="submit">Save</button>
+            <a class="btn btn-outline-secondary" href="{{ deck.get_absolute_url }}#slide-{{ slide.pk }}">Cancel</a>
+        </div>
+    </form>
+{% endblock %}

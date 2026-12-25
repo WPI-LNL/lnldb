@@ -1,0 +1,45 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    Putting events and groups in a GBM slide deck (events.views.decks.deck_add). Unlike a call, single events of a group
+    are offered too.
+{% endcomment %}
+
+{% block title %}Add events to {{ deck.title }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ deck.get_absolute_url }}">&larr; {{ deck.title }}</a>{% endblock %}
+{% block page_title %}Add events{% endblock %}
+{% block page_sub %}Event Production&rsquo;s events still to come that need crew. Each goes in by date among the slides there; move them after.{% endblock %}
+
+{% block page %}
+    <form method="get" class="lnl-filters">
+        <div class="lnl-filter"><label for="q">Name</label><input class="form-control" type="search" name="q" id="q" value="{{ query }}"></div>
+        <button class="btn btn-outline-secondary" type="submit">Find</button>
+    </form>
+    <form method="post">
+        {% csrf_token %}
+        {% if groups %}
+            <h2 class="lnl-section-title">Groups</h2>
+            <ul class="list-unstyled">
+                {% for group in groups %}
+                    <li class="form-check">
+                        <input class="form-check-input" type="checkbox" name="groups" value="{{ group.pk }}" id="group-{{ group.pk }}"{% if group.pk in taken_groups %} disabled checked{% endif %}>
+                        <label class="form-check-label" for="group-{{ group.pk }}">{{ group.name }} <span class="text-body-secondary">{{ group.starts|date:"D M j" }}{% if group.ends|date:"Ymd" != group.starts|date:"Ymd" %} to {{ group.ends|date:"D M j" }}{% endif %}</span>
+                            <span class="lnl-tag{% if group.confirmed == group.count %} lnl-tag-ok{% endif %}">{{ group.confirmed }} of {{ group.count }} confirmed</span></label>
+                    </li>
+                {% endfor %}
+            </ul>
+            <h2 class="lnl-section-title">Events</h2>
+        {% endif %}
+        <ul class="list-unstyled">
+            {% for event in events %}
+                <li class="form-check">
+                    <input class="form-check-input" type="checkbox" name="events" value="{{ event.pk }}" id="event-{{ event.pk }}"{% if event.pk in taken_events %} disabled checked{% endif %}>
+                    <label class="form-check-label" for="event-{{ event.pk }}">{{ event.event_name }} <span class="text-body-secondary">{{ event.datetime_nice }} · {{ event.location }}{% if event.group %} · in {{ event.group }}{% endif %}</span>
+                        <span class="lnl-tag{% if event.state == 'confirmed' %} lnl-tag-ok{% endif %}">{{ event.status }}</span>{% if event.visibility not in listed %} <span class="lnl-tag lnl-tag-warn">Members can&rsquo;t see it</span>{% endif %}</label>
+                </li>
+            {% empty %}
+                <li class="lnl-empty">No event still to come matches.</li>
+            {% endfor %}
+        </ul>
+        {% if events or groups %}<button class="btn btn-primary" type="submit">Add the ticked ones</button>{% endif %}
+    </form>
+{% endblock %}

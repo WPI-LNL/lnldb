@@ -16,7 +16,11 @@
     <a class="btn btn-outline-primary" href="{% url 'events:call-edit' call.pk %}">Edit</a>
     <a class="btn btn-outline-secondary" href="{% url 'events:call-answers' call.pk %}">Answers ({{ answers }})</a>
     <a class="btn btn-outline-secondary" href="{% url 'events:call-answer' call.pk %}">As members see it</a>
-    <a class="btn btn-outline-secondary" href="{% url 'events:call-slides' call.pk %}">Slides</a>
+    {% if perms.events.make_slide_decks %}
+        <form method="post" action="{% url 'events:call-make-slides' call.pk %}" class="d-inline">
+            {% csrf_token %}<button class="btn btn-outline-secondary" type="submit">Make slides</button>
+        </form>
+    {% endif %}
     {% if call.state == 'draft' %}
         <form method="post" action="{% url 'events:call-delete' call.pk %}" class="d-inline" data-confirm="Delete this call?">
             {% csrf_token %}<button class="btn btn-link text-danger" type="submit">Delete</button>

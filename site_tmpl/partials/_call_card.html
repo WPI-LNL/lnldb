@@ -1,6 +1,6 @@
 {% comment %}
     One event's or group's card in a call for crew chiefs (events.calls.card): its picture, when and where, the
-    services it shows under each thing to tick with its pitch, and the departments with nothing to tick first. c: the card, with its boxes to answer in c.fields. edit: exec's buttons and warnings.
+    parts of the event on the calendar (or a group's events), the services it shows under each thing to tick with its pitch, and the departments with nothing to tick first. c: the card, with its boxes to answer in c.fields. edit: exec's buttons and warnings.
 {% endcomment %}
 {% load lnldb_tags crispy_forms_filters %}
 <section class="card mb-3 lnl-call-card" id="option-{{ c.option.pk }}">
@@ -23,9 +23,12 @@
     {% if edit and c.warnings %}
         <ul class="list-unstyled small text-warning-emphasis mb-0 px-3 pt-2">{% for warning in c.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
     {% endif %}
-    {% if c.option.picture or c.services or c.choices %}<div class="card-body lnl-call-card-body">
-        {% if c.option.picture %}<img class="lnl-call-picture" src="{{ c.option.picture.url }}" alt="">{% endif %}
+    {% if c.picture or c.services or c.choices or c.parts %}<div class="card-body lnl-call-card-body">
+        {% if c.picture %}<img class="lnl-call-picture" src="{{ c.picture.url }}" alt="">{% endif %}
         <div>
+            {% if c.parts %}
+                <ul class="list-unstyled small mb-2">{% for part in c.parts %}<li>{{ part }}</li>{% endfor %}</ul>
+            {% endif %}
             {% if c.departments %}
                 <ul class="list-unstyled small text-body-secondary mb-2">
                     {% for department, services in c.departments %}<li><span class="text-body">{{ department }}:</span> {% for service in services %}{{ service.longname }}{% if not forloop.last %} · {% endif %}{% endfor %}</li>{% endfor %}

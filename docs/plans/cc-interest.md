@@ -91,6 +91,8 @@ They can change their answers until the call closes. An option added after they 
 3. **Choosing.** The VP's view of a call by choice, with each person's answers, and giving a choice to someone, on an event or a group, through the same rules as `interest.assign` and `crew.save_group_position`.
 4. **Slides.** The full-screen deck of a call's cards and the PNG export, drawn on the server with Pillow (C28).
 
+The slides (Phase 4, C28) were replaced by the GBM slide decks (`gbm-slides.md`), and the card's picture moved to the event or group (S12) on 2026-12-25.
+
 ## Follow-ups
 
 - **Evaluate Open positions** once calls are in use: keep it, change it, or remove it. It may become the place for assigned crew close to the event, with calls for crew chiefs far out.

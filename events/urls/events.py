@@ -6,7 +6,7 @@ from django.utils.text import format_lazy
 from django.views.generic import RedirectView
 
 from ..lists import LISTS
-from ..views import list as list_views, groups as group_views, crew as crew_views, documents as document_views, files as file_views, flow as flow_views, interest as interest_views, calls as call_views, lines as line_views, reports as report_views, steps as step_views, mkedrm as mkedrm_views, copies as copy_views
+from ..views import list as list_views, groups as group_views, crew as crew_views, documents as document_views, files as file_views, flow as flow_views, interest as interest_views, calls as call_views, decks as deck_views, lines as line_views, reports as report_views, steps as step_views, mkedrm as mkedrm_views, copies as copy_views
 from ..views import notes as note_views
 from pdfs import views as pdf_views
 
@@ -119,16 +119,30 @@ urlpatterns = [
     re_path(r'^calls/(?P<id>[0-9]+)/edit/$', call_views.call_edit, name="call-edit"),
     re_path(r'^calls/(?P<id>[0-9]+)/answer/$', call_views.answer, name="call-answer"),
     re_path(r'^calls/(?P<id>[0-9]+)/answers/$', call_views.answers, name="call-answers"),
-    re_path(r'^calls/(?P<id>[0-9]+)/slides/$', call_views.slides, name="call-slides"),
-    re_path(r'^calls/(?P<id>[0-9]+)/slides\.zip$', call_views.slides_zip, name="call-slides-zip"),
-    re_path(r'^calls/cards/(?P<id>[0-9]+)/slide\.png$', call_views.slide, name="call-slide"),
+    re_path(r'^calls/(?P<id>[0-9]+)/make-slides/$', deck_views.from_call, name="call-make-slides"),
     re_path(r'^calls/(?P<id>[0-9]+)/questions/$', call_views.call_questions, name="call-questions"),
     re_path(r'^calls/(?P<id>[0-9]+)/add/$', call_views.call_add, name="call-add"),
     re_path(r'^calls/(?P<id>[0-9]+)/delete/$', call_views.call_delete, name="call-delete"),
     re_path(r'^calls/(?P<id>[0-9]+)/move/(?P<to>published|open|closed|draft)/$', call_views.call_move, name="call-move"),
     re_path(r'^calls/cards/(?P<id>[0-9]+)/$', call_views.option_edit, name="call-option"),
     re_path(r'^calls/cards/(?P<id>[0-9]+)/remove/$', call_views.option_remove, name="call-option-remove"),
-    re_path(r'^calls/cards/(?P<id>[0-9]+)/picture/$', call_views.picture, name="call-picture"),
+    re_path(r'^slides/$', deck_views.deck_list, name="decks"),
+    re_path(r'^slides/new/$', deck_views.deck_edit, name="deck-new"),
+    re_path(r'^slides/(?P<id>[0-9]+)/$', deck_views.deck, name="deck"),
+    re_path(r'^slides/(?P<id>[0-9]+)/edit/$', deck_views.deck_edit, name="deck-edit"),
+    re_path(r'^slides/(?P<id>[0-9]+)/add/$', deck_views.deck_add, name="deck-add"),
+    re_path(r'^slides/(?P<id>[0-9]+)/share/$', deck_views.deck_share, name="deck-share"),
+    re_path(r'^slides/(?P<id>[0-9]+)/delete/$', deck_views.deck_delete, name="deck-delete"),
+    re_path(r'^slides/(?P<id>[0-9]+)/slides\.zip$', deck_views.deck_zip, name="deck-zip"),
+    re_path(r'^slides/slide/(?P<id>[0-9]+)/$', deck_views.slide_edit, name="deck-slide"),
+    re_path(r'^slides/slide/(?P<id>[0-9]+)/slide\.png$', deck_views.slide_png, name="deck-slide-png"),
+    re_path(r'^slides/slide/(?P<id>[0-9]+)/picture/$', deck_views.slide_picture, name="deck-slide-picture"),
+    re_path(r'^slides/slide/(?P<id>[0-9]+)/move/(?P<to>up|down)/$', deck_views.slide_move, name="deck-slide-move"),
+    re_path(r'^slides/slide/(?P<id>[0-9]+)/remove/$', deck_views.slide_remove, name="deck-slide-remove"),
+    re_path(r'^picture/(?P<id>[0-9]+)/$', deck_views.picture, name="picture"),
+    re_path(r'^picture/(?P<id>[0-9]+)/edit/$', deck_views.picture_edit, name="picture-edit"),
+    re_path(r'^groups/(?P<group_id>[0-9]+)/picture/$', deck_views.group_picture, name="group-picture"),
+    re_path(r'^groups/(?P<group_id>[0-9]+)/picture/edit/$', deck_views.picture_edit, name="group-picture-edit"),
     re_path(r'^signup/(?P<id>[0-9]+)/$', crew_views.sign_up, name="sign-up"),
     re_path(r'^checkin/(?P<record_id>[0-9]+)/fix/$', crew_views.fix_checkout, name="fix-checkout"),
     re_path(r'^checkin/(?P<record_id>[0-9]+)/remove/$', crew_views.remove_checkin, name="remove-checkin"),

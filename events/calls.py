@@ -11,7 +11,7 @@ from itertools import groupby
 
 from django.db import transaction
 from django.db.models import Count, Max, Min, Q
-from django.utils import timezone
+from django.utils import formats, timezone
 
 from events import crew, interest
 from events.crew import NOT_A_CHIEF
@@ -132,13 +132,42 @@ def warnings(option):
     return found
 
 
+def span(starts, ends):
+    """A day and time, and when it ends: the time alone on the same day, else the day."""
+    starts, ends = timezone.localtime(starts), timezone.localtime(ends)
+    text = formats.date_format(starts, 'D M j, g:i A')
+    if ends.date() != starts.date():
+        return text + ' to ' + formats.date_format(ends, 'D M j')
+    return text + ' to ' + formats.date_format(ends, 'g:i A') if ends > starts else text
+
+
+def parts_of(item):
+    """The lines a card or a slide lists under an event: each of its parts shown on the calendar, with its time and its
+    place when that isn't the event's; or for a group, each of its events that isn't called off."""
+    if isinstance(item, EventGroup):
+        return ['%s · %s' % (each.event_name, span(each.datetime_start, each.datetime_end))
+                for each in item.events.filter(NOT_OFF).order_by('datetime_start')]
+    if not isinstance(item, BaseEvent):
+        return []
+    return [' · '.join([part.name, span(part.start, part.end)] +
+                       ([str(part.location)] if part.location_id and part.location_id != item.location_id else []))
+            for part in item.occurrences.filter(display_on_cal=True).select_related('location').order_by('start')]
+
+
+def picture_of(item):
+    """An event's or a group's picture, or None. Only 2019 events have one."""
+    picture = getattr(item, 'picture', None)
+    return picture or None
+
+
 def card(option):
     """What an option's card shows: ``option``, ``item`` (its event or group), ``events``, ``starts`` and ``ends``,
-    ``place``, ``clients``, ``confirmed``, ``choices``, ``services``, ``departments`` and ``warnings``. Each choice
+    ``place``, ``clients``, ``confirmed``, ``choices``, ``services``, ``departments``, ``parts`` (``parts_of``),
+    ``picture`` (the event's or group's) and ``warnings``. Each choice
     carries ``booked``, its department's services, given only to the first choice of a split department;
     ``departments`` holds the rest, as (department, services), for departments with nothing to tick."""
     events = events_of(option)
-    item = option.event or option.group
+    item = events[0] if option.event_id else option.group
     services = list(option.services.select_related('category').order_by('category__order', 'category__name',
                                                                          'longname'))
     clients = sorted({str(client) for event in events for client in event.org.all()})
@@ -153,7 +182,7 @@ def card(option):
         'place': (option.event.location if option.event_id else option.group.location) or None,
         'clients': clients, 'confirmed': bool(events) and all(event.state == State.CONFIRMED for event in events),
         'choices': choices, 'services': services, 'departments': list(by_department.items()),
-        'warnings': warnings(option)}
+        'parts': parts_of(item), 'picture': picture_of(item), 'warnings': warnings(option)}
 
 
 def can_read(user, call):
@@ -169,11 +198,6 @@ def may_answer(user, call):
 def shown(options):
     """The cards members see: those whose event, or one of whose group's events, they can see."""
     return [option for option in options if members_see(option)]
-
-
-def can_see_picture(user, option):
-    """Whether someone can see a card's picture: exec, or a member who can read the call and see the card."""
-    return user.has_perm(MAKES) or (can_read(user, option.call) and members_see(option))
 
 
 def readable_calls(user):

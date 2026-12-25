@@ -1,0 +1,66 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    One GBM slide deck (events.views.decks.deck): its slides one under another, full screen for the meeting. Exec also
+    sees each slide's warnings and the buttons to order and change it; members see the slides of events they can see.
+    Each picture is the one events/slides.py draws, the same one the download holds.
+{% endcomment %}
+
+{% block title %}{{ deck.title }} | GBM slides | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'events:decks' %}">&larr; GBM slides</a>{% endblock %}
+{% block page_title %}{{ deck.title }}{% endblock %}
+{% block page_sub %}{% if makes %}{% if deck.shared %}<span class="lnl-tag lnl-tag-ok">Shared</span>{% else %}<span class="lnl-tag">Draft</span>{% endif %} · {% endif %}{{ slides|length }} slide{{ slides|length|pluralize }} · updated {{ deck.changed_on|date:"D M j, g:i A" }}{% endblock %}
+{% block page_actions %}
+    {% if slides %}<button type="button" class="btn btn-outline-secondary" id="slides-full">Full screen</button>{% endif %}
+    {% if makes %}
+        <form method="post" action="{% url 'events:deck-share' deck.pk %}" class="d-inline">
+            {% csrf_token %}<button class="btn {% if deck.shared %}btn-outline-secondary{% else %}btn-primary{% endif %}" type="submit">{% if deck.shared %}Back to draft{% else %}Share with members{% endif %}</button>
+        </form>
+        <a class="btn btn-outline-primary" href="{% url 'events:deck-add' deck.pk %}">Add events</a>
+        {% if slides %}<a class="btn btn-outline-secondary" href="{% url 'events:deck-zip' deck.pk %}">Download for PowerPoint</a>{% endif %}
+        <a class="btn btn-outline-secondary" href="{% url 'events:deck-edit' deck.pk %}">Rename</a>
+        <form method="post" action="{% url 'events:deck-delete' deck.pk %}" class="d-inline" data-confirm="Delete this deck? Its slides go with it.">
+            {% csrf_token %}<button class="btn btn-link text-danger" type="submit">Delete</button>
+        </form>
+    {% endif %}
+{% endblock %}
+
+{% block page %}
+    <div class="lnl-slides" id="slides">
+        {% if makes %}
+            {% for slide, warnings in rows %}
+                <section class="lnl-deck-slide" id="slide-{{ slide.pk }}">
+                    {% if slide.event_id or slide.group_id %}<img class="lnl-slide" src="{% url 'events:deck-slide-png' slide.pk %}?v={{ deck.changed_on|date:'U' }}" alt="{{ slide }}" loading="lazy" width="1920" height="1080">{% endif %}
+                    <div class="lnl-slide-tools">
+                        <div>
+                            <strong>{{ forloop.counter }}. {{ slide }}</strong>
+                            {% if slide.line %}<div class="small text-body-secondary">{{ slide.line }}</div>{% endif %}
+                            {% if warnings %}<ul class="list-unstyled small text-warning-emphasis mb-0">{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% endif %}
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            {% if slide.event_id or slide.group_id %}
+                                {% if not forloop.first %}<form method="post" action="{% url 'events:deck-slide-move' slide.pk 'up' %}">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit" aria-label="Move {{ slide }} up"><span class="bi bi-arrow-up" aria-hidden="true"></span></button></form>{% endif %}
+                                {% if not forloop.last %}<form method="post" action="{% url 'events:deck-slide-move' slide.pk 'down' %}">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit" aria-label="Move {{ slide }} down"><span class="bi bi-arrow-down" aria-hidden="true"></span></button></form>{% endif %}
+                                <a class="btn btn-outline-primary" href="{% url 'events:deck-slide' slide.pk %}">Edit slide</a>
+                            {% endif %}
+                            <form method="post" action="{% url 'events:deck-slide-remove' slide.pk %}" data-confirm="Take {{ slide }} out of the deck?">{% csrf_token %}<button class="btn btn-link text-danger" type="submit">Remove</button></form>
+                        </div>
+                    </div>
+                </section>
+            {% empty %}
+                <p class="lnl-empty">No slides yet. <a href="{% url 'events:deck-add' deck.pk %}">Add events</a>.</p>
+            {% endfor %}
+        {% else %}
+            {% for slide in slides %}
+                <img class="lnl-slide" src="{% url 'events:deck-slide-png' slide.pk %}?v={{ deck.changed_on|date:'U' }}" alt="{{ slide }}" loading="lazy" width="1920" height="1080">
+            {% empty %}
+                <p class="lnl-empty">No slides in this deck.</p>
+            {% endfor %}
+        {% endif %}
+    </div>
+    <script>
+        (function () {
+            var full = document.getElementById('slides-full');
+            if (full) { full.addEventListener('click', function () { document.getElementById('slides').requestFullscreen(); }); }
+        })();
+    </script>
+{% endblock %}

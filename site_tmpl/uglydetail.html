@@ -54,6 +54,9 @@
             {% if event.event_id %}
                 <li><a class="dropdown-item" target="_blank" rel="noopener" href="https://25live.collegenet.com/pro/wpi#!/home/event/{{ event.event_id }}/details"><i class="bi bi-box-arrow-up-right me-2" aria-hidden="true"></i>Open in 25Live</a></li>
             {% endif %}
+            {% if perms.events.make_slide_decks or perms.events.make_crew_calls %}{% if event.polymorphic_ctype.model == 'event2019' %}
+                <li><a class="dropdown-item" href="{% url "events:picture-edit" event.id %}"><i class="bi bi-image me-2" aria-hidden="true"></i>Picture for calls and slides</a></li>
+            {% endif %}{% endif %}
             {% permission request.user has 'events.add_raw_event' %}
                 <li><a class="dropdown-item" href="{% url "events:duplicate" event.id %}"><i class="bi bi-copy me-2" aria-hidden="true"></i>Duplicate</a></li>
             {% endpermission %}

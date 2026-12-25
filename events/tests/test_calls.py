@@ -1,20 +1,17 @@
 """Calls for crew chief interest, exec's side: making a call, putting events and groups in it, its cards, and moving it
 from draft to closed (docs/plans/cc-interest.md, Phase 1)."""
 import datetime
-import io
-import zipfile
 
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
-from PIL import Image
 
 from data.tests.util import ViewTestCase
 from events import calls
-from events.models import (CallAnswer, CallChoice, CallReply, CallOption, CallQuestion, CrewCall, EventGroup, EventKind,
-                           OptionAnswer, Position)
+from events.models import (CallAnswer, CallChoice, CallReply, CallOption, CallQuestion, CrewCall, Event2019,
+                           EventGroup, EventKind, EventOccurrence, OptionAnswer, Position)
 from events.states import State
 
 from .generators import (CategoryFactory, crew_row, Event2019Factory, ServiceFactory, ServiceInstanceFactory,
@@ -179,9 +176,24 @@ class CallTests(ViewTestCase):
         night = option.questions.get(text='Which night?')
         self.assertEqual(night.choice_list, ['Fri', 'Sat'])
         self.assertNotIn(night, self.call.questions.all())
-        option.refresh_from_db()
-        self.assertOk(self.client.get(option.picture.url), binary=True)
+        event = Event2019.objects.get(pk=option.event_id)  # the picture is the event's, for its slides too
+        self.assertOk(self.client.get(event.picture.url), binary=True)
         self.assertContains(self.client.get(self.call.get_absolute_url()), 'A big mix')
+
+    def test_a_card_lists_the_parts_on_the_calendar_or_the_groups_events(self):
+        event = self.show('Concert', services=[self.sound])
+        EventOccurrence.objects.create(event=event, name='Rehearsal', start=event.datetime_start - DAY,
+                                       end=event.datetime_start - DAY / 2)
+        EventOccurrence.objects.create(event=event, name='Load-in', start=event.datetime_start - DAY,
+                                       end=event.datetime_start - DAY / 2, display_on_cal=False)
+        calls.add(self.call, event=event)
+        group = EventGroup.objects.create(name='Fest')
+        self.show('Fest night one', group=group, services=[self.sound])
+        calls.add(self.call, group=group)
+        page = self.client.get(self.call.get_absolute_url())
+        self.assertContains(page, 'Rehearsal · ')
+        self.assertNotContains(page, 'Load-in')
+        self.assertContains(page, 'Fest night one · ')
 
     def test_tick_boxes_need_their_list(self):
         data = {'questions-TOTAL_FORMS': 1, 'questions-INITIAL_FORMS': 0, 'questions-MIN_NUM_FORMS': 0,
@@ -276,11 +288,11 @@ class AnswerTests(ViewTestCase):
 
     def test_a_card_members_cant_see_is_left_off(self):
         calls.move(self.call, CrewCall.PUBLISHED)
-        Event2019Factory._meta.model.objects.filter(pk=self.event.pk).update(visibility='officers')
+        self.event.picture = SimpleUploadedFile('stage.gif', GIF, 'image/gif')
+        self.event.save()
+        Event2019.objects.filter(pk=self.event.pk).update(visibility='officers')
         self.assertNotContains(self.client.get(self.page), 'Concert')
-        self.option.picture = SimpleUploadedFile('stage.gif', GIF, 'image/gif')
-        self.option.save()
-        self.assertOk(self.client.get(self.option.picture.url), 403)
+        self.assertOk(self.client.get(self.event.picture.url), 403)
 
     def test_a_card_added_after_answering_is_marked(self):
         calls.move(self.call, CrewCall.PUBLISHED)
@@ -383,53 +395,3 @@ class ChoosingTests(ViewTestCase):
         calls.move(self.call, CrewCall.PUBLISHED)
         calls.move(self.call, CrewCall.OPEN)
         self.assertContains(self.client.get(reverse('home')), '1 answer so far')
-
-
-class SlideTests(ViewTestCase):
-    """Phase 4: a call's slides, drawn from its cards."""
-
-    def setUp(self):
-        super().setUp()
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'make_crew_calls')))
-        self.sound = CategoryFactory.create(name='Sound', order=1)
-        self.call = calls.start(self.user, CrewCall(title='C term'))
-        start = timezone.now() + 10 * DAY
-        self.event = Event2019Factory.create(event_name='Concert ' * 12, state=State.REQUESTED, datetime_start=start,
-                                             datetime_end=start + 2 * DAY, visibility='members')
-        ServiceInstanceFactory.create(event=self.event, service=ServiceFactory.create(category=self.sound))
-        self.option = calls.add(self.call, event=self.event)
-        choice = self.option.choices.get()
-        choice.pitch = 'A long pitch. ' * 80  # more than fits, which stops at the bottom
-        choice.save()
-        for number in range(12):
-            CallChoice.objects.create(option=self.option, department=self.sound, role='Part %d' % number)
-        self.option.picture = SimpleUploadedFile('stage.gif', GIF, 'image/gif')
-        self.option.save()
-
-    def test_a_slide_is_a_picture_of_the_card(self):
-        response = self.client.get(reverse('events:call-slide', args=[self.option.pk]))
-        self.assertEqual(response['Content-Type'], 'image/png')
-        self.assertEqual(Image.open(io.BytesIO(response.content)).size, (1920, 1080))
-
-    def test_the_download_holds_one_slide_per_card_members_see(self):
-        hidden = Event2019Factory.create(event_name='Hidden', datetime_start=timezone.now() + DAY,
-                                         datetime_end=timezone.now() + 2 * DAY, visibility='officers',
-                                         visibility_by_hand=True)
-        calls.add(self.call, event=hidden)
-        response = self.client.get(reverse('events:call-slides-zip', args=[self.call.pk]))
-        names = zipfile.ZipFile(io.BytesIO(response.content)).namelist()
-        self.assertEqual(len(names), 1)
-        self.assertTrue(names[0].startswith('01-concert'))
-        self.assertNotContains(self.client.get(reverse('events:call-slides', args=[self.call.pk])), 'Hidden')
-
-    def test_members_see_the_slides_once_published(self):
-        self.user.user_permissions.remove(Permission.objects.get(codename='make_crew_calls'))
-        self.user = type(self.user).objects.get(pk=self.user.pk)
-        slides = reverse('events:call-slides', args=[self.call.pk])
-        slide = reverse('events:call-slide', args=[self.option.pk])
-        self.assertOk(self.client.get(slides), 404)
-        self.assertOk(self.client.get(slide), 403)
-        calls.move(self.call, CrewCall.PUBLISHED)
-        self.assertNotContains(self.client.get(slides), 'Download for the deck')
-        self.assertOk(self.client.get(slide), binary=True)
-        self.assertOk(self.client.get(reverse('events:call-slides-zip', args=[self.call.pk])), 403)

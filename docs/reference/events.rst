@@ -218,14 +218,17 @@ screen for a general body meeting, and names nobody.
 for a term's events, part of a term, or one event, in place of a form made fresh each time. Exec (``events.make_crew_calls``,
 the Officer group) makes a call, puts in Event Production's events still to come that need crew (films are left out,
 and an event in a group goes in as its group), and edits each card: what members tick (a department, with a role to
-split it, such as Sound with FOH and Monitors, and a pitch), the services it shows, a picture and its own questions.
+split it, such as Sound with FOH and Monitors, and a pitch), the services it shows, the picture and its own questions.
+A card lists the event's parts shown on the calendar, such as a rehearsal, or a group's events, with their times.
 The standard questions are kept in the admin (*Crew chief call questions*, seeded by
 migration 0098): each is asked about each event (``per_event``, migration 0100), and copied onto every card put in a
 call, or asked once, and copied into each new call. Changing them never changes a call already made. A call moves from draft
 to published, open and closed (``calls.MOVES``); an open call past its closing time counts as closed, and reopening it
 clears that time. Only a draft can be deleted. A card warns exec when members can't see its event yet (it stays off
-their view of the call), when it isn't confirmed, and when it has nothing to tick. Pictures are private files under
-``eventuploads/calls/``. The site sends nothing about a call.
+their view of the call), when it isn't confirmed, and when it has nothing to tick. The picture is the event's or the
+group's (``Event2019.picture``, ``EventGroup.picture``; migration 0103 moved the cards' pictures there), set from the
+card or from the event's *More* menu and the group's page by whoever makes calls or decks, copied by Duplicate, and
+kept as a private file under ``eventuploads/pictures/``. The site sends nothing about a call.
 
 Members (``events.view_events``) find published and open calls in the same list and read them; a card whose event, or
 all of whose group's events, they can't see is left off. While a call is open, those who may be a crew chief
@@ -246,13 +249,25 @@ keeps their row, made chief (``interest.assign``). On a group it goes on the gro
 events. Someone who can't be a crew chief is refused, and an event that isn't confirmed warns. Nobody is told unless
 *Tell them now* is ticked, which sends the usual crew notice; exec tells people.
 
-**A call's slides** (``events/slides.py``) are one picture per card, 1920 by 1080, drawn with Pillow and its own font
-from the card: the event or group, when, where and for whom, whether it is confirmed, the services of departments with
-nothing to tick, and each
-thing to tick with its pitch and services, beside the card's picture. A long card stops at the bottom of its slide. The *Slides*
-page shows them one under another, and full screen one to a screen, for the general body meeting; members can open it
-once the call is published. Exec downloads them as a zip of numbered PNGs to paste into the meeting's deck. Only the
-cards members see are on the slides.
+**GBM slides** (``events/decks.py``, ``docs/plans/gbm-slides.md``) are decks for each general body meeting, under
+Events, *Slides*. Exec (``events.make_slide_decks``, the Officer group) makes a deck, its title starting as the next GBM's
+date (a meeting of type General), adds events still to come that need crew, single events of a group or the group, and
+orders them: each goes in by date among the slides there, then the up and down buttons move it. *Make slides* on a call
+starts a deck with the call's events. A deck keeps only which events, their order, the VP's line on each and the
+overrides (``DeckSlide``); everything else is read from the event every time a slide is drawn (``decks.slide``): the
+name, when, where and for whom, *Not confirmed yet*, the event's calendar parts or the group's events when *List its
+parts* is ticked, and each department it books or has a crew chief in, one line per chief row (a split department has
+one per role), with the chief or *Crew chief wanted*. A line still wanting a chief takes the pitch of the event's newest
+card in a call that was published. A chief is named by nickname or first name, with as many letters of the last name as
+it takes to tell apart two in the deck who would be called the same (``decks.short_names``). Overrides replace the name,
+when, where, a department's chief line or the picture, or hide the picture, the pitches, the services or a department,
+until cleared. A canceled event's slide says *Canceled*. The deck page warns exec of an event called off, over, hidden
+from members, deleted, or in the deck both alone and as its group.
+
+Slides (``events/slides.py``) are 1920 by 1080 pictures drawn with Pillow and its own font; a slide too full for its
+normal sizes is drawn with smaller type, step by step, down to 70%, and only then stops at the bottom. The deck page
+shows them one under another and full screen one to a screen. Exec downloads a zip of numbered PNGs to paste into the
+meeting's PowerPoint. Members see a deck once it is shared, without the slides of events they can't see.
 
 Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week that need a chief, saying
 which departments ("no Sound chief"): films to the Head Projectionist's list, the rest to the VP list. An event is listed each day until it has the chiefs it needs.
@@ -943,9 +958,12 @@ Open positions
 .. automodule:: events.interest
     :members:
 
-Crew chief calls
-----------------
+Crew chief calls and GBM slides
+-------------------------------
 .. automodule:: events.calls
+    :members:
+
+.. automodule:: events.decks
     :members:
 
 .. automodule:: events.slides
@@ -995,6 +1013,10 @@ Views
     :undoc-members:
 
 .. automodule:: events.views.calls
+    :members:
+    :undoc-members:
+
+.. automodule:: events.views.decks
     :members:
     :undoc-members:
 

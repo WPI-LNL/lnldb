@@ -168,7 +168,7 @@ class PrivateSettingTests(TwoFolders, TestCase):
                          {'events.EventAttachment.attachment', 'events.Document.file', 'meetings.MtgAttachment.file',
                           'finance.Encumbrance.receipt_file', 'finance.ParsedTransaction.receipt_file',
                           'finance.MultiBillingEmail.invoice', 'access.AccessRequest.file',
-                          'events.CallOption.picture'})
+                          'events.Event2019.picture', 'events.EventGroup.picture', 'events.DeckSlide.picture'})
 
     def test_deploy_check_warns_about_a_public_folder(self):
         self.assertEqual(private_files_are_private(None), [])

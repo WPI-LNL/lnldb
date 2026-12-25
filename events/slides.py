@@ -1,11 +1,10 @@
-"""The slides of a call for crew chiefs: one picture per card, 1920 by 1080, for the general body meeting and to paste into
-its deck (``docs/plans/cc-interest.md``, C14). Drawn with Pillow and its own font, so it needs nothing more on a server
-or a laptop. Everything on a slide comes from the card (``events.calls.card``), so nothing is typed twice.
+"""The GBM slides: one picture per slide of a deck, 1920 by 1080, to show full screen and to paste into the meeting's
+PowerPoint (``docs/plans/gbm-slides.md``). Drawn with Pillow and its own font, so it needs nothing more on a server or a
+laptop. Everything on a slide comes from ``events.decks.slide``, read from the event each time.
 """
 import io
 import zipfile
 
-from django.utils import formats, timezone
 from django.utils.text import slugify
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
@@ -14,7 +13,8 @@ MARGIN = 96
 PHOTO = 760  # the picture's width, at the right
 #: LNL's yellow on the navbar's near-black (DESIGN.md)
 BLACK, YELLOW, WHITE, GRAY = '#1c1c1c', '#ffe303', '#ffffff', '#b8b8b8'
-WHERE = "Answer at lnl.wpi.edu, under Events, Crew chief calls"
+#: How small a too-full slide's type may get, as a share of its normal size: still read across a room.
+SCALES = (1, 0.9, 0.8, 0.7)
 
 
 def _font(size):
@@ -61,61 +61,75 @@ class _Writer:
         self.y += after
 
 
-def _when(card):
-    if not card['starts']:
-        return ''
-    starts, ends = timezone.localtime(card['starts']), timezone.localtime(card['ends'])
-    text = formats.date_format(starts, 'D M j, g:i A')
-    if ends.date() != starts.date():
-        text += ' to %s' % formats.date_format(ends, 'D M j')
-    return text
+def _picture(picture):
+    """The picture cut to the slide's right side, or None when its file is missing or broken."""
+    if not picture:
+        return None
+    try:
+        with picture.open('rb') as handle:
+            return ImageOps.fit(ImageOps.exif_transpose(Image.open(handle)).convert('RGB'), (PHOTO, HEIGHT))
+    except (OSError, ValueError):
+        return None
 
 
-def draw(card):
-    """One card as a PNG, in bytes."""
+def _layout(slide, photo, scale):
+    """The slide drawn with its type at ``scale``, and whether it ran out of room."""
     image = Image.new('RGB', (WIDTH, HEIGHT), BLACK)
     pen = ImageDraw.Draw(image)
     right = WIDTH - MARGIN
-    picture = card['option'].picture
-    if picture:
-        try:
-            with picture.open('rb') as handle:
-                photo = ImageOps.fit(ImageOps.exif_transpose(Image.open(handle)).convert('RGB'), (PHOTO, HEIGHT))
-            image.paste(photo, (WIDTH - PHOTO, 0))
-            right = WIDTH - PHOTO - MARGIN
-        except (OSError, ValueError):
-            pass  # a missing or broken picture leaves the slide without one
+    if photo is not None:
+        image.paste(photo, (WIDTH - PHOTO, 0))
+        right = WIDTH - PHOTO - MARGIN
     pen.rectangle((0, 0, 16, HEIGHT), fill=YELLOW)
-    footer = _font(28)
-    pen.text((MARGIN, HEIGHT - MARGIN), WHERE, font=footer, fill=GRAY)
-    out = _Writer(pen, MARGIN, right - MARGIN, MARGIN - 16, HEIGHT - MARGIN - 48)
-    out.write('CREW CHIEFS WANTED', 30, YELLOW, bold=True, after=12)
-    out.write(card['item'], 76, WHITE, bold=True, most=2, after=8)
-    out.write(' · '.join(part for part in [_when(card), str(card['place'] or '')] + card['clients'] if part),
-              36, GRAY, most=2, after=4)
-    if not card['confirmed']:
-        out.write('Not confirmed yet', 30, YELLOW, after=4)
-    for department, services in card['departments']:
-        out.write('%s: %s' % (department, ' · '.join(service.longname for service in services)), 28, GRAY, most=2)
-    out.y += 28
-    for choice in card['choices']:
-        out.write(choice, 44, YELLOW, bold=True)
-        if choice.pitch:
-            out.write(choice.pitch, 32, WHITE, most=3)
-        if choice.booked:
-            out.write(' · '.join(service.longname for service in choice.booked), 28, GRAY, most=2)
-        out.y += 16
-        if out.full:
+    out = _Writer(pen, MARGIN, right - MARGIN, MARGIN - 16, HEIGHT - MARGIN)
+
+    def write(text, size, color, **kwargs):
+        if 'after' in kwargs:
+            kwargs['after'] = int(kwargs['after'] * scale)
+        out.write(text, int(size * scale), color, **kwargs)
+
+    if slide['off']:
+        write('CANCELED', 44, YELLOW, bold=True, after=12)
+    else:
+        write('CREW CHIEFS WANTED' if slide['wanted'] else 'COMING UP', 30, YELLOW, bold=True, after=12)
+    write(slide['title'], 76, WHITE, bold=True, most=2, after=8)
+    details = ' · '.join(part for part in (slide['when'], slide['where']) if part)
+    if details:
+        write(details, 36, GRAY, most=2, after=4)
+    if not slide['confirmed'] and not slide['off']:
+        write('Not confirmed yet', 30, YELLOW, after=4)
+    if slide['line']:
+        write(slide['line'], 34, WHITE, most=2, after=4)
+    for part in slide['parts']:
+        write(part, 28, GRAY, most=1)
+    out.y += int(24 * scale)
+    for department in slide['departments']:
+        write('%s · %s' % (department['label'], department['chief'] or 'Crew chief wanted'), 40, YELLOW, bold=True)
+        if department['pitch']:
+            write(department['pitch'], 30, WHITE, most=3)
+        if department['services']:
+            write(' · '.join(department['services']), 26, GRAY, most=2)
+        out.y += int(14 * scale)
+    return image, out.full
+
+
+def draw(slide):
+    """One slide as a PNG, in bytes, with its type made smaller step by step until everything fits (``SCALES``); past
+    the smallest it stops at the bottom."""
+    photo = _picture(slide['picture'])
+    for scale in SCALES:
+        image, full = _layout(slide, photo, scale)
+        if not full:
             break
     buffer = io.BytesIO()
     image.save(buffer, 'PNG')
     return buffer.getvalue()
 
 
-def deck(cards):
-    """Every card as a PNG, numbered in the call's order, in one zip file, in bytes."""
+def deck(slides):
+    """Every slide as a PNG, numbered in the deck's order, in one zip file, in bytes."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
-        for number, card in enumerate(cards, start=1):
-            archive.writestr('%02d-%s.png' % (number, slugify(str(card['item']))[:60] or 'event'), draw(card))
+        for number, slide in enumerate(slides, start=1):
+            archive.writestr('%02d-%s.png' % (number, slugify(slide['title'])[:60] or 'event'), draw(slide))
     return buffer.getvalue()

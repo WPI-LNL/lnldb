@@ -1,0 +1,23 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_filters %}
+{% comment %}
+    An event's or a group's picture, which its crew chief call cards and GBM slides show
+    (events.views.decks.picture_edit).
+{% endcomment %}
+
+{% block title %}Picture | {{ item }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ item.get_absolute_url }}">&larr; {{ item }}</a>{% endblock %}
+{% block page_title %}Picture{% endblock %}
+{% block page_sub %}Shown on its crew chief call cards and its GBM slides.{% endblock %}
+
+{% block page %}
+    {% if item.picture %}<img class="lnl-call-picture mb-3" src="{{ item.picture.url }}" alt="The picture now">{% endif %}
+    <form method="post" enctype="multipart/form-data" class="lnl-form-page">
+        {% csrf_token %}
+        {{ form.picture|as_crispy_field }}
+        <div class="mb-3">
+            <button class="btn btn-primary" type="submit">Save</button>
+            <a class="btn btn-outline-secondary" href="{{ item.get_absolute_url }}">Cancel</a>
+        </div>
+    </form>
+{% endblock %}
