@@ -15,7 +15,8 @@ top.
 ways you want to hear about each one. Report reminders and event changes need email, Slack or both. A grayed-out tick
 can't be changed here: `Crew chiefs needed`, LNL News (managed in Outlook, or through the opt-out link) and notices
 about your account. Slack messages go to the Slack account that uses the same email address as your LNLDB profile.
-Turn on *Don't notify me about changes I make myself* to skip messages about your own edits.
+Turn on *Don't notify me about changes I make myself* to skip messages about an event's
+status when you changed it. You are never sent a message about your own edit to an event, whatever you pick here.
 
 **Event changes you hear about** chooses which details of an event you are crew chief on send you a message when they
 change. Location, setup time, start time and end time always do.

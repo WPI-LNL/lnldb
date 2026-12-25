@@ -4,7 +4,7 @@ import os
 
 from ajax_select import registry
 from ajax_select.views import ajax_lookup
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.http import FileResponse, Http404, HttpResponseNotModified, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
@@ -48,12 +48,14 @@ def _search_scope(request, scopes):
 
 
 @login_required
+@permission_required('data.search', raise_exception=True)
 def search(request):
     """
     Search the whole database from the box in the top bar. With no scope, the
     best few of each kind of record (and pages to go to); with one, all of that
-    kind, page by page, with that kind's filters. data.search decides what
-    matches and who may see what.
+    kind, page by page, with that kind's filters. For those who have the box
+    (the data.search permission); data/search.py decides what matches and who
+    may see what.
     """
     from django.core.paginator import Paginator
     from data import search as engine
@@ -106,6 +108,7 @@ def search(request):
 
 
 @login_required
+@permission_required('data.search', raise_exception=True)
 def search_quick(request):
     """
     What the top bar's search box offers while you type, as JSON: a few pages to

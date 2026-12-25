@@ -10,7 +10,8 @@
    the first week in sight), Week at the hour you last had there, and Previous and Next keep the hour too. A change to
    what it shows keeps the week at the top where it was, though rows above it grow or shrink. The address keeps the day
    and the view as you move and scroll (?date= and ?calview=), and it opens at them, so a reload, the back button or a
-   filter link brings you back where you were.
+   filter link brings you back where you were. It says a view only once somebody has picked one, so a phone opens on its
+   list whenever nobody has.
 
    Every change is drawn at once. The feed is asked for a month at a time, with every kind and stage the reader may see,
    and kept; the months either side are asked for ahead. The month the page opens at and the one either side come with
@@ -360,6 +361,7 @@
 
         var phone = window.innerWidth < 765;  // opens on a list of days, with a List button to come back to it
         var first = VIEWS.indexOf(asked.get('calview')) !== -1 ? asked.get('calview') : (phone ? 'listMonth' : 'dayGridMonth');
+        var chosen = first === asked.get('calview');  // the address says a view only once somebody picked one
         var LOADING = 'Loading…', failed = false;
         var inList = first.indexOf('list') === 0;  // whether bands keep their times, as asBand draws them
         var calendar = new FullCalendar.Calendar(el, options({
@@ -392,7 +394,7 @@
                 var day = info.view.calendar.formatIso(info.view.calendar.getDate(), true);
                 held = {date: info.view.type === 'dayGridYear' ? day : day.slice(0, 8) + '01', at: 0, view: true};
                 window.requestAnimationFrame(restore);
-                remember({date: place(), calview: info.view.type});
+                remember(chosen ? {date: place(), calview: info.view.type} : {date: place()});
             },
             aspectRatio: 3,
             height: inList ? 'auto' : undefined,  // a list runs its full length on the page (viewDidMount keeps it so)
@@ -511,6 +513,7 @@
             e.stopPropagation();  // FullCalendar's own would open it on the day it last moved to
             var hour = calendar.view.type.indexOf('timeGrid') === 0 && hourInSight();
             if (hour) { calendar.setOption('scrollTime', hour); }
+            chosen = true;
             calendar.changeView(view, place());
         }, true);
 

@@ -12,7 +12,7 @@ from django.urls import reverse
 from reversion.models import Version
 
 from data.tests.util import ViewTestCase
-from events.models import Event, Event2019, Pricelist, ServicePrice
+from events.models import Event, Event2019, EventKind, LocationRole, Pricelist, ServicePrice, SurveyResponse
 from events.tests.generators import Event2019Factory, EventFactory, OrgFactory, ServiceFactory
 from finance.models import Billing
 
@@ -152,6 +152,40 @@ class BilledPricelistTests(ViewTestCase):
         self.assertEqual(self.save(cost=120, name="FY28", _saveasnew='Save as new').status_code, 302)
         self.assertEqual(self.price.cost, 100)
         self.assertEqual(Pricelist.objects.get(name="FY28").serviceprice_set.get().cost, 120)
+
+
+class KeptRowsTests(ViewTestCase):
+    """ What the site can't do without, and what clients answered, stay in the admin. """
+
+    def setUp(self):
+        super().setUp()
+        self.user.is_superuser = True
+        self.user.save()
+
+    def delete(self, row, several=False):
+        name = 'admin:events_%s_' % row._meta.model_name
+        if several:
+            self.client.post(reverse(name + 'changelist'), {
+                'action': 'delete_selected', '_selected_action': [row.pk], 'post': 'yes'})
+        else:
+            self.client.post(reverse(name + 'delete', args=[row.pk]), {'post': 'yes'})
+        return not type(row).objects.filter(pk=row.pk).exists()
+
+    def test_the_last_main_role_and_the_last_client_facing_kind(self):
+        for model, only, name in ((LocationRole, {'purpose': 'main'}, {'name': 'Only'}),
+                                  (EventKind, {'client_facing': True}, {'name': 'Only'})):
+            model.objects.filter(**only).update(**{key: '' if value == 'main' else False for key, value in only.items()})
+            last, other = model.objects.create(**only, **name), model.objects.create(**only, name='Another')
+            for several in (False, True):
+                self.assertTrue(self.delete(other, several))
+                self.assertFalse(self.delete(last, several))
+                other = model.objects.create(**only, name='Another')
+
+    def test_survey_answers(self):
+        response = SurveyResponse.objects.create(event=Event2019Factory.create(event_name='Gala'), person=self.user)
+        self.assertEqual(self.client.get(reverse('admin:events_surveyresponse_delete', args=[response.pk])).status_code, 403)
+        self.assertFalse(self.delete(response))
+        self.assertFalse(self.delete(response, several=True))
 
 
 class ClientSortingTests(ViewTestCase):

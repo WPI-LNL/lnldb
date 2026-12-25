@@ -18,7 +18,7 @@
 <table class="table lnl-facts-table lnl-form-page">
     <tr>
         <th>Contact</th>
-        <td>{% if event.contact %}<a href="{% url "accounts:detail" event.contact.id %}">{{ event.contact }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+        <td>{% person_link event.contact %}</td>
     </tr>
     <tr>
         <th>{{ event.org.count|pluralize:"Client,Clients" }}</th>
@@ -64,7 +64,7 @@
             </tr></thead>
             {% for hour in hours %}
                 <tr>
-                    <td><a href="{% url "accounts:detail" hour.user.id %}">{{ hour.user }}</a></td>
+                    <td>{% person_link hour.user %}</td>
                     <td class="lnl-num">
                         {% if hour.hours is None %}
                             {# A tooltip opens when it is tapped as well, which a plain title doesn't #}

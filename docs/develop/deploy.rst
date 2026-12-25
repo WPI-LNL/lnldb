@@ -198,6 +198,10 @@ ended (the server restarted) is marked as failed too, with "Did not finish."
        Head Projectionist's list, the rest to the VP list
      - Every day at 8 AM
      - ``events/jobs.py``
+   * - ``edit-summary``
+     - Emails the VP list the edits to events since the last summary that it wasn't told of at once: who changed what
+     - Every day at 8 AM
+     - ``events/jobs.py``
    * - ``missing-payers``
      - Emails the VP list the confirmed events in the next three weeks with no payer and no client
      - Monday at 8 AM

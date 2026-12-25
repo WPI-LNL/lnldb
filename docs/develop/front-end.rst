@@ -266,7 +266,7 @@ into an × a keyboard can press and a screen reader names. Keep the ids in those
 the box: nothing for an empty search, and otherwise whatever the lookup channel finds. The people pickers
 (``accounts/lookups.py``) wait for two letters and answer with the first 30 people, Active members first, since one
 letter matches most of the club; typing more of the name narrows it. The client pickers (``events/lookups.py``) do the
-same, with the first 30 clients by name. A picker reads only ids from what a form sent
+same, with the first 30 clients by name, for those with ``events.view_org``. A picker reads only ids from what a form sent
 (``helpers.widgets.pickers_take_only_row_ids``, set for every picker when the site starts): anything else, which takes
 a hand-altered post, counts as nothing picked. The box's words ("Type to
 search", "Type to add one or more", "Add another") stand in for the library's "Enter text to search."; give a picker
@@ -635,7 +635,8 @@ Search
 ------
 
 ``data/search.py`` is the search engine; ``data.views.search`` draws the results page (``/db/search?q=&in=``) and
-``data.views.search_quick`` answers the top bar's drop-down as JSON. Each kind of record (pages, events, people,
+``data.views.search_quick`` answers the top bar's drop-down as JSON, both for those with
+``data.search``. Each kind of record (pages, events, people,
 clients, meetings, CC reports) is a ``Kind`` with its own permission check, the words it is found by, its long text and
 its filters. Names and titles are matched word by word in memory with RapidFuzz, allowing one typo from four letters and
 two from seven (numbers and short words must be exact). Reading and splitting every name is most of a search's time,

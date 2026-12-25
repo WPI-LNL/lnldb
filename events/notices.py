@@ -12,15 +12,14 @@ from collections import namedtuple
 from django.utils import timezone
 from django.utils.formats import date_format
 
-from events.models import StatusChange
 from events.states import OFF, PATH, UNDECIDED, State
 from events.tell import following, later, link_to, tell, tell_exec_now, tell_now
 
 #: Who a notice goes to.
 EXEC, CREW, FOLLOWERS = 'exec', 'crew', 'followers'
 
-#: One change of status: the event, the statuses, who made it (None for a scheduled job), why, and which side called it off.
-Change = namedtuple('Change', 'event before to by reason called_off_by')
+#: One change of status: the event, the statuses, who made it (None for a scheduled job) and why.
+Change = namedtuple('Change', 'event before to by reason')
 
 #: ``to``: one of the three above. ``when``: for which changes. ``subject`` and ``body`` can use {event}, {when}, {by},
 #: {reason} and {status}.
@@ -45,18 +44,13 @@ def _back_on(change):
     return change.before in OFF and change.to in PATH and change.to not in (State.REVIEWED, State.CLOSED)
 
 
-def _by_the_client(change):
-    return change.to == State.CANCELLED and change.called_off_by == StatusChange.CLIENT \
-        and change.by is not None and not change.by.has_perm('events.cancel_event')
-
-
 NOTICES = [
     Notice(EXEC, _confirmed, 'Event confirmed: {event}', '"{event}", on {when}, has been confirmed.'),
     Notice(CREW, _called_off, 'Event canceled: {event}',
            '"{event}", on {when}, has been canceled. You are still listed on it in case it is reopened.'),
     Notice(CREW, _declined, 'Event declined: {event}',
            'LNL has declined "{event}", on {when}. You are still listed on it in case it is reopened.'),
-    Notice(EXEC, _by_the_client, 'Event canceled by the client: {event}', '{by} canceled "{event}", on {when}.\n{reason}'),
+    Notice(EXEC, _called_off, 'Event canceled: {event}', '{by} canceled "{event}", on {when}.\n{reason}'),
     Notice(CREW, _back_on, 'Event back on: {event}',
            '"{event}", on {when}, is back on. You are still assigned to it.'),
     # Everyone in a position who asked in their preferences to hear about the status. The crew hear of an event called

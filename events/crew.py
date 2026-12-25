@@ -20,8 +20,9 @@ from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.perms import open_profiles
 from events import checkin
-from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, Event2019, Hours, Position,
+from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, Event, Event2019, Hours, Position,
                            PositionArea, ServiceInstance, get_host, rows_of)
 from events.states import REVIEWABLE, SETTLED, TO_COME
 from events.tell import tell
@@ -98,11 +99,13 @@ CHIEF_GROUPS = ('Active', 'Alumni', 'Officer')
 
 
 def may_be_chief(person):
-    """Whether ``person`` can be a crew chief: an active member, alumni or an officer. There is no way round it."""
+    """Whether ``person`` is someone who is usually a crew chief: an active member, alumni or an officer. Putting anyone
+    else down as one is a warning, saved past with a tick. What fills a chief in by itself (``copying``) leaves them
+    out."""
     return person.groups.filter(name__in=CHIEF_GROUPS).exists()
 
 
-NOT_A_CHIEF = "%s can't be a crew chief: only active members, alumni and officers can."
+NOT_A_CHIEF = "%s isn't an active member, alumni or an officer, so they aren't usually a crew chief."
 
 
 def clashes(positions):
@@ -299,6 +302,13 @@ def turnout(event, now=None):
         state, since = state_of(person)
         found.append(Turnout(person, 'walk-up', state, since, hours.get(person.pk)))
     return found
+
+
+def open_chiefs(viewer, events):
+    """The keys of the events' crew chiefs whose profile opens for ``viewer`` (``accounts.perms.open_profiles``), for a
+    list that links their names. Load the events with ``positions__person``, and through ``with_2012``."""
+    return open_profiles(viewer, [person for event in events for person in (
+        *(lead.person for lead in event.chiefs), *(event.crew_chief.all() if isinstance(event, Event) else ()))])
 
 
 def on_crew(user, event):

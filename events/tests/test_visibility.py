@@ -3,7 +3,8 @@ import datetime
 import json
 
 import reversion
-from django.contrib.auth.models import Permission
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group, Permission
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.test import TestCase
@@ -64,8 +65,18 @@ class VisibilityRuleTests(TestCase):
         event.org.add(org)
         chief = self.person()
         LeadFactory.create(event=event, crew_chief=chief)
-        for user in (event.contact, event.submitted_by, org.user_in_charge, client, chief):
+        for user in (event.contact, org.user_in_charge, client, chief):
             self.assertTrue(can_view(user, event))
+
+    def test_whoever_submitted_it_is_tied_to_it_while_a_member(self):
+        event = Event2019Factory.create(visibility='officers', submitted_by=self.person())
+        perms = ('events.view_events', 'events.edit_event_text', 'events.view_event_billing')
+        group = Group.objects.get_or_create(name='Active')[0]
+        for member in (True, False):
+            (group.user_set.add if member else group.user_set.remove)(event.submitted_by)
+            user = get_user_model().objects.get(pk=event.submitted_by.pk)
+            self.assertEqual(can_view(user, event), member)
+            self.assertEqual([user.has_perm(perm, event) for perm in perms], [member] * 3)
 
     def test_the_payers_people_see_the_event_they_are_asked_to_pay_for(self):
         payer, client = OrgFactory.create(), OrgFactory.create()
@@ -92,6 +103,17 @@ class VisibilityRuleTests(TestCase):
         for user in (org.user_in_charge, event.submitted_by):
             self.assertFalse(user.has_perm('events.edit_event_visibility', event))
             self.assertFalse(user.has_perm('events.edit_event_flags', event))
+
+
+class ChargeTests(TestCase):
+    def test_a_crew_chief_changes_the_charges_until_the_review(self):
+        chief = UserFactory.create(is_superuser=False)
+        for state in State.values:
+            event = Event2019Factory.create(state=state)
+            LeadFactory.create(event=event, crew_chief=chief)
+            self.assertEqual(chief.has_perm('events.adjust_event_charges', event),
+                             state not in (State.REVIEWED, State.CLOSED), state)
+            self.assertTrue(chief.has_perm('events.edit_event_hours', event))
 
 
 class EventPageTests(ViewTestCase):

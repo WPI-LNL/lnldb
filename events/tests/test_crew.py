@@ -368,12 +368,20 @@ class PositionPageTests(Categories, ViewTestCase):
         self.assertContains(response, 'Sound has 2 leads')
         self.assertEqual(self.event.positions.filter(areas__is_lead=True).count(), 2)
 
-    def test_a_chief_who_isnt_a_member_is_refused(self):
+    def test_a_chief_who_isnt_a_member_takes_a_tick(self):
         self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
         outsider = person()
         row = {'tier': 'chief', 'person': outsider.pk, 'department': self.sound.pk}
-        self.assertContains(self.post(row), "can&#x27;t be a crew chief")
+        self.assertNotContains(self.client.get(self.url), 'chief_anyway')
+        page = self.post(row)
+        self.assertContains(page, "aren&#x27;t usually a crew chief")
+        self.assertContains(page, 'name="chief_anyway"')
         self.assertFalse(self.event.positions.exists())
+        data = {'positions-TOTAL_FORMS': 1, 'positions-INITIAL_FORMS': 0, 'chief_anyway': '1'}
+        data.update({'positions-0-' + name: value for name, value in row.items()})
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+        self.assertEqual(self.event.positions.get().person, outsider)
+        self.event.positions.all().delete()
         self.assertEqual(self.post(dict(row, tier='assigned')).status_code, 302)
         Group.objects.create(name='Alumni').user_set.add(outsider)
         self.assertEqual(self.post({'tier': 'chief', 'person': outsider.pk, 'department': self.lighting.pk}).status_code,

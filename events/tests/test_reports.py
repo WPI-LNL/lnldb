@@ -6,13 +6,14 @@ from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from reversion.models import Version
 
 from data.tests.util import ViewTestCase
 from events import crew, groups, home, jobs, reports
 from events.models import (BaseEvent, Category, CCReport, CrewNote, EventGroup, EventKind, Hours, ReportPrompt, ReportReminder)
 from events.states import State
 
-from .generators import crew_row, CCReportFactory, Event2019Factory, OrgFactory, UserFactory
+from .generators import crew_row, CCReportFactory, Event2019Factory, EventFactory, OrgFactory, UserFactory
 
 DAY = datetime.timedelta(days=1)
 WORDS = 'It all went very well, thank you.'
@@ -125,6 +126,63 @@ class GroupReportTests(TestCase):
         groups.join(over(-2, state=State.CONFIRMED), self.group, self.chief)
         self.assertEqual(self.missing(), [])
         self.assertEqual(self.missing(over=False), [(self.chief, self.group)])
+
+
+class HistoryTests(ViewTestCase):
+    """ Typed hours and handed in reports are in the event's history. """
+
+    def setUp(self):
+        super().setUp()
+        self.event = over()
+        lead(self.user, event=self.event)
+
+    def history(self, event=None):
+        """The comments since the last look, the oldest first."""
+        found = Version.objects.get_for_object(event or self.event).order_by('pk')
+        comments = [version.revision.comment for version in found]
+        Version.objects.all().delete()
+        return comments
+
+    def test_reports(self):
+        name = "%s's crew chief report " % self.user
+        url = reverse('my:report', args=[self.event.pk])
+        self.client.post(url, {'report': 'Half a thought', 'autosave': '1'})
+        self.assertTrue(CCReport.objects.get().draft)
+        self.assertEqual(self.history(), [])
+        for said in ('handed in', 'changed'):
+            self.client.post(url, {'report': WORDS})
+            self.assertEqual(self.history(), [name + said])
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('delete_ccreport', 'view_events')))
+        self.client.post(reverse('events:reports:remove', args=[self.event.pk, CCReport.objects.get().pk]))
+        self.assertFalse(CCReport.objects.exists())
+        self.assertEqual(self.history(), [name + 'deleted'])
+
+    def test_a_groups_report_is_in_the_history_of_each_event(self):
+        group = EventGroup.objects.create(name='NSO', payer=OrgFactory.create())
+        shows = [over(3), over(2)]
+        for show in shows:
+            groups.join(show, group, self.user)
+        crew.save_group_position(lead(self.user, group=group), new=True)
+        self.client.post(reverse('my:group-report', args=[group.pk]), {'report': WORDS})
+        self.assertEqual([Version.objects.get_for_object(show).get().revision.comment for show in shows],
+                         ["%s's crew chief report handed in" % self.user] * 2)
+
+    def test_typed_hours(self):
+        url = reverse('my:hours-bulk', args=[self.event.pk])
+        data = {'hours-TOTAL_FORMS': 1, 'hours-INITIAL_FORMS': 0, 'hours-0-user': self.user.pk, 'hours-0-hours': '2.00'}
+        self.client.post(url, data)
+        self.assertEqual(self.event.hours.get().hours, 2)
+        self.assertEqual(self.history(), ["Changed the crew's hours"])
+        self.client.post(url, {'hours-TOTAL_FORMS': 0, 'hours-INITIAL_FORMS': 0})
+        self.assertEqual(self.history(), [])  # nothing changed
+
+    def test_typed_hours_on_an_old_event(self):
+        event = EventFactory.create(event_name='Old show')
+        lead(self.user, event=event)
+        self.client.post(reverse('my:hours-new', args=[event.pk]), {'user': self.user.pk, 'hours': '5.00'})
+        self.assertEqual(self.history(event), ['Added hours for %s' % self.user])
+        self.client.post(reverse('my:hours-edit', args=[event.pk, self.user.pk]), {'hours': '6.00'})
+        self.assertEqual(self.history(event), ['Changed the hours of %s' % self.user])
 
 
 class WritingTests(ViewTestCase):

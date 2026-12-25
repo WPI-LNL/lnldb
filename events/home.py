@@ -41,6 +41,7 @@ from django.utils import timezone
 from data.models import HOME_SECTIONS, HomeSection
 from data.templatetags.lnldb_tags import day, when
 from events import reports
+from events.crew import open_chiefs
 from events.models import HAS_PROJECTION, BaseEvent, EventKind, Position, with_bills
 from events.lists import LISTS, events_url
 from events.states import NOT_OFF, UNDER_WAY, State
@@ -64,7 +65,7 @@ class Section:
     """ One block of Home: a heading, its rows, and where the full list is. """
 
     def __init__(self, key, title, rows=(), total=None, more_url=None, more_label=None, empty=None, counts=None,
-                 note=None, money=False):
+                 note=None, money=False, opens=()):
         self.key = key
         self.money = money
         self.title = title
@@ -75,6 +76,7 @@ class Section:
         self.empty = empty
         self.counts = counts or []          # [(label, number, url)] for a section of tallies
         self.note = note                    # a line under a tally's heading
+        self.opens = opens                  # the crew chiefs whose names link to their profiles (crew.open_chiefs)
         self.place = 'main'
         self.block = None                   # a role group's name, for a section in its role block
         self.order = 0
@@ -481,7 +483,7 @@ def _for_members(user, now, allowed):
         events, days = _soon(user, now)
         calendar = reverse('events:calendar') if user.has_perm('events.view_events') else None
         yield Section('soon', 'Happening in the next %d days' % days, events, more_url=calendar, more_label='Calendar',
-                      empty='Nothing is on in the next %d days.' % days)
+                      empty='Nothing is on in the next %d days.' % days, opens=open_chiefs(user, events))
 
 
 def _for_running_events(user, now, allowed):
@@ -560,8 +562,9 @@ def _for_projection(user, now, allowed):
                           **_top(_projectionists_needed(user, now)), more_url=reverse('events:open-positions'),
                           more_label='Open positions', empty='Every film in the next three weeks has its crew.')
         if allowed('film-week'):
-            yield Section('film-week', 'Film nights this week', **_first(_film_nights_this_week(user, now)),
-                          empty='No films this week.')
+            films = _first(_film_nights_this_week(user, now))
+            yield Section('film-week', 'Film nights this week', **films, empty='No films this week.',
+                          opens=open_chiefs(user, films['rows']))
 
 
 def _for_secretary(user, now, allowed):
@@ -642,7 +645,7 @@ def _for_billing(user, now, allowed):
 
 def _for_clients(user, now, allowed):
     if allowed('requests') and not user.is_lnl:
-        theirs = Q(submitted_by=user) | Q(contact=user) | Q(org__user_in_charge=user) | Q(org__associated_users=user)
+        theirs = Q(contact=user) | Q(org__user_in_charge=user) | Q(org__associated_users=user)
         requests = with_bills(BaseEvent.objects.filter(theirs, NOT_OFF, datetime_end__gte=now)).distinct()\
             .select_related('location').order_by('datetime_start')
         yield Section('requests', 'Your upcoming requests', requests[:10], total=requests.count(),

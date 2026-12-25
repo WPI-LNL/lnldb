@@ -125,12 +125,13 @@ def _opens_profile(request, person):
 
 
 @register.simple_tag(takes_context=True)
-def person_link(context, person):
+def person_link(context, person, opens=None):
     """ A person's name, linked to their profile only for someone the profile opens for, and plain otherwise, so
-    nobody is shown a link that refuses them. """
+    nobody is shown a link that refuses them. A long list passes ``opens``, the keys its view asked for all at once
+    (``accounts.perms.open_profiles``), and then this asks the database nothing. """
     if not person:
         return or_dash(None)
-    if not _opens_profile(context.get('request'), person):
+    if not (person.pk in opens if opens is not None else _opens_profile(context.get('request'), person)):
         return format_html('{}', person)
     return format_html('<a href="{}">{}</a>', reverse('accounts:detail', args=[person.pk]), person)
 

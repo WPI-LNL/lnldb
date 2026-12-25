@@ -32,7 +32,6 @@
                         {% if not event.closed and not event.cancelled and not event.over %}
                             <a class="btn btn-outline-secondary" href="{% url "my:event-attach" event.id %}"><i class="bi bi-paperclip" aria-hidden="true"></i> Files</a>
                         {% endif %}
-                        <a class="btn btn-outline-secondary" href="{% url 'events:pdf' event.id %}"><i class="bi bi-file-earmark" aria-hidden="true"></i> Workorder PDF</a>
                     </td>
                 </tr>
             {% endfor %}
@@ -43,4 +42,5 @@
         <p class="lnl-empty">None yet.</p>
     {% endif %}
 {% endfor %}
+{% pager page %}
 {% endblock %}

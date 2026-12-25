@@ -146,7 +146,7 @@
                                 <div class="lnl-row-meta">{% if event.time_unknown %}time TBD{% else %}{{ event.datetime_start|timerange:event.datetime_end }}{% endif %} · {{ event.location }}{% for org in event.org.all %}{% if forloop.first %} · {% else %}, {% endif %}{{ org.name }}{% endfor %}</div>
                             </div>
                             <div class="lnl-row-tag">
-                                {% for lead in event.chiefs %}{% if forloop.first %}Chief: {% endif %}<a href="{% url 'accounts:detail' lead.person.id %}">{{ lead.person }}</a>{% if not forloop.last %}, {% endif %}{% empty %}No chief yet{% endfor %}
+                                {% for lead in event.chiefs %}{% if forloop.first %}Chief: {% endif %}{% person_link lead.person s.opens %}{% if not forloop.last %}, {% endif %}{% empty %}No chief yet{% endfor %}
                             </div>
                         </li>
                     {% endwith %}

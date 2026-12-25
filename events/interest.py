@@ -147,8 +147,8 @@ def assign(position, person):
 
 
 def candidates(position, user):
-    """Everyone who asked for a wanted row, first come first, each with what helps to choose: ``cannot``, why they
-    can't have it (a chief's row for someone who can't be a chief), or "",
+    """Everyone who asked for a wanted row, first come first, each with what helps to choose: ``warning``, for a
+    chief's row and someone who isn't usually a chief, or "",
     ``times`` they have done the same job, ``trainings`` that are valid, and ``week``, what else they are on that week,
     of the events ``user``, who is choosing, can see."""
     start = timezone.localtime(position.event.datetime_start)
@@ -166,7 +166,7 @@ def candidates(position, user):
             done = done.filter(areas__category=department)
         found.append({
             'interest': interest, 'person': person,
-            'cannot': NOT_A_CHIEF % person if position.is_chief and not may_be_chief(person) else '',
+            'warning': NOT_A_CHIEF % person if position.is_chief and not may_be_chief(person) else '',
             'times': done.count(),
             'trainings': sorted({str(record.training.training_type) for record in person.trainings.select_related(
                 'training__training_type') if record.is_valid()}),

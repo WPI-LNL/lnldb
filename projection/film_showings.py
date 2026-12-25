@@ -121,7 +121,7 @@ def book_format(film_showing, events, old=None, editor=None):
         if film_showing.format is not None and not event.serviceinstance_set.filter(service=film_showing.format).exists():
             event.serviceinstance_set.create(service=film_showing.format)
             changed = True
-        if changed and editor is not None:
+        if changed and editor is not None and event.reviewed:
             # The event as its own kind, which the email needs: a night's event comes as the plain base row
             tell_of_charges(event.get_real_instance(), editor, 'Services')
 

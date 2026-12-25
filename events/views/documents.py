@@ -77,9 +77,10 @@ def preview_document(request, id, kind, group=False):
 
 def can_read(user, document):
     """A sent document is for whoever can see the event and its billing: officers, its crew chiefs and its clients. A
-    group's is for those who can see any one of its events and that event's billing."""
-    events = [document.event] if document.event_id else document.group.events.all()
-    return any(user.has_perm('events.view_event_billing', event) and can_view(user, event) for event in events)
+    group's covers all its events, so it is for those who can see every one of them and its billing."""
+    events = [document.event] if document.event_id else list(document.group.events.all())
+    return bool(events) and all(
+        user.has_perm('events.view_event_billing', event) and can_view(user, event) for event in events)
 
 
 @login_required
@@ -112,9 +113,10 @@ def accept_document(request, document_id):
 
 @login_required
 def reprice(request, id):
-    """Price an event from its price list again, after its prices were fixed by a quote or a bill."""
+    """Price an event from its price list again, after its prices were fixed by a quote or a bill. For officers, like the
+    price list itself, so it asks for the site-wide permission: being the event's crew chief or client isn't enough."""
     event = get_object_or_404(Event2019, pk=id)
-    if not request.user.has_perm('events.adjust_event_charges', event) or not can_view(request.user, event):
+    if not request.user.has_perm('events.edit_event_fund') or not can_view(request.user, event):
         raise PermissionDenied
     back = reverse('events:detail', args=[event.pk]) + '#billing'
     if event.closed or event.prices_frozen_on is None:

@@ -15,6 +15,7 @@ from events.forms import EventGroupForm, ProgramForm, StepForm
 from events.models import BaseEvent, EventGroup, Program
 from events.workflow import Refused
 from events.states import NOT_OFF, SETTLED, State
+from events.tell import link_to, tell_exec
 from events.visibility import can_view, visible_to
 from helpers.revision import set_revision_comment
 from helpers.util import row_ids
@@ -122,6 +123,9 @@ def edit_group(request, id=None):
             set_revision_comment('Changed with the group "%s"' % item, None)
             moved = form.cleaned_data.get('move_events') and 'location' in form.changed_data
             left = groups.apply(item, request.user, old_location=old_location if moved else None)
+            if moved:
+                tell_exec('Group moved: %s' % item, '%s moved the events in "%s" to %s.\n\n%s' % (
+                    request.user.get_full_name(), item, item.location, link_to(item)))
             if left:
                 messages.info(request, "%d event%s already closed or called off, so %s as %s." % (
                     left, ' is' if left == 1 else 's are', 'it stays' if left == 1 else 'they stay',

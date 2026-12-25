@@ -1,6 +1,7 @@
 """Who hears about each status change (``events/notices.py``)."""
 from unittest import mock
 
+from django.conf import settings
 from django.core import mail
 from django.test import TestCase
 from django.utils import timezone
@@ -44,14 +45,14 @@ class NoticeTests(TestCase):
         return [(address, message.subject) for message in mail.outbox for address in (message.to or message.bcc)]
 
     def test_exec_hears_of_a_confirmation_once(self):
-        from django.conf import settings
         self.assertEqual(self.told(self.event(), S.ACCEPTED, S.CONFIRMED, S.HAPPENED, S.CONFIRMED),
                          [(settings.EMAIL_TARGET_VP_DB, 'Event confirmed: Gala')])
 
     def test_the_crew_hear_it_is_off_and_back_on(self):
         crew = ['cc@example.com', 'helper@example.com']
         event = self.event(S.CONFIRMED)
-        self.assertEqual(self.told(event, S.CANCELLED), [(address, 'Event canceled: Gala') for address in crew])
+        self.assertEqual(self.told(event, S.CANCELLED),
+                         [(address, 'Event canceled: Gala') for address in (*crew, settings.EMAIL_TARGET_VP_DB)])
         self.assertEqual(self.told(event, S.CONFIRMED), [(address, 'Event back on: Gala') for address in crew])
 
     def test_the_client_is_never_emailed(self):
@@ -65,7 +66,7 @@ class NoticeTests(TestCase):
         self.prefer(self.chief, cc_add_subscriptions=['slack'])
         with mock.patch('slack.api.lookup_user', return_value='U1'), mock.patch('slack.api.slack_post') as post:
             told = self.told(self.event(S.CONFIRMED), S.CANCELLED)
-        self.assertEqual([address for address, _ in told], ['helper@example.com'])
+        self.assertEqual([address for address, _ in told], ['helper@example.com', settings.EMAIL_TARGET_VP_DB])
         self.assertIn('has been canceled', post.call_args.kwargs['text'])
 
     def test_following_the_status(self):
@@ -73,7 +74,7 @@ class NoticeTests(TestCase):
         event = self.event(S.HAPPENED)
         self.assertEqual(self.told(event, S.REVIEWED, S.CLOSED),
                          [('cc@example.com', 'Gala is reviewed'), ('cc@example.com', 'Gala is closed')])
-        self.assertEqual(len(self.told(self.event(S.CONFIRMED), S.CANCELLED)), 2)  # not twice
+        self.assertEqual(len(self.told(self.event(S.CONFIRMED), S.CANCELLED)), 3)  # not twice
         self.prefer(self.chief, ignore_user_action=True)
         self.assertEqual(self.told(self.event(S.HAPPENED), S.REVIEWED, by=self.chief), [])
 

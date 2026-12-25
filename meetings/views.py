@@ -27,6 +27,7 @@ from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from data.templatetags.lnldb_tags import day
 from data.views import serve_file
 from emails.generators import DefaultLNLEmailGenerator
+from events.crew import open_chiefs
 from events.models import BaseEvent, with_2012
 from events.visibility import visible_to
 from events.cal import generate_ics, EventAttendee
@@ -147,6 +148,7 @@ def viewattendance(request, mtg_id):
         .order_by('datetime_start', 'pk'))
     context['events'] = [event for event in visible if event.datetime_start <= next_meeting]
     context['future'] = [event for event in visible if event.datetime_start >= next_meeting]
+    context['opens'] |= open_chiefs(request.user, visible)
     return render(request, 'meeting_view.html', context)
 
 

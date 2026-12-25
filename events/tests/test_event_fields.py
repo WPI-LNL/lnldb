@@ -4,7 +4,8 @@ import json
 from decimal import Decimal
 from io import StringIO
 
-from django.contrib.auth.models import Permission
+from django.conf import settings
+from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.core.cache import cache
@@ -463,6 +464,7 @@ class PriceFieldTests(ViewTestCase):
     def test_not_the_client_the_submitter_or_a_crew_chief(self):
         org = OrgFactory.create(user_in_charge=self.user)
         org.associated_users.add(self.user)
+        Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)  # submitting one counts while they are a member
         for tie in ('contact', 'submitted_by', 'org', 'chief'):
             with self.subTest(tie):
                 self.event = Event2019Factory.create(pricelist=self.lists[0], uses_new_discounts=True)
@@ -546,7 +548,7 @@ class RainPlanTests(ViewTestCase):
             self.client.post(self.url, {'on': '1'})
         self.assertEqual(self.where(), self.hall)
         told = [address for message in mail.outbox for address in message.recipients()]
-        self.assertEqual(told, [self.user.email])
+        self.assertCountEqual(told, [self.user.email, settings.EMAIL_TARGET_VP_DB])  # the crew, and a change of place
 
     def test_calling_it_off_asks_first_too(self):
         self.plan()

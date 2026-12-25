@@ -35,7 +35,7 @@ WORDS = {
                                                             "has passed."),
     (State.HAPPENED, State.CONFIRMED): ("Back to confirmed", "The event isn't over: it was marked early, or its date "
                                                              "moved."),
-    (State.REVIEWED, State.CLOSED): ("Close event", "Closing locks the event, except for reports and hours."),
+    (State.REVIEWED, State.CLOSED): ("Close event", "Closing locks the event. Hours, reports and checking out still work."),
 }
 
 
@@ -63,13 +63,6 @@ def _move(request, event, to, **details):
         messages.error(request, str(refusal))
         return False
     return True
-
-
-def may_cancel(user, event):
-    """Officers can cancel any event that hasn't happened. The contact and the client's people can cancel their own until
-    it starts; after that they ask LNL."""
-    return user.has_perm(workflow.CANCEL) or (
-        event.datetime_start > timezone.now() and user.has_perm(workflow.CANCEL, event))
 
 
 def buttons(user, event):
@@ -122,7 +115,7 @@ def buttons(user, event):
         more.append(button('Reopen', page('reopen')))
     if workflow.can_become_not_ours(event) and user.has_perm('events.edit_event_flags'):
         more.append(button('Not ours, keep on calendar', page('not-ours')))
-    if State.CANCELLED in can and state != State.REVIEWED and may_cancel(user, event):
+    if State.CANCELLED in can and state != State.REVIEWED:
         more.append(dict(button('Cancel event', page('cancel')), danger=True))
     return {'main': main, 'more': more}
 
@@ -272,24 +265,19 @@ def review(request, id):
 
 @login_required
 def cancel(request, id):
-    """Call an event off. An officer can cancel any event before it has happened. The contact and the client's people
-    can cancel their own until it starts (``may_cancel``), and then the VP is told."""
+    """Call an event off before it has happened. For officers: a client who wants theirs called off asks LNL. The VP's
+    list and the crew are told."""
     event = get_object_or_404(BaseEvent, pk=id)
     refused = _check(request, event, State.CANCELLED, workflow.CANCEL)
     if refused:
         return refused
-    if not may_cancel(request.user, event):
-        messages.error(request, "This event has started, so ask LNL to cancel it.")
-        return _detail(event)
-    officer = request.user.has_perm(workflow.CANCEL)
-    form = CancelForm(request.POST or None, officer=officer)
+    form = CancelForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         set_revision_comment("Canceled", None)
-        reason = form.cleaned_data['note']
-        who = form.cleaned_data['called_off_by'] if officer else StatusChange.CLIENT
-        if not _move(request, event, State.CANCELLED, note=reason, called_off_by=who):
+        who = form.cleaned_data['called_off_by']
+        if not _move(request, event, State.CANCELLED, note=form.cleaned_data['note'], called_off_by=who):
             return _detail(event)
-        messages.info(request, 'Event canceled. Let the client know yourself.' if officer and who == StatusChange.LNL
+        messages.info(request, 'Event canceled. Let the client know yourself.' if who == StatusChange.LNL
                       else 'Event canceled.')
         return _detail(event)
     return render(request, 'event_step.html', {

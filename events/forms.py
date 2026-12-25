@@ -93,7 +93,7 @@ def may_move(user, event, start=False):
     """Whether someone may change an event's dates (its ``start``, or its end), for ``event`` or a new one (None). Being
     the event's own client is enough (``edit_event_times``) except on two that are past undecided: the dates of a rental
     of LNL's gear, which decide what it costs, and the start of an event that has started. Those take
-    ``adjust_event_charges``, which officers and the event's crew chiefs have."""
+    ``adjust_event_charges``, which officers have, and the event's crew chiefs until it is reviewed."""
     if not user.has_perm('events.edit_event_times', event):
         return False
     fixed = event is not None and event.state not in UNDECIDED and (
@@ -628,15 +628,10 @@ class EventLocationFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
 
 
 class CancelForm(StepForm):
-    """Cancel an event: who called it off and why. Someone canceling their own event is only asked why."""
+    """Cancel an event: who called it off and why."""
     called_off_by = forms.ChoiceField(label="Who called it off?", widget=forms.RadioSelect,
                                       choices=((StatusChange.CLIENT, "The client"), (StatusChange.LNL, "LNL")))
     field_order = ['called_off_by', 'note']
-
-    def __init__(self, *args, officer, **kwargs):
-        super().__init__(*args, **kwargs)
-        if not officer:
-            del self.fields['called_off_by']
 
 
 class ReopenForm(StepForm):
@@ -1468,8 +1463,9 @@ _part_name = attrgetter('name')
 class PositionForm(forms.ModelForm):
     """One person in one department of the crew of an event, or of a group: crew chief or assigned crew, their job as free
     text, whether they lead the department, and when they are called. Leave the person empty while somebody is still
-    wanted. Someone in two departments has two rows. A crew chief must be an active member, alumni or an officer
-    (``events.crew.may_be_chief``); there is no way round it."""
+    wanted. Someone in two departments has two rows. A crew chief who isn't an active member, alumni or an officer
+    (``events.crew.may_be_chief``) is stopped once, and saved when *Save anyway* is ticked (``CrewFormSet``)."""
+    needs_anyway = False  # this row was stopped for a crew chief who isn't usually one
     person = AutoCompleteSelectField('Users', required=False)
     department = forms.ModelChoiceField(queryset=Category.objects.all(), label="Department", required=False)
     role = forms.CharField(max_length=64, required=False, label="Role",
@@ -1540,7 +1536,9 @@ class PositionForm(forms.ModelForm):
         # A chief who has left the club since stays on the events they did
         if tier == Position.CHIEF and person is not None and {'person', 'tier'} & set(self.changed_data) \
                 and not may_be_chief(person):
-            self.add_error('person', NOT_A_CHIEF % person)
+            self.needs_anyway = True
+            if CrewFormSet.ANYWAY not in self.data:
+                self.add_error('person', NOT_A_CHIEF % person)
         return cleaned
 
     def _save_m2m(self):
@@ -1552,6 +1550,12 @@ class PositionForm(forms.ModelForm):
 
 class CrewFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
     """The crew of an event or a group. A person is in each department once; someone in two departments has two rows."""
+    ANYWAY = 'chief_anyway'  # the page's tick that saves a crew chief who isn't usually one
+
+    @property
+    def offers_anyway(self):
+        """Whether to show *Save anyway*: only once a row was stopped for it, so the usual case never sees it."""
+        return self.is_bound and any(form.needs_anyway for form in self.forms)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -1572,22 +1576,28 @@ class CrewFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
 
 
 class ChooseForm(forms.Form):
-    """Which of the people who asked for a wanted crew row gets it. Only those who can have it are offered: someone who
-    can't be a crew chief isn't offered a chief's row."""
+    """Which of the people who asked for a wanted crew row gets it. Someone who isn't usually a crew chief is stopped once
+    for a chief's row, and gets it when *Give it to them anyway* is ticked."""
     person = forms.ChoiceField(label="Give it to", widget=forms.RadioSelect)
+    anyway = forms.BooleanField(label="Give it to them anyway", required=False)
 
     def __init__(self, *args, people, **kwargs):
         super().__init__(*args, **kwargs)
-        self.people = {str(candidate['person'].pk): candidate for candidate in people if not candidate['cannot']}
+        self.people = {str(candidate['person'].pk): candidate for candidate in people}
         self.fields['person'].choices = [(pk, str(candidate['person'])) for pk, candidate in self.people.items()]
         self.helper = FormHelper()
         self.helper.form_tag = False
+        self.helper.layout = Layout('person')
 
     def clean(self):
         cleaned = super().clean()
         candidate = self.people.get(cleaned.get('person'))
         if candidate:
             cleaned['person'] = candidate['person']
+            if candidate['warning']:
+                self.helper.layout = Layout('person', 'anyway')  # offered only once it is needed
+                if not cleaned.get('anyway'):
+                    self.add_error('person', candidate['warning'])
         return cleaned
 
 
@@ -2083,7 +2093,8 @@ class PullItemForm(forms.ModelForm):
             # Taken out of what was sent too: the formset passes over the errors of a line it is told to remove
             self.data = self.data.copy()
             del self.data[self.add_prefix('DELETE')]
-            self.add_error(None, "This line has a price, so only a crew chief or an officer can remove it.")
+            self.add_error(None, "This line has a price, so only an officer, or a crew chief before the review, can "
+                                 "remove it.")
         return cleaned
 
     @classmethod

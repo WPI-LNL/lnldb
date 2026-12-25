@@ -172,7 +172,8 @@ def _before_closing(event):
     if left:
         found.append(Caution(left, True))
     if checkin.not_over(BaseEvent.objects.filter(pk=event.pk)).exists():
-        found.append(Caution("It isn't over yet. Once it's closed, nobody can sign up for it, check in or check out.",
+        found.append(Caution("It isn't over yet. Once it's closed, nobody can sign up for it or check in. Hours, "
+                             "reports and checking out still work.",
                              True))
     return found
 
@@ -231,7 +232,7 @@ def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, qui
         elif before == State.REVIEWED and to != State.CLOSED:
             _undo_review(event)
         if not quiet:
-            notices.announce(notices.Change(event, before, to, user, note, called_off_by))
+            notices.announce(notices.Change(event, before, to, user, note))
     return event
 
 

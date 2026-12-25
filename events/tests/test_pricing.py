@@ -379,6 +379,21 @@ class DocumentTests(Priced, ViewTestCase):
         self.assertEqual(documents.accepted_quote(self.fresh(other)), document)
         self.assertContains(self.client.get(group.get_absolute_url()), 'Accepted by Sam')
 
+    def test_a_groups_quote_is_for_a_client_on_every_event_in_it(self):
+        self.allow()
+        group, other = EventGroup.objects.create(name='NSO', payer=self.payer), self.booked()
+        for event in (self.event, other):
+            groups.join(event, group, self.user)
+        self.make(about=group)
+        document = Document.objects.get()
+        client = UserFactory.create(is_superuser=False)
+        self.client.force_login(client)
+        url, page = reverse('events:document', args=[document.pk]), reverse('events:detail', args=[self.event.pk])
+        for event, code in ((self.event, 403), (other, 200)):
+            type(event).objects.filter(pk=event.pk).update(contact=client)
+            self.assertEqual(self.client.get(url).status_code, code)
+            self.assertEqual(url in self.client.get(page).content.decode(), code == 200)
+
     def test_reviewing_one_of_a_groups_events_changes_no_price(self):
         self.allow()
         group, other = EventGroup.objects.create(name='NSO', payer=self.payer), self.booked()
@@ -423,6 +438,8 @@ class DocumentTests(Priced, ViewTestCase):
 
     def test_repricing_page(self):
         url = reverse('events:reprice', args=[self.event.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)  # changing the charges isn't enough
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_event_fund'))
         self.assertEqual(self.client.get(url).status_code, 302)  # nothing to undo
         pricing.freeze(self.event)
         ServicePrice.objects.filter(pk=self.lights_price.pk).update(cost=200)
@@ -433,6 +450,7 @@ class DocumentTests(Priced, ViewTestCase):
         self.assertEqual(self.fresh().cost_total, self.TOTAL + 90)
 
     def test_the_repricing_page_asks_no_more_for_more_services(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_event_fund'))
         pricing.freeze(self.event)
 
         def add(n):

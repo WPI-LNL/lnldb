@@ -50,7 +50,7 @@ KINDS = {'event': 'Events', 'part': 'Occurrences', 'meeting': 'Meetings', 'hours
 #: Where an event stands, as the calendar colors it, with the words of its tick box in the Events menu, which is also
 #: the key to the colors. Each event and part in the feeds says its stage (``stage_of``).
 STAGES = {'approval': 'Not confirmed yet', 'confirmed': 'Confirmed', 'review': 'Waiting for billing review',
-          'done': 'Billed, paid or closed', 'off': 'Canceled or declined', 'other': "Not LNL's"}
+          'done': 'Billed, paid or closed', 'off': 'Canceled', 'other': "Not LNL's"}
 #: The stages a public event can be at, for the public calendar's key: public events are never called off, closed or
 #: billed, and drop off once they end (``PublicFacingCalJsonView``), so only these three colors can show there.
 PUBLIC_STAGES = ('approval', 'confirmed', 'other')

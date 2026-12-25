@@ -14,7 +14,7 @@ The arrow beside `Events` opens one list of tick boxes for events:
 
 - Where they stand, each in its color, so the list is also the key to the colors: `Not confirmed yet` (only for officers
   who decide events; the public calendar's key shows only the colors its events can have), `Confirmed`, `Waiting for
-  billing review`, `Billed, paid or closed`, `Canceled or declined` and `Not LNL's`. Untick the ones you don't want, for
+  billing review`, `Billed, paid or closed`, `Canceled` and `Not LNL's`. Untick the ones you don't want, for
   example everything but `Confirmed` to see only what is happening. A request LNL declined is on no calendar: find
   it under `Events` > `Called off`.
 - `Occurrences`: each event's load in, rehearsals and the like, at their own times.
@@ -32,7 +32,8 @@ Ticking a box keeps the calendar where you are, with the week at the top staying
 the day you are looking at: today if it is in sight, or else the first week in sight. So `Month` then `Week` gives this
 week, and scrolling `Year` to April then pressing `Month` gives April. `Week` comes back at the hour you left it, and
 keeps it as you go from week to week. The address remembers the day, the view and what is ticked, so reloading or
-sharing the link opens the same place. Your ticks are also remembered in this browser, so opening `Calendar` again
+sharing the link opens the same place. On a phone it opens as a list until you pick `Week`,
+`Month` or `Year`. Your ticks are also remembered in this browser, so opening `Calendar` again
 comes back to them; another computer or phone starts from the usual ticks.
 
 The public calendar has a shorter `Show`: `Events`, `Meetings` (from today on) and `Academic dates`. Every kind of

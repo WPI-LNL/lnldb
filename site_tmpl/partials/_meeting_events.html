@@ -28,7 +28,7 @@
                     <td data-label="Setup by">{{ e.datetime_setup_complete|when|or_dash }}</td>
                     <td data-label="Crew chiefs">
                         {% for lead in e.chiefs %}
-                            <a href="{% url "accounts:detail" lead.person.id %}">{{ lead.person }}</a>{% if lead.lead_label %} <span class="text-body-secondary">{{ lead.lead_label }}</span>{% endif %}
+                            {% person_link lead.person opens %}{% if lead.lead_label %} <span class="text-body-secondary">{{ lead.lead_label }}</span>{% endif %}
                             {% if not forloop.last %}<br/>{% endif %}
                         {% empty %}
                             {{ None|or_dash }}

@@ -467,30 +467,15 @@ class StepPageTests(ViewTestCase):
         self.assertEqual([m.bcc or m.to for m in mail.outbox][0], ['chief@example.com'])
         self.assertNotIn(['client@example.com'], [m.to for m in mail.outbox])
 
-    def test_a_client_cancels_their_own_before_it_happens(self):
-        event = event_at(S.CONFIRMED, contact=self.user)
-        self.assertNotContains(self.client.get(self.page('cancel', event)), 'called_off_by')
-        with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(self.page('cancel', event), {'note': 'We moved it'})
-        self.assertEqual(self.state(event), S.CANCELLED)
-        self.assertEqual(event.status_changes.get().called_off_by, 'client')
-        self.assertEqual(mail.outbox[0].subject, 'Event canceled by the client: %s' % event.event_name)
-
-    def test_a_client_cannot_cancel_one_that_has_started(self):
-        event = event_at(S.CONFIRMED, contact=self.user, datetime_start=timezone.now() - HOUR)
-        self.assertNotContains(self.client.get(self.page('detail', event)), self.page('cancel', event))
-        self.assertContains(self.client.post(self.page('cancel', event), {'note': 'Never mind'}, follow=True),
-                            'has started')
-        self.assertEqual(self.state(event), S.CONFIRMED)
-        self.allow('cancel_event')
-        self.assertContains(self.client.get(self.page('detail', event)), self.page('cancel', event))
-        self.client.post(self.page('cancel', event), {'called_off_by': 'client', 'note': 'Power cut'})
-        self.assertEqual(self.state(event), S.CANCELLED)
-
-    def test_chiefs_and_whoever_entered_it_cannot_cancel(self):
-        event = event_at(S.CONFIRMED, submitted_by=self.user)
+    def test_only_officers_cancel(self):
+        org = OrgFactory.create(user_in_charge=self.user)
+        event = event_at(S.CONFIRMED, submitted_by=self.user, contact=self.user)
+        event.org.add(org)
         LeadFactory.create(event=event, crew_chief=self.user)
-        self.assertEqual(self.client.get(self.page('cancel', event)).status_code, 403)
+        self.assertEqual(self.client.post(self.page('cancel', event), {'called_off_by': 'client', 'note': 'We moved it'})
+                         .status_code, 403)
+        self.assertNotContains(self.client.get(self.page('detail', event)), self.page('cancel', event))
+        self.assertEqual(self.state(event), S.CONFIRMED)
 
     def test_review(self):
         self.allow('review_event')
@@ -620,7 +605,7 @@ class StepPageTests(ViewTestCase):
         self.allow('close_event')
         event = event_at(S.REVIEWED, kind=EventKind.objects.get(name='Internal'))
         url = reverse('events:step', args=[event.pk, 'closed'])
-        self.assertContains(self.client.get(url), 'nobody can sign up for it, check in or check out')
+        self.assertContains(self.client.get(url), 'reports and checking out still work')
         self.client.post(url, {'note': ''})
         self.assertEqual(self.state(event), S.REVIEWED)
         self.client.post(url, {'note': 'It moved to another night'})

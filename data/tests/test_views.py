@@ -28,6 +28,7 @@ class DataViewsTestCase(ViewTestCase):
             self.assertNotContains(response, settings.GIT_RELEASE[:7])
 
     def test_search(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='search'))
         self.assertOk(self.client.get(reverse("search")))
 
         ellen = UserFactory.create(password="123", first_name="Ellen")
@@ -38,6 +39,7 @@ class DataViewsTestCase(ViewTestCase):
 
     def test_search_shows_only_what_you_may_open(self):
         """ A member's name is found only by someone who may see members. """
+        self.user.user_permissions.add(Permission.objects.get(codename='search'))
         ellen = UserFactory.create(password="123", first_name="Ellen")
         ellen.groups.add(Group.objects.get_or_create(name='Active')[0])
         response = self.client.get(reverse("search"), {'q': 'ell'})
@@ -46,7 +48,7 @@ class DataViewsTestCase(ViewTestCase):
 
     def test_members_cannot_find_non_members_without_view_user(self):
         UserFactory.create(password="123", first_name="Ellery")
-        self.user.user_permissions.add(Permission.objects.get(codename='view_member'))
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('search', 'view_member')))
         self.assertNotContains(self.client.get(reverse("search"), {'q': 'ellery'}), "Ellery")
 
 

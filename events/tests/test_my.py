@@ -6,11 +6,11 @@ from unittest import mock
 
 from django.urls import reverse
 from django.utils import timezone
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from data.tests.util import ViewTestCase
-from ..models import (Category, EventKind, Hours, Lighting, OfficeHour, OrganizationTransfer, ServiceInstance, Term)
+from ..models import (BaseEvent, Category, EventKind, Hours, Lighting, OfficeHour, OrganizationTransfer, ServiceInstance, Term)
 from ..states import State
 from .generators import mark, UserFactory, EventFactory, OrgFactory, LeadFactory, Event2019Factory, ServiceFactory, \
     LocationFactory, clear_academic_calendar, term_around
@@ -55,12 +55,34 @@ class MyViewTest(ViewTestCase):
         # I am an org associate member. I see my org's events.
 
     def test_my_wo_submitted(self):
+        """ The events I submitted, while I am a member. """
         self.e.submitted_by = self.user
         self.e.save()
+        for page in ("my:workorders", "my:events"):
+            self.assertNotContains(self.client.get(reverse(page)), self.e.event_name)
+        self.join()
+        for page in ("my:workorders", "my:events"):
+            self.assertContains(self.client.get(reverse(page)), self.e.event_name)
 
-        response = self.client.get(reverse("my:workorders"))
-        self.assertContains(response, self.e.event_name)
-        # I see the events I submitted
+    def join(self):
+        Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)
+
+    def test_my_wo_a_page_at_a_time(self):
+        """ The pages run over every event, and a client with nothing on this one is left out. """
+        now = timezone.now()
+        for number in range(51):
+            Event2019Factory.create(event_name='Show %02d.' % number, datetime_start=now - timezone.timedelta(days=number)) \
+                .org.add(self.org)
+        self.e.org.add(self.org2)
+        BaseEvent.objects.filter(pk=self.e.pk).update(datetime_start=now - timezone.timedelta(days=99))
+        first, last = (self.client.get(reverse("my:workorders"), {'page': number}) for number in (1, 2))
+        self.assertContains(first, 'Show 49.')
+        self.assertNotContains(first, 'Show 50.')
+        self.assertContains(first, '?page=2')
+        self.assertEqual(list(first.context['events']), [self.org.name])
+        self.assertContains(last, 'Show 50.')
+        self.assertContains(last, self.e.event_name)
+        self.assertNotContains(first, reverse('events:pdf', args=[first.context['page'][0].pk]))
 
     def test_my_wo_reads_every_clients_events_at_once(self):
         both = OrgFactory.create(name='Both hats', user_in_charge=self.user)
@@ -83,6 +105,7 @@ class MyViewTest(ViewTestCase):
 
     def test_my_wo_says_when_the_event_ends(self):
         """ An event still to come counts down; it does not read as over "0 minutes ago". """
+        self.join()
         now = timezone.now()
         for hours, words in ((-49, '2\xa0days, 1\xa0hour ago'), (50, 'in 2\xa0days, 1\xa0hour')):
             Event2019Factory.create(event_name="Timed", submitted_by=self.user,
@@ -103,6 +126,7 @@ class MyViewTest(ViewTestCase):
         self.assertContains(page, 'A film</a><span class="visually-hidden"> (Projection)</span>')
 
     def test_my_events(self):
+        self.join()
         self.e.submitted_by = self.user
         self.e.save()
 
@@ -281,7 +305,8 @@ class MyViewTest(ViewTestCase):
         self.assertOk(self.client.get(reverse("my:event-attach", args=[self.e.pk])))
 
     def test_attach(self):
-        # I can get to the attachments page of an event I submitted
+        # I can get to the attachments page of an event I submitted, as a member
+        self.join()
         self.e.submitted_by = self.user
         mark(self.e, closed=True)
         self.e.save()
@@ -622,6 +647,39 @@ class RequesterPagesTests(ViewTestCase):
                 person.groups.add(active)
                 crew_row(event=self.event, person=person)
         self.assertQueriesHold(self.link, crew)
+
+    def test_the_lists_link_only_the_profiles_that_open(self):
+        """ The event list, a client's page and Home link a member and not someone who isn't one, and ask the database no
+        more as the names grow. """
+        from .generators import crew_row
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('view_member', 'view_events', 'view_org', 'list_org_members')))
+        active = Group.objects.get_or_create(name='Active')[0]
+        active.user_set.add(self.user)
+        member, former = UserFactory.create(), UserFactory.create()
+        member.groups.add(active)
+        org = OrgFactory.create(user_in_charge=member)
+        org.associated_users.add(former)
+        now = timezone.now()
+
+        def show(n, *people):
+            for _ in range(n):
+                event = Event2019Factory.create(
+                    event_name='Gala', state=State.CONFIRMED, datetime_start=now + timezone.timedelta(days=1),
+                    datetime_end=now + timezone.timedelta(days=2))
+                for person in people or (UserFactory.create(), UserFactory.create()):
+                    crew_row(event=event, tier='chief', person=person)
+        show(1, member, former)
+        client, home = reverse('orgs:detail', args=[org.pk]), reverse('home')
+        for page in (reverse('events:list') + '?status=confirmed', client, home):
+            answer = self.client.get(page)
+            self.assertContains(answer, str(former), msg_prefix=page)
+            self.assertContains(answer, reverse('accounts:detail', args=[member.pk]))
+            self.assertNotContains(answer, reverse('accounts:detail', args=[former.pk]))
+        for page in (reverse('events:list') + '?status=confirmed', home):
+            BaseEvent.objects.filter(event_name='Gala').update(datetime_end=now - timezone.timedelta(days=9))
+            self.assertQueriesHold(page, show)
+        self.assertQueriesHold(client, lambda n: [org.associated_users.add(UserFactory.create()) for _ in range(n)])
 
     def test_came_says_one_hour_not_one_hours(self):
         from decimal import Decimal
