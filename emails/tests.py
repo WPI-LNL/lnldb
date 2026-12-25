@@ -59,6 +59,7 @@ class BodyTests(ViewTestCase):
         self.assertTrue(asked.approved)
 
     def test_a_training_request_keeps_its_links(self):
+        from events.models import get_host
         from projection.models import PITLevel
         self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
         self.user.first_name = '<i>Pat</i>'
@@ -68,7 +69,7 @@ class BodyTests(ViewTestCase):
             self.client.post(reverse('projection:pit-request'), {'level': level.pk})
         html = mail.outbox[0].alternatives[0][0]
         self.assertIn('Projectionist: &lt;i&gt;Pat&lt;/i&gt;', html)
-        self.assertIn('<a href="https://lnl.wpi.edu%s"' % reverse('projection:pit-schedule'), html)
+        self.assertIn('<a href="%s"' % (get_host() + reverse('projection:pit-schedule')), html)
 
 
 class NoticePageTests(ViewTestCase):
