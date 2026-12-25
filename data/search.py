@@ -757,7 +757,7 @@ class Meetings(Kind):
 
 class Reports(Kind):
     """ Crew chief reports, found by their text, their crew chief or their event. """
-    key, title, noun = 'reports', 'CC reports', 'CC report'
+    key, title, noun, icon = 'reports', 'CC reports', 'CC report', 'file-text'
     always_excerpt = True
 
     def allowed(self, user):

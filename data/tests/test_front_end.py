@@ -214,6 +214,21 @@ class FrontEndTests(SimpleTestCase):
         for name in heavy:
             self.assertIn(name, members)
 
+    def test_jquery_ui_is_only_autocomplete(self):
+        """ Every page loads it for its pickers, so an upgrade must not bring the whole library back. """
+        script, styles = (read(os.path.join(REPO, 'static', 'vendor', 'jquery-ui-1.14.2', name))
+                          for name in ('jquery-ui.min.js', 'jquery-ui.min.css'))
+        self.assertEqual(sorted(set(re.findall(r'\.widget\("ui\.(\w+)"', script))), ['autocomplete', 'menu'])
+        self.assertIn('.ui-autocomplete', styles)
+        for text in (script, styles):
+            self.assertIn('jQuery UI - v1.14.2', text)
+            self.assertIn('Licensed MIT', text)
+            self.assertLess(len(text), 40000)
+
+    def test_help_opens_the_user_guides(self):
+        self.assertIn('/en/latest/help/user-guides.html"', read(os.path.join(TEMPLATES, 'base.html')))
+        self.assertTrue(os.path.exists(os.path.join(REPO, 'docs', 'help', 'user-guides.rst')))
+
     def test_dates_and_times_use_the_vendored_flatpickr(self):
         """ flatpickr draws every date and time box (lnl.js), so it loads once, from the shared include, before the
         theme that dresses it and the script that starts it; the forms still send the browser's own boxes. """
@@ -391,6 +406,31 @@ class DesignRuleTests(SimpleTestCase):
         script = read(os.path.join(STATIC_JS, 'lnl.js'))
         shortcut = script[script.index("document.addEventListener('keydown'"):]
         self.assertLess(shortcut.index('!e.key'), shortcut.index('e.key.toLowerCase()'))
+
+    def test_a_tags_note_opens_without_a_mouse(self):
+        """ The body listens for every tag, so a new one needs only its title; a link or a button is pressed instead. """
+        script = read(os.path.join(STATIC_JS, 'lnl.js'))
+        self.assertIn("new bootstrap.Tooltip(document.body, {selector: NOTES, container: 'body', trigger: 'hover focus'})", script)
+        notes = script[script.index('var NOTES'):script.index("].join('')")]
+        for part in ('.lnl-tag', '.lnl-status', '.fin-cross-badge', '[title]', '[data-bs-original-title]',
+                     'button, label, summary) *'):
+            self.assertIn(part, notes)
+        self.assertIn("note.tabIndex = stops.has(table) ? -1 : 0", script)
+        css = read(os.path.join(REPO, 'static', 'css', 'lnl-theme.css'))
+        self.assertIn('.fin-cross-badge):is([title], [data-bs-original-title]) { cursor: pointer; }',
+                      css[css.index('/* ---- Touch screens'):])
+
+    def test_files_are_never_called_attachments(self):
+        """ In a page's own words. The names of fields, addresses and blocks keep the old one. """
+        found = []
+        for root, dirs, files in os.walk(TEMPLATES):
+            for name in files:
+                text = read(os.path.join(root, name))
+                words = re.sub(r'\{%\s*comment.*?endcomment\s*%\}|\{#.*?#\}|<!--.*?-->|\{%.*?%\}|\{\{.*?\}\}|<[^>]*>', ' ',
+                               text, flags=re.S)
+                labels = re.findall(r'(?:label|title)="([^"]*)"', text)
+                found += [name for each in [words] + labels if re.search(r'\battachments?\b', each, re.I)]
+        self.assertEqual(found, [], 'say file')
 
     def test_charts_are_in_the_pages_font(self):
         with open(os.path.join(STATIC_JS, 'lnl.js'), encoding='utf-8') as f:
@@ -812,6 +852,15 @@ class PageHeaderTests(SimpleTestCase):
         found += ['%s: <h1>' % rel for rel, text in members_pages() if '<h1' in text]
         self.assertEqual(found, [], 'fill in page_title, page_sub, page_back and page_actions')
 
+    def test_the_line_under_a_title_is_about_this_record(self):
+        """ Words that are the same every time say what the page is for: they go in a paragraph on it, or nowhere. A
+        budget's page says what kind of record it is. """
+        subs = {rel: re.search(r'\{%\s*block page_sub\s*%\}(.*?)\{%\s*endblock', text, re.S)
+                for rel, text in members_pages()}
+        found = [rel for rel, sub in subs.items() if sub and sub.group(1).strip() and '{' not in sub.group(1)]
+        self.assertEqual(found, ['finance/budget_detail.html'], 'page_sub is for facts; put instructions in page')
+        self.assertIn('orgs.html', subs)
+
     def test_the_scan_sees_pages_several_steps_from_the_base(self):
         pages = dict(members_pages())
         for rel in ('events.html', 'formset_crispy_rentals.html', 'finance/ledger.html'):
@@ -840,6 +889,17 @@ class ColorTests(SimpleTestCase):
                 if ':' in declaration:
                     prop, value = declaration.split(':', 1)
                     yield prop.strip(), value.strip()
+
+    def test_there_is_one_yellow(self):
+        """ LNL's, on the site and where a stylesheet can't reach: emails, LNL's mark and the docs. """
+        yellow = re.search(r'--lnl-yellow: (#\w+);', read(os.path.join(REPO, 'static', 'css', 'lnl-theme.css'))).group(1)
+        self.assertEqual(yellow, '#fff204')
+        for name in ('site_tmpl/emails/email_base.html', 'site_tmpl/emails/parts/button.html', 'static/img/lnl-mark.svg',
+                     'docs/_static/css/custom.css', 'DESIGN.md'):
+            text = read(os.path.join(REPO, name)).lower()
+            self.assertIn(yellow, text, name)
+            for other in ('#ffff00', '#ffe303', 'color: yellow'):
+                self.assertNotIn(other, text, name)
 
     def test_page_stylesheets_use_the_tokens(self):
         found = ['%s: %s: %s' % (name, prop, value) for name in self.STYLESHEETS

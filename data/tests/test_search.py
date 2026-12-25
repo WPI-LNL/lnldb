@@ -208,6 +208,9 @@ class SearchEngineTests(ViewTestCase):
         section.kind.load(section.hits, self.user)
         self.assertEqual((section.hits[0].where, section.hits[0].anchor), ('Closed minutes', '#closed'))
 
+    def test_every_kind_of_record_has_its_icon_in_the_drop_down(self):
+        self.assertEqual([kind.title for kind in engine.KINDS if kind.key != 'pages' and kind.icon == engine.Kind.icon], [])
+
     def test_meeting_attachments_by_name_and_closed_ones_need_permission(self):
         from meetings.models import MtgAttachment
         perms(self.user, 'view_mtg_attendance')

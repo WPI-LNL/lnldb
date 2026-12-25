@@ -32,7 +32,7 @@ colors:
   warn-bg: "#fcf3d9"
   alert: "#a94442"
   alert-bg: "#fdeceb"
-  lnl-yellow: "#ffe303"
+  lnl-yellow: "#fff204"
   navbar-black: "#1c1c1c"
 typography:
   record:
@@ -163,7 +163,7 @@ Some places keep other colors on purpose. Service categories, spend categories a
 - **Action blue** (#0d6efd, Bootstrap's primary): links and the one main button of a group. It is not Event Production's blue. Its tint (`--lnl-edit`, with `-bg` and `-border`) is the Edit button.
 - **Accent** (`--lnl-accent`): information, a selected row, "waiting" statuses. It has the same value as Event Production's blue. Use the `--lnl-production` name when the color means the side, so either can change without the other.
 - **Green, amber, red** (`--lnl-ok`, `--lnl-warn`, `--lnl-alert`): done or paid, needs attention, wrong or overdue. Each has `-bg` and `-border`.
-- **LNL yellow** (`--lnl-yellow`, #ffe303 today; the maintainer has decided on one yellow, #FFF204, for the site and its emails) on near-black (`--lnl-navbar`, #1c1c1c): the navbar and the underline of the open tab. Nowhere else in the members' pages. The underline is a darker gold in light mode (`--lnl-tab-line`), where the yellow can't be seen on white.
+- **LNL yellow** (`--lnl-yellow`, #fff204, the one yellow of the site and its emails) on near-black (`--lnl-navbar`, #1c1c1c): the navbar and the underline of the open tab. Nowhere else in the members' pages. The underline is a darker gold in light mode (`--lnl-tab-line`), where the yellow can't be seen on white.
 - **Neutrals:** `--lnl-text`, `--lnl-text-soft` and `--lnl-muted` for words, `--lnl-surface` to `--lnl-surface-tint` for backgrounds. `--lnl-faint` is for marks that say nothing on their own and never for words.
 
 **The Contrast Rule.** Any color that carries words is at least 4.5:1 against what it sits on, in both modes.
@@ -190,7 +190,7 @@ Headings, buttons and labels are in sentence case. Names keep their capitals: LN
 
 ### Words on a page
 
-Status lines, tags and empty states are the fewest true words: *No crew yet*, not a sentence about what crew are and how to add them. The line under a title gives facts about the record, never what the page is for. *CC* is fine for members. A warning keeps its consequence, however short it gets, and pages for clients and the public may be friendlier.
+Status lines, tags and empty states are the fewest true words: *No crew yet*, not a sentence about what crew are and how to add them. The line under a title gives facts about the record, never what the page is for; what someone has to do or know first is a short paragraph at the top of the page. *CC* is fine for members. What people add to an event or a meeting is a *file*, never an attachment, which is only what comes with an email. A warning keeps its consequence, however short it gets, and pages for clients and the public may be friendlier.
 
 ## Layout
 
@@ -218,7 +218,7 @@ Corners are nearly square: 3px on buttons, boxes and tags. Round is for the pill
 - **A record's tabs:** the event page's. Every tab starts with a section heading, its Edit button at the right. A tab's name can carry a count of what is in it, or an amber tag for what is missing (*chief needed*, *1 due*, *2 not back*), never both.
 - **A folded section:** a part of a form whose defaults are nearly always right (the event form's Billing), closed under one line that says what it holds, with *Change* to open it. It opens by itself when something in it is wrong.
 - **What happens next:** one sentence under an event's facts, tinted in its status label's color, with an icon.
-- **Tags:** small, square and tinted by meaning. The event status label has the same shape.
+- **Tags:** small, square and tinted by meaning. A tag with more to say has a note: a tooltip under the pointer, on a tap or on the keyboard's focus. The event status label has the same shape.
 - **Called off is not closed:** a canceled or declined event is hollow wherever it shows. On a calendar it is a dashed outline with its name struck through, where a closed one is solid gray; its status label is hollow and dashed with the slashed circle; a list puts the slashed circle before the word and strikes the name through. Shape and the word say it, not color alone.
 - **The partition switch, the Projection bar and the Projection tag:** see *The two sides*.
 - **Removing a row:** an X at its end, never a box to tick.
@@ -236,7 +236,7 @@ Corners are nearly square: 3px on buttons, boxes and tags. Round is for the pill
 
 Neither can read the site's stylesheets, so each family has one base that holds its look, and a new one starts from that base. They are always light, and they write their own colors: black and grays on white.
 
-**Emails** all extend `site_tmpl/emails/email_base.html`: a black band with *WPI Lens and Lights* in yellow at the top, the message on white, and a black footer with *Contact us* (and *Unsubscribe* on the meeting notice). The text is 15px Helvetica or Arial in near-black under a 20px title, and links are one blue, underlined. Styles are written inline on each element, because mail clients drop style sheets, so an email builds itself from the shared pieces in `site_tmpl/emails/parts/` (title, heading, button, the event's details) rather than writing its own. One yellow button for the one thing the reader is asked to do, and only that. No pictures or anything else loaded from another site. Every email has a plain-text part with the same words and the links written out. The message is at most 680px across, and narrower on a phone. Its yellow (#ffff00) is to become the site's one yellow, #FFF204. Officers can see every email with invented data under People, *Emails*. `docs/reference/emails.rst`, "Email layout", has the rules that keep it working in Outlook.
+**Emails** all extend `site_tmpl/emails/email_base.html`: a black band with *WPI Lens and Lights* in yellow at the top, the message on white, and a black footer with *Contact us* (and *Unsubscribe* on the meeting notice). The text is 15px Helvetica or Arial in near-black under a 20px title, and links are one blue, underlined. Styles are written inline on each element, because mail clients drop style sheets, so an email builds itself from the shared pieces in `site_tmpl/emails/parts/` (title, heading, button, the event's details) rather than writing its own. One yellow button, in the site's yellow (#fff204), for the one thing the reader is asked to do, and only that. No pictures or anything else loaded from another site. Every email has a plain-text part with the same words and the links written out. The message is at most 680px across, and narrower on a phone. Officers can see every email with invented data under People, *Emails*. `docs/reference/emails.rst`, "Email layout", has the rules that keep it working in Outlook.
 
 **PDFs** come in three families:
 

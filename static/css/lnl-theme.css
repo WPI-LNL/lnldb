@@ -72,7 +72,7 @@
 
     /* The brand: LNL yellow on near-black. The navbar, and the underline of the open tab, which is a darker
        gold in light mode because the yellow can't be seen on white. */
-    --lnl-yellow: #ffe303;
+    --lnl-yellow: #fff204;
     --lnl-yellow-soft: #fff38a;
     --lnl-navbar: #1c1c1c;
     --lnl-navbar-edge: #000;
@@ -1110,7 +1110,7 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
 
 /* A small word next to a name: Personal, Delinquent, Test. */
 /* (Shape shared with .lnl-status, above.) */
-.lnl-tag[title] { cursor: help; }
+.lnl-tag:is([title], [data-bs-original-title]) { cursor: help; }  /* its note, which lnl.js opens */
 .lnl-tag-danger { border-color: var(--lnl-alert-border); background: var(--lnl-alert-bg); color: var(--lnl-alert); }
 .lnl-tag-warn { border-color: var(--lnl-warn-border); background: var(--lnl-warn-bg); color: var(--lnl-warn); }
 .lnl-tag-ok { border-color: var(--lnl-ok-border); background: var(--lnl-ok-bg); color: var(--lnl-ok); }
@@ -2342,6 +2342,8 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
     .lnl-section-head .btn, .lnl-area-actions .btn { --bs-btn-padding-y: .6607rem; --bs-btn-padding-x: .75rem; }
     .btn-link.p-0 { padding-top: .6607rem !important; padding-bottom: .6607rem !important; }  /* p-0 is !important too */
     .btn.lnl-x { min-width: 2.75rem; min-height: 2.75rem; }
+    /* An iPhone sends a tap only to what looks pressable, and a tag's note opens on one (lnl.js, "A tag's note"). */
+    :is(.lnl-tag, .lnl-status, .fin-cross-badge):is([title], [data-bs-original-title]) { cursor: pointer; }
     .lnl-x-col { width: 3.25rem; }
     .lnl-service-line .lnl-drag { min-width: 2.75rem; min-height: 2.75rem; }
 

@@ -1,7 +1,8 @@
 /* Site-wide behavior shared by every page. Each part has a heading below: color mode, chart colors, printing, tabs kept
    across reloads, the find box, search's drop-down, the Columns menu, Markdown boxes, Cancel beside Save, phone
    numbers, pickers, dates and times, the confirmation dialog, a form sent once, forms in parts, an email's preview,
-   a row of tabs that scrolls sideways and a document just made. "On load" at the end starts them, and tooltips. */
+   a row of tabs that scrolls sideways, a document just made and a tag's note. "On load" at the end starts them, and
+   tooltips. */
 (function () {
     'use strict';
 
@@ -901,6 +902,36 @@
         window.location.href = link.href;
     }
 
+    /* ---- A tag's note -------------------------------------------------------------
+       What a tag's title says opens as a tooltip under the pointer, on a tap and on the keyboard's focus. The body
+       listens for every tag, so one a script adds later, or a page drawn again in place, works too. A tag that is a
+       link or a button, or sits in one, already does something when pressed and keeps its plain title. */
+    var NOTES = [':is(.lnl-tag, .lnl-status, .fin-cross-badge)', ':not([data-bs-toggle], a, button, label, summary, ',
+                 ':is(a, button, label, summary) *)', ':is([title]:not([title=""]), [data-bs-original-title])'].join('');
+
+    // A table's notes share one Tab stop, and so do the page's others, so a long list doesn't take a press for each; the
+    // arrow keys go from note to note. Set as Tab goes down, before the focus moves, for whatever is on the page by then.
+    document.addEventListener('keydown', function (e) {
+        var step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key];
+        var from = step && e.target.matches && e.target.matches(NOTES) && e.target;
+        if (e.key !== 'Tab' && !from) { return; }
+        var notes = Array.prototype.filter.call(document.querySelectorAll(NOTES), function (note) {
+            return note.getClientRects().length;
+        });
+        var stops = new Set();
+        notes.forEach(function (note) {
+            var table = note.closest('table');
+            note.tabIndex = stops.has(table) ? -1 : 0;
+            stops.add(table);
+        });
+        if (from) {
+            var near = notes.filter(function (note) { return note.closest('table') === from.closest('table'); });
+            var next = near[near.indexOf(from) + step];
+            e.preventDefault();
+            if (next) { next.focus(); }
+        }
+    });
+
     /* ---- On load ---------------------------------------------------------- */
     document.addEventListener('DOMContentLoaded', function () {
         showChoice(savedChoice());
@@ -927,6 +958,7 @@
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             bootstrap.Tooltip.getOrCreateInstance(el);
         });
+        new bootstrap.Tooltip(document.body, {selector: NOTES, container: 'body', trigger: 'hover focus'});
         document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function (el) {
             bootstrap.Popover.getOrCreateInstance(el);
         });
