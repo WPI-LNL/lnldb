@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html
 
-from .jobs import all_jobs, quiet_since
+from .jobs import HEARTBEAT, all_jobs, quiet_since
 from .models import (HOME_ROLE_PLACE, HOME_SECTIONS, HOME_SECTION_PLACES, HomeSection, JobRun, Notification, QuickLink,
                      ResizedRedirect)
 
@@ -125,7 +125,8 @@ class JobRunAdmin(admin.ModelAdmin):
 
     @admin.display(description='Due')
     def due(self, record):
-        return next((job.schedule for job in all_jobs() if job.name == record.name), 'every 15 minutes')
+        return next((job.schedule for job in all_jobs() if job.name == record.name),
+                    'every 15 minutes' if record.name == HEARTBEAT else 'with its job')
 
     @admin.display(boolean=True, description='Went well')
     def went_well(self, record):

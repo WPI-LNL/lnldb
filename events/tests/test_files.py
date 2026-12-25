@@ -14,7 +14,7 @@ from events import copying
 from events.models import EventAttachment, PullItem
 from events.states import State
 
-from .generators import crew_row, Event2019Factory, LocationFactory, OrgFactory
+from .generators import crew_row, Event2019Factory, LocationFactory, OrgFactory, UserFactory
 
 
 def picture(name='gala.png'):
@@ -49,6 +49,7 @@ class FileTests(ViewTestCase):
 
     def test_a_mail_server_that_is_down_loses_no_file(self):
         self.allow('event_attachments', 'view_events')
+        crew_row(event=self.event, tier='chief', person=UserFactory.create())
         with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('refused')), \
                 self.assertLogs('django.test', 'ERROR'), self.captureOnCommitCallbacks(execute=True):
             self.assertEqual(self.post_files(link='https://example.test/rider.pdf').status_code, 302)
@@ -94,6 +95,9 @@ class FileTests(ViewTestCase):
 
     def test_saving_the_files_unchanged_tells_nobody(self):
         self.allow('event_attachments', 'view_events')
+        chief = UserFactory.create(email='chief@example.com')
+        for person in (chief, self.user):  # who hears of files, but nobody of their own
+            crew_row(event=self.event, tier='chief', person=person)
         mail.outbox = []
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(reverse('events:files', args=[self.event.pk]),
@@ -101,7 +105,7 @@ class FileTests(ViewTestCase):
         self.assertEqual(mail.outbox, [])
         with self.captureOnCommitCallbacks(execute=True):
             self.post_files(link='https://example.com/rider')
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual([message.to for message in mail.outbox], [['chief@example.com']])
 
     def post_list(self, name, prefix, *rows):
         data = {prefix + '-TOTAL_FORMS': len(rows), prefix + '-INITIAL_FORMS': 0}

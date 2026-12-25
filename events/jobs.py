@@ -10,9 +10,10 @@ from django.utils import timezone
 
 from data.dates import midnight
 from data.jobs import daily, each, every, weekly
+from data.templatetags.lnldb_tags import when
 from emails import letters
 from emails.generators import SurveyEmailGenerator
-from events import checkin, office_hours as officehours, reports, surveys
+from events import checkin, edits, office_hours as officehours, reports, surveys
 from events.crew import leave_unanswered
 from events.live25 import LookupFailed, find_event_id
 from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, ReportReminder,
@@ -165,6 +166,37 @@ def no_lead():
                  'These events are a week away or less and are still missing a crew chief.\n\n'
                  + '\n'.join('%s (%s)' % (line_about(event), '; '.join(chief_gaps(event))) for event in these))
     return plural(len(events), 'event') + ' missing a crew chief.'
+
+
+#: The row in the jobs' log (``data.models.JobRun``) that says up to when the VP's list has heard of the small edits. It is
+#: no job of its own, as the command's heartbeat isn't.
+SUMMARIZED = 'edit-summary (sent up to)'
+
+
+@daily('edit-summary', hour=8)
+def edit_summary():
+    """The VP hears once a day of the edits it wasn't told of at once (``edits.small_edits``): each event, and who changed
+    what. It starts where the last one stopped, so a run that comes late misses nothing and a second says nothing
+    again."""
+    from data.models import JobRun
+    now = timezone.now()
+    log, _ = JobRun.objects.get_or_create(name=SUMMARIZED, defaults={'started': now - datetime.timedelta(days=1)})
+    since = log.started
+    found = edits.small_edits(since, now)
+    # Claimed first, so a run cut short can't send it twice. A send that fails is tried again with the next day's.
+    if not JobRun.objects.filter(pk=log.pk, started=since).update(started=now, finished=now) or not found:
+        return ''
+    try:
+        tell_exec_now(
+            plural(len(found), 'event') + ' edited',
+            'What changed since the last summary, besides the times, places, charges and cancellations you were told of '
+            'at once.\n\n' + '\n\n'.join('\n'.join([line_about(event), *(
+                '  %s, %s: %s' % (person.get_full_name() or person, when(at), what) for at, person, what in changes)])
+                for event, changes in found.items()))
+    except Exception:
+        JobRun.objects.filter(pk=log.pk).update(started=since)
+        raise
+    return plural(len(found), 'event') + ' summed up.'
 
 
 #: Someone to remind about an event or a group: when it ended, and whether the report, the hours or both are missing.

@@ -29,6 +29,7 @@ from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour, with_bi
 from events.states import OVER, State
 from events.tell import link_to, tell_exec
 from events.views.flow import hours_bulk_page
+from helpers.revision import set_revision_comment
 from helpers.util import row_id
 
 logger = logging.getLogger(__name__)
@@ -45,23 +46,32 @@ def _led_by(user, eventid):
 @login_required
 def mywo(request):
     """A client's workorders: the events of every client the person owns or is associated with, and the events
-    they asked for or entered themselves."""
+    they asked for or entered themselves. The latest come first, a page at a time over all of them, and each page sorts
+    its own under the client's name. With more than one page, a client with nothing on this one is left out."""
     user = request.user
     clients = [*user.orgusers.all(), *user.orgowner.all()]
     events = {org.name: [] for org in clients}
-    # Read in one go and shared out, so someone on many clients waits no longer than someone on one.
-    for event in (with_bills(BaseEvent.objects.filter(org__in=clients).distinct()).select_related('location')
-                  .prefetch_related('org')):
+    mine = events["Requested or entered by me"] = []
+    # By key, since an event with two of their clients would come twice
+    theirs = BaseEvent.objects.filter(Q(org__in=clients) | _asked_or_entered(user)).values('pk')
+    page = Paginator(with_bills(BaseEvent.objects.filter(pk__in=theirs)).select_related('location')
+                     .prefetch_related('org').order_by('-datetime_start', '-pk'), 50).get_page(request.GET.get('page'))
+    entered = user.is_lnl
+    for event in page:
         for org in event.org.all():
             if org.name in events:
                 events[org.name].append(event)
-    events["Requested or entered by me"] = _asked_or_entered(user)
-    return render(request, 'mywo.html', {'events': events})
+        if event.contact_id == user.pk or (entered and event.submitted_by_id == user.pk):
+            mine.append(event)
+    if page.has_other_pages():
+        events = {name: rows for name, rows in events.items() if rows}
+    return render(request, 'mywo.html', {'events': events, 'page': page})
 
 
 def _asked_or_entered(user):
-    """The events someone asked for or entered themselves, for My workorders and My events, which list the same ones."""
-    return with_bills(BaseEvent.objects.filter(Q(submitted_by=user) | Q(contact=user))).select_related('location')
+    """Which events someone asked for or entered themselves, for My workorders and My events, which list the same ones.
+    Entering one counts only while they are a member (``perms.EventCreatorPermLogic``)."""
+    return Q(submitted_by=user) | Q(contact=user) if user.is_lnl else Q(contact=user)
 
 
 @login_required
@@ -114,7 +124,8 @@ def myevents(request):
                'did_cc_report': set(CCReport.objects.filter(crew_chief=request.user, draft=False).values_list('event', flat=True)),
                'orgs': request.user.all_orgs.prefetch_related(
                    Prefetch('events', queryset=with_bills(BaseEvent.objects.select_related('location')))),
-               'submitted_events': _asked_or_entered(request.user),
+               'submitted_events': with_bills(BaseEvent.objects.filter(_asked_or_entered(request.user)))
+               .select_related('location'),
                'hours': request.user.hours.select_related('event__location', 'category', 'service__category')}
 
     context.update(request.user.hours.aggregate(totalhours=Sum('hours')))
@@ -153,7 +164,9 @@ def hours_mk(request, eventid):
     if request.method == 'POST':
         formset = MKHoursForm(event, request.POST, typed_by=request.user)
         if formset.is_valid():
-            formset.save()
+            row = formset.save()
+            set_revision_comment("Added hours for %s" % row.user, None)
+            event.save()  # saving the event gives the change a revision in its history
             return HttpResponseRedirect(reverse("my:hours-list", args=(event.id,)))
     else:
         formset = MKHoursForm(event)
@@ -178,6 +191,8 @@ def hours_edit(request, eventid, userid):
         if formset.is_valid():
             hours.typed_by = request.user
             formset.save()
+            set_revision_comment("Changed the hours of %s" % person, None)
+            event.save()  # saving the event gives the change a revision in its history
             return HttpResponseRedirect(reverse("my:hours-list", args=(event.id,)))
     else:
         formset = EditHoursForm(instance=hours)

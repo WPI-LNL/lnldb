@@ -34,7 +34,7 @@ class ClientFilesPageTests(ViewTestCase):
 
         self.assertRedirects(post('events:files'), reverse('events:detail', args=[event.pk]))
         self.assertEqual(EventAttachment.objects.filter(event=event, externally_uploaded=False).count(), 1)
-        self.assertEqual([message.subject for message in mail.outbox], ['Event files changed'])
+        self.assertEqual([message.subject for message in mail.outbox], [])  # the VP's list gets it in the daily summary
 
 
 class CreateBillButtonTests(ViewTestCase):

@@ -57,7 +57,7 @@ def edit_pull_list(request, id):
     formset = mk(request.POST or None, instance=event, form_kwargs={
         'priced': priced, 'may_price': request.user.has_perm('events.adjust_event_charges', event)})
     if request.method == 'POST' and formset.is_valid():
-        set_revision_comment('Edited the pull list', None)
+        set_revision_comment('Edited the gear and prices' if priced else 'Edited the pull list', None)
         formset.save()
         event.save()  # saving the event gives the change a revision in its history
         if priced and formset.has_changed():
@@ -94,7 +94,8 @@ def copy_pull_list(request, id):
         source = get_object_or_404(BaseEvent, pk=row_id(request.POST.get('source')))
         if source.pk == event.pk or not can_view(request.user, source):
             raise PermissionDenied
-        set_revision_comment('Copied the pull list from %s' % source.event_name, None)
+        set_revision_comment('Copied the %s from %s' % (
+            'gear and prices' if event.kind.priced_by_gear else 'pull list', source.event_name), None)
         count = copying.copy_pull_list(source, event,
                                        may_price=request.user.has_perm('events.adjust_event_charges', event))
         event.save()  # saving the event gives the change a revision in its history

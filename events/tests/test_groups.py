@@ -1,7 +1,9 @@
 """Programs and Groups: what a group's events share, who sees them, and reviewing and billing them together."""
 import datetime
 
+from django.conf import settings
 from django.contrib.auth.models import Permission
+from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -241,6 +243,17 @@ class GroupPageTests(ViewTestCase):
         other = OrgFactory.create()
         self.client.post(reverse('events:group-edit', args=[group.pk]), {'name': 'Quad', 'payer': other.pk})
         self.assertEqual(group.events.get().billing_org, other)
+
+    def test_moving_a_group_tells_the_vps_list_at_once(self):
+        self.allow('edit_event_groups')
+        groups.join(show(), self.group, self.user)
+        data = {'name': 'NSO', 'payer': self.group.payer_id, 'move_events': 'on',
+                'location': LocationFactory.create(name='Alden').pk}
+        for told in (1, 0):  # the second changes nothing
+            mail.outbox = []
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(reverse('events:group-edit', args=[self.group.pk]), data)
+            self.assertEqual([message.to for message in mail.outbox], [[settings.EMAIL_TARGET_VP_DB]] * told)
 
     def test_adding_and_taking_out(self):
         self.allow('edit_event_groups')

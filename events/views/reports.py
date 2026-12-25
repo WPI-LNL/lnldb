@@ -18,6 +18,7 @@ from events.models import BaseEvent, CCReport, CrewNote, EventGroup, Position
 from events.reminders import remind
 from events.visibility import can_view
 from helpers.mixins import HasPermOrTestMixin, LoginRequiredMixin, SetFormMsgMixin
+from helpers.revision import set_revision_comment
 from helpers.util import own_page
 
 logger = logging.getLogger(__name__)
@@ -97,15 +98,24 @@ def _write(request, event=None, group=None, report=None):
         else:
             with transaction.atomic():
                 theirs.filter(draft=True).delete()  # an unfinished draft of theirs gives way to the report handed in for them
-                was_draft, report.crew_chief = report.draft, whose
+                new, was_draft, report.crew_chief = report.pk is None or report.draft, report.draft, whose
                 reports.hand_in(report)
                 form.save()
+                _in_history("%s's crew chief report %s" % (whose, "handed in" if new else "changed"), event, group)
             mine = whose.pk == user.pk
             messages.success(request, "Thanks! Your report is in." if mine and was_draft else "Report saved.")
             return HttpResponseRedirect(back)
     return render(request, 'cc_report.html', {
         'form': form, 'report': report, 'about': about, 'group': group, 'draft': drafting, 'own': own,
         'prompts': report_prompts(), 'local_copy': LOCAL_COPY, 'back_url': back})
+
+
+def _in_history(comment, event=None, group=None):
+    """Put what happened to a report in its event's history, or in that of each event of its group. Only for one that
+    has been handed in: a draft is its author's alone. The history says whose and when, never what the report says."""
+    set_revision_comment(comment, None)
+    for each in [event] if event is not None else group.events.all():
+        each.get_real_instance().save()  # saving the event gives the change a revision in its history
 
 
 def _save_draft(request, event, group, drafting):
@@ -147,6 +157,11 @@ class CCRDelete(SetFormMsgMixin, HasPermOrTestMixin, LoginRequiredMixin, DeleteV
 
     def user_passes_test(self, request, *args, **kwargs):
         return request.user.has_perm(self.perms, self.get_object())
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        _in_history("%s's crew chief report deleted" % self.object.crew_chief, self.object.event)
+        return response
 
     def get_success_url(self):
         return reverse("events:detail", args=(self.kwargs['event'],)) + '#reports'
