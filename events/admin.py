@@ -84,6 +84,7 @@ class PositionInline(admin.TabularInline):
 
 class EventAttachmentInline(admin.TabularInline):
     model = models.EventAttachment
+    verbose_name, verbose_name_plural = 'file', 'files'
 
 
 class EventHoursInline(admin.TabularInline):

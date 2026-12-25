@@ -7,7 +7,6 @@
 {% endcomment %}
 {% block title %}Radio checkout | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Radio checkout{% endblock %}
-{% block page_sub %}LNL's radios in the charger. Tick what you see in it each time you take one or bring one back.{% endblock %}
 {% block page_actions %}
     {% permission request.user has 'accounts.edit_mdc' %}
         <a class="btn btn-outline-primary" href="{% url 'accounts:mdc_radios' %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit radios</a>
@@ -15,6 +14,7 @@
 {% endblock %}
 
 {% block page %}
+<p class="text-body-secondary">Tick what you see in the charger each time you take a radio or bring one back.</p>
 {% if not request.user.repeater_ok %}
     <div class="alert alert-info" role="alert">
         To check out a radio, first agree to the LNL Repeater Guidelines. <a href="{% url 'accounts:radio-agreement' %}">Read and agree</a>

@@ -8,13 +8,13 @@
 {% block title %}Open positions | Lens and Lights at WPI{% endblock %}
 {% block nav %}{% endblock %}
 {% block page_title %}Open positions{% endblock %}
-{% block page_sub %}Ask for one at lnl.wpi.edu, under Events, Open positions{% endblock %}
 {% block page_actions %}
     <button type="button" class="btn btn-outline-secondary" id="board-full">Full screen</button>
     <a class="btn btn-outline-secondary" href="{% url 'events:open-positions' %}">Close</a>
 {% endblock %}
 
 {% block page %}
+<p class="text-body-secondary">Ask for one at lnl.wpi.edu, under Events, Open positions.</p>
     <div class="lnl-board">
         {% for item in events %}{% with event=item.event %}
             <section>

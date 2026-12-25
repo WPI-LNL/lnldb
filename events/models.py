@@ -1005,7 +1005,7 @@ class Event(BaseEvent):
         return self.cost_projection_total + self.cost_lighting_total \
             - self.discount_value + self.cost_sound_total + self.extras_total + self.oneoff_total
 
-    # Whether an attachment is tagged for each service, so a page can mark that service "attachment available".
+    # Whether an attachment is tagged for each service, so a page can mark that service "file available".
     @property
     def attachment_for_lighting(self):
         if self.lighting:

@@ -95,7 +95,7 @@ def modify_att(request, mtg_id, att_id):
             return HttpResponseRedirect(url)
     else:
         form = MtgAttachmentEditForm(instance=att)
-    return render(request, 'form_crispy.html', {'form': form, 'msg': "Edit attachment", **_back_to(mtg)})
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "Edit file", **_back_to(mtg)})
 
 
 @login_required

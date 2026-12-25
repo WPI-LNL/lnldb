@@ -217,6 +217,11 @@ class MeetingsViewTest(ViewTestCase):
             self.assertNotContains(page, "Zebedee")
             self.assertNotContains(page, "Unlisted Gala")
 
+    def test_what_is_added_to_a_meeting_is_a_file(self):
+        from meetings.forms import MeetingAdditionForm
+        self.assertEqual([MeetingAdditionForm.base_fields[name].label for name in ('attachments', 'attachments_private')],
+                         ["Open files", "Closed files"])
+
     def test_viewattendance(self):
         # By default, should not have permission to view attendance
         self.assertOk(self.client.get(reverse("meetings:detail", args=[self.meeting.pk])), 403)

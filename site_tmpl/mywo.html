@@ -4,7 +4,6 @@
 
 {% block title %}My workorders | Lens and Lights at WPI{% endblock %}
 {% block page_title %}My workorders{% endblock %}
-{% block page_sub %}Events of the clients you belong to{% endblock %}
 
 {% block page %}
 {% for org, events in events.items %}
@@ -31,7 +30,7 @@
                     <td data-label="Status">{{ event|off_mark }}{{ event.status }}</td>
                     <td data-col="actions" class="text-md-end text-nowrap">
                         {% if not event.closed and not event.cancelled and not event.over %}
-                            <a class="btn btn-outline-secondary" href="{% url "my:event-attach" event.id %}"><i class="bi bi-paperclip" aria-hidden="true"></i> Attachments</a>
+                            <a class="btn btn-outline-secondary" href="{% url "my:event-attach" event.id %}"><i class="bi bi-paperclip" aria-hidden="true"></i> Files</a>
                         {% endif %}
                         <a class="btn btn-outline-secondary" href="{% url 'events:pdf' event.id %}"><i class="bi bi-file-earmark" aria-hidden="true"></i> Workorder PDF</a>
                     </td>

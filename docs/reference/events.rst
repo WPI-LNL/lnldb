@@ -2,7 +2,7 @@ Events
 ======
 
 Events are what LNL is asked to do, and everything recorded about doing it: the request, the services and their
-price, the crew chiefs and crew, hours and check-in, crew chief reports, attachments, and the client's survey. Most of
+price, the crew chiefs and crew, hours and check-in, crew chief reports, files, and the client's survey. Most of
 the site points at an event, and finance bills from it. Before changing the event models, read
 ``docs/plans/events-overhaul-dependencies.md``: finance's money records depend on them.
 
@@ -43,7 +43,7 @@ subclasses through django-polymorphic:
 
 ``BaseEvent.objects`` returns the right subclass. Code that only applies to one checks
 ``isinstance(event, Event2019)``: pricing, the Workday fields, check-in, occurrences. Everything that points at an
-event (crew chiefs, hours, reports, attachments, bills) points at ``BaseEvent``.
+event (crew chiefs, hours, reports, files, bills) points at ``BaseEvent``.
 
 Statuses
 --------
@@ -558,11 +558,11 @@ The ties, in short:
    * - Person
      - Gets on that event or client
    * - Crew chief
-     - View, edit text and times, attachments, reports, hours, the whole crew, billing details, charges, sensitive notes
+     - View, edit text and times, files, reports, hours, the whole crew, billing details, charges, sensitive notes
    * - Assigned crew
      - View it, even before it is confirmed, and keep its pull list
    * - Contact, submitter, client's associated people and its owner
-     - View, edit text and times, attachments, billing details. The contact and the client's people can also cancel it
+     - View, edit text and times, files, billing details. The contact and the client's people can also cancel it
        until it starts; the submitter can't. What it costs and who pays, its requester and its clients are for
        officers (see "Who sets the price")
    * - LNL contact
@@ -851,7 +851,7 @@ An event's files (``EventAttachment``) are private. They are stored under a rand
 (``data/storage.py``), and ``flow.download_attachment`` sends one, under the name it was uploaded with, to anyone who
 can see the event. Deleting or replacing a file removes it from the server too. A row can hold a link to something kept in
 SharePoint or Google Drive instead of a file, and a note. Files tagged before with the services they are for
-(``for_service``) keep the tags, and the workorder still says "attachment available" under those services, but the Edit
+(``for_service``) keep the tags, and the workorder still says "file available" under those services, but the Edit
 files page no longer asks, and nothing shows them on the event page.
 
 A copy of an event made with its files gets copies of all of them, so deleting one event's leaves the other's.

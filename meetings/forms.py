@@ -91,9 +91,9 @@ class MeetingAdditionForm(FieldAccessForm):
     meeting_type = forms.ModelChoiceField(queryset=MeetingType.objects.filter(archived=False), required=True,
                                           label="Type")
     attachments = MultiFileField(max_file_size=1024 * 1024 * 20,  # 20 MB each
-                                 required=False, label="Open attachments")
+                                 required=False, label="Open files")
     attachments_private = MultiFileField(max_file_size=1024 * 1024 * 20,  # 20 MB each
-                                         label="Closed attachments",
+                                         label="Closed files",
                                          required=False)
     minutes = forms.CharField(widget=EasyMDEEditor(), required=False, label="Open minutes")
     agenda = forms.CharField(widget=EasyMDEEditor(), required=False)

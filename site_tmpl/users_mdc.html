@@ -6,7 +6,6 @@
     (accounts.Radio), which are edited from the Checkout view (users_mdc_radios.html). The Radios tab's first view.
 {% endcomment %}
 {% block title %}{{ h2 }} | Lens and Lights at WPI{% endblock %}
-{% block page_sub %}The ID each member's radio and each of LNL's own radios sends (MDC), and the name a radio shows for it.{% endblock %}
 {% block page_actions %}
     <div class="dropdown">
         <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-download" aria-hidden="true"></i> Download for radios</button>
@@ -18,6 +17,7 @@
 {% endblock %}
 
 {% block page %}
+<p class="text-body-secondary">The MDC is the ID a radio sends, and the radio name is what other radios show for it.</p>
 {% if shared %}
     <div class="alert alert-warning" role="alert">
         Radios can't tell these apart, because they share an MDC:

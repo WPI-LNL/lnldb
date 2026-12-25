@@ -124,7 +124,7 @@ class AccessPageTests(ViewTestCase):
 
     def test_first_whose_then_several_levels_at_once(self):
         self.grant('view_access', 'add_access')
-        self.assertContains(self.client.get(reverse('access:new')), 'Whose access is it?')
+        self.assertContains(self.client.get(reverse('access:new')), '<p class="text-body-secondary">Whose access is it?</p>')
         for odd in ('abc', '²', ''):  # no one's number: asked again
             self.assertContains(self.client.get(reverse('access:new'), {'person': odd}), 'Whose access is it?')
         page = self.client.get(reverse('access:new'), {'person': self.person.pk, 'level': self.office.pk})

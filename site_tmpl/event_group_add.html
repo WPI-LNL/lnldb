@@ -4,9 +4,9 @@
 {% block title %}Add events to {{ group }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% endblock %}
 {% block page_title %}Add events{% endblock %}
-{% block page_sub %}They take the group's payer{% if group.location %} and place{% endif %}{% endblock %}
 
 {% block page %}
+<p class="text-body-secondary">The events take the group's payer{% if group.location %} and place{% endif %}.</p>
     <form method="get" class="lnl-filters">
         <div class="lnl-filter">
             <label for="q">Name</label>

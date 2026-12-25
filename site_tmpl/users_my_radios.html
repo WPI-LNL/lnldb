@@ -6,7 +6,7 @@
 {% endcomment %}
 {% block title %}My radios | Lens and Lights at WPI{% endblock %}
 {% block page_title %}My radios{% endblock %}
-{% block page_sub %}Your own radios on LNL's repeater. Each sends your MDC{% if request.user.mdc %} ({{ request.user.mdc }}){% endif %}.{% endblock %}
+{% block page_sub %}{% if request.user.mdc %}Each sends your MDC, {{ request.user.mdc }}.{% endif %}{% endblock %}
 {% block page_actions %}
     <a class="btn btn-primary" href="{% url 'accounts:radio-mine-add' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add a radio</a>
 {% endblock %}

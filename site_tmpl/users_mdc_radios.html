@@ -8,9 +8,9 @@
 {% block title %}Edit radios | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'accounts:radio-checkout' %}">&larr; Checkout</a>{% endblock %}
 {% block page_title %}Edit radios{% endblock %}
-{% block page_sub %}LNL's radios that aren't any member's, such as spares. Names go in the radio files in capitals, 12 characters at most. Empty rows are skipped.{% endblock %}
 
 {% block page %}
+<p class="text-body-secondary">For radios that aren't any member's, such as spares. Names go in the radio files in capitals, 12 characters at most. Empty rows are skipped.</p>
     <form method="post" class="lnl-form-inline">
         {% csrf_token %}
         {% formset_table formset add_label="Add a radio" name="Name" mdc="MDC" checkout="Can be checked out" notes="Notes" %}

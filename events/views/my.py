@@ -76,7 +76,7 @@ def myorgs(request):
 def myorgform(request):
     """Ask for a new client to be set up. The request is emailed to LNL; nothing is saved."""
     context = {'msg': "Client request",
-               'extra_text': "This is the client's information, not yours, unless you're asking for a personal "
+               'intro': "This is the client's information, not yours, unless you're asking for a personal "
                              "account."}
     if request.method == "POST":
         form = SelfServiceOrgRequestForm(request.POST)

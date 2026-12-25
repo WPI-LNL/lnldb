@@ -409,7 +409,7 @@ def radio_mine_change(request, pk, change):
         return HttpResponseRedirect(back)
     return render(request, 'form_crispy.html', {
         'form': form, 'msg': "%s %s" % ('Transfer' if change == 'transfer' else 'Retire', radio), 'back_url': back,
-        'sub': "The Repeater Manager approves a transfer, since the radio is reprogrammed with the new owner's MDC."
+        'intro': "The Repeater Manager approves a transfer, since the radio is reprogrammed with the new owner's MDC."
         if change == 'transfer' else "It comes off the repeater's list now."})
 
 
@@ -444,8 +444,9 @@ def radio_decide(request, pk, decision):
         else "%s's %s" % (radio.owner, radio)
     return render(request, 'form_crispy.html', {
         'form': form, 'msg': "%s %s" % ('Approve' if approve else 'Turn down', what), 'back_url': back,
-        'sub': "Serial %s.%s The owner is sent your note." % (
-            radio.serial or 'not given', ' They need help programming it.' if radio.needs_help else '')})
+        'sub': "Serial %s.%s" % (
+            radio.serial or 'not given', ' They need help programming it.' if radio.needs_help else ''),
+        'intro': "The owner is sent your note."})
 
 
 @login_required

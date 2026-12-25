@@ -29,9 +29,9 @@ How it works
   logged and left out, and the rest still go. A meeting that is already over sends nothing when it is added, corrected
   or deleted. Saving a new date, time or room sends an update, and ``DeleteMeeting.form_valid`` sends the cancellation.
   Calendar files carry a link back to the page (``events.cal.generate_ics``, shared with events).
-- **Closed minutes and closed attachments** need ``meetings.view_mtg_closed`` everywhere: on the meeting's page and its
+- **Closed minutes and closed files** need ``meetings.view_mtg_closed`` everywhere: on the meeting's page and its
   edit form, in search, to open, change or remove a file, and in the admin, which leaves them out for anyone else.
-- **An attachment's own page** (``forms.MtgAttachmentEditForm``) renames it, replaces its file, and opens or closes it.
+- **A file's own page** (``forms.MtgAttachmentEditForm``) renames it, replaces it, and opens or closes it.
   It names the file as it was uploaded, as a link to its download page, never by where it is stored, and an empty file
   box keeps the file.
 - **Events in notices** always pass through ``meetings.models.notice_events``, which keeps only Public events that are

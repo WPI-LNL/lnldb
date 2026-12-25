@@ -34,7 +34,7 @@
                 {% permission request.user has 'meetings.view_mtg_closed' of m %}
                     <li class="nav-item"><a class="nav-link" href="#closed" data-bs-toggle="tab">Closed minutes</a></li>
                 {% endpermission %}
-                <li class="nav-item"><a class="nav-link" href="#attachments" data-bs-toggle="tab">Attachments</a></li>
+                <li class="nav-item"><a class="nav-link" href="#attachments" data-bs-toggle="tab">Files</a></li>
                 <li class="nav-item"><a class="nav-link" href="#events" data-bs-toggle="tab">Events</a></li>
             </ul>
             <div class="tab-content">
@@ -92,7 +92,7 @@
                 {% endpermission %}
 
                 <div class="tab-pane" id="attachments">
-                    <h2 class="lnl-section-title">Attachments</h2>
+                    <h2 class="lnl-section-title">Files</h2>
                     {% if files %}
                     <ul class="lnl-tap-list">
                         {% for a in files %}
